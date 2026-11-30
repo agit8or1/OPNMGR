@@ -26,7 +26,7 @@ putenv("OPNMGR_SYSBACKUP_DIR={$backups}");
 
 $db = ['host' => DB_HOST, 'user' => DB_USER, 'pass' => DB_PASS, 'name' => DB_NAME];
 $cleanup = function () use ($tmp) {
-    try { db()->exec('DROP TABLE IF EXISTS __sysbackup_probe'); } catch (Throwable $e) {}
+    try { db()->exec("DELETE FROM settings WHERE `name` = '__sysbackup_probe'"); } catch (Throwable $e) {}
     exec('rm -rf ' . escapeshellarg($tmp));
 };
 register_shutdown_function($cleanup);
@@ -43,9 +43,8 @@ $page = (string)file_get_contents(TEST_ROOT . '/system_backup.php');
 T::ok(!preg_match('/-p%s|-p\'?\s*\.\s*\$/', $page), 'the page builds no -p<password> argument');
 
 T::group('Backup');
-db()->exec('DROP TABLE IF EXISTS __sysbackup_probe');
-db()->exec('CREATE TABLE __sysbackup_probe (id INT PRIMARY KEY, v VARCHAR(20))');
-db()->exec("INSERT INTO __sysbackup_probe VALUES (1, 'before')");
+db()->exec("DELETE FROM settings WHERE `name` = '__sysbackup_probe'");
+db()->exec("INSERT INTO settings (`name`, `value`) VALUES ('__sysbackup_probe', 'before')");
 $r = sysbackup_create($app, $db, '9.9.9');
 T::ok($r['ok'], 'backup succeeds' . ($r['ok'] ? '' : ': ' . ($r['error'] ?? '')));
 $archive = "{$backups}/" . ($r['name'] ?? 'missing');
@@ -62,10 +61,10 @@ T::ok(str_contains($joined, '/keys/id_firewall_7'), 'contains firewall SSH keys'
 T::ok(sysbackup_database_member($archive) !== null, 'restore finds exactly one database member');
 
 T::group('Restore replaces the database');
-db()->exec("UPDATE __sysbackup_probe SET v = 'after' WHERE id = 1");
+db()->exec("UPDATE settings SET `value` = 'after' WHERE `name` = '__sysbackup_probe'");
 $r2 = sysbackup_restore_database($archive, $db);
 T::ok($r2['ok'], 'restore succeeds' . ($r2['ok'] ? '' : ': ' . ($r2['error'] ?? '')));
-T::eq('before', db()->query('SELECT v FROM __sysbackup_probe WHERE id = 1')->fetchColumn(), 'row is back to its backed-up value');
+T::eq('before', db()->query("SELECT `value` FROM settings WHERE `name` = '__sysbackup_probe'")->fetchColumn(), 'row is back to its backed-up value');
 
 T::group('Restore refuses anything else and writes no files');
 $evil = "{$tmp}/evil";

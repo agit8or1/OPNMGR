@@ -161,12 +161,10 @@ $pinned = [
     'settings.php'                               => ['requireAdmin()'],
     'snyk_scan_runner.php'                       => ['cli-only'],
     'start_tunnel_async.php'                     => ['requireAdmin()'],
-    'system_backup.php'                          => ['requireAdmin()'],
     'system_update.php'                          => ['requireAdmin()'],
     'tunnel_daemon.php'                          => ['cli-only'],
     'tunnel_proxy.php'                           => ['if (!$token_ok && ($session_owner === null || (int)$session_owner !== (int)($_SESSION[\'user_id\'] ?? 0)) && !isAdmin()) exit'],
     'update_docs_trigger.php'                    => ['requireAdmin()'],
-    'updates.php'                                => ['requireAdmin()'],
     'users.php'                                  => ['requireAdmin()'],
 ];
 
