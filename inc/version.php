@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-11-30'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Approved command catalogue'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Branding logo upload'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,19 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.84.0',
+            'date' => '2026-11-30',
+            'type' => 'minor',
+            'title' => 'Branding logo upload',
+            'changes' => [
+                'FIXED: Logo upload on the Branding page works on installs where the web server cannot write the application directory, and survives deploys',
+                'CHANGED: Logos are decoded, checked, scaled to header size, re-encoded as PNG and stored in the database; PNG, JPEG, GIF and WebP are accepted, SVG is not',
+                'FIXED: A rejected logo is reported instead of the page claiming success, and leaves the other settings unchanged',
+                'NEW: The Branding page can remove the logo; changes are audited',
+                'REMOVED: Login background, favicon and custom CSS fields that were never saved, and an unused branding handler in settings.php',
+            ],
+        ],
         [
             'version' => '3.83.0',
             'date' => '2026-11-30',

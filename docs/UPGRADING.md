@@ -18,6 +18,14 @@ a database backup first.
 
 ---
 
+## Upgrading to 3.84.0
+
+No migrations and no host steps. The PHP GD extension (`php-gd`) is needed to upload a logo; the page says
+so if it is missing. A logo that already shows keeps showing. If you had uploaded your own logo and it
+did not appear, or was lost on a later update, upload it again under **Settings > Branding**.
+
+---
+
 ## Upgrading to 3.83.0
 
 No migrations and no host steps. Your raw shell setting carries over: if it was on, it becomes

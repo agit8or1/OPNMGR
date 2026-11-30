@@ -10,7 +10,6 @@ requireLogin();
 requireAdmin();
 
 $notice = '';
-$logoUrl = '/assets/img/logo.png';
 
 // Check for notice in URL parameter (from redirects)
 if (!empty($_GET['notice'])) {
@@ -21,7 +20,6 @@ if (!empty($_GET['notice'])) {
 // decrypt_settings_map() transparently decrypts the credential entries;
 // legacy plaintext values pass through unchanged.
 $rows = decrypt_settings_map(db()->query('SELECT name, value FROM settings')->fetchAll(PDO::FETCH_KEY_PAIR));
-$brand = $rows['brand_name'] ?? 'OPNsense Manager';
 // ?: rather than ??, so a setting saved as an empty string falls back too.
 $manager_fqdn = ($rows['manager_fqdn'] ?? '') ?: opnmgr_server_host();
 $acme_domain = $rows['acme_domain'] ?? '';
@@ -121,23 +119,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $notice = implode(' ', $errors);
       }
     }
-    // Branding save
-    if (!empty($_POST['save_brand'])) {
-      $brand = trim($_POST['brand'] ?? $brand);
-      save_setting('brand_name',$brand);
-      // logo upload
-      if (!empty($_FILES['logo']['tmp_name'])) {
-        $allowed = ['image/png','image/jpeg','image/svg+xml'];
-        if (in_array($_FILES['logo']['type'],$allowed) && $_FILES['logo']['size'] < 2000000) {
-          if (!is_dir(__DIR__.'/assets/img')) mkdir(__DIR__.'/assets/img',0755,true);
-          move_uploaded_file($_FILES['logo']['tmp_name'], __DIR__.'/assets/img/logo.png');
-          chown(__DIR__.'/assets/img/logo.png', 'www-data');
-          chmod(__DIR__.'/assets/img/logo.png', 0644);
-        } else { $notice = 'Logo must be PNG/JPG/SVG and <2MB'; }
-      }
-      $notice = $notice ?: 'Branding saved.';
-    }
-
     // ACME actions
     if (!empty($_POST['save_acme'])) {
       $acme_domain = trim($_POST['acme_domain'] ?? '');

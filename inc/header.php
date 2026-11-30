@@ -19,7 +19,10 @@ try {
         if (isset($DB)) {
             $rows = $DB->query('SELECT `name`,`value` FROM settings')->fetchAll(PDO::FETCH_KEY_PAIR);
             if (!empty($rows['brand_name'])) $brandNameOverride = $rows['brand_name'];
-            if (!empty($rows['logo'])) $logoOverride = $rows['logo'];
+            // Uploaded logo (served by branding_logo.php) or a shipped image
+            // named by the older `logo` setting; see inc/branding.php.
+            require_once __DIR__ . '/branding.php';
+            $logoOverride = (string)branding_logo_url($rows);
             // Map legacy themes to dark/light
             if (!empty($rows['theme'])) {
                 $themeOverride = ($rows['theme'] === 'light' || $rows['theme'] === 'arctic-white') ? 'light' : 'dark';
@@ -65,7 +68,7 @@ function isActive($page) {
       <i class="fas fa-bars"></i>
     </button>
     <a class="header-brand" href="/dashboard.php">
-      <?php if (!empty($logo) && file_exists('/var/www/opnsense' . $logo)): ?>
+      <?php if ($logo !== ''): ?>
         <img src="<?php echo htmlentities($logo) ?>" alt="Logo" class="logo-header">
       <?php else: ?>
         <span class="brand-icon"><i class="fas fa-shield-halved"></i></span>

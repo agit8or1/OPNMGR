@@ -20,7 +20,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: pdo_mysql, sodium, openssl, xml
+          extensions: pdo_mysql, sodium, openssl, xml, gd
           coverage: none
 
       - name: Version references agree
@@ -129,7 +129,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: pdo_mysql, sodium, openssl, xml, xmlwriter
+          extensions: pdo_mysql, sodium, openssl, xml, xmlwriter, gd
           coverage: none
 
       # The application needs its Composer dependencies at runtime - the
@@ -481,6 +481,9 @@ jobs:
       - name: Approved command catalogue gates the raw shell (3.83.0)
         run: php tests/approved_commands_test.php
 
+      - name: Branding logo is re-encoded and stored, never written to the web root (3.84.0)
+        run: php tests/branding_logo_test.php
+
       - name: Release manifest signs and verifies
         run: |
           # downloads/ is gitignored (release artifacts are large binaries and
@@ -545,7 +548,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: pdo_mysql, sodium, openssl, xml
+          extensions: pdo_mysql, sodium, openssl, xml, gd
           coverage: none
 
       - name: Load the schema as it was before this branch

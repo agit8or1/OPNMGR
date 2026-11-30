@@ -1,172 +1,157 @@
 <?php
+/**
+ * Branding: product name, theme preset and logo.
+ *
+ * The logo is processed by inc/branding.php (decoded, checked, scaled and
+ * re-encoded as PNG, stored in the database) and served by branding_logo.php.
+ * Until 3.84.0 this page overwrote a file in the web root, which failed
+ * silently on a correctly-permissioned install and was undone by the next
+ * deploy, and it showed fields (login background, favicon, custom CSS) that
+ * were never saved. Those are gone.
+ */
 require_once __DIR__ . '/inc/bootstrap.php';
+require_once __DIR__ . '/inc/branding.php';
 require_permission('settings.manage'); // role check, not just login (3.80.1)
 
+$errors = [];
 $notice = '';
-$logoUrl = '/assets/img/logo.png';
 
-// Simplified theme presets
+// Theme presets. The header maps every preset to its dark theme; light mode is
+// the user's own toggle.
 $themes = [
-    'professional-dark' => [
-        'name' => 'Professional Dark',
-        'bg' => '#0a0e1a',
-        'card' => '#1a1f35',
-        'header' => 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
-        'sidebar' => '#0f172a',
-        'main' => '#1e293b',
-        'text' => '#f1f5f9',
-        'muted' => '#94a3b8',
-        'border' => 'rgba(255,255,255,0.08)',
-        'accent' => '#3b82f6'
-    ],
-    'ocean-blue' => [
-        'name' => 'Ocean Blue',
-        'bg' => '#0c1425',
-        'card' => '#1e293b',
-        'header' => 'linear-gradient(135deg, #06b6d4 0%, #0891b2 100%)',
-        'sidebar' => '#1e293b',
-        'main' => '#334155',
-        'text' => '#f1f5f9',
-        'muted' => '#94a3b8',
-        'border' => 'rgba(6,182,212,0.2)',
-        'accent' => '#06b6d4'
-    ]
+    'professional-dark' => 'Professional Dark',
+    'ocean-blue'        => 'Ocean Blue',
 ];
 
-// Load settings
-$rows = db()->query('SELECT `name`,`value` FROM settings')->fetchAll(PDO::FETCH_KEY_PAIR);
-$brand = $rows['brand_name'] ?? 'OPNsense Manager';
-$theme = $rows['theme'] ?? 'professional-dark';
-$login_bg = $rows['login_background'] ?? '';
-
-if (!isset($themes[$theme])) {
-    $theme = 'professional-dark';
-}
-$logo = $rows['logo'] ?? '';
-
-function save_setting($k, $v) {
-    $s = db()->prepare('INSERT INTO settings (`name`,`value`) VALUES (:k,:v) ON DUPLICATE KEY UPDATE `value` = :v2');
-    $s->execute([':k' => $k, ':v' => $v, ':v2' => $v]);
+function branding_save_setting(string $k, string $v): void {
+    db()->prepare('INSERT INTO settings (`name`,`value`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)')->execute([$k, $v]);
 }
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+$rows  = db()->query("SELECT `name`,`value` FROM settings WHERE `name` IN ('brand_name', 'theme')")->fetchAll(PDO::FETCH_KEY_PAIR);
+$brand = $rows['brand_name'] ?? 'OPNManager';
+$theme = isset($themes[$rows['theme'] ?? '']) ? $rows['theme'] : 'professional-dark';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['save_brand'])) {
     if (!csrf_verify($_POST['csrf'] ?? '')) {
-        $notice = 'Bad CSRF';
+        $errors[] = 'The form expired. Reload the page and try again.';
     } else {
-        if (!empty($_POST['save_brand'])) {
-            $brand = trim($_POST['brand'] ?? $brand);
-            $theme = trim($_POST['theme'] ?? $theme);
+        $newBrand = trim((string)($_POST['brand'] ?? ''));
+        $newTheme = (string)($_POST['theme'] ?? $theme);
+        if ($newBrand === '' || mb_strlen($newBrand) > 64) $errors[] = 'The brand name must be 1 to 64 characters.';
+        if (!isset($themes[$newTheme])) $errors[] = 'Unknown theme.';
 
-            save_setting('brand_name', $brand);
-            save_setting('theme', $theme);
-
-            if (!empty($_FILES['logo']['tmp_name'])) {
-                $allowed = ['image/png','image/jpeg','image/svg+xml'];
-                if (in_array($_FILES['logo']['type'], $allowed) && $_FILES['logo']['size'] < 2000000) {
-                    if (!is_dir(__DIR__.'/assets/img')) mkdir(__DIR__.'/assets/img', 0755, true);
-                    $logo_path = __DIR__.'/assets/img/logo.png';
-                    move_uploaded_file($_FILES['logo']['tmp_name'], $logo_path);
-                    chown($logo_path, 'www-data');
-                    chmod($logo_path, 0644);
-                    $logo = '/assets/img/logo.png';
-                    save_setting('logo', $logo);
-                } else {
-                    $notice = 'Logo must be PNG/JPG/SVG and <2MB';
-                }
+        // Process the logo before saving anything, so a bad file leaves every
+        // setting as it was.
+        $png = null;
+        $file = $_FILES['logo'] ?? null;
+        if (!$errors && is_array($file) && (int)($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            $uploadError = branding_logo_upload_error((int)$file['error']);
+            if ($uploadError !== null) {
+                $errors[] = $uploadError;
+            } else {
+                $size = (int)($file['size'] ?? 0);
+                $bytes = $size > 0 && $size <= BRANDING_LOGO_MAX_UPLOAD ? @file_get_contents((string)$file['tmp_name']) : '';
+                $result = $size > BRANDING_LOGO_MAX_UPLOAD
+                    ? ['ok' => false, 'error' => 'The file is larger than 2 MB.']
+                    : branding_logo_process($bytes === false ? '' : $bytes);
+                if ($result['ok']) { $png = $result['png']; } else { $errors[] = 'Logo not saved: ' . $result['error']; }
             }
-            $notice = 'Branding settings saved successfully.';
+        }
+
+        if (!$errors) {
+            branding_save_setting('brand_name', $newBrand);
+            branding_save_setting('theme', $newTheme);
+            $brand = $newBrand;
+            $theme = $newTheme;
+            $what = [];
+            if ($png !== null) {
+                branding_logo_store($png);
+                $what[] = 'new logo';
+            } elseif (!empty($_POST['remove_logo'])) {
+                branding_logo_clear();
+                $what[] = 'logo removed';
+            }
+            audit_log('settings.branding', [
+                'message'  => 'Branding saved' . ($what ? ' (' . implode(', ', $what) . ')' : ''),
+                'metadata' => ['brand_name' => $newBrand, 'theme' => $newTheme, 'logo' => $what[0] ?? 'unchanged'],
+            ]);
+            header('Location: /branding.php?saved=1');
+            exit;
         }
     }
 }
+if (!empty($_GET['saved'])) $notice = 'Branding saved.';
+
+$logoUrl = branding_logo_url();
 
 require_once __DIR__ . '/inc/header.php';
 ?>
 
 <div class="container">
     <h1>Branding</h1>
-    
+
     <?php if ($notice): ?>
-        <div class="alert alert-info"><?php echo htmlspecialchars($notice); ?></div>
+        <div class="alert alert-success" id="branding-notice"><?php echo htmlspecialchars($notice); ?></div>
     <?php endif; ?>
-    
+    <?php foreach ($errors as $e): ?>
+        <div class="alert alert-danger branding-error"><?php echo htmlspecialchars($e); ?></div>
+    <?php endforeach; ?>
+
     <div class="row">
         <div class="col-md-6">
-            <div class="card card">
-                <div class="card-header">
-                    <h5>Branding Settings</h5>
-                </div>
+            <div class="card">
+                <div class="card-header"><h5 class="mb-0">Branding settings</h5></div>
                 <div class="card-body">
                     <form method="post" enctype="multipart/form-data">
-                        <input type="hidden" name="csrf" value="<?php echo csrf_token(); ?>">
+                        <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
                         <input type="hidden" name="save_brand" value="1">
-                        
+                        <input type="hidden" name="MAX_FILE_SIZE" value="<?php echo BRANDING_LOGO_MAX_UPLOAD; ?>">
+
                         <div class="mb-3">
-                            <label for="brand" class="form-label">Brand Name</label>
-                            <input type="text" name="brand" id="brand" class="form-control" 
-                                   value="<?php echo htmlspecialchars($brand); ?>" 
-                                   placeholder="Enter your brand name">
-                            <small class="text-muted">This will replace "OPNsense Manager" in the header</small>
+                            <label for="brand" class="form-label">Brand name</label>
+                            <input type="text" name="brand" id="brand" class="form-control" maxlength="64" required
+                                   value="<?php echo htmlspecialchars($brand); ?>">
+                            <small class="text-muted">Shown in the header and the browser tab.</small>
                         </div>
-                        
+
                         <div class="mb-3">
                             <label for="theme" class="form-label">Theme</label>
                             <select name="theme" id="theme" class="form-select">
-                                <?php foreach($themes as $key => $themeData): ?>
-                                    <option value="<?php echo $key; ?>" 
-                                            <?php echo ($theme === $key) ? 'selected' : ''; ?>>
-                                        <?php echo htmlspecialchars($themeData['name']); ?>
-                                    </option>
+                                <?php foreach ($themes as $key => $label): ?>
+                                    <option value="<?php echo htmlspecialchars($key); ?>" <?php echo $theme === $key ? 'selected' : ''; ?>><?php echo htmlspecialchars($label); ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
-                        
+
                         <div class="mb-3">
                             <label for="logo" class="form-label">Logo</label>
-                            <input type="file" name="logo" id="logo" class="form-control" 
-                                   accept="image/png,image/jpeg,image/svg+xml">
-                            <small class="text-muted">PNG, JPG, or SVG, max 2MB</small>
-                        <div class="mb-3">
-                            <label for="login_bg" class="form-label">Login Background Image</label>
-                            <input type="file" name="login_bg" id="login_bg" class="form-control" accept="image/png,image/jpeg">
-                            <small class="text-muted">PNG or JPG, max 5MB</small>
+                            <input type="file" name="logo" id="logo" class="form-control" accept="image/png,image/jpeg,image/gif,image/webp">
+                            <small class="text-muted">PNG, JPEG, GIF or WebP, up to 2 MB. It is scaled to fit
+                                <?php echo BRANDING_LOGO_MAX_W; ?> &times; <?php echo BRANDING_LOGO_MAX_H; ?> pixels and stored as PNG.
+                                SVG is not accepted.</small>
                         </div>
-                        
-                        <div class="mb-3">
-                            <label for="favicon" class="form-label">Favicon</label>
-                            <input type="file" name="favicon" id="favicon" class="form-control" accept="image/png,image/ico">
-                            <small class="text-muted">PNG or ICO, max 100KB</small>
-                        </div>
-                            <?php if (!empty($logo) && file_exists(__DIR__.'/assets/img/logo.png')): ?>
-                                <div class="mt-2">
-                                    <img src="<?php echo htmlspecialchars($logo); ?>" 
-                                         alt="Current logo" style="height: 40px;">
-                                </div>
-                            <?php endif; ?>
-                        </div>
-                        
-                        <button type="submit" class="btn btn-primary">
-                            <i class="fas fa-save me-2"></i>Save Settings
-                        </button>
+
+                        <?php if ($logoUrl !== null): ?>
+                            <div class="form-check mb-3">
+                                <input class="form-check-input" type="checkbox" name="remove_logo" value="1" id="remove_logo">
+                                <label class="form-check-label" for="remove_logo">Remove the logo and show the default icon</label>
+                            </div>
+                        <?php endif; ?>
+
+                        <button type="submit" class="btn btn-primary"><i class="fas fa-save me-2"></i>Save</button>
                     </form>
                 </div>
             </div>
         </div>
-        
+
         <div class="col-md-6">
-            <div class="card card">
-                <div class="card-header">
-                    <h5>Preview</h5>
-                </div>
-                <div class="card-body">
-                    <div class="alert alert-info">
-                        <strong>Brand:</strong> <?php echo htmlspecialchars($brand); ?><br>
-                        <strong>Theme:</strong> <?php echo htmlspecialchars($themes[$theme]['name']); ?>
-                    </div>
-                    <?php if (!empty($logo) && file_exists(__DIR__.'/assets/img/logo.png')): ?>
-                        <div class="text-center">
-                            <img src="<?php echo htmlspecialchars($logo); ?>" 
-                                 alt="Logo preview" style="max-height: 100px;">
-                        </div>
+            <div class="card">
+                <div class="card-header"><h5 class="mb-0">Current logo</h5></div>
+                <div class="card-body text-center">
+                    <?php if ($logoUrl !== null): ?>
+                        <img src="<?php echo htmlspecialchars($logoUrl); ?>" alt="Current logo" id="branding-current-logo" style="max-height: 100px; max-width: 100%;">
+                    <?php else: ?>
+                        <p class="text-muted mb-0">No logo; the header shows the default icon.</p>
                     <?php endif; ?>
                 </div>
             </div>
@@ -174,26 +159,4 @@ require_once __DIR__ . '/inc/header.php';
     </div>
 </div>
 
-    <div class="row mt-4">
-        <div class="col-12">
-            <div class="card card">
-                <div class="card-header">
-                    <h5>Advanced Options</h5>
-                </div>
-                <div class="card-body">
-                    <div class="mb-3">
-                        <label for="custom_css" class="form-label">Custom CSS</label>
-                        <textarea name="custom_css" id="custom_css" class="form-control" rows="6" placeholder="Add custom CSS rules here..."><?php echo htmlspecialchars($rows['custom_css'] ?? ''); ?></textarea>
-                        <small class="text-muted">Advanced users only. Custom CSS will be applied globally.</small>
-                    </div>
-                    
-                    <button type="submit" name="save_advanced" class="btn btn-secondary">
-                        <i class="fas fa-save me-2"></i>Save Advanced Settings
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-<?php require_once __DIR__ . '/inc/footer.php'; ?>
 <?php require_once __DIR__ . '/inc/footer.php'; ?>
