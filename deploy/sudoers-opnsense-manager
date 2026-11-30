@@ -20,5 +20,11 @@ Cmnd_Alias OPNMGR_NGINX  = /usr/sbin/nginx -t, \
                            /bin/systemctl reload nginx, \
                            /usr/local/sbin/opnmgr-nginx-wrapper
 Cmnd_Alias OPNMGR_READ   = /usr/bin/ss -tlnp
+# 3.82.0: acme.php and fail2ban.php call these validating wrappers
+# (deploy/opnmgr-*-wrapper). 3.81.3 dropped them from this file, which left
+# both pages failing silently.
+Cmnd_Alias OPNMGR_HOST   = /usr/local/sbin/opnmgr-certbot-wrapper, \
+                           /usr/local/sbin/opnmgr-fail2ban-wrapper, \
+                           /usr/local/sbin/opnmgr-service-wrapper
 
-www-data ALL=(root) NOPASSWD: OPNMGR_TUNNEL, OPNMGR_NGINX, OPNMGR_READ
+www-data ALL=(root) NOPASSWD: OPNMGR_TUNNEL, OPNMGR_NGINX, OPNMGR_READ, OPNMGR_HOST

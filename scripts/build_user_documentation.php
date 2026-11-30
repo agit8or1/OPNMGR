@@ -311,10 +311,13 @@ if (!$apply) {
     exit(0);
 }
 
+// An upsert: on a clean install there is no row yet, and the UPDATE this was
+// before 3.82.0 matched nothing, so the in-app guide stayed empty.
 $upd = db()->prepare(
-    "UPDATE documentation_pages
-        SET content = ?, title = 'User Guide', last_updated = NOW(), updated_by = 'build_user_documentation.php'
-      WHERE page_key = 'documentation'"
+    "INSERT INTO documentation_pages (page_key, title, content, category, display_order, last_updated, updated_by)
+     VALUES ('documentation', 'User Guide', ?, 'user', 1, NOW(), 'build_user_documentation.php')
+     ON DUPLICATE KEY UPDATE content = VALUES(content), title = VALUES(title),
+                             last_updated = NOW(), updated_by = VALUES(updated_by)"
 );
 $upd->execute([$content]);
 printf("\nWrote %d byte(s) to documentation_pages.documentation\n", strlen($content));

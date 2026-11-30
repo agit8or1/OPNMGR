@@ -748,6 +748,58 @@ if (!function_exists('drift_store_state')) {
     }
 }
 
+if (!function_exists('drift_refresh_firewall')) {
+    /**
+     * Re-evaluate drift when the firewall's newest stored backup is not the one
+     * last compared. Cheap when nothing changed: one indexed query each.
+     *
+     * Until 3.82.0 drift_evaluate() ran only on a manual re-check or when a
+     * baseline was set, so the status the alert evaluator reads stayed at
+     * whatever it was the last time someone looked.
+     *
+     * @return bool whether an evaluation ran
+     */
+    function drift_refresh_firewall(int $firewallId): bool {
+        try {
+            if (drift_get_baseline($firewallId) === null) {
+                return false;
+            }
+            $latest = db()->prepare(
+                'SELECT id FROM backups
+                  WHERE firewall_id = ? AND storage_path IS NOT NULL
+                  ORDER BY COALESCE(uploaded_at, created_at) DESC, id DESC LIMIT 1'
+            );
+            $latest->execute([$firewallId]);
+            $latestId = $latest->fetchColumn();
+            $state = db()->prepare('SELECT current_backup_id FROM config_drift WHERE firewall_id = ?');
+            $state->execute([$firewallId]);
+            $seen = $state->fetchColumn();
+            if ($seen !== false && $latestId !== false && (int)$seen === (int)$latestId) {
+                return false;
+            }
+            drift_evaluate($firewallId);
+            return true;
+        } catch (Throwable $e) {
+            error_log('OPNMGR: drift_refresh_firewall failed: ' . $e->getMessage());
+            return false;
+        }
+    }
+}
+
+if (!function_exists('drift_refresh_all')) {
+    /** Refresh every firewall that has a current baseline. @return int evaluations run */
+    function drift_refresh_all(): int {
+        $n = 0;
+        $ids = db()->query('SELECT DISTINCT firewall_id FROM config_baselines WHERE is_current = 1')->fetchAll(PDO::FETCH_COLUMN);
+        foreach ($ids as $id) {
+            if (drift_refresh_firewall((int)$id)) {
+                $n++;
+            }
+        }
+        return $n;
+    }
+}
+
 if (!function_exists('drift_acknowledge')) {
     /**
      * Record that a technician has seen and accepted a drift finding.

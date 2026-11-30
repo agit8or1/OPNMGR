@@ -76,6 +76,13 @@ if (!function_exists('fleet_update_overview')) {
         if (!empty($filters['updates_only'])) {
             $where[] = 'f.updates_available = 1';
         }
+        // Customer scope (inc/scope.php). Unrestricted without a session.
+        if (!function_exists('scope_sql')) {
+            require_once __DIR__ . '/scope.php';
+        }
+        [$sw, $sp] = scope_sql('f.customer_id');
+        $where[] = $sw;
+        $params  = array_merge($params, $sp);
         $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
 
         try {
@@ -698,5 +705,128 @@ if (!function_exists('campaign_ring_is_clean')) {
         }
 
         return ['clean' => true, 'reason' => 'ring completed cleanly'];
+    }
+}
+
+if (!function_exists('campaign_next_ring')) {
+    /** The next ring after $ring that has targets in this campaign, or null. */
+    function campaign_next_ring(int $campaignId, string $ring): ?string {
+        $summary = campaign_ring_summary($campaignId);
+        $after = array_slice(UPDATE_RINGS, (int)array_search($ring, UPDATE_RINGS, true) + 1);
+        foreach ($after as $r) {
+            if (($summary[$r]['total'] ?? 0) > 0) {
+                return $r;
+            }
+        }
+        return null;
+    }
+}
+
+if (!function_exists('campaign_tick')) {
+    /**
+     * One unattended step of a running campaign (cron/fleet_update_dispatch.php).
+     *
+     *   1. fold finished commands back into targets
+     *   2. retry targets that were held (offline, maintenance window, HA partner
+     *      still updating, customer checks) - the HA ordering depends on this
+     *   3. when auto_progress is on and the current ring is clean and soaked,
+     *      start the next ring; with it off, never advance
+     *   4. mark the campaign completed once its last ring has no target left
+     *      to act on
+     *
+     * Until 3.82.0 none of this ran unattended: dispatch happened only on a
+     * page view or POST, auto_progress was stored and read by nothing, and no
+     * campaign was ever marked completed.
+     *
+     * @return array{campaign:int, reconciled:int, dispatched:int, held:int, advanced:?string, completed:bool, note:string}
+     */
+    function campaign_tick(int $campaignId): array {
+        $out = ['campaign' => $campaignId, 'reconciled' => 0, 'dispatched' => 0, 'held' => 0,
+                'advanced' => null, 'completed' => false, 'note' => ''];
+
+        $load = function () use ($campaignId) {
+            $s = db()->prepare('SELECT * FROM update_campaigns WHERE id = ?');
+            $s->execute([$campaignId]);
+            return $s->fetch(PDO::FETCH_ASSOC) ?: null;
+        };
+        $c = $load();
+        if (!$c || $c['status'] !== 'running' || !$c['current_ring']) {
+            $out['note'] = 'not running';
+            return $out;
+        }
+
+        $out['reconciled'] = campaign_reconcile($campaignId)['resolved'];
+        $d = campaign_dispatch($campaignId);
+        $out['dispatched'] = $d['dispatched'];
+        $out['held'] = $d['held'];
+
+        $ring = (string)$c['current_ring'];
+        $summary = campaign_ring_summary($campaignId)[$ring];
+        $active = $summary['pending'] + $summary['holding'] + $summary['dispatched'];
+        $next = campaign_next_ring($campaignId, $ring);
+
+        if ($active === 0 && $next === null) {
+            db()->prepare('UPDATE update_campaigns SET status = "completed", completed_at = NOW() WHERE id = ? AND status = "running"')
+                ->execute([$campaignId]);
+            audit_log('update.campaign.completed', [
+                'object_type' => 'update_campaign',
+                'object_id'   => (string)$campaignId,
+                'message'     => sprintf('Campaign "%s" completed', $c['name']),
+            ]);
+            $out['completed'] = true;
+            $out['note'] = 'completed';
+            return $out;
+        }
+
+        if ((int)$c['auto_progress'] !== 1 || $next === null) {
+            $out['note'] = $active > 0 ? 'ring in progress' : 'waiting for an operator to start ' . $next;
+            return $out;
+        }
+
+        $clean = campaign_ring_is_clean($campaignId, $ring);
+        if (!$clean['clean']) {
+            $out['note'] = 'not advancing: ' . $clean['reason'];
+            return $out;
+        }
+
+        $started = campaign_start_ring($campaignId, $next);
+        if (!$started['ok']) {
+            $out['note'] = 'not advancing: ' . $started['error'];
+            return $out;
+        }
+        audit_log('update.campaign.auto_progress', [
+            'object_type' => 'update_campaign',
+            'object_id'   => (string)$campaignId,
+            'message'     => sprintf('Campaign "%s" advanced automatically from %s to %s: %s', $c['name'], $ring, $next, $clean['reason']),
+        ]);
+        $d2 = campaign_dispatch($campaignId);
+        $out['dispatched'] += $d2['dispatched'];
+        $out['held'] += $d2['held'];
+        $out['advanced'] = $next;
+        $out['note'] = 'advanced to ' . $next;
+        return $out;
+    }
+}
+
+if (!function_exists('campaign_in_scope')) {
+    /**
+     * Whether every firewall in a campaign is inside the signed-in user's
+     * customer scope. A technician limited to some customers may see and drive
+     * only campaigns made entirely of their firewalls. Always true without a
+     * session (cron) and for unrestricted staff.
+     * @since 3.82.0
+     */
+    function campaign_in_scope(int $campaignId): bool {
+        if (!function_exists('scope_sql')) {
+            require_once __DIR__ . '/scope.php';
+        }
+        [$sw, $sp] = scope_sql('f.customer_id');
+        if ($sw === '1=1') {
+            return true;
+        }
+        $s = db()->prepare("SELECT COUNT(*) FROM update_campaign_targets t JOIN firewalls f ON f.id = t.firewall_id
+                             WHERE t.campaign_id = ? AND NOT ({$sw})");
+        $s->execute(array_merge([$campaignId], $sp));
+        return (int)$s->fetchColumn() === 0;
     }
 }

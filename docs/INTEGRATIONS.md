@@ -198,8 +198,8 @@ Both are registered in `scheduled_tasks` (migration 0028). Tests:
 ## Known limits
 
 * Events reach destinations on the next dispatcher run (up to a minute).
-* Incidents resolved by the evaluator's orphan sweep (firewall deleted) are closed
-  by direct SQL and emit no event, so a ticket for them is not resolved.
+* Incidents on a deleted firewall are resolved by the evaluator through the normal
+  path (since 3.82.0), so they emit `incident.resolved` and a linked ticket closes.
 * Email retry resends to all recipients of the destination.
 * `database/schema.sql` must be regenerated (`scripts/generate_schema.sh`) to
   include migration 0028.

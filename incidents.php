@@ -22,6 +22,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $message = '<div class="alert alert-danger">Invalid CSRF token.</div>';
     } elseif (!$can_ack) {
         $message = '<div class="alert alert-danger">Your role does not permit acknowledging incidents.</div>';
+    } elseif (isset($_POST['acknowledge']) && !alert_incident_in_scope((int)$_POST['incident_id'])) {
+        $message = '<div class="alert alert-warning">That incident is not open</div>';
     } elseif (isset($_POST['acknowledge'])) {
         $r = alert_acknowledge((int)$_POST['incident_id'], trim($_POST['note'] ?? ''));
         $message = $r['ok']
@@ -44,6 +46,9 @@ $detailId   = (int)($_GET['incident'] ?? 0);
 
 $timeline = [];
 $incident = null;
+if ($detailId > 0 && !alert_incident_in_scope($detailId)) {
+    $detailId = 0;
+}
 if ($detailId > 0) {
     $stmt = db()->prepare('SELECT * FROM alert_incident_events WHERE incident_id = ? ORDER BY id');
     $stmt->execute([$detailId]);
@@ -88,7 +93,10 @@ function inc_duration(?string $from, ?string $to): string
 
 $customers = [];
 try {
-    $customers = db()->query('SELECT id, name FROM customers ORDER BY name')->fetchAll(PDO::FETCH_ASSOC);
+    [$cw, $cp] = scope_sql('id');
+    $cs = db()->prepare("SELECT id, name FROM customers WHERE {$cw} ORDER BY name");
+    $cs->execute($cp);
+    $customers = $cs->fetchAll(PDO::FETCH_ASSOC);
 } catch (Throwable $e) { /* non-fatal */ }
 
 /** Age of a timestamp in compact form. */

@@ -1,0 +1,51 @@
+#!/bin/bash
+# Request the OPNManager server's own TLS certificate with certbot (acme.php).
+# Install: sudo install -m 0755 -o root -g root deploy/opnmgr-certbot-wrapper /usr/local/sbin/
+# Usage:   opnmgr-certbot-wrapper <domain> <email> [--dry-run]
+#
+# Runs as root through sudo (deploy/sudoers-opnsense-manager), so every argument
+# is validated before anything runs. The copy installed by hand before 3.82.0
+# accepted a "domain" of ".." and then ran rm -rf /etc/letsencrypt/live/<domain>,
+# i.e. /etc/letsencrypt. This one uses certbot's standard directories, so the
+# certbot timer renews what it issues, and removes nothing.
+set -euo pipefail
+
+usage() { echo "usage: $0 <domain> <email> [--dry-run]" >&2; exit 2; }
+[[ $# -eq 2 || $# -eq 3 ]] || usage
+DOMAIN=$1
+EMAIL=$2
+DRY=${3:-}
+[[ -z "$DRY" || "$DRY" == "--dry-run" ]] || usage
+
+# A DNS hostname: dot-separated labels of letters, digits and inner hyphens,
+# ending in an alphabetic TLD. No "..", no leading dash, no path characters.
+if [[ ${#DOMAIN} -gt 253 || ! "$DOMAIN" =~ ^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$ ]]; then
+  echo "invalid domain" >&2; exit 2
+fi
+if [[ ${#EMAIL} -gt 254 || ! "$EMAIL" =~ ^[A-Za-z0-9._%+-]+@([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$ || "$EMAIL" == -* ]]; then
+  echo "invalid email" >&2; exit 2
+fi
+if [[ "${OPNMGR_WRAPPER_VALIDATE_ONLY:-}" == "1" && $EUID -ne 0 ]]; then
+  echo "valid"; exit 0      # tests/host_wrappers_test.php; never honoured as root
+fi
+
+CB=$(command -v certbot || true)
+[[ -n "$CB" ]] || { echo "certbot is not installed" >&2; exit 3; }
+
+LOG=/var/log/opnmgr/certbot.log
+mkdir -p /var/log/opnmgr
+CMD=("$CB" certonly --nginx --non-interactive --agree-tos -m "$EMAIL" -d "$DOMAIN")
+[[ "$DRY" == "--dry-run" ]] && CMD+=(--dry-run)
+
+set +e
+{ echo "$(date -Iseconds) ${CMD[*]}"; "${CMD[@]}"; } >"$LOG" 2>&1
+rc=$?
+set -e
+chown root:www-data "$LOG" 2>/dev/null || true
+chmod 0640 "$LOG" 2>/dev/null || true
+
+if [[ $rc -eq 0 && -z "$DRY" ]]; then
+  systemctl reload nginx || true
+fi
+tail -n 60 "$LOG"
+exit $rc

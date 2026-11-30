@@ -190,48 +190,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       }
     }
     
-    if (!empty($_POST['acme_request'])) {
-      $acme_domain = trim($_POST['acme_domain'] ?? '');
-      $acme_email = trim($_POST['acme_email'] ?? '');
-      if ($acme_domain === '' || $acme_email === '') { $notice = 'Domain and email required'; }
-      else {
-        // persist acme settings before attempting certbot
-        save_setting('acme_domain',$acme_domain);
-        save_setting('acme_email',$acme_email);
-        // attempt certbot via restricted wrapper (uses sudo)
-        $wrapper = '/usr/local/sbin/opnmgr-certbot-wrapper';
-        if (!is_executable($wrapper)) { $notice = 'Certbot wrapper not available'; }
-        else {
-          // use dry-run to be safe from the web UI; operator can run full via UI if desired
-          $run = sprintf('sudo %s %s %s', escapeshellcmd($wrapper), escapeshellarg($acme_domain), escapeshellarg($acme_email));
-          $out = shell_exec($run . ' 2>&1');
-          $notice = 'Certbot run: '.htmlspecialchars(substr($out,0,800));
-        }
-      }
-    }
-
-    // Fail2Ban actions
-    if (!empty($_POST['fail2ban_action'])) {
-      $jail = trim($_POST['jail'] ?? '');
-      $ip = trim($_POST['ip'] ?? '');
-      $act = $_POST['fail2ban_action'];
-      $fbin = trim(shell_exec('command -v fail2ban-client || true'));
-      if (empty($fbin)) { $notice = 'fail2ban-client not available'; }
-      else {
-        if ($act === 'ban' && filter_var($ip, FILTER_VALIDATE_IP)) {
-          $cmd = sprintf('%s set %s banip %s', escapeshellcmd($fbin), escapeshellarg($jail), escapeshellarg($ip));
-          shell_exec($cmd . ' 2>&1');
-          $notice = 'Ban command issued.';
-        } elseif ($act === 'unban' && filter_var($ip, FILTER_VALIDATE_IP)) {
-          $cmd = sprintf('%s set %s unbanip %s', escapeshellcmd($fbin), escapeshellarg($jail), escapeshellarg($ip));
-          shell_exec($cmd . ' 2>&1');
-          $notice = 'Unban command issued.';
-        } elseif ($act === 'reload') {
-          shell_exec(escapeshellcmd($fbin) . ' reload 2>&1');
-          $notice = 'fail2ban reload requested.';
-        }
-      }
-    }
+    // ACME and fail2ban actions live on acme.php and fail2ban.php. Copies of
+    // both handlers sat here with no form posting to them (removed in 3.82.0).
   }
 }
 

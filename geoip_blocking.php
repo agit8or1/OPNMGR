@@ -128,10 +128,11 @@ include __DIR__ . '/inc/header.php';
     <div class="row mb-3">
         <div class="col-md-12">
             <h4><i class="fas fa-globe me-2"></i>GeoIP Blocking for OPNManager</h4>
-            <div class="alert alert-warning">
+            <div class="alert alert-danger">
                 <i class="fas fa-exclamation-triangle me-2"></i>
-                <strong>Important:</strong> This GeoIP blocking is for <strong>OPNManager access only</strong>, NOT for your firewall clients.
-                This controls which countries can access this management panel.
+                <strong>Not enforced.</strong> The country rules on this page are stored, but nothing applies them yet:
+                not this management panel and not your firewalls. Restrict access with your firewall or web server until
+                enforcement ships (roadmap item <code>policy.geoip</code>).
             </div>
         </div>
     </div>

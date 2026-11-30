@@ -262,6 +262,10 @@ if (!function_exists('store_firewall_backup')) {
               WHERE id = ?'
         )->execute(['ok', $firewallId]);
 
+        // A new configuration is exactly when drift can change.
+        require_once __DIR__ . '/config_drift.php';
+        drift_refresh_firewall($firewallId);
+
         return [
             'backup_id' => $backupId,
             'path'      => $target,

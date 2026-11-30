@@ -464,6 +464,20 @@ jobs:
       - name: Development status suite
         run: php tests/dev_status_test.php
 
+      # 3.82.0: the roadmap's deficiencies, fixed. Each suite names the
+      # defect it pins in its header.
+      - name: Roadmap deficiency suites (3.82.0)
+        run: |
+          php tests/system_backup_test.php
+          php tests/drift_refresh_test.php
+          php tests/campaign_tick_test.php
+          php tests/carp_split_brain_test.php
+          php tests/scope_pages_test.php
+          php tests/pushover_test.php
+          php tests/host_wrappers_test.php
+          php tests/user_documentation_test.php
+          php tests/cron_schedule_test.php
+
       - name: Release manifest signs and verifies
         run: |
           # downloads/ is gitignored (release artifacts are large binaries and

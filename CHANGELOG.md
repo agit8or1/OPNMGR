@@ -6,6 +6,42 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.82.0
+**Released**: November 30, 2026 | **Agent**: v1.8.2 (unchanged)
+
+Fixes the deficiencies the 3.81.4 roadmap audit recorded. Host steps are in
+[docs/UPGRADING.md](docs/UPGRADING.md#upgrading-to-3820). Nothing here has been
+exercised on a real firewall yet; each item is graded *Awaiting verification* in
+[ROADMAP.md](ROADMAP.md) until it has.
+
+### Fixed
+
+- **OPNManager self-backup and restore** (`system_backup.php`, new `inc/system_backup.php`). The restore branch could never run, and if it had, it would have copied any `configs/*` member of an uploaded archive into `inc/`. Backups now hold the database, `.env` and `keys/`, are written 0600 into a 0700 directory, and pass database credentials through a private option file instead of the command line. Restore accepts only archives this page created, replaces the database (definers stripped, so the application user can recreate views), and prints the manual steps for `.env` and keys
+- **Drift is evaluated automatically.** Every stored backup re-evaluates drift, and the alert evaluator refreshes stale states before reading them
+- **Incidents on deleted firewalls** are resolved through the normal path: timeline entry, audit entry and an `incident.resolved` integration event, so linked tickets close. Acknowledged ones are swept too, and their dedupe keys are released
+- **Host wrappers.** `acme.php` and `fail2ban.php` call root wrappers that existed only as hand-installed copies, and 3.81.3's sudoers file left them out, so both pages failed silently. `deploy/` now ships validating versions (the old certbot wrapper accepted `..` as a domain and then removed `/etc/letsencrypt`; the old service wrapper let www-data stop sshd, MySQL or ufw) and the sudoers file allows them. `acme.php` gains a dry-run button
+- **Fleet updates:** the *dispatch* action checked no role
+- **Clean installs get the in-app User Guide**: the builder upserts and `create_admin.php` runs it
+
+### Added
+
+- **Unattended update campaigns.** `cron/fleet_update_dispatch.php` (migration 0036) retries held targets (offline, outside the maintenance window, HA partner still updating), advances a clean, soaked ring when *auto-progress* is on, never after a failure, and marks campaigns completed. Before this, auto-progress was stored and read by nothing
+- **CARP split brain**: both members of a linked pair MASTER for the same VHID raises `carp.fault`, once per pair
+- **Customer scopes** can be assigned on the user edit page (audited) and are enforced on incidents, fleet updates and campaigns, log analysis, AI reports, the customer list and customer and site dropdowns
+- **Pushover delivery**: a recipient key on the Alerts page; incidents are pushed (critical at high priority) and recorded in the notification log beside email
+- `deploy/opnmanager.cron`: every registered job, on its registered schedule (tested against the `scheduled_tasks` registry)
+
+### Removed
+
+- `manage_groups.php` (orphaned; adding a group deleted every firewall named `temp-*`), `updates.php` (a mock left from the removed licensing model), `view_doc.php` (served untracked notes), `cron/cleanup_ai_reports.php` (unscheduled duplicate of `cleanup_old_reports.php`), and ACME/fail2ban handlers in `settings.php` that no form posted to
+
+### Changed
+
+- GeoIP blocking states plainly that its rules are stored and not enforced; enforcement stays on the roadmap
+- Nine new CI suites: `system_backup`, `drift_refresh`, `campaign_tick`, `carp_split_brain`, `scope_pages`, `pushover`, `host_wrappers`, `user_documentation`, `cron_schedule`
+
+---
+
 ## Version 3.81.4
 **Released**: November 30, 2026 | **Agent**: v1.8.2 (unchanged)
 
