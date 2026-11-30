@@ -1,14 +1,15 @@
 <?php
 /**
- * The development status must be impossible to inflate and must match the tree.
+ * The development status must follow the documented methodology and match the tree.
  *
  * Run with: php tests/dev_status_test.php      (no database needed)
  *
- * scripts/dev_status.php grades docs/roadmap.json. These checks pin the rules
- * that keep the percentage honest: complete needs real-firewall evidence and a
- * test CI runs, simulated evidence stops at awaiting verification, blocked and
- * deferred need a reason, items cannot be deleted, and the committed indicators
- * are exactly what the roadmap produces.
+ * scripts/dev_status.php grades docs/roadmap.json into three independent indicators
+ * (docs/DEVELOPMENT_STATUS.md). These checks pin the method: development credit by
+ * stage regardless of testing, testing and validation credit only where tests CI runs
+ * or a real validation exists, readiness only with all of them, future items and
+ * validation prerequisites excluded, items never deleted or quietly rescoped, and the
+ * committed indicators exactly what the inventory produces.
  */
 
 declare(strict_types=1);
@@ -32,33 +33,32 @@ function has(array $problems, string $needle): bool
 
 $roadmap = load_roadmap(rd(ROADMAP_JSON), ROADMAP_JSON);
 
-// --- The committed roadmap -------------------------------------------------
+// --- The committed inventory --------------------------------------------------
 $problems = validate($roadmap);
-check('docs/roadmap.json passes every grading rule', $problems === [], implode('; ', $problems));
-
+check('docs/roadmap.json passes every evidence rule', $problems === [], implode('; ', $problems));
 $catIds = array_column($roadmap['categories'], 'id');
 check('the twenty development categories are tracked', count($catIds) === 20);
-check('every status class is a known one', array_keys(STATUSES) === ['complete', 'awaiting_verification', 'partial', 'in_progress', 'planned', 'blocked', 'deferred']);
+check('development credits are the documented ones',
+    array_map(fn($v) => $v[0], DEVELOPMENT) === ['complete' => 100, 'substantial' => 75, 'partial' => 50, 'early' => 25, 'none' => 0]);
+check('test credits are the documented ones',
+    array_map(fn($v) => $v[0], TEST_LEVELS) === ['integration' => 50, 'unit' => 25, 'none' => 0]
+    && array_map(fn($v) => $v[0], VALIDATIONS) === ['production' => 50, 'lab' => 50, 'none' => 0]);
 
-foreach ($roadmap['items'] as $it) {
-    if ($it['status'] === 'complete') {
-        check("{$it['id']}: complete rests on real-device evidence", in_array($it['evidence'], REAL_EVIDENCE, true));
-    }
-}
-
-// Platform claims stay honest: nothing pfSense- or CARP-related is complete
+// Platform claims stay honest: nothing pfSense- or CARP-related is validated
 // while no such device has been available.
 foreach ($roadmap['items'] as $it) {
     if (preg_match('/pfsense|carp|\bha\./i', $it['id'] . ' ' . $it['title'])) {
-        check("{$it['id']}: no pfSense/CARP item is complete without a device", $it['status'] !== 'complete');
+        check("{$it['id']}: no pfSense/CARP item claims real validation without a device", $it['validation'] === 'none' && $it['readiness'] !== 'ready');
     }
 }
-$tenant = array_values(array_filter($roadmap['items'], fn($i) => $i['id'] === 'msp.tenant_logins'))[0] ?? null;
-check('tenant isolation is not claimed', $tenant !== null && $tenant['status'] === 'deferred');
+$byId = array_column($roadmap['items'], null, 'id');
+check('tenant isolation is not claimed', ($byId['msp.tenant_logins']['development'] ?? '') === 'none');
+check('GeoIP is not credited as built while nothing enforces it', in_array($byId['policy.geoip']['development'] ?? '', ['early', 'none'], true));
 
-// --- Inflation is refused ---------------------------------------------------
+// --- Evidence rules -----------------------------------------------------------
 $base = [
-    'id' => 'x.item', 'category' => $catIds[0], 'title' => 'X', 'note' => 'n',
+    'id' => 'x.item', 'category' => $catIds[0], 'title' => 'X', 'note' => 'n', 'scope' => 'current',
+    'development' => 'complete', 'testLevel' => 'integration', 'validation' => 'none', 'readiness' => 'not_ready',
     'implementation' => ['README.md'], 'tests' => ['tests/security_test.php'],
 ];
 $with = function (array $item) use ($roadmap): array {
@@ -66,76 +66,114 @@ $with = function (array $item) use ($roadmap): array {
     $r['items'][] = $item;
     return validate($r);
 };
-check('complete with only CI-simulated evidence is refused',
-    has($with($base + ['status' => 'complete', 'evidence' => 'integration']), 'complete needs real-device evidence'));
-check('complete with only unit tests is refused',
-    has($with($base + ['status' => 'complete', 'evidence' => 'unit']), 'complete needs real-device evidence'));
-check('complete without a test is refused',
-    has($with(['tests' => []] + $base + ['status' => 'complete', 'evidence' => 'production']), 'complete needs at least one test'));
-check('complete citing a test CI does not run is refused',
-    has($with(['tests' => ['tests/bootstrap.php']] + $base + ['status' => 'complete', 'evidence' => 'production']), 'is not run by .github/workflows/ci.yml'));
-check('awaiting verification without a test is refused',
-    has($with(['tests' => []] + $base + ['status' => 'awaiting_verification', 'evidence' => 'integration']), 'awaiting_verification needs at least one test'));
-check('a planned item cannot claim production evidence',
-    has($with($base + ['status' => 'planned', 'evidence' => 'production']), 'cannot claim real-device evidence'));
-check('deferred without a reason is refused',
-    has($with($base + ['status' => 'deferred', 'evidence' => 'none']), "deferred needs a 'reason'"));
-check('blocked without a reason is refused',
-    has($with($base + ['status' => 'blocked', 'evidence' => 'none']), "blocked needs a 'reason'"));
-check('an implementation path that does not exist is refused',
-    has($with(['implementation' => ['no/such/file.php']] + $base + ['status' => 'partial', 'evidence' => 'none']), 'path does not exist'));
-check('an unknown status is refused',
-    has($with($base + ['status' => 'done', 'evidence' => 'production']), "unknown status 'done'"));
+check('a complete, tested, unvalidated item is valid', $with($base) === []);
+check('a complete item without any test is valid (untested is not incomplete)',
+    $with(['testLevel' => 'none', 'tests' => []] + $base) === []);
+check('ready without real validation is refused',
+    has($with(['readiness' => 'ready'] + $base), 'ready needs validation on a real firewall'));
+check('ready without a CI test is refused',
+    has($with(['readiness' => 'ready', 'validation' => 'production', 'testLevel' => 'none', 'tests' => []] + $base), 'ready needs a test that CI runs'));
+check('ready while not complete is refused',
+    has($with(['readiness' => 'ready', 'validation' => 'production', 'development' => 'substantial'] + $base), "ready needs development 'complete'"));
+check('ready while blocked is refused',
+    has($with(['readiness' => 'ready', 'validation' => 'production', 'blockedBy' => 'needs hardware'] + $base), 'blocked item cannot be ready'));
+check('a future item cannot be ready',
+    has($with(['readiness' => 'ready', 'validation' => 'production', 'scope' => 'future', 'reason' => 'later release'] + $base), 'only a current-release item can be ready'));
+check('a test level without tests is refused',
+    has($with(['tests' => []] + $base), "testLevel 'integration' needs tests"));
+check('a test CI does not run is refused',
+    has($with(['tests' => ['tests/bootstrap.php']] + $base), 'is not run by .github/workflows/ci.yml'));
+check('tests declared as none are refused',
+    has($with(['testLevel' => 'none'] + $base), "testLevel cannot be 'none'"));
+check('development credit needs implementation paths',
+    has($with(['implementation' => []] + $base), "development 'complete' needs the implementation paths"));
+check('a missing implementation path is refused',
+    has($with(['implementation' => ['no/such/file.php']] + $base), 'path does not exist'));
+check('an unbuilt item cannot claim validation',
+    has($with(['development' => 'none', 'testLevel' => 'none', 'tests' => [], 'implementation' => [], 'validation' => 'production'] + $base), 'nothing can be validated'));
+check('an unbuilt item cannot claim tests',
+    has($with(['development' => 'none', 'implementation' => []] + $base), 'nothing can be tested'));
+check('future items need a reason', has($with(['scope' => 'future'] + $base), "future item needs a 'reason'"));
+check('validation prerequisites need a reason', has($with(['scope' => 'validation'] + $base), "validation item needs a 'reason'"));
+check('unknown levels are refused', has($with(['development' => 'done'] + $base), "unknown development 'done'"));
+check('schema 1 fields are refused', has($with(['status' => 'complete'] + $base), 'schema 1'));
 $dup = $roadmap;
 $dup['items'][] = $roadmap['items'][0];
 check('duplicate item ids are refused', has(validate($dup), 'duplicate id'));
 
 // --- Arithmetic ---------------------------------------------------------------
 $s = stats($roadmap);
-check('percent is complete / every tracked item, rounded down', $s['percent'] === intdiv($s['complete'] * 100, $s['total']));
-check('status counts add up to the total', array_sum($s['counts']) === $s['total']);
-check('evidence counts add up to the total', array_sum($s['evidence']) === $s['total']);
-check('category totals add up to the total', array_sum(array_column($s['categories'], 'total')) === $s['total']);
-check('pct() rounds down', pct(2, 3) === 66 && pct(0, 0) === 0 && pct(3, 3) === 100);
+$cur = array_values(array_filter($roadmap['items'], fn($i) => $i['scope'] === 'current'));
+$n = count($cur);
+$dev = array_sum(array_map(fn($i) => DEVELOPMENT[$i['development']][0], $cur));
+$tst = array_sum(array_map(fn($i) => TEST_LEVELS[$i['testLevel']][0] + VALIDATIONS[$i['validation']][0], $cur));
+$rdy = count(array_filter($cur, fn($i) => $i['readiness'] === 'ready'));
+check('development = stage credit / current items, rounded down', $s['indicators']['development']['percent'] === intdiv($dev, $n));
+check('testing = (test + validation credit) / current items, rounded down', $s['indicators']['testing']['percent'] === intdiv($tst, $n));
+check('readiness = ready / current items, rounded down', $s['indicators']['readiness']['percent'] === intdiv($rdy * 100, $n));
+check('stage counts add up to the current items', array_sum($s['classes']) === $s['current']);
+check('scope counts add up to every tracked item', array_sum($s['scopes']) === count($roadmap['items']));
+check('category current counts add up', array_sum(array_column($s['categories'], 'current')) === $s['current']);
+check('readiness never exceeds development', $s['indicators']['readiness']['percent'] <= $s['indicators']['development']['percent']);
 
-// Planned and deferred items count against completion: removing unfinished
-// work must lower the denominator only by being visible.
-$fewer = $roadmap;
-$fewer['items'] = array_values(array_filter($roadmap['items'], fn($i) => $i['status'] !== 'planned'));
-check('dropping planned items would raise the percentage (which is why removal is refused)',
-    stats($fewer)['percent'] >= $s['percent']);
+// The separation the methodology exists for: testing never changes development.
+$untested = $roadmap;
+foreach ($untested['items'] as &$it) { $it['testLevel'] = 'none'; $it['tests'] = []; $it['validation'] = 'none'; $it['readiness'] = 'not_ready'; }
+unset($it);
+$su = stats($untested);
+check('removing every test and validation leaves development unchanged', $su['indicators']['development']['percent'] === $s['indicators']['development']['percent']);
+check('... and drops testing and readiness to zero', $su['indicators']['testing']['percent'] === 0 && $su['indicators']['readiness']['percent'] === 0);
+
+// Future items are excluded: adding one changes nothing.
+$more = $roadmap;
+$more['items'][] = ['id' => 'x.future', 'category' => $catIds[0], 'title' => 'F', 'note' => 'n', 'scope' => 'future', 'reason' => 'a later release',
+    'development' => 'none', 'testLevel' => 'none', 'validation' => 'none', 'readiness' => 'not_ready'];
+check('adding a future item does not change any indicator', stats($more)['indicators'] === $s['indicators']);
+$moreCur = $roadmap;
+$moreCur['items'][] = ['scope' => 'current'] + end($more['items']);
+check('adding an unstarted current item lowers development', stats($moreCur)['indicators']['development']['credit'] === $s['indicators']['development']['credit']
+    && stats($moreCur)['indicators']['development']['max'] === $s['indicators']['development']['max'] + 100);
 
 // --- Generated files ----------------------------------------------------------
 $a = generate($roadmap);
-$b = generate($roadmap);
-check('generation is deterministic', $a === $b);
+check('generation is deterministic', $a === generate($roadmap));
 foreach ($a as $file => $content) {
     check("{$file} is current (run php scripts/dev_status.php)", @file_get_contents(ROOT . '/' . $file) === $content);
 }
-foreach (['docs/dev-status.svg', 'docs/dev-status-dark.svg', 'docs/dev-status-badge.svg'] as $svg) {
-    $x = @simplexml_load_string($a[$svg]);
-    check("{$svg} is well-formed XML", $x !== false);
+foreach (['docs/dev-status.svg', 'docs/dev-status-dark.svg', 'docs/dev-status-badge.svg', 'docs/dev-status-testing-badge.svg', 'docs/dev-status-readiness-badge.svg'] as $svg) {
+    check("{$svg} is well-formed XML", @simplexml_load_string($a[$svg]) !== false);
 }
 check('light and dark indicators differ', $a['docs/dev-status.svg'] !== $a['docs/dev-status-dark.svg']);
 check('the dark indicator uses a dark background', str_contains($a['docs/dev-status-dark.svg'], 'fill="#0d1117"'));
 $json = json_decode($a['docs/dev-status.json'], true);
-check('dev-status.json carries completion and the evidence split',
-    isset($json['completion']['percent'], $json['evidence']['production'], $json['realFirewallVerified']) && count($json['categories']) === 20);
+check('dev-status.json carries three separate indicators',
+    isset($json['indicators']['development']['percent'], $json['indicators']['testing']['percent'], $json['indicators']['readiness']['percent']) && count($json['categories']) === 20);
+check('dev-status.json carries every item with its own fields',
+    count($json['items']) === count($roadmap['items']) && isset($json['items'][0]['development'], $json['items'][0]['testLevel'], $json['items'][0]['validation'], $json['items'][0]['readiness']));
 check('README carries the generated block once', substr_count($a['README.md'], '<!-- dev-status:start') === 1);
+check('README shows all three badges', str_contains($a['README.md'], 'dev-status-testing-badge.svg') && str_contains($a['README.md'], 'dev-status-readiness-badge.svg'));
+check('no single combined percentage is published', !preg_match('/\d+% complete/', $a['README.md'] . $a['ROADMAP.md']));
+check('the methodology document exists and states the credits', str_contains(rd('docs/DEVELOPMENT_STATUS.md'), 'Substantially implemented'));
 check('nothing generated depends on the clock', !str_contains($a['ROADMAP.md'], date('Y-m-d H:')));
 
 // --- Reconciliation -----------------------------------------------------------
 $rc = 0;
 git('cat-file -e HEAD:' . ROADMAP_JSON, $rc);
-if ($rc === 0) {
-    $headRoadmap = load_roadmap(git('show HEAD:' . ROADMAP_JSON), 'HEAD');
+$headRoadmap = $rc === 0 ? load_roadmap(git('show HEAD:' . ROADMAP_JSON), 'HEAD') : null;
+if ($headRoadmap !== null && ($headRoadmap['schema'] ?? 1) === SCHEMA) {
     $removed = $headRoadmap;
     $gone = array_shift($removed['items']);
-    check('removing an item fails reconciliation',
-        has(reconcile('HEAD', 'HEAD', $removed), "item {$gone['id']} was removed"));
+    check('removing an item fails reconciliation', has(reconcile('HEAD', 'HEAD', $removed), "item {$gone['id']} was removed"));
+    $rescoped = $headRoadmap;
+    foreach ($rescoped['items'] as &$it) {
+        if ($it['scope'] === 'current' && $it['development'] !== 'complete') { $it['scope'] = 'future'; $it['reason'] = 'moved'; $moved = $it['id']; break; }
+    }
+    unset($it);
+    check('moving an unfinished item out of the current release needs a trailer',
+        has(reconcile('HEAD', 'HEAD', $rescoped), "item {$moved} moved out of the current release"));
     check('an unchanged range reconciles', reconcile('HEAD', 'HEAD', $headRoadmap) === []);
 } else {
-    echo "skip: HEAD has no docs/roadmap.json yet (reconciliation checks run once it is committed)\n";
+    echo "skip: HEAD has no schema-2 docs/roadmap.json yet (reconciliation checks run once it is committed)\n";
 }
 check('tests and docs are not product code', !preg_match(RELEVANT, 'tests/x_test.php') && !preg_match(RELEVANT, 'docs/a.md'));
 check('pages, inc/ and the agent are product code',

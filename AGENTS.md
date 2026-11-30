@@ -10,16 +10,18 @@ security fixes, refactors that touch product code, and releases. It is not a one
 **No task is complete until the roadmap and the development statistics are reconciled and the CI checks
 below pass.**
 
-`docs/roadmap.json` is the authoritative roadmap. Everything else (`ROADMAP.md`, `docs/dev-status.json`,
-`docs/dev-status.svg`, `docs/dev-status-dark.svg`, `docs/dev-status-badge.svg` and the block between the
-`dev-status` markers in `README.md`) is generated from it by `scripts/dev_status.php`.
+`docs/roadmap.json` is the authoritative feature inventory. Everything else (`ROADMAP.md`,
+`docs/dev-status.json`, `docs/dev-status.svg`, `docs/dev-status-dark.svg`, the three badges
+`docs/dev-status-badge.svg`, `docs/dev-status-testing-badge.svg`, `docs/dev-status-readiness-badge.svg`,
+and the block between the `dev-status` markers in `README.md`) is generated from it by
+`scripts/dev_status.php`. The methodology is [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md).
 
 Before every push:
 
 1. **Reconcile the change against `docs/roadmap.json`.**
    - Add newly built features, newly found deficiencies and outstanding work as items.
-   - Update an existing item whenever its implementation or verification status changes, including its
-     `evidence`, `note`, `implementation` and `tests`.
+   - Update an existing item whenever its implementation or verification changes: `development`,
+     `testLevel` and `tests`, `validation`, `readiness`, `note`, `implementation`.
 2. **Regenerate**: `php scripts/dev_status.php`.
 3. **Commit the generated files in the same commit as the change** they describe. Never in a later
    "update stats" commit.
@@ -32,25 +34,39 @@ Before every push:
 
 Enable the hook once per clone: `git config core.hooksPath scripts/git-hooks`.
 
-### Grading: never inflate
+### Grading: three separate indicators
 
-- **Complete** needs all three: the implementation, at least one test that `.github/workflows/ci.yml`
-  actually runs, and evidence from a real firewall or the real installation (`production`, or `lab` for a
-  recorded run on a real device). The generator refuses anything less.
-- Tests against fixtures, stubs, mocks, a local manager or simulated firewalls reach **Awaiting
-  verification** at most, however thorough they are. Say which in the note.
-- Works in production but has no automated test: **Partial**, with the gap named.
-- **Blocked** and **Deferred** need a `reason`.
-- Do not overstate platforms (only OPNsense has been run on real hardware; pfSense has not), tenant
-  isolation (there is none, by design: customers are groupings, not logins), security capabilities or
-  production readiness. When unsure, choose the lower status and say why in the note.
+The project reports **Development**, **Testing & validation** and **Production readiness** separately,
+never as one combined percentage. Full rules: [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md).
+
+- **`development`** measures what is built: `complete` 100, `substantial` 75, `partial` 50, `early` 25,
+  `none` 0. A feature that is fully implemented is `complete` even if it is untested, unvalidated,
+  unreviewed, not formally accepted, or has minor or cosmetic bugs. Do not mark a feature incomplete
+  only because it lacks tests. Fundamentally missing functionality or a major functional defect gets
+  partial credit. Placeholders, mocks, empty interfaces and stubs get none.
+- **`testLevel`** records the strongest tests that `.github/workflows/ci.yml` actually runs:
+  `integration` (real database and scripts, simulated firewall), `unit` (fixtures and mocks), or
+  `none`. **`validation`** records real use: `production` (the maintainer's firewalls or installation)
+  or `lab` (a recorded run on a real device). Simulated tests are never validation.
+- **`readiness`** is `ready` only for a current item that is complete, tested in CI, validated for real
+  and not blocked. The generator refuses anything less.
+- **`scope`**: only `current` items count. Future releases, optional enhancements and aspirational
+  items are `future`. Equipment and test campaigns (a CARP pair, a pfSense device) are `validation`.
+  Both need a `reason`, and neither is counted.
+- Never fabricate evidence: no tests that CI does not run, no validation that did not happen. Do not
+  overstate platforms (only OPNsense has run on real hardware; pfSense has not), tenant isolation
+  (there is none, by design), security capabilities or production readiness. When unsure, choose the
+  lower level and say why in the note.
 
 ### Preserve history
 
 - **Never delete an item.** Completed items stay as the record of what shipped. Unfinished items stay
-  in the denominator: removing them would raise the percentage without any work being done. Something
-  abandoned or out of scope becomes `deferred` with a reason. CI fails a change that removes an item.
-- A regression (complete to something lower) is allowed and must be recorded honestly in the note.
+  in the denominator: removing them would raise the percentages without any work being done. Something
+  abandoned or out of scope moves to `future` with a reason. CI fails a change that removes an item.
+- Moving a `current` item to `future` or `validation` needs a `Roadmap-rescope: <item-id> - <reason>`
+  commit trailer. CI fails the change without it.
+- A regression (a lower development level, or losing readiness) is allowed and must be recorded
+  honestly in the note. CI reports it.
 - Keep item ids stable; titles and notes may be reworded.
 
 ### What CI enforces
@@ -59,8 +75,8 @@ On every push and pull request:
 
 - **`PHP syntax`** (a required check on `main`) runs `scripts/dev_status.php --check` (generated files
   current, every grading rule satisfied, every cited path exists, every cited test is run by CI) and
-  `--reconcile` (no item removed; product code never changes without a roadmap change or a `Roadmap:`
-  trailer).
+  `--reconcile` (no item removed or quietly rescoped; product code never changes without a roadmap change
+  or a `Roadmap:` trailer).
 - **`Development status`** (`.github/workflows/dev-status.yml`) recalculates everything independently,
   runs `tests/dev_status_test.php`, writes the figures to the job summary, and fails when anything is
   stale or unreconciled. It never pushes to `main`.

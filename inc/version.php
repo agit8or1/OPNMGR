@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-11-30'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Roadmap deficiencies'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Three progress indicators'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,18 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.82.1',
+            'date' => '2026-11-30',
+            'type' => 'patch',
+            'title' => 'Three progress indicators',
+            'changes' => [
+                'CHANGED: Development status is reported as three separate indicators (development, testing & validation, production readiness) instead of one percentage that counted only work proven on a real firewall',
+                'CHANGED: docs/roadmap.json schema 2 records scope, development level, test level, validation and readiness separately for every item; the method is in docs/DEVELOPMENT_STATUS.md',
+                'CHANGED: Future releases, optional enhancements and validation prerequisites are listed but excluded from the figures; moving a current item out of scope needs a Roadmap-rescope trailer',
+                'CORRECTED: GeoIP blocking is graded early (rules are stored, nothing enforces them) and the approved-command catalogue partial (nothing consults it)',
+            ],
+        ],
         [
             'version' => '3.82.0',
             'date' => '2026-11-30',
