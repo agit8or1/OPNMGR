@@ -6,6 +6,29 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.83.0
+**Released**: November 30, 2026 | **Agent**: v1.8.2 (unchanged)
+
+The approved command catalogue now does what its page implied: it can gate the raw shell. No migrations.
+
+- **Three raw shell modes** under Settings > Security policy: *Off* (the default), *Approved commands only*
+  and *Any command*. Existing installs keep their behaviour: the raw shell switch that was on becomes
+  *Any command*, and the one that was off stays *Off*.
+- **Approved commands only** queues a raw command only when it matches an entry in the catalogue. The
+  matched entry decides the risk recorded on the command, whether `confirm_raw` is needed, and the
+  timeout, which is enforced on the firewall with `timeout(1)` when it is under the agent's 300 seconds.
+  When several entries match, the strictest terms apply. Refusals are audited.
+- **Matching cannot be escaped.** A `%` stands for exactly one plain argument (letters, digits and
+  `. _ : / @ = + , -`). It cannot hold spaces, quotes, shell characters or `..`, and cannot start with
+  `-`. Before this release the unused validator matched with SQL `LIKE`, under which `ping -c 4 %` also
+  approved `ping -c 4 x; rm -rf /`.
+- **Catalogue page.** Entries are validated (no leading wildcard, known category and risk, timeout 1-300
+  seconds), additions and removals are audited, the page shows the current mode, and a command can be
+  tested against the catalogue. Settings links to it.
+- `api/validate_command.php` previews what the queue would do, using the same matcher.
+
+---
+
 ## Version 3.82.1
 **Released**: November 30, 2026 | **Agent**: v1.8.2 (unchanged)
 

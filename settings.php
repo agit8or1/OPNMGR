@@ -68,10 +68,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!empty($_POST['save_security_policy'])) {
       if (function_exists('can') && can('security.manage')) {
         $claim = (int)($_POST['agent_claim_window_hours'] ?? 24);
+        $rawMode = (string)($_POST['raw_command_mode'] ?? 'off');
         if ($claim < 0 || $claim > 720) {
           $notice = 'Enrolment claim window must be between 0 and 720 hours.';
+        } elseif (!in_array($rawMode, ['off', 'approved', 'any'], true)) {
+          $notice = 'Unknown raw command mode.';
         } else {
-          save_setting('raw_command_enabled', !empty($_POST['raw_command_enabled']) ? '1' : '0');
+          // raw_command_mode decides (3.83.0); raw_command_enabled is kept in
+          // step for anything that still reads the older switch.
+          save_setting('raw_command_mode', $rawMode);
+          save_setting('raw_command_enabled', $rawMode === 'off' ? '0' : '1');
           save_setting('require_mfa_for_admins', !empty($_POST['require_mfa_for_admins']) ? '1' : '0');
           save_setting('agent_claim_window_hours', (string)$claim);
           header('Location: /settings.php?notice=' . urlencode('Security policy saved.'));
@@ -347,7 +353,9 @@ include __DIR__ . '/inc/header.php';
   <!-- Security policy (3.80.1) -->
   <?php if (function_exists('can') && can('security.manage')):
     // A missing row is the secure default: raw shell off, MFA required.
-    $sp_raw   = ($rows['raw_command_enabled'] ?? '0') === '1';
+    $sp_raw   = in_array($rows['raw_command_mode'] ?? '', ['off', 'approved', 'any'], true)
+        ? $rows['raw_command_mode']
+        : ((($rows['raw_command_enabled'] ?? '0') === '1') ? 'any' : 'off');
     $sp_mfa   = ($rows['require_mfa_for_admins'] ?? '1') === '1';
     $sp_claim = (int)($rows['agent_claim_window_hours'] ?? 24);
   ?>
@@ -364,12 +372,14 @@ include __DIR__ . '/inc/header.php';
             <label class="form-check-label small" for="require_mfa_for_admins">Require two-factor authentication for administrators</label>
           </div>
           <p class="text-muted small mb-2">Administrators without a second factor are sent to enrol at their next request, not locked out.</p>
-          <div class="form-check form-switch mb-1">
-            <input class="form-check-input" type="checkbox" role="switch" id="raw_command_enabled"
-                   name="raw_command_enabled" value="1" <?= $sp_raw ? 'checked' : '' ?>>
-            <label class="form-check-label small" for="raw_command_enabled">Allow raw shell commands (administrators only)</label>
-          </div>
-          <p class="text-muted small mb-2">Runs free-form commands as root on firewalls. Structured operations work either way.</p>
+          <label class="form-label small mb-1" for="raw_command_mode">Raw shell commands (administrators only)</label>
+          <select class="form-select form-select-sm mb-1" style="max-width:22rem" id="raw_command_mode" name="raw_command_mode">
+            <option value="off" <?= $sp_raw === 'off' ? 'selected' : '' ?>>Off</option>
+            <option value="approved" <?= $sp_raw === 'approved' ? 'selected' : '' ?>>Approved commands only</option>
+            <option value="any" <?= $sp_raw === 'any' ? 'selected' : '' ?>>Any command (unrestricted root shell)</option>
+          </select>
+          <p class="text-muted small mb-2">Raw commands run as root on firewalls. <em>Approved commands only</em> accepts just the
+            patterns in the <a href="/approved_commands.php">approved command catalogue</a>. Structured operations work in every mode.</p>
           <label class="form-label small mb-1" for="agent_claim_window_hours">Enrolment claim window (hours)</label>
           <input type="number" class="form-control form-control-sm mb-1" style="max-width:8rem" min="0" max="720"
                  id="agent_claim_window_hours" name="agent_claim_window_hours" value="<?= $sp_claim ?>">
