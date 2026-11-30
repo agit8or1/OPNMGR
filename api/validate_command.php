@@ -1,7 +1,15 @@
 <?php
+/**
+ * Preview: would this raw command be accepted, and on what terms?
+ *
+ * Uses the same matcher api/queue_command.php enforces
+ * (inc/approved_commands.php), so the answer is the one the queue would give.
+ * Queues nothing. Before 3.83.0 this matched with SQL LIKE, under which
+ * 'ping -c 4 %' also approved 'ping -c 4 x; rm -rf /', and nothing called it.
+ */
 require_once __DIR__ . '/../inc/bootstrap.php';
-
-require_once __DIR__ . '/../inc/logging.php';
+require_once __DIR__ . '/../inc/agent_commands.php';
+require_once __DIR__ . '/../inc/approved_commands.php';
 requireLogin();
 requireAdmin();
 
@@ -13,9 +21,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-$input = json_decode(file_get_contents('php://input'), true);
-
-// CSRF validation
+$input = json_decode(file_get_contents('php://input'), true) ?: [];
 $csrf_token = $input['csrf'] ?? $_POST['csrf_token'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
 if (!csrf_verify($csrf_token)) {
     http_response_code(403);
@@ -23,79 +29,33 @@ if (!csrf_verify($csrf_token)) {
     exit;
 }
 
-$command = $input['command'] ?? '';
-$firewall_id = $input['firewall_id'] ?? 0;
-
-if (empty($command) || !$firewall_id) {
-    echo json_encode(['success' => false, 'error' => 'Missing required fields']);
+$command = trim((string)($input['command'] ?? ''));
+if ($command === '') {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'error' => 'Missing command']);
     exit;
 }
 
-/**
- * Validate command against approved patterns
- * Uses SQL LIKE with % wildcards for pattern matching
- */
-function validateCommand($command, $DB) {
-    // Clean the command
-    $command = trim($command);
-    
-    // Check against approved patterns
-    $stmt = db()->prepare('SELECT * FROM approved_commands WHERE ? LIKE command_pattern ORDER BY risk_level');
-    $stmt->execute([$command]);
-    $matches = $stmt->fetchAll(PDO::FETCH_ASSOC);
-    
-    if (empty($matches)) {
-        return [
-            'valid' => false, 
-            'error' => 'Command not in approved list',
-            'risk_level' => 'UNKNOWN'
-        ];
-    }
-    
-    // Return the best match (lowest risk level)
-    $match = $matches[0];
-    
-    return [
-        'valid' => true,
-        'match' => $match,
-        'risk_level' => $match['risk_level'],
-        'requires_confirmation' => (bool)$match['requires_confirmation'],
-        'timeout_seconds' => (int)$match['timeout_seconds'],
-        'category' => $match['category'],
-        'description' => $match['description']
-    ];
-}
-
 try {
-    $validation = validateCommand($command, db());
-    
-    if (!$validation['valid']) {
-        log_error('security', "Rejected command for firewall $firewall_id: $command", null, $firewall_id);
-        echo json_encode([
-            'success' => false,
-            'valid' => false,
-            'error' => $validation['error'],
-            'risk_level' => $validation['risk_level']
-        ]);
-        exit;
-    }
-    
-    // Log approved command
-    log_info('security', "Approved command for firewall $firewall_id: $command (Risk: {$validation['risk_level']})", null, $firewall_id);
-    
+    $mode = raw_command_mode();
+    $check = approved_command_check($command);
+    $accepted = $mode === 'any' || ($mode === 'approved' && $check['approved']);
+    // In 'any' mode the queue treats every command as unrestricted (CRITICAL,
+    // confirmation required); catalogue terms apply only in 'approved' mode.
+    $terms = $mode === 'approved' && $check['approved'];
     echo json_encode([
-        'success' => true,
-        'valid' => true,
-        'command' => $command,
-        'risk_level' => $validation['risk_level'],
-        'requires_confirmation' => $validation['requires_confirmation'],
-        'timeout_seconds' => $validation['timeout_seconds'],
-        'category' => $validation['category'],
-        'description' => $validation['description']
+        'success'               => true,
+        'mode'                  => $mode,
+        'accepted'              => $accepted,
+        'approved'              => $check['approved'],
+        'risk_level'            => $terms ? $check['risk'] : ($accepted ? 'CRITICAL' : null),
+        'requires_confirmation' => $terms ? $check['requires_confirmation'] : true,
+        'timeout_seconds'       => $terms ? $check['timeout_seconds'] : null,
+        'description'           => $check['description'],
+        'matched_patterns'      => array_map(fn($m) => $m['command_pattern'], $check['matches']),
     ]);
-    
-} catch (Exception $e) {
-    log_error('system', "Command validation error: " . $e->getMessage(), null, $firewall_id);
+} catch (Throwable $e) {
+    error_log('validate_command.php: ' . $e->getMessage());
     http_response_code(500);
     echo json_encode(['success' => false, 'error' => 'Validation error']);
 }

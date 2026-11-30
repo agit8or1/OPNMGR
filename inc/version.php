@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-11-30'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Three progress indicators'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Approved command catalogue'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,18 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.83.0',
+            'date' => '2026-11-30',
+            'type' => 'minor',
+            'title' => 'Approved command catalogue',
+            'changes' => [
+                'NEW: Raw shell has three modes under Settings > Security policy: off, approved commands only, and unrestricted',
+                'NEW: In approved mode a raw command must match the approved command catalogue; the matched entry sets its risk, whether it needs confirmation, and its timeout',
+                'FIXED: Catalogue wildcards stand for one plain argument and can no longer carry shell syntax; the old validator matched with SQL LIKE',
+                'NEW: The catalogue page validates entries, audits additions and removals, shows the current mode and tests a command against the catalogue',
+            ],
+        ],
         [
             'version' => '3.82.1',
             'date' => '2026-11-30',

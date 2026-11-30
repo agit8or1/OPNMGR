@@ -18,6 +18,15 @@ a database backup first.
 
 ---
 
+## Upgrading to 3.83.0
+
+No migrations and no host steps. Your raw shell setting carries over: if it was on, it becomes
+*Any command*; if it was off, it stays *Off*. To restrict it to the approved command catalogue, choose
+*Approved commands only* under **Settings > Security policy**. Review the catalogue first
+(**Settings > Approved command catalogue**): every pattern is shown there and can be tested.
+
+---
+
 ## Upgrading to 3.82.0
 
 One migration (0036, registers the update campaign driver). Run the general

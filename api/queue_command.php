@@ -9,15 +9,18 @@
  *
  * Requirements enforced here:
  *   - administrator role (configurable via raw_command_admin_only)
- *   - the capability can be switched off entirely (raw_command_enabled)
+ *   - the capability can be switched off entirely, or limited to the approved
+ *     command catalogue (raw_command_mode: off | approved | any)
  *   - valid CSRF token
- *   - explicit confirmation flag from the caller
+ *   - explicit confirmation flag from the caller (an approved command whose
+ *     catalogue entry does not ask for confirmation is exempt)
  *   - the command, the user, the source IP, the target firewall and the
  *     timestamp are all written to the audit log before the agent ever sees it
  */
 
 require_once __DIR__ . '/../inc/bootstrap.php';
 require_once __DIR__ . '/../inc/agent_commands.php';
+require_once __DIR__ . '/../inc/approved_commands.php';
 
 header('Content-Type: application/json');
 
@@ -77,13 +80,40 @@ if (!$firewall_id || !$command) {
     exit;
 }
 
-// Explicit acknowledgement that this is the advanced, unvalidated path. The UI
-// sets this from its confirmation dialog; a stray API call without it fails.
-if (!$confirmed) {
+// In 'approved' mode the command must match the approved command catalogue
+// (inc/approved_commands.php), whose wildcards cannot carry shell syntax. The
+// matched entry sets the risk, the timeout and whether confirmation is needed.
+$mode = raw_command_mode();
+$approval = null;
+if ($mode === 'approved') {
+    $approval = approved_command_check($command);
+    if (!$approval['approved']) {
+        audit_log('command.raw', [
+            'success'     => false,
+            'firewall_id' => $firewall_id,
+            'message'     => 'Raw command rejected: it matches no entry in the approved command catalogue',
+            'metadata'    => ['command' => substr($command, 0, 2000)],
+        ]);
+        http_response_code(403);
+        echo json_encode([
+            'success' => false,
+            'message' => 'This command is not in the approved command catalogue. Only approved commands may run (Settings > Security policy).',
+        ]);
+        exit;
+    }
+}
+
+// Explicit acknowledgement that this is the advanced path. The UI sets this
+// from its confirmation dialog; a stray API call without it fails. An approved
+// command whose catalogue entry does not ask for confirmation is exempt.
+$needsConfirmation = $approval === null || $approval['requires_confirmation'];
+if ($needsConfirmation && !$confirmed) {
     http_response_code(400);
     echo json_encode([
         'success' => false,
-        'message' => 'Raw shell execution requires explicit confirmation (confirm_raw).',
+        'message' => $approval === null
+            ? 'Raw shell execution requires explicit confirmation (confirm_raw).'
+            : 'This approved command requires explicit confirmation (confirm_raw).',
         'hint'    => 'Structured operations are available at api/queue_action.php and do not require this.',
     ]);
     exit;
@@ -95,9 +125,12 @@ try {
     // including the command text.
     $queued = queue_firewall_command(
         $firewall_id,
-        $command,
-        $description !== '' ? $description : 'Raw shell command',
-        ['is_raw' => true, 'risk' => 'CRITICAL']
+        $approval === null ? $command : approved_command_with_timeout($command, $approval['timeout_seconds']),
+        $description !== '' ? $description : ($approval === null ? 'Raw shell command' : 'Approved command: ' . $approval['description']),
+        $approval === null
+            ? ['is_raw' => true, 'risk' => 'CRITICAL']
+            : ['is_raw' => true, 'risk' => $approval['risk'],
+               'parameters' => ['approved_command_ids' => array_map(fn($m) => (int)$m['id'], $approval['matches']), 'command' => $command]]
     );
 
     if (!$queued['ok']) {
@@ -111,6 +144,8 @@ try {
         'message'    => "Command queued for firewall {$queued['hostname']}",
         'command_id' => $queued['command_id'],
         'raw'        => true,
+        'approved'   => $approval !== null,
+        'risk'       => $approval['risk'] ?? 'CRITICAL',
     ]);
 
 } catch (Exception $e) {

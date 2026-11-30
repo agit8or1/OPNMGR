@@ -589,15 +589,16 @@
     },
     {
       "id": "api.approved_commands", "category": "api", "title": "Approved command catalogue",
-      "scope": "current", "development": "partial", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "The catalogue page adds and deletes patterns (administrator-only), but nothing consults it: api/validate_command.php has no caller, and the agent command path uses its own validated action list. The catalogue gates nothing yet.",
-      "implementation": ["approved_commands.php"]
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "Since 3.83.0 the catalogue gates the raw shell when Settings > Security policy is set to 'Approved commands only': api/queue_command.php refuses anything that matches no entry and applies the entry's risk, confirmation and timeout (enforced on the firewall with timeout(1)). A wildcard is one plain argument and cannot carry shell syntax; the old SQL LIKE validator, under which 'ping -c 4 %' approved 'ping -c 4 x; rm -rf /', is gone. Tested against the real endpoints in CI. Not validated: the raw shell is off on the maintainer's installation, so no approved command has run on a real firewall.",
+      "implementation": ["approved_commands.php", "inc/approved_commands.php", "api/queue_command.php", "api/validate_command.php"],
+      "tests": ["tests/approved_commands_test.php"]
     },
     {
       "id": "api.raw_shell", "category": "api", "title": "Audited raw shell, off by default",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
-      "note": "Off on clean installs and on the maintainer's installation; when on, administrator-only and audited.",
-      "implementation": ["inc/agent_commands.php"],
+      "note": "Off on clean installs and on the maintainer's installation; when on, administrator-only and audited. Since 3.83.0 it has three modes: off, approved commands only (api.approved_commands) and unrestricted.",
+      "implementation": ["inc/agent_commands.php", "api/queue_command.php"],
       "tests": ["tests/secure_defaults_test.php", "tests/security_test.php"]
     },
     {

@@ -478,6 +478,9 @@ jobs:
           php tests/user_documentation_test.php
           php tests/cron_schedule_test.php
 
+      - name: Approved command catalogue gates the raw shell (3.83.0)
+        run: php tests/approved_commands_test.php
+
       - name: Release manifest signs and verifies
         run: |
           # downloads/ is gitignored (release artifacts are large binaries and

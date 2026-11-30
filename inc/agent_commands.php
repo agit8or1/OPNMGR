@@ -553,28 +553,45 @@ if (!function_exists('queue_firewall_command')) {
     }
 }
 
+if (!function_exists('raw_command_mode')) {
+    /**
+     * How much of the raw shell path is available: 'off', 'approved' (only
+     * commands matching the approved command catalogue, inc/approved_commands.php)
+     * or 'any'. Set under Settings > Security policy.
+     *
+     * raw_command_mode (3.83.0) wins when it holds a valid value. Otherwise the
+     * older raw_command_enabled switch decides: '1' meant unrestricted, so it
+     * maps to 'any'. No row at all means off (3.80.1): installs from schema.sql
+     * seed no settings, and the old `$v === false` default gave every fresh
+     * install root shell on the fleet.
+     */
+    function raw_command_mode(): string {
+        try {
+            $stmt = db()->prepare('SELECT `name`, `value` FROM settings WHERE `name` IN (?, ?)');
+            $stmt->execute(['raw_command_mode', 'raw_command_enabled']);
+            $rows = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
+            $mode = (string)($rows['raw_command_mode'] ?? '');
+            if (in_array($mode, ['off', 'approved', 'any'], true)) {
+                return $mode;
+            }
+            return (string)($rows['raw_command_enabled'] ?? '0') === '1' ? 'any' : 'off';
+        } catch (Throwable $e) {
+            // Fail closed: a settings read error must not grant root shell.
+            error_log('OPNMGR: could not read the raw command mode, refusing raw commands: ' . $e->getMessage());
+            return 'off';
+        }
+    }
+}
+
 if (!function_exists('raw_commands_enabled')) {
     /**
-     * Whether the raw shell path is available at all.
+     * Whether the raw shell path is available at all (in either mode).
      *
      * An administrator can turn it off entirely without losing structured
      * operations.
      */
     function raw_commands_enabled(): bool {
-        try {
-            $stmt = db()->prepare('SELECT `value` FROM settings WHERE `name` = ?');
-            $stmt->execute(['raw_command_enabled']);
-            $v = $stmt->fetchColumn();
-            // No row means off (3.80.1). Installs from schema.sql seed no
-            // settings, so the old `$v === false` default gave every fresh
-            // install root shell on the fleet. Upgraded installs keep the row
-            // their migration wrote. Toggle under Settings > Security policy.
-            return $v !== false && (string)$v === '1';
-        } catch (Throwable $e) {
-            // Fail closed: a settings read error must not grant root shell.
-            error_log('OPNMGR: could not read raw_command_enabled, refusing raw commands: ' . $e->getMessage());
-            return false;
-        }
+        return raw_command_mode() !== 'off';
     }
 }
 
