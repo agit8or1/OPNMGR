@@ -6,6 +6,29 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.82.1
+**Released**: November 30, 2026 | **Agent**: v1.8.2 (unchanged)
+
+Changes how progress is measured. No application code changed, there are no migrations, and there is nothing to do on upgrade.
+
+- **Three indicators instead of one.** The README, ROADMAP.md, badges and `docs/dev-status.json` now report
+  development, testing & validation and production readiness separately
+  ([docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md)). Until now one percentage counted a feature only
+  once it had been proven on a real firewall *and* covered by CI, so 44 built and tested features were
+  counted as incomplete.
+- **Schema 2 of `docs/roadmap.json`.** Each item has its own `scope`, `development`
+  (complete/substantial/partial/early/none), `testLevel`, `validation` and `readiness`. The generator
+  refuses readiness without a CI test and real validation, and tests that CI does not run.
+- **Scope.** 16 future items (SSO, public API, rule editor, connectors and so on) and 3 validation
+  prerequisites (CARP pair, pfSense device, recorded test plan) are listed but not counted. Moving a
+  current item out of scope needs a `Roadmap-rescope:` trailer.
+- **Reassessment.** GeoIP blocking stores rules but enforces none, so it is graded early (25%). The
+  approved-command catalogue is graded partial (50%): nothing consults it, because
+  `api/validate_command.php` has no caller. Seven items that work but lacked tests or validation are now
+  graded as built.
+
+---
+
 ## Version 3.82.0
 **Released**: November 30, 2026 | **Agent**: v1.8.2 (unchanged)
 

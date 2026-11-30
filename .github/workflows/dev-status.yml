@@ -3,7 +3,7 @@ name: Development status
 # Recalculates the development status from docs/roadmap.json on every push
 # (scripts/dev_status.php, plain PHP, no dependencies). The generated files -
 # ROADMAP.md, docs/dev-status.json, docs/dev-status.svg, docs/dev-status-dark.svg,
-# docs/dev-status-badge.svg and README.md's status block - are committed with
+# the three docs/dev-status-*badge.svg files and README.md's status block - are committed with
 # the change that alters a status, so on a branch this verifies them: out of
 # date, inconsistent or unreconciled fails.
 #
@@ -89,7 +89,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$BRANCH"
-          git add ROADMAP.md README.md docs/dev-status.json docs/dev-status.svg docs/dev-status-dark.svg docs/dev-status-badge.svg
+          git add ROADMAP.md README.md docs/dev-status.json docs/dev-status.svg docs/dev-status-dark.svg docs/dev-status-badge.svg docs/dev-status-testing-badge.svg docs/dev-status-readiness-badge.svg
           git commit -m "Development status: regenerate from docs/roadmap.json" -m "Roadmap: none - generated files only"
           git push --force-with-lease origin "$BRANCH"
           url="https://github.com/${GITHUB_REPOSITORY}/compare/main...${BRANCH}?expand=1"
