@@ -12,6 +12,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          # Roadmap reconciliation reads the commits being merged.
+          fetch-depth: 0
 
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
@@ -22,6 +25,25 @@ jobs:
 
       - name: Version references agree
         run: php scripts/check_versions.php
+
+      # "PHP syntax" is a required check on main, so these two make the roadmap
+      # rule binding: generated status files must match docs/roadmap.json, and
+      # product code may not change without a roadmap change or a Roadmap:
+      # trailer. See ROADMAP.md#keeping-it-current.
+      - name: Development status is current and honest
+        run: php scripts/dev_status.php --check
+
+      - name: Roadmap reconciliation
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          if [ -n "$PR_BASE" ]; then base="$PR_BASE"; head="$PR_HEAD"
+          elif git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then base="$BEFORE"; head="$AFTER"
+          else base="$(git merge-base origin/main "$AFTER")"; head="$AFTER"; fi
+          php scripts/dev_status.php --reconcile "$base" "$head"
 
       - name: Lint every PHP file
         run: |
@@ -373,6 +395,74 @@ jobs:
 
       - name: Bandwidth test suite
         run: php tests/speedtest_test.php
+
+      # Until 2026-11-30 these 34 suites existed but no workflow ran them, so
+      # policy templates, VPN topology, customer reports, integrations and the
+      # agent lifecycle had no CI coverage at all. docs/roadmap.json may only
+      # cite a test that this file runs (scripts/dev_status.php enforces it).
+      - name: Agent lifecycle suites (rollout, auto-update, supervision, repair)
+        run: |
+          php tests/agent_rollout_test.php
+          php tests/agent_auto_update_test.php
+          php tests/agent_supervision_test.php
+          php tests/agent_repair_test.php
+          php tests/agent_reinstall_command_test.php
+          php tests/agent_log_hygiene_test.php
+
+      - name: Tunnel and SSH host key suites
+        run: |
+          php tests/tunnel_forward_test.php
+          php tests/tunnel_port_reconcile_test.php
+          php tests/ssh_host_key_test.php
+
+      - name: Policy template suites
+        run: |
+          php tests/policy_model_test.php
+          php tests/policy_render_test.php
+          php tests/policy_deploy_test.php
+          php tests/policy_device_test.php
+
+      - name: VPN topology, probe and idle suites
+        run: |
+          php tests/vpn_topology_test.php
+          php tests/vpn_probe_test.php
+          php tests/vpn_idle_test.php
+
+      - name: Customer report suites
+        run: |
+          php tests/report_metrics_test.php
+          php tests/report_jobs_test.php
+          php tests/report_pdf_test.php
+          php tests/report_web_test.php
+
+      - name: Integration suites (outbox, webhooks, ticket sync)
+        run: |
+          php tests/integration_pipeline_test.php
+          php tests/integration_tickets_test.php
+
+      - name: AI scan suites
+        run: |
+          php tests/ai_scan_findings_test.php
+          php tests/ai_rule_digest_test.php
+          php tests/ai_model_selection_test.php
+          php tests/log_analysis_detail_test.php
+          php tests/scheduled_scan_test.php
+          php tests/dashboard_scan_grade_test.php
+
+      - name: Alerting detail suites (policies, certificates, SMTP delivery)
+        run: |
+          php tests/alert_policy_test.php
+          php tests/certificate_alert_test.php
+          php tests/smtp_delivery_test.php
+
+      - name: CSRF callers, WAN address and migration idempotence suites
+        run: |
+          php tests/csrf_callers_test.php
+          php tests/wan_address_test.php
+          php tests/migration_idempotence_test.php
+
+      - name: Development status suite
+        run: php tests/dev_status_test.php
 
       - name: Release manifest signs and verifies
         run: |

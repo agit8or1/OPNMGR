@@ -2,7 +2,28 @@
 
 All notable changes to OPNManager are documented here.
 
-**Last Updated**: November 11, 2026
+**Last Updated**: November 30, 2026
+
+---
+
+## Version 3.81.4
+**Released**: November 30, 2026 | **Agent**: v1.8.2 (unchanged)
+
+No change to the running application. This release adds an honest, machine-checked development status.
+
+### Added
+
+- `docs/roadmap.json`: the authoritative roadmap across twenty categories, with every feature, known deficiency and planned item. `scripts/dev_status.php` generates `ROADMAP.md`, `docs/dev-status.json`, light and dark SVG indicators, a badge and the README's Development status section from it
+- Grading rules enforced by the generator: *Complete* needs a test CI runs **and** evidence from a real firewall or the real installation; work tested only against fixtures, stubs or a local manager is *Awaiting verification*; blocked and deferred items carry a reason; items are never removed
+- CI checks on every push and pull request (in the required `PHP syntax` job and a new `Development status` workflow): generated files current, grading rules satisfied, no item removed, and no product code change without a roadmap change or a `Roadmap:` commit trailer
+- `AGENTS.md` and `CLAUDE.md` with the permanent rule that every change reconciles the roadmap; `scripts/git-hooks/pre-push` runs the same checks locally
+
+### Changed
+
+- 34 test suites that existed but were run by no workflow now run in CI: agent rollout, auto-update, supervision and repair; tunnels and SSH host keys; policy templates; VPN topology, probes and idle detection; customer reports; integrations; AI scan findings, rule digest, model selection and log analysis; alert policies, certificate alerts and SMTP delivery; CSRF callers; WAN address; migration idempotence
+- `tests/alert_policy_test.php` refuses any database not named `opnsense_fw_test*`, like the suites that load `tests/bootstrap.php`
+- `FEATURES.md` rewritten as a current feature reference. It had last been updated at 3.8.6 and still listed a removed licensing system as in production and shipped features as planned
+- Roadmap audit findings recorded as deficiencies rather than fixed in this release: firewall groups (`manage_groups.php`), self-backup restore (`system_backup.php`), automatic drift re-evaluation, ring auto-progression, GeoIP rules with no firewall-side consumer, customer scopes missing from several pages and with no assignment screen, and manager wrappers referenced by `acme.php` and `fail2ban.php` but not shipped. See `ROADMAP.md`
 
 ---
 

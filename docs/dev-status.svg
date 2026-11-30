@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="786" viewBox="0 0 880 786" role="img" aria-labelledby="t d" font-family="-apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,&quot;Noto Sans&quot;,Helvetica,Arial,sans-serif">
+<title id="t">OPNManager development status</title>
+<desc id="d">OPNManager 3.81.4: 33% complete, 37 of 111 roadmap items. Complete 37, Awaiting verification 33, Partial 19, In progress 0, Planned 16, Blocked 3, Deferred 3. 41 items with real-firewall or production evidence; 18 tested only in CI with a simulated firewall; 16 with unit or fixture tests only; 36 untested.</desc>
+<rect x="0.5" y="0.5" width="879" height="785" rx="10" fill="#ffffff" stroke="#d0d7de"/>
+<text x="24" y="38" font-size="18" font-weight="600" fill="#1f2328">Development status</text>
+<text x="856" y="38" font-size="13" fill="#59636e" text-anchor="end">v3.81.4 · roadmap as of 2026-11-30</text>
+<text x="24" y="88" font-size="40" font-weight="600" fill="#1f2328">33%</text>
+<text x="124" y="70" font-size="14" font-weight="600" fill="#1f2328">complete</text>
+<text x="124" y="89" font-size="13" fill="#59636e">37 of 111 roadmap items verified complete · 41 with real-firewall or production evidence</text>
+<rect x="24.0" y="106.0" width="832.0" height="18.0" rx="4" fill="#eaeef2"/><rect x="24.0" y="106.0" width="277.3" height="18.0" fill="#1a7f37"><title>Complete: 37 of 111</title></rect><rect x="301.3" y="106.0" width="247.4" height="18.0" fill="#8250df"><title>Awaiting verification: 33 of 111</title></rect><rect x="548.7" y="106.0" width="142.4" height="18.0" fill="#bf8700"><title>Partial: 19 of 111</title></rect><rect x="691.1" y="106.0" width="22.5" height="18.0" fill="#cf222e"><title>Blocked: 3 of 111</title></rect><rect x="713.6" y="106.0" width="119.9" height="18.0" fill="#8c959f"><title>Planned: 16 of 111</title></rect><rect x="833.5" y="106.0" width="22.5" height="18.0" fill="#d0d7de"><title>Deferred: 3 of 111</title></rect>
+<rect x="24" y="137" width="10" height="10" rx="2" fill="#1a7f37"/>
+<text x="39" y="146" font-size="12.5" fill="#1f2328">Complete <tspan font-weight="600">37</tspan></text>
+<rect x="232" y="137" width="10" height="10" rx="2" fill="#8250df"/>
+<text x="247" y="146" font-size="12.5" fill="#1f2328">Awaiting verification <tspan font-weight="600">33</tspan></text>
+<rect x="440" y="137" width="10" height="10" rx="2" fill="#bf8700"/>
+<text x="455" y="146" font-size="12.5" fill="#1f2328">Partial <tspan font-weight="600">19</tspan></text>
+<rect x="648" y="137" width="10" height="10" rx="2" fill="#0969da"/>
+<text x="663" y="146" font-size="12.5" fill="#1f2328">In progress <tspan font-weight="600">0</tspan></text>
+<rect x="24" y="159" width="10" height="10" rx="2" fill="#cf222e"/>
+<text x="39" y="168" font-size="12.5" fill="#1f2328">Blocked <tspan font-weight="600">3</tspan></text>
+<rect x="232" y="159" width="10" height="10" rx="2" fill="#8c959f"/>
+<text x="247" y="168" font-size="12.5" fill="#1f2328">Planned <tspan font-weight="600">16</tspan></text>
+<rect x="440" y="159" width="10" height="10" rx="2" fill="#d0d7de"/>
+<text x="455" y="168" font-size="12.5" fill="#1f2328">Deferred <tspan font-weight="600">3</tspan></text>
+<text x="24" y="206" font-size="12" font-weight="600" fill="#59636e" letter-spacing="0.4">EVIDENCE (strongest per item)</text>
+<text x="24" y="228" font-size="12.5" fill="#1f2328">Real firewall or installation <tspan font-weight="600">41</tspan> · CI with simulated firewall <tspan font-weight="600">18</tspan> · Unit or fixture only <tspan font-weight="600">16</tspan> · Built, untested <tspan font-weight="600">14</tspan> · Not built <tspan font-weight="600">22</tspan></text>
+<text x="24" y="254" font-size="12" font-weight="600" fill="#59636e" letter-spacing="0.4">CATEGORIES (complete / tracked)</text>
+<text x="24" y="278" font-size="13" fill="#1f2328">OPNsense firewall fleet management</text>
+<rect x="370.0" y="269.0" width="380.0" height="10.0" rx="2" fill="#eaeef2"/><rect x="370.0" y="269.0" width="63.3" height="10.0" fill="#1a7f37"></rect><rect x="433.3" y="269.0" width="253.3" height="10.0" fill="#8250df"></rect><rect x="686.7" y="269.0" width="63.3" height="10.0" fill="#bf8700"></rect>
+<text x="856" y="278" font-size="12" fill="#59636e" text-anchor="end">1/6 · 16%</text>
+<text x="24" y="302" font-size="13" fill="#1f2328">Agent deployment and communication</text>
+<rect x="370.0" y="293.0" width="380.0" height="10.0" rx="2" fill="#eaeef2"/><rect x="370.0" y="293.0" width="253.3" height="10.0" fill="#1a7f37"></rect><rect x="623.3" y="293.0" width="84.4" height="10.0" fill="#8250df"></rect><rect x="707.8" y="293.0" width="42.2" height="10.0" fill="#d0d7de"></rect>
+<text x="856" y="302" font-size="12" fill="#59636e" text-anchor="end">6/9 · 66%</text>
+<text x="24" y="326" font-size="13" fill="#1f2328">Firewall health and availability</text>
+<rect x="370.0" y="317.0" width="380.0" height="10.0" rx="2" fill="#eaeef2"/><rect x="370.0" y="317.0" width="190.0" height="10.0" fill="#1a7f37"></rect><rect x="560.0" y="317.0" width="126.7" height="10.0" fill="#8250df"></rect><rect x="686.7" y="317.0" width="63.3" height="10.0" fill="#bf8700"></rect>
+<text x="856" y="326" font-size="12" fill="#59636e" text-anchor="end">3/6 · 50%</text>
+<text x="24" y="350" font-size="13" fill="#1f2328">Configuration backups and restoration</text>
+<rect x="370.0" y="341.0" width="380.0" height="10.0" rx="2" fill="#eaeef2"/><rect x="370.0" y="341.0" width="95.0" height="10.0" fill="#1a7f37"></rect><rect x="465.0" y="341.0" width="190.0" height="10.0" fill="#8250df"></rect><rect x="655.0" y="341.0" width="95.0" height="10.0" fill="#bf8700"></rect>
+<text x="856" y="350" font-size="12" fill="#59636e" text-anchor="end">1/4 · 25%</text>
+<text x="24" y="374" font-size="13" fill="#1f2328">Configuration drift detection</text>
+<rect x="370.0" y="365.0" width="380.0" height="10.0" rx="2" fill="#eaeef2"/><rect x="370.0" y="365.0" width="95.0" height="10.0" fill="#1a7f37"></rect><rect x="465.0" y="365.0" width="190.0" height="10.0" fill="#8250df"></rect><rect x="655.0" y="365.0" width="95.0" height="10.0" fill="#bf8700"></rect>
+<text x="856" y="374" font-size="12" fill="#59636e" text-anchor="end">1/4 · 25%</text>
+<text x="24" y="398" font-size="13" fill="#1f2328">Firewall rules and policy management</text>
+<rect x="370.0" y="389.0" width="380.0" height="10.0" rx="2" fill="#eaeef2"/><rect x="370.0" y="389.0" width="228.0" height="10.0" fill="#8250df"></rect><rect x="598.0" y="389.0" width="76.0" height="10.0" fill="#bf8700"></rect><rect x="674.0" y="389.0" width="76.0" height="10.0" fill="#8c959f"></rect>
+<text x="856" y="398" font-size="12" fill="#59636e" text-anchor="end">0/5 · 0%</text>
+<text x="24" y="422" font-size="13" fill="#1f2328">Security monitoring and vulnerability detection</text>
+<rect x="370.0" y="413.0" width="380.0" height="10.0" rx="2" fill="#eaeef2"/><rect x="370.0" y="413.0" width="152.0" height="10.0" fill="#1a7f37"></rect><rect x="522.0" y="413.0" width="76.0" height="10.0" fill="#8250df"></rect><rect x="598.0" y="413.0" width="76.0" height="10.0" fill="#bf8700"></rect><rect x="674.0" y="413.0" width="76.0" height="10.0" fill="#8c959f"></rect>
+<text x="856" y="422" font-size="12" fill="#59636e" text-anchor="end">2/5 · 40%</text>
+<text x="24" y="446" font-size="13" fill="#1f2328">Firmware and staged update management</text>
+<rect x="370.0" y="437.0" width="380.0" height="10.0" rx="2" fill="#eaeef2"/><rect x="370.0" y="437.0" width="95.0" height="10.0" fill="#1a7f37"></rect><rect x="465.0" y="437.0" width="190.0" height="10.0" fill="#8250df"></rect><rect x="655.0" y="437.0" width="95.0" height="10.0" fill="#bf8700"></rect>
+<text x="856" y="446" font-size="12" fill="#59636e" text-anchor="end">1/4 · 25%</text>
+<text x="24" y="470" font-size="13" fill="#1f2328">High availability and CARP</text>
+<rect x="370.0" y="461.0" width="380.0" height="10.0" rx="2" fill="#eaeef2"/><rect x="370.0" y="461.0" width="228.0" height="10.0" fill="#8250df"></rect><rect x="598.0" y="461.0" width="76.0" height="10.0" fill="#bf8700"></rect><rect x="674.0" y="461.0" width="76.0" height="10.0" fill="#cf222e"></rect>
+<text x="856" y="470" font-size="12" fill="#59636e" text-anchor="end">0/5 · 0%</text>
+<text x="24" y="494" font-size="13" fill="#1f2328">VPN management and topology</text>
+<rect x="370.0" y="485.0" width="380.0" height="10.0" rx="2" fill="#eaeef2"/><rect x="370.0" y="485.0" width="76.0" height="10.0" fill="#1a7f37"></rect><rect x="446.0" y="485.0" width="152.0" height="10.0" fill="#8250df"></rect><rect x="598.0" y="485.0" width="152.0" height="10.0" fill="#8c959f"></rect>
+<text x="856" y="494" font-size="12" fill="#59636e" text-anchor="end">1/5 · 20%</text>
+<text x="24" y="518" font-size="13" fill="#1f2328">Certificate management</text>
+<rect x="370.0" y="509.0" width="380.0" height="10.0" rx="2" fill="#eaeef2"/><rect x="370.0" y="509.0" width="190.0" height="10.0" fill="#1a7f37"></rect><rect x="560.0" y="509.0" width="95.0" height="10.0" fill="#bf8700"></rect><rect x="655.0" y="509.0" width="95.0" height="10.0" fill="#8c959f"></rect>
+<text x="856" y="518" font-size="12" fill="#59636e" text-anchor="end">2/4 · 50%</text>
+<text x="24" y="542" font-size="13" fill="#1f2328">AI-assisted log analysis</text>
+<rect x="370.0" y="533.0" width="380.0" height="10.0" rx="2" fill="#eaeef2"/><rect x="370.0" y="533.0" width="228.0" height="10.0" fill="#1a7f37"></rect><rect x="598.0" y="533.0" width="76.0" height="10.0" fill="#8250df"></rect><rect x="674.0" y="533.0" width="76.0" height="10.0" fill="#bf8700"></rect>
+<text x="856" y="542" font-size="12" fill="#59636e" text-anchor="end">3/5 · 60%</text>
+<text x="24" y="566" font-size="13" fill="#1f2328">Incident management and alerting</text>
+<rect x="370.0" y="557.0" width="380.0" height="10.0" rx="2" fill="#eaeef2"/><rect x="370.0" y="557.0" width="190.0" height="10.0" fill="#1a7f37"></rect><rect x="560.0" y="557.0" width="126.7" height="10.0" fill="#8250df"></rect><rect x="686.7" y="557.0" width="63.3" height="10.0" fill="#bf8700"></rect>
+<text x="856" y="566" font-size="12" fill="#59636e" text-anchor="end">3/6 · 50%</text>
+<text x="24" y="590" font-size="13" fill="#1f2328">MSP customer and site management</text>
+<rect x="370.0" y="581.0" width="380.0" height="10.0" rx="2" fill="#eaeef2"/><rect x="370.0" y="581.0" width="76.0" height="10.0" fill="#1a7f37"></rect><rect x="446.0" y="581.0" width="152.0" height="10.0" fill="#8250df"></rect><rect x="598.0" y="581.0" width="76.0" height="10.0" fill="#bf8700"></rect><rect x="674.0" y="581.0" width="76.0" height="10.0" fill="#d0d7de"></rect>
+<text x="856" y="590" font-size="12" fill="#59636e" text-anchor="end">1/5 · 20%</text>
+<text x="24" y="614" font-size="13" fill="#1f2328">Clientst0r and m0nitor integrations</text>
+<rect x="370.0" y="605.0" width="380.0" height="10.0" rx="2" fill="#eaeef2"/><rect x="370.0" y="605.0" width="152.0" height="10.0" fill="#8250df"></rect><rect x="522.0" y="605.0" width="228.0" height="10.0" fill="#8c959f"></rect>
+<text x="856" y="614" font-size="12" fill="#59636e" text-anchor="end">0/5 · 0%</text>
+<text x="24" y="638" font-size="13" fill="#1f2328">API and automation</text>
+<rect x="370.0" y="629.0" width="380.0" height="10.0" rx="2" fill="#eaeef2"/><rect x="370.0" y="629.0" width="95.0" height="10.0" fill="#1a7f37"></rect><rect x="465.0" y="629.0" width="95.0" height="10.0" fill="#8250df"></rect><rect x="560.0" y="629.0" width="95.0" height="10.0" fill="#bf8700"></rect><rect x="655.0" y="629.0" width="95.0" height="10.0" fill="#8c959f"></rect>
+<text x="856" y="638" font-size="12" fill="#59636e" text-anchor="end">1/4 · 25%</text>
+<text x="24" y="662" font-size="13" fill="#1f2328">Security and access control</text>
+<rect x="370.0" y="653.0" width="380.0" height="10.0" rx="2" fill="#eaeef2"/><rect x="370.0" y="653.0" width="190.0" height="10.0" fill="#1a7f37"></rect><rect x="560.0" y="653.0" width="31.7" height="10.0" fill="#8250df"></rect><rect x="591.7" y="653.0" width="31.7" height="10.0" fill="#bf8700"></rect><rect x="623.3" y="653.0" width="31.7" height="10.0" fill="#cf222e"></rect><rect x="655.0" y="653.0" width="63.3" height="10.0" fill="#8c959f"></rect><rect x="718.3" y="653.0" width="31.7" height="10.0" fill="#d0d7de"></rect>
+<text x="856" y="662" font-size="12" fill="#59636e" text-anchor="end">6/12 · 50%</text>
+<text x="24" y="686" font-size="13" fill="#1f2328">User interface and experience</text>
+<rect x="370.0" y="677.0" width="380.0" height="10.0" rx="2" fill="#eaeef2"/><rect x="370.0" y="677.0" width="76.0" height="10.0" fill="#1a7f37"></rect><rect x="446.0" y="677.0" width="228.0" height="10.0" fill="#bf8700"></rect><rect x="674.0" y="677.0" width="76.0" height="10.0" fill="#8c959f"></rect>
+<text x="856" y="686" font-size="12" fill="#59636e" text-anchor="end">1/5 · 20%</text>
+<text x="24" y="710" font-size="13" fill="#1f2328">Installation and upgrades</text>
+<rect x="370.0" y="701.0" width="380.0" height="10.0" rx="2" fill="#eaeef2"/><rect x="370.0" y="701.0" width="76.0" height="10.0" fill="#1a7f37"></rect><rect x="446.0" y="701.0" width="76.0" height="10.0" fill="#8250df"></rect><rect x="522.0" y="701.0" width="76.0" height="10.0" fill="#bf8700"></rect><rect x="598.0" y="701.0" width="152.0" height="10.0" fill="#8c959f"></rect>
+<text x="856" y="710" font-size="12" fill="#59636e" text-anchor="end">1/5 · 20%</text>
+<text x="24" y="734" font-size="13" fill="#1f2328">Testing and production readiness</text>
+<rect x="370.0" y="725.0" width="380.0" height="10.0" rx="2" fill="#eaeef2"/><rect x="370.0" y="725.0" width="162.9" height="10.0" fill="#1a7f37"></rect><rect x="532.9" y="725.0" width="54.3" height="10.0" fill="#bf8700"></rect><rect x="587.1" y="725.0" width="54.3" height="10.0" fill="#cf222e"></rect><rect x="641.4" y="725.0" width="108.6" height="10.0" fill="#8c959f"></rect>
+<text x="856" y="734" font-size="12" fill="#59636e" text-anchor="end">3/7 · 42%</text>
+<text x="24" y="768" font-size="12" fill="#59636e">Complete needs a test CI runs and proof on a real firewall. Simulated, stubbed and fixture tests reach Awaiting verification at most.</text>
+</svg>

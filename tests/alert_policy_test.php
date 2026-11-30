@@ -14,6 +14,15 @@
  * exactly as before, so the feature is inert until someone uses it.
  */
 
+// This suite deletes from alert_policies inside a transaction it rolls back.
+// An earlier version wiped a live table, so it refuses any database that is
+// not a test one, as tests/bootstrap.php does for the other suites.
+if (strpos((string)getenv('DB_NAME'), 'opnsense_fw_test') !== 0) {
+    fwrite(STDERR, "Refusing to run: DB_NAME must name a test database (opnsense_fw_test*).\n"
+        . "  tests/lib/make_test_db.sh && DB_NAME=opnsense_fw_test php tests/alert_policy_test.php\n");
+    exit(2);
+}
+
 require_once dirname(__DIR__) . '/inc/alert_policy.php';
 
 $passed = 0;
