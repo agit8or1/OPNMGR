@@ -1,0 +1,22 @@
+#!/bin/sh
+# Roadmap reconciliation before every push (AGENTS.md). Enable once per clone:
+#   git config core.hooksPath scripts/git-hooks
+# CI runs the same checks; this only reports the failure sooner.
+set -eu
+
+ROOT=$(git rev-parse --show-toplevel)
+cd "$ROOT"
+
+php scripts/dev_status.php --check
+php tests/dev_status_test.php >/dev/null || { php tests/dev_status_test.php | grep -A1 '^FAIL'; exit 1; }
+
+ZERO=0000000000000000000000000000000000000000
+while read -r _local_ref local_sha _remote_ref remote_sha; do
+    [ "$local_sha" = "$ZERO" ] && continue          # branch deletion
+    if [ "$remote_sha" != "$ZERO" ] && git cat-file -e "${remote_sha}^{commit}" 2>/dev/null; then
+        base="$remote_sha"
+    else
+        base=$(git merge-base origin/main "$local_sha")
+    fi
+    php scripts/dev_status.php --reconcile "$base" "$local_sha"
+done

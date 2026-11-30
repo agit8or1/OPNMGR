@@ -1,0 +1,98 @@
+name: Development status
+
+# Recalculates the development status from docs/roadmap.json on every push
+# (scripts/dev_status.php, plain PHP, no dependencies). The generated files -
+# ROADMAP.md, docs/dev-status.json, docs/dev-status.svg, docs/dev-status-dark.svg,
+# docs/dev-status-badge.svg and README.md's status block - are committed with
+# the change that alters a status, so on a branch this verifies them: out of
+# date, inconsistent or unreconciled fails.
+#
+# Nothing here pushes to main, forces a push or bypasses the ruleset. If main
+# is ever stale (only possible if the required "PHP syntax" check, which runs
+# the same --check, was bypassed), the publish job pushes the regenerated files
+# to the dev-status/regenerate branch for a normal pull request and fails so
+# the problem is visible. Pushes made with GITHUB_TOKEN start no workflows, so
+# there is no loop.
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dev-status-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  status:
+    name: Development status
+    runs-on: ubuntu-24.04          # ships PHP 8.3; no setup action needed
+    outputs:
+      changed: ${{ steps.regen.outputs.changed }}
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          fetch-depth: 0           # reconciliation reads the pushed commits
+          persist-credentials: false
+
+      - name: Grading rules and calculations
+        run: php tests/dev_status_test.php
+
+      - name: Roadmap reconciliation
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          if git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then base="$BEFORE"
+          else base="$(git merge-base origin/main "$AFTER")"; fi
+          php scripts/dev_status.php --reconcile "$base" "$AFTER"
+
+      - name: Recalculate
+        id: regen
+        run: |
+          php scripts/dev_status.php
+          if git diff --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git diff --stat
+          fi
+
+      - name: Summary
+        if: always()
+        run: php scripts/dev_status.php --summary >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Generated files must be committed with the change
+        if: steps.regen.outputs.changed == 'true' && github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Development status is out of date. Run php scripts/dev_status.php and commit the result with the change."
+          exit 1
+
+  publish:
+    name: Publish regenerated status for review
+    needs: status
+    if: github.ref == 'refs/heads/main' && needs.status.outputs.changed == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write              # push one non-protected branch; nothing else
+    env:
+      BRANCH: dev-status/regenerate
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+      - name: Regenerate and push a branch for a pull request
+        run: |
+          php scripts/dev_status.php
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git add ROADMAP.md README.md docs/dev-status.json docs/dev-status.svg docs/dev-status-dark.svg docs/dev-status-badge.svg
+          git commit -m "Development status: regenerate from docs/roadmap.json" -m "Roadmap: none - generated files only"
+          git push --force-with-lease origin "$BRANCH"
+          url="https://github.com/${GITHUB_REPOSITORY}/compare/main...${BRANCH}?expand=1"
+          echo "Regenerated status pushed to ${BRANCH}: open a pull request at ${url}" >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::main's development status was stale (the required check was bypassed). Regenerated files are on ${BRANCH}: ${url}"
+          exit 1

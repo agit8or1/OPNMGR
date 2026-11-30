@@ -112,6 +112,9 @@ $shipped = [
     // root; at every depth they took docs/ with them.
     'docs/AGENT_RECOVERY_GUIDE.md',
     'docs/AI_LOG_ANALYSIS_IMPLEMENTATION.md',
+    // Authored source served to firewalls, like the installer beside it. It
+    // was ignored with the release artifacts, so clean installs had none.
+    'downloads/plugins/uninstall_opnmanager_agent.sh',
 ];
 foreach ($shipped as $f) {
     $rc = 1;

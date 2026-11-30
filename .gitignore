@@ -117,6 +117,7 @@ downloads/*
 !downloads/plugins/
 downloads/plugins/*
 !downloads/plugins/install_opnmanager_agent.sh
+!downloads/plugins/uninstall_opnmanager_agent.sh
 
 # Screenshots and images. Binary media is ignored by default; the documentation
 # captures under docs/images/github/ are the deliberate exception, because the

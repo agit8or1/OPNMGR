@@ -1,6 +1,6 @@
 # AI Log Analysis Feature - Implementation Summary
 
-## Completed: [Date]
+Status and verification: [ROADMAP.md](../ROADMAP.md#cat-ai) (items `ai.scan` and `ai.scheduled`).
 
 ### Overview
 Successfully implemented comprehensive AI-powered log analysis feature for OPNManager, extending the existing AI configuration scanning to include firewall log examination and threat detection.
@@ -8,7 +8,7 @@ Successfully implemented comprehensive AI-powered log analysis feature for OPNMa
 ## What Was Built
 
 ### 1. Core Log Fetching System
-**File:** `/var/www/opnsense/scripts/fetch_logs.php`
+**File:** `scripts/fetch_logs.php`
 
 - Multi-log-type fetching via SSH (filter, dhcp, system, auth, vpn, squid, suricata)
 - Log compression using gzip for efficient storage
@@ -25,7 +25,7 @@ Successfully implemented comprehensive AI-powered log analysis feature for OPNMa
 - `buildLogAnalysisPrompt()` - Comprehensive prompt construction
 
 ### 2. AI Scan API Enhancement
-**File:** `/var/www/opnsense/api/ai_scan.php`
+**File:** `api/ai_scan.php`
 
 **Modifications:**
 - Added `$log_data` parameter to `performAIAnalysis()`
@@ -43,7 +43,7 @@ Successfully implemented comprehensive AI-powered log analysis feature for OPNMa
 - Data exfiltration indicators
 
 ### 3. Database Schema Extensions
-**File:** `/var/www/opnsense/scripts/create_log_analysis_tables.sql`
+**File:** `scripts/create_log_analysis_tables.sql`
 
 **New Tables:**
 
@@ -74,7 +74,7 @@ Successfully implemented comprehensive AI-powered log analysis feature for OPNMa
 - Error logging
 
 ### 4. Log Analysis Dashboard
-**File:** `/var/www/opnsense/log_analysis.php`
+**File:** `log_analysis.php`
 
 **Features:**
 - **Statistics Overview:**
@@ -104,12 +104,12 @@ Successfully implemented comprehensive AI-powered log analysis feature for OPNMa
   - Threat detail navigation
 
 ### 5. Menu Integration
-**File:** `/var/www/opnsense/inc/header.php`
+**File:** `inc/header.php`
 
 Added "Log Analysis" menu item to main sidebar navigation between "AI Reports" and "Customers"
 
 ### 6. Documentation
-**File:** `/var/www/opnsense/docs/LOG_ANALYSIS.md`
+**File:** `docs/LOG_ANALYSIS.md`
 
 Comprehensive documentation including:
 - Feature overview and architecture
@@ -151,7 +151,7 @@ Comprehensive documentation including:
 
 ### Security Measures
 - **SSH Key Authentication:** Required for log access
-- **Protected Storage:** Logs stored in `/var/www/opnsense/logs/fetched`
+- **Protected Storage:** Logs stored in `logs/fetched`
 - **API Key Encryption:** At rest in database
 - **Audit Trail:** Full log data in scan reports
 - **Access Control:** Login required for all interfaces
@@ -222,15 +222,15 @@ Comprehensive documentation including:
 ## Files Modified/Created
 
 ### Created (6 files):
-1. `/var/www/opnsense/scripts/fetch_logs.php` - 300+ lines
-2. `/var/www/opnsense/scripts/create_log_analysis_tables.sql` - 100+ lines
-3. `/var/www/opnsense/log_analysis.php` - 300+ lines
-4. `/var/www/opnsense/docs/LOG_ANALYSIS.md` - 250+ lines
-5. `/var/www/opnsense/logs/fetched/` - Directory for log storage
+1. `scripts/fetch_logs.php` - 300+ lines
+2. `scripts/create_log_analysis_tables.sql` - 100+ lines
+3. `log_analysis.php` - 300+ lines
+4. `docs/LOG_ANALYSIS.md` - 250+ lines
+5. `logs/fetched/` - Directory for log storage
 
 ### Modified (2 files):
-1. `/var/www/opnsense/api/ai_scan.php` - Enhanced log support
-2. `/var/www/opnsense/inc/header.php` - Added menu item
+1. `api/ai_scan.php` - Enhanced log support
+2. `inc/header.php` - Added menu item
 
 ### Total Lines Added: ~1,000+ lines of code and documentation
 

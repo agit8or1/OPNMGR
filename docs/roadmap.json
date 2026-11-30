@@ -1,0 +1,768 @@
+{
+  "$comment": "The one authoritative OPNManager roadmap. scripts/dev_status.php validates it and generates ROADMAP.md, docs/dev-status.json, docs/dev-status.svg, docs/dev-status-dark.svg, docs/dev-status-badge.svg and README.md's status block. Change an item in the same commit as the work that changes it, then run `php scripts/dev_status.php`. Never delete an item; set it to deferred with a reason. Rules: ROADMAP.md#how-an-item-is-graded.",
+  "schema": 1,
+  "product": "OPNManager",
+  "asOf": "2026-11-30",
+  "validationScope": "Two OPNsense 26.7 firewalls in the maintainer's own production, both running agent 1.8.2. No pfSense device, no CARP pair and no separate lab firewall has been available, so anything that needs one of those is at most Awaiting verification.",
+  "categories": [
+    { "id": "fleet", "title": "OPNsense firewall fleet management" },
+    { "id": "agent", "title": "Agent deployment and communication" },
+    { "id": "health", "title": "Firewall health and availability" },
+    { "id": "backup", "title": "Configuration backups and restoration" },
+    { "id": "drift", "title": "Configuration drift detection" },
+    { "id": "policy", "title": "Firewall rules and policy management" },
+    { "id": "secmon", "title": "Security monitoring and vulnerability detection" },
+    { "id": "updates", "title": "Firmware and staged update management" },
+    { "id": "ha", "title": "High availability and CARP" },
+    { "id": "vpn", "title": "VPN management and topology" },
+    { "id": "cert", "title": "Certificate management" },
+    { "id": "ai", "title": "AI-assisted log analysis" },
+    { "id": "incident", "title": "Incident management and alerting" },
+    { "id": "msp", "title": "MSP customer and site management" },
+    { "id": "integ", "title": "Clientst0r and m0nitor integrations" },
+    { "id": "api", "title": "API and automation" },
+    { "id": "security", "title": "Security and access control" },
+    { "id": "ui", "title": "User interface and experience" },
+    { "id": "install", "title": "Installation and upgrades" },
+    { "id": "testing", "title": "Testing and production readiness" }
+  ],
+  "items": [
+    {
+      "id": "fleet.inventory", "category": "fleet", "title": "Firewall inventory, add, edit and details",
+      "status": "complete", "evidence": "production",
+      "note": "Used daily for both production firewalls.",
+      "implementation": ["firewalls.php", "add_firewall.php", "firewall_edit.php", "firewall_details.php"],
+      "tests": ["tests/msp_test.php", "tests/wan_address_test.php"]
+    },
+    {
+      "id": "fleet.tags", "category": "fleet", "title": "Colour-coded tags",
+      "status": "awaiting_verification", "evidence": "integration",
+      "note": "Tag management and bulk tagging are tested against the database; no recorded production use.",
+      "implementation": ["manage_tags.php", "manage_tags_ui.php", "inc/bulk_ops.php"],
+      "tests": ["tests/fleet_test.php"]
+    },
+    {
+      "id": "fleet.bulk", "category": "fleet", "title": "Bulk operations across selected firewalls",
+      "status": "awaiting_verification", "evidence": "integration",
+      "note": "Check updates, refresh health, back up, assign customer/site/ring, tags and agent update; never raw shell. No recorded multi-firewall run.",
+      "implementation": ["bulk_operations.php", "inc/bulk_ops.php"],
+      "tests": ["tests/fleet_test.php"]
+    },
+    {
+      "id": "fleet.search", "category": "fleet", "title": "Fleet-wide search",
+      "status": "awaiting_verification", "evidence": "integration",
+      "note": "Searches firewalls, customers and sites within the caller's scope.",
+      "implementation": ["search.php", "inc/search.php"],
+      "tests": ["tests/msp_test.php"]
+    },
+    {
+      "id": "fleet.groups", "category": "fleet", "title": "Firewall groups",
+      "status": "partial", "evidence": "none",
+      "note": "Deficiency: manage_groups.php is linked from nowhere, its add-group path inserts a placeholder firewall and then deletes every firewall whose hostname starts with 'temp-', and the group is not kept. Fix or remove; customers, sites and tags cover the same need.",
+      "implementation": ["manage_groups.php"]
+    },
+    {
+      "id": "fleet.pfsense", "category": "fleet", "title": "pfSense CE and Plus managed alongside OPNsense",
+      "status": "awaiting_verification", "evidence": "unit",
+      "note": "Platform detection, a per-capability matrix and dispatch are implemented and tested with fixtures and stubs. No pfSense device has ever been enrolled; every pfSense capability shows as untested and writes run only on designated lab firewalls.",
+      "implementation": ["inc/platform/adapters.php", "firewall_capabilities.php", "platform_compatibility.php"],
+      "tests": ["tests/platform_test.php", "tests/platform_checkin_test.php"],
+      "docs": "docs/PLATFORMS.md"
+    },
+    {
+      "id": "agent.enrollment", "category": "agent", "title": "Single-use enrolment tokens and verifying installer",
+      "status": "awaiting_verification", "evidence": "integration",
+      "note": "The token race, the hardware-ID binding (3.81.3) and the installer's package verification (3.81.0) are tested from a clean manager to first check-in in CI. Both production firewalls enrolled before these changes; no real firewall has run the current path.",
+      "implementation": ["agent_enroll.php", "enroll_firewall.php", "inc/enrollment_script.php"],
+      "tests": ["tests/enrollment_script_test.php", "tests/enrollment_race_test.php", "tests/clean_install_enrollment_test.php", "tests/secure_defaults_test.php"]
+    },
+    {
+      "id": "agent.package", "category": "agent", "title": "Signed, reproducible agent package and release staging",
+      "status": "complete", "evidence": "production",
+      "note": "The release workflow builds the OPNsense plugin twice, requires identical bytes and signs it with Ed25519; stage_agent_package.php staged 1.8.2 on the production manager.",
+      "implementation": ["plugin/os-opnmanager-agent/Makefile", "scripts/stage_agent_package.php", "scripts/build_agent_package.sh", ".github/workflows/release.yml"],
+      "tests": ["tests/agent_package_test.php", "tests/agent_release_staging_test.php"]
+    },
+    {
+      "id": "agent.checkin", "category": "agent", "title": "Agent check-in with HMAC request signing",
+      "status": "complete", "evidence": "production",
+      "note": "Both production agents sign every POST. Clean installs default to prefer_signed; the maintainer's installation still runs compatibility mode because two helper fetches are unsigned.",
+      "implementation": ["agent_checkin.php", "inc/agent_auth.php"],
+      "tests": ["tests/security_test.php", "tests/agent_signing_test.php", "tests/agent_request_signing_test.php", "tests/platform_checkin_test.php"]
+    },
+    {
+      "id": "agent.commands", "category": "agent", "title": "Structured command queue with retry and stuck-command sweep",
+      "status": "complete", "evidence": "production",
+      "note": "Validated action catalogue; backup upload and firmware commands verified against both production firewalls.",
+      "implementation": ["inc/agent_commands.php", "cron/cleanup_stuck_commands.php"],
+      "tests": ["tests/agent_command_retry_test.php", "tests/command_sweep_test.php", "tests/agent_log_hygiene_test.php"]
+    },
+    {
+      "id": "agent.autoupdate", "category": "agent", "title": "Staged agent rollout and auto-update",
+      "status": "complete", "evidence": "production",
+      "note": "Auto-promotion is on in the maintainer's production and delivered agent updates to both firewalls. Ships off by default (agent_rollout_auto_promote = 0).",
+      "implementation": ["inc/agent_rollout.php", "scripts/agent_rollout.php"],
+      "tests": ["tests/agent_auto_update_test.php", "tests/agent_rollout_test.php"]
+    },
+    {
+      "id": "agent.supervision", "category": "agent", "title": "Agent supervision, watchdog and remote repair",
+      "status": "complete", "evidence": "production",
+      "note": "Since agent 1.6.6 a supervisor restarts a dead agent; the watchdog and repair paths have recovered production agents. The uninstaller was untracked until 3.81.4, so clean installs had none.",
+      "implementation": ["plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/watchdog.sh", "reinstall_agent.php", "downloads/plugins/uninstall_opnmanager_agent.sh"],
+      "tests": ["tests/agent_supervision_test.php", "tests/agent_repair_test.php", "tests/agent_reinstall_command_test.php", "tests/agent_reset_authz_test.php"]
+    },
+    {
+      "id": "agent.tunnels", "category": "agent", "title": "On-demand SSH tunnels to a firewall's web UI",
+      "status": "complete", "evidence": "production",
+      "note": "Dynamic ports, loopback listeners and pinned host keys; used against both production firewalls. OPNsense only. The proxy still serves the firewall UI on the manager's origin (security.tunnel_origin).",
+      "implementation": ["firewall_proxy_ondemand.php", "start_tunnel_async.php", "scripts/manage_ssh_tunnel.php", "cron/tunnel_health_monitor.php"],
+      "tests": ["tests/tunnel_forward_test.php", "tests/tunnel_port_reconcile_test.php", "tests/ssh_host_key_test.php"]
+    },
+    {
+      "id": "agent.manifest_verify", "category": "agent", "title": "Agent verifies the signed release manifest itself",
+      "status": "deferred", "evidence": "none",
+      "note": "Today the manager verifies the package and passes its SHA-256 to the installer.",
+      "reason": "Needs agent 1.8.3, which auto-update would push to both production firewalls without a lab device to validate it first."
+    },
+    {
+      "id": "agent.pfsense", "category": "agent", "title": "pfSense agent package",
+      "status": "awaiting_verification", "evidence": "unit",
+      "note": "Builds from agent/pfsense/ and shares the check-in protocol and request signing. Never installed on a pfSense device.",
+      "implementation": ["agent/pfsense", "scripts/build_pfsense_agent_package.sh"],
+      "tests": ["tests/pfsense_agent_test.php"],
+      "docs": "docs/PLATFORMS.md"
+    },
+    {
+      "id": "health.telemetry", "category": "health", "title": "Gateway, service and system health telemetry",
+      "status": "complete", "evidence": "production",
+      "note": "Agent 1.6.2+ reports gateways (latency, loss), services and system state; telemetry retention prunes the tables.",
+      "implementation": ["inc/firewall_health.php", "firewall_health.php"],
+      "tests": ["tests/health_drift_test.php", "tests/telemetry_retention_test.php"]
+    },
+    {
+      "id": "health.score", "category": "health", "title": "Health score and dashboard grade",
+      "status": "complete", "evidence": "production",
+      "note": "Both production firewalls are graded on the dashboard.",
+      "implementation": ["inc/health.php", "dashboard.php"],
+      "tests": ["tests/dashboard_scan_grade_test.php"]
+    },
+    {
+      "id": "health.charts", "category": "health", "title": "Traffic, CPU, memory and disk charts",
+      "status": "partial", "evidence": "production",
+      "note": "In daily production use; no automated test covers the statistics endpoints.",
+      "implementation": ["api/get_traffic_stats.php", "api/get_system_stats.php", "api/get_latency_stats.php"]
+    },
+    {
+      "id": "health.speedtest", "category": "health", "title": "WAN bandwidth tests (iperf3 and Ookla)",
+      "status": "complete", "evidence": "production",
+      "note": "iperf3 on both firewalls; Ookla first ran live on fw51 on 2026-11-07. Public iperf3 servers cannot measure a 10G link.",
+      "implementation": ["inc/speedtest.php", "api/schedule_speedtest.php", "api/agent_speedtest_result.php"],
+      "tests": ["tests/speedtest_test.php"]
+    },
+    {
+      "id": "health.reboot", "category": "health", "title": "Reboot, wake and reboot-loop state",
+      "status": "awaiting_verification", "evidence": "integration",
+      "note": "State derivation and reboot-loop guard are tested; no recorded verification run on a real firewall.",
+      "implementation": ["inc/reboot_state.php", "api/reboot_firewall.php", "api/wake_firewall.php"],
+      "tests": ["tests/reboot_state_test.php", "tests/agent_command_retry_test.php"]
+    },
+    {
+      "id": "health.offline", "category": "health", "title": "Offline and silent-agent detection",
+      "status": "awaiting_verification", "evidence": "integration",
+      "note": "Raises an incident when a firewall stops checking in. Alerts are muted on the maintainer's installation, so delivery has not been observed recently.",
+      "implementation": ["scripts/monitor_agent_health.php", "cron/evaluate_alerts.php"],
+      "tests": ["tests/alerting_test.php"]
+    },
+    {
+      "id": "backup.scheduled", "category": "backup", "title": "Scheduled configuration backups",
+      "status": "complete", "evidence": "production",
+      "note": "Nightly backups of both production firewalls with integrity hashes and backup health checks.",
+      "implementation": ["cron/nightly_backups.php", "scripts/automated_backup.php", "inc/backup_storage.php"],
+      "tests": ["tests/fleet_test.php"]
+    },
+    {
+      "id": "backup.retention", "category": "backup", "title": "Backup retention",
+      "status": "awaiting_verification", "evidence": "integration",
+      "note": "Reports what it would prune; deletion needs --apply.",
+      "implementation": ["cron/prune_backups.php"],
+      "tests": ["tests/backup_retention_test.php"]
+    },
+    {
+      "id": "backup.restore", "category": "backup", "title": "Restore a backup to a firewall",
+      "status": "awaiting_verification", "evidence": "integration",
+      "note": "The generated restore script is executed in CI with curl and configctl stubbed. No restore has ever been performed on a real firewall.",
+      "implementation": ["inc/config_restore.php", "api/restore_backup.php"],
+      "tests": ["tests/config_restore_test.php"]
+    },
+    {
+      "id": "backup.self", "category": "backup", "title": "OPNManager self-backup and restore",
+      "status": "partial", "evidence": "none",
+      "note": "Deficiency: backups are created, but the restore branch in system_backup.php can never run ($messageType is always set), and the database password is passed on the command line. No test.",
+      "implementation": ["system_backup.php"]
+    },
+    {
+      "id": "drift.baseline", "category": "drift", "title": "Approved baseline and semantic configuration diff",
+      "status": "complete", "evidence": "production",
+      "note": "Ignores serialisation noise and fields OPNsense rewrites on save; collapsed 782 differing lines to one finding on the reference installation.",
+      "implementation": ["inc/config_drift.php", "config_drift.php"],
+      "tests": ["tests/health_drift_test.php"]
+    },
+    {
+      "id": "drift.auto", "category": "drift", "title": "Automatic drift re-evaluation on every new backup",
+      "status": "partial", "evidence": "none",
+      "note": "Deficiency: drift_evaluate() runs only on a manual re-check or when a baseline is set, so the drift status the alert evaluator reads goes stale between checks.",
+      "implementation": ["inc/config_drift.php"]
+    },
+    {
+      "id": "drift.search", "category": "drift", "title": "Search configuration across the fleet",
+      "status": "awaiting_verification", "evidence": "integration",
+      "note": "Searches the newest backup of every firewall in scope.",
+      "implementation": ["config_search.php", "inc/config_search.php"],
+      "tests": ["tests/fleet_test.php"]
+    },
+    {
+      "id": "drift.policy_compliance", "category": "drift", "title": "Policy compliance reporting",
+      "status": "awaiting_verification", "evidence": "unit",
+      "note": "Compares firewalls against their assigned policy templates. Off by default; no live firewall has an assignment.",
+      "implementation": ["policy_compliance.php", "cron/policy_compliance.php"],
+      "tests": ["tests/policy_model_test.php", "tests/policy_deploy_test.php"],
+      "docs": "docs/POLICY_TEMPLATES.md"
+    },
+    {
+      "id": "policy.templates", "category": "policy", "title": "Shared policy templates: model and rendering",
+      "status": "awaiting_verification", "evidence": "unit",
+      "note": "Templates, variables and per-platform rendering. Untested on every platform.",
+      "implementation": ["policy_templates.php", "policy_template.php"],
+      "tests": ["tests/policy_model_test.php", "tests/policy_render_test.php"],
+      "docs": "docs/POLICY_TEMPLATES.md"
+    },
+    {
+      "id": "policy.deploy", "category": "policy", "title": "Policy deploy, apply and rollback",
+      "status": "awaiting_verification", "evidence": "unit",
+      "note": "Apply runs only on firewalls listed in policy_apply_lab_firewall_ids, which is empty. Device-side scripts run against a stubbed shell.",
+      "implementation": ["policy_deploy.php", "api/policy_artifact.php", "cron/policy_reconcile.php"],
+      "tests": ["tests/policy_deploy_test.php", "tests/policy_device_test.php"],
+      "docs": "docs/POLICY_TEMPLATES.md"
+    },
+    {
+      "id": "policy.lockdown", "category": "policy", "title": "Web GUI restriction and outbound lockdown policies",
+      "status": "awaiting_verification", "evidence": "integration",
+      "note": "The generated shell is run against a sample config.xml with backup, validation and rollback. Never applied to a live firewall.",
+      "implementation": ["inc/firewall_policy.php", "api/apply_secure_lockdown.php"],
+      "tests": ["tests/firewall_policy_test.php"]
+    },
+    {
+      "id": "policy.rules_ui", "category": "policy", "title": "Firewall rule viewer and editor",
+      "status": "planned", "evidence": "none",
+      "note": "There is no rules page. Rules are visible only through config search and the AI rule digest."
+    },
+    {
+      "id": "policy.geoip", "category": "policy", "title": "GeoIP blocking",
+      "status": "partial", "evidence": "none",
+      "note": "Deficiency: the page stores country rules, but nothing on the firewall reads them, so the toggles change nothing. No test.",
+      "implementation": ["geoip_blocking.php", "api/geoip_api.php"]
+    },
+    {
+      "id": "secmon.ai_review", "category": "secmon", "title": "AI configuration security review",
+      "status": "complete", "evidence": "production",
+      "note": "Run on the production firewalls; severity graded by reachability. Off by default and opt-in per provider.",
+      "implementation": ["api/ai_scan.php", "ai_reports.php"],
+      "tests": ["tests/ai_scan_findings_test.php", "tests/ai_rule_digest_test.php", "tests/ai_redaction_test.php"]
+    },
+    {
+      "id": "secmon.posture", "category": "secmon", "title": "Rule-based posture checks",
+      "status": "awaiting_verification", "evidence": "unit",
+      "note": "Deterministic checks that feed the scan grade.",
+      "implementation": ["inc/security_posture.php"],
+      "tests": ["tests/dashboard_scan_grade_test.php"]
+    },
+    {
+      "id": "secmon.dependency_audit", "category": "secmon", "title": "Blocking dependency audit",
+      "status": "complete", "evidence": "production",
+      "note": "Composer and every npm lockfile are audited on every push; scanner failure is reported as failure, never as clean.",
+      "implementation": ["scripts/ci/dependency_audit.php"],
+      "tests": ["tests/dependency_audit_test.php"],
+      "docs": "docs/SECURITY_DEPENDENCIES.md"
+    },
+    {
+      "id": "secmon.snyk", "category": "secmon", "title": "Snyk scan of the manager's own code",
+      "status": "partial", "evidence": "none",
+      "note": "Manual only, needs a SNYK_TOKEN, and scans OPNManager rather than the firewalls. No test.",
+      "implementation": ["security_scan.php", "snyk_scan_runner.php"]
+    },
+    {
+      "id": "secmon.firewall_cve", "category": "secmon", "title": "Firewall package and firmware vulnerability checks",
+      "status": "planned", "evidence": "none",
+      "note": "Match installed OPNsense packages and firmware against published advisories."
+    },
+    {
+      "id": "updates.single", "category": "updates", "title": "Single-firewall OPNsense firmware update",
+      "status": "complete", "evidence": "production",
+      "note": "Queued through the tracked command path; confirmed on a production firewall (26.1.3 to 26.1.11_10). Not implemented for pfSense.",
+      "implementation": ["api/update_firewall.php", "inc/agent_commands.php"],
+      "tests": ["tests/platform_test.php", "tests/agent_command_retry_test.php"]
+    },
+    {
+      "id": "updates.campaigns", "category": "updates", "title": "Ringed update campaigns (canary, pilot, production)",
+      "status": "awaiting_verification", "evidence": "integration",
+      "note": "Manual progression between rings. No campaign has been run across real firewalls.",
+      "implementation": ["fleet_updates.php", "inc/fleet_updates.php"],
+      "tests": ["tests/fleet_test.php"]
+    },
+    {
+      "id": "updates.auto_progress", "category": "updates", "title": "Automatic ring progression and background dispatch",
+      "status": "partial", "evidence": "none",
+      "note": "Deficiency: the auto_progress option is stored and displayed but nothing reads it, and dispatch runs only when fleet_updates.php is viewed or posted, not from cron.",
+      "implementation": ["inc/fleet_updates.php"]
+    },
+    {
+      "id": "updates.customer_checks", "category": "updates", "title": "Customer-side path checks gating each ring",
+      "status": "awaiting_verification", "evidence": "integration",
+      "note": "DNS, TCP and HTTPS checks from a probe; the real probe runs end to end against a local manager in CI. Opt-in per campaign; no probe is deployed.",
+      "implementation": ["inc/customer_checks.php", "customer_checks.php", "tools/opnmgr-probe/opnmgr_probe.py"],
+      "tests": ["tests/customer_checks_test.php", "tests/customer_probe_e2e_test.php", "tools/opnmgr-probe/test_probe.py"],
+      "docs": "tools/opnmgr-probe/README.md"
+    },
+    {
+      "id": "ha.carp_telemetry", "category": "ha", "title": "CARP status telemetry",
+      "status": "awaiting_verification", "evidence": "integration",
+      "note": "Collected and ingested; neither production firewall is in a CARP pair.",
+      "implementation": ["inc/firewall_health.php"],
+      "tests": ["tests/health_drift_test.php"]
+    },
+    {
+      "id": "ha.peer_link", "category": "ha", "title": "Automatic HA peer linking from config sync",
+      "status": "awaiting_verification", "evidence": "unit",
+      "note": "Links the partner from synchronizetoip.",
+      "implementation": ["inc/firewall_health.php"],
+      "tests": ["tests/policy_deploy_test.php"]
+    },
+    {
+      "id": "ha.safe_updates", "category": "ha", "title": "Never update both members of a pair at once",
+      "status": "awaiting_verification", "evidence": "integration",
+      "note": "Enforced by campaign dispatch.",
+      "implementation": ["inc/fleet_updates.php"],
+      "tests": ["tests/fleet_test.php", "tests/customer_checks_test.php"]
+    },
+    {
+      "id": "ha.carp_alerts", "category": "ha", "title": "CARP fault and split-brain incidents",
+      "status": "partial", "evidence": "none",
+      "note": "Deficiency: carp.fault fires only on the INIT state; two MASTERs are not detected, and no test covers either.",
+      "implementation": ["cron/evaluate_alerts.php"]
+    },
+    {
+      "id": "ha.lab", "category": "ha", "title": "Validation on a real CARP pair",
+      "status": "blocked", "evidence": "none",
+      "note": "Required before any HA item can be complete.",
+      "reason": "No CARP pair is available to test against."
+    },
+    {
+      "id": "vpn.telemetry", "category": "vpn", "title": "WireGuard, OpenVPN and IPsec tunnel status",
+      "status": "complete", "evidence": "production",
+      "note": "Tunnel state and handshake age from agent 1.6.2+, with WireGuard idle detection that ended false vpn.down alerts in production.",
+      "implementation": ["inc/firewall_health.php"],
+      "tests": ["tests/health_drift_test.php", "tests/vpn_idle_test.php"]
+    },
+    {
+      "id": "vpn.topology", "category": "vpn", "title": "VPN topology map and peer pairing",
+      "status": "awaiting_verification", "evidence": "unit",
+      "note": "Built from fixtures; the refresh cron is documented but not installed automatically.",
+      "implementation": ["vpn_topology.php", "api/vpn_topology.php", "cron/vpn_topology_refresh.php"],
+      "tests": ["tests/vpn_topology_test.php"],
+      "docs": "docs/VPN_TOPOLOGY.md"
+    },
+    {
+      "id": "vpn.probes", "category": "vpn", "title": "Guided VPN diagnostics and probes",
+      "status": "awaiting_verification", "evidence": "unit",
+      "note": "Findings and guided probes dispatched through the platform adapters.",
+      "implementation": ["vpn_diagnostics.php", "api/vpn_probe.php"],
+      "tests": ["tests/vpn_probe_test.php"],
+      "docs": "docs/VPN_TOPOLOGY.md"
+    },
+    {
+      "id": "vpn.ipv6_routes", "category": "vpn", "title": "IPv6 tunnels and routing-table view",
+      "status": "planned", "evidence": "none",
+      "note": "Topology is IPv4 only and has no view of routing tables."
+    },
+    {
+      "id": "vpn.manage", "category": "vpn", "title": "Create and edit VPN tunnels from OPNManager",
+      "status": "planned", "evidence": "none",
+      "note": "VPN support is read-only today."
+    },
+    {
+      "id": "cert.telemetry", "category": "cert", "title": "Certificate expiry and in-use telemetry",
+      "status": "complete", "evidence": "production",
+      "note": "Metadata only; private keys are never collected.",
+      "implementation": ["inc/firewall_health.php"],
+      "tests": ["tests/health_drift_test.php"]
+    },
+    {
+      "id": "cert.alerts", "category": "cert", "title": "Expiring and expired certificate incidents",
+      "status": "complete", "evidence": "production",
+      "note": "Raised for two real certificate expiries; threshold per policy.",
+      "implementation": ["cron/evaluate_alerts.php", "inc/alert_policy.php"],
+      "tests": ["tests/certificate_alert_test.php"]
+    },
+    {
+      "id": "cert.manager_acme", "category": "cert", "title": "Manager's own TLS certificate page (ACME)",
+      "status": "partial", "evidence": "none",
+      "note": "Deficiency: acme.php calls /usr/local/sbin/opnmgr-certbot-wrapper, which is not shipped in deploy/. No test.",
+      "implementation": ["acme.php"]
+    },
+    {
+      "id": "cert.firewall_acme", "category": "cert", "title": "Issue and renew firewall certificates",
+      "status": "planned", "evidence": "none",
+      "note": "OPNManager reports certificates; it does not issue or deploy them."
+    },
+    {
+      "id": "ai.scan", "category": "ai", "title": "On-demand AI configuration and log analysis",
+      "status": "complete", "evidence": "production",
+      "note": "Run on the production firewalls. Off by default; nothing leaves the server until a provider is configured.",
+      "implementation": ["api/ai_scan.php", "log_analysis.php", "scripts/fetch_logs.php"],
+      "tests": ["tests/log_analysis_detail_test.php", "tests/ai_scan_findings_test.php"],
+      "docs": "docs/AI_LOG_ANALYSIS_IMPLEMENTATION.md"
+    },
+    {
+      "id": "ai.scheduled", "category": "ai", "title": "Scheduled AI scans",
+      "status": "complete", "evidence": "production",
+      "note": "Since 3.71.0 the scheduled job uses the same entry point as the scan button; a production run is recorded.",
+      "implementation": ["scripts/run_auto_scans.php"],
+      "tests": ["tests/scheduled_scan_test.php", "tests/scheduled_jobs_test.php"]
+    },
+    {
+      "id": "ai.redaction", "category": "ai", "title": "Secret redaction before any AI request",
+      "status": "complete", "evidence": "production",
+      "note": "Applied to every scan; cannot be disabled.",
+      "implementation": ["inc/ai_redaction.php"],
+      "tests": ["tests/ai_redaction_test.php"]
+    },
+    {
+      "id": "ai.models", "category": "ai", "title": "Provider and model selection",
+      "status": "awaiting_verification", "evidence": "unit",
+      "note": "Suggestions, live model discovery and free-text model names.",
+      "implementation": ["ai_settings.php", "api/ai_models.php"],
+      "tests": ["tests/ai_model_selection_test.php"]
+    },
+    {
+      "id": "ai.scope", "category": "ai", "title": "AI reports and log analysis honour roles and customer scope",
+      "status": "partial", "evidence": "none",
+      "note": "Deficiency: log_analysis.php and ai_reports.php check only that the user is signed in.",
+      "implementation": ["log_analysis.php", "ai_reports.php"]
+    },
+    {
+      "id": "incident.engine", "category": "incident", "title": "Incident lifecycle (open, acknowledge, resolve)",
+      "status": "complete", "evidence": "production",
+      "note": "One incident per ongoing condition, closed when it clears.",
+      "implementation": ["inc/alerting.php", "cron/evaluate_alerts.php", "incidents.php"],
+      "tests": ["tests/alerting_test.php"]
+    },
+    {
+      "id": "incident.policy", "category": "incident", "title": "Per-firewall and per-object alert policies and mutes",
+      "status": "complete", "evidence": "production",
+      "note": "In use on the maintainer's installation, where every condition is currently muted by choice.",
+      "implementation": ["inc/alert_policy.php", "firewall_details.php"],
+      "tests": ["tests/alert_policy_test.php"]
+    },
+    {
+      "id": "incident.maintenance", "category": "incident", "title": "Maintenance windows",
+      "status": "awaiting_verification", "evidence": "integration",
+      "note": "Withholds notification while collection continues.",
+      "implementation": ["maintenance.php", "inc/maintenance.php"],
+      "tests": ["tests/alerting_test.php"]
+    },
+    {
+      "id": "incident.email", "category": "incident", "title": "Email delivery and notification health",
+      "status": "complete", "evidence": "production",
+      "note": "A failed-delivery backlog on the maintainer's installation is what the health banner was built from.",
+      "implementation": ["inc/smtp_mailer.php", "inc/notification_health.php", "smtp_settings.php"],
+      "tests": ["tests/smtp_settings_test.php", "tests/notification_health_test.php", "tests/smtp_delivery_test.php"]
+    },
+    {
+      "id": "incident.channels", "category": "incident", "title": "Slack, Teams and signed webhook notifications",
+      "status": "awaiting_verification", "evidence": "unit",
+      "note": "Outbox with retries and an SSRF guard, tested against a local mock server. No destination is configured in production.",
+      "implementation": ["integrations.php", "integration_routes.php", "integration_deliveries.php", "cron/integration_dispatch.php"],
+      "tests": ["tests/integration_pipeline_test.php"],
+      "docs": "docs/INTEGRATIONS.md"
+    },
+    {
+      "id": "incident.legacy_alerts", "category": "incident", "title": "Consolidate the legacy alert pages",
+      "status": "partial", "evidence": "none",
+      "note": "Deficiency: alerts.php and alert_history.php run beside incidents.php; the Pushover setting is stored but the evaluator never sends to it.",
+      "implementation": ["alerts.php", "alert_history.php"]
+    },
+    {
+      "id": "msp.model", "category": "msp", "title": "Customers, sites and firewalls",
+      "status": "complete", "evidence": "production",
+      "note": "Organisational grouping for the operator's own staff, with code, timezone, contacts and default maintenance window.",
+      "implementation": ["customers.php", "inc/customers.php"],
+      "tests": ["tests/msp_test.php"]
+    },
+    {
+      "id": "msp.scopes", "category": "msp", "title": "Limit staff to particular customers",
+      "status": "partial", "evidence": "unit",
+      "note": "Deficiency: scopes are enforced on firewall pages, tunnels and the command log, but there is no screen to assign them, and incidents, fleet updates, log analysis, AI reports, alert history and the customer list ignore them.",
+      "implementation": ["inc/scope.php"],
+      "tests": ["tests/endpoint_authz_test.php", "tests/role_gate_behaviour_test.php"]
+    },
+    {
+      "id": "msp.reports", "category": "msp", "title": "Customer service reports (HTML, PDF, CSV)",
+      "status": "awaiting_verification", "evidence": "unit",
+      "note": "PDF needs wkhtmltopdf; the cron is not installed automatically.",
+      "implementation": ["customer_reports.php", "customer_report.php", "cron/report_run.php"],
+      "tests": ["tests/report_metrics_test.php", "tests/report_pdf_test.php", "tests/report_web_test.php"],
+      "docs": "docs/CUSTOMER_REPORTS.md"
+    },
+    {
+      "id": "msp.report_delivery", "category": "msp", "title": "Report schedules, delivery, share links and AI summaries",
+      "status": "awaiting_verification", "evidence": "unit",
+      "note": "All four are off by default; email carries a link, not an attachment.",
+      "implementation": ["report_share.php", "cron/report_run.php"],
+      "tests": ["tests/report_jobs_test.php", "tests/report_web_test.php"],
+      "docs": "docs/CUSTOMER_REPORTS.md"
+    },
+    {
+      "id": "msp.tenant_logins", "category": "msp", "title": "Customer logins and tenant isolation",
+      "status": "deferred", "evidence": "none",
+      "note": "Customers do not sign in; there is no tenant isolation to advertise.",
+      "reason": "Out of scope for a staff tool. Client-facing access belongs in Clientst0r, which this would integrate with rather than duplicate."
+    },
+    {
+      "id": "integ.framework", "category": "integ", "title": "Connector framework for MSPReboot products",
+      "status": "awaiting_verification", "evidence": "unit",
+      "note": "Event routing, outbox and connector base class exist; no MSPReboot product has a connector yet.",
+      "implementation": ["inc/integrations/connector_base.php", "inc/integrations/routing.php"],
+      "tests": ["tests/integration_pipeline_test.php"],
+      "docs": "docs/INTEGRATIONS.md"
+    },
+    {
+      "id": "integ.tickets", "category": "integ", "title": "Two-way ticket sync over a signed webhook",
+      "status": "awaiting_verification", "evidence": "unit",
+      "note": "Generic ticketing webhook with HMAC, nonce and a 300-second window; tested against a mock server.",
+      "implementation": ["integration_tickets.php", "api/integration_inbound.php", "cron/integration_poll.php"],
+      "tests": ["tests/integration_tickets_test.php"],
+      "docs": "docs/INTEGRATIONS.md"
+    },
+    {
+      "id": "integ.ticket_close", "category": "integ", "title": "Close tickets when an incident is swept as orphaned",
+      "status": "planned", "evidence": "none",
+      "note": "Deficiency: incidents closed by the orphan sweep emit no event, so their tickets never resolve."
+    },
+    {
+      "id": "integ.clientst0r", "category": "integ", "title": "Clientst0r connector",
+      "status": "planned", "evidence": "none",
+      "note": "Push firewalls, customers and incidents to Clientst0r's documentation and tickets. No code exists."
+    },
+    {
+      "id": "integ.m0nitor", "category": "integ", "title": "m0nitor connector",
+      "status": "planned", "evidence": "none",
+      "note": "No code exists."
+    },
+    {
+      "id": "api.public", "category": "api", "title": "Documented public REST API with tokens",
+      "status": "planned", "evidence": "none",
+      "note": "The api/ directory is internal: session-gated AJAX for the UI and HMAC endpoints for agents."
+    },
+    {
+      "id": "api.scheduled_jobs", "category": "api", "title": "Scheduled jobs registry and status page",
+      "status": "awaiting_verification", "evidence": "integration",
+      "note": "Shows each job's last run and failure.",
+      "implementation": ["settings_tasks.php", "inc/cron_runs.php"],
+      "tests": ["tests/scheduled_jobs_test.php"]
+    },
+    {
+      "id": "api.approved_commands", "category": "api", "title": "Approved command catalogue",
+      "status": "partial", "evidence": "none",
+      "note": "Administrator-only and role-gated; no functional test.",
+      "implementation": ["approved_commands.php"]
+    },
+    {
+      "id": "api.raw_shell", "category": "api", "title": "Audited raw shell, off by default",
+      "status": "complete", "evidence": "production",
+      "note": "Off on clean installs and on the maintainer's installation; when on, administrator-only and audited.",
+      "implementation": ["inc/agent_commands.php"],
+      "tests": ["tests/secure_defaults_test.php", "tests/security_test.php"]
+    },
+    {
+      "id": "security.rbac", "category": "security", "title": "Role checks on every writing endpoint",
+      "status": "complete", "evidence": "production",
+      "note": "Admin, technician and read-only roles; CI pins every writing endpoint to its capability.",
+      "implementation": ["inc/permissions.php"],
+      "tests": ["tests/role_gate_test.php", "tests/role_gate_behaviour_test.php", "tests/endpoint_authz_test.php", "tests/auth_ordering_test.php"]
+    },
+    {
+      "id": "security.mfa", "category": "security", "title": "TOTP two-factor, required for administrators",
+      "status": "complete", "evidence": "production",
+      "note": "Required on the maintainer's installation and on clean installs; the QR is rendered locally.",
+      "implementation": ["twofactor_setup.php", "verify2fa.php"],
+      "tests": ["tests/twofactor_test.php", "tests/mfa_requirement_test.php"]
+    },
+    {
+      "id": "security.sessions", "category": "security", "title": "Session revocation and account disable",
+      "status": "complete", "evidence": "production",
+      "note": "Session version bump signs a user out everywhere; disabled accounts cannot sign in.",
+      "implementation": ["inc/auth.php"],
+      "tests": ["tests/session_revocation_test.php", "tests/account_status_test.php"]
+    },
+    {
+      "id": "security.encryption", "category": "security", "title": "Secrets encrypted at rest",
+      "status": "complete", "evidence": "production",
+      "note": "XChaCha20-Poly1305 keyed from .env; refuses to store plaintext without a usable key.",
+      "implementation": ["inc/crypto.php", "scripts/encrypt_secrets.php"],
+      "tests": ["tests/crypto_refusal_test.php", "tests/security_test.php"]
+    },
+    {
+      "id": "security.audit", "category": "security", "title": "Audit log, including settings changes",
+      "status": "complete", "evidence": "production",
+      "implementation": ["audit_log.php", "inc/audit.php"],
+      "note": "Settings changes are audited since 3.7x; secrets are never written to the log.",
+      "tests": ["tests/settings_audit_test.php"]
+    },
+    {
+      "id": "security.csrf_escaping", "category": "security", "title": "CSRF tokens and output escaping",
+      "status": "complete", "evidence": "production",
+      "note": "Guard suites pin parameterised queries and escaping of everything a firewall reports.",
+      "implementation": ["inc/csrf.php"],
+      "tests": ["tests/csrf_callers_test.php", "tests/injection_guard_test.php", "tests/hardening_3_81_3_test.php"]
+    },
+    {
+      "id": "security.lockout", "category": "security", "title": "Login and two-factor lockout",
+      "status": "awaiting_verification", "evidence": "integration",
+      "note": "Per (username, address) with an address-wide limit, two-factor attempts counted (3.81.3). No other endpoint is rate-limited.",
+      "implementation": ["inc/brute_force_protection.php", "login.php"],
+      "tests": ["tests/hardening_3_81_3_test.php"]
+    },
+    {
+      "id": "security.totp_replay", "category": "security", "title": "TOTP replay protection",
+      "status": "planned", "evidence": "none",
+      "note": "A code can be reused within its 30-second window."
+    },
+    {
+      "id": "security.agent_secrets", "category": "security", "title": "Agent secrets out of argv; private temporary files in agent.sh",
+      "status": "deferred", "evidence": "none",
+      "note": "Found in the 2026-11-11 review.",
+      "reason": "Agent-side change (1.8.3) that auto-update would push to both production firewalls without device validation."
+    },
+    {
+      "id": "security.tunnel_origin", "category": "security", "title": "Serve tunnelled firewall UIs from a separate origin",
+      "status": "blocked", "evidence": "none",
+      "note": "tunnel_proxy.php serves the firewall's web UI on the manager's own origin.",
+      "reason": "Needs a dedicated hostname with its own DNS record and certificate."
+    },
+    {
+      "id": "security.sso", "category": "security", "title": "Single sign-on (OIDC, SAML or LDAP)",
+      "status": "planned", "evidence": "none",
+      "note": "Local accounts only."
+    },
+    {
+      "id": "security.host_fail2ban", "category": "security", "title": "Manager host fail2ban panel",
+      "status": "partial", "evidence": "none",
+      "note": "Deficiency: calls /usr/local/sbin/opnmgr-fail2ban-wrapper and opnmgr-service-wrapper, which are not shipped in deploy/. Protects the manager, not the firewalls.",
+      "implementation": ["fail2ban.php", "ajax/fail2ban.php"]
+    },
+    {
+      "id": "ui.dashboard", "category": "ui", "title": "Fleet dashboard and navigation",
+      "status": "complete", "evidence": "production",
+      "note": "Roll-up tiles and per-firewall health table.",
+      "implementation": ["dashboard.php", "inc/navigation.php"],
+      "tests": ["tests/dashboard_scan_grade_test.php", "tests/referenced_files_test.php"]
+    },
+    {
+      "id": "ui.theme", "category": "ui", "title": "Light and dark themes",
+      "status": "partial", "evidence": "production",
+      "note": "In daily use; no automated check, and hard-coded colours have regressed the light theme more than once.",
+      "implementation": ["inc/header.php"]
+    },
+    {
+      "id": "ui.branding", "category": "ui", "title": "Branding and theme presets",
+      "status": "partial", "evidence": "none",
+      "note": "Implemented; no test.",
+      "implementation": ["branding.php"]
+    },
+    {
+      "id": "ui.docs", "category": "ui", "title": "In-app documentation",
+      "status": "partial", "evidence": "none",
+      "note": "Deficiency: two documentation systems after an unfinished migration; doc_viewer.php reads a table that migrate_docs_to_db.php must fill.",
+      "implementation": ["documentation.php", "doc_viewer.php", "scripts/migrate_docs_to_db.php"]
+    },
+    {
+      "id": "ui.accessibility", "category": "ui", "title": "Accessibility review (keyboard, contrast, screen readers)",
+      "status": "planned", "evidence": "none",
+      "note": "Not yet audited."
+    },
+    {
+      "id": "install.clean", "category": "install", "title": "Clean install with secure defaults",
+      "status": "awaiting_verification", "evidence": "integration",
+      "note": "CI installs schema.sql on MariaDB, checks the stored defaults, builds and stages an agent and completes a first check-in against a local manager. No recorded install on a fresh Ubuntu server following the README.",
+      "implementation": ["database/schema.sql", "scripts/create_admin.php", "scripts/generate_master_key.php"],
+      "tests": ["tests/clean_install_enrollment_test.php", "tests/secure_defaults_test.php", "tests/schema_columns_test.php"]
+    },
+    {
+      "id": "install.migrations", "category": "install", "title": "Versioned, idempotent migrations and upgrade path",
+      "status": "complete", "evidence": "production",
+      "note": "The maintainer's installation is migrated through 0035; CI migrates the previous release's schema forward on every change.",
+      "implementation": ["scripts/migrate.php", "database/migrations/README.md"],
+      "tests": ["tests/migration_idempotence_test.php"],
+      "docs": "docs/UPGRADING.md"
+    },
+    {
+      "id": "install.self_update", "category": "install", "title": "In-app manager update",
+      "status": "partial", "evidence": "production",
+      "note": "system_update.php (git pull plus migrations through a validated wrapper) is used in production but untested. Deficiency: updates.php is a mock that records a marker file and should be removed or finished.",
+      "implementation": ["system_update.php", "deploy/opnmgr-update-wrapper", "updates.php"]
+    },
+    {
+      "id": "install.cron", "category": "install", "title": "Install the cron schedule automatically",
+      "status": "planned", "evidence": "none",
+      "note": "The crontab is not in the repository; module jobs (reports, VPN topology, integrations) are documented but installed by hand."
+    },
+    {
+      "id": "install.installer", "category": "install", "title": "One-command manager installer",
+      "status": "planned", "evidence": "none",
+      "note": "Installation is the manual Quick Start in README.md."
+    },
+    {
+      "id": "testing.ci", "category": "testing", "title": "Every test suite runs in CI",
+      "status": "complete", "evidence": "production",
+      "note": "All 82 suites plus the probe's unit tests run on every push and pull request against MariaDB 10.11 (34 were wired in on 2026-11-30).",
+      "implementation": [".github/workflows/ci.yml", "tests/bootstrap.php"],
+      "tests": ["tests/security_test.php", "tests/referenced_files_test.php"]
+    },
+    {
+      "id": "testing.upgrade_path", "category": "testing", "title": "Upgrade-from-previous-schema job",
+      "status": "complete", "evidence": "production",
+      "note": "Loads main's schema.sql, migrates forward and reruns suites.",
+      "implementation": [".github/workflows/ci.yml", "scripts/migrate.php"],
+      "tests": ["tests/migration_idempotence_test.php", "tests/schema_columns_test.php"]
+    },
+    {
+      "id": "testing.dev_status", "category": "testing", "title": "Machine-checked roadmap and development status",
+      "status": "complete", "evidence": "production",
+      "note": "CI recalculates the status on every push and fails on stale indicators, broken grading rules, removed items or unreconciled product changes.",
+      "implementation": ["scripts/dev_status.php", ".github/workflows/dev-status.yml", "scripts/git-hooks/pre-push"],
+      "tests": ["tests/dev_status_test.php"]
+    },
+    {
+      "id": "testing.real_firewall_plan", "category": "testing", "title": "Recorded validation runs on real firewalls",
+      "status": "partial", "evidence": "production",
+      "note": "Validation happens informally on two production firewalls. There is no lab firewall and no repeatable, recorded release test plan, which is why restore, lockdown, campaigns and enrolment are still awaiting verification.",
+      "implementation": ["tests/runner.php"]
+    },
+    {
+      "id": "testing.pfsense_lab", "category": "testing", "title": "pfSense lab device",
+      "status": "blocked", "evidence": "none",
+      "note": "Required before any pfSense item can be complete.",
+      "reason": "No pfSense CE or Plus device is available."
+    },
+    {
+      "id": "testing.static_analysis", "category": "testing", "title": "Static analysis and blocking ShellCheck",
+      "status": "planned", "evidence": "none",
+      "note": "CI runs php -l only; ShellCheck findings do not fail the build. No PHPStan or Psalm."
+    },
+    {
+      "id": "testing.coverage", "category": "testing", "title": "Code coverage reporting",
+      "status": "planned", "evidence": "none",
+      "note": "CI runs with coverage disabled."
+    }
+  ]
+}

@@ -11,8 +11,8 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
-if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-11-11'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Security hardening'); }
+if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-11-30'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Development status and roadmap'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,20 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.81.4',
+            'date' => '2026-11-30',
+            'type' => 'patch',
+            'title' => 'Development status and roadmap',
+            'changes' => [
+                'NEW: docs/roadmap.json is the authoritative roadmap; ROADMAP.md, the README status section and light/dark SVG indicators are generated from it by scripts/dev_status.php',
+                'NEW: An item is complete only with a test CI runs and evidence from a real firewall; simulated and fixture-tested work is graded awaiting verification',
+                'NEW: CI fails when the generated status is stale, a grading rule is broken, a roadmap item is removed, or product code changes without roadmap reconciliation',
+                'IMPROVED: 34 test suites that no workflow ran (policy templates, VPN topology, customer reports, integrations, agent lifecycle and more) now run in CI',
+                'IMPROVED: FEATURES.md rewritten as a current feature reference; release status moved to ROADMAP.md',
+                'ADDED: AGENTS.md and CLAUDE.md with the permanent roadmap reconciliation rule, and an optional pre-push hook',
+            ],
+        ],
         [
             'version' => '3.81.3',
             'date' => '2026-11-11',
