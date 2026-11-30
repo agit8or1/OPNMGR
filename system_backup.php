@@ -3,369 +3,111 @@
 require_once __DIR__ . '/inc/bootstrap.php';
 requireAdmin();
 
+require_once __DIR__ . '/inc/system_backup.php';
+
 $message = '';
 $messageType = '';
-$backupDir = '/var/backups/opnmanager';
+$manualSteps = '';
+$backupDir = sysbackup_dir();
+$dbConn = ['host' => DB_HOST, 'user' => DB_USER, 'pass' => DB_PASS, 'name' => DB_NAME];
 
-// Ensure backup directory exists
-if (!is_dir($backupDir)) {
-    mkdir($backupDir, 0755, true);
-}
-
-// Handle backup creation
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_backup'])) {
-    if (!csrf_verify($_POST['csrf'] ?? '')) {
-        $message = 'CSRF validation failed';
-        $messageType = 'danger';
-    } else {
-        $timestamp = date('Y-m-d_H-i-s');
-        $backupName = "opnmanager_backup_{$timestamp}.tar.gz";
-        $backupPath = "{$backupDir}/{$backupName}";
-        $tempDir = "/tmp/opnmgr_backup_{$timestamp}";
-        
-        try {
-            // Create temporary directory
-            if (!mkdir($tempDir, 0755, true)) {
-                throw new Exception("Failed to create temporary directory");
-            }
-            
-            // Export database
-            $dbName = DB_NAME;
-            $dbUser = DB_USER;
-            $dbPass = DB_PASS;
-            $dbHost = DB_HOST;
-            $sqlFile = "{$tempDir}/database.sql";
-            
-            // Use mysqldump with authentication
-            $dumpCmd = sprintf(
-                "mysqldump -h %s -u %s -p%s %s > %s 2>&1",
-                escapeshellarg($dbHost),
-                escapeshellarg($dbUser),
-                escapeshellarg($dbPass),
-                escapeshellarg($dbName),
-                escapeshellarg($sqlFile)
-            );
-            exec($dumpCmd, $output, $returnCode);
-            
-            if ($returnCode !== 0) {
-                throw new Exception("Database export failed: " . implode("\n", $output));
-            }
-            
-            // Copy config files
-            $configFiles = [
-                '/var/www/opnsense/inc/config.php',
-                '/var/www/opnsense/inc/db.php',
-                '/etc/nginx/nginx.conf',
-            ];
-            
-            mkdir("{$tempDir}/configs", 0755, true);
-            foreach ($configFiles as $file) {
-                if (file_exists($file)) {
-                    $basename = basename($file);
-                    copy($file, "{$tempDir}/configs/{$basename}");
-                }
-            }
-            
-            // Copy SSH keys
-            $sshDir = '/var/www/opnsense/.ssh';
-            if (is_dir($sshDir)) {
-                mkdir("{$tempDir}/ssh_keys", 0755, true);
-                exec('cp -r ' . escapeshellarg($sshDir) . '/. ' . escapeshellarg($tempDir . '/ssh_keys/') . ' 2>&1');
-            }
-            
-            // Copy SSL certificates
-            $certDirs = [
-                '/etc/letsencrypt',
-                '/etc/ssl/opnmanager'
-            ];
-            mkdir("{$tempDir}/certificates", 0755, true);
-            foreach ($certDirs as $dir) {
-                if (is_dir($dir)) {
-                    $basename = basename($dir);
-                    exec('cp -r ' . escapeshellarg($dir) . ' ' . escapeshellarg($tempDir . '/certificates/' . $basename) . ' 2>&1');
-                }
-            }
-            
-            // Create metadata file
-            $metadata = [
-                'backup_date' => date('Y-m-d H:i:s'),
-                'version' => defined('VERSION') ? VERSION : 'unknown',
-                'php_version' => PHP_VERSION,
-                'server' => gethostname()
-            ];
-            file_put_contents("{$tempDir}/metadata.json", json_encode($metadata, JSON_PRETTY_PRINT));
-            
-            // Create tar.gz archive
-            exec('tar -czf ' . escapeshellarg($backupPath) . ' -C /tmp ' . escapeshellarg(basename($tempDir)) . ' 2>&1', $output, $returnCode);
-            
-            if ($returnCode !== 0) {
-                throw new Exception("Failed to create archive: " . implode("\n", $output));
-            }
-            
-            // Clean up temp directory
-            exec('rm -rf ' . escapeshellarg($tempDir));
-            
-            // Clean up old backups (keep last 10)
-            $backups = glob("{$backupDir}/opnmanager_backup_*.tar.gz");
-            rsort($backups); // Sort newest first
-            
-            if (count($backups) > 10) {
-                $toDelete = array_slice($backups, 10);
-                foreach ($toDelete as $old) {
-                    unlink($old);
-                }
-            }
-            
-            $message = "Backup created successfully: {$backupName}";
-            $messageType = 'success';
-            
-        } catch (Exception $e) {
-            error_log("system_backup.php backup error: " . $e->getMessage());
-            $message = "Backup failed due to an internal error.";
-            $messageType = 'danger';
-            
-            // Clean up on failure
-            if (is_dir($tempDir)) {
-                exec('rm -rf ' . escapeshellarg($tempDir));
-            }
-            if (file_exists($backupPath)) {
-                unlink($backupPath);
-            }
-        }
-    }
-}
-
-// Handle backup download
+// Download streams one of our own archives. They hold .env and keys, so the
+// name must be one this module wrote.
 if (isset($_GET['download'])) {
-    $filename = basename($_GET['download']);
+    $filename = basename((string)$_GET['download']);
     $filepath = "{$backupDir}/{$filename}";
-    
-    if (file_exists($filepath) && strpos($filename, 'opnmanager_backup_') === 0) {
-        header('Content-Type: application/x-gzip');
+    if (sysbackup_valid_name($filename) && is_file($filepath)) {
+        audit_log('system_backup.download', ['object_type' => 'system_backup', 'metadata' => ['file' => $filename]]);
+        header('Content-Type: application/gzip');
         header('Content-Disposition: attachment; filename="' . $filename . '"');
         header('Content-Length: ' . filesize($filepath));
         readfile($filepath);
         exit;
     }
+    http_response_code(404);
+    $message = 'Backup not found';
+    $messageType = 'danger';
 }
 
-// Handle backup deletion
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_backup'])) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!csrf_verify($_POST['csrf'] ?? '')) {
         $message = 'CSRF validation failed';
         $messageType = 'danger';
-    } else {
-        $filename = basename($_POST['backup_file']);
+    } elseif (isset($_POST['create_backup'])) {
+        $r = sysbackup_create(__DIR__, $dbConn, defined('APP_VERSION') ? APP_VERSION : 'unknown');
+        if ($r['ok']) {
+            audit_log('system_backup.create', ['object_type' => 'system_backup', 'metadata' => ['file' => $r['name']]]);
+            $message = "Backup created: {$r['name']}";
+            $messageType = 'success';
+        } else {
+            error_log('system_backup.php backup error: ' . $r['error']);
+            $message = 'Backup failed: ' . $r['error'];
+            $messageType = 'danger';
+        }
+    } elseif (isset($_POST['delete_backup'])) {
+        $filename = basename((string)($_POST['backup_file'] ?? ''));
         $filepath = "{$backupDir}/{$filename}";
-        
-        if (file_exists($filepath) && strpos($filename, 'opnmanager_backup_') === 0) {
-            if (unlink($filepath)) {
-                $message = "Backup deleted: {$filename}";
-                $messageType = 'success';
-            } else {
-                $message = "Failed to delete backup";
-                $messageType = 'danger';
-            }
+        if (sysbackup_valid_name($filename) && is_file($filepath) && unlink($filepath)) {
+            audit_log('system_backup.delete', ['object_type' => 'system_backup', 'metadata' => ['file' => $filename]]);
+            $message = "Backup deleted: {$filename}";
+            $messageType = 'success';
         } else {
-            $message = "Invalid backup file";
+            $message = 'Invalid backup file';
             $messageType = 'danger';
         }
-    }
-}
-
-// Handle uploaded backup restore
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['restore_uploaded'])) {
-    if (!csrf_verify($_POST['csrf'] ?? '')) {
-        $message = 'CSRF validation failed';
-        $messageType = 'danger';
-    } else {
-        if (!isset($_FILES['backup_upload']) || $_FILES['backup_upload']['error'] !== UPLOAD_ERR_OK) {
-            $message = "No file uploaded or upload error occurred";
-            $messageType = 'danger';
-        } else {
-            $uploadedFile = $_FILES['backup_upload'];
-            $originalName = basename($uploadedFile['name']);
-            
-            // Validate file extension
-            if (!preg_match('/\.tar\.gz$/', $originalName) && !preg_match('/\.tgz$/', $originalName)) {
-                $message = "Invalid file type. Only .tar.gz or .tgz files allowed.";
-                $messageType = 'danger';
-            }
-            // Validate file size (max 500MB)
-            elseif ($uploadedFile['size'] > 500 * 1024 * 1024) {
-                $message = "File too large. Maximum size is 500MB.";
-                $messageType = 'danger';
-            }
-            // Validate filename pattern
-            elseif (strpos($originalName, 'opnmanager_backup_') !== 0) {
-                $message = "Invalid backup filename. Must start with 'opnmanager_backup_'";
-                $messageType = 'danger';
+    } elseif (isset($_POST['restore_backup']) || isset($_POST['restore_uploaded'])) {
+        $filepath = null;
+        $filename = '';
+        if (isset($_POST['restore_uploaded'])) {
+            $up = $_FILES['backup_upload'] ?? null;
+            if (!$up || ($up['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+                $message = 'No file uploaded or upload error occurred';
+            } elseif ($up['size'] > 500 * 1024 * 1024) {
+                $message = 'File too large. Maximum size is 500MB.';
             } else {
-                // Move uploaded file to backups directory temporarily
-                $tempFilepath = "{$backupDir}/{$originalName}";
-                
-                if (!move_uploaded_file($uploadedFile['tmp_name'], $tempFilepath)) {
-                    $message = "Failed to save uploaded file";
-                    $messageType = 'danger';
+                // Stored under a name we generate; the uploaded name is never used.
+                $filename = SYSBACKUP_PREFIX . date('Y-m-d_H-i-s') . '_upload.tar.gz';
+                $filepath = "{$backupDir}/{$filename}";
+                if (!is_dir($backupDir)) {
+                    @mkdir($backupDir, 0700, true);
+                }
+                if (!move_uploaded_file($up['tmp_name'], $filepath)) {
+                    $message = 'Failed to save uploaded file';
+                    $filepath = null;
                 } else {
-                    // Validate it's a valid tar.gz archive
-                    exec("tar -tzf " . escapeshellarg($tempFilepath) . " > /dev/null 2>&1", $output, $returnCode);
-                    
-                    if ($returnCode !== 0) {
-                        unlink($tempFilepath);
-                        $message = "Invalid or corrupted backup file";
-                        $messageType = 'danger';
-                    } else {
-                        // File is valid, proceed with restore
-                        $_POST['backup_file'] = $originalName;
-                        $_POST['restore_backup'] = '1';
-                        $filepath = $tempFilepath;
-                        $isUploadedBackup = true;
-                    }
+                    chmod($filepath, 0600);
                 }
             }
-        }
-    }
-}
-
-// Handle restore (from existing backups or uploaded file)
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['restore_backup']) && !isset($messageType)) {
-    if (!csrf_verify($_POST['csrf'] ?? '')) {
-        $message = 'CSRF validation failed';
-        $messageType = 'danger';
-    } else {
-        $filename = basename($_POST['backup_file']);
-        $filepath = isset($isUploadedBackup) ? $filepath : "{$backupDir}/{$filename}";
-        
-        if (!file_exists($filepath) || strpos($filename, 'opnmanager_backup_') !== 0) {
-            $message = "Invalid backup file";
-            $messageType = 'danger';
         } else {
-            $tempDir = "/tmp/opnmgr_restore_" . time();
-            
-            try {
-                // Extract backup
-                mkdir($tempDir, 0755, true);
-                exec('tar -xzf ' . escapeshellarg($filepath) . ' -C ' . escapeshellarg($tempDir) . ' 2>&1', $output, $returnCode);
-                
-                if ($returnCode !== 0) {
-                    throw new Exception("Failed to extract backup: " . implode("\n", $output));
-                }
-                
-                // Find extracted directory
-                $extracted = glob("{$tempDir}/opnmgr_backup_*");
-                if (empty($extracted)) {
-                    throw new Exception("Backup structure invalid");
-                }
-                $extractedDir = $extracted[0];
-                
-                // Read metadata
-                $metadataFile = "{$extractedDir}/metadata.json";
-                if (file_exists($metadataFile)) {
-                    $metadata = json_decode(file_get_contents($metadataFile), true);
-                    error_log("Restoring backup from: " . $metadata['backup_date']);
-                }
-                
-                // Restore database
-                $sqlFile = "{$extractedDir}/database.sql";
-                if (file_exists($sqlFile)) {
-                    $dbName = DB_NAME;
-                    $dbUser = DB_USER;
-                    $dbPass = DB_PASS;
-                    $dbHost = DB_HOST;
-                    
-                    $restoreCmd = sprintf(
-                        "mysql -h %s -u %s -p%s %s < %s 2>&1",
-                        escapeshellarg($dbHost),
-                        escapeshellarg($dbUser),
-                        escapeshellarg($dbPass),
-                        escapeshellarg($dbName),
-                        escapeshellarg($sqlFile)
-                    );
-                    exec($restoreCmd, $output, $returnCode);
-                    
-                    if ($returnCode !== 0) {
-                        throw new Exception("Database restore failed: " . implode("\n", $output));
-                    }
-                }
-                
-                // Restore config files
-                $configsDir = "{$extractedDir}/configs";
-                if (is_dir($configsDir)) {
-                    // Backup current configs first
-                    $currentBackup = "/tmp/current_configs_" . time();
-                    mkdir($currentBackup, 0755, true);
-                    
-                    $configFiles = glob("{$configsDir}/*");
-                    foreach ($configFiles as $file) {
-                        $basename = basename($file);
-                        $dest = '/var/www/opnsense/inc/' . $basename;
-                        
-                        // Backup current
-                        if (file_exists($dest)) {
-                            copy($dest, "{$currentBackup}/{$basename}");
-                        }
-                        
-                        // Restore from backup
-                        copy($file, $dest);
-                    }
-                }
-                
-                // Restore SSH keys
-                $sshKeysDir = "{$extractedDir}/ssh_keys";
-                if (is_dir($sshKeysDir)) {
-                    $targetSshDir = '/var/www/opnsense/.ssh';
-                    if (!is_dir($targetSshDir)) {
-                        mkdir($targetSshDir, 0700, true);
-                    }
-                    exec('cp -r ' . escapeshellarg($sshKeysDir) . '/. ' . escapeshellarg($targetSshDir . '/') . ' 2>&1');
-                    exec('chown -R www-data:www-data ' . escapeshellarg($targetSshDir));
-                    exec('chmod 700 ' . escapeshellarg($targetSshDir));
-                    exec('find ' . escapeshellarg($targetSshDir) . ' -type f -exec chmod 600 {} +');
-                }
-                
-                // Clean up
-                exec('rm -rf ' . escapeshellarg($tempDir));
-                
-                // If this was an uploaded backup, optionally delete it from backups dir
-                // (keeping it so users can see it in the list for future restores)
-                
-                $message = "Restore completed successfully! Please verify system functionality.";
+            $filename = basename((string)($_POST['backup_file'] ?? ''));
+            if (sysbackup_valid_name($filename) && is_file("{$backupDir}/{$filename}")) {
+                $filepath = "{$backupDir}/{$filename}";
+            } else {
+                $message = 'Invalid backup file';
+            }
+        }
+        if ($filepath !== null) {
+            $r = sysbackup_restore_database($filepath, $dbConn);
+            audit_log('system_backup.restore', ['object_type' => 'system_backup', 'success' => $r['ok'], 'metadata' => ['file' => $filename]]);
+            if ($r['ok']) {
+                $message = "Database restored from {$filename}. Sign in again if your session ends. Files were not changed; the steps below restore .env and firewall keys if you need them.";
                 $messageType = 'success';
-                
-            } catch (Exception $e) {
-                error_log("system_backup.php restore error: " . $e->getMessage());
-                $message = "Restore failed due to an internal error.";
-                $messageType = 'danger';
-                
-                // Clean up on failure
-                if (is_dir($tempDir)) {
-                    exec('rm -rf ' . escapeshellarg($tempDir));
-                }
-                
-                // Delete uploaded file if restore failed
-                if (isset($isUploadedBackup) && file_exists($filepath)) {
-                    unlink($filepath);
+                $manualSteps = sysbackup_manual_restore_steps($filename, __DIR__);
+            } else {
+                error_log('system_backup.php restore error: ' . $r['error']);
+                $message = 'Restore failed: ' . $r['error'];
+                if (isset($_POST['restore_uploaded'])) {
+                    @unlink($filepath);
                 }
             }
+        }
+        if ($messageType === '') {
+            $messageType = 'danger';
         }
     }
 }
 
-// Get list of backups
-$backups = [];
-if (is_dir($backupDir)) {
-    $files = glob("{$backupDir}/opnmanager_backup_*.tar.gz");
-    rsort($files); // Newest first
-    
-    foreach ($files as $file) {
-        $backups[] = [
-            'filename' => basename($file),
-            'size' => filesize($file),
-            'date' => date('Y-m-d H:i:s', filemtime($file))
-        ];
-    }
-}
+$backups = sysbackup_list();
 
 require_once 'inc/header.php';
 ?>
@@ -373,13 +115,15 @@ require_once 'inc/header.php';
 <div class="card">
     <h2><i class="fa fa-archive me-2"></i> System Backup & Restore</h2>
     <p class="text-muted">
-        Create and manage full system backups including database, configuration files, SSH keys, and SSL certificates.
+        Back up OPNManager itself: the database, <code>.env</code> (database credentials and the master key) and the firewall SSH keys.
+        Restore replaces the database only; files are restored by hand with the steps shown after a restore.
     </p>
 </div>
 
 <?php if ($message): ?>
-<div class="alert alert-<?php echo $messageType; ?> alert-dismissible fade show" role="alert">
-    <?php echo $message; ?>
+<div class="alert alert-<?php echo htmlspecialchars($messageType); ?> alert-dismissible fade show" role="alert">
+    <?php echo htmlspecialchars($message); ?>
+    <?php if ($manualSteps !== ''): ?><pre class="mt-2 mb-0"><code><?php echo htmlspecialchars($manualSteps); ?></code></pre><?php endif; ?>
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
 </div>
 <?php endif; ?>
@@ -394,10 +138,9 @@ require_once 'inc/header.php';
             </p>
             <ul class="text-muted">
                 <li>Complete database export</li>
-                <li>Configuration files</li>
-                <li>SSH keys for firewall access</li>
-                <li>SSL certificates</li>
-                <li>System metadata</li>
+                <li><code>.env</code>, including the master key that decrypts stored secrets</li>
+                <li>SSH keys for firewall access (<code>keys/</code>)</li>
+                <li>Metadata (version, date)</li>
             </ul>
             
             <form method="POST" action="">
@@ -448,7 +191,7 @@ require_once 'inc/header.php';
             
             <div class="alert alert-warning mt-3 mb-0">
                 <i class="fa fa-exclamation-triangle me-2"></i>
-                <strong>Important:</strong> Always download and store backups off-server for disaster recovery.
+                <strong>Important:</strong> Backups contain secrets. Download them and store them off-server, encrypted.
             </div>
         </div>
     </div>
@@ -495,8 +238,8 @@ require_once 'inc/header.php';
         
         <div class="alert alert-danger mt-3 mb-0">
             <i class="fa fa-exclamation-triangle me-2"></i>
-            <strong>Warning:</strong> Restoring will overwrite all current data including database, configuration, and SSH keys. 
-            Make sure to create a backup of the current system first!
+            <strong>Warning:</strong> Restoring replaces the entire database. Create a backup of the current system first.
+            Only archives created by this page are accepted.
         </div>
     </form>
 </div>
@@ -575,10 +318,8 @@ require_once 'inc/header.php';
 <script>
 function confirmRestore(filename) {
     if (confirm('⚠️ WARNING: This will OVERWRITE the current system with data from the backup!\n\n' +
-                'This includes:\n' +
-                '- Database (all firewalls, users, settings)\n' +
-                '- Configuration files\n' +
-                '- SSH keys\n\n' +
+                'The entire database (firewalls, users, settings) is replaced.\n' +
+                '.env and SSH keys are not changed.\n\n' +
                 'Are you absolutely sure you want to restore from:\n' + filename + '?')) {
         document.getElementById('restoreBackupFile').value = filename;
         document.getElementById('restoreForm').submit();

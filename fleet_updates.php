@@ -26,7 +26,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!$canRing) {
             $message = '<div class="alert alert-danger">Your role does not permit changing rings.</div>';
         } else {
-            $r = set_update_ring((int)$_POST['firewall_id'], (string)$_POST['ring']);
+            $r = scope_can_firewall((int)$_POST['firewall_id'])
+                ? set_update_ring((int)$_POST['firewall_id'], (string)$_POST['ring'])
+                : ['ok' => false, 'error' => 'Firewall not found'];
             $message = $r['ok']
                 ? '<div class="alert alert-success">Ring updated.</div>'
                 : '<div class="alert alert-danger">' . htmlspecialchars($r['error']) . '</div>';
@@ -36,7 +38,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $message = '<div class="alert alert-danger">Your role does not permit starting updates.</div>';
         } else {
             $targets = array_map('intval', (array)($_POST['targets'] ?? []));
-            $r = campaign_create($_POST, $targets);
+            $outside = array_filter($targets, fn($id) => !scope_can_firewall($id));
+            $r = $outside
+                ? ['ok' => false, 'error' => 'Firewall not found', 'id' => 0]
+                : campaign_create($_POST, $targets);
             $message = $r['ok']
                 ? '<div class="alert alert-success">Campaign created. Start a ring when you are ready.</div>'
                 : '<div class="alert alert-danger">' . htmlspecialchars($r['error']) . '</div>';
@@ -46,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $message = '<div class="alert alert-danger">Your role does not permit starting updates.</div>';
         } else {
             $cid = (int)$_POST['campaign_id'];
-            $r = campaign_start_ring($cid, (string)$_POST['ring'],
+            $r = !campaign_in_scope($cid) ? ['ok' => false, 'error' => 'Campaign not found'] : campaign_start_ring($cid, (string)$_POST['ring'],
                                      ['override_reason' => (string)($_POST['override_reason'] ?? '')]);
             if ($r['ok']) {
                 $d = campaign_dispatch($cid);
@@ -60,6 +65,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                          . htmlspecialchars($r['error']) . '</div>';
             }
         }
+    } elseif (isset($_POST['dispatch']) && (!$canUpdate || !campaign_in_scope((int)$_POST['campaign_id']))) {
+        $message = '<div class="alert alert-danger">Campaign not found.</div>';
     } elseif (isset($_POST['dispatch'])) {
         $cid = (int)$_POST['campaign_id'];
         campaign_reconcile($cid);
@@ -80,13 +87,17 @@ $campaigns = db()->query(
     'SELECT * FROM update_campaigns ORDER BY FIELD(status,"running","paused","draft","completed","cancelled"), created_at DESC LIMIT 25'
 )->fetchAll(PDO::FETCH_ASSOC);
 
+$campaigns = array_values(array_filter($campaigns, fn($c) => campaign_in_scope((int)$c['id'])));
 foreach ($campaigns as &$c) {
     campaign_reconcile((int)$c['id']);
     $c['rings'] = campaign_ring_summary((int)$c['id']);
 }
 unset($c);
 
-$customers = db()->query('SELECT id, name FROM customers ORDER BY name')->fetchAll(PDO::FETCH_ASSOC);
+[$cw, $cp] = scope_sql('id');
+$cs = db()->prepare("SELECT id, name FROM customers WHERE {$cw} ORDER BY name");
+$cs->execute($cp);
+$customers = $cs->fetchAll(PDO::FETCH_ASSOC);
 
 $counts = ['total' => count($fleet), 'available' => 0, 'reboot' => 0, 'offline' => 0];
 foreach ($fleet as $f) {

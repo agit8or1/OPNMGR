@@ -14,6 +14,7 @@ $settings = [
     'email_from_name' => $settings_raw['email_from_name'] ?? 'OpnMgr Alert System',
     'pushover_enabled' => ($settings_raw['pushover_enabled'] ?? 'false') === 'true',
     'pushover_api_token' => $settings_raw['pushover_api_token'] ?? '',
+    'pushover_user_key' => $settings_raw['pushover_user_key'] ?? '',
     'alerts_info_enabled' => ($settings_raw['alerts_info_enabled'] ?? 'true') === 'true',
     'alerts_warning_enabled' => ($settings_raw['alerts_warning_enabled'] ?? 'true') === 'true',
     'alerts_critical_enabled' => ($settings_raw['alerts_critical_enabled'] ?? 'true') === 'true',
@@ -49,6 +50,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !csrf_verify($_POST['csrf'] ?? ($_P
     if (isset($_POST['save_pushover_settings'])) {
         $pushover_enabled = isset($_POST['pushover_enabled']) ? 'true' : 'false';
         $pushover_token = trim($_POST['pushover_api_token'] ?? '');
+        $pushover_user = trim($_POST['pushover_user_key'] ?? '');
+        $badKey = fn(string $k) => $k !== '' && !preg_match('/^[a-zA-Z0-9]{30}$/', $k);
+        if ($badKey($pushover_token) || $badKey($pushover_user)) {
+            header('Location: /alerts.php?notice=' . urlencode('Pushover keys are 30 letters and digits. Nothing was saved.'));
+            exit;
+        }
+        // The recipient key had nowhere to live before 3.82.0, so nothing was
+        // ever delivered; the evaluator now sends with it (inc/pushover.php).
+        db()->prepare("INSERT INTO alert_settings (setting_name, setting_value) VALUES ('pushover_user_key', ?)
+                       ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)")->execute([$pushover_user]);
         
         db()->prepare("UPDATE alert_settings SET setting_value = ? WHERE setting_name = 'pushover_enabled'")->execute([$pushover_enabled]);
         // The saved token is never sent back to the browser, so an empty field
@@ -216,6 +227,15 @@ include __DIR__ . '/inc/header.php';
                                     <?php endif; ?>
                                 </div>
                                 
+                                <div class="mb-3">
+                                    <label for="pushover_user_key" class="form-label">Recipient user or group key</label>
+                                    <input type="text" class="form-control font-monospace" autocomplete="off"
+                                           id="pushover_user_key" name="pushover_user_key" maxlength="30"
+                                           value="<?php echo htmlspecialchars($settings['pushover_user_key']); ?>"
+                                           placeholder="30-character user or group key">
+                                    <small class="text-muted">Incidents are pushed here when Pushover is enabled. Use a group key to reach several people.</small>
+                                </div>
+
                                 <div class="alert alert-info">
                                     <strong>Priority Levels:</strong>
                                     <ul class="mb-0 mt-2">
@@ -486,7 +506,7 @@ function testEmail() {
 }
 
 function testPushover() {
-    const testUserKey = prompt('Enter Pushover user key to send test alert to:', '');
+    const testUserKey = prompt('Enter Pushover user key to send test alert to:', document.getElementById('pushover_user_key').value || '');
     if (!testUserKey) {
         return;
     }

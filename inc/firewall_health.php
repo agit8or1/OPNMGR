@@ -878,3 +878,38 @@ if (!function_exists('agent_health_fleet')) {
         }
     }
 }
+
+if (!function_exists('carp_split_brain')) {
+    /**
+     * VHIDs that BOTH members of a linked HA pair report as MASTER.
+     *
+     * Two MASTERs for one virtual IP means both firewalls answer for it, which
+     * breaks traffic in ways that look like intermittent loss. Before 3.82.0
+     * only the INIT state raised an incident, so this went unnoticed.
+     *
+     * Only rows updated within $freshMinutes count on both sides: a member that
+     * stopped reporting is an offline problem, not a split brain.
+     *
+     * @return array<int,array{vhid:string,interface:?string,address:?string,peer_id:int}>
+     */
+    function carp_split_brain(int $firewallId, int $freshMinutes = 15): array {
+        $peer = db()->prepare('SELECT ha_peer_firewall_id FROM firewalls WHERE id = ? AND carp_enabled = 1');
+        $peer->execute([$firewallId]);
+        $peerId = (int)$peer->fetchColumn();
+        if ($peerId <= 0 || $peerId === $firewallId) {
+            return [];
+        }
+        $stmt = db()->prepare(
+            'SELECT a.vhid, a.interface, a.address
+               FROM firewall_carp a
+               JOIN firewall_carp b ON b.firewall_id = ? AND b.vhid = a.vhid
+              WHERE a.firewall_id = ?
+                AND a.state = "MASTER" AND b.state = "MASTER"
+                AND a.updated_at >= NOW() - INTERVAL ? MINUTE
+                AND b.updated_at >= NOW() - INTERVAL ? MINUTE
+              ORDER BY a.vhid'
+        );
+        $stmt->execute([$peerId, $firewallId, $freshMinutes, $freshMinutes]);
+        return array_map(fn($r) => $r + ['peer_id' => $peerId], $stmt->fetchAll(PDO::FETCH_ASSOC));
+    }
+}

@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-11-30'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Development status and roadmap'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Roadmap deficiencies'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,26 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.82.0',
+            'date' => '2026-11-30',
+            'type' => 'minor',
+            'title' => 'Roadmap deficiencies',
+            'changes' => [
+                'FIXED: OPNManager self-restore could never run; backups now include .env and keys/, keep credentials off the command line, and restore replaces the database only',
+                'FIXED: Drift is re-evaluated whenever a backup arrives and before alerts read it, not only on a manual re-check',
+                'NEW: cron/fleet_update_dispatch.php drives running campaigns: retries held targets, honours auto-progress, marks campaigns completed',
+                'NEW: CARP split brain (both members MASTER for one VHID) raises carp.fault',
+                'NEW: Customer scopes can be assigned on the user edit page and are enforced on incidents, fleet updates, log analysis, AI reports and the customer list',
+                'NEW: Pushover notifications are delivered (recipient key on the Alerts page) and logged beside email',
+                'FIXED: Incidents on deleted firewalls resolve through the normal path, so linked tickets close',
+                'FIXED: The certbot, fail2ban and service wrappers ship in deploy/ with strict validation and are allowed in sudoers',
+                'NEW: deploy/opnmanager.cron schedules every registered job',
+                'FIXED: Clean installs get the in-app User Guide',
+                'REMOVED: manage_groups.php, updates.php, view_doc.php, cron/cleanup_ai_reports.php and duplicate handlers in settings.php',
+                'FIXED: The fleet updates dispatch action checks the role; GeoIP blocking states that its rules are not enforced',
+            ],
+        ],
         [
             'version' => '3.81.4',
             'date' => '2026-11-30',

@@ -118,3 +118,54 @@ if (!function_exists('require_firewall_scope')) {
         exit;
     }
 }
+
+if (!function_exists('scope_set_customers')) {
+    /**
+     * Replace a user's customer scope. An empty list removes every row, which
+     * makes the user unrestricted again. Unknown customer ids are dropped.
+     * Admins ignore their rows (scope_customer_ids), so this is meaningful for
+     * technicians and read-only users.
+     *
+     * Before 3.82.0 user_customer_scopes could only be filled by hand in SQL.
+     *
+     * @param int[] $customerIds
+     * @return int[] the customer ids now stored
+     * @since 3.82.0
+     */
+    function scope_set_customers(int $userId, array $customerIds): array {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $customerIds), fn($i) => $i > 0)));
+        if ($ids) {
+            $in = implode(',', array_fill(0, count($ids), '?'));
+            $s = db()->prepare("SELECT id FROM customers WHERE id IN ({$in})");
+            $s->execute($ids);
+            $ids = array_map('intval', $s->fetchAll(PDO::FETCH_COLUMN));
+            sort($ids);
+        }
+        $before = db()->prepare('SELECT customer_id FROM user_customer_scopes WHERE user_id = ? ORDER BY customer_id');
+        $before->execute([$userId]);
+        $old = array_map('intval', $before->fetchAll(PDO::FETCH_COLUMN));
+
+        $pdo = db();
+        $pdo->beginTransaction();
+        try {
+            $pdo->prepare('DELETE FROM user_customer_scopes WHERE user_id = ?')->execute([$userId]);
+            $ins = $pdo->prepare('INSERT INTO user_customer_scopes (user_id, customer_id) VALUES (?, ?)');
+            foreach ($ids as $cid) {
+                $ins->execute([$userId, $cid]);
+            }
+            $pdo->commit();
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
+        }
+        if ($old !== $ids && function_exists('audit_log')) {
+            audit_log('user.scope', [
+                'object_type' => 'user',
+                'object_id'   => (string)$userId,
+                'message'     => $ids ? 'Customer access limited to ' . count($ids) . ' customer(s)' : 'Customer access unrestricted',
+                'metadata'    => ['before' => $old, 'after' => $ids],
+            ]);
+        }
+        return $ids;
+    }
+}

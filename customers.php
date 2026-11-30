@@ -18,12 +18,38 @@ require_permission('customer.view');
 $message = '';
 $can_manage = can('customer.manage');
 
+/** Whether a customers.php POST touches only customers in the user's scope. */
+function customers_post_in_scope(array $post): bool
+{
+    if (isset($post['edit_customer']) || isset($post['delete_customer'])) {
+        return customers_scope_allows((int)($post['customer_id'] ?? 0));
+    }
+    if (isset($post['add_site'])) {
+        return customers_scope_allows((int)($post['customer_id'] ?? 0));
+    }
+    if (isset($post['edit_site']) || isset($post['delete_site'])) {
+        $s = db()->prepare('SELECT customer_id FROM sites WHERE id = ?');
+        $s->execute([(int)($post['site_id'] ?? 0)]);
+        $cid = $s->fetchColumn();
+        if ($cid === false || !customers_scope_allows((int)$cid)) {
+            return false;
+        }
+        // Nor may an edit move the site to a customer outside the scope.
+        return !isset($post['customer_id']) || customers_scope_allows((int)$post['customer_id']);
+    }
+    return true; // adding a customer
+}
+
 // Handle customer and site actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!csrf_verify($_POST['csrf'] ?? '')) {
         $message = '<div class="alert alert-danger">Invalid CSRF token.</div>';
     } elseif (!$can_manage) {
         $message = '<div class="alert alert-danger">Your role does not permit changing customers.</div>';
+    } elseif (!customers_post_in_scope($_POST)) {
+        // Editing or deleting a customer or site outside the user's scope, or
+        // adding a site under one. Answered like a missing record.
+        $message = '<div class="alert alert-danger">Customer not found.</div>';
     } elseif (isset($_POST['add_customer']) || isset($_POST['edit_customer'])) {
         $editing = isset($_POST['edit_customer']);
         $result  = customer_save($_POST, $editing ? (int)$_POST['customer_id'] : null);

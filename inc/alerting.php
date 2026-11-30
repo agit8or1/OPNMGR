@@ -248,12 +248,36 @@ if (!function_exists('alert_resolve')) {
             if (!$incident) {
                 return false;
             }
+            return alert_resolve_incident($incident, $reason);
+        } catch (Throwable $e) {
+            error_log('OPNMGR: alert_resolve failed: ' . $e->getMessage());
+            return false;
+        }
+    }
+}
 
-            db()->prepare(
+if (!function_exists('alert_resolve_incident')) {
+    /**
+     * Close one incident row with everything a resolution carries: the
+     * timeline event, the integration event (so a linked ticket resolves) and
+     * the audit entry. The single path for every resolution - the orphan sweep
+     * used direct SQL until 3.82.0, so its incidents emitted no event and their
+     * tickets never closed.
+     *
+     * @param array $incident a full alert_incidents row
+     */
+    function alert_resolve_incident(array $incident, string $reason, ?string $suppressedReason = null): bool {
+        try {
+            $upd = db()->prepare(
                 'UPDATE alert_incidents
-                    SET status = "resolved", resolved_at = NOW(), dedupe_key = NULL
-                  WHERE id = ?'
-            )->execute([(int)$incident['id']]);
+                    SET status = "resolved", resolved_at = NOW(), dedupe_key = NULL,
+                        suppressed_reason = COALESCE(?, suppressed_reason)
+                  WHERE id = ? AND status IN ("open","acknowledged")'
+            );
+            $upd->execute([$suppressedReason, (int)$incident['id']]);
+            if ($upd->rowCount() === 0) {
+                return false;
+            }
 
             alert_incident_event((int)$incident['id'], 'resolved', $reason);
             alert_emit_integration_event('incident.resolved', (int)$incident['id'],
@@ -265,12 +289,12 @@ if (!function_exists('alert_resolve')) {
                 'object_id'   => (string)$incident['id'],
                 'firewall_id' => $incident['firewall_id'] !== null ? (int)$incident['firewall_id'] : null,
                 'message'     => 'Resolved: ' . $incident['title'],
-                'metadata'    => ['alert_type' => $type, 'reason' => $reason],
+                'metadata'    => ['alert_type' => $incident['alert_type'] ?? null, 'reason' => $reason],
             ]);
 
             return true;
         } catch (Throwable $e) {
-            error_log('OPNMGR: alert_resolve failed: ' . $e->getMessage());
+            error_log('OPNMGR: alert_resolve_incident failed: ' . $e->getMessage());
             return false;
         }
     }
@@ -409,6 +433,30 @@ if (!function_exists('alert_mark_suppressed')) {
     }
 }
 
+if (!function_exists('alert_scope_sql')) {
+    /**
+     * [sql, params] limiting alert_incidents i (joined to firewalls f) to the
+     * signed-in user's customer scope. Unrestricted ("1=1") without a session.
+     * @since 3.82.0
+     */
+    function alert_scope_sql(): array {
+        if (!function_exists('scope_sql')) {
+            require_once __DIR__ . '/scope.php';
+        }
+        return scope_sql('COALESCE(i.customer_id, f.customer_id)');
+    }
+}
+
+if (!function_exists('alert_incident_in_scope')) {
+    /** Whether the signed-in user's scope covers this incident. */
+    function alert_incident_in_scope(int $incidentId): bool {
+        [$w, $p] = alert_scope_sql();
+        $s = db()->prepare("SELECT COUNT(*) FROM alert_incidents i LEFT JOIN firewalls f ON f.id = i.firewall_id WHERE i.id = ? AND {$w}");
+        $s->execute(array_merge([$incidentId], $p));
+        return (int)$s->fetchColumn() > 0;
+    }
+}
+
 if (!function_exists('alert_open_incidents')) {
     /**
      * Incidents for the alerts screen.
@@ -437,6 +485,12 @@ if (!function_exists('alert_open_incidents')) {
                 $params[] = (int)$filters[$k];
             }
         }
+
+        // Customer scope (inc/scope.php). An incident with no customer is
+        // visible only to unrestricted staff, like a firewall with none.
+        [$scopeWhere, $scopeParams] = alert_scope_sql();
+        $where[] = $scopeWhere;
+        $params  = array_merge($params, $scopeParams);
 
         $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
         $limit    = max(1, min(500, $limit));
@@ -470,12 +524,16 @@ if (!function_exists('alert_incident_counts')) {
         $out = ['critical' => 0, 'warning' => 0, 'info' => 0,
                 'acknowledged' => 0, 'suppressed' => 0, 'total_open' => 0];
         try {
-            $rows = db()->query(
-                "SELECT severity, status, suppressed, COUNT(*) n
-                   FROM alert_incidents
-                  WHERE status IN ('open','acknowledged')
-                  GROUP BY severity, status, suppressed"
-            )->fetchAll(PDO::FETCH_ASSOC);
+            [$scopeWhere, $scopeParams] = alert_scope_sql();
+            $stmt = db()->prepare(
+                "SELECT i.severity, i.status, i.suppressed, COUNT(*) n
+                   FROM alert_incidents i
+                   LEFT JOIN firewalls f ON f.id = i.firewall_id
+                  WHERE i.status IN ('open','acknowledged') AND {$scopeWhere}
+                  GROUP BY i.severity, i.status, i.suppressed"
+            );
+            $stmt->execute($scopeParams);
+            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
             foreach ($rows as $r) {
                 $n = (int)$r['n'];

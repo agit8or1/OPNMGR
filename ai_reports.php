@@ -30,11 +30,16 @@ $firewall_id = $_GET['firewall_id'] ?? null;
 $report_id = $_GET['report_id'] ?? null;
 
 // Get firewall list for filter
-$firewalls = db()->query("SELECT id, hostname FROM firewalls ORDER BY hostname ASC")->fetchAll();
+// Only firewalls inside the user's customer scope (inc/scope.php); this page
+// checked nothing beyond sign-in before 3.82.0.
+[$scopeWhere, $scopeParams] = scope_sql('f.customer_id');
+$fwList = db()->prepare("SELECT id, hostname FROM firewalls f WHERE {$scopeWhere} ORDER BY hostname ASC");
+$fwList->execute($scopeParams);
+$firewalls = $fwList->fetchAll();
 
 // Build query
-$where = [];
-$params = [];
+$where = [$scopeWhere];
+$params = $scopeParams;
 
 if ($firewall_id) {
     $where[] = "r.firewall_id = ?";
@@ -64,9 +69,9 @@ if ($report_id) {
         SELECT r.*, f.hostname as firewall_name, f.ip_address
         FROM ai_scan_reports r
         JOIN firewalls f ON r.firewall_id = f.id
-        WHERE r.id = ?
+        WHERE r.id = ? AND {$scopeWhere}
     ");
-    $stmt->execute([$report_id]);
+    $stmt->execute(array_merge([$report_id], $scopeParams));
     $current_report = $stmt->fetch();
     
     if ($current_report) {
@@ -84,16 +89,20 @@ if ($report_id) {
 }
 
 // Get statistics
-$stats = db()->query("
+$stats = db()->prepare("
     SELECT 
         COUNT(*) as total_scans,
-        AVG(security_score) as avg_score,
-        SUM(CASE WHEN risk_level = 'critical' THEN 1 ELSE 0 END) as critical_count,
-        SUM(CASE WHEN risk_level = 'high' THEN 1 ELSE 0 END) as high_count,
-        SUM(CASE WHEN risk_level = 'medium' THEN 1 ELSE 0 END) as medium_count,
-        SUM(CASE WHEN risk_level = 'low' THEN 1 ELSE 0 END) as low_count
-    FROM ai_scan_reports
-")->fetch();
+        AVG(r.security_score) as avg_score,
+        SUM(CASE WHEN r.risk_level = 'critical' THEN 1 ELSE 0 END) as critical_count,
+        SUM(CASE WHEN r.risk_level = 'high' THEN 1 ELSE 0 END) as high_count,
+        SUM(CASE WHEN r.risk_level = 'medium' THEN 1 ELSE 0 END) as medium_count,
+        SUM(CASE WHEN r.risk_level = 'low' THEN 1 ELSE 0 END) as low_count
+    FROM ai_scan_reports r
+    JOIN firewalls f ON f.id = r.firewall_id
+    WHERE {$scopeWhere}
+");
+$stats->execute($scopeParams);
+$stats = $stats->fetch();
 ?>
 
 <style>

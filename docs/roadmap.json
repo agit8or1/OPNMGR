@@ -57,9 +57,9 @@
     },
     {
       "id": "fleet.groups", "category": "fleet", "title": "Firewall groups",
-      "status": "partial", "evidence": "none",
-      "note": "Deficiency: manage_groups.php is linked from nowhere, its add-group path inserts a placeholder firewall and then deletes every firewall whose hostname starts with 'temp-', and the group is not kept. Fix or remove; customers, sites and tags cover the same need.",
-      "implementation": ["manage_groups.php"]
+      "status": "deferred", "evidence": "none",
+      "note": "The orphaned manage_groups.php, which deleted every firewall named temp-* when a group was added, was removed in 3.82.0.",
+      "reason": "Customers, sites and tags already group firewalls; a fourth grouping would duplicate them."
     },
     {
       "id": "fleet.pfsense", "category": "fleet", "title": "pfSense CE and Plus managed alongside OPNsense",
@@ -196,9 +196,10 @@
     },
     {
       "id": "backup.self", "category": "backup", "title": "OPNManager self-backup and restore",
-      "status": "partial", "evidence": "none",
-      "note": "Deficiency: backups are created, but the restore branch in system_backup.php can never run ($messageType is always set), and the database password is passed on the command line. No test.",
-      "implementation": ["system_backup.php"]
+      "status": "awaiting_verification", "evidence": "integration",
+      "note": "Backup holds the database, .env and keys/ (0600, credentials kept off the command line); restore replaces the database only and lists manual steps for the files. A real backup and restore round trip runs against MariaDB in CI; never restored on the maintainer's installation. Fixed in 3.82.0: the restore could not run, and would have copied archive members into inc/.",
+      "implementation": ["system_backup.php", "inc/system_backup.php"],
+      "tests": ["tests/system_backup_test.php"]
     },
     {
       "id": "drift.baseline", "category": "drift", "title": "Approved baseline and semantic configuration diff",
@@ -209,9 +210,10 @@
     },
     {
       "id": "drift.auto", "category": "drift", "title": "Automatic drift re-evaluation on every new backup",
-      "status": "partial", "evidence": "none",
-      "note": "Deficiency: drift_evaluate() runs only on a manual re-check or when a baseline is set, so the drift status the alert evaluator reads goes stale between checks.",
-      "implementation": ["inc/config_drift.php"]
+      "status": "awaiting_verification", "evidence": "integration",
+      "note": "Since 3.82.0 every stored backup re-evaluates drift, and the alert evaluator refreshes stale states before reading them. Not yet observed on the production firewalls.",
+      "implementation": ["inc/config_drift.php", "inc/backup_storage.php", "cron/evaluate_alerts.php"],
+      "tests": ["tests/drift_refresh_test.php"]
     },
     {
       "id": "drift.search", "category": "drift", "title": "Search configuration across the fleet",
@@ -259,7 +261,7 @@
     {
       "id": "policy.geoip", "category": "policy", "title": "GeoIP blocking",
       "status": "partial", "evidence": "none",
-      "note": "Deficiency: the page stores country rules, but nothing on the firewall reads them, so the toggles change nothing. No test.",
+      "note": "The page stores country rules, but nothing applies them: not the manager and not the firewalls. Since 3.82.0 the page says so. Enforcement needs a local GeoIP database on the manager, or agent-side support that has to be validated on a device first.",
       "implementation": ["geoip_blocking.php", "api/geoip_api.php"]
     },
     {
@@ -311,9 +313,10 @@
     },
     {
       "id": "updates.auto_progress", "category": "updates", "title": "Automatic ring progression and background dispatch",
-      "status": "partial", "evidence": "none",
-      "note": "Deficiency: the auto_progress option is stored and displayed but nothing reads it, and dispatch runs only when fleet_updates.php is viewed or posted, not from cron.",
-      "implementation": ["inc/fleet_updates.php"]
+      "status": "awaiting_verification", "evidence": "integration",
+      "note": "Since 3.82.0 cron/fleet_update_dispatch.php ticks every running campaign: retries held targets, advances a clean, soaked ring when auto_progress is on (never otherwise, never after a failure) and marks campaigns completed. No campaign has run across real firewalls.",
+      "implementation": ["inc/fleet_updates.php", "cron/fleet_update_dispatch.php"],
+      "tests": ["tests/campaign_tick_test.php"]
     },
     {
       "id": "updates.customer_checks", "category": "updates", "title": "Customer-side path checks gating each ring",
@@ -346,9 +349,10 @@
     },
     {
       "id": "ha.carp_alerts", "category": "ha", "title": "CARP fault and split-brain incidents",
-      "status": "partial", "evidence": "none",
-      "note": "Deficiency: carp.fault fires only on the INIT state; two MASTERs are not detected, and no test covers either.",
-      "implementation": ["cron/evaluate_alerts.php"]
+      "status": "awaiting_verification", "evidence": "integration",
+      "note": "INIT and, since 3.82.0, split brain (both members MASTER for one VHID, fresh data on both) raise carp.fault; the real evaluator runs in CI. No real CARP pair has been available.",
+      "implementation": ["cron/evaluate_alerts.php", "inc/firewall_health.php"],
+      "tests": ["tests/carp_split_brain_test.php"]
     },
     {
       "id": "ha.lab", "category": "ha", "title": "Validation on a real CARP pair",
@@ -405,9 +409,10 @@
     },
     {
       "id": "cert.manager_acme", "category": "cert", "title": "Manager's own TLS certificate page (ACME)",
-      "status": "partial", "evidence": "none",
-      "note": "Deficiency: acme.php calls /usr/local/sbin/opnmgr-certbot-wrapper, which is not shipped in deploy/. No test.",
-      "implementation": ["acme.php"]
+      "status": "awaiting_verification", "evidence": "unit",
+      "note": "Since 3.82.0 the certbot wrapper is shipped in deploy/ with strict validation (the hand-installed copy accepted \"..\" and then removed /etc/letsencrypt), is allowed in the sudoers file, and the page offers a dry run. Argument checks are tested; no certificate has been requested through it.",
+      "implementation": ["acme.php", "deploy/opnmgr-certbot-wrapper", "deploy/sudoers-opnsense-manager"],
+      "tests": ["tests/host_wrappers_test.php"]
     },
     {
       "id": "cert.firewall_acme", "category": "cert", "title": "Issue and renew firewall certificates",
@@ -445,9 +450,10 @@
     },
     {
       "id": "ai.scope", "category": "ai", "title": "AI reports and log analysis honour roles and customer scope",
-      "status": "partial", "evidence": "none",
-      "note": "Deficiency: log_analysis.php and ai_reports.php check only that the user is signed in.",
-      "implementation": ["log_analysis.php", "ai_reports.php"]
+      "status": "awaiting_verification", "evidence": "integration",
+      "note": "Since 3.82.0 both pages filter every query by the user's customer scope; tested by rendering them as a scoped technician. No scoped user exists on the maintainer's installation.",
+      "implementation": ["log_analysis.php", "ai_reports.php"],
+      "tests": ["tests/scope_pages_test.php"]
     },
     {
       "id": "incident.engine", "category": "incident", "title": "Incident lifecycle (open, acknowledge, resolve)",
@@ -486,10 +492,11 @@
       "docs": "docs/INTEGRATIONS.md"
     },
     {
-      "id": "incident.legacy_alerts", "category": "incident", "title": "Consolidate the legacy alert pages",
-      "status": "partial", "evidence": "none",
-      "note": "Deficiency: alerts.php and alert_history.php run beside incidents.php; the Pushover setting is stored but the evaluator never sends to it.",
-      "implementation": ["alerts.php", "alert_history.php"]
+      "id": "incident.legacy_alerts", "category": "incident", "title": "Pushover delivery and the notification log",
+      "status": "awaiting_verification", "evidence": "unit",
+      "note": "Since 3.82.0 a recipient key is stored and the evaluator sends incidents to Pushover (critical at high priority), recording each attempt in the notification log beside email. Tested with a stubbed transport; Pushover is off on the maintainer's installation.",
+      "implementation": ["inc/pushover.php", "alerts.php", "alert_history.php", "cron/evaluate_alerts.php"],
+      "tests": ["tests/pushover_test.php"]
     },
     {
       "id": "msp.model", "category": "msp", "title": "Customers, sites and firewalls",
@@ -500,10 +507,10 @@
     },
     {
       "id": "msp.scopes", "category": "msp", "title": "Limit staff to particular customers",
-      "status": "partial", "evidence": "unit",
-      "note": "Deficiency: scopes are enforced on firewall pages, tunnels and the command log, but there is no screen to assign them, and incidents, fleet updates, log analysis, AI reports, alert history and the customer list ignore them.",
-      "implementation": ["inc/scope.php"],
-      "tests": ["tests/endpoint_authz_test.php", "tests/role_gate_behaviour_test.php"]
+      "status": "awaiting_verification", "evidence": "integration",
+      "note": "Since 3.82.0 scopes are assigned on the user edit page (audited) and enforced on incidents, fleet updates and campaigns, log analysis, AI reports and the customer list and dropdowns, as well as firewall pages, tunnels and the command log. No scoped user exists on the maintainer's installation.",
+      "implementation": ["inc/scope.php", "edit_user.php", "inc/customers.php", "inc/alerting.php", "inc/fleet_updates.php"],
+      "tests": ["tests/scope_pages_test.php", "tests/endpoint_authz_test.php", "tests/role_gate_behaviour_test.php"]
     },
     {
       "id": "msp.reports", "category": "msp", "title": "Customer service reports (HTML, PDF, CSV)",
@@ -545,8 +552,10 @@
     },
     {
       "id": "integ.ticket_close", "category": "integ", "title": "Close tickets when an incident is swept as orphaned",
-      "status": "planned", "evidence": "none",
-      "note": "Deficiency: incidents closed by the orphan sweep emit no event, so their tickets never resolve."
+      "status": "awaiting_verification", "evidence": "integration",
+      "note": "Since 3.82.0 the orphan sweep resolves through the normal path, emitting incident.resolved (and acknowledged incidents are swept too). No ticketing destination exists in production.",
+      "implementation": ["inc/alerting.php", "cron/evaluate_alerts.php"],
+      "tests": ["tests/carp_split_brain_test.php", "tests/integration_tickets_test.php"]
     },
     {
       "id": "integ.clientst0r", "category": "integ", "title": "Clientst0r connector",
@@ -656,9 +665,10 @@
     },
     {
       "id": "security.host_fail2ban", "category": "security", "title": "Manager host fail2ban panel",
-      "status": "partial", "evidence": "none",
-      "note": "Deficiency: calls /usr/local/sbin/opnmgr-fail2ban-wrapper and opnmgr-service-wrapper, which are not shipped in deploy/. Protects the manager, not the firewalls.",
-      "implementation": ["fail2ban.php", "ajax/fail2ban.php"]
+      "status": "awaiting_verification", "evidence": "unit",
+      "note": "Since 3.82.0 the fail2ban and service wrappers ship in deploy/ and are allowed in sudoers (3.81.3 had dropped them, so the page failed silently); the service wrapper is limited to fail2ban status, restart and reload. Argument checks are tested. Protects the manager, not the firewalls.",
+      "implementation": ["fail2ban.php", "ajax/fail2ban.php", "deploy/opnmgr-fail2ban-wrapper", "deploy/opnmgr-service-wrapper"],
+      "tests": ["tests/host_wrappers_test.php"]
     },
     {
       "id": "ui.dashboard", "category": "ui", "title": "Fleet dashboard and navigation",
@@ -681,9 +691,10 @@
     },
     {
       "id": "ui.docs", "category": "ui", "title": "In-app documentation",
-      "status": "partial", "evidence": "none",
-      "note": "Deficiency: two documentation systems after an unfinished migration; doc_viewer.php reads a table that migrate_docs_to_db.php must fill.",
-      "implementation": ["documentation.php", "doc_viewer.php", "scripts/migrate_docs_to_db.php"]
+      "status": "complete", "evidence": "production",
+      "note": "One viewer (doc_viewer.php), used on the maintainer's installation. Since 3.82.0 the guide builder upserts and create_admin.php runs it, so clean installs get the guide, and view_doc.php (untracked root notes) is gone.",
+      "implementation": ["doc_viewer.php", "documentation.php", "scripts/build_user_documentation.php"],
+      "tests": ["tests/user_documentation_test.php"]
     },
     {
       "id": "ui.accessibility", "category": "ui", "title": "Accessibility review (keyboard, contrast, screen readers)",
@@ -708,13 +719,15 @@
     {
       "id": "install.self_update", "category": "install", "title": "In-app manager update",
       "status": "partial", "evidence": "production",
-      "note": "system_update.php (git pull plus migrations through a validated wrapper) is used in production but untested. Deficiency: updates.php is a mock that records a marker file and should be removed or finished.",
-      "implementation": ["system_update.php", "deploy/opnmgr-update-wrapper", "updates.php"]
+      "note": "system_update.php (git pull plus migrations through a validated wrapper) is used in production but has no automated test. The mock updates.php was removed in 3.82.0.",
+      "implementation": ["system_update.php", "deploy/opnmgr-update-wrapper"]
     },
     {
-      "id": "install.cron", "category": "install", "title": "Install the cron schedule automatically",
-      "status": "planned", "evidence": "none",
-      "note": "The crontab is not in the repository; module jobs (reports, VPN topology, integrations) are documented but installed by hand."
+      "id": "install.cron", "category": "install", "title": "Ship the cron schedule",
+      "status": "awaiting_verification", "evidence": "integration",
+      "note": "Since 3.82.0 deploy/opnmanager.cron schedules every registered job as the scheduled_tasks registry records it. Not yet installed anywhere: the maintainer's installation still uses its own crontab.",
+      "implementation": ["deploy/opnmanager.cron"],
+      "tests": ["tests/cron_schedule_test.php"]
     },
     {
       "id": "install.installer", "category": "install", "title": "One-command manager installer",

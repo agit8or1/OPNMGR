@@ -19,6 +19,23 @@
 
 require_once __DIR__ . '/audit.php';
 
+if (!function_exists('customers_scope_sql')) {
+    /** scope_sql() for a customer id column; "1=1" without a session. @since 3.82.0 */
+    function customers_scope_sql(string $column): array {
+        if (!function_exists('scope_sql')) {
+            require_once __DIR__ . '/scope.php';
+        }
+        return scope_sql($column);
+    }
+
+    function customers_scope_allows(?int $customerId): bool {
+        if (!function_exists('scope_can_customer')) {
+            require_once __DIR__ . '/scope.php';
+        }
+        return scope_can_customer($customerId);
+    }
+}
+
 if (!function_exists('customer_list')) {
     /**
      * All customers with their firewall and site counts.
@@ -27,20 +44,25 @@ if (!function_exists('customer_list')) {
      * @return array<int, array>
      */
     function customer_list(bool $activeOnly = false): array {
-        $where = $activeOnly ? 'WHERE c.is_active = 1' : '';
+        // Customer scope (inc/scope.php): a technician limited to some
+        // customers sees only those, in this list and every dropdown built on it.
+        [$sw, $sp] = customers_scope_sql('c.id');
+        $where = 'WHERE ' . $sw . ($activeOnly ? ' AND c.is_active = 1' : '');
         try {
             // Counted through customer_id, not the old name match. The previous
             // query joined on c.name = f.customer_name, which was empty on
             // firewalls linked via customer_group, so customers with firewalls
             // showed a count of zero.
-            return db()->query("
+            $stmt = db()->prepare("
                 SELECT c.*,
                        (SELECT COUNT(*) FROM firewalls f WHERE f.customer_id = c.id) AS firewall_count,
                        (SELECT COUNT(*) FROM sites s WHERE s.customer_id = c.id)     AS site_count
                   FROM customers c
                   {$where}
                  ORDER BY c.name
-            ")->fetchAll(PDO::FETCH_ASSOC);
+            ");
+            $stmt->execute($sp);
+            return $stmt->fetchAll(PDO::FETCH_ASSOC);
         } catch (Throwable $e) {
             error_log('OPNMGR: customer_list failed: ' . $e->getMessage());
             return [];
@@ -78,17 +100,24 @@ if (!function_exists('site_list')) {
                      WHERE s.customer_id = ?
                      ORDER BY s.name
                 ");
+                if (!customers_scope_allows($customerId)) {
+                    return [];
+                }
                 $stmt->execute([$customerId]);
                 return $stmt->fetchAll(PDO::FETCH_ASSOC);
             }
 
-            return db()->query("
+            [$sw, $sp] = customers_scope_sql('s.customer_id');
+            $stmt = db()->prepare("
                 SELECT s.*, c.name AS customer_name,
                        (SELECT COUNT(*) FROM firewalls f WHERE f.site_id = s.id) AS firewall_count
                   FROM sites s
                   JOIN customers c ON c.id = s.customer_id
+                 WHERE {$sw}
                  ORDER BY c.name, s.name
-            ")->fetchAll(PDO::FETCH_ASSOC);
+            ");
+            $stmt->execute($sp);
+            return $stmt->fetchAll(PDO::FETCH_ASSOC);
         } catch (Throwable $e) {
             error_log('OPNMGR: site_list failed: ' . $e->getMessage());
             return [];

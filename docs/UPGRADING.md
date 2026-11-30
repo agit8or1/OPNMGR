@@ -18,6 +18,52 @@ a database backup first.
 
 ---
 
+## Upgrading to 3.82.0
+
+One migration (0036, registers the update campaign driver). Run the general
+procedure, then on the server, as root:
+
+```bash
+cd /var/www/opnsense
+# Validating wrappers that acme.php and fail2ban.php call. If you installed
+# older copies by hand, these replace them.
+for w in opnmgr-nginx-wrapper opnmgr-certbot-wrapper opnmgr-fail2ban-wrapper opnmgr-service-wrapper; do
+  install -m 0755 -o root -g root deploy/$w /usr/local/sbin/$w
+done
+# The sudoers file now allows those three (3.81.3's version left them out).
+install -m 0440 -o root -g root deploy/sudoers-opnsense-manager /etc/sudoers.d/opnsense-manager
+visudo -c
+```
+
+**Scheduled jobs.** `deploy/opnmanager.cron` schedules every job, including the new
+`cron/fleet_update_dispatch.php` that moves update campaigns along without the page
+open. Install it *instead of* any crontab you already keep for OPNManager, or each job
+runs twice:
+
+```bash
+install -d -m 0775 -o root -g www-data /var/log/opnmgr
+install -m 0644 -o root -g root deploy/opnmanager.cron /etc/cron.d/opnmanager
+```
+
+If you keep your own crontab, add at least
+`*/5 * * * * php /var/www/opnsense/cron/fleet_update_dispatch.php` as www-data.
+
+**Behaviour you may notice.**
+
+- A technician or read-only user limited to some customers (set on the user edit page)
+  now sees only those customers on incidents, fleet updates, log analysis, AI reports
+  and the customer list.
+- Campaigns with *auto-progress* ticked now really advance once a ring is clean and
+  has soaked (`update_ring_soak_hours`, default 24). Untick it on any campaign that
+  should wait for you.
+- Drift is re-evaluated whenever a backup arrives, so `config.drift` incidents can open
+  without anyone visiting the drift page.
+- Pushover sends only once you enter a recipient key on **Alerts**.
+- OPNManager self-restore replaces the database only; `.env` and `keys/` are restored
+  by hand with the steps the page prints.
+
+---
+
 ## Upgrading to 3.81.1
 
 No migrations. Agent packages are now built identically on any checkout (see the

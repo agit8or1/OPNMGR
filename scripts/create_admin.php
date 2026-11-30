@@ -126,4 +126,12 @@ $stmt->execute([
 ]);
 
 fwrite(STDOUT, "Created administrator '{$username}' (id " . $db->lastInsertId() . ").\n");
+// The in-app User Guide is generated from the repository; a clean database
+// has none until this runs (3.82.0). Best effort: a failure here does not
+// undo the account.
+$out = []; $rc = 0;
+exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/build_user_documentation.php') . ' --apply 2>&1', $out, $rc);
+fwrite(STDOUT, $rc === 0
+    ? "Built the in-app User Guide.\n"
+    : "Could not build the in-app User Guide (run php scripts/build_user_documentation.php --apply):\n  " . implode("\n  ", array_slice($out, -3)) . "\n");
 fwrite(STDOUT, "You can now sign in at your OPNManager URL.\n");

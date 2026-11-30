@@ -36,6 +36,7 @@ require_once __DIR__ . '/../inc/alerts.php';
 require_once __DIR__ . '/../inc/config_restore.php';
 require_once __DIR__ . '/../inc/alert_policy.php';
 require_once __DIR__ . '/../inc/integrations/events.php'; // integration_legacy_email_owner()
+require_once __DIR__ . '/../inc/pushover.php';
 
 $dryRun  = in_array('--dry-run', $argv, true);
 $verbose = in_array('--verbose', $argv, true) || $dryRun;
@@ -296,6 +297,34 @@ foreach ($firewalls as $fw) {
     } else {
         resolve('carp.fault', $id, null, 'CARP has settled');
     }
+    // Split brain: both members of the pair MASTER for the same VHID. Raised on
+    // the lower-numbered member only, so a pair produces one incident per VHID.
+    $seenSplit = [];
+    if (!$stale && (int)$fw['carp_enabled'] === 1) {
+        foreach (carp_split_brain($id) as $sb) {
+            if ($sb['peer_id'] < $id) {
+                continue;
+            }
+            $key = 'split:' . $sb['vhid'];
+            $seenSplit[] = $key;
+            raise('carp.fault', [
+                'firewall_id' => $id,
+                'object_key'  => $key,
+                'title'  => sprintf('CARP split brain on %s: VHID %s is MASTER on both members', $host, $sb['vhid']),
+                'detail' => sprintf('Both %s and its HA partner (firewall #%d) report MASTER for VHID %s%s. Check the pfsync/CARP link between them.',
+                    $host, $sb['peer_id'], $sb['vhid'], $sb['address'] ? ' (' . $sb['address'] . ')' : ''),
+            ]);
+        }
+    }
+    if (!$stale) {
+        $openSplit = db()->prepare("SELECT object_key FROM alert_incidents WHERE alert_type = 'carp.fault' AND firewall_id = ? AND status = 'open' AND object_key LIKE 'split:%'");
+        $openSplit->execute([$id]);
+        foreach ($openSplit->fetchAll(PDO::FETCH_COLUMN) as $k) {
+            if (!in_array($k, $seenSplit, true)) {
+                resolve('carp.fault', $id, (string)$k, 'only one member is MASTER');
+            }
+        }
+    }
 
     // --- services -----------------------------------------------------------
     $svcs = db()->prepare('SELECT * FROM firewall_services WHERE firewall_id = ? AND enabled = 1');
@@ -514,6 +543,11 @@ foreach ($firewalls as $fw) {
 }
 
 // --- configuration drift ------------------------------------------------------
+// Backups written by any path (agent upload, nightly job, restore) are compared
+// before the status is read, so the incident reflects the newest configuration.
+require_once __DIR__ . '/../inc/config_drift.php';
+drift_refresh_all();
+
 $drift = db()->query(
     'SELECT d.*, f.hostname FROM config_drift d
        JOIN firewalls f ON f.id = d.firewall_id
@@ -597,22 +631,20 @@ say(sprintf('Scheduled jobs: %d watched', count($watched)));
 if (!$dryRun) {
     try {
         $orphans = db()->query(
-            "SELECT i.id, i.alert_type, i.firewall_id
+            "SELECT i.*
                FROM alert_incidents i
           LEFT JOIN firewalls f ON f.id = i.firewall_id
-              WHERE i.status = 'open' AND i.firewall_id IS NOT NULL AND f.id IS NULL"
+              WHERE i.status IN ('open','acknowledged') AND i.firewall_id IS NOT NULL AND f.id IS NULL"
         )->fetchAll(PDO::FETCH_ASSOC);
 
+        // Through alert_resolve_incident(), not direct SQL, so the resolution
+        // emits its integration event and a linked ticket closes too.
         foreach ($orphans as $o) {
-            db()->prepare(
-                "UPDATE alert_incidents
-                    SET status = 'resolved', resolved_at = NOW(),
-                        suppressed_reason = 'firewall no longer exists'
-                  WHERE id = ? AND status = 'open'"
-            )->execute([$o['id']]);
-            $resolved++;
-            say(sprintf('RESOLVE %-21s fw=%s (firewall no longer exists)',
-                $o['alert_type'], $o['firewall_id']));
+            if (alert_resolve_incident($o, 'firewall no longer exists', 'firewall no longer exists')) {
+                $resolved++;
+                say(sprintf('RESOLVE %-21s fw=%s (firewall no longer exists)',
+                    $o['alert_type'], $o['firewall_id']));
+            }
         }
     } catch (Throwable $e) {
         error_log('OPNMGR: could not sweep orphaned incidents: ' . $e->getMessage());
@@ -640,6 +672,8 @@ $open = db()->query(
       WHERE i.status = "open"'
 )->fetchAll(PDO::FETCH_ASSOC);
 
+$pushover = pushover_settings();
+
 foreach ($open as $incident) {
     $decision = alert_should_notify($incident);
 
@@ -655,43 +689,65 @@ foreach ($open as $incident) {
 
     // Integrations (3.79.0): once an operator has moved incident email into an
     // integration destination, the legacy mailer stands down so recipients do
-    // not receive both. Default owner is 'legacy', i.e. no change.
-    if (function_exists('integration_legacy_email_owner') && integration_legacy_email_owner() === 'integrations') {
+    // not receive both. Default owner is 'legacy', i.e. no change. Pushover is
+    // a separate channel and is unaffected.
+    $emailHere = !(function_exists('integration_legacy_email_owner') && integration_legacy_email_owner() === 'integrations');
+    $pushReady = pushover_ready($pushover);
+    if (!$emailHere && !$pushReady) {
         continue;
     }
+    $delivered = false;
 
-    $subject = sprintf('[%s] %s', strtoupper($incident['severity']), $incident['title']);
-    $body    = generate_alert_email_html(
-        $incident['severity'],
-        ALERT_TYPES[$incident['alert_type']]['label'] ?? 'Alert',
-        nl2br(htmlspecialchars((string)($incident['detail'] ?? $incident['title']))),
-        $incident['hostname'] ?? '',
-        array_filter([
-            'Firewall'   => $incident['hostname'] ?? null,
-            'Alert type' => $incident['alert_type'],
-            'Severity'   => strtoupper($incident['severity']),
-            'First seen' => $incident['first_seen_at'],
-            'Occurrences'=> $incident['occurrence_count'],
-        ])
-    );
-
-    try {
-        $result = send_email_alert(
+    if ($emailHere) {
+        $subject = sprintf('[%s] %s', strtoupper($incident['severity']), $incident['title']);
+        $body    = generate_alert_email_html(
             $incident['severity'],
-            $incident['alert_type'],
-            $subject,
-            $body,
-            $incident['firewall_id'] !== null ? (int)$incident['firewall_id'] : null
+            ALERT_TYPES[$incident['alert_type']]['label'] ?? 'Alert',
+            nl2br(htmlspecialchars((string)($incident['detail'] ?? $incident['title']))),
+            $incident['hostname'] ?? '',
+            array_filter([
+                'Firewall'   => $incident['hostname'] ?? null,
+                'Alert type' => $incident['alert_type'],
+                'Severity'   => strtoupper($incident['severity']),
+                'First seen' => $incident['first_seen_at'],
+                'Occurrences'=> $incident['occurrence_count'],
+            ])
         );
-        if (!empty($result['success'])) {
-            alert_mark_notified((int)$incident['id'], $decision['reason']);
-            $notified++;
-        } else {
-            say('Notification failed for incident ' . $incident['id'] . ': '
-                . implode(', ', $result['errors'] ?? []));
+
+        try {
+            $result = send_email_alert(
+                $incident['severity'],
+                $incident['alert_type'],
+                $subject,
+                $body,
+                $incident['firewall_id'] !== null ? (int)$incident['firewall_id'] : null
+            );
+            if (!empty($result['success'])) {
+                $delivered = true;
+            } else {
+                say('Notification failed for incident ' . $incident['id'] . ': '
+                    . implode(', ', $result['errors'] ?? []));
+            }
+        } catch (Throwable $e) {
+            error_log('OPNMGR: notification failed for incident ' . $incident['id'] . ': ' . $e->getMessage());
         }
-    } catch (Throwable $e) {
-        error_log('OPNMGR: notification failed for incident ' . $incident['id'] . ': ' . $e->getMessage());
+    }
+
+    // Pushover (3.82.0): the toggle on the alerts page used to be stored and
+    // never sent anything.
+    if ($pushReady) {
+        $pr = pushover_send($pushover, $incident);
+        pushover_record($incident, $pr);
+        if ($pr['ok']) {
+            $delivered = true;
+        } else {
+            say('Pushover failed for incident ' . $incident['id'] . ': ' . $pr['error']);
+        }
+    }
+
+    if ($delivered) {
+        alert_mark_notified((int)$incident['id'], $decision['reason']);
+        $notified++;
     }
 }
 

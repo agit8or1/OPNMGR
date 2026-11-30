@@ -1,0 +1,49 @@
+# OPNManager scheduled jobs, for /etc/cron.d (3.82.0).
+#
+#   sudo install -m 0644 -o root -g root deploy/opnmanager.cron /etc/cron.d/opnmanager
+#   sudo install -d -m 0775 -o root -g www-data /var/log/opnmgr
+#
+# Before 3.82.0 the repository shipped no crontab: each job's schedule lived in
+# its own header or in docs, and module jobs (reports, VPN topology,
+# integrations) were installed by hand or not at all. Every job registered in
+# the scheduled_tasks table is listed here with the schedule recorded there;
+# tests/cron_schedule_test.php fails when the two disagree.
+#
+# If you already run these from the www-data crontab, install this file
+# instead of it, not beside it, or each job runs twice. Logs go to
+# /var/log/opnmgr, which www-data must be able to write: a redirect that fails
+# stops the job before PHP starts.
+#
+# Paths assume the README install location /var/www/opnsense.
+
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+# --- every few minutes ------------------------------------------------------
+*/1 * * * *   www-data  php /var/www/opnsense/cron/integration_dispatch.php                >> /var/log/opnmgr/integration_dispatch.log 2>&1
+*/2 * * * *   www-data  php /var/www/opnsense/cron/tunnel_health_monitor.php               >> /var/log/opnmgr/tunnel_health_monitor.log 2>&1
+*/2 * * * *   www-data  php /var/www/opnsense/cron/policy_reconcile.php                    >> /var/log/opnmgr/policy_reconcile.log 2>&1
+*/5 * * * *   www-data  php /var/www/opnsense/cron/evaluate_alerts.php                     >> /var/log/opnmgr/evaluate_alerts.log 2>&1
+*/5 * * * *   www-data  php /var/www/opnsense/cron/fleet_update_dispatch.php               >> /var/log/opnmgr/fleet_update_dispatch.log 2>&1
+*/5 * * * *   www-data  php /var/www/opnsense/cron/integration_poll.php                    >> /var/log/opnmgr/integration_poll.log 2>&1
+*/5 * * * *   www-data  php /var/www/opnsense/cron/vpn_topology_refresh.php                >> /var/log/opnmgr/vpn_topology_refresh.log 2>&1
+*/5 * * * *   www-data  php /var/www/opnsense/scripts/monitor_agent_health.php             >> /var/log/opnmgr/monitor_agent_health.log 2>&1
+*/5 * * * *   www-data  php /var/www/opnsense/scripts/manage_ssh_access.php cleanup        >> /var/log/opnmgr/ssh_access_cleanup.log 2>&1
+*/5 * * * *   www-data  php /var/www/opnsense/scripts/manage_nginx_tunnel_proxy.php cleanup >> /var/log/opnmgr/nginx_tunnel_cleanup.log 2>&1
+*/10 * * * *  www-data  php /var/www/opnsense/cron/report_run.php                          >> /var/log/opnmgr/report_run.log 2>&1
+
+# --- hourly -----------------------------------------------------------------
+7 * * * *     www-data  php /var/www/opnsense/scripts/auto_reset_stale_agents.php          >> /var/log/opnmgr/auto_reset_stale_agents.log 2>&1
+12 * * * *    www-data  php /var/www/opnsense/api/schedule_speedtest.php                   >> /var/log/opnmgr/schedule_speedtest.log 2>&1
+17 * * * *    www-data  php /var/www/opnsense/cron/policy_compliance.php                    >> /var/log/opnmgr/policy_compliance.log 2>&1
+30 * * * *    www-data  php /var/www/opnsense/cron/cleanup_stuck_commands.php              >> /var/log/opnmgr/cleanup_stuck_commands.log 2>&1
+
+# --- daily ------------------------------------------------------------------
+0 1 * * *     www-data  php /var/www/opnsense/scripts/automated_backup.php                 >> /var/log/opnmgr/automated_backup.log 2>&1
+0 2 * * *     www-data  php /var/www/opnsense/cron/nightly_backups.php                     >> /var/log/opnmgr/nightly_backups.log 2>&1
+0 2 * * *     www-data  php /var/www/opnsense/scripts/run_auto_scans.php                   >> /var/log/opnmgr/run_auto_scans.log 2>&1
+0 3 * * *     www-data  php /var/www/opnsense/cron/cleanup_old_reports.php                 >> /var/log/opnmgr/cleanup_old_reports.log 2>&1
+30 3 * * *    www-data  php /var/www/opnsense/cron/prune_backups.php --apply               >> /var/log/opnmgr/prune_backups.log 2>&1
+30 3 * * *    www-data  php /var/www/opnsense/cron/report_prune.php --apply                >> /var/log/opnmgr/report_prune.log 2>&1
+45 3 * * *    www-data  php /var/www/opnsense/cron/prune_telemetry.php --apply             >> /var/log/opnmgr/prune_telemetry.log 2>&1
+0 4 * * *     www-data  php /var/www/opnsense/scripts/check_backup_health.php              >> /var/log/opnmgr/check_backup_health.log 2>&1

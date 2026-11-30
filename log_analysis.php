@@ -26,7 +26,7 @@ echo '<style>
 // Get filter parameters
 $firewall_filter = $_GET['firewall_id'] ?? null;
 $threat_level = $_GET['threat_level'] ?? null;
-$date_range = $_GET['date_range'] ?? '7'; // days
+$date_range = max(1, min(365, (int)($_GET['date_range'] ?? 7))); // days
 
 // Build query
 $query = "SELECT 
@@ -41,7 +41,11 @@ JOIN ai_scan_reports asr ON lar.report_id = asr.id
 JOIN firewalls f ON asr.firewall_id = f.id
 WHERE asr.created_at >= DATE_SUB(NOW(), INTERVAL ? DAY)";
 
-$params = [$date_range];
+// Only firewalls inside the user's customer scope (inc/scope.php); this page
+// checked nothing beyond sign-in before 3.82.0.
+[$scopeWhere, $scopeParams] = scope_sql('f.customer_id');
+$query .= " AND {$scopeWhere}";
+$params = array_merge([$date_range], $scopeParams);
 
 if ($firewall_filter) {
     $query .= " AND asr.firewall_id = ?";
@@ -69,10 +73,11 @@ $stats_query = "SELECT
     AVG(lar.anomaly_score) as avg_anomaly_score
 FROM log_analysis_results lar
 JOIN ai_scan_reports asr ON lar.report_id = asr.id
-WHERE asr.created_at >= DATE_SUB(NOW(), INTERVAL ? DAY)";
+JOIN firewalls f ON asr.firewall_id = f.id
+WHERE asr.created_at >= DATE_SUB(NOW(), INTERVAL ? DAY) AND {$scopeWhere}";
 
 $stats_stmt = db()->prepare($stats_query);
-$stats_stmt->execute([$date_range]);
+$stats_stmt->execute(array_merge([$date_range], $scopeParams));
 $stats = $stats_stmt->fetch();
 
 // Get threat level breakdown
@@ -80,14 +85,17 @@ $threat_breakdown = db()->prepare("
     SELECT threat_level, COUNT(*) as count
     FROM log_analysis_results lar
     JOIN ai_scan_reports asr ON lar.report_id = asr.id
-    WHERE asr.created_at >= DATE_SUB(NOW(), INTERVAL ? DAY)
+    JOIN firewalls f ON asr.firewall_id = f.id
+    WHERE asr.created_at >= DATE_SUB(NOW(), INTERVAL ? DAY) AND {$scopeWhere}
     GROUP BY threat_level
 ");
-$threat_breakdown->execute([$date_range]);
+$threat_breakdown->execute(array_merge([$date_range], $scopeParams));
 $threat_levels = $threat_breakdown->fetchAll();
 
 // Get firewall list for filter
-$firewalls = db()->query("SELECT id, hostname FROM firewalls ORDER BY hostname")->fetchAll();
+$fwList = db()->prepare("SELECT id, hostname FROM firewalls f WHERE {$scopeWhere} ORDER BY hostname");
+$fwList->execute($scopeParams);
+$firewalls = $fwList->fetchAll();
 ?>
 
 <div class="container-fluid mt-4">

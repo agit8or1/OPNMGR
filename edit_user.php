@@ -21,7 +21,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $alert_levels_value = !empty($alert_levels) ? implode(',', $alert_levels) : 'warning,critical';
     $stmt = db()->prepare('UPDATE users SET first_name = :fn, last_name = :ln, email = :em, role = :r, alert_levels = :al WHERE id = :id');
     $stmt->execute([':fn'=>$first_name,':ln'=>$last_name,':em'=>$email,':r'=>$role,':al'=>$alert_levels_value,':id'=>$id]);
-    $msg = 'User updated.';
+    // Customer access: "all" clears the scope; "selected" stores the ticked
+    // customers. Selecting none would lock the user out of every customer, so
+    // it is refused rather than guessed at.
+    if (($_POST['scope_mode'] ?? 'all') === 'selected') {
+      $picked = array_map('intval', (array)($_POST['scope_customers'] ?? []));
+      if (!$picked) {
+        $msg = 'User updated, but customer access was not changed: tick at least one customer or choose All customers.';
+      } else {
+        scope_set_customers($id, $picked);
+        $msg = 'User updated.';
+      }
+    } else {
+      scope_set_customers($id, []);
+      $msg = 'User updated.';
+    }
   }
 }
 
@@ -29,11 +43,15 @@ $stmt = db()->prepare('SELECT id, username, first_name, last_name, email, role, 
 $stmt->execute([':id'=>$id]);
 $user = $stmt->fetch(PDO::FETCH_ASSOC);
 if (!$user) { header('Location: /users.php'); exit; }
+$allCustomers = db()->query('SELECT id, name FROM customers ORDER BY name')->fetchAll(PDO::FETCH_ASSOC);
+$scoped = db()->prepare('SELECT customer_id FROM user_customer_scopes WHERE user_id = ?');
+$scoped->execute([$id]);
+$scopedIds = array_map('intval', $scoped->fetchAll(PDO::FETCH_COLUMN));
 include __DIR__ . '/inc/header.php';
 ?>
 <div class="container mt-4" style="max-width:720px">
   <h3>Edit user: <?php echo htmlspecialchars($user['username']); ?></h3>
-  <?php if ($msg): ?><div class="alert alert-success"><?php echo htmlspecialchars($msg); ?></div><?php endif; ?>
+  <?php if ($msg): ?><div class="alert alert-<?php echo str_contains($msg, 'not changed') ? 'warning' : 'success'; ?>"><?php echo htmlspecialchars($msg); ?></div><?php endif; ?>
   <form method="post">
     <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
     <div class="mb-3"><label class="form-label">First name</label><input name="first_name" class="form-control" value="<?php echo htmlspecialchars($user['first_name']); ?>"></div>
@@ -81,6 +99,32 @@ include __DIR__ . '/inc/header.php';
     
     <div class="mb-3"><label class="form-label">Role</label>
       <select name="role" class="form-select"><?php echo render_role_options($user['role']); ?></select>
+    </div>
+    <div class="mb-3">
+      <div class="card">
+        <div class="card-header"><i class="fas fa-building me-2"></i><strong>Customer access</strong></div>
+        <div class="card-body">
+          <p class="text-muted mb-2">Limit which customers' firewalls, incidents, reports and campaigns this user can see and act on.
+            Administrators always see every customer, whatever is set here. Firewalls with no customer are visible only to unrestricted users.</p>
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="scope_mode" value="all" id="scope_all" <?php echo $scopedIds ? '' : 'checked'; ?>>
+            <label class="form-check-label" for="scope_all">All customers</label>
+          </div>
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="radio" name="scope_mode" value="selected" id="scope_sel" <?php echo $scopedIds ? 'checked' : ''; ?>>
+            <label class="form-check-label" for="scope_sel">Only these customers:</label>
+          </div>
+          <?php if (!$allCustomers): ?>
+            <div class="text-muted small">No customers exist yet.</div>
+          <?php endif; ?>
+          <?php foreach ($allCustomers as $c): ?>
+          <div class="form-check ms-4">
+            <input class="form-check-input" type="checkbox" name="scope_customers[]" value="<?php echo (int)$c['id']; ?>" id="scope_c<?php echo (int)$c['id']; ?>" <?php echo in_array((int)$c['id'], $scopedIds, true) ? 'checked' : ''; ?>>
+            <label class="form-check-label" for="scope_c<?php echo (int)$c['id']; ?>"><?php echo htmlspecialchars($c['name']); ?></label>
+          </div>
+          <?php endforeach; ?>
+        </div>
+      </div>
     </div>
     <button class="btn btn-primary">Save</button>
     <a href="/users.php" class="btn btn-link ms-2">Cancel</a>

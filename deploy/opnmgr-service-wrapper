@@ -1,0 +1,24 @@
+#!/bin/bash
+# Service status and control for the web UI (fail2ban.php).
+# Install: sudo install -m 0755 -o root -g root deploy/opnmgr-service-wrapper /usr/local/sbin/
+# Usage:   opnmgr-service-wrapper fail2ban status|restart|reload
+#
+# Runs as root through sudo. The hand-installed copy before 3.82.0 accepted
+# nginx, mysql, mariadb, sshd, ufw and iptables with stop and disable, which let
+# anything running as www-data take the server offline or drop its firewall.
+# Only what the UI uses is allowed.
+set -euo pipefail
+
+[[ $# -eq 2 ]] || { echo "usage: $0 fail2ban status|restart|reload" >&2; exit 2; }
+SERVICE=$1
+ACTION=$2
+[[ "$SERVICE" == "fail2ban" ]] || { echo "service not allowed" >&2; exit 2; }
+case "$ACTION" in status|restart|reload) ;; *) echo "action not allowed" >&2; exit 2 ;; esac
+
+if [[ "${OPNMGR_WRAPPER_VALIDATE_ONLY:-}" == "1" && $EUID -ne 0 ]]; then
+  echo "valid"; exit 0     # tests/host_wrappers_test.php; never honoured as root
+fi
+if [[ "$ACTION" == "status" ]]; then
+  exec systemctl is-active "$SERVICE"
+fi
+exec systemctl "$ACTION" "$SERVICE"

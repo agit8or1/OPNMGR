@@ -153,7 +153,6 @@ $pinned = [
     'geoip_blocking.php'                         => ['requireAdmin()'],
     'integration_routes.php'                     => ['require_permission(\'integration.view\')'],
     'integrations.php'                           => ['require_permission(\'integration.view\')'],
-    'manage_groups.php'                          => ['requireAdmin()'],
     'manage_tags.php'                            => ['requireAdmin()'],
     'nginx_logs.php'                             => ['requireAdmin()'],
     'package_builder.php'                        => ['require_permission(\'system.maintenance\')'],

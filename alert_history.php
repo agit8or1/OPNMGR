@@ -60,12 +60,17 @@ include __DIR__ . '/inc/header.php';
 <div class="container-fluid">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h2>
-            <i class="fas fa-history me-2"></i>Alert History
+            <i class="fas fa-history me-2"></i>Notification log
         </h2>
-        <a href="/alerts.php" class="btn btn-outline-primary">
-            <i class="fas fa-cog me-2"></i>Alert Settings
-        </a>
+        <div class="d-flex gap-2">
+            <a href="/incidents.php" class="btn btn-outline-secondary"><i class="fas fa-exclamation-triangle me-2"></i>Incidents</a>
+            <a href="/alerts.php" class="btn btn-outline-primary">
+                <i class="fas fa-cog me-2"></i>Alert Settings
+            </a>
+        </div>
     </div>
+    <p class="text-muted">Every email and Pushover notification sent for an incident, and whether it was delivered.
+        Incidents themselves - what is wrong now - are on the <a href="/incidents.php">Incidents</a> page.</p>
 
     <!-- Filters -->
     <div class="card mb-4">

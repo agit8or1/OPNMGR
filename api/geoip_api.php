@@ -52,8 +52,8 @@ try {
             break;
 
         case 'get_by_firewall':
-            // Get blocks for a specific firewall (for agent integration)
-            // This will be used by firewall agents to fetch current blocking rules
+            // Rules as a firewall would receive them. No agent or page reads
+            // this yet: GeoIP rules are stored, not enforced (roadmap policy.geoip).
             $firewall_id = (int)($_GET['firewall_id'] ?? $_POST['firewall_id'] ?? 0);
 
             if ($firewall_id > 0) {

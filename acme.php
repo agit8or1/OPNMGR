@@ -26,7 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       save_setting('acme_email',$acme_email);
       $notice = 'ACME settings saved.';
     }
-    if (!empty($_POST['acme_request'])) {
+    if (!empty($_POST['acme_request']) || !empty($_POST['acme_dry_run'])) {
       $acme_domain = trim($_POST['acme_domain'] ?? '');
       $acme_email = trim($_POST['acme_email'] ?? '');
       if ($acme_domain === '' || $acme_email === '') { $notice = 'Domain and email required'; }
@@ -38,8 +38,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $wrapper = '/usr/local/sbin/opnmgr-certbot-wrapper';
         if (!is_executable($wrapper)) { $notice = 'Certbot wrapper not available'; }
         else {
-          // use dry-run to be safe from the web UI; operator can run full via UI if desired
-          $run = sprintf('sudo %s %s %s', escapeshellcmd($wrapper), escapeshellarg($acme_domain), escapeshellarg($acme_email));
+          // "Test (dry run)" passes --dry-run; "Request Certificate" issues one.
+          // The wrapper validates both values again as root.
+          $dry = !empty($_POST['acme_dry_run']);
+          $run = sprintf('sudo -n %s %s %s%s', escapeshellarg($wrapper), escapeshellarg($acme_domain), escapeshellarg($acme_email), $dry ? ' --dry-run' : '');
           $out = shell_exec($run . ' 2>&1');
           $notice = 'Certbot run: '.htmlspecialchars(substr($out,0,800));
         }
@@ -89,6 +91,7 @@ include __DIR__ . '/inc/header.php';
         </div>
         <div class="d-flex gap-2 align-items-center">
           <button class="btn btn-primary" name="save_acme" value="1">Save</button>
+          <button class="btn btn-outline-secondary" name="acme_dry_run" value="1">Test (dry run)</button>
           <button class="btn btn-success" name="acme_request" value="1">Request Certificate</button>
           <a href="/ajax/certbot_log.php" class="btn btn-sm btn-warning">View Log</a>
         </div>

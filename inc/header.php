@@ -293,7 +293,7 @@ function isActive($page) {
           'users.php', 'settings.php', 'branding.php', 'smtp_settings.php',
           'proxy_settings.php', 'settings_tasks.php', 'ai_settings.php',
           'logs.php', 'nginx_logs.php', 'admin_queue.php', 'health_monitor.php',
-          'system_update.php', 'updates.php', 'system_backup.php', 'about.php',
+          'system_update.php', 'system_backup.php', 'about.php',
       ];
       $admin_open = in_array(basename($_SERVER['PHP_SELF'] ?? ''), $admin_pages, true);
       $admin_label = can('settings.manage') ? 'Admin' : 'Operations';
@@ -320,7 +320,7 @@ function isActive($page) {
       // where they can carry a description of what each one does. A sidebar
       // dropdown could only ever show their names.
       ?>
-      <a class="sidebar-item <?php echo isActive(['settings.php','branding.php','smtp_settings.php','proxy_settings.php','ai_settings.php','health_monitor.php','system_update.php','updates.php','system_backup.php']) ?>" href="/settings.php">
+      <a class="sidebar-item <?php echo isActive(['settings.php','branding.php','smtp_settings.php','proxy_settings.php','ai_settings.php','health_monitor.php','system_update.php','system_backup.php']) ?>" href="/settings.php">
         <span class="sidebar-icon"><i class="fas fa-sliders-h"></i></span>
         <span class="sidebar-label">Settings</span>
       </a>
