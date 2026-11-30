@@ -87,8 +87,16 @@ if (preg_match("/define\('AGENT_VERSION',\s*'([^']+)'\)/", (string)@file_get_con
 }
 check('AGENT_VERSION is readable', $version !== null);
 if ($version !== null) {
+    // downloads/ is not in git; on a clean checkout (CI) build the package
+    // from tracked source, as the release workflow does.
     $tarball = $root . "/downloads/plugins/os-opnmanager-agent-{$version}.tar.gz";
-    check("package {$version} exists", is_file($tarball));
+    if (!is_file($tarball)) {
+        $out = sys_get_temp_dir() . '/opnmgr-certalert-' . getmypid();
+        @mkdir($out, 0700, true);
+        shell_exec('OUT_DIR=' . escapeshellarg($out) . ' sh ' . escapeshellarg($root . '/scripts/build_agent_package.sh') . ' >/dev/null 2>&1');
+        $tarball = $out . "/os-opnmanager-agent-{$version}.tar.gz";
+    }
+    check("package {$version} exists (released or built from source)", is_file($tarball));
     if (is_file($tarball)) {
         $collector = (string) shell_exec(
             'tar xzOf ' . escapeshellarg($tarball)
