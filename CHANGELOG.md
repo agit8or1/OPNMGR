@@ -6,6 +6,28 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.84.0
+**Released**: November 30, 2026 | **Agent**: v1.8.2 (unchanged)
+
+The Branding page's logo upload works, and keeps working after a deploy. No migrations.
+
+- **Where the logo lives.** The upload used to be moved over `assets/img/logo.png` inside the web root.
+  Where the web server cannot write the application directory (the safe ownership), that failed silently;
+  where it could, the next deploy put the shipped file back. The logo is now stored in the database, so it
+  survives deploys and is included in OPNManager's own backups. `branding_logo.php` serves it.
+- **What is accepted.** The file is decoded with GD rather than trusting the type the browser claims.
+  PNG, JPEG, GIF and WebP are accepted, up to 2 MB and 25 megapixels. SVG is refused, because it can
+  contain script. The image is scaled to fit 400 × 112 pixels and re-encoded as PNG, which drops metadata
+  and anything appended to the image.
+- **Honest feedback.** A rejected file is reported and leaves every setting as it was; the page used to say
+  "saved successfully" regardless. Brand name (1-64 characters) and theme are validated.
+- **Remove logo** option; branding changes are audited.
+- **Removed** fields that were never saved (login background, favicon, custom CSS), a duplicate footer, and
+  an unused branding handler in `settings.php`.
+- Installs whose `logo` setting points at the shipped `assets/img/logo.png` keep showing it.
+
+---
+
 ## Version 3.83.0
 **Released**: November 30, 2026 | **Agent**: v1.8.2 (unchanged)
 

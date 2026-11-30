@@ -694,9 +694,10 @@
     },
     {
       "id": "ui.branding", "category": "ui", "title": "Branding and theme presets",
-      "scope": "current", "development": "complete", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "Brand name and logo reach the header. The four theme presets collapse to light or dark (cosmetic). No automated test.",
-      "implementation": ["branding.php"]
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "Brand name, theme preset and logo. Since 3.84.0 an uploaded logo is decoded with GD, checked (PNG, JPEG, GIF or WebP; SVG refused; at most 2 MB and 25 megapixels), scaled to header size, re-encoded as PNG and stored in the database, then served by branding_logo.php. Before, the upload overwrote a file in the web root: it failed silently on a correctly-permissioned install, was undone by the next deploy, trusted the browser's claimed type and accepted SVG. The theme presets still collapse to light or dark (cosmetic). Tested against the real page in CI; no logo has been uploaded on the maintainer's installation since the fix.",
+      "implementation": ["branding.php", "inc/branding.php", "branding_logo.php", "inc/header.php"],
+      "tests": ["tests/branding_logo_test.php"]
     },
     {
       "id": "ui.docs", "category": "ui", "title": "In-app documentation",
