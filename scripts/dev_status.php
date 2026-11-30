@@ -65,7 +65,7 @@ const THEMES = [
 
 // Paths whose change is "relevant" to the roadmap: product code, the agent, the
 // schema. Tests, docs, CI and the version bookkeeping are not.
-const RELEVANT = '#^(inc|api|ajax|cron|agent|plugin|database/migrations|tools|deploy|src|config|development)/|^[^/]+\.(php|sh)$|^scripts/(?!ci/|dev_status\.php$)#';
+const RELEVANT = '#^(inc|api|ajax|cron|agent|plugin|database/migrations|tools|deploy|src|config|development)/|^[^/]+\.(php|sh)$|^downloads/plugins/[^/]+\.sh$|^scripts/(?!ci/|dev_status\.php$)#';
 const NOT_RELEVANT = '#^inc/version\.php$|\.md$#';
 
 // ---------------------------------------------------------------------------

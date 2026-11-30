@@ -128,8 +128,17 @@ if (preg_match("/define\('AGENT_VERSION',\s*'([^']+)'\)/", (string)@file_get_con
 }
 check('AGENT_VERSION is readable', $version !== null);
 if ($version !== null) {
+    // downloads/ holds release artifacts and is not in git, so a clean
+    // checkout (CI) has no tarball. Build one from the tracked source the way
+    // the release workflow does, and inspect that instead.
     $tarball = $root . "/downloads/plugins/os-opnmanager-agent-{$version}.tar.gz";
-    check("released package {$version} exists", file_exists($tarball));
+    if (!file_exists($tarball)) {
+        $out = sys_get_temp_dir() . '/opnmgr-supervision-' . getmypid();
+        @mkdir($out, 0700, true);
+        shell_exec('OUT_DIR=' . escapeshellarg($out) . ' sh ' . escapeshellarg($root . '/scripts/build_agent_package.sh') . ' >/dev/null 2>&1');
+        $tarball = $out . "/os-opnmanager-agent-{$version}.tar.gz";
+    }
+    check("package {$version} exists (released or built from source)", file_exists($tarball));
     if (file_exists($tarball)) {
         $listing = (string)shell_exec('tar tzf ' . escapeshellarg($tarball) . ' 2>/dev/null');
         check('package ships watchdog.sh', str_contains($listing, 'watchdog.sh'),

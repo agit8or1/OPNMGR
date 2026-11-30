@@ -107,8 +107,8 @@
     {
       "id": "agent.supervision", "category": "agent", "title": "Agent supervision, watchdog and remote repair",
       "status": "complete", "evidence": "production",
-      "note": "Since agent 1.6.6 a supervisor restarts a dead agent; the watchdog and repair paths have recovered production agents.",
-      "implementation": ["plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/watchdog.sh", "reinstall_agent.php"],
+      "note": "Since agent 1.6.6 a supervisor restarts a dead agent; the watchdog and repair paths have recovered production agents. The uninstaller was untracked until 3.81.4, so clean installs had none.",
+      "implementation": ["plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/watchdog.sh", "reinstall_agent.php", "downloads/plugins/uninstall_opnmanager_agent.sh"],
       "tests": ["tests/agent_supervision_test.php", "tests/agent_repair_test.php", "tests/agent_reinstall_command_test.php", "tests/agent_reset_authz_test.php"]
     },
     {
