@@ -2,7 +2,7 @@
   "$comment": "The one authoritative OPNManager feature inventory. scripts/dev_status.php validates it and generates ROADMAP.md, docs/dev-status.json, the status SVGs and badges, and README.md's status block. Change an item in the same commit as the work that changes it, then run `php scripts/dev_status.php`. Never delete an item. Methodology: docs/DEVELOPMENT_STATUS.md.",
   "schema": 2,
   "product": "OPNManager",
-  "asOf": "2026-11-30",
+  "asOf": "2026-12-12",
   "validationScope": "Two OPNsense 26.7 firewalls in the maintainer's own production, both running agent 1.8.2. No pfSense device, no CARP pair and no separate lab firewall has been available, so nothing that needs one of those has real validation.",
   "categories": [
     { "id": "fleet", "title": "OPNsense firewall fleet management" },
@@ -86,9 +86,16 @@
     {
       "id": "agent.checkin", "category": "agent", "title": "Agent check-in with HMAC request signing",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
-      "note": "Both production agents sign every POST. Clean installs default to prefer_signed; the maintainer's installation still runs compatibility mode because two helper fetches are unsigned.",
+      "note": "Both production agents sign every POST. Since 3.85.0 require_signed is the default and the fallback for a missing or invalid setting, and the queued helper fetches (reinstall, backup upload, restore, policy artifact) are signed. The maintainer's installation still runs compatibility, preserved by the upgrade and shown with a warning, until its administrator switches.",
       "implementation": ["agent_checkin.php", "inc/agent_auth.php"],
-      "tests": ["tests/security_test.php", "tests/agent_signing_test.php", "tests/agent_request_signing_test.php", "tests/platform_checkin_test.php"]
+      "tests": ["tests/security_test.php", "tests/agent_signing_test.php", "tests/agent_request_signing_test.php", "tests/platform_checkin_test.php", "tests/agent_auth_policy_test.php"]
+    },
+    {
+      "id": "agent.auth_policy", "category": "agent", "title": "Agent authentication policy: secure default, legacy inventory, exemptions, key rotation",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.85.0. Fail-closed mode resolution with administrator-acknowledged legacy modes, Agent authentication page and CLI, per-firewall exemptions, enrolment-only responses under require_signed, overlapping credential rotation, a restore guard and signed helper fetches. Tested against the database with simulated agents; not yet switched to require_signed or rotated on a production firewall, and the pfSense paths have run on fixtures only.",
+      "implementation": ["inc/agent_auth_policy.php", "inc/agent_auth.php", "agent_authentication.php", "scripts/agent_auth_status.php", "database/migrations/0037_agent_auth_secure_default.sql", "docs/AGENT_AUTH_MIGRATION.md"],
+      "tests": ["tests/agent_auth_policy_test.php", "tests/secure_defaults_test.php", "tests/agent_signing_test.php"]
     },
     {
       "id": "agent.commands", "category": "agent", "title": "Structured command queue with retry and stuck-command sweep",

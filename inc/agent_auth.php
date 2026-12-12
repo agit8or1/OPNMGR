@@ -31,15 +31,19 @@ require_once __DIR__ . '/server_identity.php';
  *     that firewall: the key is mandatory and a downgrade is rejected.
  *   - The same ratchet applies to signatures via agent_signing_supported.
  *
- * The bootstrap window can be closed manually by an administrator
- * (agent_auth_mode = require_signed) or by clearing an agent's credentials to
- * re-provision it.
+ * Since 3.85.0 require_signed is the default, and a missing, invalid or
+ * unacknowledged agent_auth_mode enforces it (inc/agent_auth_policy.php).
+ * Under require_signed an unsigned request is accepted only (a) from a
+ * firewall holding an unexpired, administrator-granted legacy exemption, or
+ * (b) as an enrolment check-in while the enrolment window is open, and then
+ * the response carries nothing but the agent's credentials.
  *
  * @since 3.12.0
  */
 
 require_once __DIR__ . '/crypto.php';
 require_once __DIR__ . '/audit.php';
+require_once __DIR__ . '/agent_auth_policy.php';
 
 // Failure reasons are internal-only. Endpoints return a generic message.
 if (!defined('AGENT_AUTH_GENERIC_ERROR')) {
@@ -94,10 +98,9 @@ if (!function_exists('agent_auth_mode')) {
      * require_signed - required from every agent, no exceptions
      */
     function agent_auth_mode(): string {
-        $mode = agent_auth_setting('agent_auth_mode', 'compatibility');
-        return in_array($mode, ['compatibility', 'prefer_signed', 'require_signed'], true)
-            ? $mode
-            : 'compatibility';
+        // Missing, empty, unknown, unacknowledged or unreadable: require_signed.
+        // Before 3.85.0 every one of those fell back to compatibility.
+        return agent_auth_policy()['mode'];
     }
 }
 
@@ -193,12 +196,16 @@ if (!function_exists('agent_auth_fail')) {
      * @param array       $meta        Extra non-secret context for the audit row
      */
     function agent_auth_fail(int $status, string $reason, ?int $firewallId = null, array $meta = []): void {
+        // Path only: legacy reinstall commands carried api_key in the query
+        // string, and the log must never hold a credential.
+        $path = parse_url((string)($_SERVER['REQUEST_URI'] ?? '-'), PHP_URL_PATH) ?: '-';
+        $reason = preg_replace('/[^a-z0-9_]/', '', strtolower($reason));
         error_log(sprintf(
             'OPNMGR agent auth REJECTED: reason=%s firewall_id=%s ip=%s path=%s',
             $reason,
             $firewallId ?? 'unknown',
             audit_client_ip() ?? 'cli',
-            $_SERVER['REQUEST_URI'] ?? '-'
+            $path
         ));
 
         if ($firewallId !== null) {
@@ -234,11 +241,15 @@ if (!function_exists('agent_verify_signature')) {
      * Canonical string (newline separated):
      *   METHOD \n PATH \n TIMESTAMP \n NONCE \n sha256hex(raw body)
      *
-     * @param array  $firewall Firewall row (api_secret already decrypted)
-     * @param string $secret   Plaintext signing secret
+     * @param array       $firewall   Firewall row (api_secret already decrypted)
+     * @param string      $secret     Plaintext signing secret
+     * @param string|null $bodySha256 Hash to use instead of sha256(raw body).
+     *                    multipart/form-data never reaches php://input, so an
+     *                    upload endpoint passes sha256 of the uploaded file,
+     *                    which is what the agent signs for an upload.
      * @return array{present:bool, valid:bool, reason:string, skew:int|null}
      */
-    function agent_verify_signature(array $firewall, string $secret): array {
+    function agent_verify_signature(array $firewall, string $secret, ?string $bodySha256 = null): array {
         $timestamp = $_SERVER['HTTP_X_OPNMGR_TIMESTAMP'] ?? '';
         $nonce     = $_SERVER['HTTP_X_OPNMGR_NONCE'] ?? '';
         $signature = $_SERVER['HTTP_X_OPNMGR_SIGNATURE'] ?? '';
@@ -281,7 +292,7 @@ if (!function_exists('agent_verify_signature')) {
             $path,
             $timestamp,
             $nonce,
-            hash('sha256', agent_raw_body()),
+            ($bodySha256 !== null && preg_match('/^[0-9a-f]{64}$/', $bodySha256)) ? $bodySha256 : hash('sha256', agent_raw_body()),
         ]);
 
         $expected = hash_hmac('sha256', $canonical, $secret);
@@ -346,7 +357,13 @@ if (!function_exists('authenticateAgentRequest')) {
      *
      * @param array $input Decoded request body (JSON or form fields)
      * @param array $opts  'require_signature' => bool to force signing for this
-     *                     endpoint regardless of fleet mode
+     *                     endpoint regardless of fleet mode or exemption
+     *                     'allow_enrolment'   => bool: under require_signed, an
+     *                     unsigned enrolment check-in may receive credentials
+     *                     (agent_checkin.php only; the caller must then return
+     *                     nothing else - see _auth['enrolment_only'])
+     *                     'body_sha256'       => hex hash the signature covers
+     *                     instead of the raw body (multipart uploads)
      * @return array Firewall row
      */
     function authenticateAgentRequest(array $input, array $opts = []): array {
@@ -379,22 +396,20 @@ if (!function_exists('authenticateAgentRequest')) {
             agent_auth_fail(401, 'missing_identity', $firewallId ?: null);
         }
 
-        try {
-            $stmt = db()->prepare(
-                'SELECT id, hostname, hardware_id, agent_api_key, agent_api_secret,
-                        api_key_confirmed, api_key_issued_at, agent_signing_supported, agent_auth_failures
-                   FROM firewalls WHERE id = ?'
-            );
-            $stmt->execute([$firewallId]);
-            $firewall = $stmt->fetch(PDO::FETCH_ASSOC);
-        } catch (Throwable $e) {
-            error_log('OPNMGR: agent auth database error: ' . $e->getMessage());
-            agent_auth_fail(503, 'database_error', $firewallId);
-        }
+        $firewall = agent_auth_load_firewall($firewallId);
 
         if (!$firewall) {
             agent_auth_fail(403, 'unknown_firewall', $firewallId);
         }
+
+        $policy       = agent_auth_policy();
+        $mode         = $policy['mode'];
+        $forced       = (bool)($opts['require_signature'] ?? false);
+        $allowEnrol   = (bool)($opts['allow_enrolment'] ?? false);
+        $mandatory    = $forced || $mode === 'require_signed';
+        $exempt       = !$forced && agent_auth_legacy_exempt($firewall);
+        $signedBefore = (int)($firewall['agent_signing_supported'] ?? 0) === 1;
+        $justBound    = false;
 
         // --- hardware_id -----------------------------------------------------
         // A firewall with no stored hardware_id is claimed by the first agent to
@@ -427,6 +442,7 @@ if (!function_exists('authenticateAgentRequest')) {
                     }
                 }
                 $firewall['hardware_id'] = $hardwareId;
+                $justBound = true;
                 audit_log_agent('agent.hardware_id.bound', $firewallId, [
                     'message' => 'hardware_id bound to firewall on first check-in',
                 ]);
@@ -438,15 +454,27 @@ if (!function_exists('authenticateAgentRequest')) {
         }
 
         // --- api_key ---------------------------------------------------------
-        $storedKey    = opnmgr_decrypt($firewall['agent_api_key'] ?? null) ?? '';
-        $keyConfirmed = (int)($firewall['api_key_confirmed'] ?? 0) === 1;
-        $issue        = [];
-        $apiKeyUsed   = false;
+        $storedKey     = opnmgr_decrypt($firewall['agent_api_key'] ?? null) ?? '';
+        $pendingKey    = opnmgr_decrypt($firewall['agent_api_key_pending'] ?? null) ?? '';
+        $pendingSecret = opnmgr_decrypt($firewall['agent_api_secret_pending'] ?? null) ?? '';
+        $keyConfirmed  = (int)($firewall['api_key_confirmed'] ?? 0) === 1;
+        $issue         = [];
+        $apiKeyUsed    = false;
+        $usedPending   = false;
+        $enrolment     = false;   // this request is a credential bootstrap
 
         if ($storedKey === '') {
-            // No credential yet: provision one and hand it back. Authentication
-            // for this request rests on hardware_id, exactly as it did before
-            // this module existed.
+            // No credential yet. Under a mandatory-signature policy an unsigned
+            // agent may only be provisioned on the enrolment check-in, while
+            // its enrolment window is open - otherwise anyone who learned a
+            // legacy firewall's hardware_id could collect its signing secret.
+            if ($mandatory && !$exempt
+                && !($allowEnrol && ($justBound || agent_first_claim_allowed($firewallId, $hardwareId)))) {
+                agent_auth_fail(401, 'signature_required_unprovisioned', $firewallId, [
+                    'mode' => $mode,
+                    'hint' => 'Re-enrol the firewall or grant a legacy exemption on Agent authentication',
+                ]);
+            }
             $storedKey = opnmgr_random_secret(32);
             $newSecret = opnmgr_random_secret(32);
             try {
@@ -460,12 +488,20 @@ if (!function_exists('authenticateAgentRequest')) {
                 $firewall['agent_api_secret'] = opnmgr_encrypt($newSecret);
                 $firewall['api_key_issued_at'] = date('Y-m-d H:i:s');
                 $issue = ['api_key' => $storedKey, 'api_secret' => $newSecret];
+                $enrolment = true;
 
                 audit_log_agent('agent.credentials.provisioned', $firewallId, [
                     'message' => 'API key and signing secret provisioned to agent',
                 ]);
             } catch (Throwable $e) {
                 error_log('OPNMGR: could not provision agent credentials: ' . $e->getMessage());
+                if ($mandatory && !$exempt) {
+                    // Nothing to sign with and nothing to hand over: the
+                    // enrolment cannot proceed. Say why (server-side) rather
+                    // than reporting a missing signature.
+                    agent_auth_fail(503, 'credential_provisioning_failed', $firewallId);
+                }
+                $storedKey = '';
             }
         } elseif ($apiKey !== '' && hash_equals($storedKey, $apiKey)) {
             $apiKeyUsed = true;
@@ -482,6 +518,10 @@ if (!function_exists('authenticateAgentRequest')) {
                     error_log('OPNMGR: could not confirm api_key: ' . $e->getMessage());
                 }
             }
+        } elseif ($apiKey !== '' && $pendingKey !== '' && hash_equals($pendingKey, $apiKey)) {
+            // The agent has adopted rotated credentials.
+            $apiKeyUsed  = true;
+            $usedPending = true;
         } elseif ($keyConfirmed) {
             // Key is mandatory for this firewall and was absent or wrong.
             agent_auth_fail(401, $apiKey === '' ? 'api_key_missing' : 'api_key_mismatch', $firewallId);
@@ -493,27 +533,44 @@ if (!function_exists('authenticateAgentRequest')) {
             // it just stops being handed the secret: otherwise anyone who
             // learned a hardware_id could collect the signing secret forever.
             $issue = ['api_key' => $storedKey, 'api_secret' => opnmgr_decrypt($firewall['agent_api_secret'] ?? null) ?? ''];
+            $enrolment = true;
         }
 
         // --- signature -------------------------------------------------------
-        $mode         = agent_auth_mode();
-        $signedBefore = (int)($firewall['agent_signing_supported'] ?? 0) === 1;
-        $secret       = opnmgr_decrypt($firewall['agent_api_secret'] ?? null) ?? '';
-        $sig          = agent_verify_signature($firewall, $secret);
+        $secret      = opnmgr_decrypt($firewall['agent_api_secret'] ?? null) ?? '';
+        $bodyHash    = isset($opts['body_sha256']) ? (string)$opts['body_sha256'] : null;
+        $sig         = agent_verify_signature($firewall, $secret, $bodyHash);
+        $sigPending  = false;
+        if ($sig['present'] && !$sig['valid'] && $sig['reason'] === 'signature_mismatch' && $pendingSecret !== '') {
+            // Mid-rotation: the agent may already sign with the new secret.
+            // A mismatch returns before the nonce is stored, so trying the
+            // second secret cannot consume or replay anything.
+            $alt = agent_verify_signature($firewall, $pendingSecret, $bodyHash);
+            if ($alt['valid']) {
+                $sig = $alt;
+                $sigPending = true;
+            }
+        }
 
-        $signatureRequired = ($opts['require_signature'] ?? false)
-            || $mode === 'require_signed'
-            || ($mode === 'prefer_signed' && $signedBefore);
+        $signatureRequired = $mandatory || ($mode === 'prefer_signed' && $signedBefore);
 
         if ($sig['present'] && !$sig['valid']) {
-            // A present-but-invalid signature is always fatal, in every mode.
-            // Downgrading to unsigned on a bad signature would make signing
-            // worthless.
+            // A present-but-invalid signature is always fatal, in every mode
+            // and whatever exemption is held. Downgrading to unsigned on a bad
+            // signature would make signing worthless.
             agent_auth_fail(401, 'signature_' . $sig['reason'], $firewallId, ['skew' => $sig['skew']]);
         }
 
+        $legacyAccepted = false;
+        $enrolmentOnly  = false;
         if (!$sig['present'] && $signatureRequired) {
-            agent_auth_fail(401, 'signature_required', $firewallId, ['mode' => $mode]);
+            if ($exempt) {
+                $legacyAccepted = true;
+            } elseif ($enrolment && $allowEnrol && !$signedBefore && !$keyConfirmed && !empty($issue)) {
+                $enrolmentOnly = true;
+            } else {
+                agent_auth_fail(401, 'signature_required', $firewallId, ['mode' => $mode]);
+            }
         }
 
         if ($sig['valid']) {
@@ -530,6 +587,40 @@ if (!function_exists('authenticateAgentRequest')) {
             }
         }
 
+        // --- key rotation ----------------------------------------------------
+        $rotated = false;
+        if ($pendingKey !== '') {
+            $adopted = $sigPending || ($usedPending && !$sig['present']);
+            if ($adopted) {
+                try {
+                    $promote = db()->prepare(
+                        'UPDATE firewalls
+                            SET agent_api_key = agent_api_key_pending,
+                                agent_api_secret = agent_api_secret_pending,
+                                agent_api_key_pending = NULL, agent_api_secret_pending = NULL,
+                                agent_credentials_rotation_requested_at = NULL,
+                                agent_credentials_rotated_at = NOW(),
+                                api_key_issued_at = NOW(), api_key_confirmed = 1
+                          WHERE id = ? AND agent_api_key_pending IS NOT NULL'
+                    );
+                    $promote->execute([$firewallId]);
+                    $rotated = $promote->rowCount() === 1;
+                    if ($rotated) {
+                        $keyConfirmed = true;
+                        audit_log_agent('agent.credentials.rotated', $firewallId, [
+                            'message' => 'Agent adopted rotated credentials; the previous API key and signing secret no longer authenticate',
+                        ]);
+                    }
+                } catch (Throwable $e) {
+                    error_log('OPNMGR: could not promote rotated credentials: ' . $e->getMessage());
+                }
+            } elseif ($sig['valid'] || ($apiKeyUsed && ($legacyAccepted || !$signatureRequired))) {
+                // Strongly authenticated with the current pair: hand over the
+                // new one (again, until the agent is seen using it).
+                $issue = ['api_key' => $pendingKey, 'api_secret' => $pendingSecret, 'rotation' => true];
+            }
+        }
+
         // --- success ---------------------------------------------------------
         if ((int)($firewall['agent_auth_failures'] ?? 0) !== 0) {
             try {
@@ -541,14 +632,52 @@ if (!function_exists('authenticateAgentRequest')) {
         }
 
         $firewall['_auth'] = [
-            'signed'       => $sig['valid'],
-            'api_key_used' => $apiKeyUsed,
-            'confirmed'    => $keyConfirmed,
-            'mode'         => $mode,
+            'signed'         => $sig['valid'],
+            'api_key_used'   => $apiKeyUsed,
+            'confirmed'      => $keyConfirmed,
+            'mode'           => $mode,
+            'legacy_exempt'  => $legacyAccepted,
+            'enrolment_only' => $enrolmentOnly,
+            'rotated'        => $rotated,
         ];
         $firewall['_issue'] = $issue;
 
+        // Never hand credentials back to callers that might log the row.
+        unset($firewall['agent_api_key'], $firewall['agent_api_key_pending'], $firewall['agent_api_secret_pending']);
+
         return $firewall;
+    }
+}
+
+if (!function_exists('agent_auth_load_firewall')) {
+    /**
+     * The firewall row authentication needs, or null.
+     *
+     * Falls back to the pre-3.85.0 column list if migration 0037 has not run
+     * yet (files deployed before migrate.php), so a deploy cannot refuse the
+     * fleet; without the new columns there are simply no exemptions or
+     * rotations.
+     */
+    function agent_auth_load_firewall(int $firewallId): ?array {
+        $base = 'id, hostname, hardware_id, agent_api_key, agent_api_secret,
+                 api_key_confirmed, api_key_issued_at, agent_signing_supported, agent_auth_failures';
+        try {
+            $stmt = db()->prepare(
+                "SELECT {$base}, agent_auth_legacy_until, agent_api_key_pending, agent_api_secret_pending
+                   FROM firewalls WHERE id = ?"
+            );
+            $stmt->execute([$firewallId]);
+        } catch (Throwable $e) {
+            try {
+                $stmt = db()->prepare("SELECT {$base} FROM firewalls WHERE id = ?");
+                $stmt->execute([$firewallId]);
+            } catch (Throwable $e2) {
+                error_log('OPNMGR: agent auth database error: ' . $e2->getMessage());
+                agent_auth_fail(503, 'database_error', $firewallId);
+            }
+        }
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row ?: null;
     }
 }
 
@@ -574,8 +703,25 @@ if (!function_exists('agent_credentials_payload')) {
                     'headers'   => ['X-OPNMGR-Timestamp', 'X-OPNMGR-Nonce', 'X-OPNMGR-Signature'],
                     'canonical' => 'METHOD\nPATH\nTIMESTAMP\nNONCE\nSHA256HEX(BODY)',
                 ],
-                'instructions' => 'Store these values and send api_key with every request. Sign requests once supported.',
+                'rotation'     => !empty($firewall['_issue']['rotation']),
+                'instructions' => 'Store these values, replacing any held, send api_key with every request and sign every request with api_secret.',
             ],
+        ];
+    }
+}
+
+if (!function_exists('agent_auth_policy_payload')) {
+    /** What the server expects of this agent, for the check-in response. */
+    function agent_auth_policy_payload(array $firewall): array {
+        $mode = agent_auth_mode();
+        $w = (int)agent_auth_setting('agent_signature_window', '300');
+        return [
+            'mode'               => $mode,
+            'signature_window'   => ($w >= 30 && $w <= 3600) ? $w : 300,
+            'api_key_required'   => (bool)($firewall['_auth']['confirmed'] ?? false),
+            'signature_required' => $mode === 'require_signed'
+                || ($mode === 'prefer_signed' && (int)($firewall['agent_signing_supported'] ?? 0) === 1),
+            'legacy_exempt'      => (bool)($firewall['_auth']['legacy_exempt'] ?? false),
         ];
     }
 }
@@ -602,6 +748,78 @@ if (!function_exists('agent_request_input')) {
             return $_GET;
         }
         return [];
+    }
+}
+
+if (!defined('AGENT_EMPTY_BODY_SHA256')) {
+    define('AGENT_EMPTY_BODY_SHA256', hash('sha256', ''));
+}
+
+if (!function_exists('agent_shell_header_function')) {
+    /**
+     * One-line POSIX sh function, for commands queued to a firewall, that
+     * prints the agent's request headers - api_key and, when the firewall
+     * holds a signing secret, the HMAC signature - one per line for
+     * `curl -H @-`.
+     *
+     *   opnmgr_hdrs METHOD PATH BODY_SHA256_HEX
+     *
+     * Expects $KEY to hold the api_key. Signs exactly as the agent's
+     * signing_headers() does and inc/agent_auth.php verifies:
+     *   METHOD \n PATH \n TIMESTAMP \n NONCE \n SHA256HEX(BODY)
+     * Without a secret (an agent that has not adopted one) it prints only the
+     * key, which is what such an agent sent before 3.85.0.
+     *
+     * @since 3.85.0
+     */
+    function agent_shell_header_function(): string {
+        return 'opnmgr_hdrs() { '
+            . '[ -n "$KEY" ] && printf \'X-OPNMGR-API-Key: %s\\n\' "$KEY"; '
+            . 'SEC=$(cat /usr/local/etc/opnmanager_api_secret 2>/dev/null); '
+            . '[ -n "$SEC" ] && command -v openssl >/dev/null 2>&1 || return 0; '
+            . 'TS=$(date +%s); '
+            . 'N=$(head -c 12 /dev/urandom | od -An -tx1 | tr -d \' \\n\'); '
+            . 'SIG=$(printf \'%s\\n%s\\n%s\\n%s\\n%s\' "$1" "$2" "$TS" "$N" "$3" | openssl dgst -sha256 -hmac "$SEC" -r | cut -d\' \' -f1); '
+            . '[ -n "$SIG" ] && printf \'X-OPNMGR-Timestamp: %s\\nX-OPNMGR-Nonce: %s\\nX-OPNMGR-Signature: %s\\n\' "$TS" "$N" "$SIG"; '
+            . 'return 0; };';
+    }
+}
+
+if (!function_exists('agent_shell_signed_form_post')) {
+    /**
+     * Shell lines for a firewall-side, signed application/x-www-form-urlencoded
+     * POST to this manager, ending in the curl call (append `|| { ... }`).
+     *
+     * curl --data-urlencode builds the body itself, so the script could not
+     * know the bytes to sign; this builds the body explicitly instead and
+     * signs exactly that. The api_key travels in the header via stdin rather
+     * than in the body (and argv). Expects $KEY and $HW to be set; $HW is
+     * checked to be URL-safe. Static field values are URL-encoded here.
+     *
+     * @param string $url        Absolute manager URL
+     * @param array  $static     name => server-side value (encoded here)
+     * @param string $curlExtra  extra curl options, e.g. '-o "$TMP"'
+     * @since 3.85.0
+     */
+    function agent_shell_signed_form_post(string $url, array $static, string $curlExtra): string {
+        $path = parse_url($url, PHP_URL_PATH) ?: '/';
+        $pairs = [];
+        foreach ($static as $k => $v) {
+            if ($k === 'hardware_id') {
+                continue;
+            }
+            $pairs[] = rawurlencode((string)$k) . '=' . rawurlencode((string)$v);
+        }
+        $first = array_shift($pairs);
+        $body = $first . '&hardware_id=$HW' . ($pairs ? '&' . implode('&', $pairs) : '');
+        return implode("\n", [
+            'case "$HW" in *[!A-Za-z0-9_.-]*|"") echo "ERROR: unexpected hardware id"; exit 1 ;; esac',
+            agent_shell_header_function(),
+            'OPNMGR_BODY="' . $body . '"',
+            'OPNMGR_BSHA=$(printf \'%s\' "$OPNMGR_BODY" | openssl dgst -sha256 -r 2>/dev/null | cut -d\' \' -f1)',
+            'opnmgr_hdrs POST ' . $path . ' "$OPNMGR_BSHA" | curl -sS -f ' . $curlExtra
+                . ' -H @- -H "Content-Type: application/x-www-form-urlencoded" --data-binary "$OPNMGR_BODY" ' . $url,
+        ]);
     }
 }
 
@@ -640,18 +858,23 @@ if (!function_exists('buildAgentReinstallCommand')) {
 
         // The key travels in a header (authenticateAgentRequest() accepts
         // X-OPNMGR-API-Key), not the query string, where it was written to the
-        // manager's access log on every use. It is fed to curl on stdin by the
-        // printf builtin, so it is not in any process's argv either. TLS is
-        // verified: the curl fallback
-        // used to pass -k. -f stops an error page being saved and run as sh.
-        // One subshell, so callers can redirect or background the whole thing.
+        // manager's access log on every use. Headers are fed to curl on stdin
+        // by the printf builtin, so the key is not in any process's argv.
+        // Since 3.85.0 the request is also HMAC-signed with the agent's
+        // api_secret (when the firewall holds one), so it works under
+        // require_signed; the query string is not covered by the signature,
+        // but firewall_id selects the secret, so it cannot be swapped. TLS is
+        // verified. -f stops an error page being saved and run as sh. One
+        // subshell, so callers can redirect or background the whole thing.
+        $path = '/' . $endpoint;
         return sprintf(
             '(HW=$(cat /usr/local/etc/opnmanager_hardware_id 2>/dev/null); '
             . 'KEY=$(cat /usr/local/etc/opnmanager_api_key 2>/dev/null); '
+            . str_replace('%', '%%', agent_shell_header_function()) . ' '
             . 'S=$(mktemp -t %s) && '
-            . 'printf \'X-OPNMGR-API-Key: %%s\\n\' "$KEY" | curl -fsS --max-time 30 -H @- -o "$S" "https://%s/%s?firewall_id=%d&hardware_id=$HW" '
+            . 'opnmgr_hdrs GET %s %s | curl -fsS --max-time 30 -H @- -o "$S" "https://%s%s?firewall_id=%d&hardware_id=$HW" '
             . '&& sh "$S"; rc=$?; rm -f "$S"; exit $rc)',
-            basename($script, '.sh'), $host, $endpoint, $firewallId
+            basename($script, '.sh'), $path, AGENT_EMPTY_BODY_SHA256, $host, $path, $firewallId
         );
     }
 }

@@ -230,6 +230,13 @@ if (!function_exists('build_restore_command')) {
         $install = $adapter->installConfigShell('TMP', 'OPNManager restore #' . $restoreId)
             ?? "echo 'ERROR: restore is not implemented for this platform'; exit 5\n";
         $label = $adapter->label();
+        require_once __DIR__ . '/agent_auth.php';
+        // Signed since 3.85.0, so a restore works under require_signed.
+        $fetch = agent_shell_signed_form_post($url, [
+            'firewall_id' => $firewallId,
+            'restore_id'  => $restoreId,
+            'token'       => $token,
+        ], '-o "$TMP"');
 
         return <<<SH
 #!/bin/sh
@@ -255,13 +262,7 @@ TMP=/tmp/opnmgr-restore-{$restoreId}.xml
 trap 'rm -f "\$TMP"' EXIT HUP INT TERM
 
 echo "Fetching configuration..."
-curl -sS -f -o "\$TMP" \\
-  --data-urlencode "firewall_id={$firewallId}" \\
-  --data-urlencode "hardware_id=\$HW" \\
-  --data-urlencode "api_key=\$KEY" \\
-  --data-urlencode "restore_id={$restoreId}" \\
-  --data-urlencode "token={$token}" \\
-  {$url} || { echo "ERROR: could not fetch configuration"; exit 1; }
+{$fetch} || { echo "ERROR: could not fetch configuration"; exit 1; }
 
 # Refuse to apply anything that is not this platform's configuration. The
 # manager already checked; this is the firewall checking for itself.

@@ -2,7 +2,44 @@
 
 All notable changes to OPNManager are documented here.
 
-**Last Updated**: November 30, 2026
+**Last Updated**: December 12, 2026
+
+---
+
+## Version 3.85.0
+**Released**: December 12, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+Agent authentication is secure by default. Migration 0037. No agent upgrade needed.
+See [docs/AGENT_AUTH_MIGRATION.md](docs/AGENT_AUTH_MIGRATION.md).
+
+- **`require_signed` is the default.** New installations store it. A missing, empty, unknown or misspelt
+  `agent_auth_mode`, or a settings read that fails, now enforces `require_signed`. Each of these used to
+  fall back to `compatibility` without any notice.
+- **Weaker modes need an acknowledgement.** `compatibility` and `prefer_signed` take effect only with an
+  `agent_auth_mode_ack` row for that mode, written by an administrator on the new page or the CLI, with a
+  reason. A hand edit, partial import or typo is ignored and reported. The generic `save_setting()` refuses
+  both rows.
+- **Upgrades keep connectivity.** An installation that stored `compatibility` or `prefer_signed` keeps it,
+  acknowledged with `source: upgrade`, and every page shows a red warning until an administrator switches.
+- **Settings → Agent authentication** (`security.manage`) shows the mode in force, validation errors and
+  warnings, and an inventory of firewalls by authentication method (signed, API key only, hardware ID only,
+  not enrolled). It also offers per-firewall legacy exemptions (1–30 days, reason required) and credential
+  rotation. `scripts/agent_auth_status.php` provides the same from the shell (`--check`, `--json`,
+  `--set-mode`).
+- **Enrolment under `require_signed`.** A new agent's unsigned first check-in, inside its enrolment window,
+  receives only its credentials: no check-in is recorded and no commands are delivered.
+- **Key rotation.** A new pair is delivered over an authenticated check-in, both pairs work until the agent
+  uses the new one, and then the old pair is refused.
+- **Signed helper fetches.** The queued agent reinstall/uninstall, configuration backup upload (which signs
+  sha256 of the uploaded file), configuration restore and policy artifact commands now sign their requests
+  and send the API key in a header instead of argv. These unsigned fetches were what kept installations on
+  `compatibility`.
+- **Restore guard.** A database restore that would lower the mode, including a pre-3.85.0 backup holding
+  unacknowledged `compatibility`, keeps the pre-restore mode and drops exemptions that were not active
+  before. Both are audited.
+- **Logging.** Authentication failures log the URL path rather than the full request URI (old reinstall
+  commands carried the key in the query string), and never a key, secret or signature.
+- Tests: new `tests/agent_auth_policy_test.php` (in CI); existing suites now enable legacy modes explicitly.
 
 ---
 

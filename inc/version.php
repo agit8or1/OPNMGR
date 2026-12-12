@@ -11,8 +11,8 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
-if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-11-30'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Branding logo upload'); }
+if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-12'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Agent authentication secure by default'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,22 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.85.0',
+            'date' => '2026-12-12',
+            'type' => 'minor',
+            'title' => 'Agent authentication secure by default',
+            'changes' => [
+                'SECURITY: require_signed is the default agent authentication mode; a missing, empty, unknown or unreadable setting enforces it instead of compatibility',
+                'SECURITY: compatibility and prefer_signed take effect only with an administrator acknowledgement recording who, when and why; existing installations keep their stored mode, acknowledged by the upgrade',
+                'NEW: Settings > Agent authentication shows the mode in force, validation results and an inventory of firewalls by how their agent authenticates',
+                'NEW: Time-limited per-firewall legacy exemptions and agent credential rotation without downtime',
+                'NEW: scripts/agent_auth_status.php validates the configuration, lists the inventory and changes the mode from the shell',
+                'CHANGED: Queued reinstall, backup upload, restore and policy artifact commands sign their requests, so they work under require_signed',
+                'SECURITY: A database restore can no longer silently lower the agent authentication mode; a red warning is shown while a legacy mode is in force',
+                'FIXED: Agent authentication failure logs record the URL path only, never a query string that could carry a credential',
+            ],
+        ],
         [
             'version' => '3.84.0',
             'date' => '2026-11-30',

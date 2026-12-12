@@ -406,6 +406,22 @@ include __DIR__ . '/inc/header.php';
     </div>
   </div>
 
+  <!-- Agent authentication (3.85.0) -->
+  <div class="col-md-3">
+    <div class="card h-100">
+      <div class="card-body text-center p-2">
+        <div class="mb-2">
+          <i class="fas fa-key fa-2x text-warning"></i>
+        </div>
+        <h6 class="card-title">Agent authentication</h6>
+        <p class="card-text text-muted small">Signing mode, inventory, exemptions, rotation</p>
+        <a href="agent_authentication.php" class="btn btn-warning btn-sm w-100">
+          <i class="fas fa-cog me-1"></i>Configure
+        </a>
+      </div>
+    </div>
+  </div>
+
   <!-- Alert Settings -->
   <div class="col-md-3">
     <div class="card h-100">

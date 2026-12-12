@@ -144,3 +144,35 @@ function call_endpoint(string $script, array $opt = []): array {
         'stderr' => $err,
     ];
 }
+
+
+/**
+ * Put agent authentication in $mode the way an administrator does: for a mode
+ * weaker than require_signed, with the acknowledgement row (3.85.0). A bare
+ * UPDATE of agent_auth_mode is ignored and require_signed enforced - which is
+ * the point. Returns a closure that restores both rows.
+ */
+function test_set_agent_auth_mode(string $mode): callable {
+    $saved = db()->query("SELECT name, value FROM settings WHERE name IN ('agent_auth_mode','agent_auth_mode_ack')")
+                 ->fetchAll(PDO::FETCH_KEY_PAIR);
+    db()->prepare('INSERT INTO settings (name, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)')
+        ->execute(['agent_auth_mode', $mode]);
+    if ($mode === 'require_signed') {
+        db()->exec("DELETE FROM settings WHERE name = 'agent_auth_mode_ack'");
+    } else {
+        db()->prepare('INSERT INTO settings (name, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)')
+            ->execute(['agent_auth_mode_ack', json_encode(['mode' => $mode, 'source' => 'admin', 'by' => 'test suite', 'at' => date('Y-m-d H:i:s'), 'reason' => 'explicit legacy for a test'])]);
+    }
+    if (function_exists('agent_auth_policy')) {
+        agent_auth_policy(true);
+    }
+    return function () use ($saved) {
+        db()->exec("DELETE FROM settings WHERE name IN ('agent_auth_mode','agent_auth_mode_ack')");
+        foreach ($saved as $k => $v) {
+            db()->prepare('INSERT INTO settings (name, value) VALUES (?, ?)')->execute([$k, $v]);
+        }
+        if (function_exists('agent_auth_policy')) {
+            agent_auth_policy(true);
+        }
+    };
+}

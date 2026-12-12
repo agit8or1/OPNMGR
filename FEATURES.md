@@ -23,8 +23,9 @@ they are not tenant logins.
 - **Agent**: a native OPNsense plugin (`plugin/os-opnmanager-agent/`), built reproducibly and signed with
   Ed25519 by the release workflow, staged on your manager with `scripts/stage_agent_package.php`. It checks
   in over HTTPS every two minutes; no inbound port is needed.
-- **Check-in security**: per-firewall API key and HMAC-SHA256 request signing (`compatibility` or
-  `prefer_signed` mode).
+- **Check-in security**: per-firewall API key and HMAC-SHA256 request signing, `require_signed` by default
+  (3.85.0); legacy modes need an administrator acknowledgement. Includes an inventory of legacy agents,
+  time-limited per-firewall exemptions, key rotation and a restore guard.
 - **Commands**: a validated action catalogue with retries and a stuck-command sweep; raw shell is a
   separate, audited, administrator-only path that is off by default.
 - **Lifecycle**: staged agent rollout with optional auto-promotion, a supervisor and watchdog, and remote

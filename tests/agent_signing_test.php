@@ -81,15 +81,19 @@ check('every other mode is treated as satisfiable',
 
 // Reimplement the decision here so the rule itself is pinned, independent of
 // whatever the live database happens to hold.
-$satisfiable = fn(string $mode, int $supported, int $total): bool =>
-    $mode !== 'require_signed' || ($total > 0 && $supported === $total);
+// Since 3.85.0 require_signed is the default, so the rule counts enrolled
+// firewalls that would be refused (never signed, no legacy exemption): an
+// empty fleet - every fresh install - is not refused by anything.
+$satisfiable = fn(string $mode, int $refused): bool =>
+    $mode !== 'require_signed' || $refused === 0;
 
-check('require_signed with no signers is unsatisfiable', !$satisfiable('require_signed', 0, 2));
-check('require_signed with some signers is unsatisfiable', !$satisfiable('require_signed', 1, 2));
-check('require_signed with every agent signing is satisfiable', $satisfiable('require_signed', 2, 2));
-check('compatibility is satisfiable with no signers', $satisfiable('compatibility', 0, 2));
-check('prefer_signed is satisfiable with no signers', $satisfiable('prefer_signed', 0, 2));
-check('require_signed on an empty fleet is not claimed satisfiable', !$satisfiable('require_signed', 0, 0));
+check('require_signed with non-signing agents is unsatisfiable', !$satisfiable('require_signed', 2));
+check('require_signed with one refused agent is unsatisfiable', !$satisfiable('require_signed', 1));
+check('require_signed with every agent signing or exempt is satisfiable', $satisfiable('require_signed', 0));
+check('compatibility is satisfiable with no signers', $satisfiable('compatibility', 2));
+check('prefer_signed is satisfiable with no signers', $satisfiable('prefer_signed', 2));
+check('the source applies the same rule', strpos($src, "\$satisfiable = \$mode !== 'require_signed' || \$refused === 0;") !== false);
+check('exemptions are counted', strpos($src, 'agent_auth_legacy_until') !== false);
 
 // ---------------------------------------------------------------------------
 // 4. The banner says what to do about it.

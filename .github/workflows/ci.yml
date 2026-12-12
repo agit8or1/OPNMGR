@@ -175,7 +175,7 @@ jobs:
           q() { mysql -h 127.0.0.1 -u root -pci-root -N opnsense_fw_test -e "SELECT value FROM settings WHERE name = '$1'"; }
           test "$(q raw_command_enabled)" = "0"    || { echo "FAIL: raw_command_enabled is not 0"; exit 1; }
           test "$(q require_mfa_for_admins)" = "1" || { echo "FAIL: require_mfa_for_admins is not 1"; exit 1; }
-          test "$(q agent_auth_mode)" = "prefer_signed" || { echo "FAIL: agent_auth_mode is not prefer_signed"; exit 1; }
+          test "$(q agent_auth_mode)" = "require_signed" || { echo "FAIL: agent_auth_mode is not require_signed"; exit 1; }
 
       - name: Migrations are idempotent
         run: |
@@ -384,6 +384,10 @@ jobs:
 
       - name: Secure defaults and enrolment-bound claim suite
         run: php tests/secure_defaults_test.php
+
+      # require_signed by default; missing/invalid config never downgrades.
+      - name: Agent authentication policy suite
+        run: php tests/agent_auth_policy_test.php
 
       # One enrolment token, one agent - with several requests racing for it.
       - name: Enrolment token concurrency suite

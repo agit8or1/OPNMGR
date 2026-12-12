@@ -31,18 +31,26 @@ function fw_with_creds(string $tag): array {
     global $made;
     $hw = md5('pc-' . $tag . random_bytes(6));
     $key = opnmgr_random_secret(32);
+    $secret = opnmgr_random_secret(32);
     db()->prepare('INSERT INTO firewalls (hostname, hardware_id, ip_address, agent_api_key, agent_api_secret,
                    api_key_confirmed, api_key_issued_at, status) VALUES (?,?,?,?,?,1,NOW(),"online")')
-        ->execute(['__pc_' . $tag . '__', $hw, '198.51.100.9', opnmgr_encrypt($key), opnmgr_encrypt(opnmgr_random_secret(32))]);
+        ->execute(['__pc_' . $tag . '__', $hw, '198.51.100.9', opnmgr_encrypt($key), opnmgr_encrypt($secret)]);
     $id = (int)db()->lastInsertId();
     $made[] = $id;
-    return ['id' => $id, 'hw' => $hw, 'key' => $key];
+    return ['id' => $id, 'hw' => $hw, 'key' => $key, 'secret' => $secret];
 }
 
+// Signed exactly as both agents sign every POST: since 3.85.0 a clean
+// install is require_signed, so an unsigned check-in is refused.
 function checkin(array $fw, array $payload): array {
+    $body = json_encode(array_merge(['hardware_id' => $fw['hw']], $payload));
+    $ts = (string)time();
+    $nonce = bin2hex(random_bytes(12));
+    $sig = hash_hmac('sha256', implode("\n", ['POST', '/agent_checkin.php', $ts, $nonce, hash('sha256', $body)]), $fw['secret']);
     return call_endpoint('agent_checkin.php', [
-        'body'    => array_merge(['hardware_id' => $fw['hw']], $payload),
-        'headers' => ['X-OPNMGR-API-Key' => $fw['key']],
+        'body'    => $body,
+        'headers' => ['X-OPNMGR-API-Key' => $fw['key'], 'X-OPNMGR-Timestamp' => $ts,
+                      'X-OPNMGR-Nonce' => $nonce, 'X-OPNMGR-Signature' => $sig],
     ]);
 }
 

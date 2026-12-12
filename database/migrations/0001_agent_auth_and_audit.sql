@@ -73,11 +73,12 @@ CREATE TABLE IF NOT EXISTS audit_log (
 -- --- settings --------------------------------------------------------------
 -- INSERT IGNORE: an installation that already stored a value keeps it, so
 -- these only take effect where the row does not exist yet (a clean install).
--- prefer_signed accepts an unsigned agent until it has once signed, so it
--- cannot lock out an agent that does not sign; every agent since 1.6.5 does.
+-- require_signed since 3.85.0 (prefer_signed 3.80.3-3.84.x): a new agent
+-- receives its signing secret on its enrolment check-in and signs everything
+-- after it. A weaker mode needs an administrator acknowledgement (see 0037).
 -- Raw shell starts off and administrator two-factor starts required.
 INSERT IGNORE INTO settings (`name`, `value`) VALUES
-    ('agent_auth_mode',            'prefer_signed'),
+    ('agent_auth_mode',            'require_signed'),
     ('agent_signature_window',     '300'),
     ('session_idle_timeout',       '3600'),
     ('session_absolute_timeout',   '43200'),

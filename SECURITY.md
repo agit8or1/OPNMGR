@@ -89,24 +89,41 @@ The bootstrap window is the weak point. Since 3.80.1 it is bounded in two ways:
   agent that never presents its key still authenticates on `hardware_id`, but stops being
   handed the secret.
 
-Close the window entirely by setting `agent_auth_mode` to `require_signed`, or watch it
-close on its own as agents update. All three settings are under **Settings > Security
-Policy**.
+Since 3.85.0 the window is closed by default: under `require_signed` an unsigned
+request is accepted only as an enrolment check-in inside the enrolment window, and that
+response carries nothing but the agent's credentials. The full workflow is in
+[docs/AGENT_AUTH_MIGRATION.md](docs/AGENT_AUTH_MIGRATION.md).
 
 ### Modes
 
-Set `agent_auth_mode` in the settings table:
+`agent_auth_mode` is changed on **Settings → Agent authentication** (`security.manage`)
+or with `scripts/agent_auth_status.php --set-mode`, never by a generic settings write.
 
 | Mode | Behaviour |
 |---|---|
-| `compatibility` | Signatures verified when present, never required. Default for upgrades. |
-| `prefer_signed` | As above, but required once an agent has proven it can sign. Default for clean installs since 3.80.3. |
-| `require_signed` | Required from every agent, no exceptions. |
+| `require_signed` | Required from every agent. **Default since 3.85.0**, and the mode enforced whenever the setting is missing, empty, unknown, unacknowledged or unreadable. |
+| `prefer_signed` | Required once an agent has proven it can sign. Legacy: needs an administrator acknowledgement. |
+| `compatibility` | Signatures verified when present, never required. Legacy: needs an administrator acknowledgement. |
 
-Installations from before 3.80.3 keep the `compatibility` they stored; clean installs
-start at `prefer_signed`, which accepts an agent that has never signed and so cannot
-lock out a new enrolment. On an older installation, move to `prefer_signed` once
-`SELECT hostname, api_key_confirmed FROM firewalls` shows `1` everywhere.
+A weaker mode takes effect only together with `agent_auth_mode_ack`, which records the
+mode, the administrator, the time and a reason (at least ten characters). Migration 0037
+writes one marked `source: upgrade` for a weaker mode an installation stored before
+3.85.0, so an upgrade does not cut off any firewall. While a weaker mode is in force,
+every page shows a red security warning.
+
+Additional controls:
+
+- **Legacy exemptions**: per firewall, 1–30 days, reason required, audited. An exempt
+  firewall may authenticate unsigned. It is never excused a bad signature or a wrong key.
+- **Key rotation**: a new pair is delivered over an authenticated check-in, and the old
+  pair stops working once the agent uses the new one.
+- **Restore guard**: a database restore that would lower the mode keeps the pre-restore
+  mode and drops exemptions that were not active before.
+- **Signed helper fetches**: the queued reinstall, backup upload, restore and policy
+  artifact commands sign their requests (a multipart upload signs sha256 of the file).
+- **Failure logging**: the reason code, firewall id, client IP and URL *path* are
+  recorded (never the query string), and no key, secret or signature value. Responses
+  stay generic.
 
 ---
 
@@ -314,5 +331,6 @@ php scripts/cleanup_legacy_endpoints.php
 php tests/security_test.php
 ```
 
-Then install the nginx snippet, and once the fleet has adopted its keys, move
-`agent_auth_mode` to `prefer_signed`.
+Then install the nginx snippet, and once `php scripts/agent_auth_status.php` shows
+every firewall as `signed`, move to `require_signed` (see
+[docs/AGENT_AUTH_MIGRATION.md](docs/AGENT_AUTH_MIGRATION.md)).

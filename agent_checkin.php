@@ -31,12 +31,27 @@ if (!$input) {
 // Authenticate once, up front, for every branch of this endpoint.
 // Identity resolution (firewall_id or hardware_id lookup), hardware_id pinning,
 // API key verification and HMAC signature checking all live in inc/agent_auth.php.
-$authenticated_firewall = authenticateAgentRequest($input);
+// allow_enrolment: under require_signed, a new agent's unsigned first check-in
+// (inside its enrolment window) may collect its credentials - and nothing else.
+$authenticated_firewall = authenticateAgentRequest($input, ['allow_enrolment' => true]);
 $firewall_id = (int)$authenticated_firewall['id'];
 $hardware_id = (string)$authenticated_firewall['hardware_id'];
 
 // Credentials to hand back if this agent has not yet adopted its API key.
 $agent_credentials = agent_credentials_payload($authenticated_firewall);
+
+if (!empty($authenticated_firewall['_auth']['enrolment_only'])) {
+    // Unsigned enrolment under a signing-required policy: hand back the
+    // credentials so the agent can sign from its next request on, but do not
+    // record a check-in, deliver commands or accept any reported data.
+    echo json_encode(array_merge([
+        'success'        => true,
+        'enrolment_only' => true,
+        'message'        => 'Credentials issued. Sign every request from now on.',
+        'auth_policy'    => agent_auth_policy_payload($authenticated_firewall),
+    ], $agent_credentials));
+    exit;
+}
 
 // Check if this is a command result report (agent reporting back command execution status)
 $command_id = (int)($input['command_id'] ?? 0);
@@ -688,13 +703,7 @@ try {
     }
 
     // Tell the agent what the server expects, so it can self-configure.
-    $response['auth_policy'] = [
-        'mode'                => agent_auth_mode(),
-        'signature_window'    => (int)agent_auth_setting('agent_signature_window', '300'),
-        'api_key_required'    => (bool)($firewall['_auth']['confirmed'] ?? false),
-        'signature_required'  => agent_auth_mode() === 'require_signed'
-            || (agent_auth_mode() === 'prefer_signed' && (int)($firewall['agent_signing_supported'] ?? 0) === 1),
-    ];
+    $response['auth_policy'] = agent_auth_policy_payload($firewall);
 
     echo json_encode($response);
 
