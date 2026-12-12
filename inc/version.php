@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-12'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Connect nginx routes fix'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Application catalog 0.2.0'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,15 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.87.2',
+            'date' => '2026-12-12',
+            'type' => 'patch',
+            'title' => 'Application catalog 0.2.0',
+            'changes' => [
+                'CHANGED: Vendored Agit8or Connect application catalog updated to 0.2.0 (OPNManager listed as Connect preview); PHP SDK unchanged',
+            ],
+        ],
         [
             'version' => '3.87.1',
             'date' => '2026-12-12',
