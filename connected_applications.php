@@ -276,7 +276,20 @@ include __DIR__ . '/inc/header.php';
         <div class="alert alert-danger small mb-0">The bundled application catalog failed verification and is not used: <?= $h($catalogError) ?></div>
       <?php elseif ($catalog): ?>
       <div class="row g-2">
-        <?php foreach ($catalog->applications as $app): if ($app['id'] === CONNECT_APP_TYPE) { continue; } $cs = $app['connect']['status']; ?>
+        <?php
+        // Only applications OPNManager can actually connect to: those that share an integration profile with it
+        // (today Clientst0r, through opnmgr-clientst0r/1). The rest of the MSPZero catalog is not shown here.
+        $connectable = [];
+        foreach ($catalog->profiles as $prof) {
+            if (in_array(CONNECT_APP_TYPE, (array)($prof['applications'] ?? []), true)) {
+                foreach ((array)$prof['applications'] as $aid) {
+                    if ($aid !== CONNECT_APP_TYPE && isset($catalog->applications[$aid])) { $connectable[$aid] = $catalog->applications[$aid]; }
+                }
+            }
+        }
+        ?>
+        <?php if (!$connectable): ?><p class="small text-muted mb-0">No application in the bundled catalog has an integration with OPNManager.</p><?php endif; ?>
+        <?php foreach ($connectable as $app): $cs = $app['connect']['status']; ?>
         <div class="col-md-6">
           <div class="d-flex gap-2 align-items-start border rounded p-2 h-100">
             <span class="d-inline-flex align-items-center justify-content-center rounded fw-bold text-white flex-shrink-0" style="width:2.2rem;height:2.2rem;background:<?= $h($app['icon']['color']) ?>"><?= $h($app['icon']['monogram']) ?></span>
@@ -291,7 +304,7 @@ include __DIR__ . '/inc/header.php';
         </div>
         <?php endforeach; ?>
       </div>
-      <div class="small text-muted mt-2">Catalog <?= $h($catalog->version) ?> (bundled, verified). Descriptions only: nothing here grants access.</div>
+      <div class="small text-muted mt-2">Applications with an OPNManager integration, from catalog <?= $h($catalog->version) ?> (bundled, verified). Descriptions only: nothing here grants access.</div>
       <?php endif; ?>
       <?php if ($enabled && can('connect.manage')): ?>
       <div class="collapse mt-3" id="pair-cs">

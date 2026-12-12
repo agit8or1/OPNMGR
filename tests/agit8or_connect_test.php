@@ -546,4 +546,18 @@ $audit = implode("\n", db()->query("SELECT CONCAT_WS(' ', message, metadata) FRO
 T::ok($audit !== '' && !preg_match('/eyJ[A-Za-z0-9_-]{10,}\./', $audit) && !str_contains($audit, $inv['code']) && !str_contains($audit, $CS['code']), 'no tokens, JWS or pairing codes in audit entries');
 T::ok(!str_contains((string)db()->query("SELECT GROUP_CONCAT(code_hash) FROM connect_pairing")->fetchColumn(), $inv['code']), 'pairing codes stored only as HMAC');
 
+
+// ---------------------------------------------------------------------------------------------------
+T::group('Connected Applications page lists only connectable applications (3.92.1)');
+db()->prepare('INSERT INTO users (username, password, role, is_active, totp_secret) VALUES (?, "x", "admin", 1, "JBSWY3DPEHPK3PXP")')
+    ->execute(['__cpage_' . bin2hex(random_bytes(3))]);
+$cpUid = (int)db()->lastInsertId();
+register_shutdown_function(fn() => db()->prepare('DELETE FROM users WHERE id = ?')->execute([$cpUid]));
+$cpPage = call_endpoint('connected_applications.php', ['method' => 'GET', 'session' => ['user_id' => $cpUid, 'username' => 'u', 'role' => 'admin',
+    'session_version' => 0, 'twofa_verified' => true, 'login_time' => time(), 'last_activity' => time(), 'last_regenerated' => time(), 'csrf_token' => str_repeat('b', 64)]]);
+T::ok($cpPage['status'] === 200 && str_contains($cpPage['body'], 'Clientst0r'), 'Clientst0r is listed');
+foreach (['Rem0te', 'Office Unbound', 'M0nitor', 'Depl0y', 'St0r '] as $other) {
+    T::ok(!str_contains($cpPage['body'], '>' . trim($other) . ' <'), "{$other} (no integration with OPNManager) is not listed");
+}
+
 exit(T::summary());
