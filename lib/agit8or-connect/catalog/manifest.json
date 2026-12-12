@@ -1,6 +1,6 @@
 {
   "schema": "agit8or-catalog/manifest/1",
-  "catalog_version": "0.1.1",
+  "catalog_version": "0.2.0",
   "files": [
     {
       "path": "applications/clientst0r.json",
@@ -20,7 +20,7 @@
     },
     {
       "path": "applications/opnmgr.json",
-      "sha256": "6ee366efecd9d7228813428b35540b2ec741319c2d285ea5e1ab973528b93d51"
+      "sha256": "690855db9d86291ac0337acc5106963d6d2142af6acec2c06a5feac229f9421b"
     },
     {
       "path": "applications/rem0te.json",

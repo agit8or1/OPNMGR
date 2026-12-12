@@ -6,6 +6,14 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.87.2
+**Released**: December 12, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+- **Changed:** the vendored Agit8or Connect application catalog is now 0.2.0 (agit8or-connect 88c874e), which lists
+  OPNManager's Connect support as a preview. The PHP SDK files are unchanged; the pinned manifest digest is updated.
+
+---
+
 ## Version 3.87.1
 **Released**: December 12, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 
