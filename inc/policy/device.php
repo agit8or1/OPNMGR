@@ -148,6 +148,16 @@ if (!function_exists('policy_build_apply_script')) {
         if (isset($o['window_override'])) {   // tests only: sub-minute windows
             $window = (int)$o['window_override'];
         }
+        require_once dirname(__DIR__) . '/agent_auth.php';
+        // Signed since 3.85.0, so a template apply works under require_signed.
+        $fetch = agent_shell_signed_form_post($url, [
+            'firewall_id' => $fw,
+            'target_id'   => $id,
+            'token'       => (string)$o['token'],
+        ], '-o "$NEW"');
+        if (!empty($p['secret'])) {   // tests: a credential directory of their own
+            $fetch = str_replace('/usr/local/etc/opnmanager_api_secret', $p['secret'], $fetch);
+        }
 
         return <<<SH
 #!/bin/sh
@@ -192,13 +202,7 @@ fi
 trap 'rm -f "\$NEW"' EXIT HUP INT TERM
 
 # 2. Fetch and check the artifact.
-curl -sS -f -o "\$NEW" \\
-  --data-urlencode "firewall_id={$fw}" \\
-  --data-urlencode "hardware_id=\$HW" \\
-  --data-urlencode "api_key=\$KEY" \\
-  --data-urlencode "target_id={$id}" \\
-  --data-urlencode "token={$o['token']}" \\
-  {$url} || { say fetch_failed; exit 12; }
+{$fetch} || { say fetch_failed; exit 12; }
 if [ "\$(sha "\$NEW")" != "\$ART_SHA" ]; then
     say refused_artifact; exit 13
 fi

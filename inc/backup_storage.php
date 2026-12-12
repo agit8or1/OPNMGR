@@ -427,8 +427,14 @@ if (!function_exists('build_backup_upload_command')) {
      * @param string $label     Human-readable filename for logs
      */
     function build_backup_upload_command(int $firewallId, int $backupId, string $label): string {
+        require_once __DIR__ . '/agent_auth.php';
         $url  = opnmgr_server_url() . '/api/upload_backup.php';
+        $path = parse_url($url, PHP_URL_PATH) ?: '/api/upload_backup.php';
         $tmp  = '/tmp/opnmgr-backup-' . $firewallId . '-' . $backupId . '.xml';
+        // Signed since 3.85.0. multipart/form-data never reaches php://input,
+        // so for an upload the signature covers sha256 of the uploaded file
+        // (api/upload_backup.php passes the same hash to the verifier).
+        $hdrs = agent_shell_header_function();
 
         // Single-quoted heredoc-free shell; every interpolated value is an
         // integer or a server-generated URL, never agent-supplied data.
@@ -446,13 +452,15 @@ API_KEY=""
 
 cp /conf/config.xml "\$TMP" || { echo "ERROR: cannot read /conf/config.xml"; exit 1; }
 
-curl -sS -f -X POST \\
+KEY="\$API_KEY"
+{$hdrs}
+BODY_SHA=\$(openssl dgst -sha256 -r "\$TMP" 2>/dev/null | cut -d' ' -f1)
+
+opnmgr_hdrs POST {$path} "\$BODY_SHA" | curl -sS -f -X POST -H @- \\
     -F "backup_file=@\$TMP" \\
     -F "firewall_id={$firewallId}" \\
     -F "backup_id={$backupId}" \\
     -F "hardware_id=\$HARDWARE_ID" \\
-    -F "api_key=\$API_KEY" \\
-    -H "X-OPNMGR-API-Key: \$API_KEY" \\
     {$url}
 RC=\$?
 

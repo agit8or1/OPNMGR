@@ -385,6 +385,10 @@ jobs:
       - name: Secure defaults and enrolment-bound claim suite
         run: php tests/secure_defaults_test.php
 
+      # require_signed by default; missing/invalid config never downgrades.
+      - name: Agent authentication policy suite
+        run: php tests/agent_auth_policy_test.php
+
       # One enrolment token, one agent - with several requests racing for it.
       - name: Enrolment token concurrency suite
         run: php tests/enrollment_race_test.php

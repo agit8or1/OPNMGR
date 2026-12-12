@@ -27,44 +27,55 @@
  * @since 3.43.0
  */
 
+require_once __DIR__ . '/agent_auth_policy.php';
+
 if (!function_exists('agent_signing_status')) {
     /**
-     * @return array{mode:string, supported:int, total:int, satisfiable:bool, implemented:bool}
+     * Since 3.85.0 the mode is the one actually enforced (agent_auth_policy():
+     * missing/invalid/unacknowledged resolve to require_signed), and only
+     * enrolled firewalls without a legacy exemption count: an empty fleet, or
+     * one whose laggards are exempt, is not refused by require_signed.
+     *
+     * @return array{mode:string, supported:int, total:int, satisfiable:bool, implemented:bool, refused:int}
      */
     function agent_signing_status(): array
     {
-        $mode = 'compatibility';
+        $mode = agent_auth_policy()['mode'];
         $supported = 0;
         $total = 0;
+        $refused = 0;
 
         try {
-            $stmt = db()->prepare('SELECT `value` FROM settings WHERE `name` = ?');
-            $stmt->execute(['agent_auth_mode']);
-            $stored = (string) ($stmt->fetchColumn() ?: '');
-            if (in_array($stored, ['compatibility', 'prefer_signed', 'require_signed'], true)) {
-                $mode = $stored;
-            }
-
             $row = db()->query(
-                'SELECT COUNT(*) AS total,
+                "SELECT COUNT(*) AS total,
                         SUM(CASE WHEN agent_signing_supported = 1 THEN 1 ELSE 0 END) AS signing
-                   FROM firewalls'
+                   FROM firewalls WHERE hardware_id IS NOT NULL AND hardware_id <> ''"
             )->fetch(PDO::FETCH_ASSOC);
-
             $total     = (int) ($row['total'] ?? 0);
             $supported = (int) ($row['signing'] ?? 0);
+            try {
+                $refused = (int) db()->query(
+                    "SELECT COUNT(*) FROM firewalls
+                      WHERE hardware_id IS NOT NULL AND hardware_id <> '' AND agent_signing_supported = 0
+                        AND (agent_auth_legacy_until IS NULL OR agent_auth_legacy_until <= NOW())"
+                )->fetchColumn();
+            } catch (Throwable $e) {
+                $refused = $total - $supported; // migration 0037 not applied yet
+            }
         } catch (Throwable $e) {
             error_log('OPNMGR: could not read agent signing status: ' . $e->getMessage());
         }
 
-        // require_signed refuses every agent that cannot sign. Any other mode
-        // tolerates them, so it is satisfiable whatever the fleet supports.
-        $satisfiable = $mode !== 'require_signed' || ($total > 0 && $supported === $total);
+        // require_signed refuses every enrolled agent that cannot sign and has
+        // no exemption. Any other mode tolerates them, so it is satisfiable
+        // whatever the fleet supports.
+        $satisfiable = $mode !== 'require_signed' || $refused === 0;
 
         return [
             'mode'        => $mode,
             'supported'   => $supported,
             'total'       => $total,
+            'refused'     => $refused,
             'satisfiable' => $satisfiable,
             'implemented' => $supported > 0,
         ];
@@ -72,33 +83,37 @@ if (!function_exists('agent_signing_status')) {
 }
 
 if (!function_exists('agent_signing_banner')) {
-    /** Warning for the interface, or '' when the configured policy is workable. */
+    /**
+     * Warnings for the interface, or '' when the configured policy is clean
+     * and workable: legacy mode in force, a stored mode being overridden, or
+     * require_signed refusing firewalls.
+     */
     function agent_signing_banner(): string
     {
+        $out = '';
         try {
+            $out .= agent_auth_status_banner();
             $s = agent_signing_status();
         } catch (Throwable $e) {
-            return '';
+            return $out;
         }
 
         if ($s['satisfiable']) {
-            return '';
+            return $out;
         }
 
-        $cannot = $s['total'] - $s['supported'];
-
-        return '<div class="alert alert-danger mb-3" role="alert">'
+        return $out . '<div class="alert alert-danger mb-3" role="alert">'
              . '<i class="fas fa-key me-2"></i>'
-             . '<strong>Agent signing is required but not supported.</strong> '
-             . '<code>agent_auth_mode</code> is set to <code>require_signed</code>, and '
-             . (int) $cannot . ' of ' . (int) $s['total'] . ' firewalls run an agent that '
-             . 'cannot produce a signature. Those agents are being refused at check-in and '
-             . 'the fleet will go quiet.'
+             . '<strong>Agent signing is required but not every agent signs.</strong> '
+             . '<code>agent_auth_mode</code> is enforcing <code>require_signed</code>, and '
+             . (int) $s['refused'] . ' of ' . (int) $s['total'] . ' enrolled firewalls run an agent that '
+             . 'has never signed and hold no exemption. Those agents are being refused at check-in.'
              . '<div class="small mt-2">Request signing arrived in agent 1.6.4; any agent '
              . 'older than that cannot produce a signature, and an agent that has never '
-             . 'signed has not yet proven it can. Upgrade the affected firewalls, or set '
-             . '<code>agent_auth_mode</code> back to <code>compatibility</code> in the '
-             . '<code>settings</code> table to restore check-ins.</div>'
+             . 'signed has not yet proven it can. Upgrade the affected firewalls, grant them a '
+             . 'time-limited legacy exemption, or (with a recorded reason) enable '
+             . '<code>compatibility</code> on <a class="alert-link" href="/agent_authentication.php">Agent authentication</a> '
+             . 'to restore check-ins.</div>'
              . '</div>';
     }
 }

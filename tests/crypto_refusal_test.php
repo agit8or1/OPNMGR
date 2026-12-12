@@ -75,7 +75,10 @@ putenv('OPNMGR_MASTER_KEY');
 $row = db()->query("SELECT COALESCE(agent_api_key,'') k, COALESCE(agent_api_secret,'') s FROM firewalls WHERE id = {$fw}")->fetch();
 T::ok($row['k'] === '' && $row['s'] === '', 'malformed key: no api_key or signing secret written');
 T::ok(!str_contains($r['body'], 'api_secret'), 'and none handed to the agent');
-T::ok(in_array($r['status'], [200, 403], true), "the check-in itself is answered, not a 500 ({$r['status']})");
+// 503 since 3.85.0: under require_signed an enrolment that cannot be issued
+// credentials cannot proceed, and says so (credential_provisioning_failed).
+T::ok(in_array($r['status'], [200, 403, 503], true), "the check-in itself is answered, not a 500 ({$r['status']})");
+T::ok($r['status'] !== 503 || str_contains($r['stderr'] ?? '', 'credential_provisioning_failed'), 'a refusal names the real cause in the log');
 
 // ===========================================================================
 T::group('Integration destinations refuse to save their secrets');

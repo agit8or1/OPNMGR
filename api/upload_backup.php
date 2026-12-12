@@ -23,10 +23,6 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-// Multipart upload: credentials arrive as form fields, not a JSON body.
-$firewall    = authenticateAgentRequest($_POST);
-$firewall_id = (int)$firewall['id'];
-
 // Queued backup commands have historically used both field names ('backup' in
 // the shell-script variant, 'backup_file' in the cp/curl variant). Accept
 // either rather than silently discarding half the fleet's uploads.
@@ -37,6 +33,17 @@ foreach (['backup_file', 'backup', 'config', 'file'] as $field) {
         break;
     }
 }
+
+// Multipart upload: credentials arrive as form fields and headers, not a JSON
+// body, and php://input is empty - so a signed upload signs sha256 of the
+// uploaded file instead of the raw body (3.85.0).
+$bodySha = null;
+if ($uploaded !== null && ($uploaded['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK
+    && is_readable((string)($uploaded['tmp_name'] ?? ''))) {
+    $bodySha = hash_file('sha256', (string)$uploaded['tmp_name']) ?: null;
+}
+$firewall    = authenticateAgentRequest($_POST, $bodySha !== null ? ['body_sha256' => $bodySha] : []);
+$firewall_id = (int)$firewall['id'];
 
 // Pre-created row this upload belongs to, when the queueing code supplied one.
 $backup_id = (int)($_POST['backup_id'] ?? 0);

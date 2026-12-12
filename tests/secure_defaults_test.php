@@ -63,7 +63,7 @@ T::group('A clean install stores secure values');
 
 T::eq('0', $savedSettings['raw_command_enabled'] ?? null, 'schema.sql + migrate.php: raw shell stored off');
 T::eq('1', $savedSettings['require_mfa_for_admins'] ?? null, 'schema.sql + migrate.php: admin MFA stored required');
-T::eq('prefer_signed', $savedSettings['agent_auth_mode'] ?? null, 'schema.sql + migrate.php: agents prefer_signed');
+T::eq('require_signed', $savedSettings['agent_auth_mode'] ?? null, 'schema.sql + migrate.php: agents require_signed (3.85.0)');
 
 $pending = shell_exec('DB_NAME=' . escapeshellarg((string)getenv('DB_NAME')) . ' php '
     . escapeshellarg(TEST_ROOT . '/scripts/migrate.php') . ' --status 2>&1');
@@ -81,7 +81,7 @@ $seeded = db()->query("SELECT name, value FROM settings WHERE name IN
     ('raw_command_enabled','require_mfa_for_admins','agent_auth_mode')")->fetchAll(PDO::FETCH_KEY_PAIR);
 T::eq('0', $seeded['raw_command_enabled'] ?? null, 'migrations seed raw shell off');
 T::eq('1', $seeded['require_mfa_for_admins'] ?? null, 'migrations seed admin MFA required');
-T::eq('prefer_signed', $seeded['agent_auth_mode'] ?? null, 'migrations seed prefer_signed');
+T::eq('require_signed', $seeded['agent_auth_mode'] ?? null, 'migrations seed require_signed');
 
 // And never overwrite a value an installation stored.
 db()->exec("UPDATE settings SET value = '1' WHERE name = 'raw_command_enabled'");
@@ -91,7 +91,8 @@ exec('DB_NAME=' . escapeshellarg((string)getenv('DB_NAME')) . ' php '
 T::eq('1', (string)db()->query("SELECT value FROM settings WHERE name = 'raw_command_enabled'")->fetchColumn(),
     'a stored raw_command_enabled=1 survives the migrations re-running');
 
-db()->exec("UPDATE settings SET value = 'compatibility' WHERE name = 'agent_auth_mode'");
+// The claim-window cases below exercise legacy agents: explicit compatibility.
+register_shutdown_function(test_set_agent_auth_mode('compatibility'));
 db()->exec("DELETE FROM settings WHERE name = 'agent_claim_window_hours'");
 
 // ===========================================================================

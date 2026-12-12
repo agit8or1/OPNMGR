@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.82.0.
+-- Generated from the reference installation for OPNManager v3.84.0.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -1235,6 +1235,13 @@ CREATE TABLE IF NOT EXISTS `firewalls` (
   `wan_link_up_mbps` int(11) DEFAULT NULL COMMENT 'Provisioned upstream',
   `speedtest_engine` varchar(16) DEFAULT NULL COMMENT 'iperf3 (default, NULL) or ookla',
   `speedtest_ookla_server_id` int(11) DEFAULT NULL COMMENT 'Ookla server id; NULL lets the CLI pick the nearest',
+  `agent_auth_legacy_until` datetime DEFAULT NULL COMMENT 'Unsigned agent requests accepted for this firewall until this time, whatever the fleet mode',
+  `agent_auth_legacy_reason` varchar(255) DEFAULT NULL,
+  `agent_auth_legacy_set_by` varchar(100) DEFAULT NULL,
+  `agent_api_key_pending` text DEFAULT NULL COMMENT 'Rotated bearer credential awaiting adoption (encrypted at rest)',
+  `agent_api_secret_pending` text DEFAULT NULL COMMENT 'Rotated signing secret awaiting adoption (encrypted at rest)',
+  `agent_credentials_rotation_requested_at` datetime DEFAULT NULL,
+  `agent_credentials_rotated_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `hardware_id` (`hardware_id`),
   UNIQUE KEY `uuid` (`uuid`),
@@ -2529,7 +2536,7 @@ INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `s
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('ssh_access_cleanup', 'Expires temporary SSH access sessions.', 'Every 5 minutes', 'active', '1', NULL, NULL, 'scripts/manage_ssh_access.php', '5', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('tunnel_health_monitor', 'Re-establishes dead SSH tunnels and reaps expired ones.', 'Every 2 minutes', 'active', '1', NULL, NULL, 'cron/tunnel_health_monitor.php', '2', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('vpn_topology_refresh', 'Refreshes the VPN configuration cache, records counter movement and prunes old diagnostic runs.', 'Every 5 minutes', 'active', '1', NULL, NULL, 'cron/vpn_topology_refresh.php', '5', NULL, NULL, NULL);
-INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('agent_auth_mode', 'prefer_signed');
+INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('agent_auth_mode', 'require_signed');
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('agent_rollout_stage', 'held');
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('agent_rollout_version', '');
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('agent_signature_window', '300');
@@ -2599,7 +2606,7 @@ INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('vpn_stale_minutes', '30
 -- -----------------------------------------------------------------------------
 -- Migration baseline: everything above already includes these migrations.
 -- -----------------------------------------------------------------------------
-INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0001_agent_auth_and_audit.sql', 'ce451086675c5be78c391c5a5f240b9d655e6e4a2a18d0a28c21437aacd4907e');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0001_agent_auth_and_audit.sql', 'f80ca876af0c51cd96f194f709f740abdeb0c43b6f025b11f1846160a7c8bac2');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0002_backup_integrity.sql', 'c30840f642aafffdd2405b992ed08b9cef3ff40fa3ba276f720502ecd32bd09f');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0003_structured_commands.sql', 'b97872931cec66d3db0a5c5fc20d834b8e4455cd89f2755df66ec49204054b70');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0004_separate_agent_credentials.sql', '0a1a35b3b113ee0bdfb50619af8a4b00bf36b99bb361d15f32f0f1f3fb2ba723');
@@ -2635,4 +2642,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0033_s
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0034_speedtest_ookla.sql', '22fc6403a866c49c76826966e5b1f572eed7326e26728cf6b324587c439a97ce');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0035_customer_path_checks.sql', 'e6cb2bd7b9c9f714b78763115c8c3de7837fa01e0c7b3d4f7fe68259a29a8296');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0036_fleet_update_dispatch_job.sql', 'cb3a6686f14759af110c055c29212abfbfb51158b68d9b91749f182b1bec459b');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0037_agent_auth_secure_default.sql', 'f3745acfb9669d5b3cc4bfcd238cb3907ce0ed44b75cf83765f140cdf50a043a');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

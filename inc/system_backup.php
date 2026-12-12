@@ -212,6 +212,15 @@ function sysbackup_restore_database(string $archive, array $db): array
     if ($member === null) {
         return ['ok' => false, 'error' => 'not an OPNManager backup: expected exactly one opnmgr_backup_*/database.sql'];
     }
+    // A restore must not weaken agent authentication behind the operator's
+    // back (3.85.0): remember what is in force, compare afterwards.
+    require_once __DIR__ . '/agent_auth_policy.php';
+    $authBefore = null;
+    try {
+        $authBefore = agent_auth_snapshot();
+    } catch (Throwable $e) {
+        error_log('OPNMGR: could not snapshot agent auth before restore: ' . $e->getMessage());
+    }
     $defaults = sysbackup_defaults_file($db['host'], $db['user'], $db['pass']);
     try {
         $cmd = 'set -o pipefail; tar -xzOf ' . escapeshellarg($archive) . ' ' . escapeshellarg($member)
@@ -222,7 +231,17 @@ function sysbackup_restore_database(string $archive, array $db): array
         if ($rc !== 0) {
             return ['ok' => false, 'error' => 'database import failed: ' . implode(' ', array_slice($err, 0, 3))];
         }
-        return ['ok' => true];
+        $notes = [];
+        if ($authBefore !== null) {
+            try {
+                $actor = function_exists('audit_actor_name') ? (string)audit_actor_name() : (string)($_SESSION['username'] ?? 'system restore');
+                $notes = agent_auth_guard_after_restore($authBefore, $actor !== '' ? $actor : 'system restore');
+            } catch (Throwable $e) {
+                error_log('OPNMGR: agent auth restore guard failed: ' . $e->getMessage());
+                $notes[] = 'Agent authentication could not be checked after the restore; review it on Agent authentication.';
+            }
+        }
+        return ['ok' => true, 'auth_notes' => $notes];
     } finally {
         @unlink($defaults);
     }

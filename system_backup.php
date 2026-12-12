@@ -93,6 +93,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $message = "Database restored from {$filename}. Sign in again if your session ends. Files were not changed; the steps below restore .env and firewall keys if you need them.";
                 $messageType = 'success';
                 $manualSteps = sysbackup_manual_restore_steps($filename, __DIR__);
+                if (!empty($r['auth_notes'])) {
+                    $message .= ' Agent authentication: ' . implode(' ', $r['auth_notes']);
+                    $messageType = 'warning';
+                }
             } else {
                 error_log('system_backup.php restore error: ' . $r['error']);
                 $message = 'Restore failed: ' . $r['error'];

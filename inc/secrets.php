@@ -74,6 +74,12 @@ if (!function_exists('save_setting')) {
      * detected. Auditing must never prevent the write.
      */
     function save_setting(string $name, string $value): void {
+        // The agent authentication mode has one writer, agent_auth_set_mode(),
+        // which records who weakened it and why (3.85.0). A generic settings
+        // form or import must never change it.
+        if (in_array($name, ['agent_auth_mode', 'agent_auth_mode_ack'], true)) {
+            throw new InvalidArgumentException("{$name} is changed with agent_auth_set_mode() only");
+        }
         $previous = null;
         try {
             $stmt = db()->prepare('SELECT `value` FROM settings WHERE `name` = ?');
