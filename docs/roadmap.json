@@ -12,6 +12,7 @@
     { "id": "drift", "title": "Configuration drift detection" },
     { "id": "policy", "title": "Firewall rules and policy management" },
     { "id": "secmon", "title": "Security monitoring and vulnerability detection" },
+    { "id": "seccenter", "title": "Security Center (threat intelligence and protections)" },
     { "id": "updates", "title": "Firmware and staged update management" },
     { "id": "ha", "title": "High availability and CARP" },
     { "id": "vpn", "title": "VPN management and topology" },
@@ -400,9 +401,8 @@
     },
     {
       "id": "vpn.manage", "category": "vpn", "title": "Create and edit VPN tunnels from OPNManager",
-      "scope": "future", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "VPN support is read-only today.",
-      "reason": "VPN support is read-only by design in this release; writing tunnels is a later capability."
+      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
+      "note": "VPN support is read-only today. Requested 2026-12-12 as part of the VPN Manager; broken down into vpn.remote_access, vpn.site_to_site and vpn.designer. OpenVPN and IPsec writes come after WireGuard."
     },
     {
       "id": "cert.telemetry", "category": "cert", "title": "Certificate expiry and in-use telemetry",
@@ -822,6 +822,116 @@
       "scope": "future", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
       "note": "CI runs with coverage disabled.",
       "reason": "Coverage reporting is a tooling enhancement for a later release."
+    },
+    {
+      "id": "seccenter.feeds", "category": "seccenter", "title": "Threat intelligence feed engine (download, screen, version, roll back)",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.88.0. HTTPS with SSRF pinning and re-validated redirects, size and time caps, conditional GET, per-format parsers, special-use and over-broad prefix screening, empty/malformed/oversized refreshes rejected, large changes held, last-known-good, approve/reject/rollback, stale handling, encrypted credentials redacted from logs, quota. Simulated feed server only; no feed enabled on a real installation yet.",
+      "implementation": ["inc/security/feeds.php", "inc/security/net.php", "security_feeds.php", "cron/security_feed_refresh.php", "database/migrations/0040_security_feeds.sql"],
+      "tests": ["tests/security_feeds_test.php"],
+      "docs": "docs/SECURITY_CENTER.md"
+    },
+    {
+      "id": "seccenter.feed_catalog", "category": "seccenter", "title": "Built-in feed catalog with licensing information",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.88.0. Spamhaus DROP v4/v6, Feodo Tracker, Tor exits, DShield, ET Open compromised, FireHOL level 1, AbuseIPDB; all disabled, enabling needs a recorded terms confirmation. URLhaus (Auth-Key since Oct 2026) and MaxMind GeoLite2 are not built in.",
+      "implementation": ["inc/security/feeds.php"],
+      "tests": ["tests/security_feeds_test.php"],
+      "docs": "docs/SECURITY_CENTER.md"
+    },
+    {
+      "id": "seccenter.overview", "category": "seccenter", "title": "Security Center overview dashboard",
+      "scope": "current", "development": "partial", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.88.0 shows fleet, feed health, manual entries and feed events, and lists unmeasured data as not measured. Protected/unprotected firewalls, blocked-connection statistics, risk score, exposure and compliance figures need features that are not built.",
+      "implementation": ["security_center.php"],
+      "tests": ["tests/security_feeds_test.php"],
+      "docs": "docs/SECURITY_CENTER.md"
+    },
+    {
+      "id": "seccenter.ip_lookup", "category": "seccenter", "title": "IP lookup and block explanation",
+      "scope": "current", "development": "substantial", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.88.0: feeds (active and earlier versions, confidence, first/last seen, in-use reason), manual block/allow entries, special-use ranges. Applicable policies, rules and per-firewall enforcement are missing until IP reputation enforcement exists.",
+      "implementation": ["security_lookup.php"],
+      "tests": ["tests/security_feeds_test.php"],
+      "docs": "docs/SECURITY_CENTER.md"
+    },
+    {
+      "id": "seccenter.manual_lists", "category": "seccenter", "title": "Manual block and allow lists",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.88.0: reason required, optional ticket and expiry, global or per customer within scope, revoked not deleted, audited. Stored and explained; not enforced on firewalls until IP reputation enforcement exists.",
+      "implementation": ["security_feeds.php", "inc/security/feeds.php"],
+      "tests": ["tests/security_feeds_test.php"],
+      "docs": "docs/SECURITY_CENTER.md"
+    },
+    {
+      "id": "seccenter.ip_reputation", "category": "seccenter", "title": "IP reputation blocking on firewalls (aliases and rules through policy deployments)",
+      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
+      "note": "Not started. Will deliver feed datasets as native table aliases with block rules through the existing plan/approve/watchdog/readback pipeline, lab-gated."
+    },
+    {
+      "id": "seccenter.block_telemetry", "category": "seccenter", "title": "Blocked-connection telemetry from agents",
+      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
+      "note": "Not started. The agents report no firewall-log or pf-table statistics, so blocked counts, unique IPs, countries and categories cannot be shown."
+    },
+    {
+      "id": "seccenter.geoip", "category": "seccenter", "title": "Geographic restrictions wizard (enforced)",
+      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
+      "note": "Not started in the Security Center. See policy.geoip for the legacy page that stores country rules without enforcing them. GeoLite2 licensing restricts central redistribution."
+    },
+    {
+      "id": "seccenter.network_protections", "category": "seccenter", "title": "One-click network protections (management, RDP/SMB exposure, outbound SMTP/DNS, UPnP, broad port forwards)",
+      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
+      "note": "Not started."
+    },
+    {
+      "id": "seccenter.dns_protection", "category": "seccenter", "title": "DNS protection (malicious domain filtering, unauthorised DNS)",
+      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
+      "note": "Not started. Domain feeds are already kept as domains for this."
+    },
+    {
+      "id": "seccenter.profiles", "category": "seccenter", "title": "Security profiles (Monitor only, Standard, Enhanced, Strict, Custom) with deployment wizard",
+      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
+      "note": "Not started."
+    },
+    {
+      "id": "seccenter.exceptions", "category": "seccenter", "title": "Security exceptions with expiry and precedence",
+      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
+      "note": "Not started. Policy template exceptions exist and will be reused."
+    },
+    {
+      "id": "seccenter.emergency_block", "category": "seccenter", "title": "Emergency blocking with expiry, including agent-side expiry",
+      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
+      "note": "Not started."
+    },
+    {
+      "id": "seccenter.exposure_risk", "category": "seccenter", "title": "Internet exposure inventory and explainable risk score",
+      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
+      "note": "Not started."
+    },
+    {
+      "id": "seccenter.reports", "category": "seccenter", "title": "Security reports and deployment history",
+      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
+      "note": "Not started."
+    },
+    {
+      "id": "seccenter.two_person", "category": "seccenter", "title": "Optional two-person approval for high-impact changes",
+      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
+      "note": "Not started. policy_deployment_approve does not require a different approver today."
+    },
+    {
+      "id": "vpn.remote_access", "category": "vpn", "title": "WireGuard remote-access wizard (per firewall), enrollment, revoke, rotate",
+      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
+      "note": "Not started. Entry points will sit on each firewall's page (owner's direction, 2026-12-12)."
+    },
+    {
+      "id": "vpn.site_to_site", "category": "vpn", "title": "WireGuard site-to-site 'Connect two locations' (from a firewall) with coordinated rollback",
+      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
+      "note": "Not started."
+    },
+    {
+      "id": "vpn.designer", "category": "vpn", "title": "Visual VPN topology designer and topology templates",
+      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
+      "note": "Not started; the read-only topology view exists (vpn.topology items)."
     }
   ]
 }

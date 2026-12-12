@@ -1,0 +1,97 @@
+<?php
+/**
+ * Security Center > IP lookup (3.88.0): explain an address or network.
+ *
+ * Which feeds list it (current and earlier versions, confidence, first and last seen), manual block and allow
+ * entries, and what enforcement applies. Read-only.
+ */
+require_once __DIR__ . '/inc/bootstrap.php';
+require_once __DIR__ . '/inc/security/feeds.php';
+require_permission('security.view');
+
+$h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+$q = trim((string)($_GET['q'] ?? ''));
+$res = $q !== '' ? security_lookup(mb_substr($q, 0, 64)) : null;
+
+include __DIR__ . '/inc/header.php';
+?>
+<div class="d-flex align-items-center mb-3 flex-wrap gap-2">
+  <h4 class="mb-0 me-3">IP lookup</h4>
+  <a class="btn btn-sm btn-outline-light" href="/security_center.php">Overview</a>
+  <a class="btn btn-sm btn-outline-light" href="/security_feeds.php">Threat intelligence</a>
+</div>
+<form method="get" class="d-flex gap-2 mb-3" role="search">
+  <input class="form-control" name="q" value="<?= $h($q) ?>" placeholder="IP address or CIDR, e.g. 198.51.100.7 or 2001:db8::/48" aria-label="IP address or CIDR" autofocus>
+  <button class="btn btn-primary">Explain</button>
+</form>
+
+<?php if ($res !== null): ?>
+  <?php if (!$res['valid']): ?>
+    <div class="alert alert-warning">"<?= $h($q) ?>" is not an IP address or CIDR.</div>
+  <?php else: ?>
+  <div class="card p-3 mb-3">
+    <div class="d-flex flex-wrap gap-3 align-items-baseline">
+      <span class="fs-5 font-monospace"><?= $h($res['query']) ?></span>
+      <?php
+        $blockedBy = array_filter($res['feeds'], fn($f) => $f['in_use'] && $f['list_kind'] === 'block');
+        $allowed = $res['allow'] || array_filter($res['feeds'], fn($f) => $f['in_use'] && $f['list_kind'] === 'allow');
+      ?>
+      <?php if ($res['special']): ?>
+        <span class="badge bg-secondary">Special-use: <?= $h($res['special']) ?></span>
+      <?php elseif ($allowed): ?>
+        <span class="badge bg-success">On an allow list</span>
+      <?php elseif ($blockedBy || $res['manual']): ?>
+        <span class="badge bg-danger">Listed as malicious</span>
+      <?php else: ?>
+        <span class="badge bg-secondary">Not listed by any enabled feed</span>
+      <?php endif; ?>
+    </div>
+    <?php if ($res['special']): ?><p class="small text-muted mb-0 mt-2">Public reputation feeds never contain special-use ranges: OPNManager refuses such lines.</p><?php endif; ?>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-8">
+      <div class="card p-3 h-100">
+        <h6>Feeds</h6>
+        <?php if (!$res['feeds']): ?><p class="small text-muted mb-0">No stored feed version contains this address or network.</p><?php else: ?>
+        <table class="table table-sm table-compact small mb-0">
+          <thead><tr><th>Feed</th><th>Matching entries</th><th>Confidence</th><th>First seen</th><th>Last seen</th><th>In use</th></tr></thead>
+          <tbody>
+          <?php foreach ($res['feeds'] as $f): ?>
+            <tr><td><a href="/security_feeds.php?feed=<?= (int)$f['provider_id'] ?>#feed-<?= (int)$f['provider_id'] ?>"><?= $h($f['name']) ?></a>
+                    <div class="text-muted"><?= $h(SECURITY_FEED_CATEGORIES[$f['category']] ?? $f['category']) ?><?= $f['list_kind'] === 'allow' ? ', allow list' : '' ?></div></td>
+                <td class="font-monospace"><?= $f['entries'] ? $h(implode(', ', array_slice($f['entries'], 0, 5))) : '<span class="text-muted">not in the active version</span>' ?></td>
+                <td><?= $f['confidence'] !== null ? (int)$f['confidence'] . '%' : '<span class="text-muted">not reported</span>' ?><?= $f['threshold'] !== null ? '<div class="text-muted">minimum ' . (int)$f['threshold'] . '%</div>' : '' ?></td>
+                <td><?= $h($f['first_seen']) ?></td><td><?= $h($f['last_seen']) ?></td>
+                <td><?= $f['in_use'] ? '<span class="badge bg-success">yes</span>' : '<span class="badge bg-secondary">no</span> <span class="text-muted">' . $h($f['not_in_use_reason']) . '</span>' ?></td></tr>
+          <?php endforeach; ?>
+          </tbody>
+        </table>
+        <p class="small text-muted mb-0 mt-2">First and last seen cover the versions OPNManager keeps for each feed, not the provider's whole history.</p>
+        <?php endif; ?>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="card p-3 mb-3">
+        <h6>Manual entries</h6>
+        <?php if (!$res['manual'] && !$res['allow']): ?><p class="small text-muted mb-0">None.</p><?php endif; ?>
+        <?php foreach (array_merge($res['manual'], $res['allow']) as $m): ?>
+          <div class="small mb-1"><span class="badge bg-<?= $m['list_kind'] === 'allow' ? 'success' : 'danger' ?>"><?= $h($m['list_kind']) ?></span>
+            <span class="font-monospace"><?= $h($m['value']) ?></span> - <?= $h($m['reason']) ?>
+            <div class="text-muted"><?= $m['customer_name'] ? $h($m['customer_name']) : 'All customers' ?>, by <?= $h($m['created_by']) ?>, <?= $m['expires_at'] ? 'expires ' . $h($m['expires_at']) : 'no expiry' ?></div></div>
+        <?php endforeach; ?>
+        <?php if (can('security.lists')): ?><a class="small" href="/security_feeds.php#manual">Add a manual entry</a><?php endif; ?>
+      </div>
+      <div class="card p-3">
+        <h6>Enforcement</h6>
+        <?php if (!$res['enforcement']): ?>
+          <p class="small text-muted mb-0">No IP reputation policy is deployed to any firewall yet, so being listed does not block anything. Enforcement through policy deployments is the next Security Center increment.</p>
+        <?php else: ?>
+          <?php foreach ($res['enforcement'] as $e): ?><div class="small mb-1"><?= $h($e['text'] ?? '') ?></div><?php endforeach; ?>
+        <?php endif; ?>
+      </div>
+    </div>
+  </div>
+  <?php endif; ?>
+<?php endif; ?>
+<?php include __DIR__ . '/inc/footer.php'; ?>

@@ -37,7 +37,7 @@ $roadmap = load_roadmap(rd(ROADMAP_JSON), ROADMAP_JSON);
 $problems = validate($roadmap);
 check('docs/roadmap.json passes every evidence rule', $problems === [], implode('; ', $problems));
 $catIds = array_column($roadmap['categories'], 'id');
-check('the twenty development categories are tracked', count($catIds) === 20);
+check('the twenty-one development categories are tracked (Security Center added in 3.88.0)', count($catIds) === 21);
 check('development credits are the documented ones',
     array_map(fn($v) => $v[0], DEVELOPMENT) === ['complete' => 100, 'substantial' => 75, 'partial' => 50, 'early' => 25, 'none' => 0]);
 check('test credits are the documented ones',
@@ -147,7 +147,7 @@ check('light and dark indicators differ', $a['docs/dev-status.svg'] !== $a['docs
 check('the dark indicator uses a dark background', str_contains($a['docs/dev-status-dark.svg'], 'fill="#0d1117"'));
 $json = json_decode($a['docs/dev-status.json'], true);
 check('dev-status.json carries three separate indicators',
-    isset($json['indicators']['development']['percent'], $json['indicators']['testing']['percent'], $json['indicators']['readiness']['percent']) && count($json['categories']) === 20);
+    isset($json['indicators']['development']['percent'], $json['indicators']['testing']['percent'], $json['indicators']['readiness']['percent']) && count($json['categories']) === 21);
 check('dev-status.json carries every item with its own fields',
     count($json['items']) === count($roadmap['items']) && isset($json['items'][0]['development'], $json['items'][0]['testLevel'], $json['items'][0]['validation'], $json['items'][0]['readiness']));
 check('README carries the generated block once', substr_count($a['README.md'], '<!-- dev-status:start') === 1);
