@@ -340,10 +340,10 @@ include __DIR__ . '/inc/header.php';
 }
 
 .feature-card {
-    background: rgba(255, 255, 255, 0.05);
+    background: var(--cs-color-bg-hover);
     border-radius: 0.5rem;
     padding: 1.5rem;
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    border: 1px solid var(--cs-color-border-subtle);
 }
 
 .feature-header {
@@ -356,7 +356,7 @@ include __DIR__ . '/inc/header.php';
 
 .feature-icon {
     font-size: 1.5rem;
-    color: #007bff;
+    color: var(--cs-color-status-info-text);
 }
 
 .feature-header h5 {
@@ -373,7 +373,7 @@ include __DIR__ . '/inc/header.php';
 }
 
 .feature-stats {
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    border-top: 1px solid var(--cs-color-border-subtle);
     padding-top: 1rem;
     margin-top: 1rem;
 }
@@ -384,20 +384,20 @@ include __DIR__ . '/inc/header.php';
 
 .feature-section h4 {
     margin-bottom: 1.5rem;
-    color: #fff;
-    border-bottom: 2px solid #007bff;
+    color: var(--cs-color-text-primary);
+    border-bottom: 2px solid var(--cs-color-status-info-graphic);
     padding-bottom: 0.5rem;
 }
 
 .feature-list {
-    background: rgba(255, 255, 255, 0.05);
+    background: var(--cs-color-bg-hover);
     padding: 1rem;
     border-radius: 0.5rem;
     margin-bottom: 1rem;
 }
 
 .coming-soon-card {
-    background: rgba(255, 255, 255, 0.05);
+    background: var(--cs-color-bg-hover);
     padding: 1rem;
     border-radius: 0.5rem;
     margin-bottom: 1rem;

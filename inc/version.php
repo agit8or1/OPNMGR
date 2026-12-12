@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-12'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'MSPZero design system'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Dashboard and confirmations on the design system'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,19 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.92.0',
+            'date' => '2026-12-12',
+            'type' => 'minor',
+            'title' => 'Dashboard and confirmations on the design system',
+            'changes' => [
+                'NEW: Dashboard rebuilt: what needs attention first (incidents, offline firewalls, outages, failed backups, drift, certificates), then fleet KPIs, firewalls, security, status, map and recent activity',
+                'NEW: One accessible confirmation dialog replaces every browser confirmation pop-up (focus kept and returned; destructive questions start on Cancel)',
+                'SECURITY: The dashboard showed every firewall to users limited to some customers; it now shows only their customers',
+                'IMPROVED: Colour sweep of 27 pages onto the design tokens (light theme readable throughout); firewall details charts follow the theme; no text under 12px on swept pages',
+                'FIXED: Firewall edit page forced white text, unreadable in the light theme',
+            ],
+        ],
         [
             'version' => '3.91.0',
             'date' => '2026-12-12',

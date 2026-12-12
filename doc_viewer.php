@@ -238,12 +238,12 @@ include __DIR__ . '/inc/header.php';
     margin-bottom: 20px;
 }
 .documentation-content h3 {
-    color: #81c784;
+    color: var(--cs-color-status-success-text);
     margin-top: 25px;
     margin-bottom: 15px;
 }
 .documentation-content h4 {
-    color: #ffb74d;
+    color: var(--cs-color-status-warning-text);
     margin-top: 20px;
     margin-bottom: 10px;
 }
@@ -284,8 +284,8 @@ include __DIR__ . '/inc/header.php';
     border-bottom: 1px dotted var(--accent);
 }
 .documentation-content a:hover {
-    color: #81c784;
-    border-bottom-color: #81c784;
+    color: var(--cs-color-status-success-text);
+    border-bottom-color: var(--cs-color-status-success-graphic);
 }
 </style>
 

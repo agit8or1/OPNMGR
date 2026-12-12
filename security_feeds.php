@@ -273,7 +273,7 @@ include __DIR__ . '/inc/header.php';
               <td><?= $m['customer_name'] ? $h($m['customer_name']) : 'All' ?></td>
               <td><?= $h($m['reason']) ?><?= $m['ticket'] ? ' <span class="text-muted">(' . $h($m['ticket']) . ')</span>' : '' ?></td>
               <td><?= $m['expires_at'] ? $h($m['expires_at']) : 'never' ?></td><td><?= $h($m['created_by']) ?></td>
-              <td><?php if (can('security.lists')): ?><form method="post" onsubmit="return confirm('Remove this entry?')"><?= $hid('manual_revoke', (int)$m['id']) ?>
+              <td><?php if (can('security.lists')): ?><form method="post" data-confirm="Remove this entry?"><?= $hid('manual_revoke', (int)$m['id']) ?>
                 <button class="btn btn-link btn-sm p-0 text-danger">Remove</button></form><?php endif; ?></td></tr>
         <?php endforeach; ?>
         </tbody>

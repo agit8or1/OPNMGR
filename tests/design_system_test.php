@@ -207,4 +207,40 @@ foreach (['login.php', 'verify2fa.php'] as $p) {
     T::ok(str_contains($r['body'], '/assets/css/tokens.css') && !str_contains($r['body'], 'cdn.jsdelivr') && !str_contains($r['body'], 'googleapis'), "{$p}: shared self-hosted assets");
 }
 
+// ---------------------------------------------------------------------------------------------------
+T::group('Confirmation dialog (3.92.0)');
+$footer = (string)file_get_contents("{$R}/inc/footer.php");
+T::ok(str_contains($footer, '/assets/js/confirm.js') && strpos($footer, 'bootstrap.bundle') < strpos($footer, 'confirm.js'), 'the shared dialog loads on every shell page, after Bootstrap');
+$cj = (string)file_get_contents("{$R}/assets/js/confirm.js");
+T::ok(str_contains($cj, 'window.opnmgrConfirm') && str_contains($cj, "'[data-role=\"cancel\"]'") && str_contains($cj, 'returnFocus'),
+    'opnmgrConfirm exists, starts on Cancel for destructive questions and returns focus');
+$declarative = 0;
+foreach ($php as $f) {
+    if (is_file("{$R}/{$f}") && !preg_match('#^(lib|tests|vendor|scripts)/#', $f)) {
+        $declarative += substr_count((string)file_get_contents("{$R}/{$f}"), 'data-confirm="');
+    }
+}
+T::ok($declarative >= 30, "pages confirm declaratively ({$declarative} data-confirm attributes)");
+T::eq(0, (int)$ceil['window_confirm'], 'no page calls the browser confirm() (ceiling 0)');
+
+// ---------------------------------------------------------------------------------------------------
+T::group('Dashboard (3.92.0)');
+db()->exec("INSERT INTO customers (name) VALUES ('__dsA'), ('__dsB')");
+$cA = (int)db()->query("SELECT id FROM customers WHERE name = '__dsA'")->fetchColumn();
+$cB = (int)db()->query("SELECT id FROM customers WHERE name = '__dsB'")->fetchColumn();
+db()->prepare('INSERT INTO firewalls (hostname, ip_address, hardware_id, status, customer_id) VALUES (?, "198.51.100.61", ?, "online", ?), (?, "198.51.100.62", ?, "online", ?)')
+    ->execute(['__ds_fw_a__', md5(random_bytes(4)), $cA, '__ds_fw_b__', md5(random_bytes(4)), $cB]);
+db()->prepare('INSERT INTO user_customer_scopes (user_id, customer_id) VALUES (?, ?)')->execute([$users['technician']['user_id'], $cA]);
+register_shutdown_function(function () use ($cA, $cB, $users) {
+    db()->exec("DELETE FROM firewalls WHERE hostname IN ('__ds_fw_a__', '__ds_fw_b__')");
+    db()->prepare('DELETE FROM user_customer_scopes WHERE user_id = ?')->execute([$users['technician']['user_id']]);
+    db()->exec("DELETE FROM customers WHERE id IN ({$cA}, {$cB})");
+});
+$adm = call_endpoint('dashboard.php', ['method' => 'GET', 'session' => $users['admin']])['body'];
+T::ok(str_contains($adm, '__ds_fw_a__') && str_contains($adm, '__ds_fw_b__'), 'an unscoped administrator sees every firewall');
+$tech = call_endpoint('dashboard.php', ['method' => 'GET', 'session' => $users['technician']])['body'];
+T::ok(str_contains($tech, '__ds_fw_a__') && !str_contains($tech, '__ds_fw_b__'), "a technician scoped to one customer does not see another customer's firewall (was visible before 3.92.0)");
+T::ok(str_contains($adm, 'Needs attention') && str_contains($adm, 'Firewalls online') && str_contains($adm, 'Not measured'), 'attention first, KPIs, and unmeasured data labelled');
+T::ok(!preg_match('/#[0-9a-fA-F]{6}\b/', (string)file_get_contents("{$R}/dashboard.php")), 'the dashboard uses tokens only (charts and map markers included)');
+
 exit(T::summary());

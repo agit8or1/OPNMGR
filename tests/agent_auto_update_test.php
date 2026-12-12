@@ -50,7 +50,8 @@ check('a held rollout says so rather than implying it is coming',
     str_contains($dash, 'agent-held') && str_contains($dash, "\$agentRollout['stage'] === 'held'"),
     '"1.7.0 is available" and "1.7.0 is being offered" are different claims');
 check('the rollout state is read once, not per row',
-    (bool) preg_match('/\$agentRollout = agent_rollout_state\(\);\s*\?>\s*<\?php foreach/', $dash));
+    substr_count($dash, 'agent_rollout_state()') === 1
+    && strpos($dash, 'agent_rollout_state()') < strpos($dash, '<?php foreach ($firewalls as $fw):'));
 check('the indicator is styled', str_contains($css, '.agent-upgrade') && str_contains($css, '.agent-held'));
 check('it is legible in dark mode', str_contains($css, '[data-theme="dark"] .agent-upgrade'));
 

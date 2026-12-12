@@ -332,7 +332,7 @@ include __DIR__ . '/inc/header.php';
                 <?php if (can('drift.set_baseline') && $detail['backups']): ?>
                 <div class="col-md-6">
                     <form method="post" class="d-flex gap-2"
-                          onsubmit="return confirm('Make this configuration the approved baseline? Existing drift findings for this firewall will be cleared.')">
+                          data-confirm="Make this configuration the approved baseline? Existing drift findings for this firewall will be cleared.">
                         <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
                         <input type="hidden" name="firewall_id" value="<?php echo (int)$detail['firewall']['id']; ?>">
                         <select name="backup_id" class="form-select form-select-sm">

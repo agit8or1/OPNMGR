@@ -105,11 +105,11 @@ include __DIR__ . '/inc/header.php';
 }
 
 .badge-enabled {
-  background-color: #28a745;
+  background-color: var(--cs-color-status-success-subtle);
 }
 
 .badge-disabled {
-  background-color: #6c757d;
+  background-color: var(--cs-color-bg-sunken);
 }
 
 .country-flag {
@@ -276,7 +276,7 @@ include __DIR__ . '/inc/header.php';
                                                         <i class="fas fa-<?php echo $block['enabled'] ? 'pause' : 'play'; ?>"></i>
                                                     </button>
                                                 </form>
-                                                <form method="post" class="d-inline" onsubmit="return confirm('Delete this country block?');">
+                                                <form method="post" class="d-inline" data-confirm="Delete this country block?">
                                                     <input type="hidden" name="csrf" value="<?php echo csrf_token(); ?>">
                                                     <input type="hidden" name="block_id" value="<?php echo $block['id']; ?>">
                                                     <button type="submit" name="delete_block" class="btn btn-sm btn-danger" title="Delete">

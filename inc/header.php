@@ -65,7 +65,9 @@ function isActive($page) {
   $opnmgr_open_incidents = null;
   if (function_exists('can') && can('alert.view')) {
       try {
-          $opnmgr_open_incidents = (int)db()->query("SELECT COUNT(*) FROM alert_incidents WHERE status IN ('open', 'acknowledged')")->fetchColumn();
+          // Scope-aware: a user limited to some customers counts only their incidents.
+          require_once __DIR__ . '/alerting.php';
+          $opnmgr_open_incidents = (int)(alert_incident_counts()['total_open'] ?? 0);
       } catch (Throwable $e) {
           $opnmgr_open_incidents = null;
       }

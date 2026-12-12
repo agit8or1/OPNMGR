@@ -238,7 +238,7 @@ include __DIR__ . '/inc/header.php';
                             </div>
                         </form>
                         <?php if (can('template.publish')): ?>
-                        <form method="post" class="mt-2" onsubmit="return confirm('Publish this revision? Published revisions are immutable.')">
+                        <form method="post" class="mt-2" data-confirm="Publish this revision? Published revisions are immutable.">
                             <input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>">
                             <input type="hidden" name="action" value="publish">
                             <input type="hidden" name="revision_id" value="<?php echo (int)$rev['id']; ?>">
@@ -248,7 +248,7 @@ include __DIR__ . '/inc/header.php';
                     <?php else: ?>
                         <pre class="small mb-2"><?php echo $h(json_encode($content, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)); ?></pre>
                         <?php if ($rev['status'] === 'published' && can('template.publish')): ?>
-                        <form method="post" onsubmit="return confirm('Retire this revision? Assignments pinned to it become invalid.')">
+                        <form method="post" data-confirm="Retire this revision? Assignments pinned to it become invalid.">
                             <input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>">
                             <input type="hidden" name="action" value="retire">
                             <input type="hidden" name="revision_id" value="<?php echo (int)$rev['id']; ?>">

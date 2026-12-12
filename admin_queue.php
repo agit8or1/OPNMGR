@@ -9,41 +9,41 @@ include __DIR__ . '/inc/header.php';
 <style>
 .card {
     background-color: var(--card) !important;
-    border: 1px solid var(--border, rgba(255,255,255,0.08)) !important;
-    color: var(--text, #f1f5f9) !important;
+    border: 1px solid var(--border, var(--cs-color-border-subtle)) !important;
+    color: var(--text, var(--cs-color-text-primary)) !important;
 }
 .card-header {
-    background: var(--header, linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)) !important;
-    color: white !important;
-    border-bottom: 1px solid var(--border, rgba(255,255,255,0.08)) !important;
+    background: var(--header, linear-gradient(135deg, var(--cs-color-status-info-subtle) 0%, var(--cs-color-status-info-subtle) 100%)) !important;
+    color: var(--cs-color-status-info-text) !important;
+    border-bottom: 1px solid var(--border, var(--cs-color-border-subtle)) !important;
 }
 .table {
-    color: var(--text, #f1f5f9) !important;
+    color: var(--text, var(--cs-color-text-primary)) !important;
 }
 .table-striped > tbody > tr:nth-of-type(odd) > td {
-    background-color: rgba(255,255,255,0.02) !important;
+    background-color: var(--cs-color-bg-hover) !important;
 }
 .table thead th {
     background-color: var(--card) !important;
-    color: var(--text, #f1f5f9) !important;
-    border-color: var(--border, rgba(255,255,255,0.08)) !important;
+    color: var(--text, var(--cs-color-text-primary)) !important;
+    border-color: var(--border, var(--cs-color-border-subtle)) !important;
 }
 .table td, .table th {
-    border-color: var(--border, rgba(255,255,255,0.08)) !important;
+    border-color: var(--border, var(--cs-color-border-subtle)) !important;
 }
 .table > :not(caption) > * > * {
     background-color: var(--card) !important;
-    color: var(--text, #f1f5f9) !important;
+    color: var(--text, var(--cs-color-text-primary)) !important;
 }
 .nav-tabs .nav-link {
     background-color: var(--card) !important;
-    border-color: var(--border, rgba(255,255,255,0.08)) !important;
-    color: var(--text, #f1f5f9) !important;
+    border-color: var(--border, var(--cs-color-border-subtle)) !important;
+    color: var(--text, var(--cs-color-text-primary)) !important;
 }
 .nav-tabs .nav-link.active {
-    background-color: var(--accent, #3b82f6) !important;
-    border-color: var(--accent, #3b82f6) !important;
-    color: white !important;
+    background-color: var(--accent, var(--cs-color-status-info-subtle)) !important;
+    border-color: var(--accent, var(--cs-color-status-info-graphic)) !important;
+    color: var(--cs-color-status-info-text) !important;
 }
 </style>
 
@@ -401,8 +401,8 @@ function showError(message) {
     alert(message);
 }
 
-function cancelCommand(id) {
-    if (!confirm('Are you sure you want to cancel this command?')) return;
+async function cancelCommand(id) {
+    if (!(await opnmgrConfirm('Are you sure you want to cancel this command?'))) return;
     
     fetch('/api/admin_queue.php?action=cancel_command', {
         method: 'POST',
@@ -420,8 +420,8 @@ function cancelCommand(id) {
     .catch(error => showError('Network error'));
 }
 
-function deleteCommand(id) {
-    if (!confirm('Are you sure you want to delete this command from the queue?')) return;
+async function deleteCommand(id) {
+    if (!(await opnmgrConfirm('Are you sure you want to delete this command from the queue?'))) return;
     
     fetch('/api/admin_queue.php?action=delete_command', {
         method: 'POST',
@@ -439,8 +439,8 @@ function deleteCommand(id) {
     .catch(error => showError('Network error'));
 }
 
-function clearAllCommands() {
-    if (!confirm('Are you sure you want to clear ALL commands from the queue? This action cannot be undone.')) return;
+async function clearAllCommands() {
+    if (!(await opnmgrConfirm('Are you sure you want to clear ALL commands from the queue? This action cannot be undone.'))) return;
     
     fetch('/api/admin_queue.php?action=clear_command_queue', {
         method: 'POST',
@@ -458,8 +458,8 @@ function clearAllCommands() {
     .catch(error => showError('Network error'));
 }
 
-function cancelRequest(id) {
-    if (!confirm('Are you sure you want to cancel this request?')) return;
+async function cancelRequest(id) {
+    if (!(await opnmgrConfirm('Are you sure you want to cancel this request?'))) return;
     
     fetch('/api/admin_queue.php?action=cancel_request', {
         method: 'POST',
@@ -477,8 +477,8 @@ function cancelRequest(id) {
     .catch(error => showError('Network error'));
 }
 
-function deleteRequest(id) {
-    if (!confirm('Are you sure you want to delete this request from the queue?')) return;
+async function deleteRequest(id) {
+    if (!(await opnmgrConfirm('Are you sure you want to delete this request from the queue?'))) return;
     
     fetch('/api/admin_queue.php?action=delete_request', {
         method: 'POST',
@@ -496,8 +496,8 @@ function deleteRequest(id) {
     .catch(error => showError('Network error'));
 }
 
-function clearAllRequests() {
-    if (!confirm('Are you sure you want to clear ALL requests from the queue? This action cannot be undone.')) return;
+async function clearAllRequests() {
+    if (!(await opnmgrConfirm('Are you sure you want to clear ALL requests from the queue? This action cannot be undone.'))) return;
     
     fetch('/api/admin_queue.php?action=clear_request_queue', {
         method: 'POST',
@@ -515,8 +515,8 @@ function clearAllRequests() {
     .catch(error => showError('Network error'));
 }
 
-function purgeOldRecords() {
-    if (!confirm('Purge old command records?\n\nThis will delete:\n- Completed commands older than 7 days\n- Failed/cancelled commands older than 14 days\n\nThis cannot be undone.')) return;
+async function purgeOldRecords() {
+    if (!(await opnmgrConfirm('Purge old command records?\n\nThis will delete:\n- Completed commands older than 7 days\n- Failed/cancelled commands older than 14 days\n\nThis cannot be undone.'))) return;
 
     fetch('/api/admin_queue.php?action=purge_old_commands', {
         method: 'POST',

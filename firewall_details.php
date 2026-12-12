@@ -421,7 +421,7 @@ include __DIR__ . '/inc/header.php';
                     <?php endif; ?>
                     
                     <!-- Navigation Tabs -->
-                    <ul class="nav nav-tabs mb-4" id="firewallTabs" role="tablist" style="border-bottom: 2px solid #3498db;">
+                    <ul class="nav nav-tabs mb-4" id="firewallTabs" role="tablist" style="border-bottom: 2px solid var(--cs-color-status-info-graphic);">
                         <li class="nav-item" role="presentation">
                             <button class="nav-link active" id="overview-tab" data-bs-toggle="tab" data-bs-target="#overview" type="button" role="tab">
                                 <i class="fas fa-dashboard me-2"></i>Overview
@@ -496,13 +496,13 @@ include __DIR__ . '/inc/header.php';
                                                 <canvas id="trafficChart"></canvas>
                                             </div>
                                             <!-- Stats Section -->
-                                            <div class="mt-3 pt-3" style="border-top: 1px solid rgba(255,255,255,0.1);">
+                                            <div class="mt-3 pt-3" style="border-top: 1px solid var(--cs-color-border-subtle);">
                                                 <div class="row text-center">
                                                     <div class="col-6">
                                                         <div class="mb-2">
                                                             <span class="text-success" style="font-size: 0.75rem; font-weight: 600;">Inbound</span>
                                                         </div>
-                                                        <div style="font-size: 0.7rem;">
+                                                        <div style="font-size: 12px;">
                                                             <span class="me-2" class="text-muted">Avg: <span id="trafficInAvg" style="font-weight: 500;">--</span></span>
                                                             <span class="me-2" class="text-muted">Peak: <span id="trafficInPeak" style="font-weight: 500;">--</span></span>
                                                             <span class="text-muted">Low: <span id="trafficInLow" style="font-weight: 500;">--</span></span>
@@ -512,7 +512,7 @@ include __DIR__ . '/inc/header.php';
                                                         <div class="mb-2">
                                                             <span class="text-primary" style="font-size: 0.75rem; font-weight: 600;">Outbound</span>
                                                         </div>
-                                                        <div style="font-size: 0.7rem;">
+                                                        <div style="font-size: 12px;">
                                                             <span class="me-2" class="text-muted">Avg: <span id="trafficOutAvg" style="font-weight: 500;">--</span></span>
                                                             <span class="me-2" class="text-muted">Peak: <span id="trafficOutPeak" style="font-weight: 500;">--</span></span>
                                                             <span class="text-muted">Low: <span id="trafficOutLow" style="font-weight: 500;">--</span></span>
@@ -533,9 +533,9 @@ include __DIR__ . '/inc/header.php';
                                                 <canvas id="cpuChart"></canvas>
                                             </div>
                                             <!-- Stats Section -->
-                                            <div class="mt-3 pt-3" style="border-top: 1px solid rgba(255,255,255,0.1);">
+                                            <div class="mt-3 pt-3" style="border-top: 1px solid var(--cs-color-border-subtle);">
                                                 <div class="text-center">
-                                                    <div style="font-size: 0.7rem;">
+                                                    <div style="font-size: 12px;">
                                                         <span class="me-3" class="text-muted">Avg: <span id="cpuAvg" style="font-weight: 500;">--</span></span>
                                                         <span class="me-3" class="text-muted">Peak: <span id="cpuPeak" style="font-weight: 500;">--</span></span>
                                                         <span class="text-muted">Low: <span id="cpuLow" style="font-weight: 500;">--</span></span>
@@ -555,9 +555,9 @@ include __DIR__ . '/inc/header.php';
                                                 <canvas id="memoryChart"></canvas>
                                             </div>
                                             <!-- Stats Section -->
-                                            <div class="mt-3 pt-3" style="border-top: 1px solid rgba(255,255,255,0.1);">
+                                            <div class="mt-3 pt-3" style="border-top: 1px solid var(--cs-color-border-subtle);">
                                                 <div class="text-center">
-                                                    <div style="font-size: 0.7rem;">
+                                                    <div style="font-size: 12px;">
                                                         <span class="me-3" class="text-muted">Avg: <span id="memoryAvg" style="font-weight: 500;">--</span></span>
                                                         <span class="me-3" class="text-muted">Peak: <span id="memoryPeak" style="font-weight: 500;">--</span></span>
                                                         <span class="text-muted">Low: <span id="memoryLow" style="font-weight: 500;">--</span></span>
@@ -577,9 +577,9 @@ include __DIR__ . '/inc/header.php';
                                                 <canvas id="diskChart"></canvas>
                                             </div>
                                             <!-- Stats Section -->
-                                            <div class="mt-3 pt-3" style="border-top: 1px solid rgba(255,255,255,0.1);">
+                                            <div class="mt-3 pt-3" style="border-top: 1px solid var(--cs-color-border-subtle);">
                                                 <div class="text-center">
-                                                    <div style="font-size: 0.7rem;">
+                                                    <div style="font-size: 12px;">
                                                         <span class="me-3" class="text-muted">Avg: <span id="diskAvg" style="font-weight: 500;">--</span></span>
                                                         <span class="me-3" class="text-muted">Peak: <span id="diskPeak" style="font-weight: 500;">--</span></span>
                                                         <span class="text-muted">Low: <span id="diskLow" style="font-weight: 500;">--</span></span>
@@ -599,9 +599,9 @@ include __DIR__ . '/inc/header.php';
                                                 <canvas id="latencyChart"></canvas>
                                             </div>
                                             <!-- Stats Section -->
-                                            <div class="mt-3 pt-3" style="border-top: 1px solid rgba(255,255,255,0.1);">
+                                            <div class="mt-3 pt-3" style="border-top: 1px solid var(--cs-color-border-subtle);">
                                                 <div class="text-center">
-                                                    <div style="font-size: 0.7rem;">
+                                                    <div style="font-size: 12px;">
                                                         <span class="me-3" class="text-muted">Avg: <span id="latencyAvg" style="font-weight: 500;">--</span></span>
                                                         <span class="me-3" class="text-muted">Peak: <span id="latencyPeak" style="font-weight: 500;">--</span></span>
                                                         <span class="text-muted">Low: <span id="latencyLow" style="font-weight: 500;">--</span></span>
@@ -626,13 +626,13 @@ include __DIR__ . '/inc/header.php';
                                                 <canvas id="speedtestChart"></canvas>
                                             </div>
                                             <!-- Stats Section -->
-                                            <div class="mt-3 pt-3" style="border-top: 1px solid rgba(255,255,255,0.1);">
+                                            <div class="mt-3 pt-3" style="border-top: 1px solid var(--cs-color-border-subtle);">
                                                 <div class="row text-center">
                                                     <div class="col-6">
                                                         <div class="mb-2">
                                                             <span class="text-success" style="font-size: 0.75rem; font-weight: 600;">Download</span>
                                                         </div>
-                                                        <div style="font-size: 0.7rem;">
+                                                        <div style="font-size: 12px;">
                                                             <span class="me-2" class="text-muted">Avg: <span id="downloadAvg" style="font-weight: 500;">--</span></span>
                                                             <span class="me-2" class="text-muted">Peak: <span id="downloadPeak" style="font-weight: 500;">--</span></span>
                                                             <span class="text-muted">Low: <span id="downloadLow" style="font-weight: 500;">--</span></span>
@@ -642,14 +642,14 @@ include __DIR__ . '/inc/header.php';
                                                         <div class="mb-2">
                                                             <span class="text-warning" style="font-size: 0.75rem; font-weight: 600;">Upload</span>
                                                         </div>
-                                                        <div style="font-size: 0.7rem;">
+                                                        <div style="font-size: 12px;">
                                                             <span class="me-2" class="text-muted">Avg: <span id="uploadAvg" style="font-weight: 500;">--</span></span>
                                                             <span class="me-2" class="text-muted">Peak: <span id="uploadPeak" style="font-weight: 500;">--</span></span>
                                                             <span class="text-muted">Low: <span id="uploadLow" style="font-weight: 500;">--</span></span>
                                                         </div>
                                                     </div>
                                                 </div>
-                                                <div id="speedtestNote" class="text-muted mt-2" style="font-size: 0.65rem;"></div>
+                                                <div id="speedtestNote" class="text-muted mt-2" style="font-size: 12px;"></div>
                                             </div>
                                         </div>
                                     </div>
@@ -792,10 +792,10 @@ include __DIR__ . '/inc/header.php';
                                         </div>
                                         <?php endif; ?>
                                         <?php if (!empty($wan_stats)): ?>
-                                        <div class="mt-3 pt-3" style="border-top: 1px solid rgba(255,255,255,0.1);">
+                                        <div class="mt-3 pt-3" style="border-top: 1px solid var(--cs-color-border-subtle);">
                                             <strong class="d-block mb-2"><i class="fas fa-ethernet me-1"></i> Interface Status:</strong>
                                             <?php foreach ($wan_stats as $iface): ?>
-                                            <div class="mb-2 p-2 rounded" style="background: rgba(255,255,255,0.05);">
+                                            <div class="mb-2 p-2 rounded" style="background: var(--cs-color-bg-hover);">
                                                 <div class="d-flex justify-content-between align-items-center">
                                                     <span class="fw-bold"><?php echo htmlspecialchars($iface['interface_name']); ?></span>
                                                     <span class="badge <?php echo ($iface['status'] === 'active') ? 'bg-success' : 'bg-danger'; ?>">
@@ -810,7 +810,7 @@ include __DIR__ . '/inc/header.php';
                                                     <span class="text-primary"><i class="fas fa-arrow-up me-1"></i>TX: <?php echo number_format($iface['tx_bytes'] / 1073741824, 2); ?> GB</span>
                                                 </div>
                                                 <?php if ($iface['rx_errors'] > 0 || $iface['tx_errors'] > 0): ?>
-                                                <div style="font-size: 0.7rem;" class="text-warning mt-1">
+                                                <div style="font-size: 12px;" class="text-warning mt-1">
                                                     <i class="fas fa-exclamation-triangle me-1"></i>Errors: RX <?php echo number_format($iface['rx_errors']); ?> / TX <?php echo number_format($iface['tx_errors']); ?>
                                                 </div>
                                                 <?php endif; ?>
@@ -820,7 +820,7 @@ include __DIR__ . '/inc/header.php';
                                         <?php endif; ?>
                                     </div>
                                     <div class="col-md-6">
-                                        <div class="mb-3" style="background-color: rgba(23,162,184,0.15); padding: 0.75rem; border-radius: 0.25rem; border-left: 3px solid #17a2b8;">
+                                        <div class="mb-3" style="background-color: var(--cs-color-status-info-subtle); padding: 0.75rem; border-radius: 0.25rem; border-left: 3px solid var(--cs-color-status-info-graphic);">
                                             <strong><i class="fas fa-wrench"></i> Agent Maintenance:</strong><br>
                                             <small>Fix, update, or reinstall the agent via SSH</small><br>
                                             <button class="btn btn-sm btn-info mt-2" onclick="repairAgent()" id="repairAgentBtn">
@@ -853,7 +853,7 @@ include __DIR__ . '/inc/header.php';
                                         if ($reinstall['ok']):
                                             $reinstall_cmd = $reinstall['command'];
                                         ?>
-                                        <div class="mb-3" style="background-color: rgba(108,117,125,0.12); padding: 0.75rem; border-radius: 0.25rem; border-left: 3px solid #6c757d;">
+                                        <div class="mb-3" style="background-color: var(--cs-color-bg-sunken); padding: 0.75rem; border-radius: 0.25rem; border-left: 3px solid var(--cs-color-border-subtle);">
                                             <div class="d-flex justify-content-between align-items-start">
                                                 <div>
                                                     <strong><i class="fas fa-terminal"></i> Reinstall at the console:</strong><br>
@@ -864,7 +864,7 @@ include __DIR__ . '/inc/header.php';
                                                     <i class="fas fa-copy"></i> Copy
                                                 </button>
                                             </div>
-                                            <pre id="reinstallCmd" class="mt-2 mb-0 p-2" style="background:#0d1117;color:#c9d1d9;border-radius:4px;font-size:0.72rem;white-space:pre-wrap;word-break:break-all;"><?php echo htmlspecialchars($reinstall_cmd); ?></pre>
+                                            <pre id="reinstallCmd" class="mt-2 mb-0 p-2" style="background:var(--cs-color-bg-sunken);color:var(--cs-color-text-muted);border-radius:4px;font-size:12px;white-space:pre-wrap;word-break:break-all;"><?php echo htmlspecialchars($reinstall_cmd); ?></pre>
                                             <?php if (!preg_match('/^[0-9a-f]{32}$/', $reinstall_hwid)): ?>
                                             <small class="text-warning d-block mt-1">
                                                 <i class="fas fa-exclamation-triangle"></i>
@@ -888,14 +888,14 @@ include __DIR__ . '/inc/header.php';
                     <!-- On-Demand Secure Tunnel Connection -->
                     <div class="row mb-4">
                         <div class="col-md-12">
-                            <div class="card p-4 border-success" style="border: 2px solid #28a745;">
+                            <div class="card p-4 border-success" style="border: 2px solid var(--cs-color-status-success-graphic);">
                                 <div class="row align-items-center">
                                     <div class="col-md-8">
                                         <h6 class="fw-bold mb-2" style="font-size: 1.1rem;">
-                                            <i class="fas fa-link me-2" style="color: #28a745;"></i>Secure SSH Tunnel Access
+                                            <i class="fas fa-link me-2" style="color: var(--cs-color-status-success-text);"></i>Secure SSH Tunnel Access
                                         </h6>
                                         <p class=" mb-0" style="font-size: 0.9rem;">
-                                            <i class="fas fa-check me-1" style="color: #28a745;"></i>Encrypted on-demand tunnel to firewall web interface
+                                            <i class="fas fa-check me-1" style="color: var(--cs-color-status-success-text);"></i>Encrypted on-demand tunnel to firewall web interface
                                         </p>
                                         <small class="text-muted d-block mt-1">
                                             <i class="fas fa-shield-alt me-1"></i>No exposed ports • Session timeout: 30 minutes • Automatic cleanup
@@ -1014,7 +1014,7 @@ include __DIR__ . '/inc/header.php';
                                                     <input class="form-check-input" type="checkbox" id="secure_outbound_toggle" 
                                                            <?php echo ($firewall['secure_outbound_lockdown'] ?? 0) ? 'checked' : ''; ?>>
                                                     <label class="form-check-label fw-bold" for="secure_outbound_toggle">
-                                                        <i class="fas fa-lock me-2" style="color: #f39c12;"></i>Secure Outbound Lockdown
+                                                        <i class="fas fa-lock me-2" style="color: var(--cs-color-status-warning-text);"></i>Secure Outbound Lockdown
                                                     </label>
                                                     <div class="mt-2">
                                                         <small class="d-block mb-2">
@@ -1033,7 +1033,7 @@ include __DIR__ . '/inc/header.php';
                                         <div class="col-md-6">
                                             <div class="mb-3">
                                                 <label for="allowed_webgui_ips" class="form-label fw-bold">
-                                                    <i class="fas fa-shield-alt me-2" style="color: #17a2b8;"></i>Web GUI IP Lockdown
+                                                    <i class="fas fa-shield-alt me-2" style="color: var(--cs-color-status-info-text);"></i>Web GUI IP Lockdown
                                                 </label>
                                                 <input type="text" name="allowed_webgui_ips" id="allowed_webgui_ips" class="form-control"
                                                        value="<?php echo htmlspecialchars($firewall['allowed_webgui_ips'] ?? ''); ?>"
@@ -1642,7 +1642,7 @@ function connectViaOnDemandTunnel(firewallId) {
                                         </button>
                                     </div>
                                     <div class="card-body p-0">
-                                        <pre id="diagnosticOutput" style="background: #1a1d23; color: #00ff00; font-family: 'Courier New', monospace; font-size: 12px; padding: 15px; margin: 0; min-height: 200px; max-height: 400px; overflow-y: auto; white-space: pre-wrap;"></pre>
+                                        <pre id="diagnosticOutput" style="background: var(--cs-color-bg-sunken); color: var(--cs-color-status-success-text); font-family: 'Courier New', monospace; font-size: 12px; padding: 15px; margin: 0; min-height: 200px; max-height: 400px; overflow-y: auto; white-space: pre-wrap;"></pre>
                                     </div>
                                 </div>
                             </div>
@@ -1663,8 +1663,9 @@ const csrfToken = '<?php echo csrf_token(); ?>';
 function addDiagnosticOutput(text, type = 'info') {
     const terminal = document.getElementById('diagnosticOutput');
     const timestamp = new Date().toLocaleTimeString();
-    const color = type === 'error' ? '#ff5555' : type === 'success' ? '#50fa7b' : '#00ff00';
-    terminal.innerHTML += `<span style="color: #6272a4">[${timestamp}]</span> <span style="color: ${color}">${escapeHtml(text)}</span>\n`;
+    const tone = type === 'error' ? 'danger' : type === 'success' ? 'success' : 'info';
+    const color = getComputedStyle(document.documentElement).getPropertyValue('--cs-color-status-' + tone + '-text').trim();
+    terminal.innerHTML += `<span style="color: var(--cs-color-status-info-text)">[${timestamp}]</span> <span style="color: ${color}">${escapeHtml(text)}</span>\n`;
     terminal.scrollTop = terminal.scrollHeight;
 }
 
@@ -1683,10 +1684,10 @@ function runDiagnostic(tool, params) {
             <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;">
                 <span class="visually-hidden">Loading...</span>
             </div>
-            <div class="mt-3" style="color: #4fc3f7; font-size: 14px;">
+            <div class="mt-3" style="color: var(--cs-color-status-info-text); font-size: 14px;">
                 <i class="fas fa-sync-alt fa-spin me-2"></i>Test running, please wait...
             </div>
-            <div class="mt-2" style="color: #95a5a6; font-size: 12px;">
+            <div class="mt-2" style="color: var(--cs-color-text-muted); font-size: 12px;">
                 Executing ${tool} on firewall
             </div>
         </div>
@@ -1770,7 +1771,7 @@ function runBandwidthTest() {
             <div class="spinner-border text-warning" role="status" style="width: 3rem; height: 3rem;">
                 <span class="visually-hidden">Testing...</span>
             </div>
-            <div class="mt-3" style="color: #ffc107; font-size: 14px;">
+            <div class="mt-3" style="color: var(--cs-color-status-warning-text); font-size: 14px;">
                 <i class="fas fa-tachometer-alt me-2"></i>Running speed test from firewall...
             </div>
         </div>
@@ -1822,16 +1823,16 @@ function loadBandwidthHistory() {
                 data.tests.forEach(test => {
                     const status = test.test_status;
                     const icon = status === 'completed' ? '✓' : status === 'failed' ? '✗' : '⏳';
-                    const color = status === 'completed' ? '#50fa7b' : status === 'failed' ? '#ff5555' : '#ffb86c';
+                    const color = status === 'completed' ? getComputedStyle(document.documentElement).getPropertyValue('--cs-color-status-success-text').trim() : status === 'failed' ? getComputedStyle(document.documentElement).getPropertyValue('--cs-color-status-danger-text').trim() : getComputedStyle(document.documentElement).getPropertyValue('--cs-color-status-warning-text').trim();
                     
                     if (status === 'completed') {
                         const downloadFormatted = formatSpeed(test.download_speed);
                         const uploadFormatted = formatSpeed(test.upload_speed);
-                        html += `<div style="color: ${color}; font-size: 11px; margin-bottom: 3px;">
+                        html += `<div style="color: ${color}; font-size: 12px; margin-bottom: 3px;">
                             ${icon} ${test.tested_at}: ${downloadFormatted}/${uploadFormatted}
                         </div>`;
                     } else {
-                        html += `<div style="color: ${color}; font-size: 11px; margin-bottom: 3px;">
+                        html += `<div style="color: ${color}; font-size: 12px; margin-bottom: 3px;">
                             ${icon} ${test.tested_at}: ${status}
                         </div>`;
                     }
@@ -1904,8 +1905,8 @@ function saveAISettings() {
     });
 }
 
-function runManualScan() {
-    if (!confirm('Run AI security analysis now?\n\nThis will:\n• Scan firewall configuration\n• Analyze firewall logs\n• Generate comprehensive security report\n\nThis may take 30-60 seconds.')) {
+async function runManualScan() {
+    if (!(await opnmgrConfirm('Run AI security analysis now?\n\nThis will:\n• Scan firewall configuration\n• Analyze firewall logs\n• Generate comprehensive security report\n\nThis may take 30-60 seconds.'))) {
         return;
     }
 
@@ -2008,8 +2009,8 @@ function loadRecentReports() {
         });
 }
 
-function deleteReport(reportId, event) {
-    if (!confirm('Are you sure you want to delete this AI scan report? This action cannot be undone.')) {
+async function deleteReport(reportId, event) {
+    if (!(await opnmgrConfirm('Are you sure you want to delete this AI scan report? This action cannot be undone.'))) {
         return;
     }
 
@@ -2123,8 +2124,10 @@ function formatSpeed(mbps) {
     }
 }
 
-function createBackup() {
-    if (!confirm('Create a new backup of this firewall\'s configuration?')) {
+async function createBackup() {
+    // The click event, captured before the confirmation dialog (window.event is gone after an await).
+    const event = window.event;
+    if (!(await opnmgrConfirm('Create a new backup of this firewall\'s configuration?'))) {
         return;
     }
     
@@ -2166,8 +2169,8 @@ function downloadBackup(backupId) {
     window.location.href = `/api/download_backup.php?id=${backupId}`;
 }
 
-function restoreBackup(backupId) {
-    if (!confirm('WARNING: This will restore the firewall configuration to this backup.\n\nThe firewall will reload and you may lose connectivity temporarily.\n\nAre you sure you want to continue?')) {
+async function restoreBackup(backupId) {
+    if (!(await opnmgrConfirm('WARNING: This will restore the firewall configuration to this backup.\n\nThe firewall will reload and you may lose connectivity temporarily.\n\nAre you sure you want to continue?'))) {
         return;
     }
     
@@ -2194,8 +2197,8 @@ function restoreBackup(backupId) {
     });
 }
 
-function deleteBackup(backupId) {
-    if (!confirm('Are you sure you want to delete this backup? This action cannot be undone.')) {
+async function deleteBackup(backupId) {
+    if (!(await opnmgrConfirm('Are you sure you want to delete this backup? This action cannot be undone.'))) {
         return;
     }
     
@@ -2338,15 +2341,15 @@ function showCommandOutput(commandId, description) {
                     modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
                     
                     modal.innerHTML = `
-                        <div style="background:#2d3748;border:1px solid #4a5568;border-radius:8px;max-width:80%;max-height:80%;overflow:auto;padding:20px;">
+                        <div style="background:var(--cs-color-bg-sunken);border:1px solid var(--cs-color-border-subtle);border-radius:8px;max-width:80%;max-height:80%;overflow:auto;padding:20px;">
                             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:15px;">
-                                <h5 style="color:white;margin:0;">Command Output</h5>
-                                <button onclick="this.closest('div').parentElement.remove()" style="background:none;border:none;color:#cbd5e0;font-size:24px;cursor:pointer;">&times;</button>
+                                <h5 style="color:var(--cs-color-text-primary);margin:0;">Command Output</h5>
+                                <button onclick="this.closest('div').parentElement.remove()" style="background:none;border:none;color:var(--cs-color-text-primary);font-size:24px;cursor:pointer;">&times;</button>
                             </div>
-                            <p style="color:#e2e8f0;margin-bottom:10px;"><strong>Command:</strong> ${escapeHtml(description)}</p>
-                            <p style="color:#e2e8f0;margin-bottom:10px;"><strong>Status:</strong> ${escapeHtml(command.status)}</p>
-                            <p style="color:#e2e8f0;margin-bottom:15px;"><strong>Output:</strong></p>
-                            <pre style="background:#1a202c;color:#e2e8f0;padding:15px;border-radius:4px;white-space:pre-wrap;word-break:break-all;max-height:400px;overflow:auto;">${escapeHtml(output)}</pre>
+                            <p style="color:var(--cs-color-text-primary);margin-bottom:10px;"><strong>Command:</strong> ${escapeHtml(description)}</p>
+                            <p style="color:var(--cs-color-text-primary);margin-bottom:10px;"><strong>Status:</strong> ${escapeHtml(command.status)}</p>
+                            <p style="color:var(--cs-color-text-primary);margin-bottom:15px;"><strong>Output:</strong></p>
+                            <pre style="background:var(--cs-color-bg-sunken);color:var(--cs-color-text-primary);padding:15px;border-radius:4px;white-space:pre-wrap;word-break:break-all;max-height:400px;overflow:auto;">${escapeHtml(output)}</pre>
                         </div>
                     `;
                     
@@ -2501,8 +2504,8 @@ function fallbackCopy(text, done) {
     document.body.removeChild(ta);
 }
 
-function repairAgent() {
-    if (!confirm('Update/Repair the agent on this firewall?\n\nThis will:\n• SSH into the firewall\n• Stop any running agent processes\n• Download and install the latest agent\n• Configure and start the agent\n\nNote: This requires SSH access to be configured.\n\nContinue?')) {
+async function repairAgent() {
+    if (!(await opnmgrConfirm('Update/Repair the agent on this firewall?\n\nThis will:\n• SSH into the firewall\n• Stop any running agent processes\n• Download and install the latest agent\n• Configure and start the agent\n\nNote: This requires SSH access to be configured.\n\nContinue?'))) {
         return;
     }
 
@@ -2607,14 +2610,14 @@ function showRepairProgress() {
     modal.style.cssText = 'position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 9999;';
 
     modal.innerHTML = `
-        <div style="background: #2c3e50; padding: 2rem; border-radius: 0.5rem; min-width: 400px; max-width: 600px;">
-            <h4 style="color: #fff; margin-bottom: 1rem;"><i class="fas fa-tools"></i> Agent Repair in Progress</h4>
-            <div style="background: #1a252f; padding: 1rem; border-radius: 0.25rem; margin-bottom: 1rem;">
-                <div id="repairProgressBar" style="background: #17a2b8; height: 25px; border-radius: 0.25rem; transition: width 0.3s; width: 0%; display: flex; align-items: center; justify-content: center;">
-                    <span id="repairProgressText" style="color: #fff; font-weight: bold; font-size: 0.9rem;">0%</span>
+        <div style="background: var(--cs-color-status-info-subtle); padding: 2rem; border-radius: 0.5rem; min-width: 400px; max-width: 600px;">
+            <h4 style="color: var(--cs-color-text-primary); margin-bottom: 1rem;"><i class="fas fa-tools"></i> Agent Repair in Progress</h4>
+            <div style="background: var(--cs-color-bg-sunken); padding: 1rem; border-radius: 0.25rem; margin-bottom: 1rem;">
+                <div id="repairProgressBar" style="background: var(--cs-color-status-info-subtle); height: 25px; border-radius: 0.25rem; transition: width 0.3s; width: 0%; display: flex; align-items: center; justify-content: center;">
+                    <span id="repairProgressText" style="color: var(--cs-color-text-primary); font-weight: bold; font-size: 0.9rem;">0%</span>
                 </div>
             </div>
-            <div id="repairCurrentStep" style="color: #adb5bd; font-size: 0.95rem; min-height: 40px;">
+            <div id="repairCurrentStep" style="color: var(--cs-color-text-muted); font-size: 0.95rem; min-height: 40px;">
                 Initializing...
             </div>
         </div>
@@ -2643,8 +2646,8 @@ function hideRepairProgress() {
 }
 
 // Reboot firewall
-function rebootFirewall() {
-    if (!confirm('⚠️ WARNING: This will reboot the firewall!\n\nThe firewall will be offline for 1-3 minutes.\n\nContinue?')) {
+async function rebootFirewall() {
+    if (!(await opnmgrConfirm('⚠️ WARNING: This will reboot the firewall!\n\nThe firewall will be offline for 1-3 minutes.\n\nContinue?'))) {
         return;
     }
     
@@ -2671,8 +2674,8 @@ function rebootFirewall() {
     });
 }
 
-function resetAgent() {
-    if (!confirm('⚠️ This will force restart the agent.\n\nThe firewall status may briefly be unavailable.\n\nContinue?')) {
+async function resetAgent() {
+    if (!(await opnmgrConfirm('⚠️ This will force restart the agent.\n\nThe firewall status may briefly be unavailable.\n\nContinue?'))) {
         return;
     }
 
@@ -2710,8 +2713,10 @@ function resetAgent() {
     });
 }
 
-function updateAgent(firewallId) {
-    if (!confirm('🔄 Update the agent to the latest version?\n\nThis will:\n• Download version <?php echo LATEST_AGENT_VERSION; ?>\n• Install the update\n• Restart the agent\n\nThe update will complete within 2-3 minutes.\n\nContinue?')) {
+async function updateAgent(firewallId) {
+    // The click event, captured before the confirmation dialog (window.event is gone after an await).
+    const event = window.event;
+    if (!(await opnmgrConfirm('🔄 Update the agent to the latest version?\n\nThis will:\n• Download version <?php echo LATEST_AGENT_VERSION; ?>\n• Install the update\n• Restart the agent\n\nThe update will complete within 2-3 minutes.\n\nContinue?'))) {
         return;
     }
 
@@ -2860,13 +2865,16 @@ function copyEnrollmentKey() {
 
 <script src="/assets/vendor/chartjs-4.5.1/chart.umd.min.js"></script>
 <script>
-// Dark background plugin for Chart.js
+// Design-system colours for charts (3.92.0): read from the --cs-* tokens so charts follow light and dark themes.
+const cv = (n) => getComputedStyle(document.documentElement).getPropertyValue('--cs-color-' + n).trim();
+const cva = (n, a) => { const h = cv(n).replace('#', ''); return 'rgba(' + parseInt(h.substr(0, 2), 16) + ',' + parseInt(h.substr(2, 2), 16) + ',' + parseInt(h.substr(4, 2), 16) + ',' + a + ')'; };
+// Chart background: the card surface (it was a fixed near-black, which showed as black boxes in the light theme).
 const darkBackgroundPlugin = {
     id: 'darkBackground',
     beforeDraw: (chart) => {
         const ctx = chart.ctx;
         ctx.save();
-        ctx.fillStyle = '#1a1a1a';
+        ctx.fillStyle = cv('bg-surface');
         ctx.fillRect(0, 0, chart.width, chart.height);
         ctx.restore();
     }
@@ -2916,7 +2924,7 @@ function updateTrafficChart(hours) {
                 
                 if (!data.success) {
                     const ctx = trafficCtx.getContext('2d');
-                    ctx.fillStyle = '#888';
+                    ctx.fillStyle = cv('text-muted');
                     ctx.font = '14px Arial';
                     ctx.fillText('Error loading data', 50, 100);
                     return;
@@ -2940,8 +2948,8 @@ function updateTrafficChart(hours) {
                         datasets: [{
                             label: `Inbound (${data.unit || 'Mb/s'})`,
                             data: data.inbound || [],
-                            borderColor: '#10b981',
-                            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                            borderColor: cv('chart-2'),
+                            backgroundColor: cva('chart-2', 0.12),
                             borderWidth: 2,
                             fill: true,
                             tension: 0,
@@ -2950,7 +2958,7 @@ function updateTrafficChart(hours) {
                         }, {
                             label: `Outbound (${data.unit || 'Mb/s'})`,
                             data: data.outbound || [],
-                            borderColor: '#667eea',
+                            borderColor: cv('chart-1'),
                             backgroundColor: 'rgba(102, 126, 234, 0.1)',
                             borderWidth: 2,
                             fill: true,
@@ -2964,19 +2972,19 @@ function updateTrafficChart(hours) {
                         maintainAspectRatio: false,
                         devicePixelRatio: window.devicePixelRatio || 2,
                         plugins: {
-                            legend: { labels: { color: '#fff' } }
+                            legend: { labels: { color: cv('text-primary') } }
                         },
                         scales: {
                             y: {
                                 beginAtZero: true,
                                 suggestedMax: trafficYMax,
-                                title: { display: true, text: data.unit || 'Mb/s', color: '#fff' },
-                                ticks: { color: '#aaa' },
-                                grid: { color: 'rgba(255,255,255,0.05)' }
+                                title: { display: true, text: data.unit || 'Mb/s', color: cv('text-primary') },
+                                ticks: { color: cv('chart-axis') },
+                                grid: { color: cv('chart-grid') }
                             },
                             x: {
-                                ticks: { color: '#aaa' },
-                                grid: { color: 'rgba(255,255,255,0.05)' }
+                                ticks: { color: cv('chart-axis') },
+                                grid: { color: cv('chart-grid') }
                             }
                         }
                     },
@@ -3002,7 +3010,7 @@ function updateTrafficChart(hours) {
             .catch(err => {
                 console.error('Traffic chart error:', err);
                 const ctx = trafficCtx.getContext('2d');
-                ctx.fillStyle = '#888';
+                ctx.fillStyle = cv('text-muted');
                 ctx.font = '14px Arial';
                 ctx.fillText('No data available', 50, 100);
             });
@@ -3076,8 +3084,8 @@ function updateSystemCharts() {
                 cpuChart.data.datasets = [{
                     label: '1 min avg',
                     data: data.load_1min || [],
-                    borderColor: '#f59e0b',
-                    backgroundColor: 'rgba(245, 158, 11, 0.1)',
+                    borderColor: cv('chart-3'),
+                    backgroundColor: cva('chart-3', 0.12),
                     borderWidth: 2,
                     fill: true,
                     tension: 0,
@@ -3111,8 +3119,8 @@ function updateSystemCharts() {
                 memoryChart.data.datasets = [{
                     label: 'Memory Usage %',
                     data: data.usage || [],
-                    borderColor: '#8b5cf6',
-                    backgroundColor: 'rgba(139, 92, 246, 0.1)',
+                    borderColor: cv('chart-4'),
+                    backgroundColor: cva('chart-4', 0.12),
                     borderWidth: 2,
                     fill: true,
                     tension: 0,
@@ -3142,8 +3150,8 @@ function updateSystemCharts() {
                 diskChart.data.datasets = [{
                     label: 'Disk Usage %',
                     data: data.usage || [],
-                    borderColor: '#ec4899',
-                    backgroundColor: 'rgba(236, 72, 153, 0.1)',
+                    borderColor: cv('chart-5'),
+                    backgroundColor: cva('chart-5', 0.12),
                     borderWidth: 2,
                     fill: true,
                     tension: 0,
@@ -3175,8 +3183,8 @@ function updateSystemCharts() {
                 latencyChart.data.datasets = [{
                     label: 'Latency (ms)',
                     data: data.latency || [],
-                    borderColor: '#06b6d4',
-                    backgroundColor: 'rgba(6, 182, 212, 0.1)',
+                    borderColor: cv('chart-6'),
+                    backgroundColor: cva('chart-6', 0.12),
                     borderWidth: 2,
                     fill: true,
                     tension: 0,
@@ -3223,8 +3231,8 @@ function updateSystemCharts() {
                     {
                         label: 'Download (Mbps)',
                         data: downloadData,
-                        borderColor: '#10b981',
-                        backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                        borderColor: cv('chart-2'),
+                        backgroundColor: cva('chart-2', 0.12),
                         borderWidth: 2,
                         fill: true,
                         tension: 0.3,
@@ -3235,8 +3243,8 @@ function updateSystemCharts() {
                     {
                         label: 'Upload (Mbps)',
                         data: uploadData,
-                        borderColor: '#f97316',
-                        backgroundColor: 'rgba(249, 115, 22, 0.1)',
+                        borderColor: cv('chart-3'),
+                        backgroundColor: cva('chart-3', 0.12),
                         borderWidth: 2,
                         fill: true,
                         tension: 0.3,
@@ -3287,8 +3295,8 @@ function updateSpeedtestChart() {
                     {
                         label: 'Download (Mbps)',
                         data: downloadData,
-                        borderColor: '#10b981',
-                        backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                        borderColor: cv('chart-2'),
+                        backgroundColor: cva('chart-2', 0.12),
                         borderWidth: 2,
                         fill: true,
                         tension: 0.3,
@@ -3299,8 +3307,8 @@ function updateSpeedtestChart() {
                     {
                         label: 'Upload (Mbps)',
                         data: uploadData,
-                        borderColor: '#f97316',
-                        backgroundColor: 'rgba(249, 115, 22, 0.1)',
+                        borderColor: cv('chart-3'),
+                        backgroundColor: cva('chart-3', 0.12),
                         borderWidth: 2,
                         fill: true,
                         tension: 0.3,
@@ -3388,19 +3396,19 @@ document.addEventListener('DOMContentLoaded', function() {
     if (cpuCtx) {
         cpuChart = new Chart(cpuCtx, {
             type: 'line',
-            data: { labels: [], datasets: [{ label: 'Loading...', data: [], borderColor: '#f59e0b', backgroundColor: 'rgba(245, 158, 11, 0.1)' }] },
+            data: { labels: [], datasets: [{ label: 'Loading...', data: [], borderColor: cv('chart-3'), backgroundColor: cva('chart-3', 0.12) }] },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
                 devicePixelRatio: window.devicePixelRatio || 2,
-                plugins: { legend: { labels: { color: '#fff' } } },
+                plugins: { legend: { labels: { color: cv('text-primary') } } },
                 scales: {
                     y: { 
-                        title: { display: true, text: 'Load Average', color: '#fff' },
-                        ticks: { color: '#aaa' }, 
-                        grid: { color: 'rgba(255,255,255,0.05)' }
+                        title: { display: true, text: 'Load Average', color: cv('text-primary') },
+                        ticks: { color: cv('chart-axis') }, 
+                        grid: { color: cv('chart-grid') }
                     },
-                    x: { ticks: { color: '#aaa' }, grid: { color: 'rgba(255,255,255,0.05)' } }
+                    x: { ticks: { color: cv('chart-axis') }, grid: { color: cv('chart-grid') } }
                 }
             },
             plugins: [darkBackgroundPlugin]
@@ -3412,21 +3420,21 @@ document.addEventListener('DOMContentLoaded', function() {
     if (memCtx) {
         memoryChart = new Chart(memCtx, {
             type: 'line',
-            data: { labels: [], datasets: [{ label: 'Loading...', data: [], borderColor: '#8b5cf6', backgroundColor: 'rgba(139, 92, 246, 0.1)' }] },
+            data: { labels: [], datasets: [{ label: 'Loading...', data: [], borderColor: cv('chart-4'), backgroundColor: cva('chart-4', 0.12) }] },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
                 devicePixelRatio: window.devicePixelRatio || 2,
-                plugins: { legend: { labels: { color: '#fff' } } },
+                plugins: { legend: { labels: { color: cv('text-primary') } } },
                 scales: {
                     y: {
                         beginAtZero: true,
                         grace: '10%',
-                        title: { display: true, text: 'Usage %', color: '#fff' },
-                        ticks: { color: '#aaa' },
-                        grid: { color: 'rgba(255,255,255,0.05)' }
+                        title: { display: true, text: 'Usage %', color: cv('text-primary') },
+                        ticks: { color: cv('chart-axis') },
+                        grid: { color: cv('chart-grid') }
                     },
-                    x: { ticks: { color: '#aaa' }, grid: { color: 'rgba(255,255,255,0.05)' } }
+                    x: { ticks: { color: cv('chart-axis') }, grid: { color: cv('chart-grid') } }
                 }
             },
             plugins: [darkBackgroundPlugin]
@@ -3438,21 +3446,21 @@ document.addEventListener('DOMContentLoaded', function() {
     if (diskCtx) {
         diskChart = new Chart(diskCtx, {
             type: 'line',
-            data: { labels: [], datasets: [{ label: 'Loading...', data: [], borderColor: '#ec4899', backgroundColor: 'rgba(236, 72, 153, 0.1)' }] },
+            data: { labels: [], datasets: [{ label: 'Loading...', data: [], borderColor: cv('chart-5'), backgroundColor: cva('chart-5', 0.12) }] },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
                 devicePixelRatio: window.devicePixelRatio || 2,
-                plugins: { legend: { labels: { color: '#fff' } } },
+                plugins: { legend: { labels: { color: cv('text-primary') } } },
                 scales: {
                     y: {
                         beginAtZero: true,
                         grace: '10%',
-                        title: { display: true, text: 'Usage %', color: '#fff' },
-                        ticks: { color: '#aaa' },
-                        grid: { color: 'rgba(255,255,255,0.05)' }
+                        title: { display: true, text: 'Usage %', color: cv('text-primary') },
+                        ticks: { color: cv('chart-axis') },
+                        grid: { color: cv('chart-grid') }
                     },
-                    x: { ticks: { color: '#aaa' }, grid: { color: 'rgba(255,255,255,0.05)' } }
+                    x: { ticks: { color: cv('chart-axis') }, grid: { color: cv('chart-grid') } }
                 }
             },
             plugins: [darkBackgroundPlugin]
@@ -3464,20 +3472,20 @@ document.addEventListener('DOMContentLoaded', function() {
     if (latencyCtx) {
         latencyChart = new Chart(latencyCtx, {
             type: 'line',
-            data: { labels: [], datasets: [{ label: 'Latency (ms)', data: [], borderColor: '#06b6d4', backgroundColor: 'rgba(6, 182, 212, 0.1)' }] },
+            data: { labels: [], datasets: [{ label: 'Latency (ms)', data: [], borderColor: cv('chart-6'), backgroundColor: cva('chart-6', 0.12) }] },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
                 devicePixelRatio: window.devicePixelRatio || 2,
-                plugins: { legend: { labels: { color: '#fff' } } },
+                plugins: { legend: { labels: { color: cv('text-primary') } } },
                 scales: {
                     y: { 
                         beginAtZero: true,
-                        title: { display: true, text: 'Latency (ms)', color: '#fff' },
-                        ticks: { color: '#aaa' }, 
-                        grid: { color: 'rgba(255,255,255,0.05)' }
+                        title: { display: true, text: 'Latency (ms)', color: cv('text-primary') },
+                        ticks: { color: cv('chart-axis') }, 
+                        grid: { color: cv('chart-grid') }
                     },
-                    x: { ticks: { color: '#aaa' }, grid: { color: 'rgba(255,255,255,0.05)' } }
+                    x: { ticks: { color: cv('chart-axis') }, grid: { color: cv('chart-grid') } }
                 }
             },
             plugins: [darkBackgroundPlugin]
@@ -3490,8 +3498,8 @@ document.addEventListener('DOMContentLoaded', function() {
         speedtestChart = new Chart(speedtestCtx, {
             type: 'line',
             data: { labels: [], datasets: [
-                { label: 'Download (Mbps)', data: [], borderColor: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.1)', tension: 0.3, pointRadius: 4, pointHoverRadius: 7, borderWidth: 2, yAxisID: 'y' },
-                { label: 'Upload (Mbps)', data: [], borderColor: '#f97316', backgroundColor: 'rgba(249, 115, 22, 0.1)', tension: 0.3, pointRadius: 4, pointHoverRadius: 7, borderWidth: 2, yAxisID: 'y' }
+                { label: 'Download (Mbps)', data: [], borderColor: cv('chart-2'), backgroundColor: cva('chart-2', 0.12), tension: 0.3, pointRadius: 4, pointHoverRadius: 7, borderWidth: 2, yAxisID: 'y' },
+                { label: 'Upload (Mbps)', data: [], borderColor: cv('chart-3'), backgroundColor: cva('chart-3', 0.12), tension: 0.3, pointRadius: 4, pointHoverRadius: 7, borderWidth: 2, yAxisID: 'y' }
             ] },
             options: {
                 responsive: true,
@@ -3503,20 +3511,20 @@ document.addEventListener('DOMContentLoaded', function() {
                 plugins: {
                     legend: {
                         labels: {
-                            color: '#fff',
+                            color: cv('text-primary'),
                             font: { size: 13, weight: '500' },
                             padding: 15,
                             usePointStyle: true
                         }
                     },
                     tooltip: {
-                        backgroundColor: 'rgba(0, 0, 0, 0.9)',
-                        titleColor: '#fff',
+                        backgroundColor: cv('bg-raised'),
+                        titleColor: cv('text-primary'),
                         titleFont: { size: 13, weight: 'bold' },
-                        bodyColor: '#fff',
+                        bodyColor: cv('text-primary'),
                         bodyFont: { size: 12 },
                         padding: 12,
-                        borderColor: '#666',
+                        borderColor: cv('border-default'),
                         borderWidth: 1,
                         displayColors: true
                     }
@@ -3524,9 +3532,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 scales: {
                     y: {
                         beginAtZero: true,
-                        title: { display: true, text: 'Speed (Mbps)', color: '#fff', font: { size: 12, weight: '500' } },
+                        title: { display: true, text: 'Speed (Mbps)', color: cv('text-primary'), font: { size: 12, weight: '500' } },
                         ticks: {
-                            color: '#bbb',
+                            color: cv('chart-axis'),
                             font: { size: 11 },
                             padding: 8
                         },
@@ -3534,7 +3542,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     },
                     x: {
                         ticks: {
-                            color: '#bbb',
+                            color: cv('chart-axis'),
                             font: { size: 11 },
                             maxRotation: 45,
                             minRotation: 45,
@@ -3550,6 +3558,22 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Load system stats data
     updateSystemCharts();
+});
+
+// Recolour every chart when the theme changes (System follows the OS live).
+document.addEventListener('themechange', function () {
+    if (!window.Chart || !Chart.instances) { return; }
+    Object.values(Chart.instances).forEach(function (c) {
+        const o = c.options || {};
+        if (o.plugins && o.plugins.legend && o.plugins.legend.labels) { o.plugins.legend.labels.color = cv('text-primary'); }
+        if (o.plugins && o.plugins.tooltip) { o.plugins.tooltip.titleColor = cv('text-primary'); o.plugins.tooltip.bodyColor = cv('text-primary'); }
+        Object.values(o.scales || {}).forEach(function (sc) {
+            if (sc.ticks) { sc.ticks.color = cv('chart-axis'); }
+            if (sc.title) { sc.title.color = cv('text-primary'); }
+            if (sc.grid) { sc.grid.color = cv('chart-grid'); }
+        });
+        c.update('none');
+    });
 });
 </script>
 
@@ -3733,7 +3757,7 @@ document.addEventListener('DOMContentLoaded', function() {
 const currentFirewallId = <?php echo (int)$firewall['id']; ?>;
 
 // Handle Secure Outbound Lockdown toggle
-document.getElementById('secure_outbound_toggle').addEventListener('change', function() {
+document.getElementById('secure_outbound_toggle').addEventListener('change', async function() {
     const isEnabled = this.checked;
     const firewallId = <?php echo $firewall['id']; ?>;
     
@@ -3743,7 +3767,7 @@ document.getElementById('secure_outbound_toggle').addEventListener('change', fun
         ? 'This will block ALL outbound traffic except HTTP/HTTPS and force DNS through Unbound.\n\nAre you sure you want to enable Secure Outbound Lockdown?'
         : 'This will disable Secure Outbound Lockdown and restore normal outbound rules.\n\nAre you sure?';
     
-    if (!confirm(confirmMessage)) {
+    if (!(await opnmgrConfirm(confirmMessage))) {
         // Revert toggle if user cancels
         this.checked = !isEnabled;
         return;
@@ -3875,8 +3899,8 @@ async function loadSSHKeys() {
                                     </div>
                                     <span class="badge ${key.is_active ? 'bg-success' : 'bg-secondary'} ms-2">${key.is_active ? 'ACTIVE' : 'INACTIVE'}</span>
                                 </div>
-                                <code style="color: #4fc3f7; font-size: 0.75rem; font-weight: 500;" class="d-block mt-1" title="Fingerprint (obfuscated for security)">${escapeHtml(obfuscatedFp)}</code>
-                                <small class="text-muted d-block" style="font-size: 0.7rem;">
+                                <code style="color: var(--cs-color-status-info-text); font-size: 0.75rem; font-weight: 500;" class="d-block mt-1" title="Fingerprint (obfuscated for security)">${escapeHtml(obfuscatedFp)}</code>
+                                <small class="text-muted d-block" style="font-size: 12px;">
                                     Created: ${key.created_at ? new Date(key.created_at).toLocaleDateString() : 'Unknown'}
                                 </small>
                             </div>
@@ -3949,7 +3973,7 @@ function attachSecurityTabListener() {
 }
 
 async function regenerateSSHKeys() {
-    if (!confirm('Are you sure you want to regenerate SSH keys? This will disable the current key pair.')) {
+    if (!(await opnmgrConfirm('Are you sure you want to regenerate SSH keys? This will disable the current key pair.'))) {
         return;
     }
     try {
@@ -3976,7 +4000,7 @@ async function regenerateSSHKeys() {
 }
 
 async function deleteSSHKey(keyId) {
-    if (!confirm('Are you sure you want to delete this SSH key?')) {
+    if (!(await opnmgrConfirm('Are you sure you want to delete this SSH key?'))) {
         return;
     }
     try {
@@ -4077,12 +4101,12 @@ initializeSSHKeys();
                                                 <?php echo htmlspecialchars($sshP['summary']); ?>
                                             </small>
                                             <?php if (!empty($sshP['sources'])): ?>
-                                                <small class="text-muted d-block" style="font-size: 0.7rem;">
+                                                <small class="text-muted d-block" style="font-size: 12px;">
                                                     Permitted: <?php echo htmlspecialchars(implode(', ', $sshP['sources'])); ?>
                                                 </small>
                                             <?php endif; ?>
                                             <?php if ($sshP['service'] === 'enabled'): ?>
-                                                <small class="d-block mt-1" style="font-size: 0.7rem;">
+                                                <small class="d-block mt-1" style="font-size: 12px;">
                                                     <span class="text-muted">root login</span>
                                                     <span class="text-<?php echo $sshP['root_login'] ? 'warning' : 'muted'; ?>">
                                                         <?php echo $sshP['root_login'] ? 'permitted' : 'denied'; ?></span>
@@ -4106,7 +4130,7 @@ initializeSSHKeys();
                                                 <?php echo htmlspecialchars($apiP['detail']); ?>
                                             </small>
                                             <?php if (!empty($apiP['skew']) && abs((int)$apiP['skew']) > 60): ?>
-                                                <small class="text-warning d-block" style="font-size: 0.7rem;">
+                                                <small class="text-warning d-block" style="font-size: 12px;">
                                                     Clock skew <?php echo (int)$apiP['skew']; ?>s
                                                 </small>
                                             <?php endif; ?>

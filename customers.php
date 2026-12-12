@@ -291,7 +291,7 @@ require_once __DIR__ . '/inc/header.php';
                                                             onclick="editSite(this)"><i class="fa fa-pen"></i></button>
                                                     <?php endif; ?>
                                                     <?php if ($can_manage && (int)$st['firewall_count'] === 0): ?>
-                                                    <form method="post" class="d-inline ms-2" onsubmit="return confirm('Delete this site?')">
+                                                    <form method="post" class="d-inline ms-2" data-confirm="Delete this site?">
                                                         <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
                                                         <input type="hidden" name="site_id" value="<?php echo (int)$st['id']; ?>">
                                                         <button type="submit" name="delete_site" class="btn btn-link btn-sm p-0 text-danger" title="Delete site">
@@ -328,7 +328,7 @@ require_once __DIR__ . '/inc/header.php';
                                         </button>
                                         <?php endif; ?>
                                         <?php if ($can_manage && $customer['firewall_count'] == 0): ?>
-                                        <form method="post" class="d-inline" onsubmit="return confirm('Are you sure you want to delete this customer?')">
+                                        <form method="post" class="d-inline" data-confirm="Are you sure you want to delete this customer?">
                                             <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
                                             <input type="hidden" name="customer_id" value="<?php echo $customer['id']; ?>">
                                             <button type="submit" name="delete_customer" class="btn btn-sm btn-danger">

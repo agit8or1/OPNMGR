@@ -21,34 +21,34 @@ include __DIR__ . '/inc/header.php';
 <style>
 /* Dark theme text colors */
 h4, h3, h1, h2, h5, h6 {
-    color: #e2e8f0 !important;
+    color: var(--cs-color-text-primary) !important;
 }
 
 p, td, th, span, strong, small, li {
-    color: #cbd5e1 !important;
+    color: var(--cs-color-text-primary) !important;
 }
 
 .text-muted {
-    color: #94a3b8 !important;
+    color: var(--cs-color-status-info-text) !important;
 }
 
 .card-body p {
-    color: #cbd5e1 !important;
+    color: var(--cs-color-text-primary) !important;
 }
 
 .card {
-    color: #e2e8f0 !important;
+    color: var(--cs-color-text-primary) !important;
 }
 
 .card-header {
-    color: #e2e8f0 !important;
+    color: var(--cs-color-text-primary) !important;
 }
 
 .card.bg-primary h1, .card.bg-primary p,
 .card.bg-success h1, .card.bg-success p,
 .card.bg-info h1, .card.bg-info p,
 .card.bg-secondary h1, .card.bg-secondary p {
-    color: #ffffff !important;
+    color: var(--cs-color-text-primary) !important;
 }
 </style>
 

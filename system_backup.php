@@ -168,13 +168,13 @@ require_once 'inc/header.php';
             
             <div class="row text-center mt-3">
                 <div class="col-6 mb-3">
-                    <div class="p-3" style="background: rgba(40,167,69,0.1); border-radius: 8px;">
+                    <div class="p-3" style="background: var(--cs-color-status-success-subtle); border-radius: 8px;">
                         <h2 class="text-success mb-0"><?php echo count($backups); ?></h2>
                         <small class="text-muted">Total Backups</small>
                     </div>
                 </div>
                 <div class="col-6 mb-3">
-                    <div class="p-3" style="background: rgba(23,162,184,0.1); border-radius: 8px;">
+                    <div class="p-3" style="background: var(--cs-color-status-info-subtle); border-radius: 8px;">
                         <h2 class="text-info mb-0">
                             <?php 
                             $totalSize = array_sum(array_column($backups, 'size'));
@@ -320,17 +320,19 @@ require_once 'inc/header.php';
 </form>
 
 <script>
-function confirmRestore(filename) {
-    if (confirm('⚠️ WARNING: This will OVERWRITE the current system with data from the backup!\n\n' +
+async function confirmRestore(filename) {
+    if ((await opnmgrConfirm('⚠️ WARNING: This will OVERWRITE the current system with data from the backup!\n\n' +
                 'The entire database (firewalls, users, settings) is replaced.\n' +
                 '.env and SSH keys are not changed.\n\n' +
-                'Are you absolutely sure you want to restore from:\n' + filename + '?')) {
+                'Are you absolutely sure you want to restore from:\n' + filename + '?'))) {
         document.getElementById('restoreBackupFile').value = filename;
         document.getElementById('restoreForm').submit();
     }
 }
 
-function confirmUploadRestore() {
+async function confirmUploadRestore() {
+    // The click event, captured before the confirmation dialog (window.event is gone after an await).
+    const event = window.event;
     const fileInput = document.getElementById('backup_upload');
     
     if (!fileInput.files || fileInput.files.length === 0) {
@@ -360,7 +362,7 @@ function confirmUploadRestore() {
         return;
     }
     
-    if (confirm('⚠️ CRITICAL WARNING: This will COMPLETELY OVERWRITE the current system!\n\n' +
+    if ((await opnmgrConfirm('⚠️ CRITICAL WARNING: This will COMPLETELY OVERWRITE the current system!\n\n' +
                 'The uploaded backup will replace:\n' +
                 '- ALL database data (firewalls, users, settings, history)\n' +
                 '- ALL configuration files\n' +
@@ -368,7 +370,7 @@ function confirmUploadRestore() {
                 '- ALL SSL certificates\n\n' +
                 'File: ' + filename + ' (' + fileSizeMB + ' MB)\n\n' +
                 '⚠️ Make sure you have a backup of the CURRENT system first!\n\n' +
-                'Continue with restore?')) {
+                'Continue with restore?'))) {
         
         // Show loading indicator
         const button = event.target;
@@ -381,8 +383,8 @@ function confirmUploadRestore() {
     }
 }
 
-function confirmDelete(filename) {
-    if (confirm('Are you sure you want to delete this backup?\n\n' + filename)) {
+async function confirmDelete(filename) {
+    if ((await opnmgrConfirm('Are you sure you want to delete this backup?\n\n' + filename))) {
         document.getElementById('deleteBackupFile').value = filename;
         document.getElementById('deleteForm').submit();
     }

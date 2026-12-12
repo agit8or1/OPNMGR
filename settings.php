@@ -1041,14 +1041,16 @@ function updateTunnelDisplay(data) {
     }).join('');
 }
 
-function resetAllTunnels() {
-    if (!confirm('⚠️ MASTER RESET - This will:\n\n' +
+async function resetAllTunnels() {
+    // The click event, captured before the confirmation dialog (window.event is gone after an await).
+    const event = window.event;
+    if (!(await opnmgrConfirm('⚠️ MASTER RESET - This will:\n\n' +
                  '• Kill ALL SSH tunnels (via kill -9)\n' +
                  '• Remove ALL nginx tunnel configs\n' +
                  '• Close ALL sessions in database\n' +
                  '• Clear firewall tunnel ports\n\n' +
                  '⚠️ Users will be disconnected from firewall UIs!\n\n' +
-                 'Continue?')) {
+                 'Continue?'))) {
         return;
     }
     
@@ -1085,9 +1087,11 @@ function resetAllTunnels() {
         });
 }
 
-function cleanupZombies() {
-    if (!confirm('Clean up zombie tunnels only?\n\n' +
-                 'This will kill SSH tunnels that have no active session in the database.')) {
+async function cleanupZombies() {
+    // The click event, captured before the confirmation dialog (window.event is gone after an await).
+    const event = window.event;
+    if (!(await opnmgrConfirm('Clean up zombie tunnels only?\n\n' +
+                 'This will kill SSH tunnels that have no active session in the database.'))) {
         return;
     }
     
@@ -1142,8 +1146,8 @@ function cleanupZombies() {
         });
 }
 
-function killTunnel(pid) {
-    if (!confirm(`Kill SSH tunnel (PID ${pid})?`)) {
+async function killTunnel(pid) {
+    if (!(await opnmgrConfirm(`Kill SSH tunnel (PID ${pid})?`))) {
         return;
     }
     
@@ -1181,8 +1185,8 @@ document.getElementById('tunnelManagementModal')?.addEventListener('hidden.bs.mo
     }
 });
 
-function killTunnel(sessionId) {
-    if (!confirm(`Kill tunnel for session ${sessionId}?`)) {
+async function killTunnel(sessionId) {
+    if (!(await opnmgrConfirm(`Kill tunnel for session ${sessionId}?`))) {
         return;
     }
     

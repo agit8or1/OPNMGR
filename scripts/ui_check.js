@@ -35,9 +35,12 @@ const PAGES = (process.env.UI_PAGES || [
   '/security_center.php', '/security_reputation.php', '/security_geo.php', '/security_feeds.php', '/security_scan.php', '/security_lookup.php?q=198.51.100.7',
   '/users.php', '/integrations.php', '/connected_applications.php', '/settings.php', '/settings_tasks.php', '/logs.php', '/admin_queue.php',
   '/about.php', '/profile.php', '/twofactor_setup.php', '/ui_showcase.php',
+  '/firewall_view.php?id=4', '/ai_reports.php', '/ai_settings.php', '/system_backup.php', '/system_update.php', '/nginx_logs.php',
+  '/package_builder.php', '/fail2ban.php', '/smtp_settings.php', '/branding.php', '/health_monitor.php', '/approved_commands.php',
 ].join(',')).split(',');
 const SHOT_PAGES = new Set(['/dashboard.php', '/firewalls.php', '/firewall_details.php?id=4', '/customers.php', '/incidents.php',
-  '/security_center.php', '/security_reputation.php', '/security_geo.php', '/ui_showcase.php']);
+  '/security_center.php', '/security_reputation.php', '/security_geo.php', '/ui_showcase.php', '/firewall_edit.php?id=4', '/ai_reports.php',
+  '/security_scan.php']);
 
 const slug = (p) => p.replace(/^\//, '').replace(/\.php/, '').replace(/[^a-z0-9]+/gi, '-').replace(/-+$/, '') || 'root';
 
@@ -130,6 +133,30 @@ const slug = (p) => p.replace(/^\//, '').replace(/\.php/, '').replace(/[^a-z0-9]
       }
     }
   }
+  // The shared confirmation dialog: Escape answers no and returns focus; the confirm button runs the action.
+  current = 'confirm-dialog';
+  await page.evaluateOnNewDocument(() => { try { localStorage.setItem('opnmgr-theme', 'light'); } catch (e) {} });
+  await page.setViewport({ width: 1440, height: 900 });
+  await page.goto(BASE + '/ui_showcase.php', { waitUntil: 'networkidle2' });
+  await page.click('#sc-confirm');
+  await page.waitForSelector('#opnmgr-confirm.show', { timeout: 3000 }).catch(() => add('error', 'confirm', 'dialog did not open'));
+  await new Promise((r) => setTimeout(r, 500));
+  const cd = await page.evaluate(() => ({ title: document.getElementById('opnmgr-confirm-title').textContent, focusIn: !!document.activeElement.closest('#opnmgr-confirm'),
+                                          danger: !!document.querySelector('#opnmgr-confirm [data-role="ok"].btn-danger') }));
+  if (cd.title !== 'Delete fw-lab-03?' || !cd.focusIn || !cd.danger) { add('error', 'confirm', 'dialog content or focus wrong: ' + JSON.stringify(cd)); }
+  await page.keyboard.press('Escape');
+  await new Promise((r) => setTimeout(r, 500));
+  const esc = await page.evaluate(() => ({ res: document.getElementById('sc-confirm-result').textContent, focus: document.activeElement.id }));
+  if (esc.res !== 'Not confirmed' || esc.focus !== 'sc-confirm') { add('error', 'confirm', 'Escape did not answer no and return focus: ' + JSON.stringify(esc)); }
+  await page.click('#sc-confirm');
+  await page.waitForSelector('#opnmgr-confirm.show', { timeout: 3000 }).catch(() => {});
+  await new Promise((r) => setTimeout(r, 500));   // let the fade-in finish before clicking
+  await page.click('#opnmgr-confirm [data-role="ok"]');
+  await new Promise((r) => setTimeout(r, 500));
+  const okd = await page.evaluate(() => document.getElementById('sc-confirm-result').textContent);
+  if (okd !== 'Confirmed') { add('error', 'confirm', 'confirming did not run the action'); }
+  if (SHOTS) { await page.click('#sc-confirm'); await new Promise((r) => setTimeout(r, 400)); await page.screenshot({ path: path.join(OUT, 'confirm-dialog-light-1440.png') }); await page.keyboard.press('Escape'); }
+
   // Collapsed rail and the phone drawer, once each.
   await page.evaluateOnNewDocument(() => { try { localStorage.setItem('opnmgr-theme', 'dark'); localStorage.setItem('opnmgr-sidebar', 'collapsed'); } catch (e) {} });
   await page.setViewport({ width: 1440, height: 900 });

@@ -713,9 +713,9 @@
     {
       "id": "ui.dashboard", "category": "ui", "title": "Fleet dashboard and navigation",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
-      "note": "Roll-up tiles and per-firewall health table.",
+      "note": "Roll-up tiles and per-firewall health table. 3.92.0: rebuilt on the design system (attention first, scoped to the user's customers, which it was not before), tested in tests/design_system_test.php; the new layout is not yet confirmed on the production installation.",
       "implementation": ["dashboard.php", "inc/navigation.php"],
-      "tests": ["tests/dashboard_scan_grade_test.php", "tests/referenced_files_test.php"]
+      "tests": ["tests/dashboard_scan_grade_test.php", "tests/design_system_test.php", "tests/referenced_files_test.php"]
     },
     {
       "id": "ui.theme", "category": "ui", "title": "Light and dark themes",
@@ -741,7 +741,7 @@
     {
       "id": "ui.accessibility", "category": "ui", "title": "Accessibility review (keyboard, contrast, screen readers)",
       "scope": "future", "development": "partial", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "3.91.0: skip link, named navigation landmark, aria-current, keyboard-operable groups, rail flyouts and phone drawer with focus management, visible focus everywhere, reduced motion, 250 contrast pairs computed in CI, unnamed controls fixed on nine pages, and a Puppeteer check of every page (overflow, names, h1, errors). Not done: axe-core scanning, a screen-reader pass, 75 browser confirm() dialogs, sub-12px text on some pages.",
+      "note": "3.91.0: skip link, named navigation landmark, aria-current, keyboard-operable groups, rail flyouts and phone drawer with focus management, visible focus everywhere, reduced motion, 250 contrast pairs computed in CI, unnamed controls fixed on nine pages, and a Puppeteer check of every page (overflow, names, h1, errors). 3.92.0: one accessible confirmation dialog replaces all 75 browser confirm() calls (focus managed, destructive questions start on Cancel); sub-12px text down to 2. Not done: axe-core scanning, a screen-reader pass.",
       "reason": "A formal accessibility audit is scheduled for a later release.",
       "implementation": ["inc/header.php", "assets/js/sidebar.js", "scripts/ui_check.js"],
       "tests": ["tests/design_system_test.php"]
@@ -967,9 +967,9 @@
     },
     {
       "id": "ui.page_sweep", "category": "ui", "title": "Per-page sweep onto the design system (inline colours, confirm dialogs, page headers)",
-      "scope": "current", "development": "early", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "3.91.0 covers the shell, sign-in and two-factor, phone overflow on six pages and unnamed controls on nine. Still to sweep: 624 inline style attributes, 679 hex colours, 36 style blocks and 75 confirm() calls in pages (ceilings in scripts/design-drift.json), the dashboard redesign and the firewall and Security Center screens.",
-      "implementation": ["scripts/design-drift.json"],
+      "scope": "current", "development": "partial", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.91.0: shell, sign-in, phone overflow, unnamed controls. 3.92.0: dashboard rebuilt; browser confirm() 75 -> 0 (shared dialog); colour sweep of 27 pages (hex 679 -> 162, sub-12px sizes 38 -> 2); themed charts on firewall details. Remaining: hex colours mostly in JavaScript, 576 inline style attributes and 36 style blocks (layout), page headers everywhere, firewall list/details reorganisation, Security Center polish.",
+      "implementation": ["scripts/design-drift.json", "scripts/ui_sweep_colours.py", "assets/js/confirm.js"],
       "tests": ["tests/design_system_test.php"],
       "docs": "docs/ux/UI_AUDIT.md"
     }

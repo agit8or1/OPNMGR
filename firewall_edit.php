@@ -200,10 +200,10 @@ include __DIR__ . '/inc/header.php';
                         <div class="row">
                             <div class="col-md-6">
                                 <div class="mb-3">
-                                    <label for="hostname" class="form-label" style="display: block!important; visibility: visible!important; opacity: 1!important; color: #fff!important; font-weight: 500!important; font-size: 1rem!important; margin-bottom: 0.5rem!important;">Firewall Hostname *</label>
+                                    <label for="hostname" class="form-label">Firewall Hostname *</label>
                                     <input type="text" class="form-control" id="hostname" name="hostname"
                                            value="<?php echo htmlspecialchars($firewall['hostname']); ?>" required
-                                           style="background-color: rgba(255,255,255,0.15)!important; border-color: rgba(138,180,248,0.5)!important; color: #fff!important; font-weight: 500;">
+                                          >
                                 </div>
                             </div>
                             <div class="col-md-6">
@@ -211,12 +211,10 @@ include __DIR__ . '/inc/header.php';
                                 $fw_customer_id = (int)($firewall['customer_id'] ?? 0);
                                 $fw_site_id     = (int)($firewall['site_id'] ?? 0);
                                 $all_sites      = site_list();
-                                $sel_style = 'background-color: rgba(255,255,255,0.15)!important; border-color: rgba(138,180,248,0.5)!important; color: #fff!important; font-weight: 500;';
-                                $lbl_style = 'display: block!important; visibility: visible!important; opacity: 1!important; color: #fff!important; font-weight: 500!important; font-size: 1rem!important; margin-bottom: 0.5rem!important;';
                                 ?>
                                 <div class="mb-3">
-                                    <label for="customer_id" class="form-label" style="<?php echo $lbl_style; ?>">Customer</label>
-                                    <select class="form-select" id="customer_id" name="customer_id" style="<?php echo $sel_style; ?>">
+                                    <label for="customer_id" class="form-label">Customer</label>
+                                    <select class="form-select" id="customer_id" name="customer_id">
                                         <option value="">-- Unassigned --</option>
                                         <?php foreach (customer_list() as $customer): ?>
                                             <option value="<?php echo (int)$customer['id']; ?>"
@@ -228,8 +226,8 @@ include __DIR__ . '/inc/header.php';
                                     </select>
                                 </div>
                                 <div class="mb-3">
-                                    <label for="site_id" class="form-label" style="<?php echo $lbl_style; ?>">Site <span class="text-muted" style="font-weight:400">(optional)</span></label>
-                                    <select class="form-select" id="site_id" name="site_id" style="<?php echo $sel_style; ?>">
+                                    <label for="site_id" class="form-label">Site <span class="text-muted">(optional)</span></label>
+                                    <select class="form-select" id="site_id" name="site_id">
                                         <option value="">-- None --</option>
                                         <?php foreach ($all_sites as $st): ?>
                                             <option value="<?php echo (int)$st['id']; ?>"
@@ -239,7 +237,7 @@ include __DIR__ . '/inc/header.php';
                                             </option>
                                         <?php endforeach; ?>
                                     </select>
-                                    <div class="form-text" style="color:#9aa0a6">Sites are managed on the Customers page.</div>
+                                    <div class="form-text">Sites are managed on the Customers page.</div>
                                 </div>
                                 <script>
                                 // Only offer sites belonging to the selected customer, so an
@@ -271,8 +269,8 @@ include __DIR__ . '/inc/header.php';
                                 ][$locSrc] ?? 'Not located yet';
                                 ?>
                                 <div class="mb-3 mt-3">
-                                    <label class="form-label" style="<?php echo $lbl_style; ?>">Map location</label>
-                                    <div class="small mb-2" style="color:#cfd3d7">
+                                    <label class="form-label">Map location</label>
+                                    <div class="small mb-2">
                                         <?php echo htmlspecialchars($locText); ?>
                                         <?php if (!empty($firewall['latitude']) || !empty($firewall['longitude'])): ?>
                                             <span class="text-muted">(<?php echo htmlspecialchars(number_format((float)$firewall['latitude'], 5) . ', ' . number_format((float)$firewall['longitude'], 5)); ?>)</span>
@@ -281,28 +279,28 @@ include __DIR__ . '/inc/header.php';
                                     </div>
                                     <div class="form-check form-check-inline">
                                         <input class="form-check-input" type="radio" name="location_mode" id="loc_auto" value="auto" <?php echo $locSrc !== 'manual' ? 'checked' : ''; ?>>
-                                        <label class="form-check-label" for="loc_auto" style="color:#fff">Automatic (site address, then customer address, then WAN IP)</label>
+                                        <label class="form-check-label" for="loc_auto">Automatic (site address, then customer address, then WAN IP)</label>
                                     </div>
                                     <div class="form-check form-check-inline">
                                         <input class="form-check-input" type="radio" name="location_mode" id="loc_manual" value="manual" <?php echo $locSrc === 'manual' ? 'checked' : ''; ?>>
-                                        <label class="form-check-label" for="loc_manual" style="color:#fff">Manual</label>
+                                        <label class="form-check-label" for="loc_manual">Manual</label>
                                     </div>
                                     <div class="row g-2 mt-1">
-                                        <div class="col-6"><input class="form-control" style="<?php echo $sel_style; ?>" name="latitude" placeholder="Latitude" aria-label="Latitude"
+                                        <div class="col-6"><input class="form-control" name="latitude" placeholder="Latitude" aria-label="Latitude"
                                             value="<?php echo $locSrc === 'manual' ? htmlspecialchars((string)$firewall['latitude']) : ''; ?>"></div>
-                                        <div class="col-6"><input class="form-control" style="<?php echo $sel_style; ?>" name="longitude" placeholder="Longitude" aria-label="Longitude"
+                                        <div class="col-6"><input class="form-control" name="longitude" placeholder="Longitude" aria-label="Longitude"
                                             value="<?php echo $locSrc === 'manual' ? htmlspecialchars((string)$firewall['longitude']) : ''; ?>"></div>
                                     </div>
-                                    <div class="form-text" style="color:#9aa0a6">Addresses are located with OpenStreetMap Nominatim; set the address on the Customers page (customer or site).</div>
+                                    <div class="form-text">Addresses are located with OpenStreetMap Nominatim; set the address on the Customers page (customer or site).</div>
                                 </div>
                         </div>                        <div class="mb-3">
-                            <label for="notes" class="form-label" style="display: block!important; visibility: visible!important; opacity: 1!important; color: #fff!important; font-weight: 500!important; font-size: 1rem!important; margin-bottom: 0.5rem!important;">Notes</label>
+                            <label for="notes" class="form-label">Notes</label>
                             <textarea class="form-control" id="notes" name="notes" rows="3"
-                                      style="background-color: rgba(255,255,255,0.15)!important; border-color: rgba(138,180,248,0.5)!important; color: #fff!important; font-weight: 500;"><?php echo htmlspecialchars($firewall['notes'] ?? ''); ?></textarea>
+                                     ><?php echo htmlspecialchars($firewall['notes'] ?? ''); ?></textarea>
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label" style="display: block!important; visibility: visible!important; opacity: 1!important; color: #fff!important; font-weight: 500!important; font-size: 1rem!important; margin-bottom: 0.5rem!important;">Bandwidth test</label>
+                            <label class="form-label">Bandwidth test</label>
                             <div class="row g-2">
                                 <div class="col-md-6"><input class="form-control" name="speedtest_server" maxlength="255"
                                     placeholder="iperf3 server(s): host[:port], comma separated (blank = default)"
@@ -346,8 +344,8 @@ include __DIR__ . '/inc/header.php';
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label" style="display: block!important; visibility: visible!important; opacity: 1!important; color: #fff!important; font-weight: 500!important; font-size: 1rem!important; margin-bottom: 0.5rem!important;">Tags</label>
-                            <div class="border rounded p-2" style="border-color: rgba(138,180,248,0.5)!important; max-height: 150px; overflow-y: auto;">
+                            <label class="form-label">Tags</label>
+                            <div class="border rounded p-2">
                                 <?php foreach ($available_tags as $tag): ?>
                                 <div class="form-check">
                                     <input class="form-check-input" type="checkbox" name="tags[]"
@@ -361,7 +359,7 @@ include __DIR__ . '/inc/header.php';
                                 </div>
                                 <?php endforeach; ?>
                             </div>
-                            <div class="form-text" style="color: #8ab4f8;">Check tags to assign to this firewall.</div>
+                            <div class="form-text">Check tags to assign to this firewall.</div>
                         </div>
 
                         <div class="row mt-4">

@@ -327,8 +327,8 @@ function showAdditionalData(data) {
     new bootstrap.Modal(document.getElementById('additionalDataModal')).show();
 }
 
-function cleanupLogs() {
-    if (confirm('This will permanently delete logs older than 30 days. Are you sure?')) {
+async function cleanupLogs() {
+    if ((await opnmgrConfirm('This will permanently delete logs older than 30 days. Are you sure?'))) {
         fetch('/api/cleanup_logs.php', {
             method: 'POST',
             headers: {'X-CSRF-Token': csrfToken, 
@@ -350,9 +350,9 @@ function cleanupLogs() {
     }
 }
 
-function clearAllLogs() {
-    if (confirm('This will permanently delete ALL logs. This action cannot be undone. Are you sure?')) {
-        if (confirm('Are you absolutely sure? This will delete all system logs permanently.')) {
+async function clearAllLogs() {
+    if ((await opnmgrConfirm('This will permanently delete ALL logs. This action cannot be undone. Are you sure?'))) {
+        if ((await opnmgrConfirm('Are you absolutely sure? This will delete all system logs permanently.'))) {
             fetch('/api/clear_all_logs.php', {
                 method: 'POST',
                 headers: {'X-CSRF-Token': csrfToken, 

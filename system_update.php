@@ -241,8 +241,8 @@ include __DIR__ . '/inc/header.php';
     color: var(--text-secondary);
     margin: 8px 0 0;
     padding: 10px 12px;
-    background: rgba(127, 127, 127, 0.10);
-    border-left: 3px solid rgba(127, 127, 127, 0.35);
+    background: var(--cs-color-bg-sunken);
+    border-left: 3px solid var(--cs-color-border-subtle);
     border-radius: 0 4px 4px 0;
     font-size: 0.8rem;
     line-height: 1.5;
@@ -258,7 +258,7 @@ include __DIR__ . '/inc/header.php';
 }
 
 .update-log {
-    color: #e2e8f0;
+    color: var(--cs-color-text-primary);
 }
 
 .version-badge {
@@ -298,8 +298,8 @@ include __DIR__ . '/inc/header.php';
 }
 
 .warning-box {
-    background: #fef3c7;
-    border: 2px solid #f59e0b;
+    background: var(--cs-color-status-warning-subtle);
+    border: 2px solid var(--cs-color-status-warning-graphic);
     border-radius: 6px;
     padding: 1rem;
     margin-bottom: 1rem;
@@ -310,30 +310,30 @@ include __DIR__ . '/inc/header.php';
     border-left: 3px solid var(--border);
     margin-left: 0.5rem;
     margin-bottom: 0.25rem;
-    color: #94a3b8;
+    color: var(--cs-color-status-info-text);
     font-size: 0.9rem;
     transition: all 0.3s ease;
 }
 
 .progress-step.active {
-    border-left-color: #3b82f6;
-    color: #e2e8f0;
-    background: rgba(59, 130, 246, 0.1);
+    border-left-color: var(--cs-color-status-info-graphic);
+    color: var(--cs-color-status-info-text);
+    background: var(--cs-color-status-info-subtle);
 }
 
 .progress-step.completed {
-    border-left-color: #22c55e;
-    color: #e2e8f0;
+    border-left-color: var(--cs-color-status-success-graphic);
+    color: var(--cs-color-text-primary);
 }
 
 .progress-step.failed {
-    border-left-color: #ef4444;
-    color: #fca5a5;
+    border-left-color: var(--cs-color-status-danger-graphic);
+    color: var(--cs-color-status-danger-text);
 }
 
 .progress-step.warned {
-    border-left-color: #f59e0b;
-    color: #fde68a;
+    border-left-color: var(--cs-color-status-warning-graphic);
+    color: var(--cs-color-status-warning-text);
 }
 
 @keyframes spin {
@@ -354,7 +354,7 @@ include __DIR__ . '/inc/header.php';
         <div class="alert alert-<?php echo $message_type; ?> alert-dismissible fade show">
             <i class="fas fa-<?php echo $message_type === 'success' ? 'check-circle' : 'exclamation-triangle'; ?> me-2"></i>
             <?php echo htmlspecialchars($message); ?>
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
     <?php endif; ?>
 
@@ -476,7 +476,7 @@ include __DIR__ . '/inc/header.php';
                     </div>
                 </div>
                 <div class="mt-3" id="progress-bar-container">
-                    <div class="progress" style="height: 8px; background: #334155;">
+                    <div class="progress" style="height: 8px; background: var(--cs-color-status-info-subtle);">
                         <div class="progress-bar bg-primary" id="update-progress-bar" role="progressbar" style="width: 0%; transition: width 0.3s ease;"></div>
                     </div>
                     <small id="progress-text" class="text-muted mt-1 d-block">Starting update...</small>
@@ -566,8 +566,10 @@ const csrfToken = '<?php echo csrf_token(); ?>';
 const totalSteps = 7;
 let completedSteps = 0;
 
-function startUpdate() {
-    if (!confirm('Are you sure you want to update? This will pull the latest code from GitHub.')) return;
+async function startUpdate() {
+    // The click event, captured before the confirmation dialog (window.event is gone after an await).
+    const event = window.event;
+    if (!(await opnmgrConfirm('Are you sure you want to update? This will pull the latest code from GitHub.'))) return;
 
     document.getElementById('btn-update').disabled = true;
     document.getElementById('btn-update').innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Updating...';

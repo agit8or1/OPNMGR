@@ -173,7 +173,7 @@ include __DIR__ . '/inc/header.php';
                                 $tag_colors = explode(', ', $firewall['tag_colors']);
                                 foreach ($tag_names as $index => $tag_name): 
                                 ?>
-                                    <span class="badge me-1" style="background-color: <?php echo htmlspecialchars($tag_colors[$index]); ?>; color: white;">
+                                    <span class="badge me-1" style="background-color: <?php echo htmlspecialchars($tag_colors[$index]); ?>; color: var(--cs-color-text-primary);">
                                         <?php echo htmlspecialchars($tag_name); ?>
                                     </span>
                                 <?php endforeach; ?>
@@ -297,7 +297,7 @@ include __DIR__ . '/inc/header.php';
                             foreach ($all_tags as $tag): 
                             ?>
                                 <option value="<?php echo $tag['id']; ?>" 
-                                        style="background-color: <?php echo htmlspecialchars($tag['color']); ?>; color: white;"
+                                        style="background-color: <?php echo htmlspecialchars($tag['color']); ?>; color: var(--cs-color-text-primary);"
                                         <?php echo in_array($tag['id'], $selected_tag_ids) ? 'selected' : ''; ?>>
                                     <?php echo htmlspecialchars($tag['name']); ?>
                                 </option>
@@ -327,8 +327,8 @@ function toggleEditMode() {
     new bootstrap.Modal(document.getElementById('editFirewallModal')).show();
 }
 
-function uninstallAgent() {
-    if (confirm("Are you sure you want to uninstall the agent? This will stop monitoring but keep the firewall entry in the system.")) {
+async function uninstallAgent() {
+    if ((await opnmgrConfirm("Are you sure you want to uninstall the agent? This will stop monitoring but keep the firewall entry in the system."))) {
         const uninstallCommand = `curl -k -s ${managerBaseUrl}/uninstall_agent.php?firewall_id=${firewallId} | sh`;
         
         // Show the command to the user
@@ -426,8 +426,10 @@ function formatFileSize(bytes) {
     return size.toFixed(1) + ' ' + units[unitIndex];
 }
 
-function createBackup() {
-    if (!confirm('Create a new backup of this firewall\'s configuration?')) {
+async function createBackup() {
+    // The click event, captured before the confirmation dialog (window.event is gone after an await).
+    const event = window.event;
+    if (!(await opnmgrConfirm('Create a new backup of this firewall\'s configuration?'))) {
         return;
     }
     
@@ -469,8 +471,8 @@ function downloadBackup(backupId) {
     window.location.href = `/api/download_backup.php?id=${backupId}`;
 }
 
-function restoreBackup(backupId) {
-    if (!confirm('WARNING: This will restore the firewall configuration to this backup.\n\nThe firewall will reload and you may lose connectivity temporarily.\n\nAre you sure you want to continue?')) {
+async function restoreBackup(backupId) {
+    if (!(await opnmgrConfirm('WARNING: This will restore the firewall configuration to this backup.\n\nThe firewall will reload and you may lose connectivity temporarily.\n\nAre you sure you want to continue?'))) {
         return;
     }
     
@@ -497,8 +499,8 @@ function restoreBackup(backupId) {
     });
 }
 
-function deleteBackup(backupId) {
-    if (!confirm('Are you sure you want to delete this backup? This action cannot be undone.')) {
+async function deleteBackup(backupId) {
+    if (!(await opnmgrConfirm('Are you sure you want to delete this backup? This action cannot be undone.'))) {
         return;
     }
     

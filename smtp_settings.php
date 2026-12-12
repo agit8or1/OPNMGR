@@ -144,7 +144,7 @@ include __DIR__ . '/inc/header.php';
                         </div>
                         <div class="col-md-3">
                             <label class="form-label fw-bold" style="font-size: 0.85rem;">Port</label>
-                            <input type="number" name="smtp_port" class="form-control form-control-sm" value="<?php echo htmlspecialchars($smtp_port); ?>" min="1" max="65535" required>
+                            <input type="number" name="smtp_port" aria-label="SMTP port" class="form-control form-control-sm" value="<?php echo htmlspecialchars($smtp_port); ?>" min="1" max="65535" required>
                         </div>
                         <div class="col-md-3">
                             <label class="form-label fw-bold" style="font-size: 0.85rem;">Encryption</label>

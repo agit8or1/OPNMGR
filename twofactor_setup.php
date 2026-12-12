@@ -105,7 +105,7 @@ require_once __DIR__ . '/inc/header.php';
                                 <label for="disable_code" class="form-label">Current code</label>
                                 <input type="text" name="disable_code" id="disable_code" class="form-control" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
                             </div>
-                            <button type="submit" name="disable_2fa" class="btn btn-danger" onclick="return confirm('Are you sure you want to disable 2FA?')">
+                            <button type="submit" name="disable_2fa" class="btn btn-danger" data-confirm="Are you sure you want to disable 2FA?">
                                 <i class="fa fa-times me-2"></i>Disable 2FA
                             </button>
                         </form>

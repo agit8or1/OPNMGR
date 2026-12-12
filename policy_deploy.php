@@ -133,12 +133,12 @@ include __DIR__ . '/inc/header.php';
         </div>
         <div class="d-flex gap-2">
             <?php if ($dep['status'] === 'planned' && $approvable && can('template.approve')): ?>
-            <form method="post" onsubmit="return confirm('Approve these exact plans? The approval is bound to each plan and configuration fingerprint.')">
+            <form method="post" data-confirm="Approve these exact plans? The approval is bound to each plan and configuration fingerprint.">
                 <input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>"><input type="hidden" name="action" value="approve">
                 <button class="btn btn-sm btn-warning"><i class="fas fa-stamp me-1"></i>Approve <?php echo count($approvable); ?> plan(s)</button></form>
             <?php endif; ?>
             <?php if ($dep['status'] === 'approved' && can('template.apply')): ?>
-            <form method="post" onsubmit="return confirm('Apply to the approved firewalls, one at a time in ring order? Each is re-checked first.')">
+            <form method="post" data-confirm="Apply to the approved firewalls, one at a time in ring order? Each is re-checked first.">
                 <input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>"><input type="hidden" name="action" value="execute">
                 <button class="btn btn-sm btn-danger"><i class="fas fa-play me-1"></i>Apply</button></form>
             <?php endif; ?>

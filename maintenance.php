@@ -171,7 +171,7 @@ include __DIR__ . '/inc/header.php';
                         <td class="small text-muted"><?php echo htmlspecialchars($w['created_by_username'] ?: 'system'); ?></td>
                         <td class="text-end">
                             <?php if (in_array($w['status'], ['scheduled','active'], true)): ?>
-                            <form method="post" class="d-inline" onsubmit="return confirm('Cancel this maintenance window?')">
+                            <form method="post" class="d-inline" data-confirm="Cancel this maintenance window?">
                                 <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
                                 <input type="hidden" name="window_id" value="<?php echo (int)$w['id']; ?>">
                                 <button class="btn btn-sm btn-outline-danger" name="cancel">Cancel</button>

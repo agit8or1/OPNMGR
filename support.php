@@ -43,7 +43,7 @@ include __DIR__ . '/inc/header.php';
 }
 
 .issue-item.closed {
-    border-left-color: #8b5cf6;
+    border-left-color: var(--cs-color-status-pending-graphic);
     opacity: 0.8;
 }
 
@@ -137,7 +137,7 @@ include __DIR__ . '/inc/header.php';
 }
 
 .issue-item a:hover h6 {
-    color: #60a5fa;
+    color: var(--cs-color-status-info-text);
 }
 </style>
 

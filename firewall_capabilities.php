@@ -136,7 +136,7 @@ include __DIR__ . '/inc/header.php';
                     <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
                     <input type="hidden" name="id" value="<?php echo $id; ?>">
                     <button class="btn btn-sm btn-outline-secondary" name="toggle_lab" value="1"
-                        onclick="return confirm('<?php echo $isLab ? 'Remove the lab designation?' : 'Designate this firewall as a lab device? Untested write operations (including template application) will be allowed on it.'; ?>')">
+                        data-confirm="<?php echo $isLab ? 'Remove the lab designation?' : 'Designate this firewall as a lab device? Untested write operations (including template application) will be allowed on it.'; ?>" data-confirm-danger>
                         <?php echo $isLab ? 'Remove lab designation' : 'Designate as lab device'; ?></button>
                 </form>
                 <?php endif; ?>

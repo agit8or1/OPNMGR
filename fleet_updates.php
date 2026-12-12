@@ -214,7 +214,7 @@ include __DIR__ . '/inc/header.php';
                                        maxlength="200" placeholder="Override reason (if held)" title="Only needed to start a ring over failing or stale customer checks. Audited.">
                                 <?php endif; ?>
                                 <button class="btn btn-sm btn-primary" name="start_ring"
-                                        onclick="return confirm('Start this ring? Updates will be dispatched to eligible firewalls.')">Start ring</button>
+                                        data-confirm="Start this ring? Updates will be dispatched to eligible firewalls.">Start ring</button>
                                 <button class="btn btn-sm btn-outline-secondary" name="dispatch" title="Re-check held targets">Refresh</button>
                             </form>
                             <?php endif; ?>
@@ -296,7 +296,7 @@ include __DIR__ . '/inc/header.php';
                                 <span class="badge bg-<?php echo $f['carp_state'] === 'MASTER' ? 'primary' : 'secondary'; ?>">
                                     <?php echo htmlspecialchars($f['carp_state'] ?: 'INIT'); ?></span>
                                 <?php if ($f['ha_peer_hostname']): ?>
-                                    <div class="text-muted" style="font-size:.7rem">
+                                    <div class="text-muted" style="font-size:12px">
                                         ↔ <?php echo htmlspecialchars($f['ha_peer_hostname']); ?></div>
                                 <?php endif; ?>
                             <?php else: ?><span class="text-muted">—</span><?php endif; ?>
@@ -304,7 +304,7 @@ include __DIR__ . '/inc/header.php';
                         <td class="small text-muted">
                             <?php if ($f['last_update_attempt_at']): ?>
                                 <?php echo htmlspecialchars($f['last_update_result'] ?: '—'); ?>
-                                <div style="font-size:.7rem"><?php echo htmlspecialchars($f['last_update_attempt_at']); ?></div>
+                                <div style="font-size:12px"><?php echo htmlspecialchars($f['last_update_attempt_at']); ?></div>
                             <?php else: ?>—<?php endif; ?>
                         </td>
                     </tr>
@@ -352,7 +352,7 @@ include __DIR__ . '/inc/header.php';
                 </div>
                 <div class="col-md-2 d-grid">
                     <button class="btn btn-primary btn-sm" name="create_campaign"
-                            onclick="return confirm('Create a campaign over the selected firewalls?')">
+                            data-confirm="Create a campaign over the selected firewalls?">
                         Create campaign
                     </button>
                 </div>

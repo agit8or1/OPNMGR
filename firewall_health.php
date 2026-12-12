@@ -222,7 +222,7 @@ include __DIR__ . '/inc/header.php';
                         <td class="small text-muted">
                             <?php echo htmlspecialchars($a['last_update_result'] ?: '—'); ?>
                             <?php if ($a['last_update_error']): ?>
-                                <div class="text-danger" style="font-size:.7rem">
+                                <div class="text-danger" style="font-size:12px">
                                     <?php echo htmlspecialchars(substr($a['last_update_error'], 0, 60)); ?></div>
                             <?php endif; ?>
                         </td>

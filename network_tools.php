@@ -248,7 +248,7 @@ require_once __DIR__ . '/inc/header.php';
                     </button>
                 </div>
                 <div class="card-body p-0">
-                    <div id="outputTerminal" style="background: #1e1e1e; color: #00ff00; font-family: 'Courier New', monospace; font-size: 13px; padding: 20px; min-height: 400px; max-height: 600px; overflow-y: auto; white-space: pre-wrap;"></div>
+                    <div id="outputTerminal" style="background: var(--cs-color-bg-sunken); color: var(--cs-color-status-success-text); font-family: 'Courier New', monospace; font-size: 13px; padding: 20px; min-height: 400px; max-height: 600px; overflow-y: auto; white-space: pre-wrap;"></div>
                 </div>
             </div>
         </div>
@@ -279,7 +279,7 @@ function addOutput(text, type = 'info') {
     const terminal = document.getElementById('outputTerminal');
     const timestamp = new Date().toLocaleTimeString();
     const color = type === 'error' ? '#ff5555' : type === 'success' ? '#50fa7b' : '#00ff00';
-    terminal.innerHTML += `<span style="color: #6272a4">[${timestamp}]</span> <span style="color: ${color}">${text}</span>\n`;
+    terminal.innerHTML += `<span style="color: var(--cs-color-status-info-text)">[${timestamp}]</span> <span style="color: ${color}">${text}</span>\n`;
     terminal.scrollTop = terminal.scrollHeight;
 }
 
@@ -382,16 +382,16 @@ if (firewallId > 0) {
 }
 
 #outputTerminal::-webkit-scrollbar-track {
-    background: #0d1117;
+    background: var(--cs-color-bg-sunken);
 }
 
 #outputTerminal::-webkit-scrollbar-thumb {
-    background: #30363d;
+    background: var(--cs-color-bg-sunken);
     border-radius: 5px;
 }
 
 #outputTerminal::-webkit-scrollbar-thumb:hover {
-    background: #484f58;
+    background: var(--cs-color-bg-sunken);
 }
 </style>
 

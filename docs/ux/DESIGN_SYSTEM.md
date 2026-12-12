@@ -111,6 +111,37 @@ Type: Inter (self-hosted), 14px body, 13px metadata, 12px minimum; monospace for
 Motion: 120 / 180 / 260ms; `prefers-reduced-motion: reduce` stops transitions and animations (spinners keep turning,
 always with text).
 
+## Confirmation
+
+One dialog for the whole console (`assets/js/confirm.js`, from 3.92.0); pages never call the browser's `confirm()`
+(the drift ceiling is 0).
+
+- Declarative: `data-confirm="Question"` on a form (asked on submit; the clicked submit button still reaches the
+  server), a link or a button (asked on click). Optional `data-confirm-title`, `data-confirm-label`,
+  `data-confirm-danger`.
+- Script: `if (!(await opnmgrConfirm('Delete this backup?'))) return;` or
+  `opnmgrConfirm({ title, message, confirmLabel, destructive })`. A function that awaits must be `async`; one that
+  needs the click event captures `window.event` before the `await`.
+- Escape, Cancel and clicking outside answer no; focus returns to the element that asked; a destructive question
+  (by flag or by wording: delete, remove, reset, reboot, restore, overwrite, kill, purge, clear, revoke …) gets a
+  danger button and starts on Cancel. The message keeps its line breaks; the first line becomes the title.
+
+## Dashboard
+
+Order of importance: **Needs attention** (open incidents by severity, offline firewalls, gateways and VPNs down,
+failed backups, unacknowledged drift, certificates) → KPI tiles (online, incidents, health, outages, updates, drift
+and backups) → the firewall table with status words, customer / site, health, scan grade and agent → Security
+(scan grades, IP reputation protection, threat feeds, blocked connections "not measured") → status chart with a text
+alternative → map → recent activity. Every query is limited to the user's customers. Charts read the status tokens
+and recolour on theme change.
+
+## Sweeping a page
+
+`python3 scripts/ui_sweep_colours.py page.php` maps literal colours in `style="…"` and `<style>` blocks to tokens by
+property and hue (text, surfaces, borders, status), raises sub-12px sizes to 12px, and gives text on a status tint
+that status's text colour. It never touches JavaScript, e-mail, PDF or shared customer reports. Review the diff, check
+the page in both themes, then lower the ceilings in `scripts/design-drift.json`.
+
 ## Checks
 
 - `php scripts/build_design_tokens.php --check`: `tokens.css` matches the JSON.
