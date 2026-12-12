@@ -259,8 +259,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_config'])) {
         if (!in_array($speedtest_interval, [0, 2, 4, 8, 12, 24])) {
             $speedtest_interval = 4;
         }
-        $customer_name = trim($_POST['customer_name'] ?? '');
-        $customer_group = trim($_POST['customer_group'] ?? '');
+        // Customer and site go through the assignment service (3.90.1): this form used to write free-text
+        // customer_name / customer_group, which left customer_id / site_id (what scoping, policies, reports and
+        // map locations use) unchanged and out of step with the name shown.
+        $assign_customer = (int)($_POST['customer_id'] ?? 0);
+        $assign_site = (int)($_POST['site_id'] ?? 0);
 
         // Handle tags - support both multi-select array and comma-separated string
         $tags_array = $_POST['tags'] ?? [];
@@ -274,8 +277,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_config'])) {
 
         try {
             // Update firewall basic fields
-            $stmt = db()->prepare('UPDATE firewalls SET checkin_interval = ?, speedtest_interval_hours = ?, customer_name = ?, customer_group = ?, allowed_webgui_ips = ? WHERE id = ?');
-            $stmt->execute([$checkin_interval, $speedtest_interval, $customer_name, $customer_group, $allowed_webgui_ips, $id]);
+            $stmt = db()->prepare('UPDATE firewalls SET checkin_interval = ?, speedtest_interval_hours = ?, allowed_webgui_ips = ? WHERE id = ?');
+            $stmt->execute([$checkin_interval, $speedtest_interval, $allowed_webgui_ips, $id]);
+            if (isset($_POST['customer_id'])) {
+                require_once __DIR__ . '/inc/customers.php';
+                if ($assign_customer > 0 && !scope_can_customer($assign_customer)) {
+                    throw new RuntimeException('Customer outside your scope');
+                }
+                $assign = save_firewall_assignment($id, $assign_customer ?: null, $assign_site ?: null);
+                if (!$assign['ok']) {
+                    throw new RuntimeException($assign['error']);
+                }
+            }
 
             // Handle tags - clear existing and insert new ones
             $stmt = db()->prepare('DELETE FROM firewall_tags WHERE firewall_id = ?');
@@ -356,7 +369,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_config'])) {
             }
 
             // Log the update
-            error_log("Configuration updated for firewall ID $id: checkin_interval=$checkin_interval, speedtest_interval={$speedtest_interval}h, customer_group=$customer_group, tags=" . implode(',', $tags_list) . ", webgui_ips=$allowed_webgui_ips");
+            error_log("Configuration updated for firewall ID $id: checkin_interval=$checkin_interval, speedtest_interval={$speedtest_interval}h, customer_id=$assign_customer, site_id=$assign_site, tags=" . implode(',', $tags_list) . ", webgui_ips=$allowed_webgui_ips");
 
             // Redirect to same page to show updated data (Post/Redirect/Get pattern)
             $redirect = '/firewall_details.php?id=' . $id . '&updated=1';
@@ -365,6 +378,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_config'])) {
             }
             header('Location: ' . $redirect);
             exit;
+        } catch (RuntimeException $e) {
+            // Assignment refusals (a site of another customer, a customer outside the scope) are shown as they are.
+            $notice = 'Not saved: ' . $e->getMessage();
         } catch (Exception $e) {
             error_log("firewall_details.php error: " . $e->getMessage());
             $notice = 'An internal error occurred while updating configuration.';
@@ -663,7 +679,13 @@ include __DIR__ . '/inc/header.php';
                                         </div>
                                         <div class="mb-2">
                                             <strong>Customer:</strong>
-                                            <span><?php echo htmlspecialchars($firewall['customer_name'] ?? 'N/A'); ?></span>
+                                            <span><?php echo htmlspecialchars($firewall['customer_name'] ?: 'N/A'); ?><?php
+                                                if (!empty($firewall['site_id'])) {
+                                                    $sn = db()->prepare('SELECT name FROM sites WHERE id = ?');
+                                                    $sn->execute([(int)$firewall['site_id']]);
+                                                    $snv = $sn->fetchColumn();
+                                                    if ($snv !== false) { echo ' / ' . htmlspecialchars((string)$snv); }
+                                                } ?></span>
                                         </div>
                                     </div>
                                     <div class="col-md-6">
@@ -928,28 +950,39 @@ include __DIR__ . '/inc/header.php';
                                                 <small>How often to run automatic speedtests</small>
                                             </div>
                                         </div>
+                                        <?php require_once __DIR__ . '/inc/customers.php'; $d_cust = (int)($firewall['customer_id'] ?? 0); $d_site = (int)($firewall['site_id'] ?? 0); ?>
                                         <div class="col-md-4">
                                             <div class="mb-3">
-                                                <label for="customer_name" class="form-label fw-bold">Customer Name</label>
-                                                <input type="text" name="customer_name" id="customer_name" class="form-control"
-                                                       value="<?php echo htmlspecialchars($firewall['customer_name'] ?? ''); ?>"
-                                                       placeholder="Enter customer name">
+                                                <label for="d_customer_id" class="form-label fw-bold">Customer</label>
+                                                <select name="customer_id" id="d_customer_id" class="form-select">
+                                                    <option value="0">-- Unassigned --</option>
+                                                    <?php foreach (customer_list() as $c): ?>
+                                                        <option value="<?php echo (int)$c['id']; ?>" <?php echo $d_cust === (int)$c['id'] ? 'selected' : ''; ?>><?php echo htmlspecialchars($c['name']); ?></option>
+                                                    <?php endforeach; ?>
+                                                </select>
+                                                <small>Customers are managed on the Customers page.</small>
                                             </div>
                                         </div>
                                         <div class="col-md-4">
                                             <div class="mb-3">
-                                                <label for="customer_group" class="form-label fw-bold">Company</label>
-                                                <select name="customer_group" id="customer_group" class="form-select">
-                                                    <option value="">-- Select or type new --</option>
-                                                    <?php foreach ($all_companies as $company): ?>
-                                                        <option value="<?php echo htmlspecialchars($company); ?>"
-                                                                <?php echo ($firewall['customer_group'] === $company) ? 'selected' : ''; ?>>
-                                                            <?php echo htmlspecialchars($company); ?>
-                                                        </option>
+                                                <label for="d_site_id" class="form-label fw-bold">Site</label>
+                                                <select name="site_id" id="d_site_id" class="form-select">
+                                                    <option value="0">-- No site --</option>
+                                                    <?php foreach (site_list() as $st): ?>
+                                                        <option value="<?php echo (int)$st['id']; ?>" data-customer="<?php echo (int)$st['customer_id']; ?>" <?php echo $d_site === (int)$st['id'] ? 'selected' : ''; ?>><?php echo htmlspecialchars($st['customer_name'] . ' / ' . $st['name']); ?></option>
                                                     <?php endforeach; ?>
                                                 </select>
-                                                <small>Select existing company or type new one</small>
+                                                <small>Optional. The site's address places the firewall on the map.</small>
                                             </div>
+                                            <script>
+                                            (function () {
+                                              var c = document.getElementById('d_customer_id'), s = document.getElementById('d_site_id');
+                                              if (!c || !s) return;
+                                              function sync() { Array.prototype.forEach.call(s.options, function (o) {
+                                                if (o.value === '0') return; var m = c.value === '0' || o.dataset.customer === c.value; o.hidden = !m; if (!m && o.selected) s.value = '0'; }); }
+                                              c.addEventListener('change', sync); sync();
+                                            })();
+                                            </script>
                                         </div>
                                         <div class="col-md-4">
                                             <div class="mb-3">

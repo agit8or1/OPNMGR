@@ -6,6 +6,34 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.90.1
+**Released**: December 12, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+Fixes for sites and firewall map locations, reported by the owner. Migration 0043.
+
+- **Fixed: a customer's address did not move its firewalls on the map.** Nothing read customer or site addresses.
+  The map used the WAN IP's geolocation only, stored it once, and never revisited it.
+  - The location now follows, in order: a manual location, the site's address, the customer's address, then the WAN
+    IP's geolocation. The source is recorded per firewall.
+  - Saving a customer or site address, or assigning a firewall, relocates the affected firewalls.
+  - Addresses are located with OpenStreetMap Nominatim: only the address text is sent, at most one request a
+    second, with results cached. Setting `address_geocoding_enabled = 0` stops lookups.
+  - The Customers page says when an address could not be found.
+- **Fixed: sites could not be edited.** The page could only add a site by name and delete it. Sites now have an
+  edit dialog: name, address, code, timezone, maintenance window, notes, active. Each site's address is shown under
+  its name.
+- **Fixed: the firewall details form bypassed the real assignment.** It wrote free-text `customer_name` /
+  `customer_group`, leaving `customer_id` / `site_id` (used by scoping, policies, reports and the map) unchanged.
+  It now has customer and site selectors that go through the assignment service. A site of another customer, or
+  a customer outside the user's scope, is refused with the reason.
+- **Fixed: the site was shown nowhere.** The firewall list and details page now show "customer / site".
+- **New:** the firewall edit page shows the map location and its source, with Automatic or Manual (latitude and
+  longitude). `api/set_firewall_location.php` records manual locations, accepts `automatic=1`, and checks the
+  firewall's customer scope.
+- Tests: `tests/firewall_location_test.php` (32 checks, simulated geocoder).
+
+---
+
 ## Version 3.90.0
 **Released**: December 12, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 

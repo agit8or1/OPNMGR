@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-12'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Security Center: geographic restrictions'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Sites and firewall map locations'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,19 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.90.1',
+            'date' => '2026-12-12',
+            'type' => 'patch',
+            'title' => 'Sites and firewall map locations',
+            'changes' => [
+                'FIXED: A customer or site address now sets the firewall map location (site first, then customer, then WAN IP); changing the address moves the firewalls',
+                'FIXED: Sites can be edited (name, address, code, timezone, maintenance window, notes) on the Customers page',
+                'FIXED: The firewall details form assigned customers as free text, bypassing the real customer and site assignment; it now uses customer and site selectors',
+                'FIXED: The site is shown on the firewall list and details page',
+                'NEW: Manual or automatic map location on the firewall edit page; addresses are located with OpenStreetMap Nominatim (cached, can be turned off)',
+            ],
+        ],
         [
             'version' => '3.90.0',
             'date' => '2026-12-12',

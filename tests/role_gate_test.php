@@ -114,7 +114,6 @@ $pinned = [
     'api/run_diagnostic.php'                     => ['require_permission(\'command.diagnostic\')'],
     'api/save_ai_settings.php'                   => ['require_permission(\'firewall.manage\')'],
     'api/schedule_speedtest.php'                 => ['web: require_permission(\'command.diagnostic\')', 'require_permission(\'command.diagnostic\')'],
-    'api/set_firewall_location.php'              => ['require_permission(\'firewall.manage\')'],
     'api/ssh_install_agent.php'                  => ['require_permission(\'agent.update\')'],
     'api/start_ssh_tunnel.php'                   => ['require_permission(\'tunnel.open\')'],
     'api/system_update_stream.php'               => ['requireAdmin()'],

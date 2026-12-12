@@ -38,6 +38,8 @@ try {
             status,
             latitude,
             longitude,
+            location_source,
+            location_label,
             wan_ip,
             wan_interface_stats,
             last_checkin
@@ -62,28 +64,22 @@ try {
         $city = '';
         $country = '';
 
-        // If no stored location and has WAN IP, use GeoIP lookup
-        if (($lat == 0 && $lon == 0) && !empty($fw['wan_ip'])) {
-            $geoip = geoip_lookup($fw['wan_ip']);
+        $source = $fw['location_source'] ?: null;
+        if (in_array($source, ['manual', 'site', 'customer'], true) && ($lat != 0 || $lon != 0)) {
+            $city = (string)($fw['location_label'] ?? '');   // address or manual: never replaced by IP geolocation
+        } elseif (($lat == 0 && $lon == 0) && !empty($fw['wan_ip'])) {
+            $geoip = geoip_lookup($fw['wan_ip']);   // fallback: geolocate the (derived) WAN address
             if ($geoip) {
                 $lat = $geoip['latitude'];
                 $lon = $geoip['longitude'];
                 $city = $geoip['city'];
                 $country = $geoip['country'];
-
-                // Store in database for future use
-                $update = db()->prepare("UPDATE firewalls SET latitude = ?, longitude = ? WHERE id = ?");
-                $update->execute([$lat, $lon, $fw['id']]);
+                $source = 'geoip';
+                db()->prepare("UPDATE firewalls SET latitude = ?, longitude = ?, location_source = 'geoip', location_label = ? WHERE id = ?")
+                    ->execute([$lat, $lon, mb_substr(trim("{$city}, {$country}", ', ') . ' (from WAN IP)', 0, 255), $fw['id']]);
             }
-        } else if ($lat != 0 || $lon != 0) {
-            // We have stored location, try to get city/country from GeoIP for display (only if online)
-            if (!empty($fw['wan_ip'])) {
-                $geoip = geoip_lookup($fw['wan_ip']);
-                if ($geoip) {
-                    $city = $geoip['city'];
-                    $country = $geoip['country'];
-                }
-            }
+        } elseif ($lat != 0 || $lon != 0) {
+            $city = (string)($fw['location_label'] ?? '');
         }
 
         // Only include if we have valid coordinates
@@ -97,6 +93,7 @@ try {
                 'longitude' => $lon,
                 'city' => $city,
                 'country' => $country,
+                'location_source' => $source,
                 'status' => $fw['status'],
                 'wan_ip' => $fw['wan_ip'],
                 'last_checkin' => $fw['last_checkin']

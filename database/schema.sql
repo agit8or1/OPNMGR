@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.90.0.
+-- Generated from the reference installation for OPNManager v3.90.1.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -1435,6 +1435,8 @@ CREATE TABLE IF NOT EXISTS `firewalls` (
   `agent_api_secret_pending` text DEFAULT NULL COMMENT 'Rotated signing secret awaiting adoption (encrypted at rest)',
   `agent_credentials_rotation_requested_at` datetime DEFAULT NULL,
   `agent_credentials_rotated_at` datetime DEFAULT NULL,
+  `location_source` varchar(16) DEFAULT NULL COMMENT 'manual | site | customer | geoip',
+  `location_label` varchar(255) DEFAULT NULL COMMENT 'Where the location came from (address found, or "set manually")',
   PRIMARY KEY (`id`),
   UNIQUE KEY `hardware_id` (`hardware_id`),
   UNIQUE KEY `uuid` (`uuid`),
@@ -1446,6 +1448,18 @@ CREATE TABLE IF NOT EXISTS `firewalls` (
   KEY `idx_ha_peer` (`ha_peer_firewall_id`),
   KEY `idx_update_ring` (`update_ring`),
   KEY `idx_platform_family` (`platform_family`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `geocode_cache` (
+  `address_hash` char(64) NOT NULL COMMENT 'sha256 of the normalised, lower-cased address',
+  `latitude` decimal(10,7) DEFAULT NULL,
+  `longitude` decimal(10,7) DEFAULT NULL,
+  `display_name` varchar(255) DEFAULT NULL,
+  `status` enum('ok','not_found','error') NOT NULL,
+  `looked_up_at` datetime NOT NULL,
+  PRIMARY KEY (`address_hash`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -2893,6 +2907,7 @@ INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `s
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('ssh_access_cleanup', 'Expires temporary SSH access sessions.', 'Every 5 minutes', 'active', '1', NULL, NULL, 'scripts/manage_ssh_access.php', '5', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('tunnel_health_monitor', 'Re-establishes dead SSH tunnels and reaps expired ones.', 'Every 2 minutes', 'active', '1', NULL, NULL, 'cron/tunnel_health_monitor.php', '2', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('vpn_topology_refresh', 'Refreshes the VPN configuration cache, records counter movement and prunes old diagnostic runs.', 'Every 5 minutes', 'active', '1', NULL, NULL, 'cron/vpn_topology_refresh.php', '5', NULL, NULL, NULL);
+INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('address_geocoding_enabled', '1');
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('agent_auth_mode', 'require_signed');
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('agent_rollout_stage', 'held');
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('agent_rollout_version', '');
@@ -3012,4 +3027,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0039_c
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0040_security_feeds.sql', '8cd1f73e4d56e13db568051d04a970df7f8f7092bdb284fe017e9454f60804b3');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0041_security_reputation.sql', '53a7688662eb74352a7413c7a5c915a9daedc47a36a7b7533701651d243793ed');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0042_security_geoip.sql', '467e209afaa967364402c30f2dfb796fdeb6f96ac4baf60c7a18417d5bbaa98d');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0043_firewall_locations.sql', '13121a0a6df84d3f14aa31e6936369c73941860c34192d84cfed083eae304a7f');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

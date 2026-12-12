@@ -133,6 +133,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new RuntimeException($assign['error']);
             }
 
+            // Map location (3.90.1): automatic = site address, then customer address, then WAN IP; or manual.
+            require_once __DIR__ . '/inc/firewall_location.php';
+            $locMode = (string)($_POST['location_mode'] ?? '');
+            if ($locMode === 'manual') {
+                $lat = trim((string)($_POST['latitude'] ?? ''));
+                $lon = trim((string)($_POST['longitude'] ?? ''));
+                $loc = (is_numeric($lat) && is_numeric($lon)) ? location_set_manual($firewall_id, (float)$lat, (float)$lon)
+                    : ['ok' => false, 'error' => 'Enter a latitude and longitude for a manual location'];
+                if (!$loc['ok']) {
+                    $error = $loc['error'];
+                    throw new RuntimeException($loc['error']);
+                }
+            } elseif ($locMode === 'auto' && ($firewall['location_source'] ?? null) === 'manual') {
+                location_set_manual($firewall_id, null, null);
+            }
+
             // Handle tags - clear existing and insert checked ones
             $stmt = db()->prepare("DELETE FROM firewall_tags WHERE firewall_id = ?");
             $stmt->execute([$firewall_id]);
@@ -245,6 +261,40 @@ include __DIR__ . '/inc/header.php';
                                   sync();
                                 })();
                                 </script>
+                                <?php
+                                $locSrc = $firewall['location_source'] ?? null;
+                                $locText = [
+                                    'manual' => 'Set manually',
+                                    'site' => 'From the site address',
+                                    'customer' => 'From the customer address',
+                                    'geoip' => 'From the WAN IP address (approximate)',
+                                ][$locSrc] ?? 'Not located yet';
+                                ?>
+                                <div class="mb-3 mt-3">
+                                    <label class="form-label" style="<?php echo $lbl_style; ?>">Map location</label>
+                                    <div class="small mb-2" style="color:#cfd3d7">
+                                        <?php echo htmlspecialchars($locText); ?>
+                                        <?php if (!empty($firewall['latitude']) || !empty($firewall['longitude'])): ?>
+                                            <span class="text-muted">(<?php echo htmlspecialchars(number_format((float)$firewall['latitude'], 5) . ', ' . number_format((float)$firewall['longitude'], 5)); ?>)</span>
+                                        <?php endif; ?>
+                                        <?php if (!empty($firewall['location_label']) && $locSrc !== 'manual'): ?><br><span class="text-muted"><?php echo htmlspecialchars($firewall['location_label']); ?></span><?php endif; ?>
+                                    </div>
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="radio" name="location_mode" id="loc_auto" value="auto" <?php echo $locSrc !== 'manual' ? 'checked' : ''; ?>>
+                                        <label class="form-check-label" for="loc_auto" style="color:#fff">Automatic (site address, then customer address, then WAN IP)</label>
+                                    </div>
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="radio" name="location_mode" id="loc_manual" value="manual" <?php echo $locSrc === 'manual' ? 'checked' : ''; ?>>
+                                        <label class="form-check-label" for="loc_manual" style="color:#fff">Manual</label>
+                                    </div>
+                                    <div class="row g-2 mt-1">
+                                        <div class="col-6"><input class="form-control" style="<?php echo $sel_style; ?>" name="latitude" placeholder="Latitude" aria-label="Latitude"
+                                            value="<?php echo $locSrc === 'manual' ? htmlspecialchars((string)$firewall['latitude']) : ''; ?>"></div>
+                                        <div class="col-6"><input class="form-control" style="<?php echo $sel_style; ?>" name="longitude" placeholder="Longitude" aria-label="Longitude"
+                                            value="<?php echo $locSrc === 'manual' ? htmlspecialchars((string)$firewall['longitude']) : ''; ?>"></div>
+                                    </div>
+                                    <div class="form-text" style="color:#9aa0a6">Addresses are located with OpenStreetMap Nominatim; set the address on the Customers page (customer or site).</div>
+                                </div>
                         </div>                        <div class="mb-3">
                             <label for="notes" class="form-label" style="display: block!important; visibility: visible!important; opacity: 1!important; color: #fff!important; font-weight: 500!important; font-size: 1rem!important; margin-bottom: 0.5rem!important;">Notes</label>
                             <textarea class="form-control" id="notes" name="notes" rows="3"
