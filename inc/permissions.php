@@ -127,6 +127,11 @@ if (!function_exists('opnmgr_permission_matrix')) {
             'connect.map'           => $adminOnly,  // map customers to the peer (tenant grants)
             'connect.revoke'        => $adminOnly,  // revoke / disconnect, kill switch
             'security.manage'       => $adminOnly,
+            // Security Center (3.88.0)
+            'security.view'             => $all,        // Security Center pages, IP lookup / block explanation
+            'security.feeds'            => $adminOnly,  // threat-intelligence providers: enable, refresh, test, versions, custom feeds
+            'security.feed_credentials' => $adminOnly,  // set or remove a feed's API key
+            'security.lists'            => $operators,  // manual block and allow entries (within customer scope)
             'system.maintenance'    => $adminOnly,
         ];
     }

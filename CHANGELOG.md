@@ -6,6 +6,45 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.88.0
+**Released**: December 12, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+Security Center, first increment: threat intelligence. Migration 0040. **Nothing in this release changes a firewall.**
+
+- **Security Center** navigation section: Security Overview, Threat Intelligence, IP Lookup. The overview shows only
+  measured data and labels the rest "not measured" instead of showing zero. That covers blocked-connection
+  statistics, risk score and protection status, which need features not built yet.
+- **Feed engine** (`inc/security/feeds.php`, `inc/security/net.php`):
+  - Downloads are HTTPS-only with certificate validation, SSRF protection (resolve once, check, pin), re-validated
+    redirects, size and time limits (an oversized response is an error, never truncated) and conditional GET.
+  - Seven formats; only a feed's declared data types are accepted, and domain and URL feeds are never turned into
+    address lists.
+  - Screening refuses default routes, private, loopback, link-local, multicast, CGNAT, documentation and other
+    special-use ranges, plus over-broad prefixes.
+  - Empty, malformed and over-limit refreshes are rejected, and unexpectedly large changes are held for review.
+    Either way the last-known-good dataset stays in use. Approve, reject and roll back are audited.
+  - Stale handling (keep or suspend), failure back-off, quota tracking, and a version history per feed.
+  - API keys are encrypted and redacted from every error, history entry and audit record.
+- **Built-in feeds**, all disabled: Spamhaus DROP (IPv4, IPv6), abuse.ch Feodo Tracker, Tor exit nodes, DShield,
+  Proofpoint ET Open compromised hosts, FireHOL level 1, AbuseIPDB.
+  - Each records its licence, whether commercial use and central redistribution are allowed (checked against the
+    providers' pages on 2026-12-12; not legal advice), and attribution conditions.
+  - Enabling a feed requires an administrator to confirm the terms permit their use.
+  - URLhaus (Auth-Key required since October 2026) and MaxMind GeoLite2 are not built in.
+- **Custom and customer-specific feeds**, and **manual block and allow entries** with a mandatory reason, optional
+  ticket and expiry, global or per customer.
+- **IP lookup**: which feeds list an address (with confidence and first/last seen across kept versions), whether the
+  listing is in use and why not, manual entries and special-use ranges.
+- New capabilities: `security.view` (all roles), `security.lists` (operators), `security.feeds` and
+  `security.feed_credentials` (admins).
+- New job `cron/security_feed_refresh.php` every 15 minutes. It does nothing until a feed is enabled.
+- Roadmap: a new Security Center category, with the requested Security Center and VPN Manager work added as current
+  items (most not started). `vpn.manage` moves from future to current. The development figure drops from 95% to 83%
+  because this work now counts in the denominator.
+- Docs: `docs/SECURITY_CENTER.md`. Tests: `tests/security_feeds_test.php` (129 checks, simulated feed server).
+
+---
+
 ## Version 3.87.2
 **Released**: December 12, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 

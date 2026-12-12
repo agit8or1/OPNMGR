@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-12'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Application catalog 0.2.0'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Security Center: threat intelligence'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,21 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.88.0',
+            'date' => '2026-12-12',
+            'type' => 'minor',
+            'title' => 'Security Center: threat intelligence',
+            'changes' => [
+                'NEW: Security Center section with Overview, Threat Intelligence and IP Lookup',
+                'NEW: Threat-intelligence feed engine: HTTPS with SSRF protection, special-use range screening, last-known-good datasets, held updates, rollback, stale handling',
+                'NEW: Built-in feeds (Spamhaus DROP, Feodo Tracker, Tor exits, DShield, ET Open, FireHOL, AbuseIPDB) with licensing information; all disabled until an administrator confirms the terms',
+                'NEW: Custom and customer-specific feeds, manual block and allow entries with reason, ticket and expiry',
+                'NEW: IP lookup explains which feeds and manual entries list an address',
+                'NEW: Permissions security.view, security.feeds, security.feed_credentials, security.lists',
+                'NOTE: Nothing is enforced on firewalls yet; IP reputation enforcement is the next increment',
+            ],
+        ],
         [
             'version' => '3.87.2',
             'date' => '2026-12-12',

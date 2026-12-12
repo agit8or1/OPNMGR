@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.87.0.
+-- Generated from the reference installation for OPNManager v3.87.2.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -2224,6 +2224,116 @@ CREATE TABLE IF NOT EXISTS `schema_migrations` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `security_feed_events` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `provider_id` int(11) NOT NULL,
+  `at` datetime NOT NULL,
+  `kind` varchar(24) NOT NULL COMMENT 'updated|unchanged|not_modified|failed|rejected|held|activated|rolled_back|stale|tested',
+  `detail` varchar(500) NOT NULL DEFAULT '',
+  `actor` varchar(100) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_feed_events` (`provider_id`,`at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `security_feed_providers` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `slug` varchar(64) NOT NULL,
+  `name` varchar(120) NOT NULL,
+  `description` varchar(500) NOT NULL DEFAULT '',
+  `builtin` tinyint(1) NOT NULL DEFAULT 0,
+  `customer_id` int(11) DEFAULT NULL COMMENT 'Customer-specific feed; NULL = global',
+  `list_kind` enum('block','allow') NOT NULL DEFAULT 'block',
+  `category` varchar(32) NOT NULL DEFAULT 'reputation' COMMENT 'reputation|c2|botnet|abuse|anonymity|malware_url|geo|custom',
+  `risk` enum('high','medium','low') NOT NULL DEFAULT 'medium',
+  `data_types` varchar(64) NOT NULL DEFAULT 'ipv4' COMMENT 'Comma list of ipv4,ipv6,domain,url,geo',
+  `format` varchar(32) NOT NULL DEFAULT 'plain',
+  `source_url` varchar(500) NOT NULL DEFAULT '',
+  `enabled` tinyint(1) NOT NULL DEFAULT 0,
+  `auth_type` enum('none','header','query') NOT NULL DEFAULT 'none',
+  `auth_name` varchar(64) NOT NULL DEFAULT '' COMMENT 'Header or query parameter carrying the credential',
+  `credential_enc` text DEFAULT NULL COMMENT 'opnmgr_encrypt()ed API key; never returned to the browser',
+  `refresh_minutes` int(11) NOT NULL DEFAULT 1440,
+  `min_refresh_minutes` int(11) NOT NULL DEFAULT 60 COMMENT 'Provider-imposed lower bound',
+  `confidence_threshold` int(11) DEFAULT NULL COMMENT '0-100 where the provider reports confidence',
+  `max_entries` int(11) NOT NULL DEFAULT 200000,
+  `max_bytes` int(11) NOT NULL DEFAULT 16777216,
+  `max_change_pct` int(11) NOT NULL DEFAULT 50 COMMENT 'Larger relative change is held for review',
+  `stale_after_hours` int(11) NOT NULL DEFAULT 72,
+  `stale_action` enum('keep','suspend') NOT NULL DEFAULT 'keep' COMMENT 'keep = last-known-good stays in use while stale',
+  `license_name` varchar(120) NOT NULL DEFAULT '',
+  `license_url` varchar(500) NOT NULL DEFAULT '',
+  `commercial_use` enum('allowed','not_allowed','unclear','own_terms') NOT NULL DEFAULT 'unclear',
+  `redistribution` enum('allowed','not_allowed','unclear','own_terms') NOT NULL DEFAULT 'unclear',
+  `attribution` varchar(500) NOT NULL DEFAULT '',
+  `etag` varchar(255) DEFAULT NULL,
+  `last_modified` varchar(64) DEFAULT NULL,
+  `current_version_id` int(11) DEFAULT NULL,
+  `last_attempt_at` datetime DEFAULT NULL,
+  `last_success_at` datetime DEFAULT NULL COMMENT 'Last fetch that produced or confirmed the active dataset',
+  `next_refresh_at` datetime DEFAULT NULL,
+  `consecutive_failures` int(11) NOT NULL DEFAULT 0,
+  `last_error` varchar(255) DEFAULT NULL,
+  `quota_limit` int(11) DEFAULT NULL,
+  `quota_remaining` int(11) DEFAULT NULL,
+  `quota_reset_at` datetime DEFAULT NULL,
+  `license_acknowledged_by` varchar(100) DEFAULT NULL COMMENT 'Administrator who confirmed the feed terms permit this use',
+  `license_acknowledged_at` datetime DEFAULT NULL,
+  `created_by` varchar(100) DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_feed_slug` (`slug`),
+  KEY `idx_feed_due` (`enabled`,`next_refresh_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `security_feed_versions` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `provider_id` int(11) NOT NULL,
+  `version` int(11) NOT NULL,
+  `status` enum('active','held','rejected','superseded') NOT NULL,
+  `entry_count` int(11) NOT NULL DEFAULT 0,
+  `ipv4_count` int(11) NOT NULL DEFAULT 0,
+  `ipv6_count` int(11) NOT NULL DEFAULT 0,
+  `added_count` int(11) NOT NULL DEFAULT 0,
+  `removed_count` int(11) NOT NULL DEFAULT 0,
+  `rejected_count` int(11) NOT NULL DEFAULT 0 COMMENT 'Lines refused (malformed, special-use, too broad)',
+  `rejected_sample` text DEFAULT NULL COMMENT 'JSON: up to 20 refused lines with the reason',
+  `sha256` char(64) NOT NULL,
+  `data` mediumblob DEFAULT NULL COMMENT 'gzcompress()ed newline list of canonical entries (value<TAB>confidence)',
+  `reason` varchar(255) DEFAULT NULL COMMENT 'Why held or rejected',
+  `fetched_at` datetime NOT NULL,
+  `activated_at` datetime DEFAULT NULL,
+  `activated_by` varchar(100) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_feed_version` (`provider_id`,`version`),
+  KEY `idx_feed_version_status` (`provider_id`,`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `security_manual_entries` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `list_kind` enum('block','allow') NOT NULL,
+  `customer_id` int(11) DEFAULT NULL,
+  `value` varchar(64) NOT NULL COMMENT 'Canonical CIDR',
+  `family` tinyint(4) NOT NULL,
+  `reason` varchar(255) NOT NULL,
+  `ticket` varchar(64) DEFAULT NULL,
+  `expires_at` datetime DEFAULT NULL,
+  `created_by` varchar(100) NOT NULL,
+  `created_at` datetime NOT NULL,
+  `revoked_at` datetime DEFAULT NULL,
+  `revoked_by` varchar(100) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_manual_active` (`list_kind`,`revoked_at`,`expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE IF NOT EXISTS `settings` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `name` varchar(64) NOT NULL,
@@ -2728,6 +2838,7 @@ INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `s
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('report_run', 'Queues due report schedules, builds queued reports, sends deliveries. Does nothing for schedules/delivery until enabled.', 'Every 10 minutes', 'active', '1', NULL, NULL, 'cron/report_run.php', '10', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('run_auto_scans', 'Runs AI security scans for firewalls that enabled them.', 'Daily at 02:00', 'active', '1', NULL, NULL, 'scripts/run_auto_scans.php', '1440', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('schedule_speedtest', 'Queues speedtests that are due per firewall interval.', 'Hourly', 'active', '1', NULL, NULL, 'api/schedule_speedtest.php', '60', NULL, NULL, NULL);
+INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('security_feed_refresh', 'Security Center: refreshes enabled threat-intelligence feeds that are due; a failed, empty or malformed refresh never replaces the last-known-good dataset.', 'Every 15 minutes', 'active', '1', NULL, NULL, 'cron/security_feed_refresh.php', '15', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('ssh_access_cleanup', 'Expires temporary SSH access sessions.', 'Every 5 minutes', 'active', '1', NULL, NULL, 'scripts/manage_ssh_access.php', '5', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('tunnel_health_monitor', 'Re-establishes dead SSH tunnels and reaps expired ones.', 'Every 2 minutes', 'active', '1', NULL, NULL, 'cron/tunnel_health_monitor.php', '2', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('vpn_topology_refresh', 'Refreshes the VPN configuration cache, records counter movement and prunes old diagnostic runs.', 'Every 5 minutes', 'active', '1', NULL, NULL, 'cron/vpn_topology_refresh.php', '5', NULL, NULL, NULL);
@@ -2786,6 +2897,9 @@ INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('report_share_max_hours'
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('require_mfa_for_admins', '1');
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('restore_require_pre_backup', '1');
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('restore_verify_minutes', '20');
+INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('security_feeds_enabled', '1');
+INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('security_feed_timeout_seconds', '60');
+INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('security_feed_versions_kept', '10');
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('session_absolute_timeout', '43200');
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('session_idle_timeout', '3600');
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('speedtest_duration', '10');
@@ -2843,4 +2957,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0036_f
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0037_agent_auth_secure_default.sql', 'f3745acfb9669d5b3cc4bfcd238cb3907ce0ed44b75cf83765f140cdf50a043a');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0038_agit8or_connect.sql', '98a27da5697ee680b032f246be282e0623e589b71e17e7feb712865b21d71f4a');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0039_connect_sync.sql', '5da03995e53a1830c38e65be0308cce6e9b5b736888ce6892d1239b288a4d791');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0040_security_feeds.sql', '8cd1f73e4d56e13db568051d04a970df7f8f7092bdb284fe017e9454f60804b3');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

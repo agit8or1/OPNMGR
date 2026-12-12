@@ -183,6 +183,24 @@ function isActive($page) {
     </div>
 
     <!-- ACCOUNT section -->
+    <?php if (function_exists('can') && can('security.view')): ?>
+    <div class="sidebar-section">
+      <div class="sidebar-section-label">Security Center</div>
+      <a class="sidebar-item <?php echo isActive('security_center.php') ?>" href="/security_center.php">
+        <i class="fas fa-shield-halved"></i>
+        <span>Security Overview</span>
+      </a>
+      <a class="sidebar-item <?php echo isActive('security_feeds.php') ?>" href="/security_feeds.php">
+        <i class="fas fa-rss"></i>
+        <span>Threat Intelligence</span>
+      </a>
+      <a class="sidebar-item <?php echo isActive('security_lookup.php') ?>" href="/security_lookup.php">
+        <i class="fas fa-magnifying-glass"></i>
+        <span>IP Lookup</span>
+      </a>
+    </div>
+    <?php endif; ?>
+
     <div class="sidebar-section">
       <div class="sidebar-section-label">Account</div>
       <a class="sidebar-item <?php echo isActive('profile.php') ?>" href="/profile.php">
