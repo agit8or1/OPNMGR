@@ -6,6 +6,19 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.93.0
+**Released**: December 12, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+- **New: Fleet > Sites.** Every site of every customer you can see, filterable by customer, with add, edit
+  (address, code, timezone, maintenance window and days, active) and delete. A site with firewalls assigned cannot be
+  deleted until they are moved. Each customer has a *Manage sites* link. Customer scope applies to every read and write.
+- **New: VPN tab on each firewall's page.** The firewall's WireGuard, IPsec and OpenVPN tunnels from its configuration
+  backup and agent telemetry, with the computed state and its reason, peer, networks, last handshake and traffic, and
+  links to diagnostics for that firewall and the topology. `firewall_details.php#vpn` opens it directly. Read-only:
+  the remote-access and site-to-site wizards (VPN Manager) are not built yet and will start from this tab.
+
+---
+
 ## Version 3.92.1
 **Released**: December 12, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 

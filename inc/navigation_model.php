@@ -21,7 +21,8 @@ if (!function_exists('opnmgr_nav_model')) {
             ['id' => 'fleet', 'label' => 'Fleet', 'icon' => 'fa-network-wired', 'items' => [
                 ['label' => 'Firewalls', 'href' => '/firewalls.php', 'icon' => 'fa-shield-halved',
                  'pages' => ['firewalls.php', 'firewall_view.php', 'firewall_details.php', 'firewall_edit.php', 'firewall_capabilities.php'], 'cap' => null],
-                ['label' => 'Customers and sites', 'href' => '/customers.php', 'icon' => 'fa-building', 'pages' => ['customers.php'], 'cap' => null],
+                ['label' => 'Customers', 'href' => '/customers.php', 'icon' => 'fa-building', 'pages' => ['customers.php'], 'cap' => null],
+                ['label' => 'Sites', 'href' => '/sites.php', 'icon' => 'fa-location-dot', 'pages' => ['sites.php'], 'cap' => 'customer.view'],
                 ['label' => 'Add firewall', 'href' => '/add_firewall_page.php', 'icon' => 'fa-plus',
                  'pages' => ['add_firewall_page.php', 'add_firewall.php', 'enroll_firewall_new.php'], 'cap' => null],
                 ['label' => 'Tags', 'href' => '/manage_tags_ui.php', 'icon' => 'fa-tags', 'pages' => ['manage_tags_ui.php'], 'cap' => null],

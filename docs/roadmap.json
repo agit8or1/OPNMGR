@@ -394,6 +394,13 @@
       "docs": "docs/VPN_TOPOLOGY.md"
     },
     {
+      "id": "vpn.firewall_tab", "category": "vpn", "title": "VPN tab on each firewall's page (tunnels, state, peer, traffic)",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.93.0, requested by the owner: the firewall's WireGuard, IPsec and OpenVPN tunnels from its configuration backup and agent telemetry, with computed state, links to diagnostics and topology. Read-only; it is where the VPN Manager wizards (vpn.remote_access, vpn.site_to_site) will start. Not yet looked at on production data.",
+      "implementation": ["inc/vpn/firewall_panel.php", "firewall_details.php"],
+      "tests": ["tests/design_system_test.php"]
+    },
+    {
       "id": "vpn.ipv6_routes", "category": "vpn", "title": "IPv6 tunnels and routing-table view",
       "scope": "future", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
       "note": "Topology is IPv4 only and has no view of routing tables.",
@@ -513,9 +520,9 @@
     {
       "id": "msp.model", "category": "msp", "title": "Customers, sites and firewalls",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
-      "note": "Organisational grouping for the operator's own staff, with code, timezone, contacts and default maintenance window. 3.90.1 fixed defects the owner reported: sites could not be edited (no address), the firewall details form wrote free-text customer names that bypassed customer_id/site_id, and the site was shown nowhere on firewall pages.",
-      "implementation": ["customers.php", "inc/customers.php"],
-      "tests": ["tests/firewall_location_test.php", "tests/msp_test.php"]
+      "note": "Organisational grouping for the operator's own staff, with code, timezone, contacts and default maintenance window. 3.90.1 fixed defects the owner reported: sites could not be edited (no address), the firewall details form wrote free-text customer names that bypassed customer_id/site_id, and the site was shown nowhere on firewall pages. 3.93.0 adds Fleet > Sites (sites.php): every site in scope with add, edit (address, code, timezone, maintenance window and days) and delete, linked from each customer, after the owner could not find where sites were managed.",
+      "implementation": ["customers.php", "inc/customers.php", "sites.php"],
+      "tests": ["tests/firewall_location_test.php", "tests/msp_test.php", "tests/design_system_test.php"]
     },
     {
       "id": "msp.scopes", "category": "msp", "title": "Limit staff to particular customers",
@@ -930,7 +937,7 @@
     {
       "id": "vpn.remote_access", "category": "vpn", "title": "WireGuard remote-access wizard (per firewall), enrollment, revoke, rotate",
       "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "Not started. Entry points will sit on each firewall's page (owner's direction, 2026-12-12)."
+      "note": "Not started. Entry points will sit on each firewall's page (owner's direction, 2026-12-12); the VPN tab they will start from exists since 3.93.0 (vpn.firewall_tab)."
     },
     {
       "id": "vpn.site_to_site", "category": "vpn", "title": "WireGuard site-to-site 'Connect two locations' (from a firewall) with coordinated rollback",
