@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-12'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Clientst0r sync, Quick Connect and routing templates'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Connect nginx routes fix'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,15 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.87.1',
+            'date' => '2026-12-12',
+            'type' => 'patch',
+            'title' => 'Connect nginx routes fix',
+            'changes' => [
+                'FIXED: deploy/nginx-agit8or-connect.conf no longer uses snippets/fastcgi-php.conf, whose try_files answered 404 for every Connect route',
+            ],
+        ],
         [
             'version' => '3.87.0',
             'date' => '2026-12-12',

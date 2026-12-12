@@ -6,6 +6,16 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.87.1
+**Released**: December 12, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+- **Fixed:** `deploy/nginx-agit8or-connect.conf` included `snippets/fastcgi-php.conf`, whose
+  `try_files $fastcgi_script_name =404` answered 404 for every Connect route (`/connect/v1/token` is not a file). The
+  snippet now passes every Connect route straight to `connect/index.php`. Found while installing it; it had not been
+  used anywhere before.
+
+---
+
 ## Version 3.87.0
 **Released**: December 12, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 
