@@ -500,7 +500,7 @@ if (!function_exists('policy_concrete_objects')) {
         $tplAliases = [];
         foreach ($content['components'] as $c) {
             if ($c['type'] === 'alias') { $tplAliases[strtolower((string)$c['name'])] = $c['alias_type']; }
-            if ($c['type'] === 'ip_reputation') { $tplAliases[strtolower((string)$c['name'])] = 'network'; }
+            if (in_array($c['type'], ['ip_reputation', 'geo_restriction'], true)) { $tplAliases[strtolower((string)$c['name'])] = 'network'; }
             if ($c['type'] === 'management_access') { $tplAliases[strtolower(policy_mgmt_alias_name($c))] = 'network'; }
         }
         $aliasKnown = fn(string $n) => isset($tplAliases[strtolower($n)]) || isset($configAliases[strtolower($n)]);
@@ -627,6 +627,10 @@ if (!function_exists('policy_concrete_objects')) {
                     $objects = array_merge($objects, policy_reputation_objects($c, $s, $ctx, $checkIface, $errors, $where));
                     break;
 
+                case 'geo_restriction':
+                    $objects = array_merge($objects, policy_geo_objects($c, $s, $ctx, $checkIface, $errors, $where));
+                    break;
+
                 case 'dns_servers':
                     $list = array_values(array_map('strval', (array)$s['servers']));
                     foreach ($list as $v) { if (!policy_valid_ip($v)) { $errors[] = "{$where}: '{$v}' is not an IP address"; } }
@@ -721,6 +725,77 @@ if (!function_exists('policy_reputation_objects')) {
         if (in_array($dir, ['outbound', 'both'], true) && $lan) {
             $out[] = $rule('__out', $lan, 'any', $name, 'block outbound to listed addresses');
         }
+        return $out;
+    }
+}
+
+if (!function_exists('policy_geo_objects')) {
+    /**
+     * Concrete objects for a geo_restriction component (3.90.0): one URL-table alias and, unless monitoring, one
+     * block rule "source (or destination) IN list". Rules are never negated: in allow mode the served list is the
+     * complement (every public address outside the allowed countries), so an empty or not-yet-fetched table blocks
+     * nothing instead of everything. Manager, firewall and special-use addresses are never in the list.
+     */
+    function policy_geo_objects(array $c, array $s, array $ctx, callable $checkIface, array &$errors, string $where): array {
+        if (!function_exists('security_geo_active')) {
+            require_once __DIR__ . '/../security/geoip.php';
+        }
+        $fw = (int)($ctx['firewall_id'] ?? 0);
+        $tpl = (int)($ctx['template_id'] ?? 0);
+        if ($fw <= 0 || $tpl <= 0) {
+            $errors[] = "{$where}: geographic restrictions need a concrete firewall and template";
+            return [];
+        }
+        $name = (string)$s['name'];
+        if (!policy_valid_alias_name($name)) { $errors[] = "{$where}: alias name '{$name}' is invalid"; }
+        $countries = array_values(array_unique(array_map(fn($x) => strtoupper((string)$x), (array)$s['countries'])));
+        foreach ($countries as $cc) {
+            if (!isset(SECURITY_GEO_COUNTRIES[$cc])) { $errors[] = "{$where}: '{$cc}' is not a country code"; }
+        }
+        if (!$countries) { $errors[] = "{$where}: select at least one country"; }
+        $mode = (string)$s['mode'];
+        $dir = (string)$s['direction'];
+        if ($mode === 'allow' && $dir !== 'inbound') {
+            $errors[] = "{$where}: a country allow list applies to inbound traffic only (an outbound allow list would cut off most of the internet)";
+        }
+        if (security_geo_active() === null) {
+            $errors[] = "{$where}: no geolocation dataset is active; enable and download it under Geographic Restrictions first";
+        }
+        if (trim((string)$s['purpose']) === '') { $errors[] = "{$where}: a business purpose is required"; }
+        $ifs = array_values(array_map('strval', (array)$s['interfaces']));
+        foreach ($ifs as $i) { $checkIface($i, $where); }
+        if (!$ifs) { $errors[] = "{$where}: select at least one interface"; }
+        $ports = [];
+        foreach ((array)$s['ports'] as $p) {
+            if (!policy_valid_port((string)$p)) { $errors[] = "{$where}: port '{$p}' is invalid"; }
+            $ports[] = str_replace('-', ':', (string)$p);
+        }
+        $proto = (string)$s['protocol'];
+        if ($ports && !in_array($proto, ['tcp', 'udp', 'tcp/udp'], true)) {
+            $errors[] = "{$where}: limiting to ports needs protocol tcp, udp or tcp/udp";
+        }
+        $desc = (string)$s['description'];
+        $out = [['kind' => 'alias', 'key' => $c['key'] . '__list', 'origin' => $c['key'], 'name' => $name, 'alias_type' => 'urltable',
+                 'content' => [security_rep_url($fw, $tpl, (string)$c['key'])], 'updatefreq_days' => round((int)$s['update_hours'] / 24, 4),
+                 'description' => $desc . ' (' . ($mode === 'allow' ? 'addresses outside the allowed countries' : 'blocked countries') . ')',
+                 'excludes_manager' => true]];
+        if (!empty($s['monitor'])) {
+            return $out;
+        }
+        $portAlias = '';
+        if (count($ports) > 1) {
+            $portAlias = substr($name, 0, 25) . '_PORTS';
+            $out[] = ['kind' => 'alias', 'key' => $c['key'] . '__ports', 'origin' => $c['key'], 'name' => $portAlias, 'alias_type' => 'port',
+                      'content' => $ports, 'description' => $desc . ' (ports)'];
+        }
+        $dport = $portAlias !== '' ? $portAlias : ($ports[0] ?? '');
+        $inbound = $dir === 'inbound';
+        $out[] = ['kind' => 'rule', 'key' => $c['key'] . '__rule', 'origin' => $c['key'], 'action' => 'block', 'interfaces' => $ifs,
+                  'direction' => 'in', 'ipprotocol' => 'inet46', 'protocol' => $ports ? $proto : 'any',
+                  'source' => $inbound ? $name : 'any', 'source_port' => '',
+                  'destination' => $inbound ? 'any' : $name, 'destination_port' => $dport, 'log' => (bool)$s['log'],
+                  'floating' => count($ifs) > 1, 'position' => 'top',
+                  'description' => $desc . ': ' . ($mode === 'allow' ? 'block sources outside the allowed countries' : ($inbound ? 'block sources in listed countries' : 'block destinations in listed countries'))];
         return $out;
     }
 }

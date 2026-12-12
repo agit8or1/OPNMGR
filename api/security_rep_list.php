@@ -37,7 +37,15 @@ $dep = security_rep_deployed_component($fw, $tpl, $key);
 if ($dep === null) {
     $notFound();
 }
-$comp = security_rep_compose($fw, $dep['component']);
+if (($dep['component']['type'] ?? '') === 'geo_restriction') {
+    require_once __DIR__ . '/../inc/security/geoip.php';
+    $comp = security_geo_compose($fw, $dep['component']);
+    if ($comp['dataset'] === null) {
+        $notFound();   // never serve an empty allow list (it would block every source)
+    }
+} else {
+    $comp = security_rep_compose($fw, $dep['component']);
+}
 $body = $comp['entries'] ? implode("\n", $comp['entries']) . "\n" : '';
 $sha = hash('sha256', $body);
 security_rep_record_fetch($fw, $tpl, $key, count($comp['entries']), $sha, (string)($_SERVER['REMOTE_ADDR'] ?? ''));

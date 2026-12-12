@@ -1091,6 +1091,15 @@ if (!function_exists('security_feed_builtin_catalog')) {
                 'license_name' => 'Lists are the property of their maintainers', 'license_url' => 'https://iplists.firehol.org/',
                 'commercial_use' => 'unclear', 'redistribution' => 'unclear', 'attribution' => 'Inherits DShield (non-commercial, ShareAlike) and Spamhaus terms.',
             ],
+            'dbip-country-lite' => [
+                'name' => 'DB-IP IP to Country Lite', 'category' => 'geo', 'risk' => 'low', 'data_types' => 'geo', 'format' => 'dbip_country_csv',
+                'source_url' => 'https://download.db-ip.com/free/dbip-country-lite-{YYYY-MM}.csv.gz', 'refresh_minutes' => 10080, 'min_refresh_minutes' => 1440,
+                'max_bytes' => 67108864,
+                'description' => 'Country of every IPv4 and IPv6 range, updated monthly (about 700,000 ranges). Used by Geographic Restrictions; managed on that page.',
+                'license_name' => 'Creative Commons Attribution 4.0 (CC BY 4.0)', 'license_url' => 'https://db-ip.com/db/download/ip-to-country-lite',
+                'commercial_use' => 'allowed', 'redistribution' => 'allowed',
+                'attribution' => 'Attribution required: "IP Geolocation by DB-IP" with a link to https://db-ip.com on pages that display or use the data.',
+            ],
             'abuseipdb-blacklist' => [
                 'name' => 'AbuseIPDB blacklist', 'category' => 'abuse', 'risk' => 'medium', 'data_types' => 'ipv4,ipv6', 'format' => 'abuseipdb_json',
                 'source_url' => 'https://api.abuseipdb.com/api/v2/blacklist', 'refresh_minutes' => 1440, 'min_refresh_minutes' => 288,
@@ -1107,17 +1116,18 @@ if (!function_exists('security_feed_builtin_catalog')) {
     function security_feed_sync_builtins(): void
     {
         $ins = db()->prepare('INSERT INTO security_feed_providers (slug, builtin, name, description, category, risk, data_types, format, source_url,
-                                  refresh_minutes, min_refresh_minutes, auth_type, auth_name, license_name, license_url, commercial_use, redistribution, attribution)
-                              VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                  refresh_minutes, min_refresh_minutes, auth_type, auth_name, license_name, license_url, commercial_use, redistribution, attribution, max_bytes)
+                              VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                               ON DUPLICATE KEY UPDATE name = VALUES(name), description = VALUES(description), category = VALUES(category), risk = VALUES(risk),
                                   data_types = VALUES(data_types), format = VALUES(format), source_url = VALUES(source_url),
                                   min_refresh_minutes = VALUES(min_refresh_minutes), refresh_minutes = GREATEST(refresh_minutes, VALUES(min_refresh_minutes)),
                                   auth_type = VALUES(auth_type), auth_name = VALUES(auth_name), license_name = VALUES(license_name), license_url = VALUES(license_url),
-                                  commercial_use = VALUES(commercial_use), redistribution = VALUES(redistribution), attribution = VALUES(attribution)');
+                                  commercial_use = VALUES(commercial_use), redistribution = VALUES(redistribution), attribution = VALUES(attribution),
+                                  max_bytes = VALUES(max_bytes)');
         foreach (security_feed_builtin_catalog() as $slug => $f) {
             $ins->execute([$slug, $f['name'], $f['description'], $f['category'], $f['risk'], $f['data_types'], $f['format'], $f['source_url'],
                            $f['refresh_minutes'], $f['min_refresh_minutes'], $f['auth_type'] ?? 'none', $f['auth_name'] ?? '',
-                           $f['license_name'], $f['license_url'], $f['commercial_use'], $f['redistribution'], $f['attribution']]);
+                           $f['license_name'], $f['license_url'], $f['commercial_use'], $f['redistribution'], $f['attribution'], $f['max_bytes'] ?? 16777216]);
         }
     }
 }

@@ -8,6 +8,7 @@
 require_once __DIR__ . '/inc/bootstrap.php';
 require_once __DIR__ . '/inc/policy/policy.php';
 require_once __DIR__ . '/inc/security/reputation.php';
+require_once __DIR__ . '/inc/security/geoip.php';
 require_permission('security.view');
 
 $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
@@ -37,6 +38,11 @@ include __DIR__ . '/inc/header.php';
         $blockedBy = array_filter($res['feeds'], fn($f) => $f['in_use'] && $f['list_kind'] === 'block');
         $allowed = $res['allow'] || array_filter($res['feeds'], fn($f) => $f['in_use'] && $f['list_kind'] === 'allow');
       ?>
+      <?php $cc = !$res['special'] ? security_geo_country_of($res['query']) : null; $geoActive = security_geo_active(); ?>
+      <?php if ($geoActive && !$res['special']): ?>
+        <span class="small"><?= $cc ? $h((SECURITY_GEO_COUNTRIES[$cc] ?? $cc) . " ({$cc})") : 'no country in the dataset' ?>
+          <span class="text-muted">· <a href="https://db-ip.com" target="_blank" rel="noopener noreferrer">IP Geolocation by DB-IP</a></span></span>
+      <?php endif; ?>
       <?php if ($res['special']): ?>
         <span class="badge bg-secondary">Special-use: <?= $h($res['special']) ?></span>
       <?php elseif ($allowed): ?>

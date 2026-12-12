@@ -10,7 +10,8 @@ increments; this page describes **what exists now** and lists what does not yet 
 | Manual block and allow entries | built (3.88.0); enforced through IP reputation components (3.89.0) |
 | IP lookup / block explanation | built (3.88.0); per-firewall enforcement explanation (3.89.0) |
 | **IP reputation blocking** (URL-table alias + block rules through policy templates) | built (3.89.0); **lab-gated**, simulated and fixture tests only |
-| Geographic restrictions, DNS protection, network protections, security profiles, exceptions, emergency blocking, internet exposure and risk score, security reports | not built |
+| **Geographic restrictions** (country allow or block lists per service, DB-IP dataset) | built (3.90.0); **lab-gated**, simulated and fixture tests only |
+| DNS protection, network protections, security profiles, exceptions, emergency blocking, internet exposure and risk score, security reports | not built |
 | Blocked-connection statistics (counts, countries, categories) | not built: the agents do not report firewall-log or pf-table data yet |
 
 3.88.0 changed no firewall. From 3.89.0, IP reputation blocking can be deployed, but only through policy templates. That
@@ -188,6 +189,72 @@ To unblock, add a manual allow entry. It takes effect at the firewall's next lis
   fixtures (OPNsense 26.7, pfSense CE 2.7.2, pfSense Plus 25.07); the endpoint and composition against the test
   database.
 
+## Geographic restrictions (3.90.0)
+
+*Security Center › Geographic Restrictions*.
+
+### Country data
+
+The dataset is DB-IP **IP to Country Lite**:
+
+- About 700,000 IPv4 and IPv6 ranges, updated monthly.
+- Licensed **CC BY 4.0**: commercial use and redistribution are allowed with attribution. OPNManager shows "IP
+  Geolocation by DB-IP" wherever it uses the data.
+- MaxMind GeoLite2 is not used, because its EULA restricts disclosure to third parties.
+
+How it is managed:
+
+- An administrator enables downloads after confirming the attribution requirement.
+- The download (about 30 MB) runs only in the scheduled job, never in a web request. *Download now* queues it.
+- Each download is streamed, validated and stored as a compressed version:
+  - A file with more than 1% malformed lines is rejected.
+  - So is a file with fewer than `security_geo_min_ranges` ranges (100,000).
+  - A change of more than 20% in size, or the disappearance of a country with 50 or more ranges, is **held** for
+    approval.
+  - The previous dataset stays active in every one of these cases, and earlier versions can be re-activated.
+- Ranges without a country (DB-IP `ZZ`) are counted and not stored.
+
+### What is put on the firewall
+
+The `geo_restriction` template component renders a URL-table alias (served by the same per-firewall endpoint as IP
+reputation) and **one block rule** at the top of the rule set. When several services are listed, it also adds a
+port alias. The rule is **never negated**: it always blocks sources (or, for outbound block lists, destinations)
+**in** the served list.
+
+- **Allow mode** ("United States only", "United States and Canada", "Selected countries only"): inbound only. The
+  served list is every address *outside* the allowed countries, except:
+  - private, link-local, CGNAT, multicast and other special-use ranges, so an upstream router or WAN DHCP keeps
+    working;
+  - the manager's and the firewall's own addresses;
+  - manual allow entries.
+
+  Public addresses the dataset cannot place are blocked. Because the list holds the blocked addresses, an empty or
+  not-yet-downloaded table blocks **nothing**: it fails open rather than cutting off every connection. An outbound
+  allow list is refused, since it would cut off most of the internet.
+- **Block mode** ("Custom"): the listed countries, minus the manager's and firewall's addresses and manual allow
+  entries. Unplaced addresses are not blocked. Inbound or outbound.
+
+Each restriction records the service name, ports, interfaces, the business purpose (required), the owner and a
+review date. Saving needs a confirmation that the countries match the customer's real access requirements (travel,
+suppliers, cloud services, VPN exits). Nothing is assigned or deployed automatically. Temporary exceptions are manual
+allow entries with an expiry; they take effect at the firewall's next list refresh (every 6 or 24 hours).
+
+The rule sits above port-forward rules on the same interface, so it applies to forwarded services too. It does not
+change NAT, floating rules created by others, or existing interface rules. GeoIP is a supplement to authentication
+and access control, never a replacement.
+
+### Walkthrough: configuring country restrictions
+
+1. *Geographic Restrictions*: tick the attribution confirmation and **Enable downloads**. Wait for the scheduled job
+   (within 15 minutes); the dataset card then shows the month and the number of ranges.
+2. Choose **United States only** (or another preset, or Custom to block countries).
+3. Optionally limit it to services, e.g. `3389, 443`, and name the service.
+4. Enter the business purpose, the owner and a review date, and tick the confirmation. Click **Save as template
+   draft**.
+5. Open the template, publish it, **assign it only to the firewalls or customer that need it**, then plan, review
+   and approve on *Policy Deploy*. Writing is limited to lab-listed firewalls.
+6. Check an address with *IP Lookup*: it shows the country and whether each restriction blocks it.
+
 ## Manual block and allow entries
 
 Operators (`security.lists`) can add an address or CIDR with a mandatory reason, an optional ticket reference and an
@@ -227,9 +294,11 @@ The enforcement panel lists, for each firewall running IP reputation, whether th
   `security_feed_versions_kept` (10).
 - Tables (migration 0040): `security_feed_providers`, `security_feed_versions`, `security_feed_events`,
   `security_manual_entries`. Migration 0041: `security_rep_fetches`, and redistribution confirmation on providers.
+  Migration 0042: `security_geo_datasets`, `security_geo_cache`, setting `security_geo_min_ranges`.
 - Endpoint: `api/security_rep_list.php` (token-authenticated GET; firewalls only).
-- Tests: `tests/security_feeds_test.php` (simulated feed server) and `tests/security_reputation_test.php` (composition,
-  rendering on all four fixtures, endpoint, lookup, builder, pages); both in CI. No feed has been enabled and no
+- Tests: `tests/security_feeds_test.php` (simulated feed server), `tests/security_reputation_test.php` (composition,
+  rendering on all four fixtures, endpoint, lookup, builder, pages) and `tests/security_geo_test.php` (range and
+  complement arithmetic, dataset pipeline, composition, rendering, endpoint, wizard); all in CI. No feed has been enabled and no
   reputation component deployed on a production installation yet.
 
 ## Troubleshooting

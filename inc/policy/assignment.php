@@ -129,6 +129,7 @@ if (!function_exists('policy_owned_objects')) {
                     $own[] = 'alias:' . strtolower(policy_mgmt_alias_name($c));
                     break;
                 case 'ip_reputation':
+                case 'geo_restriction':
                     $own[] = 'alias:' . strtolower((string)$c['name']);
                     break;
                 case 'dns_servers':

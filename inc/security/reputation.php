@@ -161,7 +161,7 @@ if (!function_exists('security_rep_deployed_component')) {
         }
         $content = json_decode((string)$row['content'], true);
         foreach ((array)($content['components'] ?? []) as $c) {
-            if (($c['type'] ?? '') === 'ip_reputation' && ($c['key'] ?? '') === $key) {
+            if (in_array($c['type'] ?? '', ['ip_reputation', 'geo_restriction'], true) && ($c['key'] ?? '') === $key) {
                 return ['component' => $c, 'revision_id' => (int)$row['revision_id'], 'template_id' => $templateId,
                         'target_status' => $row['status'], 'template_name' => $row['name']];
             }
@@ -282,7 +282,7 @@ if (!function_exists('security_rep_deployed_component')) {
      * Every firewall/component pair currently deployed (for the lookup and the overview).
      * @return array<int, array{firewall_id:int, hostname:string, customer_id:?int, template_id:int, template_name:string, key:string, component:array, fetched_at:?string, entry_count:?int, target_status:string}>
      */
-    function security_rep_deployments(): array
+    function security_rep_deployments(string $type = 'ip_reputation'): array
     {
         $rows = db()->query('SELECT t.firewall_id, t.status, r.template_id, r.content, tp.name AS template_name, f.hostname, f.customer_id, t.id AS tid
                              FROM policy_deployment_targets t
@@ -290,7 +290,7 @@ if (!function_exists('security_rep_deployed_component')) {
                              JOIN policy_template_revisions r ON r.id = d.revision_id
                              JOIN policy_templates tp ON tp.id = r.template_id
                              JOIN firewalls f ON f.id = t.firewall_id
-                             WHERE t.status IN ("applying","verifying","confirming","succeeded") AND r.content LIKE \'%"ip_reputation"%\'
+                             WHERE t.status IN ("applying","verifying","confirming","succeeded") AND r.content LIKE ' . db()->quote('%"' . $type . '"%') . '
                              ORDER BY t.id DESC')->fetchAll(PDO::FETCH_ASSOC);
         $seen = [];
         $out = [];
@@ -302,7 +302,7 @@ if (!function_exists('security_rep_deployed_component')) {
             $seen[$pair] = true;
             $content = json_decode((string)$r['content'], true);
             foreach ((array)($content['components'] ?? []) as $c) {
-                if (($c['type'] ?? '') !== 'ip_reputation') {
+                if (($c['type'] ?? '') !== $type) {
                     continue;
                 }
                 $f = db()->prepare('SELECT fetched_at, entry_count FROM security_rep_fetches WHERE firewall_id = ? AND template_id = ? AND component_key = ?');
@@ -347,6 +347,27 @@ if (!function_exists('security_lookup_enforcement')) {
             } elseif (($lookup['feeds'] ?? []) || ($lookup['manual'] ?? [])) {
                 $why = $lookup['allow'] ? 'an allow entry exempts it' : 'its feed is not selected for this component, not delivered, or the manual list is not included';
                 $out[] = ['firewall_id' => $d['firewall_id'], 'blocked' => false, 'text' => "Not blocked on {$where}: {$why}."];
+            }
+        }
+        // Geographic restrictions (3.90.0)
+        if (function_exists('security_geo_compose')) {
+            foreach (security_rep_deployments('geo_restriction') as $d) {
+                if (function_exists('scope_can_firewall') && !scope_can_firewall($d['firewall_id'])) {
+                    continue;
+                }
+                $c = $d['component'];
+                $g = security_geo_compose($d['firewall_id'], $c);
+                $hit = (bool)array_filter($g['entries'], fn($e) => security_net_contains($e, $q));
+                $what = (($c['mode'] ?? 'allow') === 'allow' ? 'only ' : 'block ') . implode(', ', (array)($c['countries'] ?? []))
+                    . (!empty($c['ports']) ? ' on ports ' . implode(', ', $c['ports']) : '');
+                $where = "{$d['hostname']} - geographic restriction \"{$what}\" ({$d['template_name']})";
+                if ($hit) {
+                    $out[] = ['firewall_id' => $d['firewall_id'], 'blocked' => empty($c['monitor']),
+                              'text' => (empty($c['monitor']) ? 'Blocked on ' : 'Listed (monitor only) on ') . $where
+                                  . ($d['fetched_at'] ? "; list last fetched {$d['fetched_at']}." : '; the firewall has not fetched the list yet.')];
+                } else {
+                    $out[] = ['firewall_id' => $d['firewall_id'], 'blocked' => false, 'text' => "Not blocked by {$where}."];
+                }
             }
         }
         if (!$out) {

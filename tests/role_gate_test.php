@@ -65,6 +65,7 @@ $notSessionEndpoints = [
 $pinned = [
     'acme.php'                                   => ['require_permission(\'security.manage\')'],
     'connected_applications.php'                 => ['require_permission($need)'],
+    'security_geo.php'                           => ['require_permission($need)'],
     'add_firewall.php'                           => ['requireAdmin()'],
     'add_firewall_page.php'                      => ['requireAdmin()'],
     'add_user.php'                               => ['require_permission(\'user.manage\')'],

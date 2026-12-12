@@ -6,6 +6,41 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.90.0
+**Released**: December 12, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+Security Center, third increment: geographic restrictions. Migration 0042. Writing to firewalls stays lab-gated.
+
+- **Country data**: DB-IP IP to Country Lite (CC BY 4.0; attribution "IP Geolocation by DB-IP" shown wherever it is
+  used).
+  - Enabled by an administrator.
+  - Downloaded only by the scheduled job, about 30 MB monthly; *Download now* queues it.
+  - Stream-parsed and validated: a file with more than 1% malformed lines or too few ranges is rejected. A large
+    change, or a country with many ranges vanishing, is held for approval. The last-known-good dataset stays active
+    and earlier versions can be re-activated.
+  - MaxMind GeoLite2 is not used, because its EULA restricts disclosure to third parties.
+- **Geographic Restrictions page**:
+  - Presets: United States only, United States and Canada, selected countries, or Custom (block selected
+    countries).
+  - Optional ports per service, interfaces, monitor only.
+  - A required business purpose, plus an owner and review date, and a required confirmation that the countries
+    match the customer's real access needs.
+  - Saves a template draft; it is never assigned automatically.
+- **`geo_restriction` component**: a URL-table alias, a port alias for several services, and one block rule at the
+  top of the rule set.
+  - The rule is never negated. In allow mode the firewall is served the complement: every address outside the
+    allowed countries, except special-use ranges, the manager's and firewall's addresses and manual allow entries.
+    So an empty or not-yet-downloaded table blocks nothing instead of everything, and an upstream private network
+    or WAN DHCP is never blocked. Public addresses with no country are blocked in allow mode, and allowed in block
+    mode.
+  - An outbound allow list is refused.
+  - Rendered for OPNsense and pfSense, and tested on all four fixtures.
+- **IP lookup** shows the country (with attribution) and, per firewall, whether a restriction blocks the address.
+- Range-to-CIDR and complement arithmetic on binary strings (IPv4 and IPv6), with per-selection caching.
+- Tests: `tests/security_geo_test.php` (95 checks). Not applied to a real firewall yet.
+
+---
+
 ## Version 3.89.0
 **Released**: December 12, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 

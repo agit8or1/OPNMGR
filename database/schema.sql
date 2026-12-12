@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.89.0.
+-- Generated from the reference installation for OPNManager v3.90.0.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -2317,6 +2317,41 @@ CREATE TABLE IF NOT EXISTS `security_feed_versions` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `security_geo_cache` (
+  `dataset_id` int(11) NOT NULL,
+  `cache_key` char(64) NOT NULL COMMENT 'sha256 of the sorted country selection',
+  `entries` int(11) NOT NULL DEFAULT 0,
+  `data` mediumblob DEFAULT NULL,
+  `created_at` datetime NOT NULL,
+  PRIMARY KEY (`dataset_id`,`cache_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `security_geo_datasets` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `provider_id` int(11) NOT NULL,
+  `version` int(11) NOT NULL,
+  `status` enum('active','held','superseded') NOT NULL,
+  `ranges` int(11) NOT NULL DEFAULT 0,
+  `ipv4_ranges` int(11) NOT NULL DEFAULT 0,
+  `ipv6_ranges` int(11) NOT NULL DEFAULT 0,
+  `unresolved` int(11) NOT NULL DEFAULT 0 COMMENT 'Ranges without a country (reserved / unassigned), not stored',
+  `countries` text DEFAULT NULL COMMENT 'JSON country => range count',
+  `sha256` char(64) NOT NULL,
+  `data` longblob DEFAULT NULL COMMENT 'zlib-compressed "first,last,CC" lines',
+  `source_month` char(7) NOT NULL DEFAULT '',
+  `reason` varchar(255) DEFAULT NULL,
+  `fetched_at` datetime NOT NULL,
+  `activated_at` datetime DEFAULT NULL,
+  `activated_by` varchar(100) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_geo_version` (`version`),
+  KEY `idx_geo_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE IF NOT EXISTS `security_manual_entries` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `list_kind` enum('block','allow') NOT NULL,
@@ -2916,6 +2951,7 @@ INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('restore_verify_minutes'
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('security_feeds_enabled', '1');
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('security_feed_timeout_seconds', '60');
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('security_feed_versions_kept', '10');
+INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('security_geo_min_ranges', '100000');
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('session_absolute_timeout', '43200');
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('session_idle_timeout', '3600');
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('speedtest_duration', '10');
@@ -2975,4 +3011,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0038_a
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0039_connect_sync.sql', '5da03995e53a1830c38e65be0308cce6e9b5b736888ce6892d1239b288a4d791');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0040_security_feeds.sql', '8cd1f73e4d56e13db568051d04a970df7f8f7092bdb284fe017e9454f60804b3');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0041_security_reputation.sql', '53a7688662eb74352a7413c7a5c915a9daedc47a36a7b7533701651d243793ed');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0042_security_geoip.sql', '467e209afaa967364402c30f2dfb796fdeb6f96ac4baf60c7a18417d5bbaa98d');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');
