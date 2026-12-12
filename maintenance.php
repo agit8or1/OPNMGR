@@ -109,18 +109,18 @@ include __DIR__ . '/inc/header.php';
                 </div>
                 <div class="col-md-2">
                     <label class="form-label small mb-1">Starts</label>
-                    <input type="datetime-local" name="starts_at" class="form-control form-control-sm" required>
+                    <input type="datetime-local" name="starts_at" class="form-control form-control-sm" required aria-label="Starts at">
                 </div>
                 <div class="col-md-2">
                     <label class="form-label small mb-1">Ends</label>
-                    <input type="datetime-local" name="ends_at" class="form-control form-control-sm" required>
+                    <input type="datetime-local" name="ends_at" class="form-control form-control-sm" required aria-label="Ends at">
                 </div>
                 <div class="col-md-2">
                     <label class="form-label small mb-1">Reason</label>
                     <input type="text" name="reason" class="form-control form-control-sm" placeholder="e.g. firmware upgrade">
                 </div>
                 <div class="col-md-1 d-grid">
-                    <button class="btn btn-primary btn-sm" name="create"><i class="fas fa-plus"></i></button>
+                    <button class="btn btn-primary btn-sm" name="create" aria-label="Create maintenance window" title="Create maintenance window"><i class="fas fa-plus" aria-hidden="true"></i></button>
                 </div>
                 <div class="col-12">
                     <div class="form-check">

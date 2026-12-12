@@ -409,6 +409,13 @@ jobs:
       - name: Firewall location suite
         run: php tests/firewall_location_test.php
 
+      # MSPZero design system: generated tokens, contrast, no CDN, drift ceilings, navigation, shell.
+      - name: Design tokens are current
+        run: php scripts/build_design_tokens.php --check
+
+      - name: Design system suite
+        run: php tests/design_system_test.php
+
       # One enrolment token, one agent - with several requests racing for it.
       - name: Enrolment token concurrency suite
         run: php tests/enrollment_race_test.php

@@ -144,7 +144,7 @@ p, td, th, span, strong, small, li {
                                 <div class="col-md-3">
                                     <div class="card bg-primary mb-3">
                                         <div class="card-body text-center">
-                                            <h1><?= $firewall_count ?></h1>
+                                            <div class="kpi-value"><?= $firewall_count ?></div>
                                             <p class="mb-0">Total Firewalls</p>
                                         </div>
                                     </div>
@@ -152,7 +152,7 @@ p, td, th, span, strong, small, li {
                                 <div class="col-md-3">
                                     <div class="card bg-success mb-3">
                                         <div class="card-body text-center">
-                                            <h1><?= $active_agents ?></h1>
+                                            <div class="kpi-value"><?= $active_agents ?></div>
                                             <p class="mb-0">Active Agents</p>
                                         </div>
                                     </div>
@@ -160,7 +160,7 @@ p, td, th, span, strong, small, li {
                                 <div class="col-md-3">
                                     <div class="card bg-info mb-3">
                                         <div class="card-body text-center">
-                                            <h1><?= $total_backups ?></h1>
+                                            <div class="kpi-value"><?= $total_backups ?></div>
                                             <p class="mb-0">Total Backups</p>
                                         </div>
                                     </div>
@@ -168,7 +168,7 @@ p, td, th, span, strong, small, li {
                                 <div class="col-md-3">
                                     <div class="card mb-3">
                                         <div class="card-body text-center">
-                                            <h1><?= substr(PHP_VERSION, 0, 3) ?></h1>
+                                            <div class="kpi-value"><?= substr(PHP_VERSION, 0, 3) ?></div>
                                             <p class="mb-0">PHP Version</p>
                                         </div>
                                     </div>

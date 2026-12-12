@@ -192,11 +192,11 @@ include __DIR__ . '/inc/header.php';
                 </div>
                 <div class="col-md-1">
                     <label class="form-label small mb-1">From</label>
-                    <input type="date" name="from" class="form-control form-control-sm" value="<?php echo htmlspecialchars($f_from); ?>">
+                    <input type="date" name="from" class="form-control form-control-sm" aria-label="From date" value="<?php echo htmlspecialchars($f_from); ?>">
                 </div>
                 <div class="col-md-1">
                     <label class="form-label small mb-1">To</label>
-                    <input type="date" name="to" class="form-control form-control-sm" value="<?php echo htmlspecialchars($f_to); ?>">
+                    <input type="date" name="to" class="form-control form-control-sm" aria-label="To date" value="<?php echo htmlspecialchars($f_to); ?>">
                 </div>
                 <div class="col-md-2">
                     <label class="form-label small mb-1">Search</label>

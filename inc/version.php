@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-12'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Address lookup with suite numbers'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'MSPZero design system'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,21 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.91.0',
+            'date' => '2026-12-12',
+            'type' => 'minor',
+            'title' => 'MSPZero design system',
+            'changes' => [
+                'NEW: The MSPZero shared design system used by ClientSt0r and Rem0te: palette, Inter type, spacing, components, light and dark themes from the shared design tokens',
+                'NEW: Application shell: 48px top bar with search, incidents indicator, theme and account menus; 232px navy sidebar in six groups, collapsible to a 60px rail with flyouts; phone drawer',
+                'NEW: Light, Dark and System themes (System follows the operating system), applied before the page draws; compact and comfortable density',
+                'NEW: Design system showcase for administrators (Administration > Design system)',
+                'SECURITY: Bootstrap, Font Awesome, Inter, Chart.js and Leaflet are served from this installation; the Content Security Policy no longer allows any CDN or font host',
+                'IMPROVED: Accessibility: skip link, named navigation, current-page marking, keyboard-operable menus, visible focus, reduced motion, labelled controls on nine pages',
+                'FIXED: Six pages scrolled sideways on phones; tables now scroll inside their own frame',
+            ],
+        ],
         [
             'version' => '3.90.2',
             'date' => '2026-12-12',

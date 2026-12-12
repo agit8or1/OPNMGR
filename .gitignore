@@ -88,6 +88,8 @@ Thumbs.db
 # Dependencies
 node_modules/
 vendor/
+# Self-hosted front-end libraries (3.91.0) are part of the application
+!assets/vendor/
 bower_components/
 
 # Temp files

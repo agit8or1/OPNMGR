@@ -76,7 +76,7 @@ include __DIR__ . '/inc/header.php';
         <select name="preset" class="form-select"><option value="last_week">Last full week (Mon-Sun)</option><option value="last_month">Last calendar month</option>
           <option value="last_7_days">Previous 7 days</option><option value="last_30_days">Previous 30 days</option><option value="custom">Custom dates</option></select></div>
       <div class="col-md-3"><label class="form-label">Custom from / to</label>
-        <div class="input-group"><input type="date" name="from" class="form-control"><input type="date" name="to" class="form-control"></div></div>
+        <div class="input-group"><input type="date" name="from" class="form-control" aria-label="Period from"><input type="date" name="to" class="form-control" aria-label="Period to"></div></div>
       <div class="col-12"><label class="form-label">Sections</label><div class="d-flex flex-wrap gap-3">
         <?php foreach (report_sections_catalog() as $k => $label): ?>
           <div class="form-check"><input class="form-check-input" type="checkbox" name="sections[]" value="<?= $e($k) ?>" id="s_<?= $e($k) ?>" checked><label class="form-check-label" for="s_<?= $e($k) ?>"><?= $e($label) ?></label></div>
@@ -144,8 +144,8 @@ include __DIR__ . '/inc/header.php';
       <?php foreach (['report_schedules_enabled' => 'Run schedules', 'report_delivery_enabled' => 'Send report emails', 'report_share_enabled' => 'Allow share links'] + (can('ai.manage') ? ['report_ai_enabled' => 'Allow AI narratives'] : []) as $k => $l): ?>
         <div class="col-md-3 form-check form-switch ps-5"><input class="form-check-input" type="checkbox" name="<?= $e($k) ?>" value="1" id="<?= $e($k) ?>" <?= $on($k) ? 'checked' : '' ?>><label class="form-check-label" for="<?= $e($k) ?>"><?= $e($l) ?></label></div>
       <?php endforeach; ?>
-      <div class="col-md-3"><label class="form-label">Retention (days, min 30)</label><input type="number" name="report_retention_days" class="form-control" value="<?= (int)report_setting('report_retention_days', 400) ?>"></div>
-      <div class="col-md-3"><label class="form-label">Max share link lifetime (hours)</label><input type="number" name="report_share_max_hours" class="form-control" value="<?= (int)report_setting('report_share_max_hours', 168) ?>"></div>
+      <div class="col-md-3"><label class="form-label">Retention (days, min 30)</label><input type="number" name="report_retention_days" class="form-control" aria-label="Retention in days" value="<?= (int)report_setting('report_retention_days', 400) ?>"></div>
+      <div class="col-md-3"><label class="form-label">Max share link lifetime (hours)</label><input type="number" name="report_share_max_hours" class="form-control" aria-label="Maximum share link lifetime in hours" value="<?= (int)report_setting('report_share_max_hours', 168) ?>"></div>
       <div class="col-12"><button class="btn btn-primary">Save</button></div></form></div></div>
   <?php endif; ?>
 </div>

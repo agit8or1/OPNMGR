@@ -206,12 +206,12 @@ include __DIR__ . '/inc/header.php';
                         <option value="600">Refresh 10 min</option>
                     </select>
                 </div>
-                <div class="col-md-1">
+                <div class="col-md-auto">
                     <button class="btn btn-primary btn-sm w-100" onclick="applyFilters()">
                         <i class="fas fa-search me-1"></i>Search
                     </button>
                 </div>
-                <div class="col-md-1 text-center">
+                <div class="col-md-auto text-center">
                     <button class="btn btn-warning btn-sm px-2" onclick="updateAllFirewalls()" title="Update All Firewalls" style="font-size: 0.75rem;">
                         <i class="fas fa-sync-alt me-1" style="font-size: 0.7rem;"></i>Update All
                     </button>

@@ -1,0 +1,101 @@
+<?php
+/**
+ * The one navigation definition (3.91.0). The sidebar, the collapsed rail and its flyouts, and the mobile drawer
+ * are all drawn from this list, so a destination cannot exist in one and be missing from another.
+ *
+ * Every entry keeps the permission check it had before the redesign: `cap` is a capability for can(), `caps` a
+ * list where any one is enough, `null` means every signed-in user. Groups with no visible entry are not drawn.
+ * Account pages (profile, two-factor) and Support/About are also in the user menu.
+ *
+ * Labels are sentence case (MSPZero design system, "Words").
+ */
+
+if (!function_exists('opnmgr_nav_model')) {
+    function opnmgr_nav_model(): array
+    {
+        return [
+            ['id' => 'overview', 'label' => 'Overview', 'icon' => 'fa-gauge-high', 'items' => [
+                ['label' => 'Dashboard', 'href' => '/dashboard.php', 'icon' => 'fa-chart-pie', 'pages' => ['dashboard.php'], 'cap' => null],
+                ['label' => 'Global search', 'href' => '/search.php', 'icon' => 'fa-magnifying-glass', 'pages' => ['search.php'], 'cap' => null],
+            ]],
+            ['id' => 'fleet', 'label' => 'Fleet', 'icon' => 'fa-network-wired', 'items' => [
+                ['label' => 'Firewalls', 'href' => '/firewalls.php', 'icon' => 'fa-shield-halved',
+                 'pages' => ['firewalls.php', 'firewall_view.php', 'firewall_details.php', 'firewall_edit.php', 'firewall_capabilities.php'], 'cap' => null],
+                ['label' => 'Customers and sites', 'href' => '/customers.php', 'icon' => 'fa-building', 'pages' => ['customers.php'], 'cap' => null],
+                ['label' => 'Add firewall', 'href' => '/add_firewall_page.php', 'icon' => 'fa-plus',
+                 'pages' => ['add_firewall_page.php', 'add_firewall.php', 'enroll_firewall_new.php'], 'cap' => null],
+                ['label' => 'Tags', 'href' => '/manage_tags_ui.php', 'icon' => 'fa-tags', 'pages' => ['manage_tags_ui.php'], 'cap' => null],
+                ['label' => 'Fleet updates', 'href' => '/fleet_updates.php', 'icon' => 'fa-arrows-rotate', 'pages' => ['fleet_updates.php'], 'cap' => 'firewall.view'],
+                ['label' => 'Bulk operations', 'href' => '/bulk_operations.php', 'icon' => 'fa-layer-group', 'pages' => ['bulk_operations.php'], 'cap' => 'bulk.operate'],
+                ['label' => 'Customer checks', 'href' => '/customer_checks.php', 'icon' => 'fa-clipboard-check', 'pages' => ['customer_checks.php'], 'cap' => 'customer.view'],
+                ['label' => 'Platform compatibility', 'href' => '/platform_compatibility.php', 'icon' => 'fa-puzzle-piece',
+                 'pages' => ['platform_compatibility.php'], 'cap' => 'platform.view'],
+            ]],
+            ['id' => 'operations', 'label' => 'Operations', 'icon' => 'fa-bell', 'items' => [
+                ['label' => 'Alerts', 'href' => '/alerts.php', 'icon' => 'fa-bell', 'pages' => ['alerts.php', 'alert_history.php'], 'cap' => null],
+                ['label' => 'Incidents', 'href' => '/incidents.php', 'icon' => 'fa-triangle-exclamation', 'pages' => ['incidents.php'], 'cap' => 'alert.view'],
+                ['label' => 'Maintenance windows', 'href' => '/maintenance.php', 'icon' => 'fa-calendar-check', 'pages' => ['maintenance.php'], 'cap' => 'maintenance.manage'],
+                ['label' => 'Firewall health', 'href' => '/firewall_health.php', 'icon' => 'fa-heart-pulse', 'pages' => ['firewall_health.php'], 'cap' => 'health.view'],
+                ['label' => 'Configuration drift', 'href' => '/config_drift.php', 'icon' => 'fa-code-compare', 'pages' => ['config_drift.php'], 'cap' => 'drift.view'],
+                ['label' => 'Configuration search', 'href' => '/config_search.php', 'icon' => 'fa-file-magnifying-glass', 'pages' => ['config_search.php'], 'cap' => 'config.search'],
+                ['label' => 'Customer reports', 'href' => '/customer_reports.php', 'icon' => 'fa-file-lines',
+                 'pages' => ['customer_reports.php', 'customer_report.php'], 'cap' => 'report.view'],
+                ['label' => 'Audit log', 'href' => '/audit_log.php', 'icon' => 'fa-clipboard-list', 'pages' => ['audit_log.php'], 'cap' => 'audit.view'],
+            ]],
+            ['id' => 'network', 'label' => 'Network', 'icon' => 'fa-diagram-project', 'items' => [
+                ['label' => 'Network tools', 'href' => '/network_tools.php', 'icon' => 'fa-toolbox', 'pages' => ['network_tools.php'], 'cap' => null],
+                ['label' => 'VPN topology', 'href' => '/vpn_topology.php', 'icon' => 'fa-diagram-project',
+                 'pages' => ['vpn_topology.php', 'vpn_diagnostics.php'], 'cap' => 'vpn.view'],
+                ['label' => 'Policy templates', 'href' => '/policy_templates.php', 'icon' => 'fa-file-shield',
+                 'pages' => ['policy_templates.php', 'policy_template.php', 'policy_deploy.php', 'policy_compliance.php'], 'cap' => 'template.view'],
+            ]],
+            ['id' => 'security', 'label' => 'Security Center', 'icon' => 'fa-shield-halved', 'items' => [
+                ['label' => 'Security overview', 'href' => '/security_center.php', 'icon' => 'fa-shield-halved', 'pages' => ['security_center.php'], 'cap' => 'security.view'],
+                ['label' => 'IP reputation', 'href' => '/security_reputation.php', 'icon' => 'fa-ban', 'pages' => ['security_reputation.php'], 'cap' => 'security.view'],
+                ['label' => 'Geographic restrictions', 'href' => '/security_geo.php', 'icon' => 'fa-earth-americas', 'pages' => ['security_geo.php'], 'cap' => 'security.view'],
+                ['label' => 'Threat intelligence', 'href' => '/security_feeds.php', 'icon' => 'fa-rss', 'pages' => ['security_feeds.php'], 'cap' => 'security.view'],
+                ['label' => 'Security scans', 'href' => '/security_scan.php', 'icon' => 'fa-shield-virus', 'pages' => ['security_scan.php'], 'cap' => null],
+                ['label' => 'IP lookup', 'href' => '/security_lookup.php', 'icon' => 'fa-magnifying-glass-location', 'pages' => ['security_lookup.php'], 'cap' => 'security.view'],
+            ]],
+            ['id' => 'admin', 'label' => 'Administration', 'icon' => 'fa-screwdriver-wrench', 'items' => [
+                ['label' => 'Users and permissions', 'href' => '/users.php', 'icon' => 'fa-users', 'pages' => ['users.php'], 'cap' => 'user.manage'],
+                ['label' => 'Integrations', 'href' => '/integrations.php', 'icon' => 'fa-plug',
+                 'pages' => ['integrations.php', 'integration_routes.php', 'integration_deliveries.php', 'integration_tickets.php'], 'cap' => 'integration.view'],
+                ['label' => 'Connected applications', 'href' => '/connected_applications.php', 'icon' => 'fa-link', 'pages' => ['connected_applications.php'], 'cap' => 'connect.view'],
+                ['label' => 'Settings', 'href' => '/settings.php', 'icon' => 'fa-sliders',
+                 'pages' => ['settings.php', 'branding.php', 'smtp_settings.php', 'proxy_settings.php', 'ai_settings.php', 'health_monitor.php', 'system_update.php', 'system_backup.php'],
+                 'cap' => 'settings.manage'],
+                ['label' => 'Scheduled jobs', 'href' => '/settings_tasks.php', 'icon' => 'fa-clock', 'pages' => ['settings_tasks.php'], 'cap' => 'settings.manage'],
+                ['label' => 'Logs', 'href' => '/logs.php', 'icon' => 'fa-list', 'pages' => ['logs.php', 'nginx_logs.php'], 'cap' => 'settings.manage'],
+                ['label' => 'Command queue', 'href' => '/admin_queue.php', 'icon' => 'fa-list-check', 'pages' => ['admin_queue.php'], 'cap' => 'command.view'],
+                ['label' => 'Documentation', 'href' => '/doc_viewer.php?page=documentation', 'icon' => 'fa-book', 'pages' => ['documentation.php', 'doc_viewer.php'], 'cap' => null],
+                ['label' => 'Design system', 'href' => '/ui_showcase.php', 'icon' => 'fa-swatchbook', 'pages' => ['ui_showcase.php'], 'cap' => 'settings.manage'],
+                ['label' => 'About', 'href' => '/about.php', 'icon' => 'fa-circle-info', 'pages' => ['about.php'], 'cap' => null],
+            ]],
+        ];
+    }
+
+    /** The model filtered for the signed-in user, with `active` flags. */
+    function opnmgr_nav_visible(?string $currentPage = null): array
+    {
+        $currentPage ??= basename($_SERVER['PHP_SELF'] ?? '');
+        $out = [];
+        foreach (opnmgr_nav_model() as $g) {
+            $items = [];
+            foreach ($g['items'] as $it) {
+                $cap = $it['cap'];
+                if ($cap !== null && !(function_exists('can') && can($cap))) {
+                    continue;
+                }
+                $it['active'] = in_array($currentPage, $it['pages'], true);
+                $items[] = $it;
+            }
+            if ($items) {
+                $g['items'] = $items;
+                $g['active'] = (bool)array_filter($items, fn($i) => $i['active']);
+                $out[] = $g;
+            }
+        }
+        return $out;
+    }
+}

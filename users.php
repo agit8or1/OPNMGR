@@ -221,7 +221,7 @@ require_once __DIR__ . '/inc/header.php';
                                     <?php echo render_role_options('technician'); ?>
                                 </select>
                             </div>
-                            <div class="col-md-1">
+                            <div class="col-md-auto">
                                 <button type="submit" name="add_user" class="btn btn-success">
                                     <i class="fa fa-plus me-2"></i>Add User
                                 </button>

@@ -48,7 +48,8 @@
 .vpn-node-unknown ellipse   { stroke-dasharray: 1 4; }
 .vpn-node-remote_access ellipse { stroke: var(--bs-info); }
 .vpn-node-label { fill: var(--bs-body-color); font-size: 11px; text-anchor: middle; pointer-events: none; user-select: none; }
-.vpn-legend span { margin-right: 1rem; white-space: nowrap; }
+.vpn-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.vpn-legend span { white-space: normal; }
 .vpn-legend svg { vertical-align: middle; }
 #vpn-detail { max-height: 78vh; overflow: auto; }
 #vpn-detail dd { word-break: break-word; }

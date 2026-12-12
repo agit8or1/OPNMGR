@@ -6,6 +6,52 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.91.0
+**Released**: December 12, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+OPNManager joins the **MSPZero design system** shared with ClientSt0r and Rem0te. This release is the foundation:
+tokens, shell, themes, components and checks. Every page adopts the shared palette through the token mapping, and
+per-page sweeps follow. No database change.
+
+- **Design tokens.** `docs/ux/design-tokens.json` (the shared specification, v1.0.0) is generated into
+  `assets/css/tokens.css` (413 `--cs-*` variables) by `scripts/build_design_tokens.php`. CI fails if the file is
+  stale or if any of the specification's 250 contrast pairs falls under its minimum. The legacy `app.css` variables
+  and Bootstrap's variables now read the tokens, so every page follows the new palette in both themes.
+- **Shell.**
+  - 48px top bar: brand, global search (`/`), open-incidents indicator, theme menu, account menu (profile,
+    two-factor, density, about with version, sign out).
+  - 232px navy sidebar in six groups: Overview, Fleet, Operations, Network, Security Center, Administration.
+  - Collapses to a 60px rail whose group buttons open flyouts; 768–1279px uses the rail by default; below 768px
+    the sidebar is a modal drawer with managed focus.
+  - One navigation definition (`inc/navigation_model.php`) keeps every earlier destination with its permission
+    check (pinned by a test). Nothing needs hover.
+- **Themes.** Light, Dark and System (the default; follows the operating system and its changes), applied before
+  the page draws, so there is no flash. Earlier stored choices keep working. Compact (default) and comfortable
+  density.
+- **Components.** Buttons (primary, secondary, ghost, danger), cards, tables, forms, soft status badges and the new
+  `.status-badge` and `.status-dot`, alerts with a status edge, menus, dialogs, tabs, tooltips, toasts, pagination,
+  KPI tiles, and empty, error and loading states. All are drawn on the new *Administration › Design system*
+  showcase from fixture text, with measured contrast.
+- **Self-hosted assets.** Bootstrap 5.3.8, Font Awesome 6.7.2, Inter 4.1, Chart.js 4.5.1 and Leaflet 1.9.4 now ship
+  in `assets/vendor/` with their licences. The Content Security Policy no longer allows jsDelivr, cdnjs, Google
+  Fonts or picsum; only this installation, plus OpenStreetMap tiles for the map.
+- **Accessibility.** Skip link, a named navigation landmark, `aria-current`, buttons with `aria-expanded`, visible
+  focus rings and reduced motion. Accessible names added to controls on nine pages, and About no longer uses `h1`
+  for numbers.
+- **Phones.** Six pages scrolled sideways. Tables now scroll inside their own frame as a named, keyboard-reachable
+  region, and long strings and button rows wrap.
+- **Sign in and two-factor** use the shared tokens (no gradients) and the Light / Dark / System menu.
+- **Checks.**
+  - `tests/design_system_test.php` (CI): tokens, contrast, a stylesheet hygiene check, no CDN, strict CSP, the
+    navigation and the shell markup.
+  - `scripts/design-drift.json` sets ceilings that may only go down, for inline styles, hex colours, `<style>`
+    blocks, `confirm()` and small fonts.
+  - `scripts/ui_check.js` checks every page at seven widths in both themes against the demo environment, with
+    screenshots in `docs/ux/screenshots/`.
+- **Docs.** `docs/ux/DESIGN_SYSTEM.md`, `docs/ux/UI_AUDIT.md`, `docs/ux/VISUAL_REGRESSION_CHECKLIST.md`.
+
+---
+
 ## Version 3.90.2
 **Released**: December 12, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 

@@ -392,7 +392,7 @@ T::ok(str_contains(file_get_contents(TEST_ROOT . '/api/vpn_pairing.php'), "requi
 T::ok(str_contains(file_get_contents(TEST_ROOT . '/api/vpn_probe.php'), "require_permission('vpn.diagnose')"), 'probing needs vpn.diagnose');
 T::ok(!preg_match('/innerHTML|outerHTML|document\.write|insertAdjacentHTML/', file_get_contents(TEST_ROOT . '/assets/js/vpn_topology.js')), 'the map script never inserts markup from data');
 T::ok(!preg_match('/#[0-9a-fA-F]{3,6}\b|rgb\(/', file_get_contents(TEST_ROOT . '/assets/css/vpn_topology.css')), 'the stylesheet hardcodes no colours');
-T::ok(!preg_match('~https?://(?!cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com|www\.w3\.org)~', file_get_contents(TEST_ROOT . '/assets/js/vpn_topology.js')), 'no external script origins beyond the CSP allow-list');
+T::ok(!preg_match('~https?://(?!www\.w3\.org)~', file_get_contents(TEST_ROOT . '/assets/js/vpn_topology.js')), 'no external script origins (3.91.0: the CSP allows only this installation)');
 T::ok(!preg_match('/\b(48|51)\b\s*=>|firewall_id\s*=\s*(48|51)\b/', file_get_contents(TEST_ROOT . '/inc/vpn/probe.php')), 'no production firewall ids in the code');
 
 exit(T::summary());

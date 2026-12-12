@@ -214,9 +214,9 @@ require_once __DIR__ . '/inc/header.php';
                             <div class="col-md-3">
                                 <label class="form-label small mb-1 text-muted">Default maintenance window</label>
                                 <div class="input-group input-group-sm">
-                                    <input type="time" class="form-control" name="maintenance_window_start">
+                                    <input type="time" class="form-control" name="maintenance_window_start" aria-label="Maintenance window start">
                                     <span class="input-group-text">to</span>
-                                    <input type="time" class="form-control" name="maintenance_window_end">
+                                    <input type="time" class="form-control" name="maintenance_window_end" aria-label="Maintenance window end">
                                 </div>
                             </div>
                             <div class="col-md-3 d-flex align-items-end">
@@ -403,9 +403,9 @@ require_once __DIR__ . '/inc/header.php';
                     <div class="mb-3">
                         <label class="form-label fw-bold">Default Maintenance Window</label>
                         <div class="input-group">
-                            <input type="time" class="form-control" id="editMwStart" name="maintenance_window_start">
+                            <input type="time" class="form-control" id="editMwStart" name="maintenance_window_start" aria-label="Maintenance window start">
                             <span class="input-group-text">to</span>
-                            <input type="time" class="form-control" id="editMwEnd" name="maintenance_window_end">
+                            <input type="time" class="form-control" id="editMwEnd" name="maintenance_window_end" aria-label="Maintenance window end">
                         </div>
                         <div class="form-text">Used to suppress alerts during planned work.</div>
                     </div>
@@ -467,7 +467,6 @@ require_once __DIR__ . '/inc/header.php';
         </div>
     </div>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
 
 <script>
 function editSite(btn) {

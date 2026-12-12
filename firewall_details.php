@@ -2858,7 +2858,7 @@ function copyEnrollmentKey() {
 }
 </script>
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
+<script src="/assets/vendor/chartjs-4.5.1/chart.umd.min.js"></script>
 <script>
 // Dark background plugin for Chart.js
 const darkBackgroundPlugin = {
@@ -3577,10 +3577,10 @@ document.addEventListener('DOMContentLoaded', function() {
 }
 
 #firewallTabs .nav-link.active {
-    color: var(--text-primary);
-    background: var(--accent);
-    border-color: var(--accent);
-    font-weight: bold;
+    color: var(--cs-color-text-primary);
+    background: var(--cs-color-bg-selected);
+    border-color: var(--cs-color-focus-ring);
+    font-weight: 600;
 }
 
 #firewallTabs .nav-link i {
@@ -3704,8 +3704,9 @@ document.addEventListener('DOMContentLoaded', function() {
 }
 
 #commandLogTableBody .btn-outline-info:hover {
-    background-color: var(--accent);
-    border-color: var(--accent);
+    background-color: var(--cs-color-status-info-solid);
+    border-color: var(--cs-color-status-info-solid);
+    color: var(--cs-color-status-info-on-solid);
 }
 
 .table-responsive {
