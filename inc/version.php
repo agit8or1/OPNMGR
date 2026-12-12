@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-12'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Agent authentication secure by default'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'One-click agent authentication remediation'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,17 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.85.1',
+            'date' => '2026-12-12',
+            'type' => 'patch',
+            'title' => 'One-click agent authentication remediation',
+            'changes' => [
+                'NEW: The agent authentication warning banner has a Switch to require_signed button for users with security.manage, offered only when no enrolled firewall would be refused',
+                'NEW: When firewalls block the switch, the banner says how many and links to the inventory instead',
+                'FIXED: Mode changes made from the CLI no longer record the actor as "(cli) (cli)"',
+            ],
+        ],
         [
             'version' => '3.85.0',
             'date' => '2026-12-12',

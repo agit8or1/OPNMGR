@@ -29,7 +29,7 @@ if (($mode = $opt('--set-mode')) !== null) {
         exit(2);
     }
     $who = (function_exists('audit_cli_username') ? audit_cli_username() : null) ?? 'cli';
-    $r = agent_auth_set_mode($mode, $who . ' (cli)', (string)$opt('--reason'), 'cli');
+    $r = agent_auth_set_mode($mode, $who, (string)$opt('--reason'), 'cli');
     if (!$r['ok']) {
         fwrite(STDERR, $r['error'] . "\n");
         exit(2);

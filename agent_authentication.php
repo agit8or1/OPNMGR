@@ -34,6 +34,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                 }
                 break;
+            case 'remediate':
+                // One-click fix from the warning banner (3.85.1). The server
+                // re-checks that no enrolled firewall would be refused.
+                $r = agent_auth_remediate($actor);
+                $notice = $r['ok'] ? ($r['changed'] ? 'Agent authentication is now require_signed.' : 'Nothing to fix: require_signed is already configured.') : '';
+                break;
             case 'exempt':
                 $r = agent_auth_set_exemption($fw, (int)($_POST['days'] ?? 0), (string)($_POST['reason'] ?? ''), $actor);
                 $notice = $r['ok'] ? 'Legacy exemption granted.' : '';

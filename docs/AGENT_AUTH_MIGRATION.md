@@ -64,7 +64,9 @@ the reason some installations had to stay on `compatibility`.
 4. **Laggards you cannot upgrade yet**: grant a time-limited **legacy exemption** (1–30
    days, reason required, audited) on the inventory row. An exempt firewall may check in
    unsigned whatever the fleet mode. A wrong api_key or a bad signature is still refused.
-5. **Switch**: choose `require_signed` on the page, or run
+5. **Switch**: click **Switch to require_signed** in the warning banner (3.85.1; offered to
+   `security.manage` holders only when no enrolled firewall would be refused, re-checked on
+   the server), choose `require_signed` on the page, or run
    `php scripts/agent_auth_status.php --set-mode require_signed`. No reason is needed to
    strengthen.
 6. **Watch** the inventory's *Failures* column and the audit log (`agent.auth.failed`)
