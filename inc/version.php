@@ -57,7 +57,7 @@ function getChangelogEntries($limit = 10) {
             'title' => 'Dashboard and confirmations on the design system',
             'changes' => [
                 'NEW: Dashboard rebuilt: what needs attention first (incidents, offline firewalls, outages, failed backups, drift, certificates), then fleet KPIs, firewalls, security, status, map and recent activity',
-                'NEW: One accessible confirmation dialog replaces every browser confirm() (focus kept and returned; destructive questions start on Cancel)',
+                'NEW: One accessible confirmation dialog replaces every browser confirmation pop-up (focus kept and returned; destructive questions start on Cancel)',
                 'SECURITY: The dashboard showed every firewall to users limited to some customers; it now shows only their customers',
                 'IMPROVED: Colour sweep of 27 pages onto the design tokens (light theme readable throughout); firewall details charts follow the theme; no text under 12px on swept pages',
                 'FIXED: Firewall edit page forced white text, unreadable in the light theme',
