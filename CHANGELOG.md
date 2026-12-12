@@ -6,6 +6,16 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.92.1
+**Released**: December 12, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+- **Fixed:** *Connected Applications* listed every application in the MSPZero catalog (Rem0te, Office Unbound,
+  M0nitor, Depl0y, St0r), which read as if they were connected or connectable. It now lists only applications that
+  share an integration profile with OPNManager, which today is Clientst0r. Nothing was connected: the page showed
+  catalog entries.
+
+---
+
 ## Version 3.92.0
 **Released**: December 12, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 

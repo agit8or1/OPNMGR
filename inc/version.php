@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-12'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Dashboard and confirmations on the design system'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Connected applications list'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,15 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.92.1',
+            'date' => '2026-12-12',
+            'type' => 'patch',
+            'title' => 'Connected applications list',
+            'changes' => [
+                'FIXED: Connected Applications listed every MSPZero application; it now lists only those with an OPNManager integration (Clientst0r)',
+            ],
+        ],
         [
             'version' => '3.92.0',
             'date' => '2026-12-12',
