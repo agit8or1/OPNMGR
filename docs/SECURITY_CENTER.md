@@ -7,13 +7,15 @@ increments; this page describes **what exists now** and lists what does not yet 
 |---|---|
 | Security Overview (fleet, feed health, manual entries, recent feed events) | built (3.88.0) |
 | Threat intelligence feed engine and Threat Intelligence page | built (3.88.0) |
-| Manual block and allow entries | built (3.88.0); stored and explained, **not yet enforced** |
-| IP lookup / block explanation | built (3.88.0) for feeds and manual entries; enforcement part pending |
-| IP reputation enforcement on firewalls (aliases + rules via policy deployments) | not built: next increment |
+| Manual block and allow entries | built (3.88.0); enforced through IP reputation components (3.89.0) |
+| IP lookup / block explanation | built (3.88.0); per-firewall enforcement explanation (3.89.0) |
+| **IP reputation blocking** (URL-table alias + block rules through policy templates) | built (3.89.0); **lab-gated**, simulated and fixture tests only |
 | Geographic restrictions, DNS protection, network protections, security profiles, exceptions, emergency blocking, internet exposure and risk score, security reports | not built |
 | Blocked-connection statistics (counts, countries, categories) | not built: the agents do not report firewall-log or pf-table data yet |
 
-Nothing in 3.88.0 changes a firewall. Feeds are downloaded, checked and stored on the manager only.
+3.88.0 changed no firewall. From 3.89.0, IP reputation blocking can be deployed, but only through policy templates. That
+path plans the change, requires approval, applies it only to lab-listed firewalls, rolls it back automatically if it
+fails and reads the result back.
 
 ## Threat intelligence feeds
 
@@ -96,12 +98,102 @@ credentials or have each firewall fetch the feed directly.
 customer, and the refresh interval. URLs with credentials, plain http and internal addresses are refused. Custom
 feeds start disabled. A feed tied to a customer is visible only to users whose scope includes that customer.
 
+## IP reputation blocking (3.89.0)
+
+*Security Center › IP Reputation* turns feeds into enforcement on firewalls.
+
+### What is put on the firewall
+
+A policy-template component of type `ip_reputation` renders two kinds of object:
+
+- **One URL-table alias** (default `OPNMGR_REPUTATION`). The firewall downloads its content from
+  `https://<manager>/api/security_rep_list.php?f=<firewall>&k=<template>.<component>&t=<token>` every 1, 6 or 24
+  hours. The token is an HMAC that is unique per firewall, template and component. A wrong or unknown token,
+  firewall or component gets a plain 404. The token is redacted from every stored plan.
+  - OPNsense keeps the URL in `<content>`, with `<updatefreq>` in fractional days.
+  - pfSense keeps it in `<url>`, with whole days; pfSense refreshes at most daily.
+- **Block rules** at the top of the rule set, `inet46`, optionally logged:
+  - inbound, source = alias, on the internet-facing interfaces;
+  - outbound, destination = alias, on the internal interfaces.
+
+  Monitor mode installs the alias only and blocks nothing.
+
+Existing rules and aliases are never changed. Unmarked objects are never adopted.
+
+### What the list contains
+
+The list is composed when the firewall fetches it:
+
+1. The current active dataset of each selected feed.
+   - A feed is included only if it is enabled, has IP data, and may be re-served to firewalls.
+   - Re-serving is allowed when the feed's terms allow it, when it is a custom or customer-specific feed, or when an
+     administrator confirmed redistribution for it on the IP Reputation page. That confirmation is recorded and
+     audited.
+   - A customer-specific feed reaches only that customer's firewalls.
+2. Manual block entries (global and the firewall's customer), if the component includes them.
+3. Minus allow entries: manual allow entries and enabled allow-list feeds. A partly overlapping network is split
+   around the allowed range, so the allowed address is never listed and nothing else is lost.
+4. Minus any entry that covers a **protected address**: the manager's source addresses
+   (`policy_manager_source_ips`) and the firewall's own management and WAN addresses. Such entries are removed
+   whole.
+
+Each successful fetch is recorded: time, entry count, hash and source address. That is the evidence that the data
+reached the firewall. It is shown on the IP Reputation page, in the Overview and in IP lookup.
+
+### Safety
+
+- Plans are refused when a selected feed is unknown or may not be re-served, an interface does not exist on the
+  firewall, or outbound blocking has no internal interface.
+- The management-path guard treats a URL table as possibly containing anything. The only exception is OPNManager's
+  own reputation list, which is composed without the manager's or firewall's addresses.
+- Deployment is the normal policy pipeline:
+  - plan from a fresh backup;
+  - approval bound to the plan hash;
+  - re-plan before dispatch, per-firewall lock and pre-change backup;
+  - a recovery watchdog that reverts unless confirmed, and survives losing contact with the manager;
+  - read-back verification.
+- Writing is limited to firewalls listed in `policy_apply_lab_firewall_ids` until the platform acceptance tests are
+  recorded.
+
+### Walkthrough: enabling malicious IP blocking
+
+1. *Threat Intelligence*: open the feeds you want, check their terms, tick the confirmation and enable them. Wait for
+   the first download (or click **Refresh now**).
+2. *IP Reputation*: if a feed shows "not deliverable", either confirm permission for it (only if your agreement with
+   the provider allows it) or use a customer-specific feed with the customer's own credentials.
+3. Choose inbound, outbound or both (or Monitor only). The recommended feeds are pre-selected. Click
+   **Save as template draft**.
+4. Open the template, **publish** the revision and **assign** it to a firewall, site or customer.
+5. *Policy Deploy*: plan and review the changes (one alias and one or two rules per firewall), approve, run. On a
+   firewall not in the lab list the plan is a preview only.
+6. After the apply is confirmed, *IP Reputation › Deployed to* shows when each firewall fetched its list.
+
+### Walkthrough: explaining a blocked connection
+
+Enter the address in *IP Lookup*. It shows:
+
+- the feeds that list it, with confidence and first/last seen;
+- manual entries;
+- for each firewall running IP reputation: "Blocked on <firewall>", or why not (allow entry, protected address, feed
+  not selected or not delivered), plus when the firewall last fetched its list.
+
+To unblock, add a manual allow entry. It takes effect at the firewall's next list refresh.
+
+### Limits
+
+- Blocked-connection counts are not collected: agents do not report pf table hits or firewall logs yet.
+- Feed-specific confidence per policy, selected networks or services, time-based exceptions and alert thresholds are
+  not built.
+- Never applied to a real firewall yet. Rendering is tested against the four sanitised or synthetic configuration
+  fixtures (OPNsense 26.7, pfSense CE 2.7.2, pfSense Plus 25.07); the endpoint and composition against the test
+  database.
+
 ## Manual block and allow entries
 
 Operators (`security.lists`) can add an address or CIDR with a mandatory reason, an optional ticket reference and an
 optional expiry, globally or for one customer (scoped users: only their customers). Block entries must be public
-addresses; allow entries may be private. Entries are revoked, never deleted, and every change is audited. **They are
-not pushed to firewalls yet.**
+addresses; allow entries may be private. Entries are revoked, never deleted, and every change is audited. They reach
+firewalls through IP reputation components (block entries if the component includes them; allow entries always).
 
 ## IP lookup
 
@@ -114,7 +206,7 @@ not pushed to firewalls yet.**
 - matching manual block and allow entries, with reason, ticket, author and expiry;
 - whether it is a special-use range.
 
-The enforcement panel currently says that no IP reputation policy is deployed, because none can be yet.
+The enforcement panel lists, for each firewall running IP reputation, whether the address is blocked there and why.
 
 ## Permissions
 
@@ -124,6 +216,8 @@ The enforcement panel currently says that no IP reputation policy is deployed, b
 | `security.lists` | admin, technician | manual block and allow entries (within customer scope) |
 | `security.feeds` | admin | enable/disable, settings, refresh, test, approve/reject/roll back, custom feeds |
 | `security.feed_credentials` | admin | set or remove a feed's API key |
+| `template.manage` | admin, technician | save the IP reputation template draft |
+| `template.approve` / `template.apply` | admin | approve and run deployments (policy pages) |
 
 ## Operations
 
@@ -132,9 +226,11 @@ The enforcement panel currently says that no IP reputation policy is deployed, b
 - Settings: `security_feeds_enabled` (1; 0 stops all downloads), `security_feed_timeout_seconds` (60),
   `security_feed_versions_kept` (10).
 - Tables (migration 0040): `security_feed_providers`, `security_feed_versions`, `security_feed_events`,
-  `security_manual_entries`.
-- Tests: `tests/security_feeds_test.php` (simulated feed server; in CI). No feed has been enabled on a production
-  installation yet.
+  `security_manual_entries`. Migration 0041: `security_rep_fetches`, and redistribution confirmation on providers.
+- Endpoint: `api/security_rep_list.php` (token-authenticated GET; firewalls only).
+- Tests: `tests/security_feeds_test.php` (simulated feed server) and `tests/security_reputation_test.php` (composition,
+  rendering on all four fixtures, endpoint, lookup, builder, pages); both in CI. No feed has been enabled and no
+  reputation component deployed on a production installation yet.
 
 ## Troubleshooting
 
@@ -145,3 +241,5 @@ The enforcement panel currently says that no IP reputation policy is deployed, b
 | "rate limited by the provider (HTTP 429)" | Lower the refresh frequency. Keyed APIs show their remaining quota. |
 | "this feed needs an API key" | Store the key under the feed's Details (needs `security.feed_credentials`). |
 | "Stale: last-known-good in use" | No successful download for longer than *Stale after*. |
+| Feed "not deliverable" on IP Reputation | Its terms do not clearly allow re-serving it to firewalls. Confirm permission (if you have it) or use a customer-specific feed. |
+| "List fetched: not yet" after a successful apply | The firewall has not downloaded the list. Check that it can reach the manager over HTTPS at the address in `server_url`, and that the alias refresh ran (OPNsense: Firewall › Aliases). |

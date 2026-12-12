@@ -153,6 +153,7 @@ if (!function_exists('policy_context')) {
         $errors = array_merge($errors, $vars['errors']);
         $ctx = [
             'template_id'  => $tid,
+            'firewall_id'  => (int)$fw['id'],
             'revision_id'  => $revisionId,
             'content_hash' => $rev['content_hash'],
             'content'      => $rev['content_decoded'],

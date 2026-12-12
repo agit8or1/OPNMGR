@@ -128,6 +128,9 @@ if (!function_exists('policy_owned_objects')) {
                 case 'management_access':
                     $own[] = 'alias:' . strtolower(policy_mgmt_alias_name($c));
                     break;
+                case 'ip_reputation':
+                    $own[] = 'alias:' . strtolower((string)$c['name']);
+                    break;
                 case 'dns_servers':
                 case 'ntp_servers':
                     $own[] = 'setting:' . $c['type'];

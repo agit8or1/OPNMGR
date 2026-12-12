@@ -842,31 +842,34 @@
     {
       "id": "seccenter.overview", "category": "seccenter", "title": "Security Center overview dashboard",
       "scope": "current", "development": "partial", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "3.88.0 shows fleet, feed health, manual entries and feed events, and lists unmeasured data as not measured. Protected/unprotected firewalls, blocked-connection statistics, risk score, exposure and compliance figures need features that are not built.",
+      "note": "3.88.0 fleet, feed health, manual entries, feed events; 3.89.0 IP reputation protection status (deployed in block mode and list fetched recently; monitor only; not fetching). Blocked-connection statistics, risk score, exposure and compliance figures need features that are not built.",
       "implementation": ["security_center.php"],
-      "tests": ["tests/security_feeds_test.php"],
+      "tests": ["tests/security_feeds_test.php", "tests/security_reputation_test.php"],
       "docs": "docs/SECURITY_CENTER.md"
     },
     {
       "id": "seccenter.ip_lookup", "category": "seccenter", "title": "IP lookup and block explanation",
-      "scope": "current", "development": "substantial", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "3.88.0: feeds (active and earlier versions, confidence, first/last seen, in-use reason), manual block/allow entries, special-use ranges. Applicable policies, rules and per-firewall enforcement are missing until IP reputation enforcement exists.",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.88.0 + 3.89.0: feeds (active and earlier versions, confidence, first/last seen, in-use reason), manual block/allow entries, special-use ranges, and per-firewall enforcement (blocked by which template/component, or why not, with list fetch time).",
       "implementation": ["security_lookup.php"],
-      "tests": ["tests/security_feeds_test.php"],
+      "tests": ["tests/security_feeds_test.php", "tests/security_reputation_test.php"],
       "docs": "docs/SECURITY_CENTER.md"
     },
     {
       "id": "seccenter.manual_lists", "category": "seccenter", "title": "Manual block and allow lists",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "3.88.0: reason required, optional ticket and expiry, global or per customer within scope, revoked not deleted, audited. Stored and explained; not enforced on firewalls until IP reputation enforcement exists.",
+      "note": "3.88.0: reason required, optional ticket and expiry, global or per customer within scope, revoked not deleted, audited. 3.89.0: enforced through IP reputation components (block entries optional, allow entries always subtracted).",
       "implementation": ["security_feeds.php", "inc/security/feeds.php"],
-      "tests": ["tests/security_feeds_test.php"],
+      "tests": ["tests/security_feeds_test.php", "tests/security_reputation_test.php"],
       "docs": "docs/SECURITY_CENTER.md"
     },
     {
       "id": "seccenter.ip_reputation", "category": "seccenter", "title": "IP reputation blocking on firewalls (aliases and rules through policy deployments)",
-      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "Not started. Will deliver feed datasets as native table aliases with block rules through the existing plan/approve/watchdog/readback pipeline, lab-gated."
+      "scope": "current", "development": "substantial", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.89.0: ip_reputation policy component (URL-table alias + top block rules, inbound/outbound/both, monitor mode) through the existing plan/approve/watchdog/readback pipeline, lab-gated; tokenised per-firewall list endpoint composing feeds, manual entries, allow-list splitting and protected-address removal; redistribution gate per feed; fetch evidence; template builder page. Missing: per-policy confidence thresholds, selected networks/services, time-based exceptions, alert thresholds, pf-table hit telemetry. Fixture and simulated tests only; never applied to a real firewall.",
+      "implementation": ["inc/security/reputation.php", "api/security_rep_list.php", "security_reputation.php", "inc/policy/render.php", "database/migrations/0041_security_reputation.sql"],
+      "tests": ["tests/security_reputation_test.php"],
+      "docs": "docs/SECURITY_CENTER.md"
     },
     {
       "id": "seccenter.block_telemetry", "category": "seccenter", "title": "Blocked-connection telemetry from agents",

@@ -94,6 +94,23 @@ if (!function_exists('policy_component_catalog')) {
                 ],
                 'sync' => ['aliases', 'rules'],
             ],
+            // Security Center (3.89.0): a URL-table alias the firewall refreshes from OPNManager, plus block rules.
+            'ip_reputation' => [
+                'label'  => 'IP reputation blocking (Security Center)',
+                'fields' => [
+                    'name'           => ['alias_name', true, null],
+                    'feeds'          => ['list:feed', true, null],
+                    'direction'      => ['enum:inbound|outbound|both', false, 'inbound'],
+                    'wan_interfaces' => ['iface_list', true, null],
+                    'lan_interfaces' => ['iface_list', false, []],
+                    'mode'           => ['enum:block|monitor', false, 'block'],
+                    'log'            => ['bool', false, true],
+                    'include_manual' => ['bool', false, true],
+                    'update_hours'   => ['enum:1|6|24', false, '6'],
+                    'description'    => ['text', false, 'IP reputation'],
+                ],
+                'sync' => ['aliases', 'rules'],
+            ],
             'remote_syslog' => [
                 'label'  => 'Remote syslog destination',
                 'fields' => [
@@ -446,6 +463,8 @@ if (!function_exists('policy_component_compat')) {
                         'target' => $rules === 'mvc' ? 'OPNsense/Firewall/Filter/rules/rule' : 'filter/rule'],
             'management_access' => ['supported' => true, 'reason' => '',
                         'target' => 'alias + ' . ($rules === 'mvc' ? 'MVC rule' : 'filter/rule')],
+            'ip_reputation' => ['supported' => true, 'reason' => '',
+                        'target' => 'URL-table alias + ' . ($rules === 'mvc' ? 'MVC rules' : 'filter/rule')],
             'dns_servers' => ['supported' => true, 'reason' => '', 'target' => 'system/dnsserver'],
             'ntp_servers' => ['supported' => true, 'reason' => '', 'target' => 'system/timeservers'],
             'remote_syslog' => $family === 'pfsense'

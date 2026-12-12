@@ -397,6 +397,10 @@ jobs:
       - name: Security feeds suite
         run: php tests/security_feeds_test.php
 
+      # IP reputation enforcement: composition, rendering on all fixtures, list endpoint.
+      - name: Security reputation suite
+        run: php tests/security_reputation_test.php
+
       # One enrolment token, one agent - with several requests racing for it.
       - name: Enrolment token concurrency suite
         run: php tests/enrollment_race_test.php
