@@ -1,0 +1,161 @@
+{
+  "schema": "agit8or-catalog/application/1",
+  "id": "opnmgr",
+  "aliases": [
+    "OPNMGR",
+    "opnmanager",
+    "OPNManager"
+  ],
+  "display_name": "OPNManager",
+  "description": "Self-hosted OPNsense and pfSense fleet management for MSPs and IT teams: firewall and connectivity health, configuration backups and drift, VPN monitoring and policy templates.",
+  "category": "network-security",
+  "icon": {
+    "monogram": "OM",
+    "color": "#d94f04",
+    "fa_icon": "fa-shield-halved"
+  },
+  "repository": "https://github.com/agit8or1/OPNMGR",
+  "documentation": "https://github.com/agit8or1/OPNMGR/blob/main/docs/INTEGRATIONS.md",
+  "status": "available",
+  "connect": {
+    "status": "planned",
+    "protocol_versions": [
+      "1"
+    ],
+    "revision": "1.1",
+    "quick_connect": "planned",
+    "pairing_code": "planned",
+    "authentication": [
+      "private_key_jwt+dpop"
+    ],
+    "tenant_model": "customer",
+    "scopes": [
+      {
+        "scope": "connection:read",
+        "risk": "read",
+        "status": "planned"
+      },
+      {
+        "scope": "customers:read",
+        "risk": "read",
+        "status": "planned"
+      },
+      {
+        "scope": "events:publish",
+        "risk": "write",
+        "status": "planned"
+      }
+    ],
+    "events": [
+      {
+        "type": "alert.raised",
+        "direction": "publishes",
+        "status": "planned",
+        "profile": "opnmgr-clientst0r/1"
+      },
+      {
+        "type": "alert.updated",
+        "direction": "publishes",
+        "status": "planned",
+        "profile": "opnmgr-clientst0r/1"
+      },
+      {
+        "type": "alert.resolved",
+        "direction": "publishes",
+        "status": "planned",
+        "profile": "opnmgr-clientst0r/1"
+      },
+      {
+        "type": "opnmgr.firewall.inventory",
+        "direction": "publishes",
+        "status": "planned",
+        "profile": "opnmgr-clientst0r/1"
+      },
+      {
+        "type": "opnmgr.firewall.health",
+        "direction": "publishes",
+        "status": "planned",
+        "profile": "opnmgr-clientst0r/1"
+      },
+      {
+        "type": "opnmgr.vpn.status",
+        "direction": "publishes",
+        "status": "planned",
+        "profile": "opnmgr-clientst0r/1"
+      },
+      {
+        "type": "opnmgr.security.posture",
+        "direction": "publishes",
+        "status": "planned",
+        "profile": "opnmgr-clientst0r/1"
+      },
+      {
+        "type": "opnmgr.config.drift",
+        "direction": "publishes",
+        "status": "planned",
+        "profile": "opnmgr-clientst0r/1"
+      },
+      {
+        "type": "connect.test",
+        "direction": "publishes",
+        "status": "planned"
+      },
+      {
+        "type": "clientst0r.ticket.created",
+        "direction": "accepts",
+        "status": "planned",
+        "profile": "opnmgr-clientst0r/1"
+      },
+      {
+        "type": "clientst0r.ticket.acknowledged",
+        "direction": "accepts",
+        "status": "planned",
+        "profile": "opnmgr-clientst0r/1"
+      },
+      {
+        "type": "clientst0r.ticket.assigned",
+        "direction": "accepts",
+        "status": "planned",
+        "profile": "opnmgr-clientst0r/1"
+      },
+      {
+        "type": "clientst0r.ticket.status_changed",
+        "direction": "accepts",
+        "status": "planned",
+        "profile": "opnmgr-clientst0r/1"
+      },
+      {
+        "type": "clientst0r.ticket.resolved",
+        "direction": "accepts",
+        "status": "planned",
+        "profile": "opnmgr-clientst0r/1"
+      },
+      {
+        "type": "clientst0r.ticket.reopened",
+        "direction": "accepts",
+        "status": "planned",
+        "profile": "opnmgr-clientst0r/1"
+      }
+    ],
+    "profiles": [
+      {
+        "id": "opnmgr-clientst0r/1",
+        "role": "sender of alerts, inventory and posture; receiver of ticket lifecycle",
+        "status": "planned"
+      }
+    ]
+  },
+  "wizard": {
+    "address_label": "OPNManager address",
+    "address_placeholder": "https://opnmgr.example.test",
+    "where_to_find_invitations": "Settings > Integrations > Connected Applications in OPNManager.",
+    "suggested_scopes": [
+      "connection:read",
+      "events:publish"
+    ]
+  },
+  "limitations": [
+    "The Agit8or Connect connector is in development; OPNManager integrates today through signed webhooks only.",
+    "pfSense support is validated on fixtures only."
+  ]
+}

@@ -6,6 +6,42 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.86.0
+**Released**: December 12, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+Agit8or Connect, first peer Clientst0r. **Preview, off by default.** Migration 0038. See
+[docs/AGIT8OR_CONNECT.md](docs/AGIT8OR_CONNECT.md).
+
+- **Connected Applications** (sidebar, `connect.view`): the bundled application catalog (hash-verified), connections
+  with status, last success, pending and failed deliveries, inbound processing and key age.
+- **Pairing**, code flow, either direction, with the short authentication string both administrators compare;
+  administrator approval of scopes (no `high_risk`/`admin` scopes are offered) and of customer mappings (tenant
+  grants, with exact-name suggestions to confirm, history and removal).
+- **Endpoints** `/.well-known/agit8or-connect` and `/connect/v1/...` (discovery, health, pairing, token with
+  `private_key_jwt` + DPoP, endorsed JWKS, test, capabilities, signed events), served by `connect/index.php` once
+  `deploy/nginx-agit8or-connect.conf` is included. They answer 404 while Connect is off.
+- **Native connector** `agit8or_connect`: incident opened, updated, acknowledged, escalated, reopened and resolved
+  become signed `alert.*` events with `opnmgr.alert/1` data. They go through the existing routing, outbox, retries,
+  dead letters and maintenance suppression. The tenant is OPNManager's own id for the customer, and events are sent
+  only for customers Clientst0r granted.
+- **Inbound ticket events** from Clientst0r (created, acknowledged, assigned, status, resolved, reopened) are recorded
+  durably, processed in revision order and shown on the incident's ticket link. A resolved ticket never resolves the
+  incident. Acknowledgement and assignment apply only where enabled on the destination.
+- **Lifecycle:** Test connection (discovery, token, permissions, customers, signed event), test alert, suspend /
+  resume, key rotation with a 24 h overlap, revoke (signed notice, keys wiped, grants inactive, queued deliveries
+  cancelled, records kept) and a kill switch. New job `cron/connect_process_inbound.php` retries inbound events,
+  retires rotated keys and prunes single-use records.
+- **Security:** outbound requests are HTTPS-only, with no redirects or proxies and the address classified after DNS
+  resolution and then pinned. Private keys are stored only as `a8ck1` envelopes under a key derived from
+  `OPNMGR_MASTER_KEY`, and pairing codes only as an HMAC. No tokens or signatures are logged. Permissions:
+  `connect.view`, `connect.manage`, `connect.approve`, `connect.map`, `connect.revoke`.
+- Vendored Agit8or Connect PHP SDK and catalog in `lib/agit8or-connect/` (pinned by hash).
+- **Not yet:** Quick Connect, inventory, health, VPN, posture and drift synchronisation, routing templates.
+- Tests: `tests/agit8or_connect_test.php` (81 checks against a simulated Clientst0r). No live Clientst0r interoperability
+  run yet.
+
+---
+
 ## Version 3.85.1
 **Released**: December 12, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 

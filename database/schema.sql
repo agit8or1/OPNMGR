@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.84.0.
+-- Generated from the reference installation for OPNManager v3.86.0.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -604,6 +604,174 @@ CREATE TABLE IF NOT EXISTS `config_snapshots` (
   KEY `idx_firewall` (`firewall_id`),
   KEY `idx_hash` (`config_hash`),
   CONSTRAINT `config_snapshots_ibfk_1` FOREIGN KEY (`firewall_id`) REFERENCES `firewalls` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `connect_connections` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `uuid` char(36) NOT NULL COMMENT 'Our connection id (the peer''s client_id when it calls us)',
+  `peer_connection_id` char(36) DEFAULT NULL COMMENT 'The peer''s connection id (our client_id when we call it)',
+  `role` enum('initiator','responder') NOT NULL,
+  `flow` enum('code','qc-bootstrap/1') NOT NULL DEFAULT 'code',
+  `state` enum('pending_pairing','awaiting_peer_approval','awaiting_local_approval','active','suspended','revoked','rejected','expired') NOT NULL DEFAULT 'pending_pairing',
+  `peer_app_type` varchar(40) NOT NULL DEFAULT '',
+  `peer_display_name` varchar(120) NOT NULL DEFAULT '',
+  `peer_app_version` varchar(40) NOT NULL DEFAULT '',
+  `peer_installation_id` char(36) DEFAULT NULL,
+  `peer_origin` varchar(255) NOT NULL DEFAULT '' COMMENT 'https://host[:port] verified at pairing; links are built only from this',
+  `peer_discovery_url` varchar(512) NOT NULL DEFAULT '',
+  `peer_endpoints` text DEFAULT NULL COMMENT 'JSON endpoints from the peer discovery document',
+  `negotiated_extensions` varchar(500) NOT NULL DEFAULT '{}' COMMENT 'JSON {name: version}, fixed at pairing',
+  `sas` char(9) DEFAULT NULL COMMENT 'Short authentication string both administrators compared',
+  `transcript_hash` char(64) DEFAULT NULL,
+  `request_id` varchar(64) DEFAULT NULL,
+  `request_jti` varchar(128) DEFAULT NULL,
+  `local_scopes_granted` varchar(1000) NOT NULL DEFAULT '' COMMENT 'What the peer may do here (space separated)',
+  `peer_scopes_granted` varchar(1000) NOT NULL DEFAULT '' COMMENT 'What we may do at the peer',
+  `scopes_requested` varchar(1000) NOT NULL DEFAULT '' COMMENT 'What we asked the peer for',
+  `peer_requested_scopes` varchar(1000) NOT NULL DEFAULT '' COMMENT 'What the peer asked us for',
+  `private_network` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Administrator allowed a private-range peer address',
+  `tokens_not_before` int(11) DEFAULT NULL COMMENT 'Tokens issued before this unix time are refused (suspend/rotate)',
+  `created_by` varchar(100) DEFAULT NULL,
+  `approved_by` varchar(100) DEFAULT NULL,
+  `approved_at` datetime DEFAULT NULL,
+  `last_success_at` datetime DEFAULT NULL,
+  `last_error` varchar(255) DEFAULT NULL,
+  `last_error_at` datetime DEFAULT NULL,
+  `last_event_in_at` datetime DEFAULT NULL,
+  `last_event_out_at` datetime DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NULL DEFAULT NULL ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_uuid` (`uuid`),
+  KEY `idx_peer` (`peer_installation_id`),
+  KEY `idx_state` (`state`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `connect_inbound_events` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `connection_id` int(11) NOT NULL,
+  `event_id` char(36) NOT NULL,
+  `event_type` varchar(64) NOT NULL,
+  `tenant` varchar(128) NOT NULL DEFAULT '',
+  `customer_id` int(11) DEFAULT NULL,
+  `correlation_id` varchar(128) NOT NULL DEFAULT '',
+  `causation_id` varchar(128) NOT NULL DEFAULT '',
+  `data` mediumtext DEFAULT NULL COMMENT 'Event data after unknown members were dropped (PROTOCOL.md 3)',
+  `subject_key` varchar(128) DEFAULT NULL,
+  `revision` bigint(20) DEFAULT NULL,
+  `state` enum('received','processed','ignored','failed') NOT NULL DEFAULT 'received',
+  `attempts` int(11) NOT NULL DEFAULT 0,
+  `last_error` varchar(255) DEFAULT NULL,
+  `received_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `processed_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_event` (`connection_id`,`event_id`),
+  KEY `idx_state` (`state`,`received_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `connect_keys` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `connection_id` int(11) NOT NULL,
+  `owner` enum('local','peer') NOT NULL,
+  `kid` varchar(64) NOT NULL,
+  `state` enum('staged','active','retiring','retired','failed') NOT NULL,
+  `public_jwk` varchar(500) NOT NULL,
+  `private_key_enc` varchar(255) DEFAULT NULL COMMENT 'a8ck1 envelope; NULL for peer keys and once retired (wiped)',
+  `activated_at` int(11) DEFAULT NULL,
+  `retire_after` int(11) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_conn_kid` (`connection_id`,`owner`,`kid`),
+  KEY `idx_conn` (`connection_id`,`owner`,`state`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `connect_mapping_history` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `connection_id` int(11) NOT NULL,
+  `customer_id` int(11) DEFAULT NULL,
+  `action` varchar(32) NOT NULL,
+  `detail` varchar(500) NOT NULL DEFAULT '',
+  `actor` varchar(100) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_conn` (`connection_id`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `connect_pairing` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `kind` enum('code_invitation','qc_initiator','qc_responder') NOT NULL,
+  `code_hash` char(64) DEFAULT NULL COMMENT 'HMAC of the pairing code (code_invitation) or SHA-256 of the authorisation code (qc_responder)',
+  `attempt` char(36) DEFAULT NULL COMMENT 'Quick Connect attempt id',
+  `state_hash` char(64) DEFAULT NULL COMMENT 'SHA-256 of the browser state (qc_initiator)',
+  `connection_id` int(11) DEFAULT NULL,
+  `data` text DEFAULT NULL COMMENT 'Non-secret attempt data (JSON); PKCE verifier stored encrypted',
+  `created_by` varchar(100) DEFAULT NULL,
+  `expires_at` int(11) NOT NULL,
+  `used_at` datetime DEFAULT NULL,
+  `failed_attempts` int(11) NOT NULL DEFAULT 0,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_kind` (`kind`,`expires_at`),
+  KEY `idx_attempt` (`attempt`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `connect_replay` (
+  `namespace` varchar(32) NOT NULL,
+  `value_hash` char(64) NOT NULL COMMENT 'sha256 of the key: no raw value stored',
+  `expires_at` int(11) NOT NULL,
+  PRIMARY KEY (`namespace`,`value_hash`),
+  KEY `idx_expires` (`expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `connect_subject_revisions` (
+  `connection_id` int(11) NOT NULL,
+  `subject_key` varchar(128) NOT NULL,
+  `revision` bigint(20) NOT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL ON UPDATE current_timestamp(),
+  PRIMARY KEY (`connection_id`,`subject_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `connect_sync_exclusions` (
+  `connection_id` int(11) NOT NULL,
+  `firewall_id` int(11) NOT NULL,
+  `excluded_by` varchar(100) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`connection_id`,`firewall_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `connect_tenant_grants` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `connection_id` int(11) NOT NULL,
+  `direction` enum('local','peer') NOT NULL,
+  `customer_id` int(11) DEFAULT NULL COMMENT 'Our customer (both directions, when mapped)',
+  `remote_tenant_id` varchar(128) NOT NULL COMMENT 'The other side''s tenant id',
+  `remote_label` varchar(200) NOT NULL DEFAULT '',
+  `scopes` varchar(500) NOT NULL DEFAULT '',
+  `active` tinyint(1) NOT NULL DEFAULT 1,
+  `granted_by` varchar(100) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NULL DEFAULT NULL ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_grant` (`connection_id`,`direction`,`remote_tenant_id`),
+  KEY `idx_customer` (`customer_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -1346,7 +1514,7 @@ CREATE TABLE IF NOT EXISTS `integration_delivery_attempts` (
 CREATE TABLE IF NOT EXISTS `integration_destinations` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `name` varchar(100) NOT NULL,
-  `type` enum('email','webhook','slack','teams','ticket_webhook') NOT NULL,
+  `type` enum('email','webhook','slack','teams','ticket_webhook','agit8or_connect') NOT NULL,
   `enabled` tinyint(1) NOT NULL DEFAULT 1,
   `customer_id` int(11) DEFAULT NULL COMMENT 'NULL = global; scoped staff see only their customers',
   `config_json` text DEFAULT NULL COMMENT 'Non-secret settings (JSON)',
@@ -2518,6 +2686,7 @@ INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `s
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('check_backup_health', 'Checks every firewall has a recent, valid backup.', 'Daily at 04:00', 'active', '1', NULL, NULL, 'scripts/check_backup_health.php', '1440', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('cleanup_old_reports', 'Removes AI reports past the retention window.', 'Daily at 03:00', 'active', '1', NULL, NULL, 'cron/cleanup_old_reports.php', '1440', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('cleanup_stuck_commands', 'Requeues or settles commands left in flight.', 'Hourly at :30', 'active', '1', NULL, NULL, 'cron/cleanup_stuck_commands.php', '60', NULL, NULL, NULL);
+INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('connect_process_inbound', 'Agit8or Connect: retries failed inbound events, retires rotated keys, prunes single-use records.', 'Every 5 minutes', 'active', '1', NULL, NULL, 'cron/connect_process_inbound.php', '5', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('evaluate_alerts', 'Evaluates alert conditions and raises or resolves them.', 'Every 5 minutes', 'active', '1', NULL, NULL, 'cron/evaluate_alerts.php', '5', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('fleet_update_dispatch', 'Drives running update campaigns: retries held targets, auto-progresses rings, completes campaigns.', 'Every 5 minutes', 'active', '1', NULL, NULL, 'cron/fleet_update_dispatch.php', '5', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('integration_dispatch', 'Routes outbox events, fires escalations and delivers to integration destinations.', 'Every minute', 'active', '1', NULL, NULL, 'cron/integration_dispatch.php', '1', NULL, NULL, NULL);
@@ -2558,6 +2727,9 @@ INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('bulk_max_targets', '200
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('cert_warn_days_critical', '7');
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('cert_warn_days_high', '14');
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('cert_warn_days_medium', '30');
+INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('connect_enabled', '0');
+INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('connect_kill_switch', '0');
+INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('connect_public_base_url', '');
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('customer_check_result_retention_days', '14');
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('customer_check_settle_minutes', '3');
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('customer_check_stale_minutes', '10');
@@ -2643,4 +2815,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0034_s
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0035_customer_path_checks.sql', 'e6cb2bd7b9c9f714b78763115c8c3de7837fa01e0c7b3d4f7fe68259a29a8296');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0036_fleet_update_dispatch_job.sql', 'cb3a6686f14759af110c055c29212abfbfb51158b68d9b91749f182b1bec459b');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0037_agent_auth_secure_default.sql', 'f3745acfb9669d5b3cc4bfcd238cb3907ce0ed44b75cf83765f140cdf50a043a');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0038_agit8or_connect.sql', '98a27da5697ee680b032f246be282e0623e589b71e17e7feb712865b21d71f4a');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

@@ -25,6 +25,7 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 */2 * * * *   www-data  php /var/www/opnsense/cron/policy_reconcile.php                    >> /var/log/opnmgr/policy_reconcile.log 2>&1
 */5 * * * *   www-data  php /var/www/opnsense/cron/evaluate_alerts.php                     >> /var/log/opnmgr/evaluate_alerts.log 2>&1
 */5 * * * *   www-data  php /var/www/opnsense/cron/fleet_update_dispatch.php               >> /var/log/opnmgr/fleet_update_dispatch.log 2>&1
+*/5 * * * *   www-data  php /var/www/opnsense/cron/connect_process_inbound.php             >> /var/log/opnmgr/connect_process_inbound.log 2>&1
 */5 * * * *   www-data  php /var/www/opnsense/cron/integration_poll.php                    >> /var/log/opnmgr/integration_poll.log 2>&1
 */5 * * * *   www-data  php /var/www/opnsense/cron/vpn_topology_refresh.php                >> /var/log/opnmgr/vpn_topology_refresh.log 2>&1
 */5 * * * *   www-data  php /var/www/opnsense/scripts/monitor_agent_health.php             >> /var/log/opnmgr/monitor_agent_health.log 2>&1

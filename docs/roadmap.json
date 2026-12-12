@@ -570,10 +570,27 @@
       "tests": ["tests/carp_split_brain_test.php", "tests/integration_tickets_test.php"]
     },
     {
-      "id": "integ.clientst0r", "category": "integ", "title": "Clientst0r connector",
-      "scope": "future", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "Push firewalls, customers and incidents to Clientst0r's documentation and tickets. No code exists.",
-      "reason": "A planned connector; nothing in the current release depends on it."
+      "id": "integ.clientst0r", "category": "integ", "title": "Clientst0r connector over Agit8or Connect (pairing, alerts, ticket status)",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.86.0, preview, off by default. Code-flow pairing in both directions with SAS and administrator approval, customer mapping, private_key_jwt + DPoP tokens, endorsed JWKS, Test connection, signed opnmgr-clientst0r/1 alerts through the existing routing/outbox, inbound Clientst0r ticket events shown on incidents (never resolving them), suspend/resume/rotate/revoke and a kill switch. Tested against a simulated Clientst0r built from the same SDK; never run against a real Clientst0r, and the protocol has not been independently reviewed.",
+      "implementation": ["connected_applications.php", "connect/index.php", "inc/connect/core.php", "inc/connect/server.php", "inc/connect/pairing.php", "inc/connect/inbound.php", "inc/connect/outbound.php", "inc/integrations/connector_agit8or_connect.php", "database/migrations/0038_agit8or_connect.sql", "lib/agit8or-connect/PIN.json"],
+      "tests": ["tests/agit8or_connect_test.php"],
+      "docs": "docs/AGIT8OR_CONNECT.md"
+    },
+    {
+      "id": "integ.clientst0r_inventory", "category": "integ", "title": "Clientst0r: firewall inventory, health, VPN, posture and drift sync",
+      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
+      "note": "The opnmgr-clientst0r/1 contract defines opnmgr.firewall.inventory, .health, opnmgr.vpn.status, opnmgr.security.posture and opnmgr.config.drift; OPNManager does not send them yet."
+    },
+    {
+      "id": "integ.connect_quick_connect", "category": "integ", "title": "Agit8or Connect Quick Connect (browser-mediated pairing) in OPNManager",
+      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
+      "note": "The vendored PHP SDK implements Quick Connect 1.1 (every qc-* vector passes there); OPNManager's pages and endpoints for it are not built. Pairing uses the code flow."
+    },
+    {
+      "id": "integ.connect_routing_templates", "category": "integ", "title": "Starter alert routing templates for connected applications",
+      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
+      "note": "Critical only / standard MSP / security / VPN / full monitoring presets are not built; the existing routing rules apply to the Connect destination."
     },
     {
       "id": "integ.m0nitor", "category": "integ", "title": "m0nitor connector",

@@ -1,0 +1,23 @@
+{
+  "schema": "agit8or-catalog/application/1",
+  "id": "rem0te",
+  "aliases": [
+    "Rem0te"
+  ],
+  "display_name": "Rem0te",
+  "description": "Security-focused, self-hosted RMM and remote support for MSPs: scoped technician access and approval-signed endpoint actions.",
+  "category": "rmm",
+  "icon": {
+    "monogram": "R0",
+    "color": "#0f766e",
+    "fa_icon": "fa-desktop"
+  },
+  "repository": "https://github.com/agit8or1/rem0te",
+  "status": "available",
+  "connect": {
+    "status": "planned"
+  },
+  "limitations": [
+    "Agit8or Connect support is planned; the existing Rem0te ticket integration in Clientst0r is separate."
+  ]
+}

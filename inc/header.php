@@ -259,6 +259,12 @@ function isActive($page) {
         <span class="sidebar-label">Integrations</span>
       </a>
       <?php endif; ?>
+      <?php if (function_exists('can') && can('connect.view')): ?>
+      <a class="sidebar-item <?php echo isActive('connected_applications.php') ?>" href="/connected_applications.php">
+        <span class="sidebar-icon"><i class="fas fa-link"></i></span>
+        <span class="sidebar-label">Connected Applications</span>
+      </a>
+      <?php endif; ?>
       <?php if (function_exists('can') && can('audit.view')): ?>
       <a class="sidebar-item <?php echo isActive('audit_log.php') ?>" href="/audit_log.php">
         <span class="sidebar-icon"><i class="fas fa-clipboard-list"></i></span>
