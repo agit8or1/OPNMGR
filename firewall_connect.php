@@ -223,14 +223,16 @@ function setupProxyWithProgress() {
     }, 500);
 }
 
-function setupProxy() {
-    if (confirm('Setup secure proxy tunnel for <?php echo htmlspecialchars($firewall['hostname']); ?>?')) {
+async function setupProxy() {
+    if ((await opnmgrConfirm('Setup secure proxy tunnel for <?php echo htmlspecialchars($firewall['hostname']); ?>?'))) {
         setupProxyWithProgress();
     }
 }
 
-function removeProxy() {
-    if (confirm('Remove proxy tunnel for <?php echo htmlspecialchars($firewall['hostname']); ?>?')) {
+async function removeProxy() {
+    // The click event, captured before the confirmation dialog (window.event is gone after an await).
+    const event = window.event;
+    if ((await opnmgrConfirm('Remove proxy tunnel for <?php echo htmlspecialchars($firewall['hostname']); ?>?'))) {
         const btn = event.target;
         const originalText = btn.innerHTML;
         btn.disabled = true;

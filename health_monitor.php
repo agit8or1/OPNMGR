@@ -7,13 +7,13 @@ include __DIR__ . '/inc/header.php';
 <style>
 .card {
     background-color: var(--card) !important;
-    border: 1px solid var(--border, rgba(255,255,255,0.08)) !important;
-    color: var(--text, #f1f5f9) !important;
+    border: 1px solid var(--border, var(--cs-color-border-subtle)) !important;
+    color: var(--text, var(--cs-color-text-primary)) !important;
 }
 .card-header {
-    background: var(--header, linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)) !important;
-    color: white !important;
-    border-bottom: 1px solid var(--border, rgba(255,255,255,0.08)) !important;
+    background: var(--header, linear-gradient(135deg, var(--cs-color-status-info-subtle) 0%, var(--cs-color-status-info-subtle) 100%)) !important;
+    color: var(--cs-color-status-info-text) !important;
+    border-bottom: 1px solid var(--border, var(--cs-color-border-subtle)) !important;
 }
 .card-body {
     background-color: var(--card) !important;

@@ -110,11 +110,11 @@ include __DIR__ . '/inc/header.php';
 
 <style>
 .alert-sm { padding: 0.5rem 0.75rem; margin-bottom: 0.5rem; font-size: 0.8rem; }
-.badge-sm { font-size: 0.65rem; padding: 0.2rem 0.3rem; }
-.btn-xs { padding: 0.2rem 0.3rem; font-size: 0.7rem; line-height: 1; width: 24px; height: 24px; }
+.badge-sm { font-size: 12px; padding: 0.2rem 0.3rem; }
+.btn-xs { padding: 0.2rem 0.3rem; font-size: 12px; line-height: 1; width: 24px; height: 24px; }
 .form-control-sm { font-size: 0.75rem; padding: 0.2rem 0.4rem; }
 .form-select-sm { font-size: 0.75rem; padding: 0.2rem 0.4rem; }
-.card-ghost { background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; }
+.card-ghost { background: var(--cs-color-bg-hover); border: 1px solid var(--cs-color-border-subtle); border-radius: 6px; }
 </style>
 
 <div class="row">
@@ -156,11 +156,11 @@ include __DIR__ . '/inc/header.php';
                           }
                         }
                         
-                        echo '<br><small class="text-muted" style="font-size: 0.7rem;">Banned: ' . $banned_count . '</small>';
+                        echo '<br><small class="text-muted" style="font-size: 12px;">Banned: ' . $banned_count . '</small>';
                         if (!empty($ips)) {
-                          echo '<br><small class="text-warning" style="font-size: 0.65rem;">' . htmlspecialchars(implode(', ', array_slice($ips, 0, 3))) . (count($ips) > 3 ? '...' : '') . '</small>';
+                          echo '<br><small class="text-warning" style="font-size: 12px;">' . htmlspecialchars(implode(', ', array_slice($ips, 0, 3))) . (count($ips) > 3 ? '...' : '') . '</small>';
                         } else {
-                          echo '<br><small class="text-success" style="font-size: 0.65rem;">None</small>';
+                          echo '<br><small class="text-success" style="font-size: 12px;">None</small>';
                         }
                       ?>
                     </div>
@@ -259,7 +259,7 @@ include __DIR__ . '/inc/header.php';
                   <input type="number" name="ban_time_minutes" class="form-control form-control-sm" value="<?php echo htmlspecialchars($ban_time_minutes); ?>" min="1" max="10080" placeholder="Ban time (minutes)">
                 </div>
               </div>
-              <small style="font-size: 0.65rem;">Default ban duration (1-10080 minutes)</small>
+              <small style="font-size: 12px;">Default ban duration (1-10080 minutes)</small>
             </div>
             <div class="col-md-4 d-flex align-items-start">
               <button class="btn btn-primary btn-xs w-100" name="save_fail2ban_settings" type="submit" value="1">
@@ -368,8 +368,8 @@ function banIP(jailName, ip) {
   form.submit();
 }
 
-function unbanAll(jailName) {
-  if (confirm('Unban all IPs from jail: ' + jailName + '?')) {
+async function unbanAll(jailName) {
+  if ((await opnmgrConfirm('Unban all IPs from jail: ' + jailName + '?'))) {
     const form = document.createElement('form');
     form.method = 'POST';
     form.style.display = 'none';

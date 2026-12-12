@@ -163,6 +163,8 @@ include __DIR__ . '/inc/header.php';
           <button type="button" class="btn btn-secondary" data-bs-toggle="modal" data-bs-target="#sc-modal">Open dialog</button>
           <button type="button" class="btn btn-secondary" id="sc-toast-btn">Show toast</button>
           <button type="button" class="btn btn-secondary" data-bs-toggle="tooltip" title="Requires the administrator role">Tooltip</button>
+          <button type="button" class="btn btn-outline-danger" id="sc-confirm" data-confirm="Delete fw-lab-03?&#10;Its history will be removed. This cannot be undone." onclick="document.getElementById('sc-confirm-result').textContent = 'Confirmed'">Confirm dialog</button>
+          <span class="small text-muted align-self-center" id="sc-confirm-result" aria-live="polite">Not confirmed</span>
         </div>
       </div></div>
     </div>

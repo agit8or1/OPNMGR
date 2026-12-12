@@ -281,13 +281,13 @@ $available_providers = [
     margin-bottom: 20px;
 }
 .ai-card h3 {
-    color: #81c784;
+    color: var(--cs-color-status-success-text);
     margin-top: 20px;
     margin-bottom: 15px;
 }
 .providers-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
     gap: 20px;
     margin-top: 20px;
 }
@@ -304,7 +304,7 @@ $available_providers = [
     transform: translateY(-2px);
 }
 .provider-card.active {
-    border-color: #27ae60;
+    border-color: var(--cs-color-status-success-graphic);
 }
 .provider-card.inactive {
     opacity: 0.6;
@@ -338,12 +338,12 @@ $available_providers = [
     margin-top: 10px;
 }
 .status-active {
-    background: #27ae60;
-    color: white;
+    background: var(--cs-color-status-success-subtle);
+    color: var(--cs-color-status-success-text);
 }
 .status-inactive {
-    background: #95a5a6;
-    color: white;
+    background: var(--cs-color-bg-surface);
+    color: var(--cs-color-text-primary);
 }
 .provider-actions {
     margin-top: 15px;
@@ -361,33 +361,33 @@ $available_providers = [
     display: inline-block;
 }
 .btn-primary {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    color: white;
+    background: linear-gradient(135deg, var(--cs-color-status-info-subtle) 0%, var(--cs-color-status-pending-subtle) 100%);
+    color: var(--cs-color-status-info-text);
 }
 .btn-primary:hover {
     transform: translateY(-2px);
     box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
 }
 .btn-success {
-    background: #27ae60;
-    color: white;
+    background: var(--cs-color-status-success-subtle);
+    color: var(--cs-color-status-success-text);
 }
 .btn-success:hover {
-    background: #229954;
+    background: var(--cs-color-status-success-subtle);
 }
 .btn-danger {
-    background: #e74c3c;
-    color: white;
+    background: var(--cs-color-status-danger-subtle);
+    color: var(--cs-color-status-danger-text);
 }
 .btn-danger:hover {
-    background: #c0392b;
+    background: var(--cs-color-status-danger-subtle);
 }
 .btn-warning {
-    background: #f39c12;
-    color: white;
+    background: var(--cs-color-status-warning-subtle);
+    color: var(--cs-color-status-warning-text);
 }
 .btn-warning:hover {
-    background: #e67e22;
+    background: var(--cs-color-status-warning-subtle);
 }
 .form-group {
     margin-bottom: 20px;
@@ -395,7 +395,7 @@ $available_providers = [
 .form-group label {
     display: block;
     margin-bottom: 8px;
-    color: #81c784;
+    color: var(--cs-color-status-success-text);
     font-weight: 600;
 }
 .form-control {
@@ -418,7 +418,7 @@ $available_providers = [
     left: 0;
     width: 100%;
     height: 100%;
-    background: rgba(0,0,0,0.8);
+    background: var(--cs-color-bg-sunken);
     z-index: 9999;
 }
 .modal-content {
@@ -441,7 +441,7 @@ $available_providers = [
     color: var(--text-muted);
 }
 .close-modal:hover {
-    color: #e74c3c;
+    color: var(--cs-color-status-danger-text);
 }
 .alert {
     padding: 15px;
@@ -449,18 +449,18 @@ $available_providers = [
     margin-bottom: 20px;
 }
 .alert-success {
-    background: rgba(39, 174, 96, 0.2);
-    border: 1px solid #27ae60;
-    color: #27ae60;
+    background: var(--cs-color-status-success-subtle);
+    border: 1px solid var(--cs-color-status-success-graphic);
+    color: var(--cs-color-status-success-text);
 }
 .alert-info {
-    background: rgba(52, 152, 219, 0.2);
-    border: 1px solid #3498db;
-    color: #4fc3f7;
+    background: var(--cs-color-status-info-subtle);
+    border: 1px solid var(--cs-color-status-info-graphic);
+    color: var(--cs-color-status-info-text);
 }
 .info-box {
-    background: rgba(52, 152, 219, 0.1);
-    border-left: 4px solid #3498db;
+    background: var(--cs-color-status-info-subtle);
+    border-left: 4px solid var(--cs-color-status-info-graphic);
     padding: 15px;
     margin: 20px 0;
     border-radius: 4px;
@@ -495,7 +495,7 @@ $available_providers = [
         </p>
         <div class="row">
             <div class="col-md-6">
-                <div class="small fw-bold" style="color:#f0ad4e">Sent to the provider</div>
+                <div class="small fw-bold" style="color:var(--cs-color-status-warning-text)">Sent to the provider</div>
                 <ul class="small mb-0">
                     <?php foreach ($disclosure['sent'] as $item): ?>
                         <li><?php echo htmlspecialchars($item); ?></li>
@@ -503,7 +503,7 @@ $available_providers = [
                 </ul>
             </div>
             <div class="col-md-6">
-                <div class="small fw-bold" style="color:#5cb85c">Never sent &mdash; removed before transmission</div>
+                <div class="small fw-bold" style="color:var(--cs-color-status-success-text)">Never sent &mdash; removed before transmission</div>
                 <ul class="small mb-0">
                     <?php foreach ($disclosure['never_sent'] as $item): ?>
                         <li><?php echo htmlspecialchars($item); ?></li>
@@ -590,11 +590,11 @@ $available_providers = [
             }
             ?>
             <?php if ($active_provider): ?>
-                <div style="margin: 14px 0 0 0; padding-top: 12px; border-top: 1px solid #3a3f4b;">
+                <div style="margin: 14px 0 0 0; padding-top: 12px; border-top: 1px solid var(--cs-color-border-subtle);">
                     <form method="POST">
                         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
                             <label for="active_llm" style="margin:0;font-weight:600;white-space:nowrap;">
-                                <i class="fa fa-wand-magic-sparkles me-1" style="color:#27ae60;"></i>
+                                <i class="fa fa-wand-magic-sparkles me-1" style="color:var(--cs-color-status-success-text);"></i>
                                 LLM used for analysis:
                             </label>
                             <select name="llm" id="active_llm" class="form-control"
@@ -627,7 +627,7 @@ $available_providers = [
                             <button type="submit" name="set_default_provider" class="btn btn-success btn-sm">
                                 <i class="fa fa-check-circle me-1"></i> Use this
                             </button>
-                            <span id="active_model_hint" style="color:#95a5a6;font-size:.875rem;flex-basis:100%;"></span>
+                            <span id="active_model_hint" style="color:var(--cs-color-text-muted);font-size:.875rem;flex-basis:100%;"></span>
                         </div>
 
                         <?php // The ratings sit with the control they inform. ?>
@@ -653,7 +653,7 @@ $available_providers = [
                                     $is_current = $group['row']['is_active'] && $group['row']['model'] === $m['id'];
                                     $seen = $measured[$m['id']] ?? null;
                                     ?>
-                                    <tr<?= $is_current ? ' style="background:rgba(39,174,96,.12);"' : '' ?>>
+                                    <tr<?= $is_current ? ' style="background:var(--cs-color-status-success-subtle);"' : '' ?>>
                                         <td>
                                             <?php // Same name as the dropdown: the table is the selector too. ?>
                                             <input type="radio" name="llm" value="<?= htmlspecialchars($value) ?>"
@@ -662,43 +662,43 @@ $available_providers = [
                                                    aria-label="Use <?= htmlspecialchars($m['id']) ?>">
                                         </td>
                                         <?php if (count($selectable) > 1): ?>
-                                            <td style="color:#bdc3c7;"><?= htmlspecialchars($group['label']) ?></td>
+                                            <td style="color:var(--cs-color-text-muted);"><?= htmlspecialchars($group['label']) ?></td>
                                         <?php endif; ?>
                                         <td>
                                             <strong><?= htmlspecialchars($m['id']) ?></strong>
                                             <?php if ($is_current): ?>
-                                                <span style="color:#27ae60;font-size:.8rem;"> &mdash; in use</span>
+                                                <span style="color:var(--cs-color-status-success-text);font-size:.8rem;"> &mdash; in use</span>
                                             <?php elseif (!empty($m['suggested'])): ?>
-                                                <span style="color:#2980b9;font-size:.8rem;"> &mdash; recommended</span>
+                                                <span style="color:var(--cs-color-status-info-text);font-size:.8rem;"> &mdash; recommended</span>
                                             <?php endif; ?>
                                         </td>
                                         <td>
                                             <?php if (!empty($m['stars'])): ?>
-                                                <span style="color:#f1c40f;letter-spacing:1px;"
+                                                <span style="color:var(--cs-color-status-warning-text);letter-spacing:1px;"
                                                       title="<?= (int)$m['stars'] ?> out of 5 for firewall config review">
-                                                    <?= str_repeat('&#9733;', (int) $m['stars']) ?><span style="color:#7f8c8d;"><?= str_repeat('&#9734;', 5 - (int) $m['stars']) ?></span>
+                                                    <?= str_repeat('&#9733;', (int) $m['stars']) ?><span style="color:var(--cs-color-text-muted);"><?= str_repeat('&#9734;', 5 - (int) $m['stars']) ?></span>
                                                 </span>
                                             <?php else: ?>
-                                                <span style="color:#95a5a6;" title="Not rated here - run it and compare">unrated</span>
+                                                <span style="color:var(--cs-color-text-muted);" title="Not rated here - run it and compare">unrated</span>
                                             <?php endif; ?>
                                         </td>
-                                        <td><?= !empty($m['cost']) ? htmlspecialchars($m['cost']) : '<span style="color:#95a5a6;">&mdash;</span>' ?></td>
+                                        <td><?= !empty($m['cost']) ? htmlspecialchars($m['cost']) : '<span style="color:var(--cs-color-text-muted);">&mdash;</span>' ?></td>
                                         <td>
                                             <?php if ($seen): ?>
                                                 <?= number_format($seen['avg_tokens']) ?> tokens/scan
-                                                <span style="color:#95a5a6;">(<?= $seen['scans'] ?> scan<?= $seen['scans'] === 1 ? '' : 's' ?>, <?= $seen['avg_seconds'] ?>s)</span>
+                                                <span style="color:var(--cs-color-text-muted);">(<?= $seen['scans'] ?> scan<?= $seen['scans'] === 1 ? '' : 's' ?>, <?= $seen['avg_seconds'] ?>s)</span>
                                             <?php else: ?>
-                                                <span style="color:#95a5a6;">not run here yet</span>
+                                                <span style="color:var(--cs-color-text-muted);">not run here yet</span>
                                             <?php endif; ?>
                                         </td>
-                                        <td style="color:#bdc3c7;"><?= htmlspecialchars($m['note'] ?? '') ?></td>
+                                        <td style="color:var(--cs-color-text-muted);"><?= htmlspecialchars($m['note'] ?? '') ?></td>
                                     </tr>
                                 <?php endforeach; ?>
                             <?php endforeach; ?>
                             </tbody>
                         </table>
                     </form>
-                    <small style="color:#95a5a6;display:block;margin-top:6px;">
+                    <small style="color:var(--cs-color-text-muted);display:block;margin-top:6px;">
                         Stars rate a model for reasoning over a rule set, not in general, and are
                         this project's judgement rather than a benchmark. Cost is a relative band:
                         per-token prices differ by account and change without this page changing,
@@ -706,13 +706,13 @@ $available_providers = [
                         and is the only number on this row that is not an opinion.
                     </small>
                     <?php if (count($selectable) === 1): ?>
-                        <small style="color:#95a5a6;display:block;margin-top:4px;">
+                        <small style="color:var(--cs-color-text-muted);display:block;margin-top:4px;">
                             Add another provider and its models appear in this list too.
                         </small>
                     <?php endif; ?>
                 </div>
             <?php else: ?>
-                <p style="margin: 10px 0 0 0; padding-top: 10px; border-top: 1px solid #3a3f4b; color: #f39c12;">
+                <p style="margin: 10px 0 0 0; padding-top: 10px; border-top: 1px solid var(--cs-color-border-subtle); color: var(--cs-color-status-warning-text);">
                     <i class="fa fa-exclamation-triangle"></i>
                     <strong>No default provider set.</strong> Click "Set as Default" on a provider below.
                 </p>
@@ -767,7 +767,7 @@ $available_providers = [
                         <button onclick='showEditModal(<?= json_encode($provider_js) ?>)' class="btn btn-primary">
                             <i class="fa fa-edit me-1"></i> Edit
                         </button>
-                        <form method="POST" style="display: inline;" onsubmit="return confirm('Delete this provider?');">
+                        <form method="POST" style="display: inline;" data-confirm="Delete this provider?">
                             <input type="hidden" name="provider_id" value="<?= $provider['id'] ?>">
                             <button type="submit" name="delete_provider" class="btn btn-danger">
                                 <i class="fa fa-trash me-1"></i> Delete
@@ -778,7 +778,7 @@ $available_providers = [
             <?php endforeach; ?>
             
             <?php if (empty($providers)): ?>
-                <div style="grid-column: 1 / -1; text-align: center; padding: 40px; color: #95a5a6;">
+                <div style="grid-column: 1 / -1; text-align: center; padding: 40px; color: var(--cs-color-text-muted);">
                     <i class="fa fa-brain" style="font-size: 48px; margin-bottom: 15px;"></i>
                     <p>No AI providers configured yet.</p>
                     <p>Click "Add AI Provider" to get started with AI-powered config scanning.</p>
@@ -790,21 +790,21 @@ $available_providers = [
     <div class="ai-card">
         <h2><i class="fa fa-book me-2"></i> Provider Documentation</h2>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px;">
-            <div style="background: #1a1d23; padding: 15px; border-radius: 6px;">
-                <h4 style="color: #4fc3f7; margin-top: 0;">OpenAI</h4>
-                <p style="font-size: 13px; color: #95a5a6;">Get API key: <a href="https://platform.openai.com/api-keys" target="_blank" style="color: #3498db;">platform.openai.com</a></p>
+            <div style="background: var(--cs-color-bg-sunken); padding: 15px; border-radius: 6px;">
+                <h4 style="color: var(--cs-color-status-info-text); margin-top: 0;">OpenAI</h4>
+                <p style="font-size: 13px; color: var(--cs-color-text-muted);">Get API key: <a href="https://platform.openai.com/api-keys" target="_blank" style="color: var(--cs-color-status-info-text);">platform.openai.com</a></p>
             </div>
-            <div style="background: #1a1d23; padding: 15px; border-radius: 6px;">
-                <h4 style="color: #4fc3f7; margin-top: 0;">Anthropic Claude</h4>
-                <p style="font-size: 13px; color: #95a5a6;">Get API key: <a href="https://console.anthropic.com/" target="_blank" style="color: #3498db;">console.anthropic.com</a></p>
+            <div style="background: var(--cs-color-bg-sunken); padding: 15px; border-radius: 6px;">
+                <h4 style="color: var(--cs-color-status-info-text); margin-top: 0;">Anthropic Claude</h4>
+                <p style="font-size: 13px; color: var(--cs-color-text-muted);">Get API key: <a href="https://console.anthropic.com/" target="_blank" style="color: var(--cs-color-status-info-text);">console.anthropic.com</a></p>
             </div>
-            <div style="background: #1a1d23; padding: 15px; border-radius: 6px;">
-                <h4 style="color: #4fc3f7; margin-top: 0;">Google Gemini</h4>
-                <p style="font-size: 13px; color: #95a5a6;">Get API key: <a href="https://makersuite.google.com/app/apikey" target="_blank" style="color: #3498db;">makersuite.google.com</a></p>
+            <div style="background: var(--cs-color-bg-sunken); padding: 15px; border-radius: 6px;">
+                <h4 style="color: var(--cs-color-status-info-text); margin-top: 0;">Google Gemini</h4>
+                <p style="font-size: 13px; color: var(--cs-color-text-muted);">Get API key: <a href="https://makersuite.google.com/app/apikey" target="_blank" style="color: var(--cs-color-status-info-text);">makersuite.google.com</a></p>
             </div>
-            <div style="background: #1a1d23; padding: 15px; border-radius: 6px;">
-                <h4 style="color: #4fc3f7; margin-top: 0;">Ollama (Local)</h4>
-                <p style="font-size: 13px; color: #95a5a6;">Self-hosted: <a href="https://ollama.ai/" target="_blank" style="color: #3498db;">ollama.ai</a></p>
+            <div style="background: var(--cs-color-bg-sunken); padding: 15px; border-radius: 6px;">
+                <h4 style="color: var(--cs-color-status-info-text); margin-top: 0;">Ollama (Local)</h4>
+                <p style="font-size: 13px; color: var(--cs-color-text-muted);">Self-hosted: <a href="https://ollama.ai/" target="_blank" style="color: var(--cs-color-status-info-text);">ollama.ai</a></p>
             </div>
         </div>
     </div>
@@ -837,13 +837,13 @@ $available_providers = [
                             onclick="fetchModels()" disabled>
                         <i class="fa fa-rotate me-1"></i> Fetch from provider
                     </button>
-                    <small id="model_hint" style="color:#95a5a6;"></small>
+                    <small id="model_hint" style="color:var(--cs-color-text-muted);"></small>
                 </div>
                 <?php // Free text so a model released tomorrow needs no code change. ?>
                 <input type="text" name="model" id="model_input" class="form-control"
                        style="margin-top:8px;" required
                        placeholder="Model id - pick above, fetch, or type one">
-                <small style="color:#95a5a6;display:block;margin-top:4px;">
+                <small style="color:var(--cs-color-text-muted);display:block;margin-top:4px;">
                     The list is a starting point. Any model id the provider accepts will work.
                 </small>
             </div>
@@ -851,7 +851,7 @@ $available_providers = [
                 <label>API Key *</label>
                 <input type="password" name="api_key" class="form-control" required
                        autocomplete="new-password" spellcheck="false" placeholder="sk-...">
-                <small style="color: #95a5a6; display: block; margin-top: 5px;">
+                <small style="color: var(--cs-color-text-muted); display: block; margin-top: 5px;">
                     Your API key is stored securely and never shared.
                 </small>
             </div>
@@ -873,7 +873,7 @@ $available_providers = [
             <input type="hidden" name="provider_id" id="edit_provider_id">
             <div class="form-group">
                 <label>Provider</label>
-                <input type="text" id="edit_provider_name" class="form-control" readonly style="background: #15181e; opacity: 0.8;">
+                <input type="text" id="edit_provider_name" class="form-control" readonly style="background: var(--cs-color-bg-sunken); opacity: 0.8;">
             </div>
             <?php
             // The key, and nothing else. The model is chosen in the list at the
@@ -885,7 +885,7 @@ $available_providers = [
                 <input type="password" name="api_key" id="edit_api_key" class="form-control"
                        autocomplete="new-password" spellcheck="false"
                        placeholder="Paste a new key to replace the stored one">
-                <small style="color: #95a5a6; display: block; margin-top: 5px;">
+                <small style="color: var(--cs-color-text-muted); display: block; margin-top: 5px;">
                     Stored encrypted. Leave blank to close without changing it.
                     The model is chosen in &ldquo;LLM used for analysis&rdquo; above.
                 </small>

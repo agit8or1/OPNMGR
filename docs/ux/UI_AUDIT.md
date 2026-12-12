@@ -39,9 +39,18 @@ Measured on the repository at 3.90.2 (2026-12-12), before any change in 3.91.0. 
 - Light / Dark / System themes applied before the first paint; density (compact / comfortable).
 - The six phone overflows and the unnamed controls above fixed; About uses KPI values instead of `h1`.
 
+## 3.92.0
+
+- Dashboard rebuilt on the design system (attention first, scoped to the user's customers, token-coloured charts and
+  map, no hex).
+- `confirm()` replaced by the shared dialog everywhere: 75 → 0 (30 declarative, 45 in scripts).
+- Colour sweep of 27 shell pages and the scan widget: hex colours in PHP 679 → 162, sub-12px font sizes 38 → 2;
+  firewall details charts follow the theme; `firewall_edit.php` no longer forces white text.
+- Bootstrap utility colours and coloured card headers follow the design system.
+
 ## Not yet done (later increments)
 
-- Per-page sweeps: inline colours and `<style>` blocks (counts in `scripts/design-drift.json` only go down), `confirm()` → a shared confirmation dialog, sub-12px text, page headers on every page, the dashboard redesign, firewall list and details reorganisation, Security Center polish.
+- Per-page sweeps: the remaining hex colours (mostly JavaScript), 576 inline style attributes and 36 `<style>` blocks (layout values), page headers on every page, firewall list and details reorganisation, Security Center polish.
 - Chart colours from the chart tokens; a text alternative for every chart.
 - The standalone pages other than sign-in and two-factor (`monitor.php`, `generate_pdf.php`, proxy pages) still use their own styling.
 - Automated accessibility scanning with axe-core (not added: it would be a new dependency); the current checks are the heuristics in `scripts/ui_check.js`.

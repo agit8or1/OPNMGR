@@ -224,13 +224,13 @@ include __DIR__ . '/inc/header.php';
                                     </select>
                                 </div>
                                 <div class="mb-3">
-                                    <label class="form-label">Timeout (seconds)</label>
-                                    <input type="number" name="timeout_seconds" class="form-control" value="30" min="1" max="<?php echo APPROVED_COMMAND_AGENT_TIMEOUT; ?>">
+                                    <label class="form-label" for="ac-timeout">Timeout (seconds)</label>
+                                    <input type="number" name="timeout_seconds" id="ac-timeout" class="form-control" value="30" min="1" max="<?php echo APPROVED_COMMAND_AGENT_TIMEOUT; ?>">
                                 </div>
                                 <div class="mb-3">
                                     <div class="form-check">
-                                        <input type="checkbox" name="requires_confirmation" class="form-check-input">
-                                        <label class="form-check-label">Requires Confirmation</label>
+                                        <input type="checkbox" name="requires_confirmation" id="ac-confirm" class="form-check-input">
+                                        <label class="form-check-label" for="ac-confirm">Requires Confirmation</label>
                                     </div>
                                 </div>
                             </div>
@@ -282,11 +282,11 @@ include __DIR__ . '/inc/header.php';
                                     <td><small class="text-muted"><?php echo (int)$cmd['timeout_seconds']; ?>s</small></td>
                                     <td><?php echo $cmd['requires_confirmation'] ? '<i class="fas fa-check text-warning"></i>' : '<i class="fas fa-times text-muted"></i>'; ?></td>
                                     <td class="text-end">
-                                        <form method="post" style="display: inline;" onsubmit="return confirm('Delete this command?');">
+                                        <form method="post" style="display: inline;" data-confirm="Delete this command?">
                                             <input type="hidden" name="csrf" value="<?php echo csrf_token(); ?>">
                                             <input type="hidden" name="command_id" value="<?php echo (int)$cmd['id']; ?>">
-                                            <button type="submit" name="delete_command" class="btn btn-sm btn-outline-danger">
-                                                <i class="fas fa-trash"></i>
+                                            <button type="submit" name="delete_command" class="btn btn-sm btn-outline-danger" aria-label="Delete command" title="Delete">
+                                                <i class="fas fa-trash" aria-hidden="true"></i>
                                             </button>
                                         </form>
                                     </td>

@@ -1,4 +1,12 @@
 <?php
+/**
+ * Dashboard (3.92.0, MSPZero design system).
+ *
+ * Order of importance: what needs attention now (open incidents, offline firewalls, gateway and VPN outages,
+ * failing backups, drift), then fleet health and connectivity, then security, then recent activity. Every number
+ * comes from this installation's data and every query is limited to the customers the user may see; anything
+ * OPNManager does not measure is labelled as such, never shown as zero.
+ */
 require_once __DIR__ . '/inc/firewall_policy.php';
 require_once __DIR__ . '/inc/agent_rollout.php';
 require_once __DIR__ . '/inc/bootstrap.php';
@@ -7,566 +15,453 @@ require_once __DIR__ . '/inc/alerting.php';
 require_once __DIR__ . '/inc/maintenance.php';
 require_once __DIR__ . '/inc/health.php';
 requireLogin();
+$page_title = 'Dashboard';
 require_once 'inc/header.php';
 
-// Get firewall statistics
-$total_firewalls = 0;
-$online_firewalls = 0;
-$offline_firewalls = 0;
-$need_updates = 0;
-$firewalls = [];
-$avg_health = 0;
-
-if (db()) {
+[$scopeW, $scopeP] = scope_sql('f.customer_id');
+/** COUNT(*) of a query joined to firewalls f, limited to the user's customers. */
+$dashCount = function (string $sql, array $params = []) use ($scopeW, $scopeP): int {
     try {
-        $stmt = db()->query("
-            SELECT f.id, f.hostname, f.wan_ip, f.wan_interface_stats, f.lan_ip, f.status, f.version,
-                   f.uptime, f.updates_available, f.last_checkin, f.agent_version,
-                   f.reboot_required, f.current_version, f.available_version,
-                   f.customer_name,
-                   fa.last_checkin as agent_last_checkin,
-                   r.overall_grade AS scan_grade,
-                   r.security_score AS scan_score,
-                   r.risk_level AS scan_risk,
-                   r.created_at AS scan_at,
-                   r.id AS scan_report_id
-            FROM firewalls f
-            LEFT JOIN firewall_agents fa ON f.id = fa.firewall_id AND fa.agent_type = 'primary'
-            -- The most recent scan per firewall. Health measures whether the box
-            -- is reachable and its services are up; it says nothing about whether
-            -- the configuration is safe. A firewall can sit at 100% health with
-            -- its management interface open to the internet, which is exactly
-            -- what this fleet was doing.
-            LEFT JOIN (
-                SELECT s1.firewall_id, s1.id, s1.overall_grade, s1.security_score,
-                       s1.risk_level, s1.created_at
-                FROM ai_scan_reports s1
-                JOIN (
-                    SELECT firewall_id, MAX(id) AS id
-                    FROM ai_scan_reports GROUP BY firewall_id
-                ) s2 ON s2.id = s1.id
-            ) r ON r.firewall_id = f.id
-            ORDER BY f.hostname ASC
-        ");
-        $firewalls = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $s = db()->prepare(str_replace('{scope}', $scopeW, $sql));
+        $s->execute(array_merge($params, $scopeP));
+        return (int)$s->fetchColumn();
+    } catch (Throwable $e) {
+        return 0;
+    }
+};
 
-        // Newest OPNsense version in the fleet - used to flag major upgrades
-        $latest_major_version = '';
-        foreach ($firewalls as $fwv) {
-            if (!empty($fwv['current_version']) && $fwv['current_version'] !== 'Unknown'
-                && version_compare($fwv['current_version'], $latest_major_version, '>')) {
-                $latest_major_version = $fwv['current_version'];
+// --- fleet -----------------------------------------------------------------------------------------------------
+$firewalls = [];
+$total_firewalls = $online_firewalls = $stale_firewalls = $offline_firewalls = $need_updates = 0;
+$avg_health = 0;
+try {
+    $stmt = db()->prepare("
+        SELECT f.id, f.hostname, f.wan_ip, f.wan_interface_stats, f.lan_ip, f.status, f.version,
+               f.uptime, f.updates_available, f.last_checkin, f.agent_version,
+               f.reboot_required, f.current_version, f.available_version,
+               f.customer_name, s.name AS site_name,
+               fa.last_checkin AS agent_last_checkin,
+               r.overall_grade AS scan_grade, r.security_score AS scan_score, r.risk_level AS scan_risk,
+               r.created_at AS scan_at, r.id AS scan_report_id
+        FROM firewalls f
+        LEFT JOIN sites s ON s.id = f.site_id
+        LEFT JOIN firewall_agents fa ON f.id = fa.firewall_id AND fa.agent_type = 'primary'
+        -- The most recent configuration scan per firewall: health says whether the box is up, not whether its
+        -- configuration is safe.
+        LEFT JOIN (
+            SELECT s1.firewall_id, s1.id, s1.overall_grade, s1.security_score, s1.risk_level, s1.created_at
+            FROM ai_scan_reports s1
+            JOIN (SELECT firewall_id, MAX(id) AS id FROM ai_scan_reports GROUP BY firewall_id) s2 ON s2.id = s1.id
+        ) r ON r.firewall_id = f.id
+        WHERE {$scopeW}
+        ORDER BY f.hostname ASC
+    ");
+    $stmt->execute($scopeP);
+    $firewalls = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    $latest_major_version = '';
+    foreach ($firewalls as $fwv) {
+        if (!empty($fwv['current_version']) && $fwv['current_version'] !== 'Unknown'
+            && version_compare($fwv['current_version'], $latest_major_version, '>')) {
+            $latest_major_version = $fwv['current_version'];
+        }
+    }
+    $total_firewalls = count($firewalls);
+    $health_sum = 0;
+    foreach ($firewalls as &$fw) {
+        $fw['health_report'] = calculateHealthReport($fw, $latest_major_version);
+        $fw['health_score'] = $fw['health_report']['score'];
+        $fw['health_grade'] = $fw['health_report']['grade'];
+        $health_sum += $fw['health_score'];
+        $fw['live_status'] = 'offline';
+        $seen = $fw['agent_last_checkin'] ?: ($fw['status'] === 'online' ? $fw['last_checkin'] : null);
+        if (!empty($seen)) {
+            $mins = (time() - strtotime($seen)) / 60;
+            if ($mins <= 5) {
+                $fw['live_status'] = 'online';
+            } elseif ($mins <= 1440) {
+                $fw['live_status'] = 'stale';
             }
         }
-        $total_firewalls = count($firewalls);
-        $health_sum = 0;
+        $online_firewalls += $fw['live_status'] === 'online' ? 1 : 0;
+        $stale_firewalls += $fw['live_status'] === 'stale' ? 1 : 0;
+        $need_updates += $fw['updates_available'] ? 1 : 0;
+    }
+    unset($fw);
+    $offline_firewalls = $total_firewalls - $online_firewalls - $stale_firewalls;
+    $avg_health = $total_firewalls > 0 ? (int)round($health_sum / $total_firewalls) : 0;
+} catch (Exception $e) {
+    error_log('Dashboard error: ' . $e->getMessage());
+}
 
-        foreach ($firewalls as &$fw) {
-            // The full report, not just the number. It already computes a grade
-            // and a breakdown; the dashboard showed the percentage alone, so
-            // Health and Scan - two columns of the same kind - said the same
-            // sort of thing in two different languages.
-            $fw['health_report'] = calculateHealthReport($fw, $latest_major_version);
-            $fw['health_score']  = $fw['health_report']['score'];
-            $fw['health_grade']  = $fw['health_report']['grade'];
-            $health_sum += $fw['health_score'];
-            $fw['live_status'] = 'offline';
-            if (!empty($fw['agent_last_checkin'])) {
-                $mins = (time() - strtotime($fw['agent_last_checkin'])) / 60;
-                if ($mins <= 5) $fw['live_status'] = 'online';
-                elseif ($mins <= 1440) $fw['live_status'] = 'stale';
-            } elseif ($fw['status'] === 'online' && !empty($fw['last_checkin'])) {
-                $mins = (time() - strtotime($fw['last_checkin'])) / 60;
-                if ($mins <= 5) $fw['live_status'] = 'online';
-                elseif ($mins <= 1440) $fw['live_status'] = 'stale';
-            }
-            if ($fw['live_status'] === 'online') $online_firewalls++;
-            if ($fw['updates_available']) $need_updates++;
-        }
-        unset($fw);
-        $offline_firewalls = $total_firewalls - $online_firewalls;
-        $avg_health = $total_firewalls > 0 ? round($health_sum / $total_firewalls) : 0;
-    } catch (Exception $e) {
-        error_log("Dashboard error: " . $e->getMessage());
+// --- operations (scoped) ------------------------------------------------------------------------------------------
+$incident_counts = alert_incident_counts();   // scope-aware
+$t = health_thresholds();
+$gateways_down = $dashCount("SELECT COUNT(*) FROM firewall_gateways g JOIN firewalls f ON f.id = g.firewall_id
+                             WHERE LOWER(g.status) IN ('down','force_down') AND {scope}");
+$vpn_down = $dashCount("SELECT COUNT(*) FROM firewall_vpn_tunnels v JOIN firewalls f ON f.id = v.firewall_id
+                        WHERE v.enabled = 1 AND LOWER(v.status) NOT IN ('up','connected','idle') AND {scope}");
+$certs_due = $dashCount("SELECT COUNT(*) FROM firewall_certificates c JOIN firewalls f ON f.id = c.firewall_id
+                         WHERE c.days_remaining IS NOT NULL AND c.days_remaining <= ? AND {scope}", [$t['cert_medium']]);
+$reboot_required = $dashCount('SELECT COUNT(*) FROM firewalls f WHERE f.reboot_required = 1 AND {scope}');
+$drift_count = $dashCount("SELECT COUNT(*) FROM config_drift d JOIN firewalls f ON f.id = d.firewall_id
+                           WHERE d.status = 'drifted' AND d.acknowledged_at IS NULL AND {scope}");
+$backup_failures = $dashCount("SELECT COUNT(*) FROM firewalls f WHERE f.last_backup_status = 'failed' AND {scope}");
+$visible_ids = array_map(fn($f) => (int)$f['id'], $firewalls);
+$in_maintenance = count(array_intersect(maintenance_firewalls_in_window(), $visible_ids));
+
+// --- what needs attention, most severe first ------------------------------------------------------------------------
+$attention = [];
+try {
+    [$aw, $ap] = alert_scope_sql();
+    $s = db()->prepare("SELECT i.id, i.severity, i.status, i.title, i.first_seen_at, f.hostname
+                        FROM alert_incidents i LEFT JOIN firewalls f ON f.id = i.firewall_id
+                        WHERE i.status IN ('open','acknowledged') AND {$aw}
+                        ORDER BY FIELD(i.severity, 'critical', 'warning', 'info'), i.status = 'acknowledged', i.first_seen_at DESC
+                        LIMIT 6");
+    $s->execute($ap);
+    foreach ($s->fetchAll(PDO::FETCH_ASSOC) as $i) {
+        $attention[] = [
+            'tone' => ['critical' => 'danger', 'warning' => 'warning'][$i['severity']] ?? 'info',
+            'label' => ucfirst($i['severity']) . ($i['status'] === 'acknowledged' ? ', acknowledged' : ''),
+            'text' => $i['title'], 'where' => $i['hostname'] ?: '', 'when' => $i['first_seen_at'], 'href' => '/incidents.php?id=' . (int)$i['id'],
+        ];
+    }
+} catch (Throwable $e) {
+}
+foreach ($firewalls as $fw) {
+    if ($fw['live_status'] === 'offline' && count($attention) < 10) {
+        $attention[] = ['tone' => 'danger', 'label' => 'Offline', 'text' => 'Not checking in', 'where' => $fw['hostname'],
+                        'when' => $fw['agent_last_checkin'] ?: $fw['last_checkin'], 'href' => '/firewall_details.php?id=' . (int)$fw['id']];
     }
 }
-$healthColor = $avg_health >= 80 ? 'var(--success)' : ($avg_health >= 50 ? 'var(--warning)' : 'var(--danger)');
+foreach ([[$gateways_down, 'danger', 'Gateway down', 'gateway(s) down', '/firewall_health.php'],
+          [$vpn_down, 'danger', 'VPN down', 'VPN tunnel(s) not up', '/firewall_health.php'],
+          [$backup_failures, 'warning', 'Backup', 'firewall(s) with a failed last backup', '/firewalls.php'],
+          [$drift_count, 'warning', 'Drift', 'unacknowledged configuration change(s)', '/config_drift.php'],
+          [$certs_due, 'warning', 'Certificates', 'certificate(s) expired or expiring soon', '/firewall_health.php']] as [$n, $tone, $label, $text, $href]) {
+    if ($n > 0) {
+        $attention[] = ['tone' => $tone, 'label' => $label, 'text' => "{$n} {$text}", 'where' => '', 'when' => null, 'href' => $href];
+    }
+}
+
+// --- security --------------------------------------------------------------------------------------------------------
+$grades = ['good' => 0, 'warn' => 0, 'bad' => 0, 'none' => 0, 'stale' => 0];
+foreach ($firewalls as $fw) {
+    if (empty($fw['scan_grade'])) {
+        $grades['none']++;
+        continue;
+    }
+    $g = strtoupper($fw['scan_grade'])[0];
+    $grades[in_array($g, ['A', 'B'], true) ? 'good' : ($g === 'C' ? 'warn' : 'bad')]++;
+    if ((time() - strtotime($fw['scan_at'])) / 86400 > 30) {
+        $grades['stale']++;
+    }
+}
+$sec = ['feeds' => null, 'feeds_attention' => 0, 'protected' => null];
+if (can('security.view')) {
+    try {
+        require_once __DIR__ . '/inc/policy/policy.php';
+        require_once __DIR__ . '/inc/security/reputation.php';
+        $sec['feeds'] = (int)db()->query('SELECT COUNT(*) FROM security_feed_providers WHERE enabled = 1 AND data_types NOT LIKE "%geo%"')->fetchColumn();
+        $sec['feeds_attention'] = (int)db()->query('SELECT COUNT(*) FROM security_feed_providers WHERE enabled = 1 AND (consecutive_failures > 0
+            OR id IN (SELECT provider_id FROM security_feed_versions WHERE status = "held"))')->fetchColumn();
+        $prot = [];
+        foreach (security_rep_deployments() as $d) {
+            if (in_array($d['firewall_id'], $visible_ids, true) && ($d['component']['mode'] ?? 'block') !== 'monitor'
+                && $d['fetched_at'] && strtotime($d['fetched_at']) > time() - (2 * (int)($d['component']['update_hours'] ?? 6) * 3600 + 3600)) {
+                $prot[$d['firewall_id']] = true;
+            }
+        }
+        $sec['protected'] = count($prot);
+    } catch (Throwable $e) {
+    }
+}
+
+// --- recent activity ---------------------------------------------------------------------------------------------------
+$activity = [];
+if (can('audit.view')) {
+    try {
+        $s = db()->prepare("SELECT a.occurred_at, a.username, a.action, a.message, a.success
+                            FROM audit_log a LEFT JOIN firewalls f ON f.id = a.firewall_id
+                            WHERE a.actor_type = 'user' AND a.action NOT LIKE 'auth.%' AND a.action NOT LIKE 'authz.%'
+                              AND (a.firewall_id IS NULL OR {$scopeW})
+                            ORDER BY a.id DESC LIMIT 8");
+        $s->execute($scopeP);
+        $activity = $s->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Throwable $e) {
+    }
+}
+
+$agentRollout = agent_rollout_state();
+$ago = fn($ts) => $ts ? timeAgo($ts) : '';
+$statusWord = ['online' => ['success', 'Online'], 'stale' => ['warning', 'Stale'], 'offline' => ['danger', 'Offline']];
 ?>
+<div class="page-header">
+  <h1>Dashboard</h1>
+  <div class="page-actions">
+    <label class="visually-hidden" for="autoRefreshSelect">Automatic refresh</label>
+    <select id="autoRefreshSelect" class="form-select form-select-sm" onchange="setAutoRefresh()">
+      <option value="0">No automatic refresh</option>
+      <option value="60">Refresh every minute</option>
+      <option value="120">Refresh every 2 minutes</option>
+      <option value="300">Refresh every 5 minutes</option>
+      <option value="600">Refresh every 10 minutes</option>
+    </select>
+  </div>
+  <p class="page-description"><?= (int)$total_firewalls ?> firewall<?= $total_firewalls === 1 ? '' : 's' ?> in your view · updated <?= htmlspecialchars(date('H:i')) ?></p>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-xl-5">
+    <section class="card h-100" aria-labelledby="dash-attention">
+      <div class="card-header d-flex align-items-center"><h2 class="section-title mb-0" id="dash-attention">Needs attention</h2>
+        <?php if (can('alert.view')): ?><a class="small ms-auto" href="/incidents.php">All incidents</a><?php endif; ?></div>
+      <?php if (!$attention): ?>
+        <div class="empty-state"><div class="empty-icon"><i class="fas fa-circle-check" aria-hidden="true"></i></div>
+          <div class="empty-title">Nothing needs attention</div><div>No open incidents, outages, failed backups or unacknowledged drift in your view.</div></div>
+      <?php else: ?>
+      <ul class="list-group list-group-flush dash-attention">
+        <?php foreach (array_slice($attention, 0, 10) as $a): ?>
+        <li class="list-group-item d-flex gap-2 align-items-start">
+          <span class="status-badge tone-<?= $a['tone'] ?>"><?= htmlspecialchars($a['label']) ?></span>
+          <a class="flex-grow-1 text-reset text-decoration-none" href="<?= htmlspecialchars($a['href']) ?>">
+            <span class="d-block"><?= htmlspecialchars($a['text']) ?></span>
+            <?php if ($a['where'] !== '' || $a['when']): ?><span class="small text-muted"><?= htmlspecialchars($a['where']) ?><?= $a['where'] !== '' && $a['when'] ? ' · ' : '' ?><?= $a['when'] ? htmlspecialchars(strip_tags($ago($a['when']))) : '' ?></span><?php endif; ?>
+          </a>
+        </li>
+        <?php endforeach; ?>
+      </ul>
+      <?php endif; ?>
+    </section>
+  </div>
+  <div class="col-xl-7">
+    <div class="row g-3">
+      <?php
+      $kpi = function (string $label, string $value, string $meta, string $tone, ?string $href) {
+          $tag = $href ? 'a' : 'div';
+          echo '<div class="col-6 col-md-4"><' . $tag . ($href ? ' href="' . htmlspecialchars($href) . '"' : '') . ' class="kpi-tile d-block text-reset text-decoration-none' . ($tone ? ' tone-' . $tone : '') . '">'
+             . '<div class="kpi-label">' . htmlspecialchars($label) . '</div><div class="kpi-value">' . htmlspecialchars($value) . '</div>'
+             . '<div class="kpi-meta">' . htmlspecialchars($meta) . '</div></' . $tag . '></div>';
+      };
+      $kpi('Firewalls online', "{$online_firewalls} / {$total_firewalls}", $offline_firewalls ? "{$offline_firewalls} offline" . ($stale_firewalls ? ", {$stale_firewalls} stale" : '') : ($stale_firewalls ? "{$stale_firewalls} stale" : 'All checking in'),
+           $offline_firewalls ? 'danger' : ($stale_firewalls ? 'warning' : 'success'), '/firewalls.php');
+      $kpi('Open incidents', (string)$incident_counts['total_open'], "{$incident_counts['critical']} critical, {$incident_counts['acknowledged']} acknowledged",
+           $incident_counts['critical'] ? 'danger' : ($incident_counts['total_open'] ? 'warning' : ''), can('alert.view') ? '/incidents.php' : null);
+      $kpi('Fleet health', $total_firewalls ? "{$avg_health}%" : 'No firewalls', 'Average health score', $total_firewalls ? ($avg_health >= 80 ? 'success' : ($avg_health >= 50 ? 'warning' : 'danger')) : '', can('health.view') ? '/firewall_health.php' : null);
+      $kpi('Gateways and VPNs down', (string)($gateways_down + $vpn_down), "{$gateways_down} gateway, {$vpn_down} VPN", ($gateways_down + $vpn_down) ? 'danger' : '', can('health.view') ? '/firewall_health.php' : null);
+      $kpi('Updates available', (string)$need_updates, $reboot_required ? "{$reboot_required} need a reboot" : 'Firmware and packages', $need_updates ? 'warning' : '', '/fleet_updates.php');
+      $kpi('Drift and backups', (string)($drift_count + $backup_failures), "{$drift_count} drift, {$backup_failures} failed backup" . ($backup_failures === 1 ? '' : 's'), ($drift_count + $backup_failures) ? 'warning' : '', can('drift.view') ? '/config_drift.php' : null);
+      ?>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-xl-8">
+    <section class="card" aria-labelledby="dash-fleet">
+      <div class="card-header d-flex align-items-center gap-2"><h2 class="section-title mb-0" id="dash-fleet">Firewalls</h2>
+        <span class="small text-muted"><?= (int)$total_firewalls ?></span><a class="small ms-auto" href="/firewalls.php">Firewall list</a></div>
+      <?php if (!$firewalls): ?>
+        <div class="empty-state"><div class="empty-icon"><i class="fas fa-network-wired" aria-hidden="true"></i></div>
+          <div class="empty-title">No firewalls yet</div><div><a href="/add_firewall_page.php">Add your first firewall</a> to start monitoring it.</div></div>
+      <?php else: ?>
+      <div class="table-responsive dash-fw-wrap" role="region" aria-label="Firewalls" tabindex="0">
+        <table class="table mb-0 dash-fw-table">
+          <thead><tr><th scope="col">Firewall</th><th scope="col">Status</th><th scope="col">Customer / site</th><th scope="col">Health</th>
+            <th scope="col" title="Grade from the most recent configuration scan. Health and this measure different things.">Scan</th><th scope="col">Last check-in</th><th scope="col">Agent</th><th scope="col"><span class="visually-hidden">Flags</span></th></tr></thead>
+          <tbody>
+          <?php foreach ($firewalls as $fw):
+            [$tone, $word] = $statusWord[$fw['live_status']];
+            $health = (int)$fw['health_score'];
+            $hTone = $health >= 80 ? 'success' : ($health >= 50 ? 'warning' : 'danger');
+            $hTip = function_exists('buildHealthTooltip') && !empty($fw['health_report']) ? buildHealthTooltip($fw['health_report']) : '';
+            $agentNow = $fw['agent_version'] ?: '';
+          ?>
+            <tr>
+              <td><a class="fw-semibold font-monospace" href="/firewall_details.php?id=<?= (int)$fw['id'] ?>"><?= htmlspecialchars($fw['hostname'] ?: 'Unnamed') ?></a>
+                <div class="small text-muted font-monospace"><?= htmlspecialchars(firewall_wan_address($fw) ?: '-') ?></div></td>
+              <td><span class="status-badge tone-<?= $tone ?>"><?= $word ?></span></td>
+              <td><?= $fw['customer_name'] ? htmlspecialchars($fw['customer_name']) . ($fw['site_name'] ? ' <span class="text-muted">/ ' . htmlspecialchars($fw['site_name']) . '</span>' : '') : '<span class="text-muted">Unassigned</span>' ?></td>
+              <td class="dash-health-cell"><a class="dash-health text-reset text-decoration-none" href="/firewall_health.php?firewall=<?= (int)$fw['id'] ?>" title="<?= htmlspecialchars($hTip) ?>">
+                  <span class="dash-meter" aria-hidden="true"><span class="dash-meter-fill tone-<?= $hTone ?>" style="width:<?= $health ?>%"></span></span>
+                  <span class="tabular"><?= $health ?>%</span><?php if (!empty($fw['health_grade'])): ?> <span class="health-grade-label small tone-<?= $hTone ?>"><?= htmlspecialchars($fw['health_grade']) ?></span><?php endif; ?></a></td>
+              <td><?php if (!empty($fw['scan_grade'])):
+                    $gr = strtoupper($fw['scan_grade']);
+                    // A and B good, C a warning, D and F bad. A grade older than 30 days describes a configuration that
+                    // may no longer exist: it is shown as old, in a neutral tone, rather than as current.
+                    $gTone = in_array($gr[0], ['A', 'B'], true) ? 'success' : ($gr[0] === 'C' ? 'warning' : 'danger');
+                    $staleScan = (time() - strtotime($fw['scan_at'])) / 86400 > 30; ?>
+                  <a class="status-badge tone-<?= $staleScan ? 'neutral' : $gTone ?> text-decoration-none" href="/ai_reports.php?report_id=<?= (int)$fw['scan_report_id'] ?>"
+                     title="<?= htmlspecialchars('Security score ' . (int)$fw['scan_score'] . ', risk ' . $fw['scan_risk'] . ', scanned ' . date('Y-m-d', strtotime($fw['scan_at']))) ?>"><?= htmlspecialchars($gr) ?><?= $staleScan ? ' (old)' : '' ?></a>
+                  <?php else: ?><span class="text-muted small" title="This firewall has never been scanned">Not scanned</span><?php endif; ?></td>
+              <td class="small"><?= $ago($fw['agent_last_checkin'] ?: $fw['last_checkin']) ?: '<span class="text-muted">Never</span>' ?></td>
+              <?php $agentNew = ($agentNow !== '' && $agentNow !== AGENT_VERSION); ?>
+              <td class="small">v<?= htmlspecialchars($agentNow ?: '?') ?><?php if ($agentNew): ?>
+                  <a href="/settings.php#agent_auto_promote" class="agent-upgrade" title="<?= htmlspecialchars('v' . AGENT_VERSION . ' is published; rollout stage is ' . $agentRollout['stage']) ?>">&rarr; <?= htmlspecialchars(AGENT_VERSION) ?><?php if ($agentRollout['stage'] === 'held'): ?> <span class="agent-held">held</span><?php endif; ?></a><?php endif; ?></td>
+              <td class="text-nowrap"><?php if ($fw['reboot_required']): ?><span class="status-badge tone-warning">Reboot</span> <?php endif; ?><?php if ($fw['updates_available']): ?><span class="status-badge tone-info">Update</span><?php endif; ?></td>
+            </tr>
+          <?php endforeach; ?>
+          </tbody>
+        </table>
+      </div>
+      <?php endif; ?>
+    </section>
+  </div>
+  <div class="col-xl-4">
+    <section class="card mb-3" aria-labelledby="dash-security">
+      <div class="card-header d-flex align-items-center"><h2 class="section-title mb-0" id="dash-security">Security</h2>
+        <?php if (can('security.view')): ?><a class="small ms-auto" href="/security_center.php">Security Center</a><?php endif; ?></div>
+      <div class="card-body">
+        <dl class="dash-facts mb-0">
+          <dt>Configuration scans</dt>
+          <dd><?php if ($total_firewalls): ?>
+            <span class="status-badge tone-success"><?= $grades['good'] ?> A–B</span>
+            <span class="status-badge tone-warning"><?= $grades['warn'] ?> C</span>
+            <span class="status-badge tone-danger"><?= $grades['bad'] ?> D–F</span>
+            <?php if ($grades['none']): ?><span class="status-badge tone-neutral"><?= $grades['none'] ?> not scanned</span><?php endif; ?>
+            <?php if ($grades['stale']): ?><div class="small text-muted mt-1"><?= $grades['stale'] ?> scan<?= $grades['stale'] === 1 ? ' is' : 's are' ?> older than 30 days</div><?php endif; ?>
+          <?php else: ?><span class="text-muted">No firewalls</span><?php endif; ?></dd>
+          <?php if ($sec['protected'] !== null): ?>
+          <dt>IP reputation protection</dt>
+          <dd><?= (int)$sec['protected'] ?> of <?= (int)$total_firewalls ?> firewalls</dd>
+          <dt>Threat feeds</dt>
+          <dd><?= (int)$sec['feeds'] ?> enabled<?php if ($sec['feeds_attention']): ?> · <span class="status-badge tone-warning"><?= (int)$sec['feeds_attention'] ?> need attention</span><?php endif; ?></dd>
+          <?php endif; ?>
+          <dt>Blocked connections</dt>
+          <dd class="text-muted">Not measured: agents do not report firewall-log statistics yet</dd>
+        </dl>
+      </div>
+    </section>
+    <section class="card" aria-labelledby="dash-status">
+      <div class="card-header"><h2 class="section-title mb-0" id="dash-status">Status</h2></div>
+      <div class="card-body">
+        <div class="dash-chart"><canvas id="statusChart" role="img" aria-label="<?= htmlspecialchars("{$online_firewalls} online, {$stale_firewalls} stale, {$offline_firewalls} offline") ?>"></canvas></div>
+        <ul class="list-inline small mb-0 mt-2 text-center">
+          <li class="list-inline-item"><span class="status-dot status-dot-success" aria-hidden="true"></span><?= (int)$online_firewalls ?> online</li>
+          <li class="list-inline-item"><span class="status-dot status-dot-warning" aria-hidden="true"></span><?= (int)$stale_firewalls ?> stale</li>
+          <li class="list-inline-item"><span class="status-dot status-dot-danger" aria-hidden="true"></span><?= (int)$offline_firewalls ?> offline</li>
+          <?php if ($in_maintenance): ?><li class="list-inline-item"><span class="status-dot status-dot-info" aria-hidden="true"></span><?= (int)$in_maintenance ?> in maintenance</li><?php endif; ?>
+        </ul>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="<?= $activity ? 'col-xl-8' : 'col-12' ?>">
+    <section class="card" aria-labelledby="dash-map">
+      <div class="card-header"><h2 class="section-title mb-0" id="dash-map">Locations</h2></div>
+      <div id="networkMap" class="dash-map" role="region" aria-label="Map of firewall locations"></div>
+    </section>
+  </div>
+  <?php if ($activity): ?>
+  <div class="col-xl-4">
+    <section class="card h-100" aria-labelledby="dash-activity">
+      <div class="card-header d-flex align-items-center"><h2 class="section-title mb-0" id="dash-activity">Recent activity</h2><a class="small ms-auto" href="/audit_log.php">Audit log</a></div>
+      <ul class="list-group list-group-flush">
+        <?php foreach ($activity as $a): ?>
+        <li class="list-group-item small">
+          <div class="d-flex gap-2"><span class="fw-medium"><?= htmlspecialchars((string)$a['username']) ?></span><span class="text-muted ms-auto"><?= htmlspecialchars(strip_tags($ago($a['occurred_at']))) ?></span></div>
+          <div class="text-truncate" title="<?= htmlspecialchars((string)$a['message']) ?>"><?= (int)$a['success'] ? '' : '<span class="status-badge tone-danger">Failed</span> ' ?><?= htmlspecialchars((string)($a['message'] ?: $a['action'])) ?></div>
+        </li>
+        <?php endforeach; ?>
+      </ul>
+    </section>
+  </div>
+  <?php endif; ?>
+</div>
 
 <style>
-/* ── Dashboard layout ─────────────────────────────────────────────── */
-.dash-wrapper {
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-    /* no min-height — content determines page length */
-}
-
-/* ── KPI row ── */
-.dash-toolbar {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-}
-.dash-stats {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(140px, 1fr));
-    gap: 12px;
-    flex: 1;
-    min-width: 0;
-}
-.dash-stat {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 14px 18px;
-    background: var(--bg-surface);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    text-decoration: none;
-    color: inherit;
-    transition: border-color 0.15s, box-shadow 0.15s;
-    min-width: 0;
-}
-.dash-stat:hover {
-    border-color: rgba(59,130,246,0.25);
-    box-shadow: var(--shadow);
-    color: inherit;
-    text-decoration: none;
-}
-.dash-stat-icon { font-size: 1.15rem; flex-shrink: 0; }
-.dash-stat-body { min-width: 0; }
-.dash-stat-val  { font-size: 1.65rem; font-weight: 700; line-height: 1; }
-.dash-stat-lbl  { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; margin-top: 3px; }
-.dash-refresh-ctl { flex-shrink: 0; }
-.dash-refresh-ctl select {
-    font-size: 0.8rem;
-    padding: 6px 10px;
-    border-radius: 6px;
-    background: var(--input-bg);
-    border: 1px solid var(--input-border);
-    color: var(--text-primary);
-    min-width: 150px;
-}
-
-/* ── Firewall health table ── */
-.dash-section-hdr {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 10px;
-}
-.dash-section-hdr h6 { margin: 0; font-weight: 600; font-size: 0.95rem; }
-.dash-section-hdr .count { font-size: 0.75rem; color: var(--text-muted); }
-
-.dash-fw-wrap {
-    background: var(--bg-surface);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    overflow: hidden;
-}
-.dash-fw-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.82rem;
-}
-.dash-fw-table thead th {
-    font-size: 0.7rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--text-muted);
-    padding: 10px 14px;
-    border-bottom: 1px solid var(--border);
-    white-space: nowrap;
-    position: sticky;
-    top: 0;
-    background: var(--bg-surface);
-    z-index: 2;
-}
-.dash-fw-table tbody tr {
-    border-bottom: 1px solid var(--border-subtle, rgba(255,255,255,0.03));
-    cursor: pointer;
-    transition: background 0.1s;
-}
-.dash-fw-table tbody tr:last-child { border-bottom: none; }
-.dash-fw-table tbody tr:hover { background: var(--table-hover, rgba(255,255,255,0.02)); }
-.dash-fw-table td {
-    padding: 10px 14px;
-    vertical-align: middle;
-    white-space: nowrap;
-}
-.dash-fw-table td a { color: inherit; text-decoration: none; }
-.dash-fw-table td a:hover { color: var(--accent); }
-.dash-fw-name { font-weight: 600; font-size: 0.85rem; }
-.dash-fw-ip   { color: var(--text-muted); font-size: 0.8rem; font-family: monospace; }
-.dash-fw-cust { font-size: 12px; padding: 1px 7px; background: var(--cs-color-bg-selected); border-radius: var(--cs-radius-sm); color: var(--cs-color-text-link); }
-.dash-fw-health-cell { min-width: 120px; }
-/* The grade badge was added beside the bar and the percentage without taking
-   anything back, so the cell's content outgrew its 120px and widened the whole
-   column. The bar gives up the width the badge needs, and the spacing is the
-   flex gap alone - the bar's margin and the badge's margin were both still
-   there, doubling every gap. */
-.dash-fw-health-cell .health-bar { flex: 0 0 48px; width: 48px; margin-right: 0; }
-.dash-fw-health-cell .dash-fw-health-link { gap: 6px; }
-.dash-fw-health-cell .health-grade { margin-left: 0; min-width: 0; padding: 0 4px; font-size: 0.75rem; }
-.dash-fw-health-pct { font-weight: 600; font-size: 0.8rem; }
-.dash-fw-table .badge { font-size: 0.6rem; padding: 2px 6px; }
-
-/* ── Lower panel: chart + map ── */
-.dash-lower {
-    display: grid;
-    grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
-    gap: 14px;
-    height: 380px;       /* fixed height — no infinite stretch */
-}
-.dash-chart-panel {
-    background: var(--bg-surface);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 18px;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-}
-.dash-chart-panel h6 { font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); margin: 0 0 12px; flex-shrink: 0; }
-.dash-chart-panel canvas { max-height: 260px; }
-.dash-map-panel {
-    background: var(--bg-surface);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-}
-.dash-map-panel h6 { font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); padding: 14px 18px 0; margin: 0; flex-shrink: 0; }
-.dash-map-panel #networkMap { flex: 1; min-height: 0; width: 100%; }
-
-/* ── Responsive ── */
-@media (max-width: 1200px) {
-    .dash-stats { grid-template-columns: repeat(3, 1fr); }
-}
-@media (max-width: 900px) {
-    .dash-lower { grid-template-columns: 1fr; min-height: auto; }
-    .dash-stats { grid-template-columns: repeat(2, 1fr); }
-    .dash-toolbar { flex-wrap: wrap; }
-}
-@media (max-width: 600px) {
-    .dash-stats { grid-template-columns: 1fr; }
-    .dash-fw-grid { grid-template-columns: 1fr; }
-    .dash-toolbar { flex-direction: column; align-items: stretch; }
-    .dash-refresh-ctl select { width: 100%; }
-}
+.dash-attention .list-group-item { padding: 10px 16px; }
+.dash-attention .status-badge { flex: 0 0 auto; min-width: 84px; justify-content: center; }
+.dash-fw-wrap { max-height: 520px; overflow: auto; }
+.dash-fw-table thead th { position: sticky; top: 0; z-index: 2; }
+.dash-health-cell { min-width: 120px; white-space: nowrap; }
+.dash-health { display: inline-flex; align-items: center; gap: 8px; }
+.health-grade-label { font-weight: 600; }
+.health-grade-label.tone-success { color: var(--cs-color-status-success-text); }
+.health-grade-label.tone-warning { color: var(--cs-color-status-warning-text); }
+.health-grade-label.tone-danger { color: var(--cs-color-status-danger-text); }
+.dash-meter { display: inline-block; width: 48px; height: 6px; border-radius: var(--cs-radius-pill); background: var(--cs-color-bg-sunken); overflow: hidden; }
+.dash-meter-fill { display: block; height: 100%; }
+.dash-meter-fill.tone-success { background: var(--cs-color-status-success-graphic); }
+.dash-meter-fill.tone-warning { background: var(--cs-color-status-warning-graphic); }
+.dash-meter-fill.tone-danger { background: var(--cs-color-status-danger-graphic); }
+.dash-facts dt { font-size: var(--cs-font-size-sm); font-weight: 500; color: var(--cs-color-text-muted); margin-top: 10px; }
+.dash-facts dt:first-child { margin-top: 0; }
+.dash-facts dd { margin: 2px 0 0; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.dash-chart { height: 180px; }
+.dash-map { height: 360px; border-radius: 0 0 var(--cs-radius-lg) var(--cs-radius-lg); }
+.map-marker { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--cs-color-bg-surface); box-shadow: var(--cs-shadow-1); }
+.map-marker.online { background: var(--cs-color-status-success-graphic); }
+.map-marker.offline { background: var(--cs-color-status-danger-graphic); }
+.map-marker.stale { background: var(--cs-color-status-warning-graphic); }
+.map-marker.server { width: 22px; height: 22px; background: var(--cs-color-action-primary-bg); }
+.leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--cs-color-bg-raised); color: var(--cs-color-text-primary); }
+.leaflet-container a.leaflet-popup-close-button { color: var(--cs-color-text-muted); }
 </style>
 
-<div class="dash-wrapper">
-
-<?php
-// Operational roll-ups for the KPI strip. Each tile links to the page that can
-// actually resolve it, so the strip is a triage surface rather than decoration.
-$health_summary = health_fleet_summary();
-$incident_counts = alert_incident_counts();
-$in_maintenance = count(maintenance_firewalls_in_window());
-
-try {
-    $reboot_required = (int)db()->query('SELECT COUNT(*) FROM firewalls WHERE reboot_required = 1')->fetchColumn();
-} catch (Throwable $e) { $reboot_required = 0; }
-
-try {
-    $drift_count = (int)db()->query(
-        "SELECT COUNT(*) FROM config_drift WHERE status = 'drifted' AND acknowledged_at IS NULL"
-    )->fetchColumn();
-} catch (Throwable $e) { $drift_count = 0; }
-
-try {
-    $backup_failures = (int)db()->query(
-        "SELECT COUNT(*) FROM firewalls WHERE last_backup_status = 'failed'"
-    )->fetchColumn();
-} catch (Throwable $e) { $backup_failures = 0; }
-?>
-  <!-- ── KPI ROW + REFRESH ── -->
-  <div class="dash-toolbar">
-    <div class="dash-stats">
-      <a class="dash-stat" href="/firewalls.php">
-        <span class="dash-stat-icon" style="color:var(--accent)"><i class="fas fa-network-wired"></i></span>
-        <div class="dash-stat-body"><div class="dash-stat-val"><?php echo $total_firewalls ?></div><div class="dash-stat-lbl">Firewalls</div></div>
-      </a>
-      <a class="dash-stat" href="/firewalls.php?status=online">
-        <span class="dash-stat-icon" style="color:var(--success)"><i class="fas fa-circle"></i></span>
-        <div class="dash-stat-body"><div class="dash-stat-val" style="color:var(--success)"><?php echo $online_firewalls ?></div><div class="dash-stat-lbl">Online</div></div>
-      </a>
-      <div class="dash-stat">
-        <span class="dash-stat-icon" style="color:var(--danger)"><i class="fas fa-circle-xmark"></i></span>
-        <div class="dash-stat-body"><div class="dash-stat-val" style="color:var(--danger)"><?php echo $offline_firewalls ?></div><div class="dash-stat-lbl">Offline</div></div>
-      </div>
-      <a class="dash-stat" href="/firewalls.php?status=need_updates">
-        <span class="dash-stat-icon" style="color:var(--warning)"><i class="fas fa-arrow-up-from-bracket"></i></span>
-        <div class="dash-stat-body"><div class="dash-stat-val" style="color:var(--warning)"><?php echo $need_updates ?></div><div class="dash-stat-lbl">Updates</div></div>
-      </a>
-      <div class="dash-stat">
-        <span class="dash-stat-icon" style="color:<?php echo $healthColor ?>"><i class="fas fa-heart-pulse"></i></span>
-        <div class="dash-stat-body"><div class="dash-stat-val" style="color:<?php echo $healthColor ?>"><?php echo $avg_health ?>%</div><div class="dash-stat-lbl">Avg Health</div></div>
-      </div>
-
-      <?php
-      // Only surface a tile when it has something to say. A row of zeros is
-      // noise, and the point of the strip is that a non-zero number means
-      // somebody should look at something.
-      $operational_tiles = [
-          ['n' => $reboot_required,                    'lbl' => 'Reboot Req',   'icon' => 'fa-power-off',      'colour' => 'var(--danger)',  'href' => '/fleet_updates.php'],
-          ['n' => $health_summary['gateways_down'],    'lbl' => 'GW Down',      'icon' => 'fa-road-circle-xmark','colour' => 'var(--danger)', 'href' => '/firewall_health.php'],
-          ['n' => $health_summary['vpn_down'],         'lbl' => 'VPN Down',     'icon' => 'fa-shield-halved',  'colour' => 'var(--danger)',  'href' => '/firewall_health.php'],
-          ['n' => $drift_count,                        'lbl' => 'Drift',        'icon' => 'fa-code-compare',   'colour' => 'var(--warning)', 'href' => '/config_drift.php'],
-          ['n' => $backup_failures,                    'lbl' => 'Backup Fail',  'icon' => 'fa-database',       'colour' => 'var(--warning)', 'href' => '/firewalls.php'],
-          ['n' => $health_summary['certs_expiring'] + $health_summary['certs_expired'],
-                                                       'lbl' => 'Certs',        'icon' => 'fa-certificate',    'colour' => 'var(--warning)', 'href' => '/firewall_health.php'],
-          ['n' => $incident_counts['critical'],        'lbl' => 'Critical',     'icon' => 'fa-bell',           'colour' => 'var(--danger)',  'href' => '/incidents.php?severity=critical'],
-          ['n' => $in_maintenance,                     'lbl' => 'Maintenance',  'icon' => 'fa-screwdriver-wrench', 'colour' => 'var(--text-muted)', 'href' => '/maintenance.php'],
-      ];
-      foreach ($operational_tiles as $tile):
-          if ((int)$tile['n'] <= 0) continue; ?>
-        <a class="dash-stat" href="<?php echo htmlspecialchars($tile['href']); ?>">
-          <span class="dash-stat-icon" style="color:<?php echo $tile['colour']; ?>"><i class="fas <?php echo $tile['icon']; ?>"></i></span>
-          <div class="dash-stat-body">
-            <div class="dash-stat-val" style="color:<?php echo $tile['colour']; ?>"><?php echo (int)$tile['n']; ?></div>
-            <div class="dash-stat-lbl"><?php echo htmlspecialchars($tile['lbl']); ?></div>
-          </div>
-        </a>
-      <?php endforeach; ?>
-    </div>
-    <div class="dash-refresh-ctl">
-      <select id="autoRefreshSelect" onchange="setAutoRefresh()">
-        <option value="0">No Auto Refresh</option>
-        <option value="60">Refresh 1 min</option>
-        <option value="120">Refresh 2 min</option>
-        <option value="300">Refresh 5 min</option>
-        <option value="600">Refresh 10 min</option>
-      </select>
-    </div>
-  </div>
-
-  <!-- ── FIREWALL HEALTH GRID ── -->
-  <div>
-    <div class="dash-section-hdr">
-      <i class="fas fa-server" style="color:var(--accent);font-size:0.85rem"></i>
-      <h6>Firewall Health</h6>
-      <span class="count"><?php echo $total_firewalls ?> device<?php echo $total_firewalls !== 1 ? 's' : '' ?></span>
-    </div>
-
-    <?php if (empty($firewalls)): ?>
-    <div style="text-align:center;padding:48px 20px;color:var(--text-muted);background:var(--bg-surface);border:1px solid var(--border);border-radius:8px">
-      <i class="fas fa-network-wired" style="font-size:2.5rem;margin-bottom:12px;opacity:0.25"></i>
-      <p style="margin:0">No firewalls configured</p>
-      <p style="font-size:0.85rem;margin-top:6px"><a href="/add_firewall_page.php">Add your first firewall</a></p>
-    </div>
-    <?php else: ?>
-    <div class="dash-fw-wrap" <?php if ($total_firewalls > 15): ?>style="max-height:420px;overflow-y:auto"<?php endif ?>>
-      <table class="dash-fw-table">
-        <thead>
-          <tr>
-            <th>Status</th>
-            <th>Firewall</th>
-            <th>WAN IP</th>
-            <th>Customer</th>
-            <th>Health</th>
-            <th title="Grade from the most recent AI configuration scan. Health and this measure different things.">Scan</th>
-            <th>Uptime</th>
-            <th>Checkin</th>
-            <th>Agent</th>
-            <th>Flags</th>
-          </tr>
-        </thead>
-        <tbody>
-          <?php $agentRollout = agent_rollout_state(); ?>
-          <?php foreach ($firewalls as $fw):
-            $health = $fw['health_score'];
-            $healthClass = $health >= 80 ? 'good' : ($health >= 50 ? 'warn' : 'bad');
-            $statusClass = $fw['live_status'];
-            $checkinText = timeAgo($fw['agent_last_checkin'] ?: $fw['last_checkin']);
-            $shortUptime = $fw['uptime'] ?: 'N/A';
-            if (preg_match('/(\d+)\s*days?/', $shortUptime, $m)) $shortUptime = $m[1] . 'd';
-            elseif (preg_match('/(\d+)\s*hours?/', $shortUptime, $m)) $shortUptime = $m[1] . 'h';
-          ?>
-          <tr onclick="window.location='/firewall_details.php?id=<?php echo $fw['id'] ?>'">
-            <td><span class="status-dot <?php echo $statusClass ?>"></span></td>
-            <td><a href="/firewall_details.php?id=<?php echo $fw['id'] ?>" class="dash-fw-name"><?php echo htmlspecialchars($fw['hostname'] ?: 'Unnamed') ?></a></td>
-            <td class="dash-fw-ip"><?php echo htmlspecialchars(firewall_wan_address($fw) ?: '-') ?></td>
-            <td><?php if ($fw['customer_name']): ?><span class="dash-fw-cust"><?php echo htmlspecialchars($fw['customer_name']) ?></span><?php else: ?>-<?php endif ?></td>
-            <td class="dash-fw-health-cell" onclick="event.stopPropagation()">
-              <?php
-              // Links to its detail and carries its grade, as the scan grade
-              // beside it does. The tooltip is the breakdown the health report
-              // already builds - which component lost the points.
-              $hGrade = (string) ($fw['health_grade'] ?? '');
-              $hTip   = function_exists('buildHealthTooltip') && !empty($fw['health_report'])
-                        ? buildHealthTooltip($fw['health_report'])
-                        : ('Health checks for ' . ($fw['hostname'] ?: 'this firewall'));
-              ?>
-              <a class="dash-fw-health-link" href="/firewall_health.php?firewall=<?php echo (int)$fw['id'] ?>"
-                 title="<?php echo htmlspecialchars($hTip) ?>">
-                <div class="health-bar"><div class="health-bar-fill <?php echo $healthClass ?>" style="width:<?php echo $health ?>%"></div></div>
-                <span class="dash-fw-health-pct"><?php echo $health ?>%</span>
-                <?php if ($hGrade !== ''): ?>
-                  <span class="health-grade <?php echo $healthClass ?>"><?php echo htmlspecialchars($hGrade) ?></span>
-                <?php endif ?>
-              </a>
-            </td>
-            <td class="dash-fw-scan" onclick="event.stopPropagation()">
-              <?php if (!empty($fw['scan_grade'])):
-                  $grade = strtoupper($fw['scan_grade']);
-                  $gradeClass = in_array($grade[0], ['A', 'B'], true) ? 'good'
-                              : ($grade[0] === 'C' ? 'warn' : 'bad');
-                  // A grade from months ago describes a configuration that may
-                  // no longer exist, so its age is shown rather than implied.
-                  $scanAge = (time() - strtotime($fw['scan_at'])) / 86400;
-                  $staleScan = $scanAge > 30;
-              ?>
-                <a href="/ai_reports.php?report_id=<?php echo (int)$fw['scan_report_id'] ?>"
-                   class="scan-grade <?php echo $gradeClass ?><?php echo $staleScan ? ' stale' : '' ?>"
-                   title="<?php echo htmlspecialchars(
-                       'Security score ' . (int)$fw['scan_score'] . ', risk ' . $fw['scan_risk']
-                       . ', scanned ' . date('Y-m-d', strtotime($fw['scan_at']))) ?>">
-                  <?php echo htmlspecialchars($grade) ?>
-                </a>
-              <?php else: ?>
-                <span class="scan-grade none" title="This firewall has never been scanned">&ndash;</span>
-              <?php endif ?>
-            </td>
-            <td><?php echo htmlspecialchars($shortUptime) ?></td>
-            <td><?php echo $checkinText ?></td>
-            <td>
-              <?php
-              // The manager knew a newer agent existed and said so only on the
-              // command line. A version sitting unoffered behind a held stage is
-              // exactly the thing worth seeing on the page you check the fleet on.
-              $agentNow = $fw['agent_version'] ?: '';
-              $agentNew = ($agentNow !== '' && $agentNow !== AGENT_VERSION);
-              ?>
-              v<?php echo htmlspecialchars($agentNow ?: '?') ?>
-              <?php if ($agentNew): ?>
-                <a href="/settings.php#agent_auto_promote" class="agent-upgrade"
-                   title="v<?php echo htmlspecialchars(AGENT_VERSION) ?> is published; rollout stage is <?php
-                          echo htmlspecialchars($agentRollout['stage']) ?>">
-                  &rarr; <?php echo htmlspecialchars(AGENT_VERSION) ?>
-                  <?php if ($agentRollout['stage'] === 'held'): ?><span class="agent-held">held</span><?php endif ?>
-                </a>
-              <?php endif ?>
-            </td>
-            <td>
-              <?php if ($fw['reboot_required']): ?><span class="badge" style="background:var(--warning);color:#000">Reboot</span><?php endif ?>
-              <?php if ($fw['updates_available']): ?><span class="badge" style="background:rgba(59,130,246,0.15);color:var(--accent)">Update</span><?php endif ?>
-            </td>
-          </tr>
-          <?php endforeach ?>
-        </tbody>
-      </table>
-    </div>
-    <?php endif ?>
-  </div>
-
-  <!-- ── LOWER PANEL: chart + map ── -->
-  <div class="dash-lower">
-    <div class="dash-chart-panel">
-      <h6>Status Distribution</h6>
-      <canvas id="statusChart"></canvas>
-    </div>
-    <div class="dash-map-panel">
-      <h6>Network Locations</h6>
-      <div id="networkMap"></div>
-    </div>
-  </div>
-
-</div><!-- /dash-wrapper -->
-
-<link rel="stylesheet" href="/assets/vendor/leaflet-1.9.4/leaflet.css" />
+<link rel="stylesheet" href="/assets/vendor/leaflet-1.9.4/leaflet.css">
 <script src="/assets/vendor/leaflet-1.9.4/leaflet.js"></script>
 <script src="/assets/vendor/chartjs-4.5.1/chart.umd.min.js"></script>
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-    var textColor = isDark ? '#9aa0a6' : '#6b7280';
+document.addEventListener('DOMContentLoaded', function () {
+  function tok(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+  function colours() {
+    return [tok('--cs-color-status-success-graphic'), tok('--cs-color-status-warning-graphic'), tok('--cs-color-status-danger-graphic')];
+  }
+  var statusChart = new Chart(document.getElementById('statusChart'), {
+    type: 'doughnut',
+    data: { labels: ['Online', 'Stale', 'Offline'],
+            datasets: [{ data: [<?= (int)$online_firewalls ?>, <?= (int)$stale_firewalls ?>, <?= (int)$offline_firewalls ?>], backgroundColor: colours(),
+                         borderColor: tok('--cs-color-bg-surface'), borderWidth: 2 }] },
+    options: { responsive: true, maintainAspectRatio: false, cutout: '64%', animation: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+               plugins: { legend: { display: false } },
+               onClick: function (e, el) { if (el.length) { window.location.href = '/firewalls.php?status=' + ['online', 'all', 'offline'][el[0].index]; } } }
+  });
+  document.addEventListener('themechange', function () {
+    statusChart.data.datasets[0].backgroundColor = colours();
+    statusChart.data.datasets[0].borderColor = tok('--cs-color-bg-surface');
+    statusChart.update();
+  });
 
-    // Doughnut chart
-    var statusCtx = document.getElementById('statusChart').getContext('2d');
-    var statusChart = new Chart(statusCtx, {
-        type: 'doughnut',
-        data: {
-            labels: ['Online', 'Offline', 'Updates'],
-            datasets: [{
-                data: [<?php echo $online_firewalls ?>, <?php echo $offline_firewalls ?>, <?php echo $need_updates ?>],
-                backgroundColor: ['#22c55e', '#ef4444', '#f59e0b'],
-                borderWidth: 0, spacing: 2, borderRadius: 3
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            cutout: '62%',
-            onClick: function(e, el) {
-                if (el.length) {
-                    var s = ['online', 'offline', 'need_updates'];
-                    window.location.href = '/firewalls.php?status=' + s[el[0].index];
-                }
-            },
-            plugins: {
-                legend: { position: 'bottom', labels: { color: textColor, font: { size: 11, weight: '500' }, usePointStyle: true, pointStyleWidth: 7, padding: 12 } }
-            }
-        }
+  var map = L.map('networkMap', { zoomControl: true }).setView([39.0997, -94.5786], 4);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap contributors', maxZoom: 18 }).addTo(map);
+  setTimeout(function () { map.invalidateSize(); }, 300);
+  window.addEventListener('resize', function () { map.invalidateSize(); });
+  function icon(cls, size) { return L.divIcon({ className: '', html: '<div class="map-marker ' + cls + '"></div>', iconSize: [size, size], iconAnchor: [size / 2, size / 2] }); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  fetch('/api/get_map_locations.php').then(function (r) { return r.json(); }).then(function (data) {
+    if (!data.success) { return; }
+    var bounds = [];
+    if (data.server) {
+      bounds.push([data.server.latitude, data.server.longitude]);
+      L.marker([data.server.latitude, data.server.longitude], { icon: icon('server', 22), title: 'Management server' }).addTo(map)
+        .bindPopup('<strong>' + esc(data.server.name) + '</strong><br><small>' + esc(data.server.hostname || '') + '</small>');
+    }
+    (data.firewalls || []).forEach(function (fw) {
+      bounds.push([fw.latitude, fw.longitude]);
+      L.marker([fw.latitude, fw.longitude], { icon: icon(fw.status === 'online' ? 'online' : 'offline', 18), title: fw.hostname + ' (' + fw.status + ')' }).addTo(map)
+        .bindPopup('<strong>' + esc(fw.name) + '</strong><br>' + esc(fw.status) + (fw.city ? '<br><small>' + esc(fw.city) + '</small>' : '') + '<br><a href="/firewall_details.php?id=' + encodeURIComponent(fw.id) + '">Details</a>');
     });
-
-    document.addEventListener('themechange', function(e) {
-        var c = e.detail.theme === 'dark' ? '#9aa0a6' : '#6b7280';
-        statusChart.options.plugins.legend.labels.color = c;
-        statusChart.update();
-    });
-
-    // Leaflet map
-    var map = L.map('networkMap', { zoomControl: true }).setView([39.0997, -94.5786], 4);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap', maxZoom: 18
-    }).addTo(map);
-
-    // Force Leaflet to recalculate size after flex layout settles
-    setTimeout(function(){ map.invalidateSize(); }, 400);
-    window.addEventListener('resize', function(){ map.invalidateSize(); });
-
-    var srvIcon = L.divIcon({ className: 'custom-div-icon',
-        html: '<div style="background:#3b82f6;width:26px;height:26px;border-radius:50%;border:2px solid #fff;display:flex;align-items:center;justify-content:center"><i class="fas fa-server" style="color:#fff;font-size:11px"></i></div>',
-        iconSize: [26,26], iconAnchor: [13,13] });
-    var fwOn = L.divIcon({ className: 'custom-div-icon',
-        html: '<div style="background:#22c55e;width:20px;height:20px;border-radius:50%;border:2px solid #fff;display:flex;align-items:center;justify-content:center"><i class="fas fa-network-wired" style="color:#fff;font-size:8px"></i></div>',
-        iconSize: [20,20], iconAnchor: [10,10] });
-    var fwOff = L.divIcon({ className: 'custom-div-icon',
-        html: '<div style="background:#ef4444;width:20px;height:20px;border-radius:50%;border:2px solid #fff;display:flex;align-items:center;justify-content:center"><i class="fas fa-network-wired" style="color:#fff;font-size:8px"></i></div>',
-        iconSize: [20,20], iconAnchor: [10,10] });
-
-    fetch('/api/get_map_locations.php').then(function(r){ return r.json(); }).then(function(data) {
-        if (!data.success) return;
-        var bounds = [];
-        if (data.server) {
-            bounds.push([data.server.latitude, data.server.longitude]);
-            L.marker([data.server.latitude, data.server.longitude], {icon: srvIcon}).addTo(map)
-                .bindPopup('<div style="color:#000"><strong>'+data.server.name+'</strong><br><small>'+(data.server.hostname||'')+'</small></div>');
-        }
-        (data.firewalls||[]).forEach(function(fw) {
-            bounds.push([fw.latitude, fw.longitude]);
-            L.marker([fw.latitude, fw.longitude], {icon: fw.status==='online'?fwOn:fwOff}).addTo(map)
-                .bindPopup('<div style="color:#000"><strong>'+fw.name+'</strong><br>'+(fw.wan_ip||'')+'<br><a href="/firewall_details.php?id='+fw.id+'">Details</a></div>');
-        });
-        if (bounds.length > 1) map.fitBounds(bounds, {padding: [30,30]});
-    }).catch(function(err){ console.error('Map error:', err); });
+    if (bounds.length > 1) { map.fitBounds(bounds, { padding: [30, 30] }); }
+  }).catch(function () {});
 });
 
 var autoRefreshInterval = null;
 function setAutoRefresh() {
-    var s = parseInt(document.getElementById('autoRefreshSelect').value);
-    if (autoRefreshInterval) { clearInterval(autoRefreshInterval); autoRefreshInterval = null; }
-    if (s > 0) { autoRefreshInterval = setInterval(function(){ location.reload(); }, s*1000); localStorage.setItem('dashboardAutoRefresh', s); }
+  var s = parseInt(document.getElementById('autoRefreshSelect').value, 10);
+  if (autoRefreshInterval) { clearInterval(autoRefreshInterval); autoRefreshInterval = null; }
+  try {
+    if (s > 0) { autoRefreshInterval = setInterval(function () { location.reload(); }, s * 1000); localStorage.setItem('dashboardAutoRefresh', s); }
     else { localStorage.removeItem('dashboardAutoRefresh'); }
+  } catch (e) {}
 }
-document.addEventListener('DOMContentLoaded', function() {
-    var s = localStorage.getItem('dashboardAutoRefresh');
-    if (s) { document.getElementById('autoRefreshSelect').value = s; setAutoRefresh(); }
+document.addEventListener('DOMContentLoaded', function () {
+  var s = null;
+  try { s = localStorage.getItem('dashboardAutoRefresh'); } catch (e) {}
+  if (s) { document.getElementById('autoRefreshSelect').value = s; setAutoRefresh(); }
 });
 </script>
 

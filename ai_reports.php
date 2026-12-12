@@ -137,10 +137,10 @@ $stats = $stats->fetch();
     border-radius: 6px;
     border-left: 4px solid var(--accent);
 }
-.stat-box.critical { border-left-color: #e74c3c; }
-.stat-box.high { border-left-color: #e67e22; }
-.stat-box.medium { border-left-color: #f39c12; }
-.stat-box.low { border-left-color: #27ae60; }
+.stat-box.critical { border-left-color: var(--cs-color-status-danger-graphic); }
+.stat-box.high { border-left-color: var(--cs-color-status-warning-graphic); }
+.stat-box.medium { border-left-color: var(--cs-color-status-warning-graphic); }
+.stat-box.low { border-left-color: var(--cs-color-status-success-graphic); }
 .stat-number {
     font-size: 32px;
     font-weight: bold;
@@ -182,11 +182,11 @@ $stats = $stats->fetch();
     min-width: 50px;
     text-align: center;
 }
-.grade-A, .grade-A\+ { background: #27ae60; color: white; }
-.grade-B { background: #3498db; color: white; }
-.grade-C { background: #f39c12; color: white; }
-.grade-D { background: #e67e22; color: white; }
-.grade-F { background: #e74c3c; color: white; }
+.grade-A, .grade-A\+ { background: var(--cs-color-status-success-subtle); color: var(--cs-color-status-success-text); }
+.grade-B { background: var(--cs-color-status-info-subtle); color: var(--cs-color-status-info-text); }
+.grade-C { background: var(--cs-color-status-warning-subtle); color: var(--cs-color-status-warning-text); }
+.grade-D { background: var(--cs-color-status-warning-subtle); color: var(--cs-color-status-warning-text); }
+.grade-F { background: var(--cs-color-status-danger-subtle); color: var(--cs-color-status-danger-text); }
 .risk-badge {
     display: inline-block;
     padding: 4px 12px;
@@ -194,23 +194,23 @@ $stats = $stats->fetch();
     font-size: 12px;
     font-weight: 600;
 }
-.risk-low { background: #27ae60; color: white; }
-.risk-medium { background: #f39c12; color: white; }
-.risk-high { background: #e67e22; color: white; }
-.risk-critical { background: #e74c3c; color: white; }
+.risk-low { background: var(--cs-color-status-success-subtle); color: var(--cs-color-status-success-text); }
+.risk-medium { background: var(--cs-color-status-warning-subtle); color: var(--cs-color-status-warning-text); }
+.risk-high { background: var(--cs-color-status-warning-subtle); color: var(--cs-color-status-warning-text); }
+.risk-critical { background: var(--cs-color-status-danger-subtle); color: var(--cs-color-status-danger-text); }
 .severity-badge {
     display: inline-block;
     padding: 3px 10px;
     border-radius: 10px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     text-transform: uppercase;
 }
-.severity-info { background: #3498db; color: white; }
-.severity-low { background: #27ae60; color: white; }
-.severity-medium { background: #f39c12; color: white; }
-.severity-high { background: #e67e22; color: white; }
-.severity-critical { background: #e74c3c; color: white; }
+.severity-info { background: var(--cs-color-status-info-subtle); color: var(--cs-color-status-info-text); }
+.severity-low { background: var(--cs-color-status-success-subtle); color: var(--cs-color-status-success-text); }
+.severity-medium { background: var(--cs-color-status-warning-subtle); color: var(--cs-color-status-warning-text); }
+.severity-high { background: var(--cs-color-status-warning-subtle); color: var(--cs-color-status-warning-text); }
+.severity-critical { background: var(--cs-color-status-danger-subtle); color: var(--cs-color-status-danger-text); }
 .score-bar {
     width: 100%;
     height: 30px;
@@ -228,13 +228,13 @@ $stats = $stats->fetch();
     align-items: center;
     justify-content: center;
     font-weight: bold;
-    color: white;
+    color: var(--cs-color-text-primary);
 }
-.score-90 { background: linear-gradient(90deg, #27ae60, #2ecc71); }
-.score-80 { background: linear-gradient(90deg, #3498db, #5dade2); }
-.score-70 { background: linear-gradient(90deg, #f39c12, #f5b041); }
-.score-60 { background: linear-gradient(90deg, #e67e22, #eb984e); }
-.score-low { background: linear-gradient(90deg, #e74c3c, #ec7063); }
+.score-90 { background: linear-gradient(90deg, var(--cs-color-status-success-subtle), var(--cs-color-status-success-subtle)); }
+.score-80 { background: linear-gradient(90deg, var(--cs-color-status-info-subtle), var(--cs-color-status-info-subtle)); }
+.score-70 { background: linear-gradient(90deg, var(--cs-color-status-warning-subtle), var(--cs-color-status-warning-subtle)); }
+.score-60 { background: linear-gradient(90deg, var(--cs-color-status-warning-subtle), var(--cs-color-status-warning-subtle)); }
+.score-low { background: linear-gradient(90deg, var(--cs-color-status-danger-subtle), var(--cs-color-status-danger-subtle)); }
 .report-detail {
     display: grid;
     grid-template-columns: 1fr 2fr;
@@ -253,7 +253,7 @@ $stats = $stats->fetch();
     border: 1px solid var(--border);
 }
 .section-title {
-    color: #81c784;
+    color: var(--cs-color-status-success-text);
     font-size: 18px;
     margin: 25px 0 15px 0;
     padding-bottom: 8px;
@@ -264,12 +264,12 @@ $stats = $stats->fetch();
     padding: 15px;
     margin-bottom: 15px;
     border-radius: 6px;
-    border-left: 4px solid #3498db;
+    border-left: 4px solid var(--cs-color-status-info-graphic);
 }
-.finding-card.critical { border-left-color: #e74c3c; }
-.finding-card.high { border-left-color: #e67e22; }
-.finding-card.medium { border-left-color: #f39c12; }
-.finding-card.low { border-left-color: #27ae60; }
+.finding-card.critical { border-left-color: var(--cs-color-status-danger-graphic); }
+.finding-card.high { border-left-color: var(--cs-color-status-warning-graphic); }
+.finding-card.medium { border-left-color: var(--cs-color-status-warning-graphic); }
+.finding-card.low { border-left-color: var(--cs-color-status-success-graphic); }
 .finding-title {
     color: var(--accent);
     font-weight: 600;
@@ -283,7 +283,7 @@ $stats = $stats->fetch();
     line-height: 1.5;
 }
 .finding-recommendation {
-    background: rgba(52, 152, 219, 0.1);
+    background: var(--cs-color-status-info-subtle);
     padding: 10px;
     border-radius: 4px;
     margin-top: 10px;
@@ -300,8 +300,8 @@ $stats = $stats->fetch();
     display: inline-block;
 }
 .btn-primary {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    color: white;
+    background: linear-gradient(135deg, var(--cs-color-status-info-subtle) 0%, var(--cs-color-status-pending-subtle) 100%);
+    color: var(--cs-color-status-info-text);
 }
 .btn-primary:hover {
     transform: translateY(-2px);
@@ -327,9 +327,9 @@ $stats = $stats->fetch();
     font-size: 14px;
 }
 .back-link:hover {
-    color: #5dade2;
+    color: var(--cs-color-status-info-text);
 }
-.finding-card { background: var(--bg-elevated); padding: 20px; margin-bottom: 20px; border-radius: 8px; border-left: 5px solid var(--accent); box-shadow: 0 2px 4px rgba(0,0,0,0.2); transition: box-shadow 0.3s; } .finding-card:hover { box-shadow: 0 4px 8px rgba(0,0,0,0.3); } .finding-card.critical { border-left-color: #e74c3c; background: rgba(231, 76, 60, 0.05); } .finding-card.high { border-left-color: #e67e22; background: rgba(230, 126, 34, 0.05); } .finding-card.medium { border-left-color: #f39c12; background: rgba(243, 156, 18, 0.05); } .finding-card.low { border-left-color: #27ae60; background: rgba(39, 174, 96, 0.05); } .finding-title { color: var(--accent); font-weight: 600; margin-bottom: 12px; font-size: 16px; } .finding-description { color: var(--text-muted); margin-bottom: 12px; font-size: 14px; line-height: 1.6; } .finding-category { color: #81c784; font-size: 12px; margin-bottom: 10px; padding: 4px 8px; background: rgba(129, 199, 132, 0.1); border-radius: 3px; display: inline-block; } .finding-recommendation { background: rgba(52, 152, 219, 0.08); padding: 12px; border-radius: 4px; margin-top: 12px; font-size: 13px; color: var(--text-muted); border-left: 3px solid var(--accent); line-height: 1.5; } .finding-affected-rules { background: var(--bg-surface); padding: 12px; border-radius: 4px; margin-top: 12px; border-left: 3px solid #ff5555; font-family: "Courier New", monospace; font-size: 12px; color: var(--text-primary); line-height: 1.4; overflow-x: auto; } .finding-affected-rules strong { color: #ff5555; display: block; margin-bottom: 8px; } .report-actions { display: flex; gap: 10px; margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border); } .btn-delete-report { background: #e74c3c; color: white; padding: 8px 16px; border-radius: 4px; border: none; cursor: pointer; font-size: 13px; transition: all 0.3s; } .btn-delete-report:hover { background: #c0392b; transform: translateY(-1px); box-shadow: 0 2px 6px rgba(231, 76, 60, 0.3); }
+.finding-card { background: var(--bg-elevated); padding: 20px; margin-bottom: 20px; border-radius: 8px; border-left: 5px solid var(--accent); box-shadow: 0 2px 4px rgba(0,0,0,0.2); transition: box-shadow 0.3s; } .finding-card:hover { box-shadow: 0 4px 8px rgba(0,0,0,0.3); } .finding-card.critical { border-left-color: var(--cs-color-status-danger-graphic); background: var(--cs-color-status-danger-subtle); } .finding-card.high { border-left-color: var(--cs-color-status-warning-graphic); background: var(--cs-color-status-warning-subtle); } .finding-card.medium { border-left-color: var(--cs-color-status-warning-graphic); background: var(--cs-color-status-warning-subtle); } .finding-card.low { border-left-color: var(--cs-color-status-success-graphic); background: var(--cs-color-status-success-subtle); } .finding-title { color: var(--accent); font-weight: 600; margin-bottom: 12px; font-size: 16px; } .finding-description { color: var(--text-muted); margin-bottom: 12px; font-size: 14px; line-height: 1.6; } .finding-category { color: var(--cs-color-status-success-text); font-size: 12px; margin-bottom: 10px; padding: 4px 8px; background: var(--cs-color-status-success-subtle); border-radius: 3px; display: inline-block; } .finding-recommendation { background: var(--cs-color-status-info-subtle); padding: 12px; border-radius: 4px; margin-top: 12px; font-size: 13px; color: var(--text-muted); border-left: 3px solid var(--accent); line-height: 1.5; } .finding-affected-rules { background: var(--bg-surface); padding: 12px; border-radius: 4px; margin-top: 12px; border-left: 3px solid var(--cs-color-status-danger-graphic); font-family: "Courier New", monospace; font-size: 12px; color: var(--text-primary); line-height: 1.4; overflow-x: auto; } .finding-affected-rules strong { color: var(--cs-color-status-danger-text); display: block; margin-bottom: 8px; } .report-actions { display: flex; gap: 10px; margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border); } .btn-delete-report { background: var(--cs-color-status-danger-subtle); color: var(--cs-color-status-danger-text); padding: 8px 16px; border-radius: 4px; border: none; cursor: pointer; font-size: 13px; transition: all 0.3s; } .btn-delete-report:hover { background: var(--cs-color-status-danger-subtle); transform: translateY(-1px); box-shadow: 0 2px 6px rgba(231, 76, 60, 0.3); }
 
 /* Proper formatted CSS below */
 
@@ -341,10 +341,10 @@ $stats = $stats->fetch();
     border-left: 5px solid var(--accent);
     box-shadow: 0 2px 4px rgba(0,0,0,0.2);
 }
-.finding-card.critical { border-left-color: #e74c3c; background: rgba(231, 76, 60, 0.05); }
-.finding-card.high { border-left-color: #e67e22; background: rgba(230, 126, 34, 0.05); }
-.finding-card.medium { border-left-color: #f39c12; background: rgba(243, 156, 18, 0.05); }
-.finding-card.low { border-left-color: #27ae60; background: rgba(39, 174, 96, 0.05); }
+.finding-card.critical { border-left-color: var(--cs-color-status-danger-graphic); background: var(--cs-color-status-danger-subtle); }
+.finding-card.high { border-left-color: var(--cs-color-status-warning-graphic); background: var(--cs-color-status-warning-subtle); }
+.finding-card.medium { border-left-color: var(--cs-color-status-warning-graphic); background: var(--cs-color-status-warning-subtle); }
+.finding-card.low { border-left-color: var(--cs-color-status-success-graphic); background: var(--cs-color-status-success-subtle); }
 
 .finding-description {
     color: var(--text-muted);
@@ -358,7 +358,7 @@ $stats = $stats->fetch();
     padding: 12px;
     border-radius: 4px;
     margin-top: 12px;
-    border-left: 3px solid #ff5555;
+    border-left: 3px solid var(--cs-color-status-danger-graphic);
     font-family: 'Courier New', monospace;
     font-size: 12px;
     color: var(--text-primary);
@@ -374,8 +374,8 @@ $stats = $stats->fetch();
 }
 
 .btn-delete-report {
-    background: #e74c3c;
-    color: white;
+    background: var(--cs-color-status-danger-subtle);
+    color: var(--cs-color-status-danger-text);
     padding: 8px 16px;
     border-radius: 4px;
     border: none;
@@ -384,7 +384,7 @@ $stats = $stats->fetch();
 }
 
 .btn-delete-report:hover {
-    background: #c0392b;
+    background: var(--cs-color-status-danger-subtle);
 }
 
 </style>
@@ -426,7 +426,7 @@ $stats = $stats->fetch();
             
             <!-- Filters -->
             <div class="filter-bar">
-                <label style="color: #81c784;">Filter by Firewall:</label>
+                <label style="color: var(--cs-color-status-success-text);">Filter by Firewall:</label>
                 <select class="form-control" style="max-width: 300px;" onchange="window.location.href='?firewall_id='+this.value">
                     <option value="">All Firewalls</option>
                     <?php foreach ($firewalls as $fw): ?>
@@ -460,7 +460,7 @@ $stats = $stats->fetch();
                         <tr>
                             <td>
                                 <strong><?= htmlspecialchars($report['firewall_name']) ?></strong><br>
-                                <small style="color: #95a5a6;"><?= htmlspecialchars($report['ip_address']) ?></small>
+                                <small style="color: var(--cs-color-text-muted);"><?= htmlspecialchars($report['ip_address']) ?></small>
                             </td>
                             <td><?= date('Y-m-d H:i', strtotime($report['created_at'])) ?></td>
                             <td><span class="grade-badge grade-<?= $report['overall_grade'] ?>"><?= htmlspecialchars($report['overall_grade']) ?></span></td>
@@ -493,7 +493,7 @@ $stats = $stats->fetch();
                     <?php endforeach; ?>
                     <?php if (empty($all_reports)): ?>
                         <tr>
-                            <td colspan="8" style="text-align: center; color: #95a5a6; padding: 30px;">
+                            <td colspan="8" style="text-align: center; color: var(--cs-color-text-muted); padding: 30px;">
                                 No scan reports found. Configure AI providers and run scans from firewall detail pages.
                             </td>
                         </tr>
@@ -517,7 +517,7 @@ $stats = $stats->fetch();
             <div class="report-detail">
                 <!-- Sidebar with key metrics -->
                 <div class="report-sidebar">
-                    <h3 style="color: #4fc3f7; margin-top: 0;">Report Summary</h3>
+                    <h3 style="color: var(--cs-color-status-info-text); margin-top: 0;">Report Summary</h3>
                     
                     <div style="text-align: center; margin: 20px 0;">
                         <span class="grade-badge grade-<?= $current_report['overall_grade'] ?>" style="font-size: 48px; padding: 20px 30px;">
@@ -526,7 +526,7 @@ $stats = $stats->fetch();
                     </div>
                     
                     <div style="margin: 20px 0;">
-                        <div style="color: #95a5a6; margin-bottom: 5px;">Security Score</div>
+                        <div style="color: var(--cs-color-text-muted); margin-bottom: 5px;">Security Score</div>
                         <?php
                         $score = $current_report['security_score'];
                         $score_class = $score >= 90 ? 'score-90' : ($score >= 80 ? 'score-80' : ($score >= 70 ? 'score-70' : ($score >= 60 ? 'score-60' : 'score-low')));
@@ -539,27 +539,27 @@ $stats = $stats->fetch();
                     </div>
                     
                     <div style="margin: 20px 0;">
-                        <div style="color: #95a5a6; margin-bottom: 5px;">Risk Level</div>
+                        <div style="color: var(--cs-color-text-muted); margin-bottom: 5px;">Risk Level</div>
                         <span class="risk-badge risk-<?= $current_report['risk_level'] ?>" style="font-size: 16px; padding: 8px 16px;">
                             <?= strtoupper($current_report['risk_level']) ?>
                         </span>
                     </div>
                     
-                    <hr style="border-color: #3a3f4b; margin: 20px 0;">
+                    <hr style="border-color: var(--cs-color-border-subtle); margin: 20px 0;">
                     
                     <!-- Grade Explanation -->
-                    <div style="background: #1a1d23; padding: 15px; border-radius: 6px; margin-bottom: 20px; font-size: 13px;">
-                        <div style="color: #81c784; font-weight: 600; margin-bottom: 10px;">Grade Scale</div>
-                        <div style="color: #95a5a6; line-height: 1.8;">
-                            <div><span style="color: #27ae60; font-weight: 600;">A:</span> Excellent (90-100) - Well-configured</div>
-                            <div><span style="color: #f39c12; font-weight: 600;">B:</span> Good (80-89) - Minor issues</div>
-                            <div><span style="color: #e67e22; font-weight: 600;">C:</span> Fair (70-79) - Needs attention</div>
-                            <div><span style="color: #e74c3c; font-weight: 600;">D:</span> Poor (60-69) - Significant risk</div>
-                            <div><span style="color: #c0392b; font-weight: 600;">F:</span> Failing (&lt;60) - Critical issues</div>
+                    <div style="background: var(--cs-color-bg-sunken); padding: 15px; border-radius: 6px; margin-bottom: 20px; font-size: 13px;">
+                        <div style="color: var(--cs-color-status-success-text); font-weight: 600; margin-bottom: 10px;">Grade Scale</div>
+                        <div style="color: var(--cs-color-text-muted); line-height: 1.8;">
+                            <div><span style="color: var(--cs-color-status-success-text); font-weight: 600;">A:</span> Excellent (90-100) - Well-configured</div>
+                            <div><span style="color: var(--cs-color-status-warning-text); font-weight: 600;">B:</span> Good (80-89) - Minor issues</div>
+                            <div><span style="color: var(--cs-color-status-warning-text); font-weight: 600;">C:</span> Fair (70-79) - Needs attention</div>
+                            <div><span style="color: var(--cs-color-status-danger-text); font-weight: 600;">D:</span> Poor (60-69) - Significant risk</div>
+                            <div><span style="color: var(--cs-color-status-danger-text); font-weight: 600;">F:</span> Failing (&lt;60) - Critical issues</div>
                         </div>
                     </div>
                     
-                    <div style="font-size: 13px; color: #95a5a6;">
+                    <div style="font-size: 13px; color: var(--cs-color-text-muted);">
                         <div style="margin: 10px 0;"><strong>Scan Date:</strong><br><?= date('F j, Y g:i A', strtotime($current_report['created_at'])) ?></div>
                         <div style="margin: 10px 0;"><strong>Provider:</strong><br><?= htmlspecialchars(ucfirst($current_report['provider'])) ?></div>
                         <div style="margin: 10px 0;"><strong>Model:</strong><br><?= htmlspecialchars($current_report['model']) ?></div>
@@ -573,7 +573,7 @@ $stats = $stats->fetch();
                     <!-- Summary -->
                     <?php if ($current_report['summary']): ?>
                         <div class="section-title"><i class="fa fa-info-circle me-2"></i> Executive Summary</div>
-                        <div style="color: #e0e0e0; line-height: 1.6; margin-bottom: 20px;">
+                        <div style="color: var(--cs-color-text-primary); line-height: 1.6; margin-bottom: 20px;">
                             <?= nl2br(htmlspecialchars(decodeReportField($current_report['summary']))) ?>
                         </div>
                     <?php endif; ?>
@@ -581,7 +581,7 @@ $stats = $stats->fetch();
                     <!-- Key Concerns -->
                     <?php if ($current_report['concerns']): ?>
                         <div class="section-title"><i class="fa fa-exclamation-triangle me-2"></i> Key Concerns</div>
-                        <div style="color: #e0e0e0; line-height: 1.6; margin-bottom: 20px;">
+                        <div style="color: var(--cs-color-text-primary); line-height: 1.6; margin-bottom: 20px;">
                             <?= nl2br(htmlspecialchars(decodeReportField($current_report['concerns']))) ?>
                         </div>
                     <?php endif; ?>
@@ -589,7 +589,7 @@ $stats = $stats->fetch();
                     <!-- Configuration Findings -->
                     <?php if (!empty($config_findings)): ?>
                         <div class="section-title"><i class="fa fa-cog me-2"></i> Configuration Analysis</div>
-                        <div style="color: #95a5a6; margin-bottom: 15px; font-size: 14px;">
+                        <div style="color: var(--cs-color-text-muted); margin-bottom: 15px; font-size: 14px;">
                             Issues, warnings, and recommendations from firewall configuration analysis
                         </div>
                         <?php foreach ($config_findings as $finding): ?>
@@ -601,7 +601,7 @@ $stats = $stats->fetch();
                                     </span>
                                 </div>
                                 <?php if ($finding['category']): ?>
-                                    <div style="color: #81c784; font-size: 12px; margin-bottom: 8px;">
+                                    <div style="color: var(--cs-color-status-success-text); font-size: 12px; margin-bottom: 8px;">
                                         Category: <?= htmlspecialchars($finding['category']) ?>
                                     </div>
                                 <?php endif; ?>
@@ -610,18 +610,18 @@ $stats = $stats->fetch();
                                 </div>
                                 <?php if ($finding['recommendation']): ?>
                                     <div class="finding-recommendation">
-                                        <strong style="color: #4fc3f7;">Recommendation:</strong><br>
+                                        <strong style="color: var(--cs-color-status-info-text);">Recommendation:</strong><br>
                                         <?= nl2br(htmlspecialchars($finding['recommendation'])) ?>
                                     </div>
                                 <?php endif; ?>
                                 <?php if ($finding['affected_rules']): ?>
                                     <?php $cited = ai_format_affected_rules((string) $finding['affected_rules']); ?>
                                     <?php if ($cited): ?>
-                                        <div style="margin-top: 12px; padding: 10px 12px; background: #1a1d23; border-left: 3px solid #ff5555; border-radius: 4px;">
-                                            <strong style="color: #ff5555;">Affected rules and settings</strong>
-                                            <ul style="margin: 8px 0 0 0; padding-left: 18px; font-family: ui-monospace, 'Courier New', monospace; font-size: 12px; color: #e0e0e0; line-height: 1.7;">
+                                        <div style="margin-top: 12px; padding: 10px 12px; background: var(--cs-color-bg-sunken); border-left: 3px solid var(--cs-color-status-danger-graphic); border-radius: 4px;">
+                                            <strong style="color: var(--cs-color-status-danger-text);">Affected rules and settings</strong>
+                                            <ul style="margin: 8px 0 0 0; padding-left: 18px; font-family: ui-monospace, 'Courier New', monospace; font-size: 12px; color: var(--cs-color-text-primary); line-height: 1.7;">
                                                 <?php foreach ($cited as $c): ?>
-                                                    <li style="margin-bottom: 2px;<?= $c['parsed'] ? '' : 'color:#95a5a6;word-break:break-all;' ?>">
+                                                    <li style="margin-bottom: 2px;<?= $c['parsed'] ? '' : 'color:var(--cs-color-text-muted);word-break:break-all;' ?>">
                                                         <?= htmlspecialchars($c['text']) ?>
                                                     </li>
                                                 <?php endforeach; ?>
@@ -636,7 +636,7 @@ $stats = $stats->fetch();
                     <!-- Log Analysis Findings -->
                     <?php if (!empty($log_findings)): ?>
                         <div class="section-title" style="margin-top: 30px;"><i class="fa fa-file-text me-2"></i> Log Analysis</div>
-                        <div style="color: #95a5a6; margin-bottom: 15px; font-size: 14px;">
+                        <div style="color: var(--cs-color-text-muted); margin-bottom: 15px; font-size: 14px;">
                             Security issues and concerns detected from firewall log analysis
                         </div>
                         <?php foreach ($log_findings as $finding): ?>
@@ -648,7 +648,7 @@ $stats = $stats->fetch();
                                     </span>
                                 </div>
                                 <?php if ($finding['category']): ?>
-                                    <div style="color: #81c784; font-size: 12px; margin-bottom: 8px;">
+                                    <div style="color: var(--cs-color-status-success-text); font-size: 12px; margin-bottom: 8px;">
                                         Category: <?= htmlspecialchars($finding['category']) ?>
                                     </div>
                                 <?php endif; ?>
@@ -657,18 +657,18 @@ $stats = $stats->fetch();
                                 </div>
                                 <?php if ($finding['recommendation']): ?>
                                     <div class="finding-recommendation">
-                                        <strong style="color: #4fc3f7;">Recommendation:</strong><br>
+                                        <strong style="color: var(--cs-color-status-info-text);">Recommendation:</strong><br>
                                         <?= nl2br(htmlspecialchars($finding['recommendation'])) ?>
                                     </div>
                                 <?php endif; ?>
                                 <?php if ($finding['affected_rules']): ?>
                                     <?php $cited = ai_format_affected_rules((string) $finding['affected_rules']); ?>
                                     <?php if ($cited): ?>
-                                        <div style="margin-top: 12px; padding: 10px 12px; background: #1a1d23; border-left: 3px solid #ff5555; border-radius: 4px;">
-                                            <strong style="color: #ff5555;">Affected rules and settings</strong>
-                                            <ul style="margin: 8px 0 0 0; padding-left: 18px; font-family: ui-monospace, 'Courier New', monospace; font-size: 12px; color: #e0e0e0; line-height: 1.7;">
+                                        <div style="margin-top: 12px; padding: 10px 12px; background: var(--cs-color-bg-sunken); border-left: 3px solid var(--cs-color-status-danger-graphic); border-radius: 4px;">
+                                            <strong style="color: var(--cs-color-status-danger-text);">Affected rules and settings</strong>
+                                            <ul style="margin: 8px 0 0 0; padding-left: 18px; font-family: ui-monospace, 'Courier New', monospace; font-size: 12px; color: var(--cs-color-text-primary); line-height: 1.7;">
                                                 <?php foreach ($cited as $c): ?>
-                                                    <li style="margin-bottom: 2px;<?= $c['parsed'] ? '' : 'color:#95a5a6;word-break:break-all;' ?>">
+                                                    <li style="margin-bottom: 2px;<?= $c['parsed'] ? '' : 'color:var(--cs-color-text-muted);word-break:break-all;' ?>">
                                                         <?= htmlspecialchars($c['text']) ?>
                                                     </li>
                                                 <?php endforeach; ?>
@@ -680,7 +680,7 @@ $stats = $stats->fetch();
                         <?php endforeach; ?>
                     <?php elseif ($current_report['scan_type'] === 'config_with_logs'): ?>
                         <div class="section-title" style="margin-top: 30px;"><i class="fa fa-file-text me-2"></i> Log Analysis</div>
-                        <div style="padding: 20px; background: #1a1d23; border-radius: 6px; border: 1px solid #3a3f4b; color: #81c784;">
+                        <div style="padding: 20px; background: var(--cs-color-bg-sunken); border-radius: 6px; border: 1px solid var(--cs-color-border-subtle); color: var(--cs-color-status-success-text);">
                             <i class="fa fa-check-circle me-2"></i> No security issues detected in firewall logs. All logs analyzed and no suspicious activity found.
                         </div>
                     <?php endif; ?>
@@ -688,7 +688,7 @@ $stats = $stats->fetch();
                     <!-- Show message if no findings at all -->
                     <?php if (empty($config_findings) && empty($log_findings)): ?>
                         <div class="section-title"><i class="fa fa-check-circle me-2"></i> Analysis Results</div>
-                        <div style="padding: 20px; background: #1a1d23; border-radius: 6px; border: 1px solid #3a3f4b; color: #81c784;">
+                        <div style="padding: 20px; background: var(--cs-color-bg-sunken); border-radius: 6px; border: 1px solid var(--cs-color-border-subtle); color: var(--cs-color-status-success-text);">
                             <i class="fa fa-shield-alt me-2"></i> No significant security issues detected. Firewall configuration appears to be well-secured.
                         </div>
                     <?php endif; ?>
@@ -696,7 +696,7 @@ $stats = $stats->fetch();
                     <!-- Recommendations -->
                     <?php if ($current_report['recommendations']): ?>
                         <div class="section-title"><i class="fa fa-lightbulb me-2"></i> Recommendations</div>
-                        <div style="color: #e0e0e0; line-height: 1.6; margin-bottom: 20px;">
+                        <div style="color: var(--cs-color-text-primary); line-height: 1.6; margin-bottom: 20px;">
                             <?= nl2br(htmlspecialchars(decodeReportField($current_report['recommendations']))) ?>
                         </div>
                     <?php endif; ?>
@@ -708,8 +708,8 @@ $stats = $stats->fetch();
                     </div>
 
                     <script>
-                    function deleteReport(reportId) {
-                        if (!confirm('Are you sure you want to delete this report? This cannot be undone.')) {
+                    async function deleteReport(reportId) {
+                        if (!(await opnmgrConfirm('Are you sure you want to delete this report? This cannot be undone.'))) {
                             return;
                         }
                         
@@ -740,7 +740,7 @@ $stats = $stats->fetch();
                     <!-- Improvements -->
                     <?php if ($current_report['improvements']): ?>
                         <div class="section-title"><i class="fa fa-arrow-up me-2"></i> Improvement Opportunities</div>
-                        <div style="color: #e0e0e0; line-height: 1.6; margin-bottom: 20px;">
+                        <div style="color: var(--cs-color-text-primary); line-height: 1.6; margin-bottom: 20px;">
                             <?= nl2br(htmlspecialchars(decodeReportField($current_report['improvements']))) ?>
                         </div>
                     <?php endif; ?>
@@ -748,15 +748,15 @@ $stats = $stats->fetch();
                     <!-- Full Report (Detailed Analysis) -->
                     <?php if ($current_report['full_report']): ?>
                         <div class="section-title"><i class="fa fa-file-text me-2"></i> Detailed Analysis Report</div>
-                        <div style="background: #1a1d23; padding: 20px; border-radius: 6px; border: 1px solid #3a3f4b; font-size: 14px; color: #e0e0e0; max-height: 600px; overflow-y: auto; line-height: 1.6; white-space: pre-wrap; word-wrap: break-word;">
+                        <div style="background: var(--cs-color-bg-sunken); padding: 20px; border-radius: 6px; border: 1px solid var(--cs-color-border-subtle); font-size: 14px; color: var(--cs-color-text-primary); max-height: 600px; overflow-y: auto; line-height: 1.6; white-space: pre-wrap; word-wrap: break-word;">
                             <?php
                             // Format the report for better readability
                             $report = $current_report['full_report'];
 
                             // Convert markdown-like headers to HTML
-                            $report = preg_replace('/^### (.+)$/m', '<h4 style="color: #81c784; margin-top: 20px; margin-bottom: 10px;">$1</h4>', $report);
-                            $report = preg_replace('/^## (.+)$/m', '<h3 style="color: #4fc3f7; margin-top: 25px; margin-bottom: 15px; border-bottom: 2px solid #3a3f4b; padding-bottom: 8px;">$1</h3>', $report);
-                            $report = preg_replace('/^# (.+)$/m', '<h2 style="color: #f5b041; margin-top: 30px; margin-bottom: 20px;">$1</h2>', $report);
+                            $report = preg_replace('/^### (.+)$/m', '<h4 style="color: var(--cs-color-status-success-text); margin-top: 20px; margin-bottom: 10px;">$1</h4>', $report);
+                            $report = preg_replace('/^## (.+)$/m', '<h3 style="color: var(--cs-color-status-info-text); margin-top: 25px; margin-bottom: 15px; border-bottom: 2px solid var(--cs-color-border-subtle); padding-bottom: 8px;">$1</h3>', $report);
+                            $report = preg_replace('/^# (.+)$/m', '<h2 style="color: var(--cs-color-status-warning-text); margin-top: 30px; margin-bottom: 20px;">$1</h2>', $report);
 
                             // Convert bullet points
                             $report = preg_replace('/^- (.+)$/m', '<li style="margin-left: 20px; margin-bottom: 8px;">$1</li>', $report);
@@ -766,7 +766,7 @@ $stats = $stats->fetch();
                             $report = preg_replace('/(<li[^>]*>.*?<\/li>\s*)+/s', '<ul style="margin-bottom: 15px;">$0</ul>', $report);
 
                             // Bold text
-                            $report = preg_replace('/\*\*(.+?)\*\*/', '<strong style="color: #f0f4f8;">$1</strong>', $report);
+                            $report = preg_replace('/\*\*(.+?)\*\*/', '<strong style="color: var(--cs-color-text-primary);">$1</strong>', $report);
 
                             echo $report;
                             ?>
@@ -779,13 +779,13 @@ $stats = $stats->fetch();
 </div>
 
 <script>
-function deleteReport(reportId, event) {
+async function deleteReport(reportId, event) {
     if (event) {
         event.preventDefault();
         event.stopPropagation();
     }
     
-    if (!confirm('Are you sure you want to delete this report? This action cannot be undone.')) {
+    if (!(await opnmgrConfirm('Are you sure you want to delete this report? This action cannot be undone.'))) {
         return;
     }
     

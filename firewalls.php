@@ -213,7 +213,7 @@ include __DIR__ . '/inc/header.php';
                 </div>
                 <div class="col-md-auto text-center">
                     <button class="btn btn-warning btn-sm px-2" onclick="updateAllFirewalls()" title="Update All Firewalls" style="font-size: 0.75rem;">
-                        <i class="fas fa-sync-alt me-1" style="font-size: 0.7rem;"></i>Update All
+                        <i class="fas fa-sync-alt me-1" style="font-size: 12px;"></i>Update All
                     </button>
                 </div>
             </div>
@@ -403,7 +403,7 @@ include __DIR__ . '/inc/header.php';
                                         $ipv6_tooltip .= "• Format: 8 groups of 4 hexadecimal digits\n";
                                         $ipv6_tooltip .= "• Network: " . (strlen($ipv6_full) > 20 ? "Likely /64 subnet" : "Standard allocation");
                                         ?>
-                                        <small class="hover-tooltip" data-tooltip="<?php echo $ipv6_tooltip; ?>" style="font-family: 'Courier New', monospace; font-size: 0.7rem;"><?php echo htmlspecialchars($ipv6_display); ?></small>
+                                        <small class="hover-tooltip" data-tooltip="<?php echo $ipv6_tooltip; ?>" style="font-family: 'Courier New', monospace; font-size: 12px;"><?php echo htmlspecialchars($ipv6_display); ?></small>
                                     <?php elseif (!empty($firewall["wan_ip"]) && filter_var($firewall["wan_ip"], FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)): ?>
                                         <?php
                                         $ipv6_full = $firewall["wan_ip"];
@@ -433,7 +433,7 @@ include __DIR__ . '/inc/header.php';
                                         $ipv6_tooltip .= "\n💼 INTERFACE: Wide Area Network (WAN)\n";
                                         $ipv6_tooltip .= "🔄 Role: External internet connectivity";
                                         ?>
-                                        <small class="hover-tooltip" data-tooltip="<?php echo $ipv6_tooltip; ?>" style="font-family: 'Courier New', monospace; font-size: 0.7rem;"><?php echo htmlspecialchars($ipv6_display); ?></small>
+                                        <small class="hover-tooltip" data-tooltip="<?php echo $ipv6_tooltip; ?>" style="font-family: 'Courier New', monospace; font-size: 12px;"><?php echo htmlspecialchars($ipv6_display); ?></small>
                                     <?php else: ?>
                                         <span class="text-secondary" style="opacity: 0.6;">-</span>
                                     <?php endif; ?>
@@ -692,9 +692,9 @@ include __DIR__ . '/inc/header.php';
                                         
                                         $uptime_tooltip = "System Uptime: " . htmlspecialchars($uptime_raw);
                                         ?>
-                                        <small class="hover-tooltip" data-tooltip="<?php echo $uptime_tooltip; ?>" style="font-size: 0.65rem; line-height: 1.1;"><?php echo htmlspecialchars($formatted_uptime); ?></small>
+                                        <small class="hover-tooltip" data-tooltip="<?php echo $uptime_tooltip; ?>" style="font-size: 12px; line-height: 1.1;"><?php echo htmlspecialchars($formatted_uptime); ?></small>
                                     <?php else: ?>
-                                        <span class="text-muted" style="font-size: 0.65rem;">Unknown</span>
+                                        <span class="text-muted" style="font-size: 12px;">Unknown</span>
                                     <?php endif; ?>
                                 </td>
 
@@ -728,10 +728,10 @@ include __DIR__ . '/inc/header.php';
                                     $health_icon    = $health_report['icon'];
                                     $health_tooltip = buildHealthTooltip($health_report);
                                     ?>
-                                    <span class="badge <?php echo $health_color; ?> hover-tooltip" style="color: #fff !important;" data-tooltip="<?php echo htmlspecialchars(trim($health_tooltip)); ?>">
+                                    <span class="badge <?php echo $health_color; ?> hover-tooltip" style="color: var(--cs-color-text-primary) !important;" data-tooltip="<?php echo htmlspecialchars(trim($health_tooltip)); ?>">
                                         <i class="<?php echo $health_icon; ?> me-1"></i><?php echo $health_grade; ?>
                                     </span>
-                                    <br><small style="font-size: 0.7rem; color: #94a3b8;"><?php echo $health_score; ?>/100</small>
+                                    <br><small style="font-size: 12px; color: var(--cs-color-status-info-text);"><?php echo $health_score; ?>/100</small>
                                 </td>
                                 <!-- Updates Column -->
                                 <td>
@@ -743,7 +743,7 @@ include __DIR__ . '/inc/header.php';
                                             <div class="progress mt-1" style="height: 4px; max-width: 120px;">
                                                 <div class="progress-bar progress-bar-striped progress-bar-animated bg-primary" style="width: 100%"></div>
                                             </div>
-                                            <small class="text-muted d-block mt-1" style="font-size: 0.65rem;">
+                                            <small class="text-muted d-block mt-1" style="font-size: 12px;">
                                                 <?php if ($firewall["status"] === 'update_pending'): ?>
                                                     Waiting for agent...
                                                 <?php else: ?>
@@ -1101,8 +1101,10 @@ function checkUpdates(firewallId) {
 }
 
 // Reboot a firewall
-function rebootFirewall(firewallId, hostname) {
-    if (!confirm(`Are you sure you want to reboot ${hostname}?\n\nThe firewall will go offline for 1-3 minutes during reboot.`)) {
+async function rebootFirewall(firewallId, hostname) {
+    // The click event, captured before the confirmation dialog (window.event is gone after an await).
+    const event = window.event;
+    if (!(await opnmgrConfirm(`Are you sure you want to reboot ${hostname}?\n\nThe firewall will go offline for 1-3 minutes during reboot.`))) {
         return;
     }
 
@@ -1211,8 +1213,8 @@ function viewFirewall(id) {
     window.location.href = '/firewall_details.php?id=' + id;
 }
 
-function confirmDelete(id) {
-    if (confirm("Are you sure you want to delete this firewall? This action cannot be undone.")) {
+async function confirmDelete(id) {
+    if ((await opnmgrConfirm("Are you sure you want to delete this firewall? This action cannot be undone."))) {
         deleteFirewall(id);
     }
 }
@@ -1244,8 +1246,10 @@ function deleteFirewall(id) {
     });
 }
 
-function updateAllFirewalls() {
-    if (!confirm("This will trigger updates on all firewalls. This may take several minutes. Continue?")) {
+async function updateAllFirewalls() {
+    // The click event, captured before the confirmation dialog (window.event is gone after an await).
+    const event = window.event;
+    if (!(await opnmgrConfirm("This will trigger updates on all firewalls. This may take several minutes. Continue?"))) {
         return;
     }
     
@@ -1282,8 +1286,10 @@ function updateAllFirewalls() {
     });
 }
 
-function updateFirewall(firewallId) {
-    if (!confirm("This will trigger an OPNsense update on this firewall. The firewall will update automatically and reboot if necessary.\n\nContinue?")) {
+async function updateFirewall(firewallId) {
+    // The click event, captured before the confirmation dialog (window.event is gone after an await).
+    const event = window.event;
+    if (!(await opnmgrConfirm("This will trigger an OPNsense update on this firewall. The firewall will update automatically and reboot if necessary.\n\nContinue?"))) {
         return;
     }
 
@@ -1300,7 +1306,7 @@ function updateFirewall(firewallId) {
             <div class="progress mt-1" style="height: 4px; max-width: 120px;">
                 <div class="progress-bar progress-bar-striped progress-bar-animated bg-primary" style="width: 100%"></div>
             </div>
-            <small class="text-muted d-block mt-1" style="font-size: 0.65rem;">Sending update request...</small>
+            <small class="text-muted d-block mt-1" style="font-size: 12px;">Sending update request...</small>
         </div>`;
 
     fetch('/api/update_firewall.php', {

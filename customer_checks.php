@@ -151,8 +151,8 @@ include __DIR__ . '/inc/header.php';
                 <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
                 <input type="hidden" name="probe_id" value="<?php echo (int)$p['id']; ?>">
                 <button class="btn btn-sm btn-outline-secondary" name="action" value="toggle_enabled"><?php echo (int)$p['enabled'] ? 'Disable' : 'Enable'; ?></button>
-                <button class="btn btn-sm btn-outline-warning" name="action" value="rotate" onclick="return confirm('Issue a new token? The running probe stops working until it gets it.')">New token</button>
-                <button class="btn btn-sm btn-outline-danger" name="action" value="delete_probe" onclick="return confirm('Delete this probe, its checks and results?')">Delete</button>
+                <button class="btn btn-sm btn-outline-warning" name="action" value="rotate" data-confirm="Issue a new token? The running probe stops working until it gets it.">New token</button>
+                <button class="btn btn-sm btn-outline-danger" name="action" value="delete_probe" data-confirm="Delete this probe, its checks and results?">Delete</button>
             </form>
             <?php endif; ?>
         </div>
@@ -173,7 +173,7 @@ include __DIR__ . '/inc/header.php';
                         <td class="small"><?php echo (int)$c['required'] ? 'required' : '<span class="text-muted">informational</span>'; ?></td>
                         <td><?php echo cc_state_badge($now['state']); ?></td>
                         <td class="small text-muted"><?php echo htmlspecialchars($now['detail']); ?>
-                            <?php if ($now['result']): ?><div style="font-size:.7rem"><?php echo htmlspecialchars($now['result']['observed_at']); ?>
+                            <?php if ($now['result']): ?><div style="font-size:12px"><?php echo htmlspecialchars($now['result']['observed_at']); ?>
                                 <?php if ($now['result']['latency_ms'] !== null): ?>&middot; <?php echo (int)$now['result']['latency_ms']; ?> ms<?php endif; ?></div><?php endif; ?></td>
                         <td class="text-end text-nowrap">
                             <?php if ($canManage): ?>

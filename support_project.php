@@ -9,8 +9,8 @@ require_once __DIR__ . '/inc/header.php';
 
 <style>
 .support-card {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    color: white;
+    background: linear-gradient(135deg, var(--cs-color-status-info-subtle) 0%, var(--cs-color-status-pending-subtle) 100%);
+    color: var(--cs-color-status-info-text);
     border-radius: 15px;
     padding: 2rem;
     margin-bottom: 2rem;
@@ -18,9 +18,9 @@ require_once __DIR__ . '/inc/header.php';
 }
 
 .support-option {
-    background: rgba(255,255,255,0.1);
+    background: var(--cs-color-bg-hover);
     backdrop-filter: blur(10px);
-    border: 2px solid rgba(255,255,255,0.2);
+    border: 2px solid var(--cs-color-border-subtle);
     border-radius: 10px;
     padding: 2rem;
     transition: all 0.3s ease;
@@ -28,24 +28,24 @@ require_once __DIR__ . '/inc/header.php';
 }
 
 .support-option:hover {
-    background: rgba(255,255,255,0.2);
-    border-color: rgba(255,255,255,0.4);
+    background: var(--cs-color-bg-hover);
+    border-color: var(--cs-color-border-subtle);
     transform: translateY(-5px);
 }
 
 .support-option h4 {
-    color: white !important;
+    color: var(--cs-color-text-primary) !important;
     margin-bottom: 1rem;
 }
 
 .support-option p {
-    color: rgba(255,255,255,0.9) !important;
+    color: var(--cs-color-text-primary) !important;
     margin-bottom: 1.5rem;
 }
 
 .btn-support {
-    background: white;
-    color: #667eea;
+    background: var(--cs-color-bg-surface);
+    color: var(--cs-color-status-info-text);
     font-weight: bold;
     border: none;
     padding: 0.75rem 2rem;
@@ -54,9 +54,9 @@ require_once __DIR__ . '/inc/header.php';
 }
 
 .btn-support:hover {
-    background: #f0f0f0;
+    background: var(--cs-color-bg-surface);
     transform: scale(1.05);
-    color: #667eea;
+    color: var(--cs-color-status-info-text);
 }
 </style>
 
@@ -80,7 +80,7 @@ require_once __DIR__ . '/inc/header.php';
         <div class="col-md-4 mb-3">
             <div class="support-option">
                 <div class="text-center mb-3">
-                    <i class="fas fa-heart fa-3x" style="color: #db61a2;"></i>
+                    <i class="fas fa-heart fa-3x" style="color: var(--cs-color-status-pending-text);"></i>
                 </div>
                 <h4 class="text-center">GitHub Sponsors</h4>
                 <p class="text-center">
@@ -97,7 +97,7 @@ require_once __DIR__ . '/inc/header.php';
         <div class="col-md-4 mb-3">
             <div class="support-option">
                 <div class="text-center mb-3">
-                    <i class="fas fa-star fa-3x" style="color: #fbbf24;"></i>
+                    <i class="fas fa-star fa-3x" style="color: var(--cs-color-status-warning-text);"></i>
                 </div>
                 <h4 class="text-center">Star on GitHub</h4>
                 <p class="text-center">
@@ -114,7 +114,7 @@ require_once __DIR__ . '/inc/header.php';
         <div class="col-md-4 mb-3">
             <div class="support-option">
                 <div class="text-center mb-3">
-                    <i class="fas fa-briefcase fa-3x" style="color: #60a5fa;"></i>
+                    <i class="fas fa-briefcase fa-3x" style="color: var(--cs-color-status-info-text);"></i>
                 </div>
                 <h4 class="text-center">Support My Business</h4>
                 <p class="text-center">

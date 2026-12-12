@@ -113,7 +113,7 @@ include __DIR__ . '/inc/header.php';
       <td><form method="post" class="d-inline"><input type="hidden" name="csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="id" value="<?= (int)$s['id'] ?>">
         <?php if (can('report.deliver') && !$s['enabled']): ?><input type="hidden" name="enabled" value="1"><button name="action" value="toggle_schedule" class="btn btn-sm btn-outline-success">Enable</button>
         <?php elseif ($s['enabled']): ?><button name="action" value="toggle_schedule" class="btn btn-sm btn-outline-secondary">Disable</button><?php endif; ?>
-        <button name="action" value="delete_schedule" class="btn btn-sm btn-outline-danger" onclick="return confirm('Delete schedule?')">Delete</button></form></td></tr>
+        <button name="action" value="delete_schedule" class="btn btn-sm btn-outline-danger" data-confirm="Delete schedule?">Delete</button></form></td></tr>
     <?php endforeach; ?></table>
     <form method="post" class="row g-2"><input type="hidden" name="csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="action" value="save_schedule">
       <div class="col-md-2"><input name="name" class="form-control" placeholder="Name"></div>

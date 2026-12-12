@@ -282,7 +282,7 @@ require_once __DIR__ . '/inc/header.php';
                                                 <?php echo $isActive ? 'Disable' : 'Enable'; ?>
                                             </button>
                                         </form>
-                                        <form method="post" class="d-inline" onsubmit="return confirm('Delete this user permanently? Disabling keeps their history and stops the login.')">
+                                        <form method="post" class="d-inline" data-confirm="Delete this user permanently? Disabling keeps their history and stops the login.">
                                             <input type="hidden" name="csrf" value="<?php echo csrf_token(); ?>">
                                             <input type="hidden" name="user_id" value="<?php echo $user['id']; ?>">
                                             <button type="submit" name="delete_user" class="btn btn-sm btn-danger">

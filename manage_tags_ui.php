@@ -125,7 +125,7 @@ function addTag() {
             tagDiv.id = 'tag-' + data.tag_id;
             tagDiv.innerHTML = `
                 <div class="d-flex align-items-center">
-                    <span class="badge me-3" style="background-color: ${tagColor}; color: white; font-size: 14px; padding: 6px 12px;">
+                    <span class="badge me-3" style="background-color: ${tagColor}; color: var(--cs-color-text-primary); font-size: 14px; padding: 6px 12px;">
                         ${data.tag_name}
                     </span>
                     <small class="text-muted me-3">0 firewalls</small>
@@ -153,8 +153,8 @@ function addTag() {
     });
 }
 
-function deleteTag(tagId, tagName) {
-    if (!confirm(`Are you sure you want to delete the tag "${tagName}"?`)) {
+async function deleteTag(tagId, tagName) {
+    if (!(await opnmgrConfirm(`Are you sure you want to delete the tag "${tagName}"?`))) {
         return;
     }
 

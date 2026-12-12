@@ -101,6 +101,24 @@ html[data-bs-theme] {
   --bs-box-shadow-lg: var(--cs-shadow-3);
 }
 
+/* 2d. Bootstrap's colour channels (used by utilities such as .bg-primary, .text-success, .border-danger) follow the
+   design system. The channels are RGB triples, so they are written as such; the values are the tokens'
+   (action.primary.bg #2563EB, status solids #15803D / #B45309 / #DC2626 / #0369A1, nav #14243A). */
+html[data-bs-theme] {
+  --bs-primary-rgb: 37, 99, 235;
+  --bs-success-rgb: 21, 128, 61;
+  --bs-warning-rgb: 180, 83, 9;
+  --bs-danger-rgb: 220, 38, 38;
+  --bs-info-rgb: 3, 105, 161;
+  --bs-dark-rgb: 20, 36, 58;
+}
+/* Card headers carry no colour (MSPZero: section headers are type, not fills). */
+.card-header.bg-primary, .card-header.bg-secondary, .card-header.bg-info, .card-header.bg-dark, .card-header.bg-success,
+.card-header.bg-warning, .card-header.bg-danger, .card-header.text-bg-primary, .card-header.text-bg-dark {
+  background: transparent !important; color: var(--cs-color-text-primary) !important;
+}
+.card-header.text-white, .card-header .text-white { color: var(--cs-color-text-primary) !important; }
+
 /* 3. Base ----------------------------------------------------------------------------------------------- */
 html, body { background: var(--cs-color-bg-page); }
 body {

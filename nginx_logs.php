@@ -75,7 +75,7 @@ if (file_exists($logFile)) {
     padding: 1rem;
     font-family: 'Courier New', monospace;
     font-size: 0.85rem;
-    color: #00ff00;
+    color: var(--cs-color-status-success-text);
     max-height: 600px;
     overflow-y: auto;
     white-space: pre-wrap;
@@ -83,40 +83,40 @@ if (file_exists($logFile)) {
 }
 
 .log-viewer .error {
-    color: #ff6b6b;
+    color: var(--cs-color-status-danger-text);
 }
 
 .log-viewer .warning {
-    color: #ffd93d;
+    color: var(--cs-color-status-warning-text);
 }
 
 .log-viewer .info {
-    color: #6bcfff;
+    color: var(--cs-color-status-info-text);
 }
 
 .log-stats {
-    background: rgba(255,255,255,0.05);
-    border: 1px solid rgba(255,255,255,0.1);
+    background: var(--cs-color-bg-hover);
+    border: 1px solid var(--cs-color-border-subtle);
     border-radius: 6px;
     padding: 0.75rem;
     margin-bottom: 1rem;
 }
 
 .card-dark {
-    background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.03));
-    color: #ffffff;
-    border: 1px solid rgba(255,255,255,0.15);
+    background: linear-gradient(180deg, var(--cs-color-bg-hover), var(--cs-color-bg-hover));
+    color: var(--cs-color-text-primary);
+    border: 1px solid var(--cs-color-border-subtle);
     padding: 1.5rem;
     margin-bottom: 1.5rem;
     border-radius: 8px;
 }
 
 .card-dark h2, .card-dark h4 {
-    color: #ffffff;
+    color: var(--cs-color-text-primary);
 }
 
 .card-dark .text-muted {
-    color: #cbd5e0;
+    color: var(--cs-color-text-primary);
 }
 </style>
 
@@ -128,7 +128,7 @@ if (file_exists($logFile)) {
 <div class="card-dark">
     <div class="row mb-3">
         <div class="col-md-3">
-            <label class="form-label" style="color: #fff;">Log Type</label>
+            <label class="form-label" style="color: var(--cs-color-text-primary);">Log Type</label>
             <select class="form-control" onchange="window.location.href='?type=' + this.value + '&lines=<?php echo $lines; ?>&search=<?php echo urlencode($search); ?>'">
                 <option value="error" <?php echo $logType === 'error' ? 'selected' : ''; ?>>Nginx Error Log</option>
                 <option value="access" <?php echo $logType === 'access' ? 'selected' : ''; ?>>Nginx Access Log</option>
@@ -138,7 +138,7 @@ if (file_exists($logFile)) {
         </div>
         
         <div class="col-md-2">
-            <label class="form-label" style="color: #fff;">Lines to Show</label>
+            <label class="form-label" style="color: var(--cs-color-text-primary);">Lines to Show</label>
             <select class="form-control" onchange="window.location.href='?type=<?php echo $logType; ?>&lines=' + this.value + '&search=<?php echo urlencode($search); ?>'">
                 <option value="50" <?php echo $lines === 50 ? 'selected' : ''; ?>>50</option>
                 <option value="100" <?php echo $lines === 100 ? 'selected' : ''; ?>>100</option>
@@ -149,12 +149,12 @@ if (file_exists($logFile)) {
         </div>
         
         <div class="col-md-5">
-            <label class="form-label" style="color: #fff;">Search Filter</label>
+            <label class="form-label" style="color: var(--cs-color-text-primary);">Search Filter</label>
             <form method="GET" class="input-group">
                 <input type="hidden" name="type" value="<?php echo $logType; ?>">
                 <input type="hidden" name="lines" value="<?php echo $lines; ?>">
                 <input type="text" name="search" class="form-control" placeholder="Search logs..." value="<?php echo htmlspecialchars($search); ?>">
-                <button type="submit" class="btn btn-primary"><i class="fa fa-search"></i></button>
+                <button type="submit" class="btn btn-primary" aria-label="Search logs" title="Search"><i class="fa fa-search" aria-hidden="true"></i></button>
                 <?php if (!empty($search)): ?>
                     <a href="?type=<?php echo $logType; ?>&lines=<?php echo $lines; ?>" class="btn btn-secondary"><i class="fa fa-times"></i> Clear</a>
                 <?php endif; ?>
@@ -171,27 +171,27 @@ if (file_exists($logFile)) {
     <div class="log-stats">
         <div class="row text-center">
             <div class="col-md-4">
-                <strong style="color: #fff;">File:</strong> 
-                <span style="color: #cbd5e0;"><?php echo basename($logFile); ?></span>
+                <strong style="color: var(--cs-color-text-primary);">File:</strong> 
+                <span style="color: var(--cs-color-text-primary);"><?php echo basename($logFile); ?></span>
             </div>
             <div class="col-md-4">
-                <strong style="color: #fff;">Size:</strong> 
-                <span style="color: #cbd5e0;"><?php echo round($logSize / 1024 / 1024, 2); ?> MB</span>
+                <strong style="color: var(--cs-color-text-primary);">Size:</strong> 
+                <span style="color: var(--cs-color-text-primary);"><?php echo round($logSize / 1024 / 1024, 2); ?> MB</span>
             </div>
             <div class="col-md-4">
-                <strong style="color: #fff;">Last Modified:</strong> 
-                <span style="color: #cbd5e0;"><?php echo $lastModified; ?></span>
+                <strong style="color: var(--cs-color-text-primary);">Last Modified:</strong> 
+                <span style="color: var(--cs-color-text-primary);"><?php echo $lastModified; ?></span>
             </div>
         </div>
     </div>
     
-    <div class="log-viewer" id="logViewerContainer" style="font-size: 0.8rem; background: #1a1a1a; border: 1px solid #333; border-radius: 8px; padding: 1rem; max-height: 800px; overflow-y: auto;">
+    <div class="log-viewer" id="logViewerContainer" style="font-size: 0.8rem; background: var(--cs-color-bg-sunken); border: 1px solid var(--cs-color-border-subtle); border-radius: 8px; padding: 1rem; max-height: 800px; overflow-y: auto;">
         <table class="table table-dark table-sm" style="margin-bottom: 0; font-family: 'Courier New', monospace;">
-            <thead style="position: sticky; top: 0; background: #2a2a2a; border-bottom: 2px solid #444;">
+            <thead style="position: sticky; top: 0; background: var(--cs-color-bg-sunken); border-bottom: 2px solid var(--cs-color-border-subtle);">
                 <tr>
-                    <th style="width: 180px; color: #cbd5e0;">Timestamp</th>
-                    <th style="width: 120px; color: #cbd5e0;">Level</th>
-                    <th style="color: #cbd5e0;">Message</th>
+                    <th style="width: 180px; color: var(--cs-color-text-primary);">Timestamp</th>
+                    <th style="width: 120px; color: var(--cs-color-text-primary);">Level</th>
+                    <th style="color: var(--cs-color-text-primary);">Message</th>
                 </tr>
             </thead>
             <tbody id="logTableBody">
@@ -249,11 +249,11 @@ foreach (array_slice($lines, -200) as $line) {
     </script>
     
     <div class="mt-3">
-        <button class="btn btn-warning" onclick="if(confirm('Download full log file?')) window.location.href='?type=<?php echo $logType; ?>&download=1'">
+        <button class="btn btn-warning" data-confirm="Download full log file?" onclick="window.location.href='?type=<?php echo $logType; ?>&download=1'">
             <i class="fa fa-download me-2"></i> Download Full Log
         </button>
         
-        <form method="POST" style="display:inline;" onsubmit="return confirm('Are you sure you want to clear this log file? This cannot be undone!')">
+        <form method="POST" style="display:inline;" data-confirm="Are you sure you want to clear this log file? This cannot be undone!">
             <input type="hidden" name="clear" value="1">
             <input type="hidden" name="csrf_token" value="<?php echo csrf_token(); ?>">
             <button type="submit" class="btn btn-danger">

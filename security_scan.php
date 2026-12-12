@@ -300,8 +300,8 @@ include __DIR__ . '/inc/header.php';
 
 <style>
 .security-card {
-    background: var(--card, #1e293b);
-    border: 1px solid var(--border, rgba(255,255,255,0.08));
+    background: var(--card, var(--cs-color-status-info-subtle));
+    border: 1px solid var(--border, var(--cs-color-border-subtle));
     border-radius: 8px;
     padding: 1.5rem;
     margin-bottom: 1rem;
@@ -309,55 +309,55 @@ include __DIR__ . '/inc/header.php';
 }
 .security-card:hover {
     transform: translateY(-2px);
-    border-color: var(--accent, #3b82f6);
+    border-color: var(--accent, var(--cs-color-status-info-graphic));
 }
 .scan-output {
     background: var(--bg-surface);
-    border: 1px solid var(--border, rgba(255,255,255,0.08));
+    border: 1px solid var(--border, var(--cs-color-border-subtle));
     border-radius: 6px;
     padding: 1rem;
     font-family: 'Courier New', monospace;
     font-size: 0.85rem;
-    color: #e2e8f0;
+    color: var(--cs-color-text-primary);
     max-height: 600px;
     overflow-y: auto;
     white-space: pre-wrap;
     word-wrap: break-word;
 }
 .config-section {
-    background: var(--card, #1e293b);
-    border: 1px solid var(--border, rgba(255,255,255,0.08));
+    background: var(--card, var(--cs-color-status-info-subtle));
+    border: 1px solid var(--border, var(--cs-color-border-subtle));
     border-radius: 8px;
     padding: 2rem;
 }
 .card-dark-custom {
-    background: var(--card, #1e293b) !important;
-    border: 1px solid var(--border, rgba(255,255,255,0.08)) !important;
-    color: var(--text, #f1f5f9) !important;
+    background: var(--card, var(--cs-color-status-info-subtle)) !important;
+    border: 1px solid var(--border, var(--cs-color-border-subtle)) !important;
+    color: var(--text, var(--cs-color-text-primary)) !important;
 }
 .card-dark-custom .card-header {
-    background: rgba(0,0,0,0.2);
-    color: var(--text, #e2e8f0);
-    border-bottom: 1px solid var(--border, rgba(255,255,255,0.08));
+    background: var(--cs-color-bg-sunken);
+    color: var(--text, var(--cs-color-text-primary));
+    border-bottom: 1px solid var(--border, var(--cs-color-border-subtle));
 }
 .card-dark-custom .card-header h5,
 .card-dark-custom .card-header h6 {
-    color: var(--text, #e2e8f0);
+    color: var(--text, var(--cs-color-text-primary));
 }
 .card-dark-custom .card-body {
-    color: var(--muted, #cbd5e1);
+    color: var(--muted, var(--cs-color-text-primary));
 }
 .card-dark-custom .card-body dt {
-    color: var(--muted, #94a3b8);
+    color: var(--muted, var(--cs-color-status-info-text));
 }
 .card-dark-custom .card-body dd {
-    color: var(--text, #cbd5e1);
+    color: var(--text, var(--cs-color-text-primary));
 }
 
 /* Scan type toggle cards */
 .scan-type-card {
-    background: var(--card, #1e293b);
-    border: 2px solid var(--border, rgba(255,255,255,0.08));
+    background: var(--card, var(--cs-color-status-info-subtle));
+    border: 2px solid var(--border, var(--cs-color-border-subtle));
     border-radius: 10px;
     padding: 1.25rem;
     transition: all 0.3s ease;
@@ -370,8 +370,8 @@ include __DIR__ . '/inc/header.php';
     box-shadow: 0 4px 20px rgba(0,0,0,0.3);
 }
 .scan-type-card.selected {
-    border-color: var(--accent, #3b82f6);
-    background: rgba(59,130,246,0.08);
+    border-color: var(--accent, var(--cs-color-status-info-graphic));
+    background: var(--cs-color-status-info-subtle);
 }
 .scan-type-card .scan-icon {
     width: 48px;
@@ -381,29 +381,29 @@ include __DIR__ . '/inc/header.php';
     align-items: center;
     justify-content: center;
     font-size: 1.2rem;
-    color: #fff;
+    color: var(--cs-color-text-primary);
     margin-bottom: 0.75rem;
 }
 .scan-type-card .scan-label {
     font-weight: 600;
     font-size: 1rem;
-    color: var(--text, #e2e8f0);
+    color: var(--text, var(--cs-color-text-primary));
     margin-bottom: 0.25rem;
 }
 .scan-type-card .scan-cmd {
     font-family: 'Courier New', monospace;
     font-size: 0.75rem;
-    color: var(--muted, #94a3b8);
+    color: var(--muted, var(--cs-color-status-info-text));
     margin-bottom: 0.5rem;
 }
 .scan-type-card .scan-desc {
     font-size: 0.85rem;
-    color: var(--muted, #94a3b8);
+    color: var(--muted, var(--cs-color-status-info-text));
     line-height: 1.4;
 }
 .scan-type-card .scan-note {
     font-size: 0.75rem;
-    color: #f59e0b;
+    color: var(--cs-color-status-warning-text);
     margin-top: 0.5rem;
     font-style: italic;
 }
@@ -415,8 +415,8 @@ include __DIR__ . '/inc/header.php';
     height: 1.25rem;
 }
 .scan-type-card .form-check-input:checked {
-    background-color: var(--accent, #3b82f6);
-    border-color: var(--accent, #3b82f6);
+    background-color: var(--accent, var(--cs-color-status-info-subtle));
+    border-color: var(--accent, var(--cs-color-status-info-graphic));
 }
 
 /* Auth status badge */
@@ -430,30 +430,30 @@ include __DIR__ . '/inc/header.php';
     font-weight: 600;
 }
 .auth-status.connected {
-    background: rgba(16,185,129,0.15);
-    color: #10b981;
-    border: 1px solid rgba(16,185,129,0.3);
+    background: var(--cs-color-status-success-subtle);
+    color: var(--cs-color-status-success-text);
+    border: 1px solid var(--cs-color-border-subtle);
 }
 .auth-status.disconnected {
-    background: rgba(239,68,68,0.15);
-    color: #ef4444;
-    border: 1px solid rgba(239,68,68,0.3);
+    background: var(--cs-color-status-danger-subtle);
+    color: var(--cs-color-status-danger-text);
+    border: 1px solid var(--cs-color-border-subtle);
 }
 
 /* Progress section */
 .scan-progress-section {
-    border: 2px solid var(--accent, #3b82f6);
+    border: 2px solid var(--accent, var(--cs-color-status-info-graphic));
     border-radius: 10px;
     overflow: hidden;
 }
 .scan-progress-header {
-    background: rgba(59,130,246,0.15);
+    background: var(--cs-color-status-info-subtle);
     padding: 1rem 1.5rem;
     border-bottom: 1px solid var(--border);
 }
 .scan-step {
     padding: 0.5rem 1rem;
-    border-bottom: 1px solid var(--border, rgba(255,255,255,0.05));
+    border-bottom: 1px solid var(--border, var(--cs-color-border-subtle));
     display: flex;
     align-items: center;
     gap: 0.75rem;
@@ -463,23 +463,23 @@ include __DIR__ . '/inc/header.php';
     width: 24px;
     text-align: center;
 }
-.scan-step.pending { color: var(--muted, #64748b); }
-.scan-step.running { color: #3b82f6; }
-.scan-step.success { color: #10b981; }
-.scan-step.error   { color: #ef4444; }
-.scan-step.skipped { color: var(--muted, #64748b); text-decoration: line-through; }
+.scan-step.pending { color: var(--muted, var(--cs-color-text-muted)); }
+.scan-step.running { color: var(--cs-color-status-info-text); }
+.scan-step.success { color: var(--cs-color-status-success-text); }
+.scan-step.error   { color: var(--cs-color-status-danger-text); }
+.scan-step.skipped { color: var(--muted, var(--cs-color-text-muted)); text-decoration: line-through; }
 
 .form-control-custom {
-    background: rgba(255,255,255,0.1) !important;
-    border: 1px solid var(--border, rgba(255,255,255,0.15)) !important;
-    color: var(--text, #e2e8f0) !important;
+    background: var(--cs-color-bg-hover) !important;
+    border: 1px solid var(--border, var(--cs-color-border-subtle)) !important;
+    color: var(--text, var(--cs-color-text-primary)) !important;
 }
 .form-control-custom:focus {
-    border-color: var(--accent, #3b82f6) !important;
-    background: rgba(255,255,255,0.15) !important;
+    border-color: var(--accent, var(--cs-color-status-info-graphic)) !important;
+    background: var(--cs-color-bg-hover) !important;
 }
 .form-control-custom::placeholder {
-    color: var(--muted, #64748b) !important;
+    color: var(--muted, var(--cs-color-text-muted)) !important;
 }
 </style>
 
@@ -719,7 +719,7 @@ include __DIR__ . '/inc/header.php';
                 Please install Snyk using the "Install Snyk Now" button in the Configuration section above.
             <?php else: ?>
                 Please configure your Snyk API key in the Configuration section above.
-                <br><small>Don't have a Snyk API key? Get one free at <a href="https://snyk.io/signup" target="_blank" style="color: #856404; text-decoration: underline;">snyk.io/signup</a></small>
+                <br><small>Don't have a Snyk API key? Get one free at <a href="https://snyk.io/signup" target="_blank" style="color: var(--cs-color-status-warning-text); text-decoration: underline;">snyk.io/signup</a></small>
             <?php endif; ?>
         </div>
     <?php endif; ?>
@@ -766,13 +766,13 @@ include __DIR__ . '/inc/header.php';
         <!-- Run Scan Button -->
         <div class="row mb-4">
             <div class="col-12">
-                <div class="security-card" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border: none;">
+                <div class="security-card" style="background: linear-gradient(135deg, var(--cs-color-status-info-subtle) 0%, var(--cs-color-status-pending-subtle) 100%); border: none;">
                     <div class="row align-items-center">
                         <div class="col-md-8">
-                            <h4 class="mb-2" style="color: #fff;">
+                            <h4 class="mb-2" style="color: var(--cs-color-text-primary);">
                                 <i class="fas fa-shield-alt me-2"></i>Run Selected Scans
                             </h4>
-                            <p class="mb-0" style="color: #fff; opacity: 0.9;">
+                            <p class="mb-0" style="color: var(--cs-color-text-primary); opacity: 0.9;">
                                 <span id="selected-count"><?php
                                     $default_count = 0;
                                     foreach ($scan_types as $t) { if ($t['default_checked']) $default_count++; }
@@ -838,7 +838,7 @@ include __DIR__ . '/inc/header.php';
                     <div class="card-body">
                         <!-- Progress bar -->
                         <div class="mb-3">
-                            <div class="progress" style="height: 28px; background: rgba(255,255,255,0.05);">
+                            <div class="progress" style="height: 28px; background: var(--cs-color-bg-hover);">
                                 <div id="progress-bar"
                                      class="progress-bar progress-bar-striped progress-bar-animated bg-primary"
                                      role="progressbar" style="width: 0%">
@@ -1045,27 +1045,27 @@ include __DIR__ . '/inc/header.php';
                         </thead>
                         <tbody>
                             <tr>
-                                <td style="border-color: var(--border);"><span class="badge" style="background: #3b82f6;">SCA</span></td>
+                                <td style="border-color: var(--border);"><span class="badge" style="background: var(--cs-color-status-info-subtle);">SCA</span></td>
                                 <td style="border-color: var(--border);"><code>snyk test</code></td>
                                 <td style="border-color: var(--border);">Dependency CVEs</td>
                             </tr>
                             <tr>
-                                <td style="border-color: var(--border);"><span class="badge" style="background: #8b5cf6;">SAST</span></td>
+                                <td style="border-color: var(--border);"><span class="badge" style="background: var(--cs-color-status-pending-subtle);">SAST</span></td>
                                 <td style="border-color: var(--border);"><code>snyk code test</code></td>
                                 <td style="border-color: var(--border);">Source code flaws</td>
                             </tr>
                             <tr>
-                                <td style="border-color: var(--border);"><span class="badge" style="background: #06b6d4;">Container</span></td>
+                                <td style="border-color: var(--border);"><span class="badge" style="background: var(--cs-color-status-info-subtle);">Container</span></td>
                                 <td style="border-color: var(--border);"><code>snyk container test</code></td>
                                 <td style="border-color: var(--border);">Docker image vulns</td>
                             </tr>
                             <tr>
-                                <td style="border-color: var(--border);"><span class="badge" style="background: #f59e0b;">IaC</span></td>
+                                <td style="border-color: var(--border);"><span class="badge" style="background: var(--cs-color-status-warning-subtle);">IaC</span></td>
                                 <td style="border-color: var(--border);"><code>snyk iac test</code></td>
                                 <td style="border-color: var(--border);">Infra misconfigs</td>
                             </tr>
                             <tr>
-                                <td style="border-color: var(--border);"><span class="badge" style="background: #10b981;">License</span></td>
+                                <td style="border-color: var(--border);"><span class="badge" style="background: var(--cs-color-status-success-subtle);">License</span></td>
                                 <td style="border-color: var(--border);"><code>snyk test --json</code></td>
                                 <td style="border-color: var(--border);">License compliance</td>
                             </tr>

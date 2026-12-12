@@ -15,12 +15,12 @@ include 'inc/header.php';
 
 // Add custom CSS for dark mode contrast
 echo '<style>
-.text-primary { color: #4fc3f7 !important; }
-.text-info { color: #5dade2 !important; }
-.text-warning { color: #f5b041 !important; }
-.text-danger { color: #ec7063 !important; }
-.text-success { color: #82e0aa !important; }
-.text-secondary { color: #d5d8dc !important; }
+.text-primary { color: var(--cs-color-status-info-text) !important; }
+.text-info { color: var(--cs-color-status-info-text) !important; }
+.text-warning { color: var(--cs-color-status-warning-text) !important; }
+.text-danger { color: var(--cs-color-status-danger-text) !important; }
+.text-success { color: var(--cs-color-status-success-text) !important; }
+.text-secondary { color: var(--cs-color-text-primary) !important; }
 </style>';
 
 // Get filter parameters

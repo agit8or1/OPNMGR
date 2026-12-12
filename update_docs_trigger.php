@@ -39,11 +39,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !csrf_verify($_POST['csrf'] ?? ''))
         exec($command, $output, $returnCode);
         
         if ($returnCode === 0) {
-            $message = 'Documentation updated successfully!<br><pre class="mt-2 p-2" style="background: rgba(0,0,0,0.2); border-radius: 4px;">' . 
+            $message = 'Documentation updated successfully!<br><pre class="mt-2 p-2" style="background: var(--cs-color-bg-sunken); border-radius: 4px;">' . 
                       htmlspecialchars(implode("\n", $output)) . '</pre>';
             $messageType = 'success';
         } else {
-            $message = 'Error updating documentation:<br><pre class="mt-2 p-2" style="background: rgba(0,0,0,0.2); border-radius: 4px;">' . 
+            $message = 'Error updating documentation:<br><pre class="mt-2 p-2" style="background: var(--cs-color-bg-sunken); border-radius: 4px;">' . 
                       htmlspecialchars(implode("\n", $output)) . '</pre>';
             $messageType = 'danger';
         }
@@ -78,57 +78,57 @@ if (file_exists($analysisScript)) {
 <style>
 /* Override for better contrast */
 .card-dark {
-    background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.03)) !important;
-    color: #ffffff !important;
-    border: 1px solid rgba(255,255,255,0.15) !important;
+    background: linear-gradient(180deg, var(--cs-color-bg-hover), var(--cs-color-bg-hover)) !important;
+    color: var(--cs-color-text-primary) !important;
+    border: 1px solid var(--cs-color-border-subtle) !important;
     padding: 1.5rem;
     margin-bottom: 1.5rem;
     border-radius: 8px;
 }
 
 .card-dark h2, .card-dark h4, .card-dark h6 {
-    color: #ffffff !important;
+    color: var(--cs-color-text-primary) !important;
 }
 
 .card-dark .text-muted, .card-dark small {
-    color: #cbd5e0 !important;
+    color: var(--cs-color-text-primary) !important;
 }
 
 .card-dark ul li {
-    color: #e2e8f0 !important;
+    color: var(--cs-color-text-primary) !important;
 }
 
 .card-dark strong {
-    color: #ffffff !important;
+    color: var(--cs-color-text-primary) !important;
 }
 
 .form-label {
-    color: #f7fafc !important;
+    color: var(--cs-color-text-primary) !important;
     font-weight: 500 !important;
 }
 
 .text-danger {
-    color: #fc8181 !important;
+    color: var(--cs-color-status-danger-text) !important;
 }
 
 .text-success {
-    color: #68d391 !important;
+    color: var(--cs-color-status-success-text) !important;
 }
 
 .text-info {
-    color: #63b3ed !important;
+    color: var(--cs-color-status-info-text) !important;
 }
 
 .text-warning {
-    color: #fbd38d !important;
+    color: var(--cs-color-status-warning-text) !important;
 }
 
 .card-body {
-    color: #e2e8f0 !important;
+    color: var(--cs-color-text-primary) !important;
 }
 
 .card-title {
-    color: #ffffff !important;
+    color: var(--cs-color-text-primary) !important;
 }
 </style>
 
@@ -153,14 +153,14 @@ if (file_exists($analysisScript)) {
             <form method="POST" action="">
                 <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES); ?>">
                 <div class="mb-3">
-                    <label class="form-label fw-bold" style="color: #e8f0f8;">Current Version</label>
-                    <input type="text" class="form-control" value="<?php echo htmlspecialchars($currentVersion); ?>" readonly style="background: rgba(255,255,255,0.1); color: #fff; border-color: rgba(255,255,255,0.2);">
+                    <label class="form-label fw-bold" style="color: var(--cs-color-text-primary);">Current Version</label>
+                    <input type="text" class="form-control" value="<?php echo htmlspecialchars($currentVersion); ?>" readonly style="background: var(--cs-color-bg-hover); color: var(--cs-color-text-primary); border-color: var(--cs-color-border-subtle);">
                 </div>
                 
                 <div class="mb-3">
-                    <label class="form-label fw-bold" style="color: #e8f0f8;">New Version <span class="text-danger">*</span></label>
-                    <input type="text" name="version" class="form-control" placeholder="e.g., <?php echo $nextPatch; ?>" value="<?php echo $nextPatch; ?>" required style="background: rgba(255,255,255,0.1); color: #fff; border-color: rgba(255,255,255,0.2);">
-                    <small style="color: #a8c0d8;">
+                    <label class="form-label fw-bold" style="color: var(--cs-color-text-primary);">New Version <span class="text-danger">*</span></label>
+                    <input type="text" name="version" class="form-control" placeholder="e.g., <?php echo $nextPatch; ?>" value="<?php echo $nextPatch; ?>" required style="background: var(--cs-color-bg-hover); color: var(--cs-color-text-primary); border-color: var(--cs-color-border-subtle);">
+                    <small style="color: var(--cs-color-status-info-text);">
                         Quick suggestions: 
                         <button type="button" class="btn btn-sm btn-outline-light ms-2" onclick="document.querySelector('input[name=version]').value='<?php echo $nextPatch; ?>'">
                             <?php echo $nextPatch; ?> (patch)
@@ -175,16 +175,16 @@ if (file_exists($analysisScript)) {
                 </div>
                 
                 <div class="mb-3">
-                    <label class="form-label fw-bold" style="color: #e8f0f8;">Release Description <span class="text-danger">*</span></label>
-                    <textarea name="description" class="form-control" rows="4" placeholder="Example: Fixed backup system database export, improved contrast on all forms, enhanced documentation system..." required style="background: rgba(255,255,255,0.1); color: #fff; border-color: rgba(255,255,255,0.2);"><?php echo htmlspecialchars($smartDescription); ?></textarea>
-                    <small style="color: #a8c0d8;">This will be added to the changelog, release notes, and user documentation.</small>
+                    <label class="form-label fw-bold" style="color: var(--cs-color-text-primary);">Release Description <span class="text-danger">*</span></label>
+                    <textarea name="description" class="form-control" rows="4" placeholder="Example: Fixed backup system database export, improved contrast on all forms, enhanced documentation system..." required style="background: var(--cs-color-bg-hover); color: var(--cs-color-text-primary); border-color: var(--cs-color-border-subtle);"><?php echo htmlspecialchars($smartDescription); ?></textarea>
+                    <small style="color: var(--cs-color-status-info-text);">This will be added to the changelog, release notes, and user documentation.</small>
                 </div>
                 
                 <?php if (!empty($smartSuggestions)): ?>
                 <div class="mb-3">
-                    <label class="form-label fw-bold" style="color: #e8f0f8;"><i class="fas fa-lightbulb me-2"></i>Smart Suggestions (Click to add)</label>
-                    <div class="alert" style="background: rgba(52, 152, 219, 0.1); border: 1px solid rgba(52, 152, 219, 0.3); color: #5dade2; max-height: 300px; overflow-y: auto;">
-                        <small class="d-block mb-2" style="color: #a8c0d8;">Based on recent commits and file changes:</small>
+                    <label class="form-label fw-bold" style="color: var(--cs-color-text-primary);"><i class="fas fa-lightbulb me-2"></i>Smart Suggestions (Click to add)</label>
+                    <div class="alert" style="background: var(--cs-color-status-info-subtle); border: 1px solid var(--cs-color-border-subtle); color: var(--cs-color-status-info-text); max-height: 300px; overflow-y: auto;">
+                        <small class="d-block mb-2" style="color: var(--cs-color-status-info-text);">Based on recent commits and file changes:</small>
                         <?php foreach (array_slice($smartSuggestions, 0, 15) as $suggestion): ?>
                             <button type="button" class="btn btn-sm btn-outline-info mb-1 me-1" onclick="addSuggestion(this)" data-suggestion="<?php echo htmlspecialchars($suggestion); ?>" style="font-size: 0.85rem;">
                                 <i class="fas fa-plus-circle me-1"></i><?php echo htmlspecialchars($suggestion); ?>
@@ -205,7 +205,7 @@ if (file_exists($analysisScript)) {
         
         <div class="col-md-4">
             <h4 class="mb-3">What This Does</h4>
-            <div class="card" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);">
+            <div class="card" style="background: var(--cs-color-bg-hover); border: 1px solid var(--cs-color-border-subtle);">
                 <div class="card-body">
                     <h6 class="card-title"><i class="fa fa-check-circle text-success me-2"></i> Updates:</h6>
                     <ul class="small text-muted mb-0">
@@ -215,7 +215,7 @@ if (file_exists($analysisScript)) {
                         <li><strong>RELEASE_NOTES_vX.X.X.md</strong> - Version-specific release notes</li>
                     </ul>
                     
-                    <hr style="border-color: rgba(255,255,255,0.1);">
+                    <hr style="border-color: var(--cs-color-border-subtle);">
                     
                     <h6 class="card-title"><i class="fa fa-shield-alt text-info me-2"></i> Security Assessment Includes:</h6>
                     <ul class="small text-muted mb-0">
@@ -227,7 +227,7 @@ if (file_exists($analysisScript)) {
                         <li>Version history tracking</li>
                     </ul>
                     
-                    <hr style="border-color: rgba(255,255,255,0.1);">
+                    <hr style="border-color: var(--cs-color-border-subtle);">
                     
                     <h6 class="card-title"><i class="fa fa-info-circle text-warning me-2"></i> Version Format:</h6>
                     <ul class="small text-muted mb-0">
@@ -244,7 +244,7 @@ if (file_exists($analysisScript)) {
 <div class="card-dark">
     <h4 class="mb-3"><i class="fa fa-terminal me-2"></i> Manual Execution</h4>
     <p class="text-muted">You can also run the script manually from the command line:</p>
-    <pre class="p-3" style="background: rgba(0,0,0,0.3); border-radius: 4px; color: #8ab4f8;">php /var/www/opnsense/scripts/update_release_docs.php &lt;version&gt; "&lt;description&gt;"
+    <pre class="p-3" style="background: var(--cs-color-bg-sunken); border-radius: 4px; color: var(--cs-color-status-info-text);">php /var/www/opnsense/scripts/update_release_docs.php &lt;version&gt; "&lt;description&gt;"
 
 Example:
 php /var/www/opnsense/scripts/update_release_docs.php 2.2.4 "Fixed tunnel session persistence issues"</pre>

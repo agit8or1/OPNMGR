@@ -89,7 +89,7 @@ include __DIR__ . '/inc/header.php';
                     <td class="small"><?php echo $sch ? ih("{$sch['start']}-{$sch['end']} {$sch['timezone']} (" . $r['schedule_outside'] . ')') : 'always'; ?></td>
                     <td class="text-end text-nowrap"><?php if ($canManage): ?>
                         <a class="btn btn-sm btn-outline-secondary" href="?edit=<?php echo (int)$r['id']; ?>">Edit</a>
-                        <form method="post" class="d-inline" onsubmit="return confirm('Delete this route?');"><input type="hidden" name="csrf" value="<?php echo ih(csrf_token()); ?>"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?php echo (int)$r['id']; ?>"><button class="btn btn-sm btn-outline-danger">Delete</button></form>
+                        <form method="post" class="d-inline" data-confirm="Delete this route?"><input type="hidden" name="csrf" value="<?php echo ih(csrf_token()); ?>"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?php echo (int)$r['id']; ?>"><button class="btn btn-sm btn-outline-danger">Delete</button></form>
                     <?php endif; ?></td></tr>
             <?php endforeach; if (!$routes): ?><tr><td colspan="5" class="text-muted">No routes. Events are recorded but not sent anywhere.</td></tr><?php endif; ?>
         </tbody></table></div>

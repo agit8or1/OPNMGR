@@ -199,7 +199,7 @@ if (is_dir($packages_dir)) {
     margin-bottom: 20px;
 }
 .builder-card h3 {
-    color: #81c784;
+    color: var(--cs-color-status-success-text);
     margin-top: 20px;
     margin-bottom: 15px;
 }
@@ -224,18 +224,18 @@ if (is_dir($packages_dir)) {
 }
 .exclude-list li:before {
     content: "✗ ";
-    color: #e74c3c;
+    color: var(--cs-color-status-danger-text);
     font-weight: bold;
     margin-right: 8px;
 }
 .generate-btn {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: linear-gradient(135deg, var(--cs-color-status-info-subtle) 0%, var(--cs-color-status-pending-subtle) 100%);
     border: none;
     padding: 12px 30px;
     font-size: 16px;
     font-weight: 600;
     border-radius: 6px;
-    color: white;
+    color: var(--cs-color-status-info-text);
     transition: all 0.3s;
 }
 .generate-btn:hover {
@@ -244,43 +244,43 @@ if (is_dir($packages_dir)) {
 }
 .package-info {
     background: var(--bg-surface);
-    border: 2px solid #27ae60;
+    border: 2px solid var(--cs-color-status-success-graphic);
     border-radius: 8px;
     padding: 20px;
     margin-top: 20px;
 }
 .package-info h4 {
-    color: #27ae60;
+    color: var(--cs-color-status-success-text);
     margin-bottom: 15px;
 }
 .copy-btn {
-    background: #27ae60;
+    background: var(--cs-color-status-success-subtle);
     border: none;
     padding: 8px 20px;
     border-radius: 4px;
-    color: white;
+    color: var(--cs-color-status-success-text);
     font-weight: 600;
     margin-left: 10px;
     cursor: pointer;
     transition: all 0.3s;
 }
 .copy-btn:hover {
-    background: #229954;
+    background: var(--cs-color-status-success-subtle);
     transform: translateY(-1px);
 }
 .delete-btn {
-    background: #e74c3c;
+    background: var(--cs-color-status-danger-subtle);
     border: none;
     padding: 8px 20px;
     border-radius: 4px;
-    color: white;
+    color: var(--cs-color-status-danger-text);
     font-weight: 600;
     margin-left: 10px;
     cursor: pointer;
     transition: all 0.3s;
 }
 .delete-btn:hover {
-    background: #c0392b;
+    background: var(--cs-color-status-danger-subtle);
     transform: translateY(-1px);
 }
 .package-url {
@@ -302,7 +302,7 @@ if (is_dir($packages_dir)) {
     color: var(--accent);
     padding: 12px;
     text-align: left;
-    border-bottom: 2px solid #3498db;
+    border-bottom: 2px solid var(--cs-color-status-info-graphic);
 }
 .packages-table td {
     padding: 12px;
@@ -312,8 +312,8 @@ if (is_dir($packages_dir)) {
     background: var(--bg-elevated);
 }
 .download-btn {
-    background: #3498db;
-    color: white;
+    background: var(--cs-color-status-info-subtle);
+    color: var(--cs-color-status-info-text);
     padding: 6px 15px;
     border-radius: 4px;
     text-decoration: none;
@@ -322,29 +322,29 @@ if (is_dir($packages_dir)) {
     display: inline-block;
 }
 .download-btn:hover {
-    background: #2980b9;
+    background: var(--cs-color-status-info-subtle);
     text-decoration: none;
-    color: white;
+    color: var(--cs-color-status-info-text);
 }
 .alert-success {
-    background: rgba(39, 174, 96, 0.2);
-    border: 1px solid #27ae60;
-    color: #27ae60;
+    background: var(--cs-color-status-success-subtle);
+    border: 1px solid var(--cs-color-status-success-graphic);
+    color: var(--cs-color-status-success-text);
     padding: 15px;
     border-radius: 6px;
     margin-bottom: 20px;
 }
 .alert-danger {
-    background: rgba(231, 76, 60, 0.2);
-    border: 1px solid #e74c3c;
-    color: #e74c3c;
+    background: var(--cs-color-status-danger-subtle);
+    border: 1px solid var(--cs-color-status-danger-graphic);
+    color: var(--cs-color-status-danger-text);
     padding: 15px;
     border-radius: 6px;
     margin-bottom: 20px;
 }
 .info-box {
-    background: rgba(52, 152, 219, 0.1);
-    border-left: 4px solid #3498db;
+    background: var(--cs-color-status-info-subtle);
+    border-left: 4px solid var(--cs-color-status-info-graphic);
     padding: 15px;
     margin: 20px 0;
     border-radius: 4px;
@@ -417,9 +417,9 @@ if (is_dir($packages_dir)) {
                     <i class="fa fa-download me-2"></i> Download
                 </a>
                 
-                <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #3a3f4b;">
-                    <h5 style="color: #81c784;">Installation Instructions</h5>
-                    <pre style="background: #1a1d23; padding: 15px; border-radius: 4px; overflow-x: auto; color: #e0e0e0;">
+                <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--cs-color-border-subtle);">
+                    <h5 style="color: var(--cs-color-status-success-text);">Installation Instructions</h5>
+                    <pre style="background: var(--cs-color-bg-sunken); padding: 15px; border-radius: 4px; overflow-x: auto; color: var(--cs-color-text-primary);">
 # Download the package above (it needs your signed-in session), then copy it over:
 scp <?= htmlspecialchars($package_filename) ?> target-server:/var/www/
 # On the target server:
@@ -499,8 +499,8 @@ function copyUrl(url) {
     });
 }
 
-function deletePackage(filename) {
-    if (!confirm(`Are you sure you want to delete "${filename}"? This cannot be undone.`)) {
+async function deletePackage(filename) {
+    if (!(await opnmgrConfirm(`Are you sure you want to delete "${filename}"? This cannot be undone.`))) {
         return;
     }
     

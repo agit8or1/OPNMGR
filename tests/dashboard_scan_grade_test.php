@@ -57,43 +57,45 @@ check('the grade, score, risk and date all come through',
 check('a firewall with no scan is marked as such',
     str_contains($dash, 'This firewall has never been scanned'),
     'a blank cell reads as "fine"');
-check('it renders a dash rather than a grade',
-    str_contains($dash, 'scan-grade none'));
+check('it renders a word rather than a grade',
+    str_contains($dash, '>Not scanned</span>'));
 
 // --- a grade that may no longer describe the configuration --------------------
 
 check('the age of the scan is considered',
-    str_contains($dash, '$staleScan = $scanAge > 30'),
+    str_contains($dash, "\$staleScan = (time() - strtotime(\$fw['scan_at'])) / 86400 > 30"),
     'a grade from months ago describes a configuration that may have changed');
-check('a stale grade is visually distinguished',
-    str_contains($dash, "' stale'") && str_contains($css, '.scan-grade.stale'));
+check('a stale grade is visually distinguished (neutral tone and the word "old")',
+    str_contains($dash, "\$staleScan ? 'neutral' : \$gTone") && str_contains($dash, "\$staleScan ? ' (old)' : ''"));
 check('the date and score are available without leaving the page',
     str_contains($dash, "'Security score '") && str_contains($dash, "', scanned '"));
 
 // --- severity must read correctly at a glance --------------------------------
 
 check('A and B read as good',
-    str_contains($dash, "in_array(\$grade[0], ['A', 'B'], true) ? 'good'"));
-check('C reads as a warning',
-    str_contains($dash, "(\$grade[0] === 'C' ? 'warn' : 'bad')"));
+    str_contains($dash, "in_array(\$gr[0], ['A', 'B'], true) ? 'success'"));
+check('C reads as a warning, D and F as bad',
+    str_contains($dash, "(\$gr[0] === 'C' ? 'warning' : 'danger')"));
 check('D and F read as bad, not merely warning',
     !preg_match("/'D'[^\n]*'warn'/", $dash));
-foreach (['good', 'warn', 'bad', 'none'] as $cls) {
-    check("the {$cls} grade is styled", str_contains($css, ".scan-grade.{$cls}"));
+// 3.92.0: the grade is a shared status badge; its tones come from the design system in both themes.
+$ds = (string) @file_get_contents($root . '/assets/css/design-system.css');
+foreach (['success', 'warning', 'danger', 'neutral'] as $tone) {
+    check("the {$tone} grade tone is styled", str_contains($ds, ".status-badge.tone-{$tone}"));
 }
-check('the grade is legible in dark mode',
-    (bool) preg_match('/\[data-theme="dark"\] \.scan-grade\.bad/', $css));
+check('the grade is legible in dark mode (status tokens per theme)',
+    str_contains((string) @file_get_contents($root . '/assets/css/tokens.css'), '--cs-color-status-danger-text'));
 
 // --- the grade links to its evidence -----------------------------------------
 
 check('the grade links to the report it came from',
-    str_contains($dash, '/ai_reports.php?report_id=<?php echo (int)$fw[\'scan_report_id\']'),
+    str_contains($dash, '/ai_reports.php?report_id=<?= (int)$fw[\'scan_report_id\'] ?>'),
     'a grade with no way to reach its findings is a number to argue with');
 check('the report id is cast',
     str_contains($dash, "(int)\$fw['scan_report_id']"));
-check('clicking the grade does not trigger the row navigation',
-    str_contains($dash, 'onclick="event.stopPropagation()"'),
-    'the row navigates to firewall details, which is not where the report is');
+check('clicking the grade does not also navigate to firewall details',
+    !str_contains($dash, "<tr onclick="),
+    'rows no longer navigate on click (3.92.0): the firewall name is the link, so a grade click opens only its report');
 
 // --- two columns of the same kind should behave the same way -----------------
 //
@@ -101,16 +103,16 @@ check('clicking the grade does not trigger the row navigation',
 // nowhere, so one column invited a click and the other quietly did not.
 
 check('the health figure links to its detail',
-    str_contains($dash, 'class="dash-fw-health-link"')
-    && str_contains($dash, '/firewall_health.php?firewall=<?php echo (int)$fw[\'id\']'));
+    str_contains($dash, 'class="dash-health')
+    && str_contains($dash, '/firewall_health.php?firewall=<?= (int)$fw[\'id\'] ?>'));
 check('it lands on that firewall rather than the fleet page',
     str_contains($dash, 'firewall_health.php?firewall='),
     'firewall_health.php reads ?firewall= to focus one device');
 check('clicking it does not also trigger the row navigation',
-    (bool) preg_match('/dash-fw-health-cell" onclick="event.stopPropagation\(\)"/', $dash),
+    !str_contains($dash, "<tr onclick="),
     'the row navigates to firewall details, which is not the health page');
-check('the link is styled to look like one on hover',
-    str_contains($css, '.dash-fw-health-link'));
+check('the health link is styled',
+    str_contains($dash, '.dash-health {'));
 
 // --- health had a grade and never showed it ----------------------------------
 //
@@ -125,14 +127,14 @@ check('the dashboard takes the whole health report',
 check('the grade is carried onto the row',
     str_contains($dash, "\$fw['health_grade']"));
 check('it is rendered beside the percentage',
-    str_contains($dash, 'class="health-grade'),
+    str_contains($dash, '%</span><?php if (!empty($fw[\'health_grade\'])): ?> <span class="health-grade-label'),
     'the scan column shows a letter; this one showed only a percentage');
-check('the grade is escaped', str_contains($dash, "htmlspecialchars(\$hGrade)"));
+check('the grade is escaped', str_contains($dash, "htmlspecialchars(\$fw['health_grade'])"));
 check('its colour follows the same thresholds as the bar',
-    (bool) preg_match('/class="health-grade <\?php echo \$healthClass/', $dash),
+    str_contains($dash, 'class="health-grade-label small tone-<?= $hTone ?>"') && str_contains($dash, 'dash-meter-fill tone-<?= $hTone ?>'),
     'a green bar beside an amber grade would be two verdicts on one number');
 check('an empty grade renders nothing rather than an empty badge',
-    str_contains($dash, "\$hGrade !== ''"));
+    str_contains($dash, "<?php if (!empty(\$fw['health_grade'])): ?>"));
 
 check('the health breakdown is the tooltip',
     str_contains($dash, 'buildHealthTooltip($fw[\'health_report\'])'),
@@ -153,19 +155,13 @@ check('the health grade is legible in dark mode',
 // were both still applied on top of the flex gap - so the cell outgrew the
 // 120px the column had always been given and squeezed every column beside it.
 
-check('the health bar gives up width for the badge',
-    (bool) preg_match('/\.dash-fw-health-cell \.health-bar \{[^}]*flex: 0 0 48px/', $dash),
-    'a 60px bar plus the percentage plus the badge does not fit 120px');
-check('the bar no longer adds a margin of its own',
-    (bool) preg_match('/\.dash-fw-health-cell \.health-bar \{[^}]*margin-right: 0/', $dash),
-    'margin-right plus the flex gap spaced the cell twice');
-check('the badge no longer adds a margin of its own',
-    (bool) preg_match('/\.dash-fw-health-cell \.health-grade \{[^}]*margin-left: 0/', $dash),
-    'the shared .health-grade rule carries margin-left for non-flex callers');
-check('the badge does not claim a minimum width in the cell',
-    (bool) preg_match('/\.dash-fw-health-cell \.health-grade \{[^}]*min-width: 0/', $dash));
+check('the health bar has a fixed width, so the grade fits beside it',
+    (bool) preg_match('/\.dash-meter \{[^}]*width: 48px/', $dash),
+    'a wider bar plus the percentage plus the grade does not fit 120px');
+check('the cell does not wrap or claim more than its column',
+    (bool) preg_match('/\.dash-health-cell \{ min-width: 120px; white-space: nowrap; \}/', $dash));
 check('the column keeps the width it always had',
-    str_contains($dash, '.dash-fw-health-cell { min-width: 120px; }'),
+    str_contains($dash, '.dash-health-cell { min-width: 120px;'),
     'widening the column is the regression, not the fix');
 
 echo "\n{$passed} passed, {$failed} failed\n";

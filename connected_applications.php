@@ -262,7 +262,7 @@ include __DIR__ . '/inc/header.php';
           <button class="btn btn-link btn-sm p-0">Turn off</button></form>
         <?php endif; ?>
         <?php if (can('connect.revoke')): ?>
-        <form method="post" class="d-inline ms-3" onsubmit="return confirm('Suspend every connection and refuse every API call?')">
+        <form method="post" class="d-inline ms-3" data-confirm="Suspend every connection and refuse every API call?">
           <input type="hidden" name="csrf" value="<?= $h(csrf_token()) ?>"><input type="hidden" name="action" value="<?= connect_kill_switch() ? 'kill_off' : 'kill_on' ?>">
           <button class="btn btn-link btn-sm p-0 text-danger"><?= connect_kill_switch() ? 'Release kill switch' : 'Kill switch' ?></button></form>
         <?php endif; ?>
@@ -449,7 +449,7 @@ include __DIR__ . '/inc/header.php';
     <?php endif; ?>
     <div class="d-flex flex-wrap gap-1 mt-2">
       <?php $btn = function (string $act, string $label, string $cls = 'outline-light', string $confirm = '') use ($h, $cid) {
-          echo '<form method="post" class="d-inline"' . ($confirm ? ' onsubmit="return confirm(\'' . $h($confirm) . '\')"' : '') . '><input type="hidden" name="csrf" value="' . $h(csrf_token()) . '"><input type="hidden" name="id" value="' . $cid . '"><input type="hidden" name="action" value="' . $h($act) . '"><button class="btn btn-' . $cls . ' btn-sm">' . $h($label) . '</button></form>';
+          echo '<form method="post" class="d-inline"' . ($confirm ? ' data-confirm="' . $h($confirm) . '"' : '') . '><input type="hidden" name="csrf" value="' . $h(csrf_token()) . '"><input type="hidden" name="id" value="' . $cid . '"><input type="hidden" name="action" value="' . $h($act) . '"><button class="btn btn-' . $cls . ' btn-sm">' . $h($label) . '</button></form>';
       }; ?>
       <?php if ($c['state'] === 'awaiting_peer_approval' && can('connect.manage')) { $btn('poll', 'Check status'); } ?>
       <?php if ($c['state'] === 'active' && can('connect.manage')) { $btn('test', 'Test connection'); $btn('test_alert', 'Send test alert'); $btn('rotate', 'Rotate key'); $btn('suspend', 'Suspend', 'outline-warning'); $btn('retry_inbound', 'Retry failed inbound'); } ?>

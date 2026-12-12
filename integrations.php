@@ -117,10 +117,10 @@ include __DIR__ . '/inc/header.php';
                     <td class="text-end text-nowrap">
                         <?php if ($canManage): ?>
                             <a class="btn btn-sm btn-outline-secondary" href="?edit=<?php echo (int)$d['id']; ?>">Edit</a>
-                            <form method="post" class="d-inline" onsubmit="return confirm('Send a clearly labelled TEST message to this destination now?');">
+                            <form method="post" class="d-inline" data-confirm="Send a clearly labelled TEST message to this destination now?">
                                 <input type="hidden" name="csrf" value="<?php echo ih(csrf_token()); ?>"><input type="hidden" name="action" value="test"><input type="hidden" name="id" value="<?php echo (int)$d['id']; ?>">
                                 <button class="btn btn-sm btn-outline-info">Send test</button></form>
-                            <form method="post" class="d-inline" onsubmit="return confirm('Delete this destination, its routes and cancel pending deliveries?');">
+                            <form method="post" class="d-inline" data-confirm="Delete this destination, its routes and cancel pending deliveries?">
                                 <input type="hidden" name="csrf" value="<?php echo ih(csrf_token()); ?>"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?php echo (int)$d['id']; ?>">
                                 <button class="btn btn-sm btn-outline-danger">Delete</button></form>
                         <?php endif; ?>

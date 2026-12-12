@@ -6,6 +6,43 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.92.0
+**Released**: December 12, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+Second increment of the MSPZero UI modernisation. No database change.
+
+- **Dashboard rebuilt.**
+  - **Needs attention** comes first: open incidents by severity, offline firewalls, gateways and VPNs down, failed
+    backups, unacknowledged drift and expiring certificates, each linking to where it is resolved.
+  - Then KPI tiles, the firewall table, a Security panel and a status chart with a text alternative.
+  - Then the map and recent activity.
+  - Scan grades, IP reputation protection and threat-feed health appear on the dashboard. Blocked connections are
+    shown as not measured, never as zero.
+  - Charts and map markers use the design tokens and follow theme changes.
+- **Security: dashboard scoping.** Users limited to some customers saw every firewall, and every incident count,
+  on the dashboard; they now see only their customers. The incidents counter in the top bar (new in 3.91.0) was
+  also unscoped; it now uses the scope-aware count.
+- **Confirmation dialog.** One accessible dialog (`assets/js/confirm.js`) replaces all 75 browser `confirm()`
+  calls.
+  - 30 are declarative (`data-confirm` on forms, links and buttons) and 45 are in page scripts
+    (`await opnmgrConfirm(…)`). Functions that read the click event capture it before the dialog.
+  - Escape, Cancel and clicking outside answer no; focus returns to the element that asked. Destructive questions
+    get a danger button and start on Cancel.
+- **Colour sweep.**
+  - `scripts/ui_sweep_colours.py` mapped literal colours in 27 shell pages and the scan widget to tokens. Hex
+    colours in PHP fell from 679 to 162 and sub-12px font sizes from 38 to 2.
+  - Firewall-details charts no longer draw black panels in the light theme, and their axes, legends and grids
+    follow the theme.
+  - The firewall edit page no longer forces white text.
+  - Bootstrap's utility colours (`.bg-primary`, `.text-success` …) use the design-system values, and coloured
+    card headers are neutral.
+- **Small fixes.** Unnamed controls on the update and nginx-log pages; map popups escape firewall names.
+- **Tests.** `tests/design_system_test.php` now has 130 checks, including the dialog, the dashboard scoping and
+  ceilings of zero for `confirm()`. `scripts/ui_check.js` covers 53 pages and exercises the dialog.
+  `dashboard_scan_grade_test` and `agent_auto_update_test` are rewritten for the new markup with the same intent.
+
+---
+
 ## Version 3.91.0
 **Released**: December 12, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 

@@ -1,6 +1,6 @@
 {
   "summary": {
-    "pages": 41,
+    "pages": 53,
     "widths": [
       1920,
       1440,
@@ -14,9 +14,30 @@
       "light",
       "dark"
     ],
-    "views": 574,
+    "views": 742,
     "errors": 0,
-    "warnings": 0
+    "warnings": 4
   },
-  "findings": []
+  "findings": [
+    {
+      "level": "warning",
+      "where": "/ai_settings.php light 360",
+      "what": "horizontal page overflow 7px (unknown element)"
+    },
+    {
+      "level": "warning",
+      "where": "/ai_settings.php dark 360",
+      "what": "horizontal page overflow 7px (unknown element)"
+    },
+    {
+      "level": "warning",
+      "where": "/smtp_settings.php light 1440",
+      "what": "1 control(s) without an accessible name: input[name=smtp_port].form-control"
+    },
+    {
+      "level": "warning",
+      "where": "/approved_commands.php light 1440",
+      "what": "32 control(s) without an accessible name: input[name=timeout_seconds].form-control, input[name=requires_confirmation].form-check-input, button[name=delete_command].btn, button[name=delete_command].btn, button[name=delete_command].btn, button[name=delete_command].btn"
+    }
+  ]
 }
