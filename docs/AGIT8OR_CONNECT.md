@@ -1,6 +1,6 @@
 # Agit8or Connect: connected applications (Clientst0r)
 
-Added in 3.86.0. OPNManager can pair with another application over **Agit8or Connect** (`agit8or-connect/1`,
+Added in 3.86.0; synchronisation, Quick Connect (as initiator), routing templates and mapping suggestions in 3.87.0. OPNManager can pair with another application over **Agit8or Connect** (`agit8or-connect/1`,
 revision 1.1) and exchange signed events with it. The first peer is **Clientst0r**, using the integration profile
 `opnmgr-clientst0r/1`: OPNManager sends its incidents as alerts, and Clientst0r sends ticket status back.
 
@@ -16,15 +16,15 @@ Specifications: [agit8or-connect](https://github.com/agit8or1/agit8or-connect) (
 
 | Area | Status |
 |---|---|
-| Pairing, code flow, both directions (we enter the peer's code, or the peer enters ours), SAS comparison, both administrators approve | implemented |
-| Customer mapping (tenant grants) at approval and later, history, removal | implemented. Suggestions are exact-name matches and the peer's own grants, always confirmed by an administrator |
-| Tokens (`private_key_jwt` + DPoP), endorsed JWKS, Test connection (discovery, token, permissions, customers, signed event) | implemented |
-| Alerts: incident opened, updated, acknowledged, escalated, reopened and resolved, sent as `alert.*` with `opnmgr.alert/1` data through the existing routing, outbox, retries, dead letters and maintenance suppression | implemented |
-| Inbound Clientst0r ticket events (created, acknowledged, assigned, status, resolved, reopened): the ticket number and status are shown on the incident | implemented |
-| Suspend, resume, key rotation (24 h overlap), revoke (with a signed notice to the peer), kill switch | implemented |
-| Quick Connect (browser-mediated pairing) | **not yet in OPNManager**. The SDK implements it, and the discovery document advertises `qc-bootstrap/1` only for negotiation. Use the code flow. |
-| Firewall inventory, health, VPN status, security posture and drift synchronisation (`opnmgr.firewall.*`, `opnmgr.vpn.status`, …) | **not yet**. Contract defined, no sender yet |
-| Alert routing templates (critical only, standard MSP, …) | **not yet**. Use the existing routing rules on the Integrations page |
+| Pairing, code flow, both directions, SAS comparison, both administrators approve | implemented (3.86.0) |
+| **Quick Connect**, OPNManager as initiator: sign in to Clientst0r and approve there, return, compare the SAS | implemented (3.87.0). OPNManager is **not** a Quick Connect responder; a peer starting the pairing uses a pairing code |
+| Customer mapping with suggestions (the peer's own grants, earlier mappings, exact/normalised names, customer codes), confidence and reason shown, ambiguous matches never suggested, always confirmed | implemented (3.87.0) |
+| Tokens (`private_key_jwt` + DPoP), endorsed JWKS, peer key refresh, Test connection | implemented |
+| Alerts (`alert.*`, `opnmgr.alert/1`) through the existing routing, outbox, retries and maintenance suppression | implemented |
+| **Starter routing templates**: critical only, standard MSP, security, VPN, full monitoring (optionally per customer) | implemented (3.87.0) |
+| Inbound Clientst0r ticket events shown on the incident | implemented |
+| **Synchronisation**: firewall inventory, health, VPN status, security posture, configuration drift, each enabled per connection, changes plus a daily reconciliation, removals when a firewall leaves a customer | implemented (3.87.0) |
+| Suspend, resume, key rotation, revoke, kill switch | implemented |
 
 ## Setup
 
@@ -38,7 +38,10 @@ Specifications: [agit8or-connect](https://github.com/agit8or1/agit8or-connect) (
    They answer 404 until Connect is turned on.
 3. **Turn on** Agit8or Connect: *Connected Applications* (sidebar) → **Turn on Agit8or Connect**. Optionally enter the
    public address peers should use, if it is not the manager's configured URL.
-4. **Pair with Clientst0r**, either way round:
+4. **Pair with Clientst0r**, one of three ways:
+   - **Quick Connect (from OPNManager):** choose **Quick Connect**, enter Clientst0r's address and this server's
+     outbound address as Clientst0r sees it (for example `203.0.113.10/32`). You are sent to Clientst0r to sign in and
+     approve, then brought back here.
    - **From OPNManager:** in Clientst0r, create a pairing code under *Administration › Integrations › Connected
      Applications*. In OPNManager, choose **Connect Clientst0r**, enter Clientst0r's address and the code, and pick
      the customers to offer for mapping. Their names are shown to the Clientst0r administrator.
@@ -49,9 +52,13 @@ Specifications: [agit8or-connect](https://github.com/agit8or1/agit8or-connect) (
    customers: for each OPNManager customer, enter Clientst0r's id for it (suggested when the names match exactly).
    Leave a customer empty to keep it unreachable.
 7. **Test connection.** All five checks should pass.
-8. **Route alerts:** on *Integrations › Routing*, add a rule that sends the incidents you want (by severity, customer,
-   type, schedule) to the destination named `Connect: Clientst0r #<id>`. Nothing is sent without a rule.
-9. **Send test alert** to check delivery end to end. It goes to the first customer Clientst0r granted.
+8. **Route alerts:** on the connection, pick a starter template (Critical events only, Standard MSP monitoring,
+   Security events, VPN monitoring, Full monitoring; optionally for one customer), or add your own rule on
+   *Integrations › Routing* to the destination `Connect: Clientst0r #<id>`. Nothing is sent without a rule.
+9. **Synchronisation (optional):** on the connection, tick what to send. Inventory, health, VPN, posture and drift
+   are each off by default, and only kinds Clientst0r accepts can be sent. Hardware model and serial number need their
+   own opt-in; OPNManager does not collect them yet, so they would be sent as unknown.
+10. **Send test alert** to check delivery end to end. It goes to the first customer Clientst0r granted.
 
 ## How customers are protected
 
@@ -101,6 +108,8 @@ Specifications: [agit8or-connect](https://github.com/agit8or1/agit8or-connect) (
 ## Limitations
 
 - Preview protocol, simulated-peer tests only. Live interoperability with Clientst0r is not yet verified.
-- Quick Connect, inventory, health, VPN, posture and drift sync, and routing templates are not yet built (see above).
+- OPNManager is a Quick Connect initiator only. The CPU figure, risk score, hardware model and serial, and the
+  IP-reputation, GeoIP, DNS-protection and management-exposure controls are sent as unknown: OPNManager does not
+  measure them yet.
 - One active key per connection. Rotation needs the peer to accept a token request signed with the new key.
 - The bundled catalog is used read-only. Importing a newer catalog release is not yet offered in the interface.

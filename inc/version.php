@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-12'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Agit8or Connect: Clientst0r'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Clientst0r sync, Quick Connect and routing templates'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,20 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.87.0',
+            'date' => '2026-12-12',
+            'type' => 'minor',
+            'title' => 'Clientst0r sync, Quick Connect and routing templates',
+            'changes' => [
+                'NEW: Firewall inventory, health, VPN status, security posture and configuration drift synchronisation to Clientst0r, each off by default per connection; unknown values are sent as unknown',
+                'NEW: Quick Connect as initiator: approve in Clientst0r and return, then compare the SAS',
+                'NEW: Starter routing templates (critical, standard MSP, security, VPN, full) for a connection',
+                'NEW: Customer mapping suggestions with confidence and reason; ambiguous matches are never suggested',
+                'FIXED: A connection the peer initiated now learns the peer endpoints when approved, so alerts can be sent to it',
+                'FIXED: The discovery document no longer advertises Quick Connect responder endpoints that OPNManager does not serve',
+            ],
+        ],
         [
             'version' => '3.86.0',
             'date' => '2026-12-12',

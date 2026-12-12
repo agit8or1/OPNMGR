@@ -6,6 +6,36 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.87.0
+**Released**: December 12, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+Clientst0r integration, continued. Migration 0039. Still a preview and still off by default.
+
+- **Synchronisation** (`opnmgr.firewall.inventory`, `.health`, `opnmgr.vpn.status`, `opnmgr.security.posture`,
+  `opnmgr.config.drift`). Each kind is off by default per connection and is sent only if the peer accepts it and only
+  for customers the peer granted. Changes are sent as they happen, plus a daily reconciliation snapshot. Health is
+  sent at most every 5 minutes unless connectivity changes. A firewall that leaves a customer gets one `removed`
+  event. Revisions are monotonic per firewall. Unknown values are `null`: no risk score, CPU figure or unmeasured
+  control is invented. Model and serial are sent only with an opt-in, and as unknown, because OPNManager does not
+  collect them. New job `cron/connect_sync.php`.
+- **Quick Connect as initiator:** OPNManager signs an invitation declaring its egress address. The administrator
+  approves in Clientst0r's own UI and returns to `connect_qc_callback.php`, which is bound to the session that started
+  the attempt. OPNManager verifies the accept, re-reads Clientst0r's discovery (identity and downgrade checks) and
+  sends the exchange with PKCE and DPoP, and both sides compare the SAS. OPNManager does not act as a Quick Connect
+  responder.
+- **Starter routing templates:** Critical only, Standard MSP, Security events, VPN monitoring and Full monitoring,
+  optionally limited to one customer. They create ordinary routing rules, and applying one twice does nothing.
+- **Mapping suggestions** from the peer's own grants, earlier mappings, exact or normalised names and customer codes,
+  shown with confidence and reason. Ambiguous matches are never suggested, and every mapping is confirmed by an
+  administrator.
+- **Fixed:** a connection the peer initiated did not fetch the peer's discovery, so it had no events endpoint and
+  alerts to it would have failed. It is now fetched, and the identity checked, when the administrator approves.
+- **Fixed:** the discovery document advertised `qc-bootstrap/1` and Quick Connect responder endpoints that OPNManager
+  does not serve.
+- Tests: `tests/agit8or_connect_test.php` now has 121 checks (simulated Clientst0r). No live Clientst0r run yet.
+
+---
+
 ## Version 3.86.0
 **Released**: December 12, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 

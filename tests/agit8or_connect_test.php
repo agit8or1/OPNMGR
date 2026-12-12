@@ -16,6 +16,7 @@ require_once __DIR__ . '/bootstrap.php';
 require_once TEST_ROOT . '/inc/bootstrap_agent.php';
 require_once TEST_ROOT . '/inc/connect/server.php';
 require_once TEST_ROOT . '/inc/connect/pairing.php';
+require_once TEST_ROOT . '/inc/connect/quick_connect.php';
 require_once TEST_ROOT . '/inc/integrations/connector_agit8or_connect.php';
 
 use Agit8or\Connect\{Bytes, ConnectError, Json, Jws, Keys, MemoryReplayStore, Pairing, Tokens, Webhooks};
@@ -85,6 +86,8 @@ $CS = ['installation_id' => Bytes::uuid4(), 'origin' => 'https://clientst0r.exam
        'replay' => new MemoryReplayStore(), 'issuer' => Keys::generate()];
 $csApp = ['type' => 'clientst0r', 'version' => '9.1.0', 'display_name' => 'Clientst0r', 'installation_id' => $CS['installation_id']];
 $csDoc = fn() => ['protocol' => 'agit8or-connect', 'versions' => ['1'], 'app' => $csApp, 'extensions' => [CONNECT_PROFILE_EXTENSION => 1],
+    'events' => ['connect.test', 'alert.raised', 'alert.updated', 'alert.resolved', 'opnmgr.firewall.inventory', 'opnmgr.firewall.health',
+                 'opnmgr.vpn.status', 'opnmgr.security.posture', 'opnmgr.config.drift'],
     'capabilities' => [['scope' => 'connection:read', 'risk' => 'read', 'available' => true], ['scope' => 'events:publish', 'risk' => 'write', 'available' => true]],
     'endpoints' => ['pairing' => "{$CS['origin']}/connect/v1/pairing/requests", 'pairing_status' => "{$CS['origin']}/connect/v1/pairing/requests/{request_id}/status",
                     'token' => "{$CS['origin']}/connect/v1/token", 'events' => "{$CS['origin']}/connect/v1/events", 'health' => "{$CS['origin']}/connect/v1/health",
@@ -99,7 +102,38 @@ $GLOBALS['CONNECT_TEST_TRANSPORT'] = function (string $method, string $url, arra
     $path = parse_url($url, PHP_URL_PATH);
     $json = fn(int $s, array $b) => ['status' => $s, 'body' => json_encode($b), 'headers' => []];
     try {
+        if (parse_url($url, PHP_URL_HOST) === 'clientst0r3.example.test') {
+            $o3 = 'https://clientst0r3.example.test';
+            if ($path === '/.well-known/agit8or-connect') {
+                $d = $csDoc();
+                $d['app'] = $CS['app3'];
+                foreach ($d['endpoints'] as $k => $v) {
+                    $d['endpoints'][$k] = str_replace('clientst0r.example.test', 'clientst0r3.example.test', $v);
+                }
+                $d = \Agit8or\Connect\QuickConnect::extendDiscoveryDocument($d, $o3, null, ['qc-bootstrap' => [1], 'qc-source-binding' => [1]]);
+                $d['extensions'][CONNECT_PROFILE_EXTENSION] = 1;
+                return $json(200, $d);
+            }
+            if ($path === '/connect/v1/qc/exchange') {
+                $x = Json::decode($body)['exchange'];
+                $claims = \Agit8or\Connect\QuickConnect::verifyExchange($x, $h['DPoP'], "{$o3}/connect/v1/qc/exchange", $CS['qc_inv_claims'], $CS['qc_inv_jwk'],
+                    $CS['qc_accept'], Bytes::sha256Hex($CS['qc_code']), time() + 120, $CS['app3']['installation_id'], $CS['replay']);
+                $CS['qc_exchange'] = $x;
+                $ack = Pairing::buildAck($CS['qc_key'], $CS['app3'], $claims['iss'], 'rq-3', $claims['jti'], $CS['qc_conn']);
+                return ['status' => 202, 'body' => json_encode(['status' => 'pending_approval', 'request_id' => 'rq-3', 'ack' => $ack]), 'headers' => []];
+            }
+            return $json(404, ['error' => ['code' => 'not_found']]);
+        }
         if ($path === '/.well-known/agit8or-connect') {
+            $host = parse_url($url, PHP_URL_HOST);
+            if ($host === 'clientst0r2.example.test') {
+                $d = $csDoc();
+                $d['app'] = $CS['app2'] ?? $d['app'];
+                foreach ($d['endpoints'] as $k => $v) {
+                    $d['endpoints'][$k] = str_replace('clientst0r.example.test', 'clientst0r2.example.test', $v);
+                }
+                return $json(200, $d);
+            }
             return $json(200, $csDoc());
         }
         if ($path === '/connect/v1/pairing/requests') {
@@ -322,7 +356,12 @@ T::eq(403, $st, 'the code works once');
 $poll = fn() => $req('POST', "/connect/v1/pairing/requests/{$b['request_id']}/status", [], json_encode(['proof' => Pairing::buildPoll($peerKey, $csApp2['installation_id'], $me, $b['request_id'])]));
 [$st, , $p1] = $poll();
 T::eq('pending', $p1['status'] ?? null, 'poll: pending');
+$CS['app2'] = array_merge($csApp2, ['installation_id' => Bytes::uuid4()]);
+T::eq('identity_mismatch', code_of(fn() => connect_approve((int)$resp['id'], ['events:publish'], [$beta => 'org-3'], 'tester')), 'approval refused when the discovery identity differs from the signed request');
+$CS['app2'] = $csApp2;
 connect_approve((int)$resp['id'], ['events:publish'], [$beta => 'org-3'], 'tester');
+$resp = connect_connection((int)$resp['id']);
+T::ok($resp['peer_origin'] === 'https://clientst0r2.example.test' && (json_decode((string)$resp['peer_endpoints'], true)['events'] ?? '') === 'https://clientst0r2.example.test/connect/v1/events', 'responder learns the peer endpoints at approval');
 [$st, , $p2] = $poll();
 $result = Pairing::verifyResult($p2['result'], Keys::fromJwk($ackJwk), $csApp2['installation_id'], $me, $resp['request_jti']);
 T::eq('approved', $result['status'], 'poll: signed approved result');
@@ -338,6 +377,127 @@ for ($i = 0; $i < 12; $i++) {
     [$st] = $req('POST', '/connect/v1/pairing/requests', ['Content-Type' => 'application/json'], $pairBody(Pairing::generateCode()));
 }
 T::eq(429, $st, 'pairing submissions are rate limited per source address');
+
+// ---------------------------------------------------------------------------------------------------
+T::group('Quick Connect (OPNManager as initiator)');
+use Agit8or\Connect\QuickConnect as QC;
+T::ok(!isset(connect_discovery_document()['extensions']['qc-bootstrap']) && !isset(connect_discovery_document()['endpoints']['qc_exchange']),
+    'our discovery does not advertise Quick Connect responder endpoints we do not serve');
+T::eq('extension_not_negotiated', code_of(fn() => connect_qc_start($CS['origin'], ['203.0.113.10/32'], [], 'tester', 'sess-1')), 'a peer offering only the code flow gets no invitation');
+T::eq('invalid_egress', code_of(fn() => connect_qc_start('https://clientst0r3.example.test', ['10.0.0.0/8'], [], 'tester', 'sess-1')), 'egress must be a valid, narrow, canonical address');
+$CS['app3'] = array_merge($csApp, ['installation_id' => Bytes::uuid4()]);
+$go = connect_qc_start('https://clientst0r3.example.test', ['203.0.113.10/32'], [$alpha], 'tester', 'sess-1');
+$q = QC::parseQuery($go);
+T::ok(str_starts_with($go, 'https://clientst0r3.example.test/agit8or-connect/qc-authorize?invitation=') && isset($q['invitation'], $q['state']), 'the browser is sent to the peer\'s qc_authorize with the invitation and state');
+// The peer's administrator approves in the peer's own UI:
+[$CS['qc_inv_claims'], $CS['qc_inv_jwk']] = QC::verifyInvitation($q['invitation'], 'https://clientst0r3.example.test', new MemoryReplayStore(), null, $CS['app3']['installation_id']);
+T::eq(['203.0.113.10/32'], QC::egressNets($CS['qc_inv_claims']['egress']), 'the invitation declares our egress');
+$CS['qc_key'] = Keys::generate();
+$CS['qc_conn'] = Bytes::uuid4();
+$CS['qc_code'] = QC::generateCode();
+$CS['qc_accept'] = QC::buildAccept($CS['qc_key'], $CS['app3'], $CS['qc_inv_claims'], $q['invitation'], $CS['qc_conn'], 'https://clientst0r3.example.test',
+    ['203.0.113.20/32'], $CS['qc_code']);   // signs qc-diagnostics too, which its discovery does not advertise
+$back = QC::authorizationResponseUrl($CS['qc_inv_claims']['redirect_uri'], $q['state'], $CS['qc_code'], $CS['qc_accept']);
+$backPath = parse_url($back, PHP_URL_PATH) . '?' . parse_url($back, PHP_URL_QUERY);
+T::eq('state_mismatch', code_of(fn() => connect_qc_callback($backPath, 'another-session', 'tester')), 'the callback must come back to the session that started it');
+T::eq('downgrade_detected', code_of(fn() => connect_qc_callback($backPath, 'sess-1', 'tester')), 'an accept signing extensions its discovery no longer advertises is refused (downgrade)');
+$go2 = connect_qc_start('https://clientst0r3.example.test', ['203.0.113.10/32'], [$alpha], 'tester', 'sess-1');
+$q = QC::parseQuery($go2);
+[$CS['qc_inv_claims'], $CS['qc_inv_jwk']] = QC::verifyInvitation($q['invitation'], 'https://clientst0r3.example.test', new MemoryReplayStore(), null, $CS['app3']['installation_id']);
+$CS['qc_code'] = QC::generateCode();
+$CS['qc_accept'] = QC::buildAccept($CS['qc_key'], $CS['app3'], $CS['qc_inv_claims'], $q['invitation'], $CS['qc_conn'], 'https://clientst0r3.example.test', ['203.0.113.20/32'], $CS['qc_code'],
+    ['qc-bootstrap' => [1], 'qc-source-binding' => [1]]);
+$back = QC::authorizationResponseUrl($CS['qc_inv_claims']['redirect_uri'], $q['state'], $CS['qc_code'], $CS['qc_accept']);
+$backPath = parse_url($back, PHP_URL_PATH) . '?' . parse_url($back, PHP_URL_QUERY);
+$r = connect_qc_callback($backPath, 'sess-1', 'tester');
+$peerSas = QC::sas(QC::transcriptFromMessages($q['invitation'], $CS['qc_accept'], $CS['qc_exchange']));
+T::eq($peerSas, $r['sas'], 'both sides compute the same SAS from invitation, accept and exchange');
+$qcConn = connect_connection($r['connection_id']);
+T::ok($qcConn['state'] === 'awaiting_peer_approval' && $qcConn['flow'] === 'qc-bootstrap/1' && $qcConn['peer_installation_id'] === $CS['app3']['installation_id'], 'continues as v1: waiting for the peer\'s approval');
+T::eq('state_mismatch', code_of(fn() => connect_qc_callback($backPath, 'sess-1', 'tester')), 'a replayed callback is refused');
+
+// ---------------------------------------------------------------------------------------------------
+T::group('State synchronisation (inventory, health, VPN, posture, drift)');
+require_once TEST_ROOT . '/inc/connect/sync.php';
+db()->prepare("INSERT INTO firewalls (hostname, ip_address, status, customer_id, last_checkin, platform_family, platform_os_version, agent_version, last_backup_at, last_backup_status)
+               VALUES ('__cx_fw__', '198.51.100.70', 'online', ?, NOW(), 'opnsense', '26.7.2', '1.8.2', NOW(), 'ok')")->execute([$alpha]);
+$fwS = (int)db()->lastInsertId();
+db()->prepare("INSERT INTO firewalls (hostname, ip_address, status, customer_id, last_checkin) VALUES ('__cx_fw_beta__', '198.51.100.71', 'online', ?, NOW())")->execute([$beta]);
+$fwB = (int)db()->lastInsertId();
+register_shutdown_function(fn() => db()->exec("DELETE FROM firewalls WHERE id IN ({$fwS}, {$fwB})"));
+db()->prepare("INSERT INTO firewall_gateways (firewall_id, name, status, latency_ms, loss_percent, is_default) VALUES (?, 'WAN_DHCP', 'online', 12.5, 0, 1)")->execute([$fwS]);
+db()->prepare("INSERT INTO firewall_vpn_tunnels (firewall_id, vpn_type, name, status, rx_bytes, tx_bytes) VALUES (?, 'wireguard', 'HQ-Branch', 'up', 1000, 2000)")->execute([$fwS]);
+db()->prepare("INSERT INTO config_drift (firewall_id, baseline_id, status, sections_changed, change_count) VALUES (?, 0, 'drifted', 'filter,nat', 3)")->execute([$fwS]);
+register_shutdown_function(fn() => db()->exec("DELETE FROM firewall_gateways WHERE firewall_id = {$fwS}; DELETE FROM firewall_vpn_tunnels WHERE firewall_id = {$fwS}; DELETE FROM config_drift WHERE firewall_id = {$fwS}"));
+$sent = function () use (&$CS) { return array_values(array_filter($CS['received'], fn($e) => str_starts_with($e['type'], 'opnmgr.'))); };
+$n0 = count($sent());
+connect_sync_run($conn['id']);
+T::eq($n0, count($sent()), 'nothing is synchronised until enabled (off by default)');
+connect_update($conn['id'], ['sync_inventory' => 1, 'sync_health' => 1, 'sync_vpn' => 1, 'sync_posture' => 1, 'sync_drift' => 1]);
+$t1 = connect_sync_run($conn['id']);
+$new = array_slice($sent(), $n0);
+T::eq(5, count($new), 'all five kinds sent for the granted customer\'s firewall');
+T::ok(count(array_filter($new, fn($e) => $e['tenant'] === "cust-{$alpha}")) === 5, 'tenant is our id for the granted customer');
+T::ok(!array_filter($new, fn($e) => str_contains(json_encode($e['data']), '__cx_fw_beta__')), 'the ungranted customer\'s firewall is never sent');
+$invalid = array_filter($new, fn($e) => connect_catalog()->validateEventData(CONNECT_PROFILE, $e['type'], $e['data']) !== []);
+T::eq([], array_map(fn($e) => $e['type'], $invalid), 'every snapshot matches its profile schema exactly');
+$byType = [];
+foreach ($new as $e) { $byType[$e['type']] = $e['data']; }
+T::eq('drifted', $byType['opnmgr.config.drift']['status'] ?? null, 'drift status');
+T::eq(['filter', 'nat'], $byType['opnmgr.config.drift']['sections_changed'] ?? null, 'changed section names only');
+T::ok(array_key_exists('geoip', $byType['opnmgr.security.posture']['controls']) && $byType['opnmgr.security.posture']['controls']['geoip'] === null, 'unassessed controls are unknown (null), not safe');
+T::ok(array_key_exists('risk_score', $byType['opnmgr.security.posture']) && $byType['opnmgr.security.posture']['risk_score'] === null, 'no risk score is invented');
+T::eq('up', $byType['opnmgr.vpn.status']['tunnels'][0]['status'] ?? null, 'VPN tunnel status');
+T::ok(!isset($byType['opnmgr.firewall.inventory']['hardware']), 'hardware not shared without the opt-in');
+$t2 = connect_sync_run($conn['id']);
+T::eq([0, 5], [$t2['sent'], $t2['unchanged']], 'unchanged state is not re-sent');
+db()->exec("UPDATE firewall_gateways SET status = 'down' WHERE firewall_id = {$fwS}");
+db()->exec("DELETE FROM connect_sync_state WHERE kind = 'health' AND firewall_id = {$fwS}");
+connect_sync_run($conn['id']);
+$h = array_values(array_filter($sent(), fn($e) => $e['type'] === 'opnmgr.firewall.health'));
+T::eq('down', end($h)['data']['gateways'][0]['status'] ?? null, 'a gateway change is sent');
+connect_update($conn['id'], ['peer_events' => json_encode(['connect.test', 'alert.raised'])]);
+$n1 = count($sent());
+db()->exec("UPDATE config_drift SET status = 'match' WHERE firewall_id = {$fwS}");
+connect_sync_run($conn['id']);
+T::eq($n1, count($sent()), 'types the peer does not accept are never sent');
+connect_update($conn['id'], ['peer_events' => json_encode($csDoc()['events'])]);
+db()->prepare('UPDATE firewalls SET customer_id = ? WHERE id = ?')->execute([$beta, $fwS]);
+$n2 = count($sent());
+connect_sync_run($conn['id']);
+$rm = array_slice($sent(), $n2);
+T::ok(count($rm) === 1 && $rm[0]['data']['removed'] === true && $rm[0]['tenant'] === "cust-{$alpha}", 'a firewall that left the granted customer gets one removed=true under that customer, and nothing else');
+$revs = array_map(fn($e) => $e['data']['revision'], array_values(array_filter($sent(), fn($e) => $e['type'] === 'opnmgr.firewall.inventory')));
+T::eq($revs, array_values(array_unique($revs)) === $revs && $revs === array_values(array_filter($revs)) ? $revs : [], 'inventory revisions are monotonic');
+T::ok($revs === array_values((function ($r) { sort($r); return $r; })($revs)), 'and increasing');
+db()->prepare('UPDATE firewalls SET customer_id = ? WHERE id = ?')->execute([$alpha, $fwS]);
+
+// ---------------------------------------------------------------------------------------------------
+T::group('Mapping suggestions');
+require_once TEST_ROOT . '/inc/connect/mapping.php';
+db()->exec("INSERT INTO customers (name) VALUES ('__cx_gamma__ GmbH'),('__cx_dup__'),('__cx_dup2__')");
+register_shutdown_function(fn() => db()->exec("DELETE FROM customers WHERE name IN ('__cx_gamma__ GmbH','__cx_dup__','__cx_dup2__')"));
+$gamma = (int)db()->query("SELECT id FROM customers WHERE name = '__cx_gamma__ GmbH'")->fetchColumn();
+$dup = (int)db()->query("SELECT id FROM customers WHERE name = '__cx_dup__'")->fetchColumn();
+$sug = connect_mapping_suggestions($conn['id'], [['id' => 'org-11', 'label' => '__CX_GAMMA__, gmbh'], ['id' => 'org-12', 'label' => '__cx_dup__'], ['id' => 'org-13', 'label' => '__cx_dup__']]);
+T::ok(($sug[$alpha]['tenant'] ?? '') === 'org-7' && $sug[$alpha]['confidence'] === 'high', 'the peer\'s own grant is suggested with high confidence');
+T::ok(($sug[$gamma]['tenant'] ?? '') === 'org-11' && $sug[$gamma]['confidence'] === 'medium', 'a normalised name match (case, punctuation, legal suffix) is suggested at medium confidence');
+T::ok(!isset($sug[$dup]), 'an ambiguous match (two peer tenants with the same name) is never suggested');
+T::ok(!array_filter($sug, fn($x) => $x['tenant'] === 'org-99'), 'nothing is invented');
+
+// ---------------------------------------------------------------------------------------------------
+T::group('Routing templates');
+require_once TEST_ROOT . '/inc/connect/routing.php';
+T::eq([], connect_routes($conn['id']), 'no routing rule until an administrator adds one');
+$rt = connect_routing_template_apply($conn['id'], 'critical', 'tester');
+$routes = connect_routes($conn['id']);
+T::ok($rt['created'] && count($routes) === 1 && $routes[0]['severities'] === 'critical', 'Critical events only: one rule, severity critical');
+T::eq(false, connect_routing_template_apply($conn['id'], 'critical', 'tester')['created'], 'applying it again does nothing');
+connect_routing_template_apply($conn['id'], 'security', 'tester', $alpha);
+$sec = array_values(array_filter(connect_routes($conn['id']), fn($r) => str_contains($r['name'], 'Security')))[0] ?? null;
+T::ok($sec && str_contains($sec['incident_types'], 'config.drift') && (int)$sec['customer_id'] === $alpha, 'Security events: drift, backup, certificates, auth failures; limited to one customer');
+T::eq(false, connect_routing_template_apply($conn['id'], 'nonsense', 'tester')['ok'], 'unknown template refused');
+db()->exec("DELETE FROM integration_routes WHERE name LIKE 'Connect #%'");
 
 // ---------------------------------------------------------------------------------------------------
 T::group('Peer key rotation');

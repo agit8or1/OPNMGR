@@ -466,9 +466,11 @@ if (!function_exists('connect_discovery_document')) {
                            'access_token_max_lifetime' => 300, 'webhook_signature' => 'ed25519'],
             'msp' => ['single_msp_installation' => true],
         ];
-        $doc = \Agit8or\Connect\QuickConnect::extendDiscoveryDocument($doc, connect_base_url(), null,
-            ['qc-bootstrap' => [1], 'qc-source-binding' => [1]]);
-        $doc['extensions'][CONNECT_PROFILE_EXTENSION] = 1;
+        // Only what OPNManager serves is advertised. It is a Quick Connect INITIATOR only (no qc_authorize or
+        // qc_exchange here), so qc-bootstrap is not advertised: a responder checks the initiator's identity
+        // through this document, not its extensions (QUICK_CONNECT_SPECIFICATION.md §5.6).
+        $doc['revision'] = '1.1';
+        $doc['extensions'] = [CONNECT_PROFILE_EXTENSION => 1];
         return $doc;
     }
 
