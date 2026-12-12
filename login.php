@@ -68,21 +68,25 @@ try {
 } catch (Exception $e) {}
 ?>
 <!DOCTYPE html>
-<html lang="en" data-theme="dark" data-bs-theme="dark">
+<html lang="en" data-theme="dark" data-bs-theme="dark" data-cs-theme="system">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo htmlentities($loginBrand) ?> - Login</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <script src="/assets/js/theme.js"></script>
+    <?php require __DIR__ . '/inc/head_assets.php'; ?>
     <link rel="stylesheet" href="/assets/css/auth.css">
 </head>
 <body>
-    <button class="theme-toggle-login" onclick="toggleTheme()" title="Toggle theme">
-        <i class="fas fa-sun"></i>
-    </button>
+    <div class="dropdown auth-theme">
+        <button type="button" class="icon-button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Theme" title="Theme">
+            <i class="fas fa-circle-half-stroke" id="theme-current-icon" aria-hidden="true"></i>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end" aria-label="Theme">
+            <li><button type="button" class="dropdown-item" role="menuitemradio" data-theme-choice="light" aria-checked="false">Light</button></li>
+            <li><button type="button" class="dropdown-item" role="menuitemradio" data-theme-choice="dark" aria-checked="false">Dark</button></li>
+            <li><button type="button" class="dropdown-item" role="menuitemradio" data-theme-choice="system" aria-checked="false">System</button></li>
+        </ul>
+    </div>
 
     <div class="login-wrapper">
         <div class="login-header">
@@ -114,6 +118,6 @@ try {
         </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/assets/vendor/bootstrap-5.3.8/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

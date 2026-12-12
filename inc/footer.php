@@ -1,6 +1,6 @@
 </main>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
-<script src="/assets/js/sidebar.js"></script>
+<script src="/assets/vendor/bootstrap-5.3.8/js/bootstrap.bundle.min.js"></script>
+<script src="/assets/js/sidebar.js?v=<?php echo defined('APP_VERSION') ? rawurlencode(APP_VERSION) : '1'; ?>"></script>
 </body>
 </html>

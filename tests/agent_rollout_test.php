@@ -186,20 +186,22 @@ check('schema.sql carries the pilot column', str_contains($schema, 'agent_rollou
 // muted, and to the right of a tile grid that wraps. The top of the page means
 // the top of the page.
 $hdr = (string)@file_get_contents($root . '/inc/header.php');
+// 3.91.0 (MSPZero shell): the version is on the brand link's title at the top of every page, as visible text in the
+// sidebar footer and in the account menu - accessible, unobtrusive.
 check('the page header shows the application version',
-    str_contains($hdr, 'class="brand-version"') && str_contains($hdr, 'APP_VERSION'));
+    str_contains($hdr, 'class="nav-version"') && str_contains($hdr, 'APP_VERSION'));
 check('it shows the application version only',
     !str_contains($hdr, 'AGENT_VERSION'),
     'the agent version belongs to the rollout surface, not the page header');
 check('the version escapes its output',
     substr_count($hdr, 'htmlspecialchars(APP_VERSION)') >= 1);
-check('it sits inside the brand link at the top of every page',
-    (bool)preg_match('/header-brand.*?brand-version/s', $hdr));
+check('it sits on the brand link at the top of every page',
+    (bool)preg_match('/class="header-brand"[^>]*title="[^"]*APP_VERSION/s', $hdr));
 check('the dashboard no longer carries a second copy',
     !str_contains((string)@file_get_contents($root . '/dashboard.php'), 'dash-version'),
     'two version labels on one page is clutter');
-check('brand-version is styled', str_contains(
-    (string)@file_get_contents($root . '/assets/css/app.css'), '.brand-version'));
+check('the version label is styled', str_contains(
+    (string)@file_get_contents($root . '/assets/css/design-system.css'), '.nav-version'));
 check('APP_VERSION_DATE is not older than the newest changelog entry',
     (function () use ($root): bool {
         $v = (string)@file_get_contents($root . '/inc/version.php');
@@ -220,10 +222,12 @@ check('APP_VERSION_DATE is not older than the newest changelog entry',
 // already there, and the sidebar keeps a single plain link to it.
 
 $settingsPage = (string) @file_get_contents($root . '/settings.php');
+// Since 3.91.0 the sidebar is drawn from one navigation definition.
+$nav = (string) @file_get_contents($root . '/inc/navigation_model.php');
 
 check('the sidebar links to Settings once, plainly',
-    substr_count($hdr, 'href="/settings.php"') === 1
-    && !str_contains($hdr, 'id="settingsGroup"'),
+    substr_count($nav, "'href' => '/settings.php'") === 1
+    && !str_contains($nav, "'id' => 'settings'"),
     'Settings is a page, not a menu that expands');
 
 foreach (['ai_settings.php', 'health_monitor.php', 'system_update.php', 'system_backup.php'] as $page) {
@@ -233,20 +237,21 @@ foreach (['ai_settings.php', 'health_monitor.php', 'system_update.php', 'system_
 }
 
 check('none of them remain a top-level admin entry',
-    !str_contains($hdr, 'href="/ai_settings.php"')
-    && !str_contains($hdr, 'href="/health_monitor.php"')
-    && !str_contains($hdr, 'href="/system_update.php"'),
+    !str_contains($hdr . $nav, "'href' => '/ai_settings.php'") && !str_contains($hdr, 'href="/ai_settings.php"')
+    && !str_contains($hdr . $nav, "'href' => '/health_monitor.php'") && !str_contains($hdr, 'href="/health_monitor.php"')
+    && !str_contains($hdr . $nav, "'href' => '/system_update.php'") && !str_contains($hdr, 'href="/system_update.php"'),
     'a destination in both places is the duplication this change set out to remove');
 
 check('the settings page can state whether AI is on',
     str_contains($settingsPage, "require_once __DIR__ . '/inc/ai_redaction.php'"),
     'a card that reports a status it never loaded reports the wrong one');
 
-check('one collapse implementation remains, for the admin group',
-    substr_count($hdr, "toggle: 'adminGroupToggle'") === 1
-    && !str_contains($hdr, 'settingsGroupToggle'));
+$sidebarJs = (string) @file_get_contents($root . '/assets/js/sidebar.js');
+check('one collapse implementation remains, for every navigation group',
+    substr_count($sidebarJs, 'function setGroup(') === 1
+    && !str_contains($hdr, 'settingsGroupToggle') && !str_contains($hdr, 'adminGroupToggle'));
 check('a server-opened group is not closed by a remembered state',
-    str_contains($hdr, 'openedByServer'),
+    str_contains($hdr, "is-current") && str_contains($sidebarJs, "setGroup(g, current || remembered === 1, false)"),
     'the group holding the page you are on must never be shut');
 
 echo "\n{$passed} passed, {$failed} failed\n";

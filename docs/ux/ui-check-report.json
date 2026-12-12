@@ -1,0 +1,22 @@
+{
+  "summary": {
+    "pages": 41,
+    "widths": [
+      1920,
+      1440,
+      1366,
+      1024,
+      768,
+      390,
+      360
+    ],
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "views": 574,
+    "errors": 0,
+    "warnings": 0
+  },
+  "findings": []
+}

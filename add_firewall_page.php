@@ -155,7 +155,7 @@ $customer_names = db()->query('SELECT name FROM customers ORDER BY name')->fetch
 
                                             <p><strong>Copy this single command</strong> and paste it into your SSH session:</p>
                                             <div class="border p-3 rounded mb-3">
-                                                <input type="text" class="form-control" id="wgetCommand" value="<?php echo htmlspecialchars($wget_command); ?>" readonly style="font-family: monospace; font-size: 0.9rem;">
+                                                <input type="text" class="form-control" id="wgetCommand" aria-label="Enrolment command" value="<?php echo htmlspecialchars($wget_command); ?>" readonly style="font-family: monospace; font-size: 0.9rem;">
                                             </div>
 
                                             <div class="d-flex gap-2 mb-3">

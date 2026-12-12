@@ -31,7 +31,7 @@ try {
                             <input type="text" id="newTagName" class="form-control" placeholder="Tag name" required>
                         </div>
                         <div class="col-md-3">
-                            <input type="color" id="newTagColor" class="form-control" value="#007bff">
+                            <input type="color" id="newTagColor" class="form-control" value="#007bff" aria-label="Tag colour">
                         </div>
                         <div class="col-md-2">
                             <button type="button" class="btn btn-primary" onclick="addTag()">
@@ -53,10 +53,10 @@ try {
                                 <?php echo $tag['firewall_count']; ?> firewall<?php echo $tag['firewall_count'] != 1 ? 's' : ''; ?>
                             </small>
                             <div class="btn-group btn-group-sm">
-                                <button class="btn btn-outline-primary btn-sm" onclick="startEditTag(<?php echo $tag['id']; ?>, <?php echo htmlspecialchars(json_encode($tag['name']), ENT_QUOTES); ?>, <?php echo htmlspecialchars(json_encode($tag['color']), ENT_QUOTES); ?>)">
+                                <button class="btn btn-outline-primary btn-sm" aria-label="Edit tag <?php echo htmlspecialchars($tag['name']); ?>" title="Edit" onclick="startEditTag(<?php echo $tag['id']; ?>, <?php echo htmlspecialchars(json_encode($tag['name']), ENT_QUOTES); ?>, <?php echo htmlspecialchars(json_encode($tag['color']), ENT_QUOTES); ?>)">
                                     <i class="fas fa-edit"></i>
                                 </button>
-                                <button class="btn btn-outline-danger btn-sm" onclick="deleteTag(<?php echo $tag['id']; ?>, <?php echo htmlspecialchars(json_encode($tag['name']), ENT_QUOTES); ?>)" <?php echo $tag['firewall_count'] > 0 ? 'disabled title="Cannot delete tag with existing firewalls"' : ''; ?>>
+                                <button class="btn btn-outline-danger btn-sm" aria-label="Delete tag <?php echo htmlspecialchars($tag['name']); ?>" onclick="deleteTag(<?php echo $tag['id']; ?>, <?php echo htmlspecialchars(json_encode($tag['name']), ENT_QUOTES); ?>)" <?php echo $tag['firewall_count'] > 0 ? 'disabled title="Cannot delete tag with existing firewalls"' : ''; ?>>
                                     <i class="fas fa-trash"></i>
                                 </button>
                             </div>
@@ -71,7 +71,7 @@ try {
                         <div class="modal-content">
                             <div class="modal-header">
                                 <h5 class="modal-title">Edit Tag</h5>
-                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                             </div>
                             <div class="modal-body">
                                 <div class="mb-3">
@@ -130,10 +130,10 @@ function addTag() {
                     </span>
                     <small class="text-muted me-3">0 firewalls</small>
                     <div class="btn-group btn-group-sm">
-                        <button class="btn btn-outline-primary btn-sm" onclick="startEditTag(${data.tag_id}, '${data.tag_name}', '${tagColor}')">
+                        <button class="btn btn-outline-primary btn-sm" aria-label="Edit tag" title="Edit" onclick="startEditTag(${data.tag_id}, '${data.tag_name}', '${tagColor}')">
                             <i class="fas fa-edit"></i>
                         </button>
-                        <button class="btn btn-outline-danger btn-sm" onclick="deleteTag(${data.tag_id}, '${data.tag_name}')">
+                        <button class="btn btn-outline-danger btn-sm" aria-label="Delete tag" onclick="deleteTag(${data.tag_id}, '${data.tag_name}')">
                             <i class="fas fa-trash"></i>
                         </button>
                     </div>

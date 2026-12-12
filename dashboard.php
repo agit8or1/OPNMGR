@@ -200,7 +200,7 @@ $healthColor = $avg_health >= 80 ? 'var(--success)' : ($avg_health >= 50 ? 'var(
 .dash-fw-table td a:hover { color: var(--accent); }
 .dash-fw-name { font-weight: 600; font-size: 0.85rem; }
 .dash-fw-ip   { color: var(--text-muted); font-size: 0.8rem; font-family: monospace; }
-.dash-fw-cust { font-size: 0.7rem; padding: 1px 7px; background: var(--sidebar-active); border-radius: 3px; color: var(--accent); }
+.dash-fw-cust { font-size: 12px; padding: 1px 7px; background: var(--cs-color-bg-selected); border-radius: var(--cs-radius-sm); color: var(--cs-color-text-link); }
 .dash-fw-health-cell { min-width: 120px; }
 /* The grade badge was added beside the bar and the percentage without taking
    anything back, so the cell's content outgrew its 120px and widened the whole
@@ -478,9 +478,9 @@ try {
 
 </div><!-- /dash-wrapper -->
 
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
-<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
+<link rel="stylesheet" href="/assets/vendor/leaflet-1.9.4/leaflet.css" />
+<script src="/assets/vendor/leaflet-1.9.4/leaflet.js"></script>
+<script src="/assets/vendor/chartjs-4.5.1/chart.umd.min.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     var isDark = document.documentElement.getAttribute('data-theme') === 'dark';

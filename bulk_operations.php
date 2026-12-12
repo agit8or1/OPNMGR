@@ -158,13 +158,13 @@ include __DIR__ . '/inc/header.php';
         <div class="table-responsive" style="max-height:420px;overflow-y:auto">
             <table class="table table-sm table-hover align-middle mb-0">
                 <thead><tr>
-                    <th style="width:30px"><input type="checkbox" id="selAll" class="form-check-input"></th>
+                    <th style="width:30px"><input type="checkbox" id="selAll" class="form-check-input" aria-label="Select all firewalls"></th>
                     <th>Firewall</th><th>Customer / Site</th><th>Ring</th><th>Status</th>
                 </tr></thead>
                 <tbody>
                 <?php foreach ($firewalls as $f): ?>
                     <tr>
-                        <td><input type="checkbox" name="targets[]" value="<?php echo (int)$f['id']; ?>" class="form-check-input row-sel"></td>
+                        <td><input type="checkbox" name="targets[]" value="<?php echo (int)$f['id']; ?>" class="form-check-input row-sel" aria-label="Select <?php echo htmlspecialchars((string)($f['hostname'] ?? ('firewall ' . $f['id']))); ?>"></td>
                         <td class="small"><?php echo htmlspecialchars($f['hostname']); ?></td>
                         <td class="small text-muted">
                             <?php echo htmlspecialchars($f['customer_name'] ?: 'Unassigned'); ?>

@@ -719,9 +719,10 @@
     },
     {
       "id": "ui.theme", "category": "ui", "title": "Light and dark themes",
-      "scope": "current", "development": "complete", "testLevel": "none", "validation": "production", "readiness": "not_ready",
-      "note": "In daily use; no automated check, and hard-coded colours have regressed the light theme more than once.",
-      "implementation": ["inc/header.php"]
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "not_ready",
+      "note": "3.91.0: Light, Dark and System (default; follows the OS and its changes), applied before the first paint from inc/head_assets.php; MSPZero tokens in both themes. Light/dark were in production use before; the System option and the new palette are not yet confirmed on the production installation.",
+      "implementation": ["assets/js/theme.js", "inc/head_assets.php", "assets/css/tokens.css"],
+      "tests": ["tests/design_system_test.php"]
     },
     {
       "id": "ui.branding", "category": "ui", "title": "Branding and theme presets",
@@ -739,9 +740,11 @@
     },
     {
       "id": "ui.accessibility", "category": "ui", "title": "Accessibility review (keyboard, contrast, screen readers)",
-      "scope": "future", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "Not yet audited.",
-      "reason": "A formal accessibility audit is scheduled for a later release."
+      "scope": "future", "development": "partial", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.91.0: skip link, named navigation landmark, aria-current, keyboard-operable groups, rail flyouts and phone drawer with focus management, visible focus everywhere, reduced motion, 250 contrast pairs computed in CI, unnamed controls fixed on nine pages, and a Puppeteer check of every page (overflow, names, h1, errors). Not done: axe-core scanning, a screen-reader pass, 75 browser confirm() dialogs, sub-12px text on some pages.",
+      "reason": "A formal accessibility audit is scheduled for a later release.",
+      "implementation": ["inc/header.php", "assets/js/sidebar.js", "scripts/ui_check.js"],
+      "tests": ["tests/design_system_test.php"]
     },
     {
       "id": "install.clean", "category": "install", "title": "Clean install with secure defaults",
@@ -945,6 +948,30 @@
       "note": "3.90.1: precedence manual > site address > customer address > WAN-IP geolocation, recorded per firewall; addresses geocoded with OpenStreetMap Nominatim (cached, 1 request/second, off switch address_geocoding_enabled); saving a customer or site address or assigning a firewall relocates it; manual or automatic on the firewall edit page and API. Simulated geocoder in tests; not yet confirmed on the production installation.",
       "implementation": ["inc/firewall_location.php", "api/get_map_locations.php", "api/set_firewall_location.php", "database/migrations/0043_firewall_locations.sql"],
       "tests": ["tests/firewall_location_test.php"]
+    },
+    {
+      "id": "ui.design_system", "category": "ui", "title": "MSPZero shared design system (tokens, palette, type, components)",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.91.0: shared design-tokens.json v1.0.0 generated into tokens.css (CI checks freshness and all 250 contrast pairs); legacy and Bootstrap variables mapped onto the tokens so every page adopts the palette; self-hosted Inter, Bootstrap, Font Awesome, Chart.js and Leaflet (no CDN, strict CSP); component conventions and a showcase page; drift ceilings that only go down.",
+      "implementation": ["docs/ux/design-tokens.json", "scripts/build_design_tokens.php", "assets/css/design-system.css", "ui_showcase.php"],
+      "tests": ["tests/design_system_test.php"],
+      "docs": "docs/ux/DESIGN_SYSTEM.md"
+    },
+    {
+      "id": "ui.shell", "category": "ui", "title": "Application shell: 48px top bar, 232/60px navy sidebar, phone drawer",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.91.0: one navigation definition with every earlier destination and permission check; groups Overview, Fleet, Operations, Network, Security Center, Administration; rail with flyouts; drawer; incidents indicator; theme and density menus. Checked at seven widths in both themes on the demo environment; not yet confirmed on the production installation.",
+      "implementation": ["inc/header.php", "inc/navigation_model.php", "assets/js/sidebar.js"],
+      "tests": ["tests/design_system_test.php"],
+      "docs": "docs/ux/DESIGN_SYSTEM.md"
+    },
+    {
+      "id": "ui.page_sweep", "category": "ui", "title": "Per-page sweep onto the design system (inline colours, confirm dialogs, page headers)",
+      "scope": "current", "development": "early", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.91.0 covers the shell, sign-in and two-factor, phone overflow on six pages and unnamed controls on nine. Still to sweep: 624 inline style attributes, 679 hex colours, 36 style blocks and 75 confirm() calls in pages (ceilings in scripts/design-drift.json), the dashboard redesign and the firewall and Security Center screens.",
+      "implementation": ["scripts/design-drift.json"],
+      "tests": ["tests/design_system_test.php"],
+      "docs": "docs/ux/UI_AUDIT.md"
     }
   ]
 }

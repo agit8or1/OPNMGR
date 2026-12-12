@@ -1,69 +1,104 @@
 /**
- * OPNManager Theme Toggle System
- * Supports dark/light themes with localStorage persistence
- * and system preference detection.
+ * OPNManager theme and density (3.91.0, MSPZero design system).
+ *
+ * Choices: light, dark, system (default; follows the OS and its changes). Stored in localStorage "opnmgr-theme";
+ * older stored values "dark" / "light" stay valid. The initial state is applied before the first paint by the
+ * inline script in inc/head_assets.php; this file handles changes.
+ *
+ *   window.opnmgrTheme.get()          -> 'light' | 'dark' | 'system'
+ *   window.opnmgrTheme.resolved()     -> 'light' | 'dark'
+ *   window.opnmgrTheme.set('system')
+ *   window.opnmgrDensity.set('comfortable' | 'compact')
+ *   window.toggleTheme()              (kept for older pages: flips light/dark)
+ *
+ * A "themechange" event (detail.theme = resolved, detail.choice = stored) fires on every change, including OS changes
+ * while on System, so charts can recolour.
  */
-
 (function () {
   'use strict';
 
-  var STORAGE_KEY = 'opnmgr-theme';
+  var KEY = 'opnmgr-theme';
+  var DENSITY_KEY = 'opnmgr-density';
+  var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
-  /**
-   * Determine the initial theme from localStorage, system preference, or default.
-   */
-  function getInitialTheme() {
-    var stored = localStorage.getItem(STORAGE_KEY);
-    if (stored === 'dark' || stored === 'light') {
-      return stored;
+  function stored() {
+    var v = 'system';
+    try { v = localStorage.getItem(KEY) || 'system'; } catch (e) {}
+    return (v === 'light' || v === 'dark') ? v : 'system';
+  }
+
+  function resolve(choice) {
+    if (choice === 'light' || choice === 'dark') { return choice; }
+    return mq && mq.matches ? 'dark' : 'light';
+  }
+
+  function apply(choice) {
+    var d = document.documentElement;
+    var r = resolve(choice);
+    d.setAttribute('data-cs-theme', choice);
+    d.setAttribute('data-theme', r);
+    d.setAttribute('data-bs-theme', r);
+    syncControls(choice);
+    document.dispatchEvent(new CustomEvent('themechange', { detail: { theme: r, choice: choice } }));
+  }
+
+  function syncControls(choice) {
+    var items = document.querySelectorAll('[data-theme-choice]');
+    for (var i = 0; i < items.length; i++) {
+      var on = items[i].getAttribute('data-theme-choice') === choice;
+      items[i].setAttribute('aria-checked', on ? 'true' : 'false');
+      items[i].classList.toggle('active', on);
     }
-    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
-      return 'light';
+    var lbl = document.getElementById('theme-current-label');
+    if (lbl) { lbl.textContent = { light: 'Light', dark: 'Dark', system: 'System' }[choice]; }
+    var icon = document.getElementById('theme-current-icon');
+    if (icon) { icon.className = 'fas ' + ({ light: 'fa-sun', dark: 'fa-moon', system: 'fa-circle-half-stroke' }[choice]); }
+  }
+
+  window.opnmgrTheme = {
+    get: stored,
+    resolved: function () { return resolve(stored()); },
+    set: function (choice) {
+      if (choice !== 'light' && choice !== 'dark') { choice = 'system'; }
+      try { localStorage.setItem(KEY, choice); } catch (e) {}
+      apply(choice);
     }
-    return 'dark';
-  }
-
-  /**
-   * Apply theme to the document and update the toggle button icon.
-   */
-  function applyTheme(theme) {
-    document.documentElement.setAttribute('data-theme', theme);
-    document.documentElement.setAttribute('data-bs-theme', theme);
-    updateToggleIcon(theme);
-  }
-
-  /**
-   * Update the toggle button icon: sun when dark (click to go light),
-   * moon when light (click to go dark).
-   */
-  function updateToggleIcon(theme) {
-    var btn = document.getElementById('theme-toggle');
-    if (!btn) return;
-    var icon = btn.querySelector('i');
-    if (!icon) return;
-    icon.className = theme === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
-  }
-
-  /**
-   * Toggle between dark and light themes.
-   */
-  window.toggleTheme = function () {
-    var current = document.documentElement.getAttribute('data-theme') || 'dark';
-    var next = current === 'dark' ? 'light' : 'dark';
-    localStorage.setItem(STORAGE_KEY, next);
-    applyTheme(next);
-    document.dispatchEvent(new CustomEvent('themechange', { detail: { theme: next } }));
   };
 
-  // Apply theme immediately to prevent flash of unstyled content.
-  applyTheme(getInitialTheme());
+  window.toggleTheme = function () {
+    window.opnmgrTheme.set(resolve(stored()) === 'dark' ? 'light' : 'dark');
+  };
 
-  // Listen for system preference changes. Only auto-switch if the user
-  // has not manually saved a preference.
-  if (window.matchMedia) {
-    window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', function (e) {
-      if (localStorage.getItem(STORAGE_KEY)) return;
-      applyTheme(e.matches ? 'light' : 'dark');
-    });
+  window.opnmgrDensity = {
+    get: function () {
+      try { return localStorage.getItem(DENSITY_KEY) === 'comfortable' ? 'comfortable' : 'compact'; } catch (e) { return 'compact'; }
+    },
+    set: function (v) {
+      v = v === 'comfortable' ? 'comfortable' : 'compact';
+      try { localStorage.setItem(DENSITY_KEY, v); } catch (e) {}
+      document.documentElement.setAttribute('data-density', v);
+      var items = document.querySelectorAll('[data-density-choice]');
+      for (var i = 0; i < items.length; i++) {
+        var on = items[i].getAttribute('data-density-choice') === v;
+        items[i].setAttribute('aria-checked', on ? 'true' : 'false');
+        items[i].classList.toggle('active', on);
+      }
+    }
+  };
+
+  if (mq) {
+    var onChange = function () { if (stored() === 'system') { apply('system'); } };
+    if (mq.addEventListener) { mq.addEventListener('change', onChange); } else if (mq.addListener) { mq.addListener(onChange); }
   }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    syncControls(stored());
+    window.opnmgrDensity.set(window.opnmgrDensity.get());
+    document.addEventListener('click', function (e) {
+      var t = e.target.closest ? e.target.closest('[data-theme-choice]') : null;
+      if (t) { e.preventDefault(); window.opnmgrTheme.set(t.getAttribute('data-theme-choice')); return; }
+      var dn = e.target.closest ? e.target.closest('[data-density-choice]') : null;
+      if (dn) { e.preventDefault(); window.opnmgrDensity.set(dn.getAttribute('data-density-choice')); }
+    });
+  });
 })();

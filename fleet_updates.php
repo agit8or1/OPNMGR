@@ -251,7 +251,7 @@ include __DIR__ . '/inc/header.php';
         <div class="table-responsive">
             <table class="table table-sm table-hover align-middle mb-0">
                 <thead><tr>
-                    <th style="width:30px"><input type="checkbox" id="selAll" class="form-check-input"></th>
+                    <th style="width:30px"><input type="checkbox" id="selAll" class="form-check-input" aria-label="Select all firewalls"></th>
                     <th>Firewall</th><th>Customer / Site</th><th>Ring</th>
                     <th>Current</th><th>Available</th><th>Agent</th>
                     <th>Update</th><th>Reboot</th><th>HA</th><th>Last attempt</th>
@@ -261,7 +261,7 @@ include __DIR__ . '/inc/header.php';
                     <tr><td colspan="11" class="text-center text-muted py-4">No firewalls match.</td></tr>
                 <?php else: foreach ($fleet as $f): ?>
                     <tr>
-                        <td><input type="checkbox" name="targets[]" value="<?php echo (int)$f['id']; ?>" class="form-check-input row-sel"></td>
+                        <td><input type="checkbox" name="targets[]" value="<?php echo (int)$f['id']; ?>" class="form-check-input row-sel" aria-label="Select <?php echo htmlspecialchars((string)($f['hostname'] ?? ('firewall ' . $f['id']))); ?>"></td>
                         <td class="small">
                             <span class="badge bg-<?php echo $f['status'] === 'online' ? 'success' : 'danger'; ?> me-1">&nbsp;</span>
                             <a href="firewall_details.php?id=<?php echo (int)$f['id']; ?>"><?php echo htmlspecialchars($f['hostname']); ?></a>
