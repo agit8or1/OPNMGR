@@ -389,6 +389,10 @@ jobs:
       - name: Agent authentication policy suite
         run: php tests/agent_auth_policy_test.php
 
+      # Agit8or Connect against a simulated Clientst0r peer (vendored SDK).
+      - name: Agit8or Connect suite
+        run: php tests/agit8or_connect_test.php
+
       # One enrolment token, one agent - with several requests racing for it.
       - name: Enrolment token concurrency suite
         run: php tests/enrollment_race_test.php

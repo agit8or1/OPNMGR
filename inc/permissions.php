@@ -120,6 +120,12 @@ if (!function_exists('opnmgr_permission_matrix')) {
             'secret.manage'         => $adminOnly,
             'ai.manage'             => $adminOnly,
             'integration.manage'    => $adminOnly,
+            // Agit8or Connect connected applications (3.86.0)
+            'connect.view'          => $operators,  // list connections, status, activity
+            'connect.manage'        => $adminOnly,  // enable Connect, pair, test, suspend/resume, rotate keys, retry
+            'connect.approve'       => $adminOnly,  // approve a pairing and the scopes granted to the peer
+            'connect.map'           => $adminOnly,  // map customers to the peer (tenant grants)
+            'connect.revoke'        => $adminOnly,  // revoke / disconnect, kill switch
             'security.manage'       => $adminOnly,
             'system.maintenance'    => $adminOnly,
         ];

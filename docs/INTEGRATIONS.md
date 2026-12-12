@@ -17,6 +17,11 @@ rule. The existing alert mailer is unchanged unless you hand email over (below).
 | Microsoft Teams | **Workflows (Power Automate) webhook** ("When a Teams webhook request is received"). Office 365 Connector URLs (`*.webhook.office.com`) were retired in May 2026 and are rejected with an explanation. Posts appear as the Workflows bot; no custom name or icon. Payload: a `message` with one Adaptive Card 1.4 attachment. |
 | Generic ticketing webhook | create / update / resolve / reopen / comment calls to URLs you configure, plus a JSON path to the ticket id in the create response. |
 
+Since 3.86.0 there is one native connector over Agit8or Connect: **Clientst0r**
+(destination type `agit8or_connect`, created when a connection is approved on
+*Connected Applications*). See [AGIT8OR_CONNECT.md](AGIT8OR_CONNECT.md). It uses
+the same routing, outbox, retries and suppression as the connectors below.
+
 There are **no native connectors** for Zammad, GLPI, HaloPSA, ConnectWise or
 Autotask, and none were tested against those products. The connector interface
 (`inc/integrations/connector_base.php`) lets one be added: implement

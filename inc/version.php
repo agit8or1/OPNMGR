@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-12'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'One-click agent authentication remediation'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Agit8or Connect: Clientst0r'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,20 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.86.0',
+            'date' => '2026-12-12',
+            'type' => 'minor',
+            'title' => 'Agit8or Connect: Clientst0r',
+            'changes' => [
+                'NEW: Connected Applications page: pair with Clientst0r over Agit8or Connect (code flow, either direction), compare the SAS, approve scopes and map customers',
+                'NEW: Native Clientst0r connector: incidents are sent as signed opnmgr-clientst0r/1 alerts through the existing routing, outbox and retries; unmapped customers are never sent',
+                'NEW: Clientst0r ticket status is shown on the incident; a resolved ticket never resolves an incident',
+                'NEW: Test connection, test alert, suspend, resume, key rotation, revoke and a kill switch; every action audited with new connect.* permissions',
+                'NEW: Vendored Agit8or Connect PHP SDK and application catalog, pinned by hash',
+                'PREVIEW: tested against a simulated Clientst0r only; off by default; needs the nginx routes in deploy/nginx-agit8or-connect.conf',
+            ],
+        ],
         [
             'version' => '3.85.1',
             'date' => '2026-12-12',

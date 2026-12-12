@@ -1,0 +1,23 @@
+{
+  "schema": "agit8or-catalog/application/1",
+  "id": "st0r",
+  "aliases": [
+    "St0r"
+  ],
+  "display_name": "St0r",
+  "description": "A management interface for UrBackup: endpoint status, schedules and retention, file recovery and offsite replication.",
+  "category": "backup",
+  "icon": {
+    "monogram": "S0",
+    "color": "#15803d",
+    "fa_icon": "fa-database"
+  },
+  "repository": "https://github.com/agit8or1/St0r",
+  "status": "available",
+  "connect": {
+    "status": "unsupported"
+  },
+  "limitations": [
+    "Does not implement Agit8or Connect."
+  ]
+}

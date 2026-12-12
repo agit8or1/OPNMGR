@@ -65,7 +65,7 @@ if (!function_exists('integration_load_connectors')) {
         static $done = false;
         if ($done) { return; }
         $done = true;
-        foreach (['email', 'webhook', 'slack', 'teams', 'ticket_webhook'] as $f) {
+        foreach (['email', 'webhook', 'slack', 'teams', 'ticket_webhook', 'agit8or_connect'] as $f) {
             require_once __DIR__ . '/connector_' . $f . '.php';
         }
     }
