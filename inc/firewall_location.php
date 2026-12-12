@@ -66,6 +66,34 @@ if (!function_exists('location_setting')) {
         if (location_setting('address_geocoding_enabled', '1') !== '1') {
             return null;
         }
+        [$result, $status] = location_geocode_query($addr);
+        // Geocoders often fail on unit details ("Suite 145", "Unit 3", "Floor 2", "#200"): retry without them.
+        $simple = location_strip_unit($addr);
+        if ($result === null && $status === 'not_found' && $simple !== $addr && $simple !== '') {
+            [$result, $status] = location_geocode_query($simple);
+        }
+        if ($result !== null && (abs($result['lat']) > 90 || abs($result['lon']) > 180)) {
+            [$result, $status] = [null, 'not_found'];
+        }
+        db()->prepare('INSERT INTO geocode_cache (address_hash, latitude, longitude, display_name, status, looked_up_at) VALUES (?, ?, ?, ?, ?, NOW())
+                       ON DUPLICATE KEY UPDATE latitude = VALUES(latitude), longitude = VALUES(longitude), display_name = VALUES(display_name),
+                           status = VALUES(status), looked_up_at = NOW()')
+            ->execute([$hash, $result['lat'] ?? null, $result['lon'] ?? null, $result['label'] ?? null, $status]);
+        return $result;
+    }
+
+    /** Remove suite / unit / floor / room / "#n" parts of an address. */
+    function location_strip_unit(string $addr): string
+    {
+        // "fl" is deliberately absent: it is also the Florida state code. The unit value must contain a digit.
+        $s = preg_replace('/,?\s*\b(suite|ste|unit|apt|apartment|floor|room|rm|bldg|building)\b\.?\s*#?\s*[\w-]*\d[\w-]*/i', '', $addr);
+        $s = preg_replace('/,?\s*#\s*[\w-]*\d[\w-]*/', '', (string)$s);
+        return location_normalize_address(preg_replace('/\s*,\s*,/', ',', (string)$s));
+    }
+
+    /** One geocoder query. @return array{0: ?array, 1: string} result and status (ok | not_found | error) */
+    function location_geocode_query(string $addr): array
+    {
         $result = null;
         $status = 'error';
         if (isset($GLOBALS['OPNMGR_GEOCODER']) && is_callable($GLOBALS['OPNMGR_GEOCODER'])) {
@@ -94,14 +122,7 @@ if (!function_exists('location_setting')) {
                 }
             }
         }
-        if ($result !== null && (abs($result['lat']) > 90 || abs($result['lon']) > 180)) {
-            [$result, $status] = [null, 'not_found'];
-        }
-        db()->prepare('INSERT INTO geocode_cache (address_hash, latitude, longitude, display_name, status, looked_up_at) VALUES (?, ?, ?, ?, ?, NOW())
-                       ON DUPLICATE KEY UPDATE latitude = VALUES(latitude), longitude = VALUES(longitude), display_name = VALUES(display_name),
-                           status = VALUES(status), looked_up_at = NOW()')
-            ->execute([$hash, $result['lat'] ?? null, $result['lon'] ?? null, $result['label'] ?? null, $status]);
-        return $result;
+        return [$result, $status];
     }
 
     /**

@@ -6,6 +6,16 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.90.2
+**Released**: December 12, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+- **Fixed:** an address with a suite, unit, floor, room or "#" number ("4905 Belfort Road, Suite 145, ...") was not
+  found by the geocoder, so the firewall stayed at its WAN-IP location. The lookup now retries without the unit
+  part. "FL" is not mistaken for a floor, because it is also the Florida state code. Found right after deploying
+  3.90.1 on production.
+
+---
+
 ## Version 3.90.1
 **Released**: December 12, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 
