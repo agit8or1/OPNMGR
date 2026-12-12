@@ -243,4 +243,67 @@ T::ok(str_contains($tech, '__ds_fw_a__') && !str_contains($tech, '__ds_fw_b__'),
 T::ok(str_contains($adm, 'Needs attention') && str_contains($adm, 'Firewalls online') && str_contains($adm, 'Not measured'), 'attention first, KPIs, and unmeasured data labelled');
 T::ok(!preg_match('/#[0-9a-fA-F]{6}\b/', (string)file_get_contents("{$R}/dashboard.php")), 'the dashboard uses tokens only (charts and map markers included)');
 
+
+// ---------------------------------------------------------------------------------------------------
+T::group('Sites page and the firewall VPN tab (3.93.0)');
+db()->exec("INSERT INTO customers (name) VALUES ('__stA'), ('__stB')");
+$sA = (int)db()->query("SELECT id FROM customers WHERE name = '__stA'")->fetchColumn();
+$sB = (int)db()->query("SELECT id FROM customers WHERE name = '__stB'")->fetchColumn();
+db()->prepare('INSERT INTO user_customer_scopes (user_id, customer_id) VALUES (?, ?)')->execute([$users['technician']['user_id'], $sA]);
+register_shutdown_function(function () use ($sA, $sB) {
+    db()->exec("DELETE FROM firewall_vpn_tunnels WHERE firewall_id IN (SELECT id FROM firewalls WHERE hostname = '__st_fw__')");
+    db()->exec("DELETE FROM firewalls WHERE hostname = '__st_fw__'");
+    db()->exec("DELETE FROM sites WHERE customer_id IN ({$sA}, {$sB})");
+    db()->exec("DELETE FROM user_customer_scopes WHERE customer_id IN ({$sA}, {$sB})");
+    db()->exec("DELETE FROM customers WHERE id IN ({$sA}, {$sB})");
+});
+$sitePost = fn(string $role, array $post) => call_endpoint('sites.php', ['method' => 'POST', 'session' => $users[$role], 'post' => $post + ['csrf' => $csrf]]);
+$siteCount = fn(int $cid) => (int)db()->query("SELECT COUNT(*) FROM sites WHERE customer_id = {$cid}")->fetchColumn();
+
+$r = call_endpoint('sites.php', ['method' => 'GET', 'session' => $users['admin']]);
+T::ok($r['status'] === 200 && str_contains($r['body'], 'Add site') && str_contains($r['body'], 'app-sidebar'), 'Sites page renders with Add site for an administrator');
+$sitePost('admin', ['action' => 'save', 'site_id' => 0, 'customer_id' => $sA, 'name' => 'HQ', 'is_active' => 1]);
+$sitePost('admin', ['action' => 'save', 'site_id' => 0, 'customer_id' => $sA, 'name' => 'Branch', 'is_active' => 1,
+    'maintenance_window_start' => '02:00', 'maintenance_window_end' => '04:00', 'maintenance_window_days' => ['0', '6']]);
+T::eq(2, $siteCount($sA), 'a customer can have several sites (two added)');
+$branch = db()->query("SELECT * FROM sites WHERE customer_id = {$sA} AND name = 'Branch'")->fetch(PDO::FETCH_ASSOC);
+T::eq('0,6', (string)$branch['maintenance_window_days'], 'maintenance days are saved');
+$sitePost('admin', ['action' => 'save', 'site_id' => $branch['id'], 'customer_id' => $sA, 'name' => 'Branch East', 'is_active' => 1]);
+T::eq('Branch East', db()->query("SELECT name FROM sites WHERE id = {$branch['id']}")->fetchColumn(), 'a site can be edited');
+$r = call_endpoint('sites.php', ['method' => 'GET', 'session' => $users['admin'], 'get' => ['customer' => $sA]]);
+T::ok(str_contains($r['body'], 'Branch East') && str_contains($r['body'], 'HQ'), 'the customer filter lists that customer\'s sites');
+
+db()->prepare('INSERT INTO firewalls (hostname, ip_address, hardware_id, status, customer_id, site_id) VALUES ("__st_fw__", "198.51.100.71", ?, "online", ?, ?)')
+    ->execute([md5(random_bytes(4)), $sA, $branch['id']]);
+$stFw = (int)db()->lastInsertId();
+$sitePost('admin', ['action' => 'delete', 'site_id' => $branch['id']]);
+T::eq(2, $siteCount($sA), 'a site with a firewall assigned is not deleted');
+$hq = (int)db()->query("SELECT id FROM sites WHERE customer_id = {$sA} AND name = 'HQ'")->fetchColumn();
+$sitePost('admin', ['action' => 'delete', 'site_id' => $hq]);
+T::eq(1, $siteCount($sA), 'an empty site is deleted');
+
+$sitePost('readonly', ['action' => 'save', 'site_id' => 0, 'customer_id' => $sA, 'name' => 'RO']);
+T::eq(1, $siteCount($sA), 'a read-only user cannot add a site');
+$sitePost('admin', ['action' => 'save', 'site_id' => 0, 'customer_id' => $sA, 'name' => 'NoCsrf', 'csrf' => str_repeat('z', 64)]);
+T::eq(1, $siteCount($sA), 'a wrong CSRF token is refused');
+$sitePost('technician', ['action' => 'save', 'site_id' => 0, 'customer_id' => $sB, 'name' => 'Outside']);
+T::eq(0, $siteCount($sB), 'a scoped technician cannot add a site under another customer');
+$sitePost('technician', ['action' => 'save', 'site_id' => 0, 'customer_id' => $sA, 'name' => 'Inside', 'is_active' => 1]);
+T::eq(2, $siteCount($sA), 'a scoped technician can add a site under their own customer');
+db()->prepare('INSERT INTO sites (customer_id, name) VALUES (?, "__other_site__")')->execute([$sB]);
+$bSite = (int)db()->lastInsertId();
+$sitePost('technician', ['action' => 'delete', 'site_id' => $bSite]);
+T::eq(1, $siteCount($sB), "a scoped technician cannot delete another customer's site");
+$t = call_endpoint('sites.php', ['method' => 'GET', 'session' => $users['technician']])['body'];
+T::ok(str_contains($t, 'Inside') && !str_contains($t, '__other_site__'), "a scoped technician does not see another customer's sites");
+T::ok(str_contains((string)file_get_contents("{$R}/customers.php"), '/sites.php?customer='), 'each customer links to its sites');
+T::ok(str_contains((string)file_get_contents("{$R}/inc/navigation_model.php"), "'/sites.php'"), 'Sites is in the navigation');
+
+db()->prepare('INSERT INTO firewall_vpn_tunnels (firewall_id, vpn_type, name, peer, endpoint, status, rx_bytes, tx_bytes) VALUES (?, "wireguard", "__st_wg__", "pk", "203.0.113.9:51820", "up", 2048, 4096)')
+    ->execute([$stFw]);
+$d = call_endpoint('firewall_details.php', ['method' => 'GET', 'session' => $users['admin'], 'get' => ['id' => $stFw]])['body'];
+T::ok(str_contains($d, 'id="vpn-tab"') && str_contains($d, 'id="vpn"'), 'firewall details has a VPN tab');
+T::ok(str_contains($d, '__st_wg__') && str_contains($d, '203.0.113.9') && str_contains($d, '2.0 KB / 4.0 KB'), 'the VPN tab lists this firewall\'s tunnel with peer and traffic');
+T::ok(str_contains($d, '/vpn_diagnostics.php?firewall=' . $stFw), 'the VPN tab links to diagnostics for this firewall');
+
 exit(T::summary());

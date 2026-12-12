@@ -117,27 +117,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
     } elseif (isset($_POST['delete_site'])) {
-        $site_id = (int)$_POST['site_id'];
-        try {
-            $stmt = db()->prepare('SELECT COUNT(*) FROM firewalls WHERE site_id = ?');
-            $stmt->execute([$site_id]);
-            $count = (int)$stmt->fetchColumn();
-
-            if ($count > 0) {
-                $message = '<div class="alert alert-danger">Cannot delete: ' . $count
-                         . ' firewall(s) are assigned to this site.</div>';
-            } else {
-                db()->prepare('DELETE FROM sites WHERE id = ?')->execute([$site_id]);
-                audit_log('site.delete', [
-                    'object_type' => 'site', 'object_id' => (string)$site_id, 'site_id' => $site_id,
-                    'message' => 'Site deleted',
-                ]);
-                $message = '<div class="alert alert-success">Site deleted.</div>';
-            }
-        } catch (PDOException $e) {
-            error_log('customers.php delete_site: ' . $e->getMessage());
-            $message = '<div class="alert alert-danger">Could not delete the site.</div>';
-        }
+        $r = site_delete((int)$_POST['site_id']);
+        $message = $r['ok'] ? '<div class="alert alert-success">Site deleted.</div>'
+                            : '<div class="alert alert-danger">Cannot delete: ' . htmlspecialchars($r['error']) . '</div>';
     }
 }
 
@@ -304,17 +286,9 @@ require_once __DIR__ . '/inc/header.php';
                                         <?php else: ?>
                                             <span class="text-muted">None</span>
                                         <?php endif; ?>
-                                        <?php if ($can_manage): ?>
-                                        <form method="post" class="mt-1 d-flex gap-1">
-                                            <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
-                                            <input type="hidden" name="customer_id" value="<?php echo $cid; ?>">
-                                            <input type="hidden" name="is_active" value="1">
-                                            <input type="text" name="name" class="form-control form-control-sm" placeholder="Add site" style="max-width:130px">
-                                            <button type="submit" name="add_site" class="btn btn-sm btn-outline-secondary" title="Add site">
-                                                <i class="fa fa-plus"></i>
-                                            </button>
-                                        </form>
-                                        <?php endif; ?>
+                                        <a class="btn btn-sm btn-secondary mt-1" href="/sites.php?customer=<?php echo $cid; ?>">
+                                            <i class="fas fa-location-dot" aria-hidden="true"></i><?php echo $can_manage ? 'Manage sites' : 'View sites'; ?>
+                                        </a>
                                     </td>
                                     <td>
                                         <a class="badge bg-info text-decoration-none"

@@ -442,6 +442,13 @@ include __DIR__ . '/inc/header.php';
                                 <i class="fas fa-network-wired me-2"></i>Network Tools
                             </button>
                         </li>
+                        <?php if (can('vpn.view')): ?>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="vpn-tab" data-bs-toggle="tab" data-bs-target="#vpn" type="button" role="tab">
+                                <i class="fas fa-shield-halved me-2"></i>VPN
+                            </button>
+                        </li>
+                        <?php endif; ?>
                         <li class="nav-item" role="presentation">
                             <button class="nav-link" id="commands-tab" data-bs-toggle="tab" data-bs-target="#commands" type="button" role="tab">
                                 <i class="fas fa-terminal me-2"></i>Command Log
@@ -2377,6 +2384,11 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
+    // #vpn opens the VPN tab (linked from the VPN pages and the topology).
+    if (window.location.hash === '#vpn' && document.getElementById('vpn-tab')) {
+        new bootstrap.Tab(document.getElementById('vpn-tab')).show();
+    }
+
     // Debug: Check if tab elements exist
     const aiTab = document.getElementById('ai');
     const networkTab = document.getElementById('network');
@@ -4034,6 +4046,13 @@ initializeSSHKeys();
 
                     <!-- Security Tab -->
                     <!-- Security Tab -->
+                    <?php if (can('vpn.view')): ?>
+                    <div class="tab-pane fade" id="vpn" role="tabpanel" aria-labelledby="vpn-tab">
+                        <div class="p-3">
+                        <?php require_once __DIR__ . '/inc/vpn/firewall_panel.php'; vpn_firewall_panel($firewall); ?>
+                        </div>
+                    </div>
+                    <?php endif; ?>
                     <div class="tab-pane fade" id="security" role="tabpanel" aria-labelledby="security-tab">
                     
                         <!-- SSH Key Management Section -->

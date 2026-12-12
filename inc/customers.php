@@ -460,3 +460,35 @@ if (!function_exists('normalize_tags')) {
         return $tags ? implode(',', array_keys($tags)) : null;
     }
 }
+
+if (!function_exists('site_delete')) {
+    /**
+     * Delete a site that no firewall is assigned to (3.93.0; was inline in customers.php).
+     * @return array{ok:bool, error:string}
+     */
+    function site_delete(int $siteId): array {
+        try {
+            $s = db()->prepare('SELECT s.name, s.customer_id, c.name AS customer_name FROM sites s JOIN customers c ON c.id = s.customer_id WHERE s.id = ?');
+            $s->execute([$siteId]);
+            $site = $s->fetch(PDO::FETCH_ASSOC);
+            if (!$site) {
+                return ['ok' => false, 'error' => 'Site not found'];
+            }
+            $c = db()->prepare('SELECT COUNT(*) FROM firewalls WHERE site_id = ?');
+            $c->execute([$siteId]);
+            $count = (int)$c->fetchColumn();
+            if ($count > 0) {
+                return ['ok' => false, 'error' => "{$count} firewall(s) are assigned to this site. Move them to another site first."];
+            }
+            db()->prepare('DELETE FROM sites WHERE id = ?')->execute([$siteId]);
+            audit_log('site.delete', [
+                'object_type' => 'site', 'object_id' => (string)$siteId, 'site_id' => $siteId, 'customer_id' => (int)$site['customer_id'],
+                'message' => 'Site deleted: ' . $site['customer_name'] . ' / ' . $site['name'],
+            ]);
+            return ['ok' => true, 'error' => ''];
+        } catch (PDOException $e) {
+            error_log('OPNMGR: site_delete failed: ' . $e->getMessage());
+            return ['ok' => false, 'error' => 'Could not delete the site'];
+        }
+    }
+}
