@@ -147,6 +147,10 @@ if (!function_exists('policy_redact')) {
         if (is_string($data) && preg_match('/-----BEGIN [A-Z ]*PRIVATE KEY-----|\$2[aby]\$\d\d\$/', $data)) {
             return '[redacted]';
         }
+        if (is_string($data) && str_contains($data, 'security_rep_list.php')) {
+            // IP reputation list URLs carry a per-firewall token (3.89.0).
+            $data = (string)preg_replace('/([?&]t=)[0-9a-f]{64}/', '$1[redacted]', $data);
+        }
         return $data;
     }
 }
@@ -490,12 +494,13 @@ if (!function_exists('policy_concrete_objects')) {
      *
      * @return array{objects:array, errors:string[]}
      */
-    function policy_concrete_objects(array $content, array $values, array $ifaces, array $configAliases): array {
+    function policy_concrete_objects(array $content, array $values, array $ifaces, array $configAliases, array $ctx = []): array {
         $errors = [];
         $objects = [];
         $tplAliases = [];
         foreach ($content['components'] as $c) {
             if ($c['type'] === 'alias') { $tplAliases[strtolower((string)$c['name'])] = $c['alias_type']; }
+            if ($c['type'] === 'ip_reputation') { $tplAliases[strtolower((string)$c['name'])] = 'network'; }
             if ($c['type'] === 'management_access') { $tplAliases[strtolower(policy_mgmt_alias_name($c))] = 'network'; }
         }
         $aliasKnown = fn(string $n) => isset($tplAliases[strtolower($n)]) || isset($configAliases[strtolower($n)]);
@@ -618,6 +623,10 @@ if (!function_exists('policy_concrete_objects')) {
                     }
                     break;
 
+                case 'ip_reputation':
+                    $objects = array_merge($objects, policy_reputation_objects($c, $s, $ctx, $checkIface, $errors, $where));
+                    break;
+
                 case 'dns_servers':
                     $list = array_values(array_map('strval', (array)$s['servers']));
                     foreach ($list as $v) { if (!policy_valid_ip($v)) { $errors[] = "{$where}: '{$v}' is not an IP address"; } }
@@ -644,6 +653,75 @@ if (!function_exists('policy_concrete_objects')) {
             }
         }
         return ['objects' => $objects, 'errors' => $errors];
+    }
+}
+
+if (!function_exists('policy_reputation_objects')) {
+    /**
+     * Concrete objects for an ip_reputation component (3.89.0): one URL-table alias and, unless monitoring, block
+     * rules at the top of the rule set. Feeds are checked here so an undeliverable feed blocks the plan.
+     */
+    function policy_reputation_objects(array $c, array $s, array $ctx, callable $checkIface, array &$errors, string $where): array {
+        if (!function_exists('security_rep_url')) {
+            require_once __DIR__ . '/../security/reputation.php';
+        }
+        $out = [];
+        $fw = (int)($ctx['firewall_id'] ?? 0);
+        $tpl = (int)($ctx['template_id'] ?? 0);
+        if ($fw <= 0 || $tpl <= 0) {
+            $errors[] = "{$where}: IP reputation needs a concrete firewall and template";
+            return [];
+        }
+        $name = (string)$s['name'];
+        if (!policy_valid_alias_name($name)) {
+            $errors[] = "{$where}: alias name '{$name}' is invalid";
+        }
+        $feeds = array_values(array_unique(array_map('strval', (array)$s['feeds'])));
+        if (!$feeds) {
+            $errors[] = "{$where}: select at least one feed";
+        }
+        foreach ($feeds as $slug) {
+            $p = security_rep_feed_by_slug($slug);
+            if (!$p) {
+                $errors[] = "{$where}: unknown feed '{$slug}'";
+                continue;
+            }
+            $d = security_rep_delivery_allowed($p);
+            if (!$d['ok']) {
+                $errors[] = "{$where}: feed {$p['name']} cannot be used: {$d['reason']}";
+            }
+        }
+        $dir = (string)$s['direction'];
+        $wan = array_values(array_map('strval', (array)$s['wan_interfaces']));
+        $lan = array_values(array_map('strval', (array)$s['lan_interfaces']));
+        foreach ($wan as $i) { $checkIface($i, $where); }
+        foreach ($lan as $i) { $checkIface($i, $where); }
+        if (in_array($dir, ['inbound', 'both'], true) && !$wan) {
+            $errors[] = "{$where}: inbound blocking needs at least one internet-facing interface";
+        }
+        if (in_array($dir, ['outbound', 'both'], true) && !$lan) {
+            $errors[] = "{$where}: outbound blocking needs at least one internal interface";
+        }
+        $desc = (string)$s['description'];
+        $hours = (int)$s['update_hours'];
+        $out[] = ['kind' => 'alias', 'key' => $c['key'] . '__list', 'origin' => $c['key'], 'name' => $name, 'alias_type' => 'urltable',
+                  'content' => [security_rep_url($fw, $tpl, (string)$c['key'])], 'updatefreq_days' => round($hours / 24, 4),
+                  'description' => $desc . ' (list)', 'excludes_manager' => true];
+        if ((string)$s['mode'] === 'monitor') {
+            return $out;
+        }
+        $rule = fn(string $suffix, array $ifs, string $src, string $dst, string $label) => [
+            'kind' => 'rule', 'key' => $c['key'] . $suffix, 'origin' => $c['key'], 'action' => 'block', 'interfaces' => $ifs,
+            'direction' => 'in', 'ipprotocol' => 'inet46', 'protocol' => 'any', 'source' => $src, 'source_port' => '',
+            'destination' => $dst, 'destination_port' => '', 'log' => (bool)$s['log'], 'floating' => count($ifs) > 1,
+            'position' => 'top', 'description' => $desc . ': ' . $label];
+        if (in_array($dir, ['inbound', 'both'], true) && $wan) {
+            $out[] = $rule('__in', $wan, $name, 'any', 'block inbound from listed addresses');
+        }
+        if (in_array($dir, ['outbound', 'both'], true) && $lan) {
+            $out[] = $rule('__out', $lan, 'any', $name, 'block outbound to listed addresses');
+        }
+        return $out;
     }
 }
 
@@ -706,7 +784,7 @@ if (!function_exists('policy_plan')) {
             return policy_plan_finish($plan, $baseXml, null, $ctx);
         }
 
-        $conc = policy_concrete_objects($ctx['content'], $values, policy_config_interfaces($root), $configAliases);
+        $conc = policy_concrete_objects($ctx['content'], $values, policy_config_interfaces($root), $configAliases, $ctx);
         if ($conc['errors']) {
             $plan['errors'] = array_merge($plan['errors'], $conc['errors']);
             return $plan;
@@ -875,10 +953,21 @@ if (!function_exists('policy_plan_alias')) {
         $info = policy_alias_nodes($root, $dialect);
         $descr = policy_with_marker($o['description'], $tpl, $o['key']);
         $content = $dialect === 'mvc' ? implode("\n", $o['content']) : implode(' ', $o['content']);
-        $fields = $dialect === 'mvc'
-            ? ['enabled' => '1', 'name' => $o['name'], 'type' => $o['alias_type'], 'content' => $content, 'description' => $descr]
-            : ['name' => $o['name'], 'type' => $o['alias_type'], 'address' => $content, 'descr' => $descr];
-        $summary = ['name' => $o['name'], 'type' => $o['alias_type'], 'content' => $o['content']];
+        $isUrl = $o['alias_type'] === 'urltable';
+        if ($isUrl) {
+            // URL table (3.89.0): OPNsense keeps the URL in <content> and the refresh interval in days (<updatefreq>);
+            // pfSense keeps it in <url> with whole days.
+            $fields = $dialect === 'mvc'
+                ? ['enabled' => '1', 'name' => $o['name'], 'type' => 'urltable', 'content' => $o['content'][0],
+                   'updatefreq' => (string)$o['updatefreq_days'], 'description' => $descr]
+                : ['name' => $o['name'], 'type' => 'urltable', 'url' => $o['content'][0],
+                   'updatefreq' => (string)max(1, (int)ceil((float)$o['updatefreq_days'])), 'address' => '', 'descr' => $descr];
+        } else {
+            $fields = $dialect === 'mvc'
+                ? ['enabled' => '1', 'name' => $o['name'], 'type' => $o['alias_type'], 'content' => $content, 'description' => $descr]
+                : ['name' => $o['name'], 'type' => $o['alias_type'], 'address' => $content, 'descr' => $descr];
+        }
+        $summary = ['name' => $o['name'], 'type' => $o['alias_type'], 'content' => policy_redact($o['content'])];
         $plan['managed'][] = ['kind' => 'alias', 'key' => $o['key'], 'name' => $o['name']];
 
         $node = policy_find_managed($info['nodes'], $info['descr'], $tpl, $o['key']);
@@ -917,7 +1006,8 @@ if (!function_exists('policy_plan_alias')) {
         if ($dialect === 'mvc') {
             $new = policy_dom_build($doc, 'alias', [
                 'enabled' => '1', 'name' => $o['name'], 'type' => $o['alias_type'], 'proto' => '', 'interface' => '',
-                'counters' => '0', 'updatefreq' => '', 'content' => $content, 'categories' => '', 'description' => $descr,
+                'counters' => '0', 'updatefreq' => $isUrl ? (string)$o['updatefreq_days'] : '',
+                'content' => $isUrl ? $o['content'][0] : $content, 'categories' => '', 'description' => $descr,
             ], ['uuid' => policy_uuid($tpl, $o['key'])], $indent, $unit);
         } else {
             $new = policy_dom_build($doc, 'alias', $fields, [], $indent, $unit);
@@ -1325,6 +1415,11 @@ if (!function_exists('policy_plan_management_path')) {
                 return policy_ip_in($ip, $ep);
             }
             $a = $tplAlias[strtolower($ep)] ?? null;
+            if ($a !== null && ($a['alias_type'] ?? '') === 'urltable') {
+                // A URL table's content is fetched later: only an OPNManager reputation list, which is composed without
+                // any manager address (security_rep_compose), is known not to contain the manager.
+                return empty($a['excludes_manager']);
+            }
             if ($a !== null) {
                 foreach ($a['content'] as $c) { if (policy_valid_ip($c) || policy_valid_cidr($c)) { if (policy_ip_in($ip, $c)) { return true; } } }
                 return false;
@@ -1353,7 +1448,11 @@ if (!function_exists('policy_plan_management_path')) {
                 continue;
             }
             foreach ($managerIps as $ip) {
-                $inbound = $matches($o['source'], $ip) && $portsHit($o['destination_port']);
+                // A destination that is an OPNManager reputation list never contains the firewall's own addresses
+                // (security_rep_protected_addresses), so the rule cannot match manager -> firewall traffic.
+                $dstA = $tplAlias[strtolower($o['destination'])] ?? null;
+                $dstExcludesFirewall = $dstA !== null && ($dstA['alias_type'] ?? '') === 'urltable' && !empty($dstA['excludes_manager']);
+                $inbound = !$dstExcludesFirewall && $matches($o['source'], $ip) && $portsHit($o['destination_port']);
                 if ($inbound && isset($o['mgmt_sources'])) {
                     // A management_access block rule is preceded by its allow rule.
                     $covered = false;

@@ -6,6 +6,39 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.89.0
+**Released**: December 12, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+Security Center, second increment: IP reputation blocking. Migration 0041. Writing to firewalls stays lab-gated.
+
+- **IP Reputation page** (*Security Center › IP Reputation*): block known malicious sources (inbound), destinations
+  (outbound) or both, or monitor only. Recommended feeds are pre-selected; the advanced options cover interfaces,
+  refresh interval, logging and manual entries. The page saves a policy-template draft, which is then published,
+  assigned and deployed on the normal policy pages.
+- **`ip_reputation` policy component**: one URL-table alias plus block rules at the top of the rule set.
+  - The firewall refreshes the alias itself from OPNManager, every 1, 6 or 24 hours on OPNsense and daily on pfSense.
+  - Rendered for OPNsense (MVC) and pfSense (legacy), and tested on all four configuration fixtures, where
+    re-planning converges.
+  - Unknown or undeliverable feeds, missing interfaces and outbound without internal interfaces block the plan.
+- **List endpoint** `api/security_rep_list.php`:
+  - Authenticated by an HMAC token per firewall, template and component. Anything unknown gets a 404. The token is
+    redacted from stored plans.
+  - The list is composed at fetch time: active feed datasets plus manual block entries, minus allow entries
+    (overlapping networks are split), minus anything covering the manager's or the firewall's own addresses.
+  - Every fetch is recorded as evidence that the data reached the firewall.
+- **Redistribution gate**: a built-in feed whose terms do not clearly allow re-serving it to firewalls is delivered
+  only after an administrator confirms permission (recorded and audited). Custom and customer-specific feeds are
+  allowed.
+- **IP lookup** now says, per firewall, whether an address is blocked there and why: matching entry, allow entry,
+  protected address, or feed not selected. The **Overview** shows protection status: protected, monitor only, and
+  deployed but not fetching.
+- **Fixed:** the policy management-path guard treated a URL-table alias as containing no addresses, because its
+  content is a URL. It now treats any URL table as possibly containing the manager, except OPNManager's own
+  reputation list, which provably excludes manager and firewall addresses.
+- Tests: `tests/security_reputation_test.php` (84 checks). Not applied to a real firewall yet.
+
+---
+
 ## Version 3.88.0
 **Released**: December 12, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 

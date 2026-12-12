@@ -190,6 +190,10 @@ function isActive($page) {
         <i class="fas fa-shield-halved"></i>
         <span>Security Overview</span>
       </a>
+      <a class="sidebar-item <?php echo isActive('security_reputation.php') ?>" href="/security_reputation.php">
+        <i class="fas fa-ban"></i>
+        <span>IP Reputation</span>
+      </a>
       <a class="sidebar-item <?php echo isActive('security_feeds.php') ?>" href="/security_feeds.php">
         <i class="fas fa-rss"></i>
         <span>Threat Intelligence</span>

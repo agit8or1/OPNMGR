@@ -6,7 +6,8 @@
  * entries, and what enforcement applies. Read-only.
  */
 require_once __DIR__ . '/inc/bootstrap.php';
-require_once __DIR__ . '/inc/security/feeds.php';
+require_once __DIR__ . '/inc/policy/policy.php';
+require_once __DIR__ . '/inc/security/reputation.php';
 require_permission('security.view');
 
 $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
@@ -85,7 +86,7 @@ include __DIR__ . '/inc/header.php';
       <div class="card p-3">
         <h6>Enforcement</h6>
         <?php if (!$res['enforcement']): ?>
-          <p class="small text-muted mb-0">No IP reputation policy is deployed to any firewall yet, so being listed does not block anything. Enforcement through policy deployments is the next Security Center increment.</p>
+          <p class="small text-muted mb-0">Not evaluated.</p>
         <?php else: ?>
           <?php foreach ($res['enforcement'] as $e): ?><div class="small mb-1"><?= $h($e['text'] ?? '') ?></div><?php endforeach; ?>
         <?php endif; ?>

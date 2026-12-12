@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-12'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Security Center: threat intelligence'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Security Center: IP reputation blocking'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,20 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.89.0',
+            'date' => '2026-12-12',
+            'type' => 'minor',
+            'title' => 'Security Center: IP reputation blocking',
+            'changes' => [
+                'NEW: IP Reputation page: inbound/outbound/both or monitor only, recommended feeds, saved as a policy template draft',
+                'NEW: ip_reputation policy component: URL-table alias refreshed by the firewall from OPNManager plus top block rules (OPNsense and pfSense rendering), deployed through the normal approve/watchdog/readback pipeline and lab-gated',
+                'NEW: Per-firewall list endpoint with HMAC token; lists exclude allow entries (networks split) and the manager and firewall addresses; each fetch recorded',
+                'NEW: Feeds whose terms do not clearly allow re-serving are not delivered unless an administrator confirms permission',
+                'NEW: IP lookup explains per firewall whether an address is blocked and why; Overview shows protection status',
+                'FIXED: The management-path guard treated a URL-table alias as containing no addresses; it now treats unknown URL tables as possibly containing the manager',
+            ],
+        ],
         [
             'version' => '3.88.0',
             'date' => '2026-12-12',

@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.87.2.
+-- Generated from the reference installation for OPNManager v3.89.0.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -2283,6 +2283,8 @@ CREATE TABLE IF NOT EXISTS `security_feed_providers` (
   `created_by` varchar(100) DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT current_timestamp(),
   `updated_at` timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  `redistribution_confirmed_by` varchar(100) DEFAULT NULL COMMENT 'Administrator who confirmed the terms allow re-serving this feed to firewalls',
+  `redistribution_confirmed_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_feed_slug` (`slug`),
   KEY `idx_feed_due` (`enabled`,`next_refresh_at`)
@@ -2330,6 +2332,20 @@ CREATE TABLE IF NOT EXISTS `security_manual_entries` (
   `revoked_by` varchar(100) DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_manual_active` (`list_kind`,`revoked_at`,`expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `security_rep_fetches` (
+  `firewall_id` int(11) NOT NULL,
+  `template_id` int(11) NOT NULL,
+  `component_key` varchar(48) NOT NULL,
+  `fetched_at` datetime NOT NULL,
+  `entry_count` int(11) NOT NULL DEFAULT 0,
+  `sha256` char(64) NOT NULL,
+  `remote_ip` varchar(45) NOT NULL DEFAULT '',
+  `fetch_count` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`firewall_id`,`template_id`,`component_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -2958,4 +2974,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0037_a
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0038_agit8or_connect.sql', '98a27da5697ee680b032f246be282e0623e589b71e17e7feb712865b21d71f4a');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0039_connect_sync.sql', '5da03995e53a1830c38e65be0308cce6e9b5b736888ce6892d1239b288a4d791');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0040_security_feeds.sql', '8cd1f73e4d56e13db568051d04a970df7f8f7092bdb284fe017e9454f60804b3');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0041_security_reputation.sql', '53a7688662eb74352a7413c7a5c915a9daedc47a36a7b7533701651d243793ed');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');
