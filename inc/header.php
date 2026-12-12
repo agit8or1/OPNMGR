@@ -194,6 +194,10 @@ function isActive($page) {
         <i class="fas fa-ban"></i>
         <span>IP Reputation</span>
       </a>
+      <a class="sidebar-item <?php echo isActive('security_geo.php') ?>" href="/security_geo.php">
+        <i class="fas fa-earth-americas"></i>
+        <span>Geographic Restrictions</span>
+      </a>
       <a class="sidebar-item <?php echo isActive('security_feeds.php') ?>" href="/security_feeds.php">
         <i class="fas fa-rss"></i>
         <span>Threat Intelligence</span>

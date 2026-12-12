@@ -27,6 +27,14 @@ foreach (security_feed_due() as $id) {
     $count[$r['outcome']] = ($count[$r['outcome']] ?? 0) + 1;
     echo date('c') . " feed {$id}: {$r['outcome']} - {$r['detail']}\n";
 }
+// Geolocation dataset (3.90.0): refreshed here because the download is large (CLI only).
+require_once __DIR__ . '/../inc/policy/policy.php';
+require_once __DIR__ . '/../inc/security/geoip.php';
+$geo = security_geo_provider();
+if ($geo && (int)$geo['enabled'] && (!$geo['next_refresh_at'] || strtotime($geo['next_refresh_at']) <= time())) {
+    $r = security_geo_refresh();
+    echo date('c') . " geolocation: {$r['outcome']} - {$r['detail']}\n";
+}
 $msg = implode(', ', array_map(fn($k, $v) => "{$k} {$v}", array_keys($count), $count));
 echo date('c') . ' ' . $msg . "\n";
 // A rejected or failed feed keeps its last-known-good data; the run itself succeeded unless storing failed.

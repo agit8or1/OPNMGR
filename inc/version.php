@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-12'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Security Center: IP reputation blocking'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Security Center: geographic restrictions'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,18 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.90.0',
+            'date' => '2026-12-12',
+            'type' => 'minor',
+            'title' => 'Security Center: geographic restrictions',
+            'changes' => [
+                'NEW: Geographic Restrictions page: United States only, United States and Canada, selected countries, or block selected countries; per service, monitor mode, business purpose and confirmation required',
+                'NEW: DB-IP IP to Country Lite dataset (CC BY 4.0) downloaded by the scheduled job, validated, versioned with held updates and rollback',
+                'NEW: geo_restriction policy component: URL-table alias and one block rule that is never negated, so an empty table blocks nothing; private, manager, firewall and allow-listed addresses are never blocked',
+                'NEW: IP lookup shows the country of an address and what each geographic restriction does with it',
+            ],
+        ],
         [
             'version' => '3.89.0',
             'date' => '2026-12-12',

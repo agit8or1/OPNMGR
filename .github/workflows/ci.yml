@@ -401,6 +401,10 @@ jobs:
       - name: Security reputation suite
         run: php tests/security_reputation_test.php
 
+      # Geographic restrictions: arithmetic, dataset pipeline, composition, rendering.
+      - name: Security GeoIP suite
+        run: php tests/security_geo_test.php
+
       # One enrolment token, one agent - with several requests racing for it.
       - name: Enrolment token concurrency suite
         run: php tests/enrollment_race_test.php

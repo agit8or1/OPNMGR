@@ -111,6 +111,27 @@ if (!function_exists('policy_component_catalog')) {
                 ],
                 'sync' => ['aliases', 'rules'],
             ],
+            // Security Center (3.90.0): country allow or block list as a URL-table alias plus one rule.
+            'geo_restriction' => [
+                'label'  => 'Geographic restriction (Security Center)',
+                'fields' => [
+                    'name'        => ['alias_name', true, null],
+                    'mode'        => ['enum:allow|block', false, 'allow'],
+                    'countries'   => ['list:country', true, null],
+                    'direction'   => ['enum:inbound|outbound', false, 'inbound'],
+                    'interfaces'  => ['iface_list', true, null],
+                    'ports'       => ['list:port', false, []],
+                    'protocol'    => ['enum:any|tcp|udp|tcp/udp', false, 'any'],
+                    'monitor'     => ['bool', false, false],
+                    'log'         => ['bool', false, true],
+                    'update_hours' => ['enum:6|24', false, '24'],
+                    'purpose'     => ['text', true, null],
+                    'owner'       => ['text', false, ''],
+                    'review_date' => ['text', false, ''],
+                    'description' => ['text', false, 'Geographic restriction'],
+                ],
+                'sync' => ['aliases', 'rules'],
+            ],
             'remote_syslog' => [
                 'label'  => 'Remote syslog destination',
                 'fields' => [
@@ -463,6 +484,8 @@ if (!function_exists('policy_component_compat')) {
                         'target' => $rules === 'mvc' ? 'OPNsense/Firewall/Filter/rules/rule' : 'filter/rule'],
             'management_access' => ['supported' => true, 'reason' => '',
                         'target' => 'alias + ' . ($rules === 'mvc' ? 'MVC rule' : 'filter/rule')],
+            'geo_restriction' => ['supported' => true, 'reason' => '',
+                        'target' => 'URL-table alias + ' . ($rules === 'mvc' ? 'MVC rule' : 'filter/rule')],
             'ip_reputation' => ['supported' => true, 'reason' => '',
                         'target' => 'URL-table alias + ' . ($rules === 'mvc' ? 'MVC rules' : 'filter/rule')],
             'dns_servers' => ['supported' => true, 'reason' => '', 'target' => 'system/dnsserver'],

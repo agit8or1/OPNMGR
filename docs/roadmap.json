@@ -270,7 +270,7 @@
     {
       "id": "policy.geoip", "category": "policy", "title": "GeoIP blocking",
       "scope": "current", "development": "early", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "The page and API store country rules, but nothing applies them: not the manager and not the firewalls. The enforcement that is the point of the feature is missing, so this is early-stage, not partial. Since 3.82.0 the page says so. Enforcement needs a local GeoIP database on the manager, or agent-side support that has to be validated on a device first.",
+      "note": "The page and API store country rules, but nothing applies them: not the manager and not the firewalls. The enforcement that is the point of the feature is missing, so this is early-stage, not partial. Since 3.82.0 the page says so. Enforcement needs a local GeoIP database on the manager, or agent-side support that has to be validated on a device first. Since 3.90.0 the enforced replacement is seccenter.geoip; this legacy page still stores rules without applying them.",
       "implementation": ["geoip_blocking.php", "api/geoip_api.php"]
     },
     {
@@ -878,8 +878,11 @@
     },
     {
       "id": "seccenter.geoip", "category": "seccenter", "title": "Geographic restrictions wizard (enforced)",
-      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "Not started in the Security Center. See policy.geoip for the legacy page that stores country rules without enforcing them. GeoLite2 licensing restricts central redistribution."
+      "scope": "current", "development": "substantial", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.90.0: DB-IP country dataset (CC BY 4.0) with held/rejected/last-known-good versions; geo_restriction policy component (URL-table alias + one non-negated block rule; allow mode serves the complement so an empty table fails open; special-use, manager, firewall and allow-listed addresses never blocked); presets US / US+CA / selected / custom block; per-service ports, interfaces, purpose, owner, review date, required business confirmation; monitor mode; lookup shows country and per-firewall effect. Missing: public address / destination system / VPN-only fields, per-restriction trusted networks beyond manual allow entries. Fixture and simulated tests only; never applied to a real firewall.",
+      "implementation": ["inc/security/geoip.php", "security_geo.php", "inc/policy/render.php", "database/migrations/0042_security_geoip.sql"],
+      "tests": ["tests/security_geo_test.php"],
+      "docs": "docs/SECURITY_CENTER.md"
     },
     {
       "id": "seccenter.network_protections", "category": "seccenter", "title": "One-click network protections (management, RDP/SMB exposure, outbound SMTP/DNS, UPnP, broad port forwards)",
