@@ -405,6 +405,10 @@ jobs:
       - name: Security GeoIP suite
         run: php tests/security_geo_test.php
 
+      # Sites and firewall map locations (customer/site address, manual, WAN IP fallback).
+      - name: Firewall location suite
+        run: php tests/firewall_location_test.php
+
       # One enrolment token, one agent - with several requests racing for it.
       - name: Enrolment token concurrency suite
         run: php tests/enrollment_race_test.php

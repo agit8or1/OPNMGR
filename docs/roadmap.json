@@ -513,9 +513,9 @@
     {
       "id": "msp.model", "category": "msp", "title": "Customers, sites and firewalls",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
-      "note": "Organisational grouping for the operator's own staff, with code, timezone, contacts and default maintenance window.",
+      "note": "Organisational grouping for the operator's own staff, with code, timezone, contacts and default maintenance window. 3.90.1 fixed defects the owner reported: sites could not be edited (no address), the firewall details form wrote free-text customer names that bypassed customer_id/site_id, and the site was shown nowhere on firewall pages.",
       "implementation": ["customers.php", "inc/customers.php"],
-      "tests": ["tests/msp_test.php"]
+      "tests": ["tests/firewall_location_test.php", "tests/msp_test.php"]
     },
     {
       "id": "msp.scopes", "category": "msp", "title": "Limit staff to particular customers",
@@ -938,6 +938,13 @@
       "id": "vpn.designer", "category": "vpn", "title": "Visual VPN topology designer and topology templates",
       "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
       "note": "Not started; the read-only topology view exists (vpn.topology items)."
+    },
+    {
+      "id": "msp.map_location", "category": "msp", "title": "Firewall map location from the site or customer address",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.90.1: precedence manual > site address > customer address > WAN-IP geolocation, recorded per firewall; addresses geocoded with OpenStreetMap Nominatim (cached, 1 request/second, off switch address_geocoding_enabled); saving a customer or site address or assigning a firewall relocates it; manual or automatic on the firewall edit page and API. Simulated geocoder in tests; not yet confirmed on the production installation.",
+      "implementation": ["inc/firewall_location.php", "api/get_map_locations.php", "api/set_firewall_location.php", "database/migrations/0043_firewall_locations.sql"],
+      "tests": ["tests/firewall_location_test.php"]
     }
   ]
 }

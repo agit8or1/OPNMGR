@@ -23,38 +23,29 @@ if (!csrf_verify($_POST['csrf_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '')))
 }
 
 $firewall_id = (int)($_POST['firewall_id'] ?? 0);
-$latitude = (float)($_POST['latitude'] ?? 0);
-$longitude = (float)($_POST['longitude'] ?? 0);
-
 if ($firewall_id <= 0) {
     http_response_code(400);
     echo json_encode(['success' => false, 'error' => 'Invalid firewall_id']);
     exit;
 }
+require_firewall_scope($firewall_id);
+require_once __DIR__ . '/../inc/firewall_location.php';
 
-if ($latitude < -90 || $latitude > 90 || $longitude < -180 || $longitude > 180) {
+// automatic=1 clears a manual location: the site or customer address (or IP geolocation) applies again.
+if (!empty($_POST['automatic'])) {
+    $r = location_set_manual($firewall_id, null, null);
+    echo json_encode(['success' => true, 'source' => $r['result']['source'] ?? null, 'reason' => $r['result']['reason'] ?? '']);
+    exit;
+}
+if (!is_numeric($_POST['latitude'] ?? null) || !is_numeric($_POST['longitude'] ?? null)) {
     http_response_code(400);
     echo json_encode(['success' => false, 'error' => 'Invalid coordinates']);
     exit;
 }
-
-try {
-    $stmt = db()->prepare("UPDATE firewalls SET latitude = ?, longitude = ? WHERE id = ?");
-    $stmt->execute([$latitude, $longitude, $firewall_id]);
-
-    echo json_encode([
-        'success' => true,
-        'message' => "Location updated for firewall {$firewall_id}",
-        'latitude' => $latitude,
-        'longitude' => $longitude
-    ]);
-
-} catch (Exception $e) {
-    error_log("set_firewall_location error: " . $e->getMessage());
-    http_response_code(500);
-    echo json_encode([
-        'success' => false,
-        'error' => 'Internal server error'
-    ]);
+$r = location_set_manual($firewall_id, (float)$_POST['latitude'], (float)$_POST['longitude']);
+if (!$r['ok']) {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'error' => $r['error']]);
+    exit;
 }
-?>
+echo json_encode(['success' => true, 'source' => 'manual', 'latitude' => (float)$_POST['latitude'], 'longitude' => (float)$_POST['longitude']]);

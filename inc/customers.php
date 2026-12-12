@@ -205,7 +205,20 @@ if (!function_exists('customer_save')) {
             return ['ok' => false, 'error' => 'Could not save the customer', 'id' => 0];
         }
 
+        customers_relocate('customer', (int)$id);
         return ['ok' => true, 'error' => '', 'id' => (int)$id];
+    }
+}
+
+if (!function_exists('customers_relocate')) {
+    /** Re-locate the firewalls of a customer or site after its address may have changed (3.90.1). Never fails the save. */
+    function customers_relocate(string $kind, int $id): void {
+        try {
+            require_once __DIR__ . '/firewall_location.php';
+            $kind === 'site' ? location_refresh_site($id) : location_refresh_customer($id);
+        } catch (Throwable $e) {
+            error_log('OPNMGR: relocating firewalls failed: ' . $e->getMessage());
+        }
     }
 }
 
@@ -278,6 +291,7 @@ if (!function_exists('site_save')) {
             return ['ok' => false, 'error' => 'Could not save the site', 'id' => 0];
         }
 
+        customers_relocate('site', (int)$id);
         return ['ok' => true, 'error' => '', 'id' => (int)$id];
     }
 }
@@ -351,6 +365,12 @@ if (!function_exists('save_firewall_assignment')) {
                 : 'Firewall assignment cleared',
         ]);
 
+        try {
+            require_once __DIR__ . '/firewall_location.php';
+            location_refresh_firewall($firewallId);
+        } catch (Throwable $e) {
+            error_log('OPNMGR: relocating firewall failed: ' . $e->getMessage());
+        }
         return ['ok' => true, 'error' => ''];
     }
 }

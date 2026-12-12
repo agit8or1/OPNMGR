@@ -488,6 +488,12 @@ include __DIR__ . '/inc/header.php';
                                 <td>
                                     <?php
                                     $customer_display = $firewall["customer_name"] ?: $firewall["customer_group"] ?: '';
+                                    if (!isset($site_names)) {
+                                        $site_names = db()->query('SELECT id, name FROM sites')->fetchAll(PDO::FETCH_KEY_PAIR);
+                                    }
+                                    if (!empty($firewall['site_id']) && isset($site_names[(int)$firewall['site_id']])) {
+                                        $customer_display .= ' / ' . $site_names[(int)$firewall['site_id']];
+                                    }
                                     ?>
                                     <?php if (!empty($customer_display)): ?>
                                         <small class="hover-tooltip" data-tooltip="<?php echo !empty($firewall['customer_name']) ? 'Customer: ' . htmlspecialchars($firewall['customer_name']) : ''; ?><?php echo (!empty($firewall['customer_name']) && !empty($firewall['customer_group'])) ? ' | ' : ''; ?><?php echo !empty($firewall['customer_group']) ? 'Company: ' . htmlspecialchars($firewall['customer_group']) : ''; ?>"><?php echo htmlspecialchars($customer_display); ?></small>

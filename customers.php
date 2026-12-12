@@ -40,6 +40,21 @@ function customers_post_in_scope(array $post): bool
     return true; // adding a customer
 }
 
+/** What happened to map locations after an address was saved (3.90.1). */
+function customers_location_note(string $address): string
+{
+    if (trim($address) === '') {
+        return '';
+    }
+    require_once __DIR__ . '/inc/firewall_location.php';
+    if (location_setting('address_geocoding_enabled', '1') !== '1') {
+        return ' Address lookups are turned off, so firewall map locations do not follow it.';
+    }
+    return location_geocode($address)
+        ? ' Firewall map locations now follow this address.'
+        : ' The address could not be found on the map; firewalls keep their WAN-IP location until it can be. Try a fuller address (street, city, postcode, country).';
+}
+
 // Handle customer and site actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!csrf_verify($_POST['csrf'] ?? '')) {
@@ -55,7 +70,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $result  = customer_save($_POST, $editing ? (int)$_POST['customer_id'] : null);
 
         $message = $result['ok']
-            ? '<div class="alert alert-success">Customer ' . ($editing ? 'updated' : 'added') . '.</div>'
+            ? '<div class="alert alert-success">Customer ' . ($editing ? 'updated' : 'added') . '.' . customers_location_note((string)($_POST['address'] ?? '')) . '</div>'
             : '<div class="alert alert-danger">' . htmlspecialchars($result['error']) . '</div>';
 
     } elseif (isset($_POST['add_site']) || isset($_POST['edit_site'])) {
@@ -63,7 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $result  = site_save($_POST, $editing ? (int)$_POST['site_id'] : null);
 
         $message = $result['ok']
-            ? '<div class="alert alert-success">Site ' . ($editing ? 'updated' : 'added') . '.</div>'
+            ? '<div class="alert alert-success">Site ' . ($editing ? 'updated' : 'added') . '.' . customers_location_note((string)($_POST['address'] ?? '')) . '</div>'
             : '<div class="alert alert-danger">' . htmlspecialchars($result['error']) . '</div>';
 
     } elseif (isset($_POST['delete_customer'])) {
@@ -268,7 +283,13 @@ require_once __DIR__ . '/inc/header.php';
                                             <?php foreach ($csites as $st): ?>
                                                 <div class="d-flex justify-content-between align-items-center">
                                                     <span><i class="fas fa-location-dot me-1 text-muted"></i><?php echo htmlspecialchars($st['name']); ?>
-                                                        <span class="text-muted">(<?php echo (int)$st['firewall_count']; ?>)</span></span>
+                                                        <span class="text-muted">(<?php echo (int)$st['firewall_count']; ?>)</span>
+                                                        <?php if (!empty($st['address'])): ?><br><span class="text-muted ms-3"><?php echo htmlspecialchars($st['address']); ?></span><?php endif; ?></span>
+                                                    <?php if ($can_manage): ?>
+                                                    <button type="button" class="btn btn-link btn-sm p-0 ms-2" title="Edit site" aria-label="Edit site <?php echo htmlspecialchars($st['name']); ?>"
+                                                            data-site="<?php echo htmlspecialchars(json_encode(array_intersect_key($st, array_flip(['id', 'customer_id', 'name', 'code', 'address', 'timezone', 'notes', 'is_active', 'maintenance_window_start', 'maintenance_window_end'])))); ?>"
+                                                            onclick="editSite(this)"><i class="fa fa-pen"></i></button>
+                                                    <?php endif; ?>
                                                     <?php if ($can_manage && (int)$st['firewall_count'] === 0): ?>
                                                     <form method="post" class="d-inline ms-2" onsubmit="return confirm('Delete this site?')">
                                                         <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
@@ -360,6 +381,7 @@ require_once __DIR__ . '/inc/header.php';
                     <div class="mb-3">
                         <label for="editAddress" class="form-label fw-bold">Address</label>
                         <input type="text" class="form-control" id="editAddress" name="address">
+                        <div class="form-text">Street, city, postcode, country. Firewalls of this customer are placed on the map here unless their site has its own address or a manual location.</div>
                     </div>
                     <div class="mb-3">
                         <label for="editCode" class="form-label fw-bold">Customer Code</label>
@@ -405,9 +427,64 @@ require_once __DIR__ . '/inc/header.php';
     </div>
 </div>
 
+
+<!-- Edit Site Modal (3.90.1) -->
+<div class="modal fade" id="editSiteModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Edit Site</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="editSiteForm" method="post">
+                    <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
+                    <input type="hidden" name="site_id" id="siteId">
+                    <input type="hidden" name="customer_id" id="siteCustomerId">
+                    <div class="mb-3"><label for="siteName" class="form-label fw-bold">Site name</label>
+                        <input type="text" class="form-control" id="siteName" name="name" required></div>
+                    <div class="mb-3"><label for="siteAddress" class="form-label fw-bold">Address</label>
+                        <input type="text" class="form-control" id="siteAddress" name="address" placeholder="Street, city, postcode, country">
+                        <div class="form-text">Firewalls at this site are placed on the map at this address (it takes precedence over the customer's address).</div></div>
+                    <div class="mb-3"><label for="siteCode" class="form-label fw-bold">Site code</label>
+                        <input type="text" class="form-control" id="siteCode" name="code" maxlength="32"></div>
+                    <div class="mb-3"><label for="siteTimezone" class="form-label fw-bold">Timezone</label>
+                        <select class="form-select" id="siteTimezone" name="timezone"><option value="">Not set</option>
+                        <?php foreach (timezone_identifiers_list() as $tz): ?><option value="<?php echo htmlspecialchars($tz); ?>"><?php echo htmlspecialchars($tz); ?></option><?php endforeach; ?></select></div>
+                    <div class="mb-3"><label class="form-label fw-bold">Default maintenance window</label>
+                        <div class="input-group"><input type="time" class="form-control" id="siteMwStart" name="maintenance_window_start" aria-label="Window start">
+                        <span class="input-group-text">to</span><input type="time" class="form-control" id="siteMwEnd" name="maintenance_window_end" aria-label="Window end"></div></div>
+                    <div class="mb-3 form-check"><input class="form-check-input" type="checkbox" id="siteIsActive" name="is_active" value="1">
+                        <label class="form-check-label" for="siteIsActive">Active</label></div>
+                    <div class="mb-3"><label for="siteNotes" class="form-label fw-bold">Notes</label>
+                        <textarea class="form-control" id="siteNotes" name="notes" rows="2"></textarea></div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" form="editSiteForm" name="edit_site" class="btn btn-primary">Save site</button>
+            </div>
+        </div>
+    </div>
+</div>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
 
 <script>
+function editSite(btn) {
+    var d = JSON.parse(btn.getAttribute('data-site'));
+    document.getElementById('siteId').value = d.id;
+    document.getElementById('siteCustomerId').value = d.customer_id;
+    document.getElementById('siteName').value = d.name || '';
+    document.getElementById('siteAddress').value = d.address || '';
+    document.getElementById('siteCode').value = d.code || '';
+    document.getElementById('siteTimezone').value = d.timezone || '';
+    document.getElementById('siteNotes').value = d.notes || '';
+    document.getElementById('siteMwStart').value = (d.maintenance_window_start || '').substring(0, 5);
+    document.getElementById('siteMwEnd').value = (d.maintenance_window_end || '').substring(0, 5);
+    document.getElementById('siteIsActive').checked = String(d.is_active) === '1';
+    new bootstrap.Modal(document.getElementById('editSiteModal')).show();
+}
+
 function editCustomer(customerId) {
     // Get customer data via AJAX
     fetch('/get_customer.php?id=' + customerId)
