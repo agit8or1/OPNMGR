@@ -86,14 +86,14 @@
     {
       "id": "agent.checkin", "category": "agent", "title": "Agent check-in with HMAC request signing",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
-      "note": "Both production agents sign every POST. Since 3.85.0 require_signed is the default and the fallback for a missing or invalid setting, and the queued helper fetches (reinstall, backup upload, restore, policy artifact) are signed. The maintainer's installation still runs compatibility, preserved by the upgrade and shown with a warning, until its administrator switches.",
+      "note": "Both production agents sign every POST. Since 3.85.0 require_signed is the default and the fallback for a missing or invalid setting, and the queued helper fetches (reinstall, backup upload, restore, policy artifact) are signed. The maintainer's installation was switched from compatibility to require_signed on 2026-12-12 and both managed firewalls kept checking in, signed.",
       "implementation": ["agent_checkin.php", "inc/agent_auth.php"],
       "tests": ["tests/security_test.php", "tests/agent_signing_test.php", "tests/agent_request_signing_test.php", "tests/platform_checkin_test.php", "tests/agent_auth_policy_test.php"]
     },
     {
       "id": "agent.auth_policy", "category": "agent", "title": "Agent authentication policy: secure default, legacy inventory, exemptions, key rotation",
-      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "3.85.0. Fail-closed mode resolution with administrator-acknowledged legacy modes, Agent authentication page and CLI, per-firewall exemptions, enrolment-only responses under require_signed, overlapping credential rotation, a restore guard and signed helper fetches. Tested against the database with simulated agents; not yet switched to require_signed or rotated on a production firewall, and the pfSense paths have run on fixtures only.",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "not_ready",
+      "note": "3.85.0. Fail-closed mode resolution with administrator-acknowledged legacy modes, Agent authentication page and CLI, per-firewall exemptions, enrolment-only responses under require_signed, overlapping credential rotation, a restore guard and signed helper fetches. 3.85.1 adds one-click remediation from the warning banner. Production: the maintainer's installation upgraded through migration 0037 and was switched to require_signed on 2026-12-12 with both OPNsense firewalls checking in signed. Not yet exercised in production: credential rotation, legacy exemptions, enrolment of a new firewall under require_signed, the restore guard; pfSense paths have run on fixtures only.",
       "implementation": ["inc/agent_auth_policy.php", "inc/agent_auth.php", "agent_authentication.php", "scripts/agent_auth_status.php", "database/migrations/0037_agent_auth_secure_default.sql", "docs/AGENT_AUTH_MIGRATION.md"],
       "tests": ["tests/agent_auth_policy_test.php", "tests/secure_defaults_test.php", "tests/agent_signing_test.php"]
     },

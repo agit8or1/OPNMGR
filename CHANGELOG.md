@@ -6,6 +6,24 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.85.1
+**Released**: December 12, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+One-click remediation for the agent authentication warning. No migrations.
+
+- The red **Security warning** banner (legacy mode in force), and the amber banner for a missing or invalid
+  setting, now carry a **Switch to require_signed** button for users with `security.manage`. It posts with a
+  CSRF token to the Agent authentication page, which re-checks on the server that no enrolled firewall would be
+  refused (never signed and not exempt) before storing `require_signed` and clearing the acknowledgement. The
+  change is audited.
+- When firewalls would be refused, the button is not offered; the banner names how many and links to the
+  inventory, where they can be upgraded or given a time-limited exemption.
+- CLI mode changes no longer record the actor as "(cli) (cli)".
+- The maintainer's installation was switched to `require_signed` on 2026-12-12; both managed firewalls kept
+  checking in, signed, with no authentication failures.
+
+---
+
 ## Version 3.85.0
 **Released**: December 12, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 

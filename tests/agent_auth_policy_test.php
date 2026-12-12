@@ -396,4 +396,62 @@ foreach (['OPNsense' => $opn, 'pfSense' => $pf] as $name => $src) {
     T::ok(preg_match('/agent_credentials.*store_credential|store_credential.*agent_credentials|adopt_credentials/s', $src) === 1, "{$name} agent adopts credentials from any check-in (enrolment and rotation)");
 }
 
+// ===========================================================================
+T::group('One-click remediation (3.85.1)');
+require_once TEST_ROOT . '/inc/permissions.php';
+require_once TEST_ROOT . '/inc/csrf.php';
+if (session_status() !== PHP_SESSION_ACTIVE) { @session_start(); }
+$mkUser = function (string $role) {
+    db()->prepare('INSERT INTO users (username, password, role, is_active) VALUES (?,?,?,1)')
+        ->execute(['__aap_' . $role . '_' . bin2hex(random_bytes(3)), 'x', $role]);
+    return (int)db()->lastInsertId();
+};
+$adminId = $mkUser('admin');
+$readId  = $mkUser('readonly');
+register_shutdown_function(fn() => db()->prepare('DELETE FROM users WHERE id IN (?, ?)')->execute([$adminId, $readId]));
+$asUser = function (int $id, string $role) { $_SESSION['user_id'] = $id; $_SESSION['role'] = $role; };
+
+agent_auth_set_mode('compatibility', 'tester', 'legacy before remediation test');
+// A legacy firewall without exemption blocks the one-click fix.
+db()->prepare('UPDATE firewalls SET agent_auth_legacy_until = NULL WHERE id = ?')->execute([$legacy['id']]);
+$fix = agent_auth_remediation();
+T::ok($fix['needed'] && !$fix['possible'] && $fix['refused'] > 0, 'refused firewalls make the one-click fix unavailable');
+$r = agent_auth_remediate('tester');
+T::ok(!$r['ok'] && agent_auth_policy(true)['mode'] === 'compatibility', 'remediate() refuses on the server and changes nothing');
+$asUser($adminId, 'admin');
+$b = agent_auth_status_banner();
+T::ok(!str_contains($b, 'value="remediate"') && str_contains($b, 'One-click fix unavailable'), 'banner explains why instead of offering the button');
+
+// Exempt every refused firewall: now nothing would be cut off.
+db()->exec("UPDATE firewalls SET agent_auth_legacy_until = DATE_ADD(NOW(), INTERVAL 1 DAY)
+             WHERE hardware_id IS NOT NULL AND hardware_id <> '' AND agent_signing_supported = 0");
+$fix = agent_auth_remediation();
+T::ok($fix['needed'] && $fix['possible'], 'with every enrolled firewall signing or exempt, the fix is offered');
+$b = agent_auth_status_banner();
+T::ok(str_contains($b, 'value="remediate"') && str_contains($b, 'name="csrf" value="' . csrf_token() . '"'), 'admin sees the button, with a CSRF token');
+T::ok(str_contains($b, 'action="/agent_authentication.php"') && str_contains($b, 'method="post"'), 'it posts to the gated page');
+$asUser($readId, 'readonly');
+T::ok(!str_contains(agent_auth_status_banner(), 'value="remediate"'), 'a user without security.manage does not get the button');
+unset($_SESSION['user_id'], $_SESSION['role']);
+T::ok(!str_contains(agent_auth_status_banner(), 'value="remediate"'), 'nor does an anonymous render');
+
+$r = agent_auth_remediate('tester (web)');
+T::ok($r['ok'] && $r['changed'], 'remediate() switches when safe');
+$p = agent_auth_policy(true);
+T::ok($p['mode'] === 'require_signed' && $p['status'] === 'ok' && setting_raw('agent_auth_mode_ack') === null, 'require_signed stored cleanly, acknowledgement cleared');
+T::ok((int)db()->query("SELECT COUNT(*) FROM audit_log WHERE action = 'agent.auth.mode_changed' AND message LIKE '%compatibility to require_signed%'")->fetchColumn() > 0, 'the switch is audited');
+T::eq('', agent_auth_status_banner(), 'and the banner disappears');
+T::ok(agent_auth_remediate('tester')['ok'] && !agent_auth_remediate('tester')['changed'], 'repeating it is a no-op');
+
+// Misconfiguration (not a legacy mode) is fixable the same way.
+db()->exec("UPDATE settings SET value = 'Compat' WHERE name = 'agent_auth_mode'");
+agent_auth_policy(true);
+T::ok(agent_auth_remediation()['possible'], 'an invalid stored value can be fixed with one click');
+agent_auth_remediate('tester');
+T::eq('ok', agent_auth_policy(true)['status'], 'and is replaced by a clean require_signed');
+
+$page = file_get_contents(TEST_ROOT . '/agent_authentication.php');
+T::ok(str_contains($page, "case 'remediate':") && str_contains($page, 'agent_auth_remediate($actor)'), 'the page handles remediate through the server-side check');
+db()->exec("UPDATE firewalls SET agent_auth_legacy_until = NULL");
+
 exit(T::summary());

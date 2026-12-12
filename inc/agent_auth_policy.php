@@ -540,10 +540,60 @@ if (!function_exists('agent_auth_snapshot')) {
     }
 }
 
+if (!function_exists('agent_auth_remediation')) {
+    /**
+     * Can the configuration be fixed with one click, and what would it do?
+     *
+     * The fix is always the same: store require_signed (clearing any
+     * acknowledgement). It is offered only when that cannot cut off an
+     * enrolled firewall, i.e. none would be refused (never signed and not
+     * exempt). Otherwise the operator is pointed at the inventory.
+     *
+     * @return array{needed:bool, possible:bool, refused:int, reason:string}
+     * @since 3.85.1
+     */
+    function agent_auth_remediation(): array {
+        $p = agent_auth_policy();
+        $needed = !($p['status'] === 'ok' && $p['secure']);
+        $refused = 0;
+        try {
+            $refused = agent_auth_inventory_summary(agent_auth_inventory())['refused_under_require_signed'];
+        } catch (Throwable $e) {
+            return ['needed' => $needed, 'possible' => false, 'refused' => 0,
+                    'reason' => 'The firewall inventory could not be read, so the effect of require_signed cannot be checked.'];
+        }
+        if ($refused > 0) {
+            return ['needed' => $needed, 'possible' => false, 'refused' => $refused,
+                    'reason' => sprintf('%d enrolled firewall(s) have never signed and hold no exemption; require_signed would refuse them. Upgrade or exempt them first.', $refused)];
+        }
+        return ['needed' => $needed, 'possible' => $needed, 'refused' => 0, 'reason' => ''];
+    }
+
+    /**
+     * Apply the one-click fix: store require_signed. Re-checks on the server
+     * that no enrolled firewall would be refused at the moment of the change.
+     */
+    function agent_auth_remediate(string $actor): array {
+        $r = agent_auth_remediation();
+        if (!$r['needed']) {
+            return ['ok' => true, 'error' => '', 'changed' => false];
+        }
+        if (!$r['possible']) {
+            return ['ok' => false, 'error' => $r['reason'], 'changed' => false];
+        }
+        $set = agent_auth_set_mode(AGENT_AUTH_DEFAULT_MODE, $actor, 'one-click remediation', 'admin');
+        return ['ok' => $set['ok'], 'error' => $set['error'], 'changed' => $set['ok']];
+    }
+}
+
 if (!function_exists('agent_auth_status_banner')) {
     /**
      * Interface warning for a weaker mode in force, or a stored configuration
      * that is being overridden. '' when require_signed is configured cleanly.
+     *
+     * Since 3.85.1 it carries a one-click "Switch to require_signed" button
+     * for users holding security.manage, when switching cannot refuse an
+     * enrolled firewall; otherwise it says which firewalls block it.
      */
     function agent_auth_status_banner(): string {
         $p = agent_auth_policy();
@@ -551,6 +601,21 @@ if (!function_exists('agent_auth_status_banner')) {
             return '';
         }
         $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+        $fix = agent_auth_remediation();
+        $canFix = function_exists('can') && can('security.manage') && function_exists('csrf_token');
+        $action = '';
+        if ($canFix && $fix['possible']) {
+            $action = '<form method="post" action="/agent_authentication.php" class="d-inline-block mt-2 me-2">'
+                    . '<input type="hidden" name="csrf" value="' . $h(csrf_token()) . '">'
+                    . '<input type="hidden" name="action" value="remediate">'
+                    . '<button type="submit" class="btn btn-sm btn-light">'
+                    . '<i class="fas fa-shield-halved me-1"></i>Switch to require_signed</button>'
+                    . '</form><span class="small">Every enrolled firewall already signs; none will be cut off.</span>';
+        } elseif ($fix['refused'] > 0) {
+            $action = '<div class="small mt-2">One-click fix unavailable: ' . $h($fix['reason'])
+                    . ' <a class="alert-link" href="/agent_authentication.php">Open the inventory</a>.</div>';
+        }
+
         if (!$p['secure']) {
             $ack = $p['ack'] ?? [];
             return '<div class="alert alert-danger mb-3" role="alert">'
@@ -560,12 +625,14 @@ if (!function_exists('agent_auth_status_banner')) {
                  . ' Anyone who learns a firewall\'s hardware ID or API key can impersonate its agent.'
                  . '<div class="small mt-2">Acknowledged by ' . $h($ack['by'] ?? '?') . ' on ' . $h($ack['at'] ?? '?')
                  . ' (' . $h($ack['source'] ?? '?') . '). '
-                 . '<a class="alert-link" href="/agent_authentication.php">Review the inventory and move to require_signed</a>.</div>'
+                 . '<a class="alert-link" href="/agent_authentication.php">Review the inventory</a>.</div>'
+                 . $action
                  . '</div>';
         }
         return '<div class="alert alert-warning mb-3" role="alert">'
              . '<i class="fas fa-key me-2"></i><strong>Agent authentication configuration needs attention.</strong> '
              . $h($p['message'])
-             . ' <a class="alert-link" href="/agent_authentication.php">Agent authentication</a></div>';
+             . ' <a class="alert-link" href="/agent_authentication.php">Agent authentication</a>'
+             . $action . '</div>';
     }
 }
