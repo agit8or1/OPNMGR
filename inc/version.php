@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-12'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Sites and firewall map locations'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Address lookup with suite numbers'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,15 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.90.2',
+            'date' => '2026-12-12',
+            'type' => 'patch',
+            'title' => 'Address lookup with suite numbers',
+            'changes' => [
+                'FIXED: Addresses with a suite, unit, floor, room or "#" number were not found on the map; the lookup now retries without that part',
+            ],
+        ],
         [
             'version' => '3.90.1',
             'date' => '2026-12-12',
