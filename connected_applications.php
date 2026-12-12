@@ -27,6 +27,10 @@ $shownCode = null;
 $testResult = null;
 $testFor = 0;
 
+if (isset($_SESSION['connect_flash'])) {
+    [$noticeType, $notice] = $_SESSION['connect_flash'];
+    unset($_SESSION['connect_flash']);
+}
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!csrf_verify($_POST['csrf'] ?? '')) {
         [$notice, $noticeType] = ['Invalid CSRF token.', 'danger'];
@@ -139,6 +143,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     connect_audit('connect.mapping.changed', $id, "Customer mapping revoked by {$actor}");
                     $notice = 'Mapping removed: that customer is unreachable through this connection immediately.';
                     break;
+                case 'sync_settings':
+                    require_once __DIR__ . '/inc/connect/sync.php';
+                    $set = [];
+                    foreach (array_keys(CONNECT_SYNC_KINDS) as $k) {
+                        $set["sync_{$k}"] = !empty($_POST["sync_{$k}"]) ? 1 : 0;
+                    }
+                    $set['share_hardware'] = !empty($_POST['share_hardware']) ? 1 : 0;
+                    connect_update($id, $set);
+                    connect_audit('connect.sync.settings', $id, "Synchronisation settings changed by {$actor}", $set);
+                    $notice = 'Synchronisation settings saved. Changes are sent every five minutes.';
+                    break;
+                case 'sync_now':
+                    require_once __DIR__ . '/inc/connect/sync.php';
+                    $t = connect_sync_run($id);
+                    $notice = "Synchronisation: {$t['sent']} sent, {$t['unchanged']} unchanged, {$t['failed']} failed, {$t['skipped']} skipped.";
+                    break;
+                case 'routing_template':
+                    require_once __DIR__ . '/inc/connect/routing.php';
+                    $cust = (int)($_POST['template_customer'] ?? 0);
+                    $r = connect_routing_template_apply($id, (string)($_POST['template'] ?? ''), $actor, $cust > 0 ? $cust : null);
+                    if (!$r['ok']) {
+                        throw new RuntimeException($r['error']);
+                    }
+                    $notice = $r['created'] ? 'Routing rule created. Edit or delete it on the Integrations page.' : 'That template is already applied.';
+                    break;
+                case 'qc_start':
+                    require_once __DIR__ . '/inc/connect/quick_connect.php';
+                    $egress = preg_split('/[\s,]+/', (string)($_POST['egress'] ?? ''), -1, PREG_SPLIT_NO_EMPTY);
+                    $url = connect_qc_start((string)$_POST['peer_url'], $egress, array_map('intval', (array)($_POST['offer'] ?? [])), $actor, session_id());
+                    header('Location: ' . $url, true, 303);
+                    exit;
                 case 'retry_inbound':
                     db()->prepare('UPDATE connect_inbound_events SET state = "failed" WHERE connection_id = ? AND state = "failed"')->execute([$id]);
                     $n = 0;
@@ -273,6 +308,17 @@ include __DIR__ . '/inc/header.php';
           <label class="small"><input type="checkbox" name="private_network" value="1"> The address is on a private network (I approve it)</label>
           <button class="btn btn-primary btn-sm">Send pairing request</button>
         </form>
+        <form method="post" class="border rounded p-2 vstack gap-2 mt-2">
+          <input type="hidden" name="csrf" value="<?= $h(csrf_token()) ?>"><input type="hidden" name="action" value="qc_start">
+          <div class="small"><strong>Or Quick Connect</strong> (no code): you are sent to Clientst0r to sign in and approve there, then brought back
+            here. Both sides still compare the 8-digit code and approve.</div>
+          <input name="peer_url" class="form-control form-control-sm" placeholder="https://clientst0r.example.com" required aria-label="Clientst0r address">
+          <input name="egress" class="form-control form-control-sm font-monospace" placeholder="This server's outbound address as Clientst0r sees it, e.g. 203.0.113.10/32" required aria-label="Outbound address">
+          <select name="offer[]" multiple class="form-select form-select-sm" size="3" aria-label="Customers to offer">
+            <?php foreach ($customers as $cid => $cname): ?><option value="<?= (int)$cid ?>"><?= $h($cname) ?></option><?php endforeach; ?>
+          </select>
+          <button class="btn btn-outline-primary btn-sm">Quick Connect</button>
+        </form>
       </div>
       <?php endif; ?>
     </div>
@@ -322,13 +368,15 @@ include __DIR__ . '/inc/header.php';
         <div class="mb-1">Customers it may name (the peer's id for each; leave empty to keep a customer unreachable):</div>
         <table class="table table-sm table-dark mb-2"><tbody>
         <?php
-          $suggest = [];
-          foreach ($peerGrants as $pg) { $suggest[(int)$pg['customer_id']] = $pg['remote_tenant_id']; }
-          foreach ($proposed as $pt) { foreach ($customers as $cuid => $cname) { if (strcasecmp(trim((string)($pt['label'] ?? '')), $cname) === 0) { $suggest[$cuid] ??= (string)$pt['id']; } } }
-          foreach ($customers as $cuid => $cname): ?>
-          <tr><td><?= $h($cname) ?></td><td><input name="map[<?= (int)$cuid ?>]" value="<?= $h($suggest[$cuid] ?? '') ?>" class="form-control form-control-sm" placeholder="peer tenant id" aria-label="Peer tenant for <?= $h($cname) ?>"></td>
-            <td class="text-muted"><?= isset($suggest[$cuid]) ? 'suggested (exact name / peer grant) - confirm' : '' ?></td></tr>
+          require_once __DIR__ . '/inc/connect/mapping.php';
+          $suggest = connect_mapping_suggestions($cid, is_array($proposed) ? $proposed : []);
+          foreach ($customers as $cuid => $cname): $sg = $suggest[$cuid] ?? null; ?>
+          <tr><td><?= $h($cname) ?></td><td><input name="map[<?= (int)$cuid ?>]" value="<?= $h($sg['tenant'] ?? '') ?>" class="form-control form-control-sm" placeholder="peer tenant id" aria-label="Peer tenant for <?= $h($cname) ?>"></td>
+            <td class="text-muted"><?= $sg ? $h("suggested ({$sg['confidence']}): {$sg['reason']} - confirm") : '' ?></td></tr>
         <?php endforeach; ?>
+        </tbody></table>
+        <?php if ($proposed): ?><div class="mb-1 text-muted">Customers <?= $h($c['peer_display_name']) ?> offered: <?= $h(implode(', ', array_map(fn($p) => ($p['label'] ?? '') . ' (' . ($p['id'] ?? '') . ')', array_slice($proposed, 0, 30)))) ?></div><?php endif; ?>
+        <table class="d-none"><tbody>
         </tbody></table>
         <button class="btn btn-success btn-sm" name="action" value="approve">Approve</button>
         <button class="btn btn-outline-danger btn-sm" name="action" value="reject">Reject</button>
@@ -351,6 +399,47 @@ include __DIR__ . '/inc/header.php';
           <button class="btn btn-outline-light btn-sm" name="action" value="map">Map</button></form>
         <?php endif; ?>
         <div class="text-muted mt-1">Unmapped customers are never sent to <?= $h($c['peer_display_name']) ?>, and it cannot name them.</div>
+      </details>
+    <?php endif; ?>
+    <?php if ($c['state'] === 'active'): require_once __DIR__ . '/inc/connect/sync.php';
+          $accepts = json_decode((string)($c['peer_events'] ?? ''), true) ?: [];
+          $profileOk = str_contains($c['negotiated_extensions'], CONNECT_PROFILE_EXTENSION);
+          $ss = db()->prepare('SELECT kind, COUNT(*) n, SUM(last_error IS NOT NULL) errs, MAX(sent_at) last FROM connect_sync_state WHERE connection_id = ? GROUP BY kind');
+          $ss->execute([$cid]); $syncRows = []; foreach ($ss->fetchAll(PDO::FETCH_ASSOC) as $sr) { $syncRows[$sr['kind']] = $sr; } ?>
+      <details class="mt-2 small"><summary>Synchronisation (last run <?= $h($c['last_sync_at'] ?? 'never') ?>)</summary>
+        <?php if (!$profileOk): ?><div class="text-warning">The <?= CONNECT_PROFILE ?> profile was not negotiated with this peer: nothing beyond alerts can be sent.</div><?php endif; ?>
+        <form method="post" class="mt-1">
+          <input type="hidden" name="csrf" value="<?= $h(csrf_token()) ?>"><input type="hidden" name="id" value="<?= $cid ?>">
+          <table class="table table-sm table-dark mb-1"><thead><tr><th>Send</th><th>Peer accepts</th><th>Firewalls</th><th>Last sent</th><th>Errors</th></tr></thead><tbody>
+          <?php foreach (CONNECT_SYNC_KINDS as $k => $type): $acc = in_array($type, $accepts, true); $sr = $syncRows[$k] ?? null; ?>
+            <tr><td><label><input type="checkbox" name="sync_<?= $k ?>" value="1" <?= !empty($c["sync_{$k}"]) ? 'checked' : '' ?> <?= can('connect.manage') ? '' : 'disabled' ?>> <?= $h(ucfirst($k)) ?></label></td>
+              <td><?= $acc ? 'yes' : '<span class="text-muted">no</span>' ?></td><td><?= (int)($sr['n'] ?? 0) ?></td><td><?= $h($sr['last'] ?? '—') ?></td><td><?= (int)($sr['errs'] ?? 0) ?></td></tr>
+          <?php endforeach; ?></tbody></table>
+          <label><input type="checkbox" name="share_hardware" value="1" <?= !empty($c['share_hardware']) ? 'checked' : '' ?> <?= can('connect.manage') ? '' : 'disabled' ?>> Include model and serial number (OPNManager does not collect these yet: sent as unknown)</label>
+          <div class="text-muted">Only customers the peer granted are synchronised. No configuration, credentials, keys or logs are ever sent. Unknown values are sent as unknown.</div>
+          <?php if (can('connect.manage')): ?>
+          <button class="btn btn-outline-light btn-sm mt-1" name="action" value="sync_settings">Save</button>
+          <button class="btn btn-outline-light btn-sm mt-1" name="action" value="sync_now">Sync now</button>
+          <?php endif; ?>
+        </form>
+      </details>
+    <?php endif; ?>
+    <?php if ($c['state'] === 'active'): require_once __DIR__ . '/inc/connect/routing.php'; $routes = connect_routes($cid); ?>
+      <details class="mt-2 small" <?= $routes ? '' : 'open' ?>><summary>Alert routing (<?= count($routes) ?> rule<?= count($routes) === 1 ? '' : 's' ?>)</summary>
+        <?php if (!$routes): ?><div class="text-warning">No routing rule sends to this connection yet: no alert is sent until one exists.</div><?php endif; ?>
+        <ul class="mb-1"><?php foreach ($routes as $rt): ?><li><?= $h($rt['name']) ?><?= $rt['enabled'] ? '' : ' (disabled)' ?></li><?php endforeach; ?></ul>
+        <?php if (can('connect.manage')): ?>
+        <form method="post" class="d-flex flex-wrap gap-1 align-items-center"><input type="hidden" name="csrf" value="<?= $h(csrf_token()) ?>"><input type="hidden" name="id" value="<?= $cid ?>">
+          <select name="template" class="form-select form-select-sm w-auto" aria-label="Routing template">
+            <?php foreach (CONNECT_ROUTING_TEMPLATES as $key => $tpl): ?><option value="<?= $h($key) ?>" title="<?= $h($tpl['description']) ?>"><?= $h($tpl['label']) ?></option><?php endforeach; ?>
+          </select>
+          <select name="template_customer" class="form-select form-select-sm w-auto" aria-label="Limit to customer"><option value="0">All mapped customers</option>
+            <?php foreach ($customers as $cuid => $cname): ?><option value="<?= (int)$cuid ?>"><?= $h($cname) ?></option><?php endforeach; ?></select>
+          <button class="btn btn-outline-light btn-sm" name="action" value="routing_template">Add rule from template</button>
+          <a class="btn btn-link btn-sm" href="/integration_routes.php">Edit rules</a>
+        </form>
+        <div class="text-muted mt-1">Only incidents are routed; blocked connections and individual log lines are never sent as tickets. Only mapped customers are sent.</div>
+        <?php endif; ?>
       </details>
     <?php endif; ?>
     <?php if ($testFor === $cid && $testResult): ?>

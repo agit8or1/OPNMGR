@@ -579,18 +579,25 @@
     },
     {
       "id": "integ.clientst0r_inventory", "category": "integ", "title": "Clientst0r: firewall inventory, health, VPN, posture and drift sync",
-      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "The opnmgr-clientst0r/1 contract defines opnmgr.firewall.inventory, .health, opnmgr.vpn.status, opnmgr.security.posture and opnmgr.config.drift; OPNManager does not send them yet."
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.87.0. Per-connection opt-in per kind; changes plus daily reconciliation; removals; monotonic revisions; unknown values sent as null (CPU, risk score, hardware, reputation/GeoIP/DNS/exposure controls are not measured). Simulated-peer tests only.",
+      "implementation": ["inc/connect/sync.php", "cron/connect_sync.php", "database/migrations/0039_connect_sync.sql"],
+      "tests": ["tests/agit8or_connect_test.php"],
+      "docs": "docs/AGIT8OR_CONNECT.md"
     },
     {
       "id": "integ.connect_quick_connect", "category": "integ", "title": "Agit8or Connect Quick Connect (browser-mediated pairing) in OPNManager",
-      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "The vendored PHP SDK implements Quick Connect 1.1 (every qc-* vector passes there); OPNManager's pages and endpoints for it are not built. Pairing uses the code flow."
+      "scope": "current", "development": "substantial", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.87.0: OPNManager as initiator (invitation with egress, session-bound callback, accept and discovery checks, exchange with PKCE and DPoP, SAS). Not a responder: no qc_authorize / qc_exchange / source-binding rule, so a peer starting the pairing uses a pairing code. Simulated-peer tests only.",
+      "implementation": ["inc/connect/quick_connect.php", "connect_qc_callback.php"],
+      "tests": ["tests/agit8or_connect_test.php"]
     },
     {
       "id": "integ.connect_routing_templates", "category": "integ", "title": "Starter alert routing templates for connected applications",
-      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "Critical only / standard MSP / security / VPN / full monitoring presets are not built; the existing routing rules apply to the Connect destination."
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.87.0: Critical only, Standard MSP, Security events, VPN monitoring, Full monitoring, optionally per customer; ordinary routing rules, idempotent.",
+      "implementation": ["inc/connect/routing.php"],
+      "tests": ["tests/agit8or_connect_test.php"]
     },
     {
       "id": "integ.m0nitor", "category": "integ", "title": "m0nitor connector",

@@ -66,11 +66,12 @@ if (!function_exists('connect_create_invitation')) {
         $uuid = Bytes::uuid4();
         $negotiated = connect_negotiate($disc['document']);
         db()->prepare('INSERT INTO connect_connections (uuid, role, flow, state, peer_app_type, peer_display_name, peer_app_version, peer_installation_id,
-                           peer_origin, peer_discovery_url, peer_endpoints, negotiated_extensions, scopes_requested, private_network, created_by)
-                       VALUES (?, "initiator", "code", "pending_pairing", ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+                           peer_origin, peer_discovery_url, peer_endpoints, negotiated_extensions, scopes_requested, private_network, created_by, peer_events)
+                       VALUES (?, "initiator", "code", "pending_pairing", ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
             ->execute([$uuid, mb_substr((string)$disc['app']['type'], 0, 40), mb_substr((string)($disc['app']['display_name'] ?? ''), 0, 120),
                        mb_substr((string)($disc['app']['version'] ?? ''), 0, 40), (string)$disc['app']['installation_id'], $disc['origin'], $disc['url'],
-                       json_encode($disc['endpoints']), json_encode($negotiated ?: new \stdClass()), implode(' ', $requested), $privateNetwork ? 1 : 0, $actor]);
+                       json_encode($disc['endpoints']), json_encode($negotiated ?: new \stdClass()), implode(' ', $requested), $privateNetwork ? 1 : 0, $actor,
+                       json_encode(array_values(array_filter((array)($disc['document']['events'] ?? []), 'is_string')))]);
         $connId = (int)db()->lastInsertId();
         try {
             $key = connect_new_local_key($connId);
@@ -190,6 +191,22 @@ if (!function_exists('connect_create_invitation')) {
             }
             connect_audit('connect.pairing.local_rejected', $connectionId, "Pairing with {$c['peer_display_name']} rejected by {$actor}");
             return;
+        }
+        if ($c['role'] === 'responder') {
+            // We never fetched anything when the unauthenticated request arrived (PROTOCOL.md §5.2); now that an
+            // administrator approves, read the peer's discovery and require the identity it signed.
+            $url = (string)$c['peer_discovery_url'];
+            if (!preg_match('#^https://#', $url)) {
+                throw new ConnectError(ConnectError::INVALID_REQUEST, 'the peer did not give an https discovery address');
+            }
+            $disc = connect_fetch_discovery($url, (bool)$c['private_network']);
+            if ($disc['app']['installation_id'] !== $c['peer_installation_id']) {
+                throw new ConnectError(ConnectError::IDENTITY_MISMATCH, 'the discovery document belongs to another installation than the one that signed the request', 403);
+            }
+            connect_update($connectionId, ['peer_origin' => $disc['origin'], 'peer_endpoints' => json_encode($disc['endpoints']),
+                'negotiated_extensions' => json_encode(connect_negotiate($disc['document']) ?: new \stdClass()),
+                'peer_events' => json_encode(array_values(array_filter((array)($disc['document']['events'] ?? []), 'is_string')))]);
+            $c = connect_connection($connectionId);
         }
         $asked = array_values(array_filter(explode(' ', $c['peer_requested_scopes'])));
         $allowed = array_keys(array_filter(CONNECT_SCOPES, fn($s) => $s['available'] && in_array($s['risk'], ['read', 'write'], true)));
