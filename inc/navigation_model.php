@@ -73,6 +73,7 @@ if (!function_exists('opnmgr_nav_model')) {
                 ['label' => 'Settings', 'href' => '/settings.php', 'icon' => 'fa-sliders',
                  'pages' => ['settings.php', 'branding.php', 'smtp_settings.php', 'proxy_settings.php', 'ai_settings.php', 'health_monitor.php', 'system_update.php', 'system_backup.php'],
                  'cap' => 'settings.manage'],
+                ['label' => 'Dashboard templates', 'href' => '/dashboard_templates.php', 'icon' => 'fa-layer-group', 'pages' => ['dashboard_templates.php'], 'cap' => 'dashboard.templates'],
                 ['label' => 'Scheduled jobs', 'href' => '/settings_tasks.php', 'icon' => 'fa-clock', 'pages' => ['settings_tasks.php'], 'cap' => 'settings.manage'],
                 ['label' => 'Logs', 'href' => '/logs.php', 'icon' => 'fa-list', 'pages' => ['logs.php', 'nginx_logs.php'], 'cap' => 'settings.manage'],
                 ['label' => 'Command queue', 'href' => '/admin_queue.php', 'icon' => 'fa-list-check', 'pages' => ['admin_queue.php'], 'cap' => 'command.view'],

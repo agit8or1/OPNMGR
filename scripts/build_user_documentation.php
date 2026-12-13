@@ -128,17 +128,20 @@ $content = $style . <<<'HTML'
 HTML;
 
 $content .= '<h2 class="doc-h">The dashboard</h2>';
-$content .= '<p>The dashboard answers one question: is anything wrong right now, and where.</p>';
+$content .= '<p>The dashboard answers one question first: is anything wrong right now, and where. Every part of it is a widget you can move, resize, replace or hide, and you can keep several named layouts.</p>';
 $content .= figure('fleet-dashboard-dark.png',
-    'The fleet dashboard. Counters across the top, every firewall beneath, and a map of where they are.',
+    'The dashboard (3.103.0). Summary cards across the top, then widgets: what needs attention, the firewalls, recent activity, a map, security coverage and fleet status.',
     [
-        ['x' => 8.5,  'y' => 19.5, 'text' => '<b>Navigation.</b> Grouped by what you are doing: the fleet itself under <em>Main</em>, everything that watches it under <em>Monitoring</em>, your own account below that.'],
-        ['x' => 20.0, 'y' => 7.5, 'text' => '<b>Fleet counters.</b> Total, online, offline, updates pending, average health. Each is a link into the filtered list &mdash; click <em>Offline</em> to see only those.'],
-        ['x' => 46.5, 'y' => 15.5, 'text' => '<b>Problem tiles.</b> These appear <em>only when the number is not zero</em>: reboots required, gateways down, VPNs down, drift, expiring certificates, critical incidents. A row of zeros would be noise, so an empty strip here means nothing needs you.'],
-        ['x' => 93.0, 'y' => 19.8, 'text' => '<b>Auto-refresh.</b> Off by default. The dashboard is a snapshot, not a live feed &mdash; agents report every two minutes, so refreshing faster than that shows you the same data again.'],
-        ['x' => 84.0, 'y' => 38.0, 'text' => '<b>Firewall health.</b> One row per firewall with its health score, uptime, last check-in and agent version. <em>Checkin</em> is the column that matters most: if it is drifting past a few minutes, that firewall is not reporting.'],
+        ['x' => 46.5, 'y' => 8.0, 'text' => '<b>Critical marker.</b> Critical incidents and offline firewalls. It stays here even if you hide the Needs attention widget, and links to the incidents.'],
+        ['x' => 89.9, 'y' => 8.0, 'text' => '<b>Customize.</b> Drag widgets by their header, resize them from a corner, add more from the catalog, and save. Layouts are saved for you on the server, so they follow you to any browser. The menu beside the layout name switches, duplicates and renames layouts; the screen button starts wallboard mode for a NOC display.'],
+        ['x' => 48.0, 'y' => 14.5, 'text' => '<b>Summary cards.</b> Each links to the page behind it and explains its number on hover. In Customize mode you can reorder, hide or add cards.'],
+        ['x' => 44.0, 'y' => 22.1, 'text' => '<b>Needs attention.</b> Incidents and outages, most severe first. Several of one kind become one row you can expand. Acknowledge an incident here; it still resolves itself when the condition clears.'],
+        ['x' => 30.5, 'y' => 41.7, 'text' => '<b>Firewall inventory.</b> Search, filter, sort and page through every firewall. The star makes a firewall a favourite; the dashboard filters can then show favourites only. Click a row to open the firewall.'],
+        ['x' => 85.0, 'y' => 35.0, 'text' => '<b>Locations.</b> Colour and symbol show each firewall\'s state. Click the map before zooming with the scroll wheel; the buttons fit everything, reset, centre on this server, change the style and remember the view.'],
+        ['x' => 85.0, 'y' => 51.5, 'text' => '<b>Security overview.</b> Coverage at a glance. <em>Not measured</em> means OPNManager does not collect that yet; it is never shown as zero.'],
     ]
 );
+$content .= '<p>The full guide, including templates for each role, wallboard mode and how to add widgets, is in <code>docs/DASHBOARD.md</code>.</p>';
 
 $content .= '<h2 class="doc-h">Adding a firewall</h2>';
 $content .= '<p>Enrollment installs the agent and registers the firewall in one command. You need shell access to the firewall once; after that it checks in by itself.</p>';

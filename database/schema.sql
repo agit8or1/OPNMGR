@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.102.0.
+-- Generated from the reference installation for OPNManager v3.102.1.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -877,6 +877,84 @@ CREATE TABLE IF NOT EXISTS `customers` (
   KEY `idx_customers_name` (`name`),
   KEY `idx_is_active` (`is_active`),
   KEY `idx_code` (`code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `dashboard_favorites` (
+  `user_id` int(11) NOT NULL,
+  `firewall_id` int(11) NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`user_id`,`firewall_id`),
+  KEY `idx_firewall` (`firewall_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `dashboard_layouts` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `user_id` int(11) NOT NULL,
+  `name` varchar(64) NOT NULL,
+  `layout_json` mediumtext NOT NULL COMMENT '{"lg":[{id,type,x,y,w,h,config}],"sm":[...]|null}',
+  `settings_json` text NOT NULL COMMENT 'refresh, density, summary cards, filters, map view',
+  `schema_version` smallint(6) NOT NULL DEFAULT 1,
+  `revision` int(11) NOT NULL DEFAULT 1,
+  `is_default` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'the layout opened when the dashboard loads',
+  `source_template_id` int(11) DEFAULT NULL COMMENT 'template this copy was made from; locked widgets are enforced',
+  `source_template_version` int(11) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_user_name` (`user_id`,`name`),
+  KEY `idx_user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `dashboard_template_versions` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `template_id` int(11) NOT NULL,
+  `version` int(11) NOT NULL,
+  `name` varchar(64) NOT NULL,
+  `description` varchar(255) NOT NULL DEFAULT '',
+  `layout_json` mediumtext NOT NULL,
+  `settings_json` text NOT NULL,
+  `locked_json` text NOT NULL,
+  `roles` varchar(255) NOT NULL DEFAULT '',
+  `created_by` varchar(64) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_template_version` (`template_id`,`version`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `dashboard_templates` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `name` varchar(64) NOT NULL,
+  `description` varchar(255) NOT NULL DEFAULT '',
+  `layout_json` mediumtext NOT NULL,
+  `settings_json` text NOT NULL,
+  `locked_json` text NOT NULL COMMENT 'widget instance ids whose position, size and presence are locked in copies',
+  `schema_version` smallint(6) NOT NULL DEFAULT 1,
+  `version` int(11) NOT NULL DEFAULT 1,
+  `roles` varchar(255) NOT NULL DEFAULT '' COMMENT 'comma-separated roles this template is the starting layout for',
+  `new_user_default` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'starting layout for roles without an assigned template',
+  `created_by` varchar(64) DEFAULT NULL,
+  `updated_by` varchar(64) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_name` (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `dashboard_user_prefs` (
+  `user_id` int(11) NOT NULL,
+  `prefs_json` text NOT NULL COMMENT 'filter presets, NOC rotation and display options',
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -3313,4 +3391,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0047_e
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0048_exposure_scoring.sql', '277cfef1fb473e3f4c36f0d5f655b02d145ab2703868fc458c06c0bb3dd852a2');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0049_vpn_openvpn.sql', 'd456f9f285ad9ceea19b37bab49532fd2ed7451c61ce181230fa27deaffcbd50');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0050_vpn_ipsec.sql', '1170784ccf3ad649981d6cafcefc5804f4a088cfdb2a273110407d67e5ec565e');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0051_dashboard_layouts.sql', '379eff17c2d680e8680c4190535ab01e6537c7013acb8752bff46acb04417c9e');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

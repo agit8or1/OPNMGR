@@ -15,7 +15,7 @@ export default [
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'script',
-      globals: { ...globals.browser, bootstrap: 'readonly', Chart: 'readonly', L: 'readonly', opnmgrConfirm: 'readonly', opnmgrEvery: 'readonly' },
+      globals: { ...globals.browser, bootstrap: 'readonly', Chart: 'readonly', L: 'readonly', GridStack: 'readonly', opnmgrConfirm: 'readonly', opnmgrEvery: 'readonly' },
     },
   },
   {

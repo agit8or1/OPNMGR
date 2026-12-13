@@ -1,0 +1,37 @@
+<?php
+/**
+ * Actions taken from dashboard widgets (3.103.0). Only actions the application already supports are offered here,
+ * each with its own capability and a scope check; nothing is acknowledged or resolved automatically.
+ *
+ * POST application/json {csrf, action: "acknowledge", incident_id, note?} -> {ok, error}
+ */
+require_once __DIR__ . '/../inc/bootstrap.php';
+require_once __DIR__ . '/../inc/alerting.php';
+header('Content-Type: application/json');
+header('Cache-Control: no-store');
+require_permission('dashboard.view');
+
+$raw = (string)file_get_contents('php://input', false, null, 0, 8193);
+$in = strlen($raw) <= 8192 ? json_decode($raw, true) : null;
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !is_array($in) || !csrf_verify($in['csrf'] ?? '')) {
+    http_response_code(400);
+    echo json_encode(['ok' => false, 'error' => 'Invalid request']);
+    exit;
+}
+
+switch ((string)($in['action'] ?? '')) {
+    case 'acknowledge':
+        require_permission('alert.acknowledge');
+        $iid = (int)($in['incident_id'] ?? 0);
+        if ($iid <= 0 || !alert_incident_in_scope($iid)) {
+            http_response_code(404);
+            echo json_encode(['ok' => false, 'error' => 'Incident not found']);
+            exit;
+        }
+        $r = alert_acknowledge($iid, mb_substr(trim((string)($in['note'] ?? 'Acknowledged from the dashboard')), 0, 255));
+        echo json_encode(['ok' => (bool)($r['ok'] ?? $r['success'] ?? false), 'error' => (string)($r['error'] ?? $r['message'] ?? '')]);
+        break;
+    default:
+        http_response_code(400);
+        echo json_encode(['ok' => false, 'error' => 'Unknown action']);
+}

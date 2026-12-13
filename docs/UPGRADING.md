@@ -18,6 +18,16 @@ a database backup first.
 
 ---
 
+## Upgrading to 3.103.0
+
+One migration, `0051_dashboard_layouts.sql`: five new tables for dashboard layouts, templates, template versions,
+preferences and favourites (run `php scripts/migrate.php`). A new capability, `dashboard.templates`, is given to
+administrators. Everyone starts on the built-in dashboard layout; no existing data changes. If the map should use a
+tile provider other than OpenStreetMap, set it under **Settings > Dashboard map tiles**. Rolling back to 3.102.x only
+needs the earlier release: it does not read the new tables. Details: [DASHBOARD.md](DASHBOARD.md).
+
+---
+
 ## Upgrading to 3.84.0
 
 No migrations and no host steps. The PHP GD extension (`php-gd`) is needed to upload a logo; the page says

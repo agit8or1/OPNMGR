@@ -6,6 +6,45 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.103.0
+**Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+A customizable dashboard. Details: [docs/DASHBOARD.md](docs/DASHBOARD.md).
+
+### New
+- **Widget grid.** Six summary cards, then Needs attention, Firewall inventory and Recent activity on the left and
+  Locations, Security overview and Fleet status on the right. It fits one desktop screen from 1366x768 up; tablets
+  get six columns and phones one, in priority order. The tabbed panel and the large map are gone.
+- **Customize mode.** Drag, resize (also with the keyboard), add from a catalog of 48 widgets, hide, undo and redo,
+  compact, density, fit to window, reset to default, cancel and save. Summary cards can be reordered, hidden and added.
+- **Layouts per user**, stored on the server: named layouts, duplicate, rename, delete, open by default. A save that
+  lost a race with another tab is refused instead of overwriting. Unreadable layouts fall back to the default without
+  being overwritten; widgets and filters are re-checked against the user's permissions and scope when loaded.
+- **Templates** (administrators, `dashboard.templates`): per role and for new users, versioned and restorable,
+  with locked widgets. Templates carry no customer filters and never change copies users made. Audited.
+- **Filters** for customer, site, group, firewall, platform, favourites, problems and time range, validated on the
+  server against the user's scope; saved presets; per-widget own filters; favourite firewalls.
+- **Wallboard mode**: clock, connection state, last refresh, critical marker, rotation through layouts with pause,
+  larger text, presentation mode (no actions or addresses), dimming always or on a schedule, pixel shift.
+- **Map**: clustered, colour plus symbol per state, dark and light styles that follow the theme, fit, reset, centre
+  on the server, remembered view, scroll-wheel zoom only after a click. The tile provider can be changed or
+  self-hosted under Settings; its origin is added to the Content-Security-Policy.
+- Needs attention acknowledges incidents in place (assign, resolve and snooze do not exist in OPNManager and are not
+  offered).
+
+### Improved
+- One request refreshes the summary cards and every visible widget; requests never overlap, polling pauses in
+  background tabs, and a failed refresh keeps the last values with a *Stale* marker. The number of database
+  statements does not depend on fleet size (64 for the page and 48 per refresh, measured from 10 to 1,000 firewalls).
+
+### Upgrade
+Migration `0051_dashboard_layouts.sql` (five new tables). See [docs/UPGRADING.md](docs/UPGRADING.md).
+
+### Dependencies
+GridStack 14.1.1 and Leaflet.markercluster 1.5.3 (both MIT), vendored in `assets/vendor`; no CDN.
+
+---
+
 ## Version 3.102.1
 **Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 

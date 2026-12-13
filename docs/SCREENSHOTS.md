@@ -7,7 +7,7 @@ refuses to run against anything else. Addresses are reserved documentation range
 (RFC 5737, RFC 3849) and hostnames use the reserved `.example` domain (RFC 6761).
 No live firewall is contacted, and no update, reboot or restore is triggered.
 
-**45 captures · 23 light · 22 dark · 1440×1000 at 2× · click any image for full size**
+**48 captures · 24 light · 24 dark · 1440×1000 at 2× · click any image for full size**
 
 [← Back to the README](../README.md) ·
 [Walkthrough video](#walkthrough-video) ·
@@ -46,16 +46,34 @@ A **[40-second highlight](https://github.com/agit8or1/OPNMGR/releases/download/v
 ## Overview and dashboards
 
 ### Fleet dashboard
-**Dark** — See what needs attention before anything else: roll-up tiles appear only
-when the count is non-zero, so a quiet fleet stays a short page.
+**Dark** — The default layout (3.103.0): summary cards, then Needs attention, the firewall inventory and recent
+activity beside the map, security overview and fleet status. Each is a widget that can be moved, resized or replaced.
 
-[![Fleet dashboard in dark theme fitting one screen: KPI tiles for firewalls online, open incidents, fleet health, gateways and VPNs down, updates and drift, then a Needs attention list with tabs for firewalls and recent activity, a map of locations, and security and status panels](images/github/fleet-dashboard-dark.png)](images/github/fleet-dashboard-dark.png)
+[![Customizable fleet dashboard in dark theme fitting one screen: six summary cards, then Needs attention, the firewall inventory and recent activity on the left, and a dark map of locations, the security overview and fleet status on the right](images/github/fleet-dashboard-dark.png)](images/github/fleet-dashboard-dark.png)
 
 ### Fleet dashboard, light theme
 **Light** — The same view with the theme toggled, showing that the whole interface
 follows system preference or a manual choice.
 
 [![The same one-screen fleet dashboard in the light theme](images/github/fleet-dashboard-light.png)](images/github/fleet-dashboard-light.png)
+
+### Customizing the dashboard
+**Dark** — Customize mode: grid lines, drag handles on widget headers, resize corners, undo and redo, density, and
+reorderable summary cards. Layouts are saved per user on the server.
+
+[![Dashboard in customize mode, dark theme: a toolbar with Add widget, Undo, Redo, Compact, density, Fit to window, Reset to default, Cancel and Save layout above summary cards with move and hide buttons and widgets showing grid lines and drag handles](images/github/dashboard-customize-dark.png)](images/github/dashboard-customize-dark.png)
+
+### Widget catalog
+**Light** — 48 widgets in nine categories with search; widgets that need telemetry not yet collected are listed as
+unavailable with the reason.
+
+[![Add a widget dialog in light theme with a search box, category filters and cards for Needs attention, Firewall inventory, Recent activity, Locations, Security overview, Fleet status, network and VPN widgets, one marked unavailable because the agent does not report DNS checks](images/github/dashboard-catalog-light.png)](images/github/dashboard-catalog-light.png)
+
+### Wallboard mode
+**Dark** — For a NOC screen: no navigation, a clock, the connection state, the last refresh and a critical marker,
+with optional rotation through saved layouts.
+
+[![Dashboard in wallboard mode, dark theme: a status bar with the time, Connected, the last update, 2 critical and full screen and exit buttons above the full-width widget grid](images/github/dashboard-wallboard-dark.png)](images/github/dashboard-wallboard-dark.png)
 
 ### Firewall list
 **Light** — Sort and filter the whole fleet, with colour-coded tags, health grade,

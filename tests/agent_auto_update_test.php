@@ -37,21 +37,23 @@ $root = dirname(__DIR__);
 
 // --- the pending version must be visible in the UI ---------------------------
 
-$dash = (string) @file_get_contents($root . '/dashboard.php');
+// 3.103.0: the fleet table is the dashboard's inventory widget: rows from inc/dashboard/data.php, drawn by widgets.js.
+$dash = (string) @file_get_contents($root . '/inc/dashboard/data.php');
+$js = (string) @file_get_contents($root . '/assets/js/dashboard/widgets.js');
 $settings = (string) @file_get_contents($root . '/settings.php');
 $css = (string) @file_get_contents($root . '/assets/css/app.css');
 
 check('the fleet table compares the running agent against the published one',
-    str_contains($dash, "\$agentNew = (\$agentNow !== '' && \$agentNow !== AGENT_VERSION)"),
+    str_contains($js, 'if (r.agent && pub && r.agent !== pub)') && str_contains($dash, "'agent_published' => AGENT_VERSION"),
     'the version was printed with nothing to compare it to');
 check('the newer version is shown next to it',
-    str_contains($dash, 'class="agent-upgrade"'));
+    str_contains($js, "class: 'agent-upgrade'"));
 check('a held rollout says so rather than implying it is coming',
-    str_contains($dash, 'agent-held') && str_contains($dash, "\$agentRollout['stage'] === 'held'"),
+    str_contains($js, "if (ctx.data.rollout_stage === 'held')") && str_contains($js, "class: 'agent-held'"),
     '"1.7.0 is available" and "1.7.0 is being offered" are different claims');
 check('the rollout state is read once, not per row',
     substr_count($dash, 'agent_rollout_state()') === 1
-    && strpos($dash, 'agent_rollout_state()') < strpos($dash, '<?php foreach ($dashRows as $fw):'));
+    && strpos($dash, 'agent_rollout_state()') < strpos($dash, "foreach (array_slice(\$fleet, (\$page - 1) * \$size, \$size) as \$r)"));
 check('the indicator is styled', str_contains($css, '.agent-upgrade') && str_contains($css, '.agent-held'));
 check('it is legible in dark mode', str_contains($css, '[data-theme="dark"] .agent-upgrade'));
 

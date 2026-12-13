@@ -417,6 +417,12 @@ jobs:
       - name: Performance suite
         run: php tests/performance_test.php
 
+      # Customizable dashboard (3.103.0): widget registry, strict layout validation, per-user layouts with revision
+      # checks and ownership, recovery of unreadable layouts, templates (versions, roles, locks), scoped widget data,
+      # and the dashboard endpoints' session, CSRF and capability checks.
+      - name: Dashboard suite
+        run: php tests/dashboard_test.php
+
       # VPN Manager: WireGuard remote access planned and applied through the policy pipeline (keys, plans on the
       # OPNsense fixtures, revoke / rotate / remove, clashes, permissions, no client private key stored).
       - name: VPN remote access suite

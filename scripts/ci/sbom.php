@@ -33,9 +33,10 @@ foreach (['packages' => 'required', 'packages-dev' => 'excluded'] as $section =>
 }
 
 $assetLicences = ['bootstrap' => 'MIT', 'chartjs' => 'MIT', 'leaflet' => 'BSD-2-Clause', 'inter' => 'OFL-1.1',
-                  'fontawesome' => 'MIT AND OFL-1.1 AND CC-BY-4.0'];
+                  'fontawesome' => 'MIT AND OFL-1.1 AND CC-BY-4.0', 'gridstack' => 'MIT', 'markercluster' => 'MIT'];
 $assetPurl = ['bootstrap' => 'pkg:npm/bootstrap', 'chartjs' => 'pkg:npm/chart.js', 'leaflet' => 'pkg:npm/leaflet',
-              'fontawesome' => 'pkg:npm/%40fortawesome/fontawesome-free', 'inter' => 'pkg:github/rsms/inter'];
+              'fontawesome' => 'pkg:npm/%40fortawesome/fontawesome-free', 'inter' => 'pkg:github/rsms/inter',
+              'gridstack' => 'pkg:npm/gridstack', 'markercluster' => 'pkg:npm/leaflet.markercluster'];
 foreach (glob($root . '/assets/vendor/*', GLOB_ONLYDIR) ?: [] as $dir) {
     if (!preg_match('/^([a-z]+)-(\d[\w.]*)$/', basename($dir), $m)) {
         fwrite(STDERR, "sbom: cannot read name-version from assets/vendor/" . basename($dir) . "\n");
