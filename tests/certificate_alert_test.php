@@ -49,16 +49,20 @@ check('it still never reads a private key',
 
 // --- the evaluator must only suppress what is positively unused --------------
 
+// Since 3.102.1 the rule is shared (health_cert_in_use(), also used by the dashboard, fleet health and Connect), so
+// the evaluator calls it and the behaviour is checked on the function itself.
+require_once $root . '/inc/firewall_health.php';
 check('an unused certificate resolves rather than alerts',
-    (bool) preg_match("/\\\$cert\['in_use'\] \?\? null\) === 'no'/", $eval));
+    str_contains($eval, 'if (!health_cert_in_use($cert))'));
 check('it resolves both expiry alert types',
-    (bool) preg_match("/=== 'no'\)[\s\S]{0,320}resolve\('cert\.expiring'[\s\S]{0,200}resolve\('cert\.expired'/", $eval));
+    (bool) preg_match('/!health_cert_in_use\(\$cert\)\)[\s\S]{0,400}resolve\(\'cert\.expiring\'[\s\S]{0,200}resolve\(\'cert\.expired\'/', $eval));
+check('"no" means unused', !health_cert_in_use(['in_use' => 'no']));
 
 // The distinction that matters: NULL is not 'no'.
 check('an agent too old to report in_use still gets certificate alerts',
-    !preg_match("/in_use'\] \?\? 'no'/", $eval)
-    && !preg_match("/in_use'\] !== 'yes'/", $eval),
-    'suppressing on anything other than an explicit "no" silently drops alerting for older agents');
+    health_cert_in_use(['in_use' => null]) && health_cert_in_use([]) && health_cert_in_use(['in_use' => ''])
+    && !preg_match("/in_use'\\] \\?\\? 'no'/", $eval) && !preg_match("/in_use'\\] !== 'yes'/", $eval),
+    'suppressing on anything other than an explicit "not in use" silently drops alerting for older agents');
 
 // --- a web GUI on plain HTTP presents no certificate -------------------------
 //

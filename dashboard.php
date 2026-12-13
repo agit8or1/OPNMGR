@@ -103,7 +103,7 @@ $gateways_down = $dashCount("SELECT COUNT(*) FROM firewall_gateways g JOIN firew
 require_once __DIR__ . '/inc/vpn/alerts.php';
 $vpn_down = array_sum(vpn_monitored_down(array_map(fn($f) => (int)$f['id'], $firewalls)));
 $certs_due = $dashCount("SELECT COUNT(*) FROM firewall_certificates c JOIN firewalls f ON f.id = c.firewall_id
-                         WHERE c.days_remaining IS NOT NULL AND c.days_remaining <= ? AND {scope}", [$t['cert_medium']]);
+                         WHERE c.days_remaining IS NOT NULL AND c.days_remaining <= ? AND " . health_cert_in_use_sql('c') . " AND {scope}", [$t['cert_medium']]);
 $reboot_required = $dashCount('SELECT COUNT(*) FROM firewalls f WHERE f.reboot_required = 1 AND {scope}');
 $drift_count = $dashCount("SELECT COUNT(*) FROM config_drift d JOIN firewalls f ON f.id = d.firewall_id
                            WHERE d.status = 'drifted' AND d.acknowledged_at IS NULL AND {scope}");

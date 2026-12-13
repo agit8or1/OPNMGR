@@ -592,7 +592,7 @@ if (!function_exists('health_for_firewall')) {
             $out['vpn']          = $q('SELECT * FROM firewall_vpn_tunnels WHERE firewall_id = ? ORDER BY vpn_type, name');
             $out['carp']         = $q('SELECT * FROM firewall_carp WHERE firewall_id = ? ORDER BY vhid');
             $out['services']     = $q('SELECT * FROM firewall_services WHERE firewall_id = ? ORDER BY name');
-            $out['certificates'] = $q('SELECT * FROM firewall_certificates WHERE firewall_id = ? ORDER BY days_remaining IS NULL, days_remaining');
+            $out['certificates'] = $q('SELECT * FROM firewall_certificates WHERE firewall_id = ? ORDER BY ' . health_cert_in_use_sql() . ' DESC, days_remaining IS NULL, days_remaining');
         } catch (Throwable $e) {
             error_log('OPNMGR: health_for_firewall failed: ' . $e->getMessage());
         }
@@ -622,6 +622,26 @@ if (!function_exists('health_gateway_severity')) {
             return 'warning';
         }
         return 'ok';
+    }
+}
+
+if (!function_exists('health_cert_in_use')) {
+    /**
+     * Certificate expiry only matters for certificates in use (3.102.1). OPNsense keeps every certificate ever created
+     * (the install's self-signed one, everything ACME superseded), so counting them all warned about leftovers.
+     * A certificate counts unless the agent positively reports it unused; NULL (an agent too old to say) still counts,
+     * so those firewalls keep their warnings. The same rule as cron/evaluate_alerts.php.
+     */
+    if (!defined('HEALTH_CERT_UNUSED')) { define('HEALTH_CERT_UNUSED', ['no', '0', 'false', 'unused']); }
+
+    function health_cert_in_use(array $cert): bool {
+        return !in_array(strtolower(trim((string)($cert['in_use'] ?? ''))), HEALTH_CERT_UNUSED, true);
+    }
+
+    /** The same rule as a SQL condition; $alias is a table alias such as 'c' (or '' for none). */
+    function health_cert_in_use_sql(string $alias = ''): string {
+        $col = ($alias !== '' ? preg_replace('/[^a-z_]/i', '', $alias) . '.' : '') . 'in_use';
+        return "LOWER(TRIM(COALESCE({$col}, ''))) NOT IN ('" . implode("','", HEALTH_CERT_UNUSED) . "')";
     }
 }
 
@@ -680,12 +700,12 @@ if (!function_exists('health_fleet_summary')) {
             )->fetchColumn();
 
             $summary['certs_expired'] = (int)db()->query(
-                'SELECT COUNT(*) FROM firewall_certificates WHERE days_remaining IS NOT NULL AND days_remaining < 0'
+                'SELECT COUNT(*) FROM firewall_certificates WHERE days_remaining IS NOT NULL AND days_remaining < 0 AND ' . health_cert_in_use_sql()
             )->fetchColumn();
 
             $stmt = db()->prepare(
                 'SELECT COUNT(*) FROM firewall_certificates
-                  WHERE days_remaining IS NOT NULL AND days_remaining >= 0 AND days_remaining <= ?'
+                  WHERE days_remaining IS NOT NULL AND days_remaining >= 0 AND days_remaining <= ? AND ' . health_cert_in_use_sql()
             );
             $stmt->execute([$t['cert_medium']]);
             $summary['certs_expiring'] = (int)$stmt->fetchColumn();
@@ -744,7 +764,7 @@ if (!function_exists('health_expiring_certificates')) {
                    FROM firewall_certificates c
                    JOIN firewalls f ON f.id = c.firewall_id
                    LEFT JOIN customers cu ON cu.id = f.customer_id
-                  WHERE c.days_remaining IS NOT NULL AND c.days_remaining <= ?
+                  WHERE c.days_remaining IS NOT NULL AND c.days_remaining <= ? AND ' . health_cert_in_use_sql('c') . '
                   ORDER BY c.days_remaining'
             );
             $stmt->execute([$within]);

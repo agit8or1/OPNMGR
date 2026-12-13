@@ -6,6 +6,19 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.102.1
+**Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+### Fixed
+- **Certificate expiry warnings count only certificates in use.** The dashboard tile, the fleet health counts and
+  table, the expiring-certificates list and Connect sync counted every certificate OPNsense keeps, including the
+  install's self-signed one and ACME certificates already replaced, so expired leftovers warned. They now use the
+  rule incidents already followed: a certificate is skipped only when the agent reports it is not in use; an agent
+  too old to say still gets warnings.
+- The firewall health page lists unused certificates last, marked *not in use*.
+
+---
+
 ## Version 3.102.0
 **Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 

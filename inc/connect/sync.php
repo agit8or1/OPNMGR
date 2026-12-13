@@ -19,6 +19,7 @@
 require_once __DIR__ . '/core.php';
 require_once __DIR__ . '/outbound.php';
 require_once __DIR__ . '/inbound.php';
+require_once __DIR__ . '/../firewall_health.php';   // health_cert_in_use_sql()
 
 use Agit8or\Connect\Json;
 
@@ -279,7 +280,7 @@ if (!function_exists('connect_sync_run')) {
         $version = $fw['platform_os_version'] ?: ($fw['opnsense_version'] ?: ($fw['current_version'] ?: null));
         $latest = $fw['available_version'] ?: null;
         $support = $version === null ? null : (((int)($fw['updates_available'] ?? 0) === 1 || ($latest && $latest !== $version)) ? 'update_available' : 'supported');
-        $cert = db()->prepare('SELECT MIN(not_after) AS earliest, SUM(days_remaining BETWEEN 0 AND 30) AS soon FROM firewall_certificates WHERE firewall_id = ?');
+        $cert = db()->prepare('SELECT MIN(not_after) AS earliest, SUM(days_remaining BETWEEN 0 AND 30) AS soon FROM firewall_certificates WHERE firewall_id = ? AND ' . health_cert_in_use_sql());
         $cert->execute([$fwId]);
         $cr = $cert->fetch(PDO::FETCH_ASSOC) ?: [];
         $backupStatus = match ((string)($fw['last_backup_status'] ?? '')) {

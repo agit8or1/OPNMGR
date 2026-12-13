@@ -416,7 +416,7 @@
     {
       "id": "cert.telemetry", "category": "cert", "title": "Certificate expiry and in-use telemetry",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
-      "note": "Metadata only; private keys are never collected.",
+      "note": "Metadata only; private keys are never collected. 3.102.1: the dashboard tile, fleet health counts and table, the expiring list and Connect sync count only certificates in use (health_cert_in_use(), the rule the alert evaluator already used: skipped only when the agent reports not in use; unknown still counts). Unused ones stay listed on the firewall page, marked not in use.",
       "implementation": ["inc/firewall_health.php"],
       "tests": ["tests/health_drift_test.php"]
     },
