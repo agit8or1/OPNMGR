@@ -197,12 +197,14 @@ $agentRollout = agent_rollout_state();
 $ago = fn($ts) => $ts ? timeAgo($ts) : '';
 $statusWord = ['online' => ['success', 'Online'], 'stale' => ['warning', 'Stale'], 'offline' => ['danger', 'Offline']];
 ?>
-<div class="page-header">
-  <h1>Dashboard</h1>
-  <div class="page-actions">
+<div class="dash-shell" id="dashShell">
+<div class="dash-head">
+  <h1 class="mb-0">Dashboard</h1>
+  <span class="small text-muted"><?= (int)$total_firewalls ?> firewall<?= $total_firewalls === 1 ? '' : 's' ?> in your view · updated <?= htmlspecialchars(date('H:i')) ?></span>
+  <div class="ms-auto d-flex gap-2 align-items-center">
     <?php if (can('security.emergency_block')): ?><a class="btn btn-sm btn-outline-danger" href="/security_emergency.php"><i class="fas fa-ban" aria-hidden="true"></i> Emergency block</a><?php endif; ?>
     <label class="visually-hidden" for="autoRefreshSelect">Automatic refresh</label>
-    <select id="autoRefreshSelect" class="form-select form-select-sm" onchange="setAutoRefresh()">
+    <select id="autoRefreshSelect" class="form-select form-select-sm w-auto" onchange="setAutoRefresh()">
       <option value="0">No automatic refresh</option>
       <option value="60">Refresh every minute</option>
       <option value="120">Refresh every 2 minutes</option>
@@ -210,14 +212,39 @@ $statusWord = ['online' => ['success', 'Online'], 'stale' => ['warning', 'Stale'
       <option value="600">Refresh every 10 minutes</option>
     </select>
   </div>
-  <p class="page-description"><?= (int)$total_firewalls ?> firewall<?= $total_firewalls === 1 ? '' : 's' ?> in your view · updated <?= htmlspecialchars(date('H:i')) ?></p>
 </div>
 
-<div class="row g-3 mb-3">
-  <div class="col-xl-5">
-    <section class="card h-100" aria-labelledby="dash-attention">
-      <div class="card-header d-flex align-items-center"><h2 class="section-title mb-0" id="dash-attention">Needs attention</h2>
-        <?php if (can('alert.view')): ?><a class="small ms-auto" href="/incidents.php">All incidents</a><?php endif; ?></div>
+<div class="row row-cols-2 row-cols-md-3 row-cols-xl-6 g-2 dash-kpis">
+      <?php
+      $kpi = function (string $label, string $value, string $meta, string $tone, ?string $href) {
+          $tag = $href ? 'a' : 'div';
+          echo '<div class="col"><' . $tag . ($href ? ' href="' . htmlspecialchars($href) . '"' : '') . ' class="kpi-tile dash-kpi d-block text-reset text-decoration-none' . ($tone ? ' tone-' . $tone : '') . '">'
+             . '<div class="kpi-label">' . htmlspecialchars($label) . '</div><div class="kpi-value">' . htmlspecialchars($value) . '</div>'
+             . '<div class="kpi-meta">' . htmlspecialchars($meta) . '</div></' . $tag . '></div>';
+      };
+      $kpi('Firewalls online', "{$online_firewalls} / {$total_firewalls}", $offline_firewalls ? "{$offline_firewalls} offline" . ($stale_firewalls ? ", {$stale_firewalls} stale" : '') : ($stale_firewalls ? "{$stale_firewalls} stale" : 'All checking in'),
+           $offline_firewalls ? 'danger' : ($stale_firewalls ? 'warning' : 'success'), '/firewalls.php');
+      $kpi('Open incidents', (string)$incident_counts['total_open'], "{$incident_counts['critical']} critical, {$incident_counts['acknowledged']} acknowledged",
+           $incident_counts['critical'] ? 'danger' : ($incident_counts['total_open'] ? 'warning' : ''), can('alert.view') ? '/incidents.php' : null);
+      $kpi('Fleet health', $total_firewalls ? "{$avg_health}%" : 'No firewalls', 'Average health score', $total_firewalls ? ($avg_health >= 80 ? 'success' : ($avg_health >= 50 ? 'warning' : 'danger')) : '', can('health.view') ? '/firewall_health.php' : null);
+      $kpi('Gateways, VPNs down', (string)($gateways_down + $vpn_down), "{$gateways_down} gateway, {$vpn_down} VPN", ($gateways_down + $vpn_down) ? 'danger' : '', can('health.view') ? '/firewall_health.php' : null);
+      $kpi('Updates available', (string)$need_updates, $reboot_required ? "{$reboot_required} need a reboot" : 'Firmware and packages', $need_updates ? 'warning' : '', '/fleet_updates.php');
+      $kpi('Drift and backups', (string)($drift_count + $backup_failures), "{$drift_count} drift, {$backup_failures} failed backup" . ($backup_failures === 1 ? '' : 's'), ($drift_count + $backup_failures) ? 'warning' : '', can('drift.view') ? '/config_drift.php' : null);
+      ?>
+</div>
+
+<div class="dash-grid">
+  <section class="card dash-panel dash-lists" aria-label="Attention, firewalls and activity">
+    <div class="card-header pb-0">
+      <ul class="nav nav-tabs card-header-tabs" role="tablist">
+        <li class="nav-item" role="presentation"><button class="nav-link active" id="dash-attention" data-bs-toggle="tab" data-bs-target="#dashTabAttention" type="button" role="tab" aria-controls="dashTabAttention" aria-selected="true">Needs attention<?= $attention ? ' <span class="badge rounded-pill text-bg-secondary">' . count($attention) . '</span>' : '' ?></button></li>
+        <li class="nav-item" role="presentation"><button class="nav-link" id="dash-fleet" data-bs-toggle="tab" data-bs-target="#dashTabFleet" type="button" role="tab" aria-controls="dashTabFleet" aria-selected="false">Firewalls <span class="small text-muted"><?= (int)$total_firewalls ?></span></button></li>
+        <?php if ($activity): ?><li class="nav-item" role="presentation"><button class="nav-link" id="dash-activity" data-bs-toggle="tab" data-bs-target="#dashTabActivity" type="button" role="tab" aria-controls="dashTabActivity" aria-selected="false">Recent activity</button></li><?php endif; ?>
+      </ul>
+    </div>
+    <div class="tab-content dash-tabs">
+      <div class="tab-pane fade show active dash-scroll" id="dashTabAttention" role="tabpanel" aria-labelledby="dash-attention" tabindex="0">
+        <?php if (can('alert.view')): ?><div class="dash-tab-link"><a class="small" href="/incidents.php">All incidents</a></div><?php endif; ?>
       <?php if (!$attention): ?>
         <div class="empty-state"><div class="empty-icon"><i class="fas fa-circle-check" aria-hidden="true"></i></div>
           <div class="empty-title">Nothing needs attention</div><div>No open incidents, outages, failed backups or unacknowledged drift in your view.</div></div>
@@ -234,35 +261,9 @@ $statusWord = ['online' => ['success', 'Online'], 'stale' => ['warning', 'Stale'
         <?php endforeach; ?>
       </ul>
       <?php endif; ?>
-    </section>
-  </div>
-  <div class="col-xl-7">
-    <div class="row g-3">
-      <?php
-      $kpi = function (string $label, string $value, string $meta, string $tone, ?string $href) {
-          $tag = $href ? 'a' : 'div';
-          echo '<div class="col-6 col-md-4"><' . $tag . ($href ? ' href="' . htmlspecialchars($href) . '"' : '') . ' class="kpi-tile d-block text-reset text-decoration-none' . ($tone ? ' tone-' . $tone : '') . '">'
-             . '<div class="kpi-label">' . htmlspecialchars($label) . '</div><div class="kpi-value">' . htmlspecialchars($value) . '</div>'
-             . '<div class="kpi-meta">' . htmlspecialchars($meta) . '</div></' . $tag . '></div>';
-      };
-      $kpi('Firewalls online', "{$online_firewalls} / {$total_firewalls}", $offline_firewalls ? "{$offline_firewalls} offline" . ($stale_firewalls ? ", {$stale_firewalls} stale" : '') : ($stale_firewalls ? "{$stale_firewalls} stale" : 'All checking in'),
-           $offline_firewalls ? 'danger' : ($stale_firewalls ? 'warning' : 'success'), '/firewalls.php');
-      $kpi('Open incidents', (string)$incident_counts['total_open'], "{$incident_counts['critical']} critical, {$incident_counts['acknowledged']} acknowledged",
-           $incident_counts['critical'] ? 'danger' : ($incident_counts['total_open'] ? 'warning' : ''), can('alert.view') ? '/incidents.php' : null);
-      $kpi('Fleet health', $total_firewalls ? "{$avg_health}%" : 'No firewalls', 'Average health score', $total_firewalls ? ($avg_health >= 80 ? 'success' : ($avg_health >= 50 ? 'warning' : 'danger')) : '', can('health.view') ? '/firewall_health.php' : null);
-      $kpi('Gateways and VPNs down', (string)($gateways_down + $vpn_down), "{$gateways_down} gateway, {$vpn_down} VPN", ($gateways_down + $vpn_down) ? 'danger' : '', can('health.view') ? '/firewall_health.php' : null);
-      $kpi('Updates available', (string)$need_updates, $reboot_required ? "{$reboot_required} need a reboot" : 'Firmware and packages', $need_updates ? 'warning' : '', '/fleet_updates.php');
-      $kpi('Drift and backups', (string)($drift_count + $backup_failures), "{$drift_count} drift, {$backup_failures} failed backup" . ($backup_failures === 1 ? '' : 's'), ($drift_count + $backup_failures) ? 'warning' : '', can('drift.view') ? '/config_drift.php' : null);
-      ?>
-    </div>
-  </div>
-</div>
-
-<div class="row g-3 mb-3">
-  <div class="col-xl-8">
-    <section class="card" aria-labelledby="dash-fleet">
-      <div class="card-header d-flex align-items-center gap-2"><h2 class="section-title mb-0" id="dash-fleet">Firewalls</h2>
-        <span class="small text-muted"><?= (int)$total_firewalls ?></span><a class="small ms-auto" href="/firewalls.php">Firewall list</a></div>
+      </div>
+      <div class="tab-pane fade dash-pane-flex" id="dashTabFleet" role="tabpanel" aria-labelledby="dash-fleet" tabindex="0">
+        <div class="dash-tab-link"><a class="small" href="/firewalls.php">Firewall list</a></div>
       <?php if (!$firewalls): ?>
         <div class="empty-state"><div class="empty-icon"><i class="fas fa-network-wired" aria-hidden="true"></i></div>
           <div class="empty-title">No firewalls yet</div><div><a href="/add_firewall_page.php">Add your first firewall</a> to start monitoring it.</div></div>
@@ -279,7 +280,7 @@ $statusWord = ['online' => ['success', 'Online'], 'stale' => ['warning', 'Stale'
             $dashRows = array_slice($dashRows, 0, $dashLimit);
         }
       ?>
-      <div class="table-responsive dash-fw-wrap" role="region" aria-label="Firewalls" tabindex="0">
+      <div class="table-responsive dash-fw-wrap dash-scroll" role="region" aria-label="Firewalls" tabindex="0">
         <table class="table mb-0 dash-fw-table">
           <thead><tr><th scope="col">Firewall</th><th scope="col">Status</th><th scope="col">Customer / site</th><th scope="col">Health</th>
             <th scope="col" title="Grade from the most recent configuration scan. Health and this measure different things.">Scan</th><th scope="col">Last check-in</th><th scope="col">Agent</th><th scope="col"><span class="visually-hidden">Flags</span></th></tr></thead>
@@ -323,13 +324,34 @@ $statusWord = ['online' => ['success', 'Online'], 'stale' => ['warning', 'Stale'
         <a href="/firewalls.php">See every firewall</a></div>
       <?php endif; ?>
       <?php endif; ?>
-    </section>
-  </div>
-  <div class="col-xl-4">
-    <section class="card mb-3" aria-labelledby="dash-security">
+      </div>
+      <?php if ($activity): ?>
+      <div class="tab-pane fade dash-scroll" id="dashTabActivity" role="tabpanel" aria-labelledby="dash-activity" tabindex="0">
+        <div class="dash-tab-link"><a class="small" href="/audit_log.php">Audit log</a></div>
+      <ul class="list-group list-group-flush">
+        <?php foreach ($activity as $a): ?>
+        <li class="list-group-item small">
+          <div class="d-flex gap-2"><span class="fw-medium"><?= htmlspecialchars((string)$a['username']) ?></span><span class="text-muted ms-auto"><?= htmlspecialchars(strip_tags($ago($a['occurred_at']))) ?></span></div>
+          <div class="text-truncate" title="<?= htmlspecialchars((string)$a['message']) ?>"><?= (int)$a['success'] ? '' : '<span class="status-badge tone-danger">Failed</span> ' ?><?= htmlspecialchars((string)($a['message'] ?: $a['action'])) ?></div>
+        </li>
+        <?php endforeach; ?>
+      </ul>
+      </div>
+      <?php endif; ?>
+    </div>
+  </section>
+
+  <section class="card dash-panel dash-map-card" aria-labelledby="dash-map">
+    <div class="card-header d-flex align-items-center"><h2 class="section-title mb-0" id="dash-map">Locations</h2>
+      <?php if (isAdmin()): ?><a class="small ms-auto" href="/settings.php#server_location">Management server location</a><?php endif; ?></div>
+    <div id="networkMap" class="dash-map" role="region" aria-label="Map of firewall locations"></div>
+  </section>
+
+  <div class="dash-side">
+    <section class="card dash-panel" aria-labelledby="dash-security">
       <div class="card-header d-flex align-items-center"><h2 class="section-title mb-0" id="dash-security">Security</h2>
         <?php if (can('security.view')): ?><a class="small ms-auto" href="/security_center.php">Security Center</a><?php endif; ?></div>
-      <div class="card-body">
+      <div class="card-body dash-scroll">
         <dl class="dash-facts mb-0">
           <dt>Configuration scans</dt>
           <dd><?php if ($total_firewalls): ?>
@@ -350,7 +372,7 @@ $statusWord = ['online' => ['success', 'Online'], 'stale' => ['warning', 'Stale'
         </dl>
       </div>
     </section>
-    <section class="card" aria-labelledby="dash-status">
+    <section class="card dash-status" aria-labelledby="dash-status">
       <div class="card-header"><h2 class="section-title mb-0" id="dash-status">Status</h2></div>
       <div class="card-body">
         <div class="dash-chart"><canvas id="statusChart" role="img" aria-label="<?= htmlspecialchars("{$online_firewalls} online, {$stale_firewalls} stale, {$offline_firewalls} offline") ?>"></canvas></div>
@@ -364,36 +386,38 @@ $statusWord = ['online' => ['success', 'Online'], 'stale' => ['warning', 'Stale'
     </section>
   </div>
 </div>
-
-<div class="row g-3">
-  <div class="<?= $activity ? 'col-xl-8' : 'col-12' ?>">
-    <section class="card" aria-labelledby="dash-map">
-      <div class="card-header"><h2 class="section-title mb-0" id="dash-map">Locations</h2></div>
-      <div id="networkMap" class="dash-map" role="region" aria-label="Map of firewall locations"></div>
-    </section>
-  </div>
-  <?php if ($activity): ?>
-  <div class="col-xl-4">
-    <section class="card h-100" aria-labelledby="dash-activity">
-      <div class="card-header d-flex align-items-center"><h2 class="section-title mb-0" id="dash-activity">Recent activity</h2><a class="small ms-auto" href="/audit_log.php">Audit log</a></div>
-      <ul class="list-group list-group-flush">
-        <?php foreach ($activity as $a): ?>
-        <li class="list-group-item small">
-          <div class="d-flex gap-2"><span class="fw-medium"><?= htmlspecialchars((string)$a['username']) ?></span><span class="text-muted ms-auto"><?= htmlspecialchars(strip_tags($ago($a['occurred_at']))) ?></span></div>
-          <div class="text-truncate" title="<?= htmlspecialchars((string)$a['message']) ?>"><?= (int)$a['success'] ? '' : '<span class="status-badge tone-danger">Failed</span> ' ?><?= htmlspecialchars((string)($a['message'] ?: $a['action'])) ?></div>
-        </li>
-        <?php endforeach; ?>
-      </ul>
-    </section>
-  </div>
-  <?php endif; ?>
 </div>
 
 <style>
 .dash-attention .list-group-item { padding: 10px 16px; }
 .dash-attention .status-badge { flex: 0 0 auto; min-width: 84px; justify-content: center; }
 .dash-fw-wrap { max-height: 520px; overflow: auto; }
+/* One screen (3.100.2): on desktop the dashboard fills the window and each panel scrolls inside itself. */
+.dash-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; margin-bottom: 12px; }
+.dash-head h1 { font-size: 1.5rem; }
+.dash-kpis { margin-bottom: 12px; }
+.dash-kpi { padding: 8px 12px; }
+.dash-kpi .kpi-value { font-size: 1.35rem; }
+.dash-kpi .kpi-label, .dash-kpi .kpi-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dash-grid { display: grid; gap: 12px; grid-template-columns: 1fr; }
+.dash-side { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.dash-tab-link { display: flex; justify-content: flex-end; padding: 6px 16px 0; }
+.dash-map { height: 360px; }
+@media (min-width: 1200px) {
+  .dash-shell { display: flex; flex-direction: column; height: calc(100dvh - var(--dash-offset, 140px)); min-height: 520px; }
+  .dash-grid { flex: 1 1 auto; min-height: 0; grid-template-columns: minmax(0, 5fr) minmax(0, 5fr) minmax(0, 3fr); }
+  .dash-panel { display: flex; flex-direction: column; min-height: 0; margin: 0; }
+  .dash-lists .dash-tabs { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .dash-lists .tab-pane.active { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .dash-scroll { overflow: auto; min-height: 0; }
+  .dash-lists .dash-fw-wrap { max-height: none; flex: 1 1 auto; }
+  .dash-map-card .dash-map { flex: 1 1 auto; height: auto; min-height: 0; }
+  .dash-side > .dash-panel:first-child { flex: 1 1 auto; }
+  .dash-side > .dash-status { flex: 0 0 auto; }
+}
 .dash-fw-table thead th { position: sticky; top: 0; z-index: 2; }
+.dash-lists .dash-fw-table { font-size: var(--cs-font-size-sm); }
+.dash-lists .dash-fw-table td, .dash-lists .dash-fw-table th { white-space: nowrap; padding: 6px 10px; }
 .dash-health-cell { min-width: 120px; white-space: nowrap; }
 .dash-health { display: inline-flex; align-items: center; gap: 8px; }
 .health-grade-label { font-weight: 600; }
@@ -409,7 +433,8 @@ $statusWord = ['online' => ['success', 'Online'], 'stale' => ['warning', 'Stale'
 .dash-facts dt:first-child { margin-top: 0; }
 .dash-facts dd { margin: 2px 0 0; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .dash-chart { height: 180px; }
-.dash-map { height: 360px; border-radius: 0 0 var(--cs-radius-lg) var(--cs-radius-lg); }
+.dash-status .dash-chart { height: 130px; }
+.dash-map { border-radius: 0 0 var(--cs-radius-lg) var(--cs-radius-lg); }
 .map-marker { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--cs-color-bg-surface); box-shadow: var(--cs-shadow-1); }
 .map-marker.online { background: var(--cs-color-status-success-graphic); }
 .map-marker.offline { background: var(--cs-color-status-danger-graphic); }
@@ -443,7 +468,20 @@ document.addEventListener('DOMContentLoaded', function () {
     statusChart.update();
   });
 
+  // One screen: the shell's height is the window below where the shell starts, less the page's bottom padding.
+  var shell = document.getElementById('dashShell');
+  function fitShell() {
+    var main = shell.parentElement;
+    var pad = parseFloat(getComputedStyle(main).paddingBottom) || 0;
+    shell.style.setProperty('--dash-offset', Math.ceil(shell.getBoundingClientRect().top + window.scrollY + pad + 1) + 'px');
+  }
+  fitShell();
+
   var map = L.map('networkMap', { zoomControl: true }).setView([39.0997, -94.5786], 4);
+  window.addEventListener('resize', fitShell);
+  document.querySelectorAll('#dashShell [data-bs-toggle="tab"]').forEach(function (b) {
+    b.addEventListener('shown.bs.tab', function () { map.invalidateSize(); });
+  });
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap contributors', maxZoom: 18 }).addTo(map);
   setTimeout(function () { map.invalidateSize(); }, 300);
   window.addEventListener('resize', function () { map.invalidateSize(); });

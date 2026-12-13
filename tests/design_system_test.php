@@ -241,6 +241,13 @@ T::ok(str_contains($adm, '__ds_fw_a__') && str_contains($adm, '__ds_fw_b__'), 'a
 $tech = call_endpoint('dashboard.php', ['method' => 'GET', 'session' => $users['technician']])['body'];
 T::ok(str_contains($tech, '__ds_fw_a__') && !str_contains($tech, '__ds_fw_b__'), "a technician scoped to one customer does not see another customer's firewall (was visible before 3.92.0)");
 T::ok(str_contains($adm, 'Needs attention') && str_contains($adm, 'Firewalls online') && str_contains($adm, 'Not measured'), 'attention first, KPIs, and unmeasured data labelled');
+// 3.100.2: the dashboard fits one screen on desktop: a shell sized to the window, lists in tabs, panels that scroll inside.
+$dsrc = (string)file_get_contents(TEST_ROOT . '/dashboard.php');
+T::ok(str_contains($adm, 'id="dashShell"') && str_contains($dsrc, 'height: calc(100dvh - var(--dash-offset') && str_contains($dsrc, "setProperty('--dash-offset'"),
+    'the dashboard shell is sized to the window');
+T::ok(str_contains($adm, 'data-bs-target="#dashTabFleet"') && str_contains($adm, 'data-bs-target="#dashTabAttention"') && str_contains($adm, 'id="networkMap"'),
+    'attention and firewalls are tabs beside the map, not stacked above it');
+T::ok(str_contains($adm, '/settings.php#server_location'), 'the map links to the management server location setting');
 T::ok(!preg_match('/#[0-9a-fA-F]{6}\b/', (string)file_get_contents("{$R}/dashboard.php")), 'the dashboard uses tokens only (charts and map markers included)');
 
 

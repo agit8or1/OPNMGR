@@ -206,3 +206,79 @@ if (!function_exists('location_setting')) {
         return ['ok' => true];
     }
 }
+
+if (!function_exists('server_location_get')) {
+    /**
+     * Where the management server is shown on the map (3.100.2). Set on Settings: from one of the sites (its address),
+     * from an address, or from coordinates. Without a setting the map falls back to a GeoIP lookup of the server's
+     * public address, which often points at the hosting provider rather than the real location.
+     * @return array{latitude:float, longitude:float, label:string, mode:string, site_id:int}|null
+     */
+    function server_location_get(): ?array
+    {
+        try {
+            $rows = db()->query("SELECT name, value FROM settings WHERE name LIKE 'server_location_%'")->fetchAll(PDO::FETCH_KEY_PAIR);
+        } catch (Throwable $e) {
+            return null;
+        }
+        $lat = $rows['server_location_lat'] ?? '';
+        $lon = $rows['server_location_lon'] ?? '';
+        if (!is_numeric($lat) || !is_numeric($lon)) {
+            return null;
+        }
+        return ['latitude' => (float)$lat, 'longitude' => (float)$lon, 'label' => (string)($rows['server_location_label'] ?? ''),
+                'mode' => (string)($rows['server_location_mode'] ?? 'manual'), 'site_id' => (int)($rows['server_location_site_id'] ?? 0)];
+    }
+
+    /**
+     * Save the server's location. $mode: 'site' (geocode that site's address), 'address' (geocode an address),
+     * 'coordinates' (latitude and longitude as given), 'auto' (clear the setting: GeoIP again).
+     * @return array{ok:bool, error:string}
+     */
+    function server_location_save(string $mode, int $siteId = 0, string $address = '', string $lat = '', string $lon = ''): array
+    {
+        $put = function (array $kv): void {
+            $q = db()->prepare('INSERT INTO settings (name, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)');
+            foreach ($kv as $k => $v) { $q->execute([$k, (string)$v]); }
+        };
+        if ($mode === 'auto') {
+            db()->exec("DELETE FROM settings WHERE name LIKE 'server\\_location\\_%'");
+            audit_log('settings.server_location', ['message' => 'Management server location: automatic (GeoIP)']);
+            return ['ok' => true, 'error' => ''];
+        }
+        if ($mode === 'site') {
+            $q = db()->prepare('SELECT s.name, s.address, c.name AS customer FROM sites s LEFT JOIN customers c ON c.id = s.customer_id WHERE s.id = ?');
+            $q->execute([$siteId]);
+            $site = $q->fetch(PDO::FETCH_ASSOC);
+            if (!$site) {
+                return ['ok' => false, 'error' => 'Choose a site'];
+            }
+            if (trim((string)$site['address']) === '') {
+                return ['ok' => false, 'error' => "The site '{$site['name']}' has no address; add one on the Sites page, or enter the address here"];
+            }
+            $g = location_geocode($site['address']);
+            if (!$g) {
+                return ['ok' => false, 'error' => "The address of '{$site['name']}' could not be located; enter coordinates instead"];
+            }
+            $label = ($site['customer'] ? $site['customer'] . ' / ' : '') . $site['name'];
+            [$la, $lo] = [$g['lat'], $g['lon']];
+        } elseif ($mode === 'address') {
+            $g = location_geocode($address);
+            if (!$g) {
+                return ['ok' => false, 'error' => 'That address could not be located; check it, or enter coordinates instead'];
+            }
+            [$la, $lo, $label] = [$g['lat'], $g['lon'], location_normalize_address($address)];
+        } elseif ($mode === 'coordinates') {
+            if (!is_numeric($lat) || !is_numeric($lon) || abs((float)$lat) > 90 || abs((float)$lon) > 180) {
+                return ['ok' => false, 'error' => 'Latitude -90 to 90 and longitude -180 to 180, e.g. 39.0997 and -94.5786'];
+            }
+            [$la, $lo, $label] = [(float)$lat, (float)$lon, sprintf('%.5f, %.5f', $lat, $lon)];
+        } else {
+            return ['ok' => false, 'error' => 'Unknown location mode'];
+        }
+        $put(['server_location_mode' => $mode, 'server_location_site_id' => $mode === 'site' ? $siteId : 0,
+              'server_location_lat' => round($la, 6), 'server_location_lon' => round($lo, 6), 'server_location_label' => mb_substr($label, 0, 200)]);
+        audit_log('settings.server_location', ['message' => sprintf('Management server location set (%s): %s at %.4f, %.4f', $mode, $label, $la, $lo)]);
+        return ['ok' => true, 'error' => ''];
+    }
+}

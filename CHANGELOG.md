@@ -6,6 +6,24 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.100.2
+**Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+- **Dashboard on one screen.** On desktop (1366×768 and up), the dashboard now fits the window:
+  - a compact header and a single row of KPI tiles;
+  - *Needs attention*, *Firewalls* and *Recent activity* as tabs beside the map;
+  - *Security* and *Status* on the right.
+
+  Each panel scrolls inside itself. Below 1200 px wide, the dashboard stacks as before.
+- **Management server location.** *Settings > Management server location* sets where this server appears on the map:
+  from a site's address, from an address, or from coordinates. Without it, the server is placed by GeoIP of its public
+  address, which is often the hosting provider's location.
+- **IP reputation feeds.** A feed whose delivery is approved but which is switched off stayed greyed out on
+  *IP reputation*, with no way forward there. It now reads *permitted, feed off* and has an **Enable** button.
+  Enabling needs `security.feeds`, plus the terms acknowledgement the first time; the feed's other settings are kept.
+
+---
+
 ## Version 3.100.1
 **Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 

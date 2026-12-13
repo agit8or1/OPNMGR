@@ -216,4 +216,32 @@ geoip_server_location_cached(); geoip_server_location_cached();
 T::eq(1, $serverCalls, 'the management server location is looked up once, then cached');
 unset($GLOBALS['OPNMGR_GEOIP_FETCH'], $GLOBALS['OPNMGR_SERVER_LOCATION']);
 
+// 3.100.2: the management server's location can be set on Settings (a site, an address or coordinates).
+T::group('Management server location');
+db()->exec("DELETE FROM settings WHERE name LIKE 'server\\_location\\_%'");
+T::eq(null, server_location_get(), 'nothing set: the map falls back to GeoIP');
+T::ok(!server_location_save('coordinates', 0, '', '95', '10')['ok'], 'coordinates out of range are refused');
+T::ok(server_location_save('coordinates', 0, '', '39.0997', '-94.5786')['ok'] && abs(server_location_get()['latitude'] - 39.0997) < 1e-6, 'coordinates are saved');
+$addr = '1 Test Street, Kansas City, MO';
+db()->prepare('INSERT INTO geocode_cache (address_hash, latitude, longitude, display_name, status, looked_up_at) VALUES (?, 38.5, -94.25, ?, "ok", NOW())
+               ON DUPLICATE KEY UPDATE latitude = 38.5, longitude = -94.25, status = "ok", looked_up_at = NOW()')
+    ->execute([hash('sha256', mb_strtolower(location_normalize_address($addr))), 'Test Street']);
+db()->prepare('INSERT INTO customers (name) VALUES (?)')->execute(['__sl_cust_' . bin2hex(random_bytes(3))]);
+$slCust = (int)db()->lastInsertId();
+db()->prepare('INSERT INTO sites (customer_id, name, address) VALUES (?, ?, ?)')->execute([$slCust, 'HQ', $addr]);
+$slSite = (int)db()->lastInsertId();
+db()->prepare('INSERT INTO sites (customer_id, name, address) VALUES (?, ?, NULL)')->execute([$slCust, 'No address']);
+$slBare = (int)db()->lastInsertId();
+$r = server_location_save('site', $slBare);
+T::ok(!$r['ok'] && str_contains($r['error'], 'no address'), 'a site without an address is refused with what to do');
+$r = server_location_save('site', $slSite);
+$g = server_location_get();
+T::ok($r['ok'] && $g['mode'] === 'site' && $g['site_id'] === $slSite && abs($g['latitude'] - 38.5) < 1e-6 && str_ends_with($g['label'], '/ HQ'), 'a site is located from its address');
+$api = call_endpoint('api/get_map_locations.php', ['method' => 'GET', 'session' => $adm]);
+$j = json_decode($api['body'], true);
+T::ok(isset($j['server']) && abs((float)$j['server']['latitude'] - 38.5) < 1e-6, 'the map shows the server at the configured location');
+T::ok(server_location_save('auto')['ok'] && server_location_get() === null, 'automatic clears the setting');
+db()->prepare('DELETE FROM sites WHERE customer_id = ?')->execute([$slCust]);
+db()->prepare('DELETE FROM customers WHERE id = ?')->execute([$slCust]);
+
 exit(T::summary());
