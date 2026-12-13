@@ -11,3 +11,6 @@ development, testing & validation and production readiness separately
 not incomplete; never claim tests or validation that do not exist, and never delete or quietly
 rescope a roadmap item. No task is finished until the roadmap is
 reconciled and CI passes.
+
+Feature notes live in `docs/`; for the dashboard (widget registry, adding a widget, layouts, templates) see
+[docs/DASHBOARD.md](docs/DASHBOARD.md).

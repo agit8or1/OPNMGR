@@ -1,21 +1,5 @@
 [
   {
-    "name": "fleet-dashboard-dark",
-    "url": "/dashboard.php",
-    "theme": "dark",
-    "tab": null,
-    "viewport": "1440x1000@2x",
-    "bytes": 714387
-  },
-  {
-    "name": "fleet-dashboard-light",
-    "url": "/dashboard.php",
-    "theme": "light",
-    "tab": null,
-    "viewport": "1440x1000@2x",
-    "bytes": 713181
-  },
-  {
     "name": "fleet-firewalls-light",
     "url": "/firewalls.php",
     "theme": "light",
@@ -358,5 +342,48 @@
     "tab": "VPN",
     "viewport": "1440x1000@2x",
     "bytes": 364939
+  },
+  {
+    "name": "fleet-dashboard-dark",
+    "url": "/dashboard.php",
+    "theme": "dark",
+    "tab": null,
+    "viewport": "1440x1000@2x",
+    "bytes": 701140
+  },
+  {
+    "name": "fleet-dashboard-light",
+    "url": "/dashboard.php",
+    "theme": "light",
+    "tab": null,
+    "viewport": "1440x1000@2x",
+    "bytes": 697986
+  },
+  {
+    "name": "dashboard-wallboard-dark",
+    "url": "/dashboard.php?noc=1",
+    "theme": "dark",
+    "tab": null,
+    "viewport": "1440x1000@2x",
+    "bytes": 737051
+  },
+  {
+    "name": "dashboard-customize-dark",
+    "url": "/dashboard.php",
+    "theme": "dark",
+    "tab": "Customize",
+    "viewport": "1440x1000@2x",
+    "bytes": 727726
+  },
+  {
+    "name": "dashboard-catalog-light",
+    "url": "/dashboard.php",
+    "theme": "light",
+    "tab": [
+      "Customize",
+      "Add widget"
+    ],
+    "viewport": "1440x1000@2x",
+    "bytes": 486987
   }
 ]

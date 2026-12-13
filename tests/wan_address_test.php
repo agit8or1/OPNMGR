@@ -78,7 +78,7 @@ check('an unconfigured interface is not offered as the answer',
 // --- every consumer must use it ----------------------------------------------
 
 foreach ([
-    'dashboard.php'              => 'the fleet table',
+    'inc/dashboard/data.php'     => 'the dashboard fleet (3.103.0)',
     'network_tools.php'          => 'the tool target list',
     'firewalls.php'              => 'the fleet list tooltip',
     'api/search.php'             => 'search results',
@@ -91,7 +91,7 @@ foreach ([
 
 // A consumer that derives from stats it never selected gets the fallback and
 // silently keeps the bug.
-foreach (['dashboard.php', 'network_tools.php', 'inc/search.php', 'api/get_map_locations.php'] as $file) {
+foreach (['inc/dashboard/data.php', 'network_tools.php', 'inc/search.php', 'api/get_map_locations.php'] as $file) {
     $src = (string) @file_get_contents($root . '/' . $file);
     check("{$file} selects wan_interface_stats",
         str_contains($src, 'wan_interface_stats'),

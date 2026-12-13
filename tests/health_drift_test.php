@@ -173,7 +173,7 @@ $h = health_for_firewall($fwId);
 $tail = array_column(array_slice($h['certificates'], -2), 'refid');
 sort($tail);
 T::eq(['c2', 'c3'], $tail, 'the firewall page lists unused certificates after those in use');
-foreach (['dashboard.php' => 'the dashboard tile', 'firewall_health.php' => 'the fleet health table', 'inc/connect/sync.php' => 'Connect sync'] as $f => $what) {
+foreach (['inc/dashboard/data.php' => 'the dashboard (summary card, attention, security)', 'firewall_health.php' => 'the fleet health table', 'inc/connect/sync.php' => 'Connect sync'] as $f => $what) {
     T::ok(str_contains(file_get_contents(TEST_ROOT . '/' . $f), 'health_cert_in_use_sql('), "{$what} applies the rule");
 }
 T::ok(str_contains(file_get_contents(TEST_ROOT . '/cron/evaluate_alerts.php'), '!health_cert_in_use($cert)'), 'alerts use the same rule');

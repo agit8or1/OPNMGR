@@ -5,8 +5,9 @@
  *
  *   - The dashboard and the firewall list send the same number of statements for 20 and for 200 firewalls
  *     (no per-firewall queries), under a ceiling.
- *   - The dashboard's firewall table stops at 50 rows (the most in need of attention), so its HTML does not grow
- *     with the fleet; its KPIs still count every firewall.
+ *   - The dashboard (3.103.0: widget grid) pages its firewall inventory on the server (25 rows), so its first
+ *     payload does not grow with the fleet; its summary cards still count every firewall.
+ *   - One dashboard data request for every widget in the catalog stays flat between 20 and 200 firewalls.
  *   - One signed agent check-in stays under a statement ceiling: every firewall sends one every ~2 minutes.
  *
  * Ceilings are the measured values in 3.94.0 plus headroom; raise one only with a reason in the commit message.
@@ -16,7 +17,11 @@ require_once __DIR__ . '/bootstrap.php';
 require_once TEST_ROOT . '/inc/bootstrap_agent.php';
 require_once TEST_ROOT . '/inc/crypto.php';
 
-const PERF_DASHBOARD_MAX = 40;
+// 3.103.0: 40 -> 70. The page now also loads the user's layouts, preferences, templates and the filter choices, and
+// the first data for six widgets (incidents, inventory, map, security, fleet, activity) plus the summary cards, all
+// in one request so it paints without a second round trip. Measured: 64 at 20 and at 200 firewalls.
+const PERF_DASHBOARD_MAX = 70;
+const PERF_DASHDATA_MAX = 85;    // all 48 widgets in one request; measured 71 at 20 and 200 firewalls (3.103.0)
 const PERF_FIREWALLS_MAX = 25;
 const PERF_CHECKIN_MAX = 40;
 
@@ -80,6 +85,17 @@ $admin = ['user_id' => $made['user'], 'username' => 'perf', 'role' => 'admin', '
 $results = [];
 foreach ([20, 200] as $n) {
     perf_fleet($n);
+    if ($n === 20) {
+        require_once TEST_ROOT . '/inc/dashboard/registry.php';
+        $all20 = array_map(fn($t) => ['id' => $t, 'type' => $t, 'config' => [], 'params' => []], array_keys(array_filter(dashboard_widget_registry(), fn($w) => $w['available'])));
+        // One unmeasured call first: the very first request of a run fills request-independent caches once.
+        perf_call('api/dashboard_data.php', ['session' => $admin, 'body' => ['csrf' => str_repeat('p', 64), 'widgets' => $all20, 'filters' => [], 'kpis' => true],
+                                             'headers' => ['Content-Type' => 'application/json']]);
+        [, $p20] = perf_call('api/dashboard_data.php', ['session' => $admin, 'body' => ['csrf' => str_repeat('p', 64), 'widgets' => $all20, 'filters' => [], 'kpis' => true],
+                                                       'headers' => ['Content-Type' => 'application/json']]);
+        $results['data20'] = $p20;
+        printf("  dashboard_data    20 firewalls: %3d statements, %6.1f ms, %5.1f MB peak\n", $p20['statements'], $p20['ms'], $p20['peak_mb']);
+    }
     foreach (['dashboard.php', 'firewalls.php'] as $page) {
         [$r, $p] = perf_call($page, ['method' => 'GET', 'session' => $admin]);
         $results[$page][$n] = $p + ['bytes' => strlen($r['body']), 'status' => $r['status'], 'body' => $r['body']];
@@ -93,11 +109,25 @@ T::ok($d[20]['status'] === 200 && $d[200]['status'] === 200, 'renders at both fl
 T::ok($d[20]['statements'] > 0 && $d[20]['statements'] === $d[200]['statements'],
     "statement count does not grow with the fleet ({$d[20]['statements']} at 20, {$d[200]['statements']} at 200)");
 T::ok($d[200]['statements'] <= PERF_DASHBOARD_MAX, "at most " . PERF_DASHBOARD_MAX . " statements ({$d[200]['statements']})");
-$rows = substr_count($d[200]['body'], '__perf_fw_');
-T::ok($rows > 0 && $rows <= 50 * 2, "the firewall table is capped at 50 rows ({$rows} hostname mentions for 200 firewalls)");
-T::ok(str_contains($d[200]['body'], 'most in need of attention') && str_contains($d[200]['body'], 'See every firewall'), 'a capped table says so and links to the full list');
-T::ok(!str_contains($d[20]['body'], 'most in need of attention'), 'a small fleet still shows every firewall');
+// The boot payload carries 25 inventory rows and (up to 2000) names for the firewall filter; nothing else per firewall.
+preg_match('~<script type="application/json" id="dashBoot">(.*?)</script>~s', $d[200]['body'], $bm);
+$boot = json_decode($bm[1] ?? 'null', true);
+$inv = $boot['initial']['widgets']['inventory'] ?? null;
+T::ok($inv && count($inv['rows']) === 25 && $inv['total'] >= 200 && $inv['pages'] >= 8, 'the inventory is paged on the server (25 rows of ' . ($inv['total'] ?? '?') . ')');
+T::ok(($boot['initial']['kpis']['firewalls'] ?? 0) >= 200, 'the summary cards still count every firewall');
 T::ok($d[200]['bytes'] < $d[20]['bytes'] * 3, sprintf('HTML stays bounded (%d KB at 20, %d KB at 200)', $d[20]['bytes'] / 1024, $d[200]['bytes'] / 1024));
+
+T::group('Dashboard data (every widget)');
+require_once TEST_ROOT . '/inc/dashboard/registry.php';
+$all = array_map(fn($t) => ['id' => $t, 'type' => $t, 'config' => [], 'params' => []], array_keys(array_filter(dashboard_widget_registry(), fn($w) => $w['available'])));
+$results['data'] = [];
+$body = ['csrf' => str_repeat('p', 64), 'widgets' => $all, 'filters' => [], 'kpis' => true];
+[$r, $p] = perf_call('api/dashboard_data.php', ['session' => $admin, 'body' => $body, 'headers' => ['Content-Type' => 'application/json']]);
+$results['data'][200] = $p + ['status' => $r['status'], 'json' => $r['json']];
+printf("  dashboard_data   200 firewalls: %3d statements, %6.1f ms, %5.1f MB peak, %d widgets\n", $p['statements'], $p['ms'], $p['peak_mb'], count($all));
+T::ok($r['status'] === 200 && ($r['json']['ok'] ?? false) && !array_filter($r['json']['widgets'] ?? [], fn($w) => isset($w['error'])), 'every widget loads at 200 firewalls');
+T::ok($p['statements'] <= PERF_DASHDATA_MAX, 'one request for all ' . count($all) . " widgets sends at most " . PERF_DASHDATA_MAX . " statements ({$p['statements']})");
+T::ok(($results['data20']['statements'] ?? 0) === $p['statements'], "and the same number as at 20 firewalls ({$results['data20']['statements']} at 20, {$p['statements']} at 200)");
 
 T::group('Firewall list');
 $f = $results['firewalls.php'];

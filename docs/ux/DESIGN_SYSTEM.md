@@ -24,7 +24,7 @@ navigation conventions and component behaviour. From 3.91.0.
 | `inc/head_assets.php` | The one `<head>`: theme / density / sidebar applied before the first paint, then the self-hosted stylesheets. |
 | `inc/navigation_model.php` | The one navigation definition (groups, entries, icons, permission checks). |
 | `assets/js/theme.js`, `assets/js/sidebar.js` | Theme and density changes; sidebar, rail, flyouts, phone drawer. |
-| `assets/vendor/` | Bootstrap 5.3.8, Font Awesome 6.7.2 Free, Inter 4.1 (variable, OFL), Chart.js 4.5.1, Leaflet 1.9.4, each with its licence. |
+| `assets/vendor/` | Bootstrap 5.3.8, Font Awesome 6.7.2 Free, Inter 4.1 (variable, OFL), Chart.js 4.5.1, Leaflet 1.9.4, Leaflet.markercluster 1.5.3 (`markercluster-1.5.3`), GridStack 14.1.1 (dashboard grid, 3.103.0), each with its licence. |
 
 Load order: Bootstrap → Font Awesome → `tokens.css` → `app.css` → `design-system.css`.
 
@@ -134,6 +134,10 @@ and backups) → the firewall table with status words, customer / site, health, 
 (scan grades, IP reputation protection, threat feeds, blocked connections "not measured") → status chart with a text
 alternative → map → recent activity. Every query is limited to the user's customers. Charts read the status tokens
 and recolour on theme change.
+
+Since 3.103.0 these are widgets in a customizable grid (`assets/css/dashboard.css`, tokens only: gaps 10–14px,
+widget padding 10–16px, 34–42px headers, 30–38px table rows by density; state is never colour alone). See
+[DASHBOARD.md](../DASHBOARD.md).
 
 ## Sweeping a page
 

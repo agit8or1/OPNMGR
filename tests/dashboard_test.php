@@ -1,0 +1,329 @@
+<?php
+/**
+ * Customizable dashboard (3.103.0), against the disposable database.
+ *
+ * Proves: the widget registry is complete (every available widget has a data provider and a renderer, and every
+ * unavailable one says what is missing); layouts are validated strictly on save (allowlisted types, sizes inside each
+ * widget's bounds, no overlaps, no unknown options, no markup in titles, size and count limits, scoped customer
+ * options) and forgivingly on load (an unreadable or newer layout falls back to the starting layout without touching
+ * the stored row; widgets above the viewer's role are hidden); layouts belong to their user (another user cannot read,
+ * save, rename or delete them); saves use revision checks; the built-in layout cannot be deleted; reset, duplicate and
+ * default work; templates are versioned, assigned to one role each, carry no customer filters, give new users their
+ * starting layout, enforce locked widgets in copies and never change existing copies; every widget's data is limited
+ * to the viewer's customer scope and to the dashboard filters, which cannot widen it; unmeasured telemetry is reported
+ * as unavailable, never zero; the endpoints require a session, CSRF and the right capability.
+ *
+ *   DB_NAME=opnsense_fw_test php tests/dashboard_test.php
+ */
+
+require_once __DIR__ . '/bootstrap.php';
+require_once TEST_ROOT . '/inc/bootstrap_agent.php';
+require_once TEST_ROOT . '/inc/auth.php';
+require_once TEST_ROOT . '/inc/permissions.php';
+require_once TEST_ROOT . '/inc/dashboard/data.php';
+
+if (strpos((string)db()->query('SELECT DATABASE()')->fetchColumn(), 'opnsense_fw_test') !== 0) {
+    fwrite(STDERR, "Refusing: not connected to a test database\n");
+    exit(2);
+}
+
+$C = [];
+$F = [];
+$U = [];
+register_shutdown_function(function () use (&$C, &$F, &$U) {
+    foreach ($F as $id) {
+        foreach (['firewall_certificates', 'firewall_gateways', 'firewall_vpn_tunnels', 'alert_incidents', 'dashboard_favorites'] as $t) {
+            db()->prepare("DELETE FROM {$t} WHERE firewall_id = ?")->execute([$id]);
+        }
+        db()->prepare('DELETE FROM firewalls WHERE id = ?')->execute([$id]);
+    }
+    foreach ($U as $u) {
+        foreach (['dashboard_layouts', 'dashboard_user_prefs', 'dashboard_favorites', 'user_customer_scopes'] as $t) {
+            db()->prepare("DELETE FROM {$t} WHERE user_id = ?")->execute([$u['user_id']]);
+        }
+        db()->prepare('DELETE FROM users WHERE id = ?')->execute([$u['user_id']]);
+    }
+    foreach ($C as $id) { db()->prepare('DELETE FROM customers WHERE id = ?')->execute([$id]); }
+    db()->exec("DELETE FROM dashboard_template_versions WHERE template_id IN (SELECT id FROM dashboard_templates WHERE name LIKE '__dt %')");
+    db()->exec("DELETE FROM dashboard_templates WHERE name LIKE '__dt %'");
+});
+
+// --- fixture: two customers, three firewalls, an admin, a technician scoped to one customer, a read-only user -------
+foreach (['Alpha', 'Bravo'] as $n) {
+    db()->prepare('INSERT INTO customers (name) VALUES (?)')->execute(['__dt ' . $n . ' ' . bin2hex(random_bytes(3))]);
+    $C[$n] = (int)db()->lastInsertId();
+}
+$mkfw = function (string $name, int $cid, string $seen) use (&$F) {
+    db()->prepare("INSERT INTO firewalls (hostname, ip_address, wan_ip, hardware_id, status, customer_id, platform_family, last_checkin, latitude, longitude, updates_available)
+                   VALUES (?, '198.51.100.80', '203.0.113.80', ?, 'online', ?, 'opnsense', ?, 40.1, -75.2, 1)")
+        ->execute([$name . '-' . bin2hex(random_bytes(3)) . '.example', bin2hex(random_bytes(16)), $cid, $seen]);
+    return $F[$name] = (int)db()->lastInsertId();
+};
+$mkfw('a1', $C['Alpha'], date('Y-m-d H:i:s'));
+$mkfw('a2', $C['Alpha'], date('Y-m-d H:i:s', time() - 3 * 86400));
+$mkfw('b1', $C['Bravo'], date('Y-m-d H:i:s'));
+db()->prepare("INSERT INTO firewall_gateways (firewall_id, name, status, latency_ms, loss_percent) VALUES (?, 'WAN_GW', 'down', 80, 100)")->execute([$F['b1']]);
+db()->prepare("INSERT INTO alert_incidents (dedupe_key, dedupe_source, alert_type, severity, status, firewall_id, customer_id, title) VALUES (?, ?, 'gateway.down', 'critical', 'open', ?, ?, 'Gateway WAN_GW is down')")
+    ->execute(['__dt' . $F['b1'], '__dt' . $F['b1'], $F['b1'], $C['Bravo']]);
+$INC = (int)db()->lastInsertId();
+foreach (['admin', 'technician', 'readonly'] as $role) {
+    db()->prepare('INSERT INTO users (username, password, role, is_active, totp_secret) VALUES (?, "x", ?, 1, "JBSWY3DPEHPK3PXP")')->execute(['__dt_' . $role . bin2hex(random_bytes(3)), $role]);
+    $uid = (int)db()->lastInsertId();
+    $U[$role] = ['user_id' => $uid, 'username' => 'u' . $uid, 'role' => $role, 'session_version' => 0, 'twofa_verified' => true,
+                 'login_time' => time(), 'last_activity' => time(), 'last_regenerated' => time(), 'csrf_token' => str_repeat('d', 64)];
+}
+scope_set_customers($U['technician']['user_id'], [$C['Alpha']]);
+$as = function (string $role) use (&$U) {
+    $_SESSION = $U[$role];
+    if (function_exists('scope_reset_cache')) { scope_reset_cache(); }
+    $GLOBALS['__vpn_alert_roles'] = [];
+};
+$reg = dashboard_widget_registry();
+
+// ---------------------------------------------------------------------------------------------------------------------
+T::group('Registry');
+$js = file_get_contents(TEST_ROOT . '/assets/js/dashboard/widgets.js') . file_get_contents(TEST_ROOT . '/assets/js/dashboard/map.js');
+$missing = [];
+foreach ($reg as $id => $d) {
+    if ($d['available'] && !function_exists('dashboard_provider_' . $id)) { $missing[] = "{$id}: no provider"; }
+    if ($d['available'] && !preg_match('/R\.' . preg_quote($d['renderer'], '/') . '\s*=/', $js)) { $missing[] = "{$id}: no renderer {$d['renderer']}"; }
+    if (!$d['available'] && trim($d['needs']) === '') { $missing[] = "{$id}: unavailable without a reason"; }
+    if ($d['minW'] > $d['w'] || $d['w'] > $d['maxW'] || $d['minH'] > $d['h'] || $d['h'] > $d['maxH']) { $missing[] = "{$id}: default size outside its bounds"; }
+    if ($d['cap'] !== null && !isset(opnmgr_permission_matrix()[$d['cap']])) { $missing[] = "{$id}: unknown capability {$d['cap']}"; }
+    if (!isset(dashboard_categories()[$d['category']])) { $missing[] = "{$id}: unknown category"; }
+}
+T::ok(!$missing, 'every widget has a provider, a renderer, sane sizes, a known capability and category: ' . implode('; ', $missing));
+T::ok(count($reg) >= 40, 'the catalog offers ' . count($reg) . ' widgets');
+T::ok(count(array_filter($reg, fn($d) => !$d['available'])) >= 4, 'widgets without telemetry are registered as unavailable rather than drawn with zeros');
+$def = dashboard_default_layout();
+T::eq(['attention', 'inventory', 'activity', 'map', 'security', 'fleet'], array_column($def['lg'], 'type'), 'the default layout is the six widgets of the brief');
+T::ok(dashboard_validate_layout($def, true, null)['ok'], 'the default layout passes its own validation');
+T::ok(count(array_filter(dashboard_kpi_catalog(), fn($k) => $k['default'])) === 6, 'six summary cards by default');
+
+// ---------------------------------------------------------------------------------------------------------------------
+T::group('Validation');
+$as('admin');
+$one = fn(array $it) => dashboard_validate_layout(['lg' => [$it + ['id' => 'w1', 'config' => []]]], true, dashboard_registry_for_user());
+T::ok(!$one(['type' => 'iframe', 'x' => 0, 'y' => 0, 'w' => 4, 'h' => 3])['ok'], 'an unknown widget type is refused (no custom HTML, script or iframe widgets)');
+T::ok(!$one(['type' => 'fleet', 'x' => 10, 'y' => 0, 'w' => 4, 'h' => 3])['ok'], 'a widget outside the 12 columns is refused');
+T::ok(!$one(['type' => 'fleet', 'x' => 0, 'y' => -1, 'w' => 4, 'h' => 3])['ok'], 'a negative position is refused');
+T::ok(!$one(['type' => 'fleet', 'x' => 0, 'y' => 0, 'w' => 1, 'h' => 3])['ok'], 'a width below the widget minimum is refused');
+T::ok(!$one(['type' => 'fleet', 'x' => 0, 'y' => 0, 'w' => 4, 'h' => 99])['ok'], 'a height above the widget maximum is refused');
+T::ok(!$one(['type' => 'fleet', 'x' => '0; DROP', 'y' => 0, 'w' => 4, 'h' => 3])['ok'], 'non-numeric coordinates are refused');
+$ov = dashboard_validate_layout(['lg' => [['id' => 'a', 'type' => 'fleet', 'x' => 0, 'y' => 0, 'w' => 4, 'h' => 3], ['id' => 'b', 'type' => 'map', 'x' => 2, 'y' => 1, 'w' => 4, 'h' => 4]]], true, null);
+T::ok(!$ov['ok'] && str_contains(implode(' ', $ov['errors']), 'overlaps'), 'overlapping widgets are refused');
+$dupId = dashboard_validate_layout(['lg' => [['id' => 'a', 'type' => 'fleet', 'x' => 0, 'y' => 0, 'w' => 4, 'h' => 3], ['id' => 'a', 'type' => 'map', 'x' => 4, 'y' => 0, 'w' => 4, 'h' => 4]]], true, null);
+T::ok(!$dupId['ok'], 'two widgets cannot share an id');
+T::ok(!$one(['type' => 'fleet', 'x' => 0, 'y' => 0, 'w' => 4, 'h' => 3, 'config' => ['title' => '<script>alert(1)</script>']])['ok'], 'a title with markup is refused');
+T::ok(!$one(['type' => 'fleet', 'x' => 0, 'y' => 0, 'w' => 4, 'h' => 3, 'config' => ['html' => 'x']])['ok'], 'an unknown option is refused');
+T::ok(!$one(['type' => 'fleet', 'x' => 0, 'y' => 0, 'w' => 4, 'h' => 3, 'config' => ['style' => 'spiral']])['ok'], 'an option value outside its list is refused');
+T::ok($one(['type' => 'fleet', 'x' => 0, 'y' => 0, 'w' => 4, 'h' => 3, 'config' => ['style' => 'donut', 'title' => 'Status']])['ok'], 'valid options are accepted');
+$many = ['lg' => []];
+for ($i = 0; $i < DASHBOARD_MAX_WIDGETS + 1; $i++) { $many['lg'][] = ['id' => 'w' . $i, 'type' => 'fleet', 'x' => 0, 'y' => $i * 3, 'w' => 4, 'h' => 3]; }
+T::ok(!dashboard_validate_layout($many, true, null)['ok'], 'more than ' . DASHBOARD_MAX_WIDGETS . ' widgets are refused');
+$as('technician');
+$cust = fn(int $c) => dashboard_validate_layout(['lg' => [['id' => 'co', 'type' => 'customer_overview', 'x' => 0, 'y' => 0, 'w' => 4, 'h' => 3, 'config' => ['customer_id' => $c]]]], true, dashboard_registry_for_user());
+T::ok($cust($C['Alpha'])['ok'] && !$cust($C['Bravo'])['ok'], 'a customer option outside the user\'s scope is refused');
+T::ok(!dashboard_validate_layout(['lg' => [['id' => 's', 'type' => 'server_health', 'x' => 0, 'y' => 0, 'w' => 4, 'h' => 3]]], true, dashboard_registry_for_user())['ok'],
+      'a widget above the user\'s role cannot be saved');
+$fv = dashboard_validate_filters(['customer_id' => $C['Bravo'], 'firewall_id' => $F['b1'], 'platform' => 'opnsense']);
+T::ok(!$fv['ok'] && !isset($fv['filters']['customer_id']) && !isset($fv['filters']['firewall_id']) && $fv['filters']['platform'] === 'opnsense', 'filters outside the scope are dropped, the rest kept');
+T::ok(!dashboard_validate_settings(['refresh' => 7])['ok'] && !dashboard_validate_settings(['bogus' => 1])['ok'] && dashboard_validate_settings(['refresh' => 30, 'density' => 'compact'])['ok'],
+      'settings: unknown keys and values are refused');
+
+// ---------------------------------------------------------------------------------------------------------------------
+T::group('Layouts belong to their user');
+$as('technician');
+$tid = $U['technician']['user_id'];
+$r = dashboard_layout_create($tid, 'Tech board', dashboard_default_layout(), dashboard_default_settings());
+T::ok($r['ok'] && $r['id'] > 0, 'a technician creates a layout');
+$LID = $r['id'];
+T::ok(!dashboard_layout_create($tid, 'Tech board', dashboard_default_layout(), null)['ok'], 'names are unique per user');
+T::ok(!dashboard_layout_create($tid, '<b>x</b>', dashboard_default_layout(), null)['ok'], 'a name with markup is refused');
+$row = dashboard_layout_row($tid, $LID);
+$moved = dashboard_default_layout();
+$moved['lg'][5]['h'] = 4;
+$s1 = dashboard_layout_save($tid, $LID, $moved, null, (int)$row['revision']);
+T::ok($s1['ok'] && $s1['revision'] === (int)$row['revision'] + 1, 'saving with the current revision succeeds and bumps it');
+$s2 = dashboard_layout_save($tid, $LID, dashboard_default_layout(), null, (int)$row['revision']);
+T::ok(!$s2['ok'] && $s2['conflict'], 'saving with an older revision is refused as a conflict (another tab saved first)');
+$as('readonly');
+$rid = $U['readonly']['user_id'];
+T::ok(dashboard_layout_row($rid, $LID) === null, 'another user cannot read the layout');
+T::ok(!dashboard_layout_save($rid, $LID, dashboard_default_layout(), null, 2)['ok'], 'or save it');
+T::ok(!dashboard_layout_rename($rid, $LID, 'Mine now')['ok'] && !dashboard_layout_delete($rid, $LID)['ok'], 'or rename or delete it');
+T::ok(dashboard_layout_active($rid, $LID)['id'] !== $LID, 'asking for it by id opens their own layout instead');
+$as('technician');
+T::ok(!dashboard_layout_delete($tid, 0)['ok'], 'the built-in layout cannot be deleted');
+$d = dashboard_layout_duplicate($tid, $LID, 'Tech copy');
+T::ok($d['ok'] && dashboard_layout_view(dashboard_layout_row($tid, $d['id']))['layout']['lg'][5]['h'] === 4, 'duplicate copies the arrangement');
+T::ok(dashboard_layout_duplicate($tid, 0, 'From default')['ok'], 'the built-in layout can be duplicated');
+T::ok(dashboard_layout_set_default($tid, $d['id'])['ok'] && dashboard_layout_active($tid)['id'] === $d['id'], 'the default layout is the one that opens');
+T::ok(dashboard_layout_reset($tid, $d['id'])['ok'] && dashboard_layout_view(dashboard_layout_row($tid, $d['id']))['layout']['lg'][5]['h'] === 3, 'reset puts the starting layout back');
+T::ok(dashboard_layout_rename($tid, $d['id'], 'Renamed')['ok'] && dashboard_layout_row($tid, $d['id'])['name'] === 'Renamed', 'rename works');
+T::ok(dashboard_layout_delete($tid, $d['id'])['ok'] && dashboard_layout_row($tid, $d['id']) === null, 'delete works');
+
+// ---------------------------------------------------------------------------------------------------------------------
+T::group('Recovery and permissions on load');
+db()->prepare('UPDATE dashboard_layouts SET layout_json = ? WHERE id = ?')->execute(['{not json', $LID]);
+$v = dashboard_layout_view(dashboard_layout_row($tid, $LID));
+T::ok($v['recovered'] && count($v['layout']['lg']) === 6, 'an unreadable layout shows the starting layout');
+T::eq('{not json', dashboard_layout_row($tid, $LID)['layout_json'], 'and the stored layout is not overwritten');
+db()->prepare('UPDATE dashboard_layouts SET layout_json = ?, schema_version = 99 WHERE id = ?')->execute([json_encode(dashboard_default_layout()), $LID]);
+T::ok(dashboard_layout_view(dashboard_layout_row($tid, $LID))['recovered'], 'a layout from a newer schema is not interpreted');
+$mixed = dashboard_default_layout();
+$mixed['lg'][] = ['id' => 'srv', 'type' => 'server_health', 'x' => 0, 'y' => 20, 'w' => 4, 'h' => 3, 'config' => []];
+$mixed['lg'][] = ['id' => 'gone', 'type' => 'removed_widget', 'x' => 4, 'y' => 20, 'w' => 4, 'h' => 3, 'config' => []];
+db()->prepare('UPDATE dashboard_layouts SET layout_json = ?, schema_version = 1 WHERE id = ?')->execute([json_encode($mixed), $LID]);
+$v = dashboard_layout_view(dashboard_layout_row($tid, $LID));
+T::ok(!$v['recovered'] && count($v['layout']['lg']) === 6 && in_array('server_health', $v['suppressed'], true) && in_array('removed_widget', $v['suppressed'], true),
+      'a widget the user may no longer use, or one that no longer exists, is hidden and the rest shown');
+db()->prepare('UPDATE dashboard_layouts SET settings_json = ? WHERE id = ?')->execute([json_encode(['filters' => ['customer_id' => $C['Bravo']]]), $LID]);
+T::ok(!isset(dashboard_layout_view(dashboard_layout_row($tid, $LID))['settings']['filters']['customer_id']), 'a saved filter outside the user\'s scope is dropped on load');
+
+// ---------------------------------------------------------------------------------------------------------------------
+T::group('Templates');
+$as('admin');
+$tl = dashboard_default_layout();
+$tl['lg'][3]['h'] = 5;   // map shorter, so copies are recognisable
+$t = dashboard_template_create(['name' => '__dt Analyst', 'description' => 'Security first', 'layout' => $tl,
+                                'settings' => ['filters' => ['customer_id' => $C['Alpha']]], 'locked' => ['attention', 'nope'], 'roles' => ['technician', 'bogus']], 'tester');
+T::ok($t['ok'], 'an administrator creates a template');
+$trow = dashboard_template_row($t['id']);
+T::eq('technician', $trow['roles'], 'roles are limited to real roles');
+T::eq('[]', json_encode(json_decode($trow['settings_json'], true)['filters']), 'a template never carries customer filters');
+T::eq(['attention'], json_decode($trow['locked_json'], true), 'only widgets in the layout can be locked');
+T::ok((bool)db()->query("SELECT COUNT(*) FROM audit_log WHERE action = 'dashboard.template.create' AND object_id = '{$t['id']}'")->fetchColumn(), 'creation is audited');
+$t2 = dashboard_template_create(['name' => '__dt Tech v2', 'layout' => dashboard_default_layout(), 'roles' => ['technician']], 'tester');
+T::eq('', dashboard_template_row($t['id'])['roles'], 'a role has one template: assigning it elsewhere removes it from the first');
+dashboard_template_update($t['id'], ['name' => '__dt Analyst', 'layout' => $tl, 'roles' => ['technician'], 'locked' => ['attention']], 'tester');
+T::eq('', dashboard_template_row($t2['id'])['roles'], 'and the other way round');
+T::eq(2, (int)dashboard_template_row($t['id'])['version'], 'an update is a new version');
+$as('technician');
+$start = dashboard_starting_layout('technician');
+T::ok($start['template_id'] === $t['id'] && $start['layout']['lg'][3]['h'] === 5, 'a technician without layouts starts from their role\'s template');
+$copy = dashboard_template_copy($tid, $t['id'], 'Analyst copy');
+T::ok($copy['ok'], 'a user copies a template');
+$crow = dashboard_layout_row($tid, $copy['id']);
+$cl = dashboard_layout_view($crow)['layout'];
+$cl['lg'][0]['h'] = 2;   // shrink the locked attention widget
+T::ok(!dashboard_layout_save($tid, $copy['id'], $cl, null, (int)$crow['revision'])['ok'], 'a locked widget cannot be resized in a copy');
+$cl2 = dashboard_layout_view($crow)['layout'];
+$cl2['lg'] = array_values(array_filter($cl2['lg'], fn($i) => $i['id'] !== 'attention'));
+T::ok(!dashboard_layout_save($tid, $copy['id'], $cl2, null, (int)$crow['revision'])['ok'], 'or removed');
+$cl3 = dashboard_layout_view($crow)['layout'];
+$cl3['lg'][5]['h'] = 4;
+T::ok(dashboard_layout_save($tid, $copy['id'], $cl3, null, (int)$crow['revision'])['ok'], 'unlocked widgets in a copy can change');
+$as('admin');
+$tl2 = dashboard_default_layout();
+dashboard_template_update($t['id'], ['name' => '__dt Analyst', 'layout' => $tl2, 'roles' => ['technician'], 'locked' => []], 'tester');
+T::eq(5, dashboard_layout_view(dashboard_layout_row($tid, $copy['id']))['layout']['lg'][3]['h'], 'updating a template never changes copies users made');
+T::ok(dashboard_template_restore($t['id'], 1, 'tester')['ok'] && (int)dashboard_template_row($t['id'])['version'] === 4
+      && json_decode(dashboard_template_row($t['id'])['layout_json'], true)['lg'][3]['h'] === 5, 'an earlier version is restored as a new version');
+T::ok(count(dashboard_template_versions($t['id'])) === 4, 'every version is kept');
+
+// ---------------------------------------------------------------------------------------------------------------------
+T::group('Data is scoped and honest');
+$req = fn(array $types) => array_map(fn($t) => ['id' => $t, 'type' => $t, 'config' => [], 'params' => []], $types);
+$all = array_keys(array_filter($reg, fn($d) => $d['available']));
+$as('admin');
+$out = dashboard_data($req($all), [], true);
+$errs = array_filter($out['widgets'], fn($w) => isset($w['error']));
+T::ok(!$errs, 'every available widget loads for an administrator: ' . implode(', ', array_keys($errs)));
+$ids = array_column($out['widgets']['inventory']['rows'], 'id');
+T::ok(in_array($F['a1'], $ids, true) && in_array($F['b1'], $ids, true), 'an administrator\'s inventory includes both customers');
+T::ok(collect_contains($out['widgets']['attention']['rows'], 'Gateway WAN_GW is down'), 'needs attention lists the open incident');
+T::ok(($out['widgets']['security']['rows'][count($out['widgets']['security']['rows']) - 1]['unavailable'] ?? false) === true, 'blocked connections are "not measured", not zero');
+$un = dashboard_data($req(['dns_health']), [], false);
+T::ok(!empty($un['widgets']['dns_health']['unavailable']) && $un['widgets']['dns_health']['needs'] !== '', 'a widget without telemetry returns why, not numbers');
+$as('technician');
+$out = dashboard_data($req(['inventory', 'map', 'attention', 'fleet', 'customer_health']), [], true);
+$ids = array_column($out['widgets']['inventory']['rows'], 'id');
+T::ok(in_array($F['a1'], $ids, true) && !in_array($F['b1'], $ids, true), 'a scoped technician\'s inventory shows only their customer');
+T::ok(!in_array($F['b1'], array_column($out['widgets']['map']['points'], 'id'), true), 'and their map');
+T::ok(!collect_contains($out['widgets']['attention']['rows'], 'Gateway WAN_GW is down'), 'and their incidents');
+$visible = count(array_filter(dashboard_data($req(['inventory']), [], false)['widgets']['inventory']['rows'], fn($r) => in_array($r['id'], array_values($F), true)));
+T::eq(2, $visible, 'two of the three test firewalls are in the technician\'s view');
+$fv = dashboard_validate_filters(['customer_id' => $C['Bravo']]);
+$out = dashboard_data($req(['inventory']), $fv['filters'], false);
+T::ok(!in_array($F['b1'], array_column($out['widgets']['inventory']['rows'], 'id'), true), 'a filter naming another customer cannot widen the view');
+$srv = dashboard_data($req(['server_health']), [], false);
+T::ok(isset($srv['widgets']['server_health']['error']), 'a widget above the role is refused by the data service too');
+$as('admin');
+$f = dashboard_data($req(['inventory']), ['customer_id' => $C['Alpha']], false);
+$ids = array_column($f['widgets']['inventory']['rows'], 'id');
+T::ok(in_array($F['a1'], $ids, true) && !in_array($F['b1'], $ids, true), 'the customer filter narrows the inventory');
+$p = dashboard_data([['id' => 'i', 'type' => 'inventory', 'config' => ['page_size' => 10], 'params' => ['q' => 'a2-', 'status' => 'offline']]], [], false);
+T::ok(count($p['widgets']['i']['rows']) === 1 && $p['widgets']['i']['rows'][0]['id'] === $F['a2'], 'inventory search and status filter run on the server');
+$pr = dashboard_data($req(['inventory']), [], false, true);
+T::ok(!array_filter($pr['widgets']['inventory']['rows'], fn($r) => $r['wan'] !== ''), 'presentation mode leaves WAN addresses out');
+$fleet = dashboard_data($req(['fleet']), ['customer_id' => $C['Alpha']], false)['widgets']['fleet'];
+T::ok($fleet['online'] === 1 && $fleet['offline'] === 1 && $fleet['total'] === 2, 'fleet status counts online and offline');
+$k = dashboard_data([], ['customer_id' => $C['Bravo']], true)['kpis']['cards'];
+T::ok($k['down']['value'] === '1' && $k['incidents']['value'] === '1', 'the summary cards follow the filter');
+
+// ---------------------------------------------------------------------------------------------------------------------
+T::group('Map tiles');
+require_once TEST_ROOT . '/inc/dashboard/map_tiles.php';
+$savedTiles = db()->query("SELECT name, value FROM settings WHERE name IN ('dashboard_map_tile_url', 'dashboard_map_attribution')")->fetchAll(PDO::FETCH_KEY_PAIR);
+T::ok(dashboard_map_tile_url_error('https://{s}.tiles.example.net/{z}/{x}/{y}.png') === null && dashboard_map_tile_url_error('/tiles/{z}/{x}/{y}.png') === null, 'https providers and self-hosted paths are accepted');
+foreach (['http://tiles.example.net/{z}/{x}/{y}.png' => 'plain http', 'https://tiles.example.net/{z}/{x}.png' => 'no {y}', "https://x.example.net/{z}/{x}/{y}.png' onerror='a" => 'quotes',
+          '//evil.example/{z}/{x}/{y}' => 'protocol-relative', 'javascript:alert(1)//{z}{x}{y}' => 'a script URL', 'https://*.example.net/{z}/{x}/{y}' => 'a wildcard host'] as $u => $why) {
+    T::ok(dashboard_map_tile_url_error($u) !== null, "a tile URL with {$why} is refused");
+}
+$as('admin');
+T::ok(!dashboard_map_tiles_save('https://{s}.tiles.example.net/{z}/{x}/{y}.png', '')['ok'], 'a provider without attribution is refused');
+T::ok(!dashboard_map_tiles_save('https://{s}.tiles.example.net/{z}/{x}/{y}.png', '<a href=x>map</a>')['ok'], 'attribution is plain text');
+T::ok(dashboard_map_tiles_save('https://{s}.tiles.example.net:8443/{z}/{x}/{y}.png', 'Tiles by Example')['ok'], 'a valid provider is saved');
+$t = db()->query("SELECT value FROM settings WHERE name = 'dashboard_map_tile_url'")->fetchColumn();
+T::eq('https://{s}.tiles.example.net:8443/{z}/{x}/{y}.png', $t, 'and stored');
+T::ok((bool)db()->query("SELECT COUNT(*) FROM audit_log WHERE action = 'settings.dashboard_map_tiles'")->fetchColumn(), 'the change is audited');
+$out = shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg('putenv("DB_NAME=' . getenv('DB_NAME') . '"); require "' . TEST_ROOT . '/inc/bootstrap_agent.php"; require "' . TEST_ROOT . '/inc/dashboard/map_tiles.php"; echo dashboard_map_tile_csp_source();'));
+T::eq('https://*.tiles.example.net:8443', trim((string)$out), 'the provider\'s origin (and nothing else) is added to the Content-Security-Policy');
+foreach (['dashboard_map_tile_url', 'dashboard_map_attribution'] as $k) {
+    db()->prepare('INSERT INTO settings (name, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)')->execute([$k, $savedTiles[$k] ?? '']);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+T::group('Endpoints');
+$post = fn($script, $role, $body) => call_endpoint($script, ['session' => $role ? $U[$role] : null, 'body' => $body, 'headers' => ['Content-Type' => 'application/json']]);
+$r = $post('api/dashboard_data.php', null, ['csrf' => str_repeat('d', 64), 'widgets' => []]);
+T::eq(401, $r['status'], 'data needs a session');
+$r = $post('api/dashboard_data.php', 'readonly', ['csrf' => 'wrong', 'widgets' => []]);
+T::eq(400, $r['status'], 'data needs a CSRF token');
+$r = $post('api/dashboard_data.php', 'technician', ['csrf' => str_repeat('d', 64), 'widgets' => [['id' => 'i', 'type' => 'inventory']], 'filters' => ['customer_id' => $C['Bravo']], 'kpis' => true]);
+T::ok($r['status'] === 200 && $r['json']['ok'] && $r['json']['filter_errors'] && !in_array($F['b1'], array_column($r['json']['widgets']['i']['rows'], 'id'), true),
+      'the data endpoint drops an out-of-scope filter and says so');
+$r = $post('api/dashboard_layouts.php', 'technician', ['csrf' => str_repeat('d', 64), 'action' => 'template_create', 'name' => '__dt nope', 'layout' => dashboard_default_layout()]);
+T::eq(403, $r['status'], 'technicians cannot manage templates');
+$r = $post('api/dashboard_layouts.php', 'readonly', ['csrf' => str_repeat('d', 64), 'action' => 'save', 'id' => $LID, 'revision' => 1, 'layout' => dashboard_default_layout()]);
+T::ok($r['status'] === 422 && !$r['json']['ok'], 'saving another user\'s layout through the endpoint fails');
+$r = $post('api/dashboard_layouts.php', 'readonly', ['csrf' => str_repeat('d', 64), 'action' => 'create', 'name' => 'RO', 'layout' => ['lg' => [['id' => 'f', 'type' => 'fleet', 'x' => 0, 'y' => 0, 'w' => 4, 'h' => 3]]]]);
+T::ok($r['status'] === 200 && $r['json']['ok'], 'read-only users keep their own layouts');
+$r = $post('api/dashboard_layouts.php', 'readonly', ['csrf' => str_repeat('d', 64), 'action' => 'favorite', 'firewall_id' => $F['b1'], 'on' => true]);
+T::ok($r['json']['ok'], 'favourites can be set for a firewall in view');
+$r = $post('api/dashboard_layouts.php', 'technician', ['csrf' => str_repeat('d', 64), 'action' => 'favorite', 'firewall_id' => $F['b1'], 'on' => true]);
+T::ok(!$r['json']['ok'], 'but not for one outside the user\'s scope');
+$r = $post('api/dashboard_action.php', 'readonly', ['csrf' => str_repeat('d', 64), 'action' => 'acknowledge', 'incident_id' => $INC]);
+T::ok($r['status'] === 403 || ($r['status'] === 302), 'read-only users cannot acknowledge');
+$r = $post('api/dashboard_action.php', 'technician', ['csrf' => str_repeat('d', 64), 'action' => 'acknowledge', 'incident_id' => $INC]);
+T::eq(404, $r['status'], 'a technician cannot acknowledge an incident outside their scope');
+$r = $post('api/dashboard_action.php', 'admin', ['csrf' => str_repeat('d', 64), 'action' => 'acknowledge', 'incident_id' => $INC]);
+T::ok($r['json']['ok'] && db()->query("SELECT status FROM alert_incidents WHERE id = {$INC}")->fetchColumn() === 'acknowledged', 'an administrator acknowledges from the dashboard');
+$page = call_endpoint('dashboard.php', ['method' => 'GET', 'session' => $U['technician']]);
+T::ok($page['status'] === 200 && !preg_match('/(Warning|Notice|Fatal error|Deprecated):/', $page['body']) && str_contains($page['body'], 'id="dashBoot"'), 'the dashboard renders without PHP warnings');
+T::ok(!str_contains($page['body'], 'dashboard_templates.php'), 'technicians do not see the template administration link');
+T::ok(!str_contains($page['body'], '"server_health"'), 'the boot data does not offer widgets above the role');
+$tpl = call_endpoint('dashboard_templates.php', ['method' => 'GET', 'session' => $U['technician']]);
+T::ok($tpl['status'] !== 200 || !str_contains($tpl['body'], 'New template'), 'the template page is administrators only');
+
+function collect_contains(array $rows, string $text): bool
+{
+    foreach ($rows as $r) {
+        if (str_contains((string)($r['text'] ?? ''), $text)) { return true; }
+        foreach ($r['children'] ?? [] as $c) { if (str_contains((string)($c['text'] ?? ''), $text)) { return true; } }
+    }
+    return false;
+}
+
+exit(T::summary());

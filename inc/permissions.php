@@ -44,7 +44,7 @@ if (!function_exists('opnmgr_permission_matrix')) {
 
         return [
             // --- viewing -----------------------------------------------------
-            'dashboard.view'        => $all,
+            'dashboard.view'        => $all,       // own dashboard layouts, favourites and filters (3.103.0)
             'firewall.view'         => $all,
             'customer.view'         => $all,
             'site.view'             => $all,
@@ -118,6 +118,7 @@ if (!function_exists('opnmgr_permission_matrix')) {
             'user.manage'           => $adminOnly,
             'role.manage'           => $adminOnly,
             'settings.manage'       => $adminOnly,
+            'dashboard.templates'   => $adminOnly,  // shared dashboard templates: create, version, assign to roles (3.103.0)
             'secret.manage'         => $adminOnly,
             'ai.manage'             => $adminOnly,
             'integration.manage'    => $adminOnly,

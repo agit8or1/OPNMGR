@@ -95,6 +95,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       $notice = $slr['ok'] ? 'Management server location saved.' : 'Location not saved: ' . $slr['error'];
     }
 
+    // Dashboard map tiles (3.103.0)
+    if (!empty($_POST['save_map_tiles'])) {
+      require_once __DIR__ . '/inc/dashboard/map_tiles.php';
+      $mtr = dashboard_map_tiles_save((string)($_POST['map_tile_url'] ?? ''), (string)($_POST['map_tile_attribution'] ?? ''));
+      $notice = $mtr['ok'] ? 'Map tiles saved.' : 'Map tiles not saved: ' . $mtr['error'];
+    }
+
     // General Settings (Timezone and FQDN)
     if (!empty($_POST['save_general'])) {
       $timezone = trim($_POST['timezone'] ?? 'UTC');
@@ -322,6 +329,26 @@ include __DIR__ . '/inc/header.php';
               <input class="form-control form-control-sm" id="sl-lon" name="server_location_lon" inputmode="decimal" value="<?= $sl_mode === 'coordinates' ? htmlspecialchars((string)$sl_cur['longitude']) : '' ?>"></div>
           </div>
           <div><button class="btn btn-sm btn-primary" name="save_server_location" value="1">Save location</button></div>
+        </form>
+      </div>
+    </div>
+  </div>
+  <?php require_once __DIR__ . '/inc/dashboard/map_tiles.php'; $mt = dashboard_map_tiles(); ?>
+  <div class="col-md-6" id="map_tiles">
+    <div class="card h-100">
+      <div class="card-body p-3">
+        <h6 class="card-title"><i class="fas fa-map me-2 text-info"></i>Dashboard map tiles</h6>
+        <p class="card-text text-muted small mb-2">Where the Locations map loads its background from. The browser asks the tile server only for map squares;
+          firewall names, addresses and customers are never sent. Leave empty for OpenStreetMap, or use another provider or self-hosted tiles
+          (respect the provider's usage policy).</p>
+        <form method="post" class="vstack gap-2">
+          <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
+          <div><label class="form-label small mb-1" for="mt-url">Tile URL</label>
+            <input class="form-control form-control-sm font-monospace" id="mt-url" name="map_tile_url" maxlength="300" placeholder="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" value="<?= $mt['custom'] ? htmlspecialchars($mt['url']) : '' ?>">
+            <div class="form-text">https with {z}, {x} and {y} (and optionally {s}.), or a path on this server such as /tiles/{z}/{x}/{y}.png.</div></div>
+          <div><label class="form-label small mb-1" for="mt-attr">Attribution (plain text)</label>
+            <input class="form-control form-control-sm" id="mt-attr" name="map_tile_attribution" maxlength="200" value="<?= $mt['custom'] ? htmlspecialchars($mt['attribution']) : '' ?>"></div>
+          <div><button class="btn btn-sm btn-primary" name="save_map_tiles" value="1">Save map tiles</button></div>
         </form>
       </div>
     </div>

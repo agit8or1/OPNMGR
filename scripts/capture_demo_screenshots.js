@@ -53,7 +53,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  *   file    output basename (theme suffix is added)
  *   url     route, including the query string that puts the page in this state
  *   theme   'light' | 'dark' - applied through the application's own selector
- *   tab     optional in-page tab to click after load
+ *   tab     optional in-page tab (or list of buttons, clicked in order) to click after load
  *   scrollTo optional text; the smallest element containing it is scrolled to
  *   scroll  optional absolute Y offset
  */
@@ -61,6 +61,9 @@ const TARGETS = [
   // --- Overview and dashboards -------------------------------------------
   { file: 'fleet-dashboard',     url: '/dashboard.php',                      theme: 'dark'  },
   { file: 'fleet-dashboard',     url: '/dashboard.php',                      theme: 'light' },
+  { file: 'dashboard-customize', url: '/dashboard.php',                      theme: 'dark', tab: 'Customize' },
+  { file: 'dashboard-catalog',   url: '/dashboard.php',                      theme: 'light', tab: ['Customize', 'Add widget'] },
+  { file: 'dashboard-wallboard', url: '/dashboard.php?noc=1',                theme: 'dark'  },
   { file: 'fleet-firewalls',     url: '/firewalls.php',                      theme: 'light' },
   { file: 'customers-sites',     url: '/customers.php',                      theme: 'dark'  },
 
@@ -182,16 +185,19 @@ const FREEZE_CSS = `*,*::before,*::after{animation:none!important;
       console.log(`  ! ${name}: theme did not settle on ${t.theme}`);
     }
 
-    if (t.tab) {
-      const clicked = await page.evaluate((label) => {
+    // tab: one label, or a list clicked in order (for example a mode button, then a dialog button).
+    let missing = false;
+    for (const label of (t.tab ? [].concat(t.tab) : [])) {
+      const clicked = await page.evaluate((lb) => {
         const el = [...document.querySelectorAll('button,a,[role=tab],.nav-link')]
-          .find((e) => (e.innerText || '').trim() === label);
+          .find((e) => (e.innerText || '').trim() === lb);
         if (el) { el.click(); return true; }
         return false;
-      }, t.tab);
-      if (!clicked) { console.log(`  ! ${name}: tab "${t.tab}" not found`); continue; }
+      }, label);
+      if (!clicked) { console.log(`  ! ${name}: tab "${label}" not found`); missing = true; break; }
       await sleep(1200);
     }
+    if (missing) { continue; }
 
     // Fonts, images and charts.
     await page.evaluate(() => document.fonts && document.fonts.ready);
