@@ -6,6 +6,27 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.100.1
+**Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+**Scheduled backups restored.**
+
+- **What went wrong.** From 3.79.0 (2026-11-06), the nightly backup jobs queued a command action, `backup_upload`,
+  that the platform gate did not map to a capability, so it refused every command. No scheduled configuration
+  backup reached disk after 2026-11-06. Manual backups use a different action and were not affected.
+- **Why nobody saw it.** The backup health check reported the gap, but every job was recorded as *ok* on the
+  scheduled jobs page: only PHP fatals counted as failures, never a non-zero exit code.
+- **Fixed:**
+  - `backup_upload` now needs `config.backup`, like a manual backup.
+  - Jobs end through `cron_run_exit()`, which records a non-zero exit code as a failure with a message. This
+    applies to the backup jobs, the backup health check, backup pruning and six other jobs.
+- **New tests:** `tests/job_outcome_test.php`.
+  - Every action queued to a firewall must map to a capability.
+  - A failed job is recorded as failed.
+  - No recorded job may end with a bare non-zero `exit()`.
+
+---
+
 ## Version 3.100.0
 **Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 

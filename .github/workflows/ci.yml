@@ -447,6 +447,11 @@ jobs:
       - name: VPN designer suite
         run: php tests/vpn_designer_test.php
 
+      # Job outcomes: every queued firewall action maps to a platform capability, and a job that fails is
+      # recorded as failed (the 3.100.1 backup regression).
+      - name: Job outcome suite
+        run: php tests/job_outcome_test.php
+
       # A call to a function that does not exist is a fatal that only appears
       # when that line is reached. verify2fa.php called clear2FA() on a correct
       # code; two-factor could not be completed by anyone.

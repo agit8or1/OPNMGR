@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-13'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'VPN designer'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Backups restored'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,17 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.100.1',
+            'date' => '2026-12-13',
+            'type' => 'patch',
+            'title' => 'Backups restored',
+            'changes' => [
+                'FIX: Scheduled configuration backups were refused on every firewall since 3.79.0 (an unmapped command action); they are delivered again',
+                'FIX: A scheduled job that fails is now recorded as failed on the scheduled jobs page, not as ok',
+                'NEW: A test checks that every command queued to a firewall is mapped to a platform capability',
+            ],
+        ],
         [
             'version' => '3.100.0',
             'date' => '2026-12-13',
