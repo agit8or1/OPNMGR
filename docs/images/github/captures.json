@@ -350,5 +350,13 @@
     "tab": null,
     "viewport": "1440x1000@2x",
     "bytes": 557788
+  },
+  {
+    "name": "vpn-ipsec-dark",
+    "url": "/firewall_details.php?id=4&ipsec_peer=external",
+    "theme": "dark",
+    "tab": "VPN",
+    "viewport": "1440x1000@2x",
+    "bytes": 364939
   }
 ]

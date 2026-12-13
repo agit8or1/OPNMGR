@@ -408,8 +408,8 @@
     },
     {
       "id": "vpn.manage", "category": "vpn", "title": "Create and edit VPN tunnels from OPNManager",
-      "scope": "current", "development": "partial", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "Requested 2026-12-12 as the VPN Manager; broken down into vpn.remote_access (built in 3.95.0), vpn.site_to_site (built in 3.96.0), vpn.designer (3.100.0) and vpn.openvpn_remote_access (3.101.0). IPsec writes come next. Writes go through the policy pipeline, so they are preview-only outside lab firewalls until policy.apply is validated on a real device.",
+      "scope": "current", "development": "substantial", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "Requested 2026-12-12 as the VPN Manager; broken down into vpn.remote_access (built in 3.95.0), vpn.site_to_site (built in 3.96.0), vpn.designer (3.100.0), vpn.openvpn_remote_access (3.101.0) and vpn.ipsec_site_to_site (3.102.0). Substantial since 3.102.0: every common kind can be created and removed; still missing are editing tunnels that were made by hand, OpenVPN site-to-site and IPsec remote access. Writes go through the policy pipeline, so they are preview-only outside lab firewalls until policy.apply is validated on a real device.",
       "implementation": ["inc/vpn/remote_access.php", "inc/vpn/site_to_site.php", "inc/policy/render.php"],
       "tests": ["tests/vpn_remote_access_test.php", "tests/vpn_site_to_site_test.php"]
     },
@@ -1002,6 +1002,14 @@
       "note": "3.96.0: from either firewall's VPN tab, choose another verified OPNsense firewall in scope; transfer /30, ports, endpoints and networks are suggested from both backups. One template per link renders each side (keys, mirrored addresses, routes, endpoint, aliases, two rules) and one deployment with the new all_or_nothing coordination applies both together, confirms both only after both read-backs and a fresh handshake reported by both agents, and rolls both back if either fails or the tunnel does not come up before the deadline. Route-safety blockers: own interface networks, the manager, the firewall's WAN, the other endpoint, and (3.96.1) networks another WireGuard peer on the firewall already routes, found when the maintainer's two firewalls turned out to have a hand-made tunnel carrying the same networks. Tested on the sanitized fixtures with simulated agents; not applied to a real pair yet.",
       "implementation": ["inc/vpn/site_to_site.php", "vpn_site_to_site.php", "inc/policy/deploy.php", "database/migrations/0045_vpn_site_to_site.sql"],
       "tests": ["tests/vpn_site_to_site_test.php"],
+      "docs": "docs/VPN_MANAGER.md"
+    },
+    {
+      "id": "vpn.ipsec_site_to_site", "category": "vpn", "title": "IPsec site-to-site (IKEv2, pre-shared key) between managed firewalls or to an outside device",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.102.0, on each firewall's VPN tab: choose another verified OPNsense firewall in scope (managed pair) or a device outside OPNManager (cloud gateway, partner router). Each managed side gets a Swanctl connection (IKEv2, DPD), local and remote PSK authentication with the endpoints as identities, one tunnel-mode child between the two sites' networks, the key in IPsec preSharedKeys, IPsec enabled, aliases of both sites' networks and a rule on enc0, all through the policy pipeline. A managed pair is one all_or_nothing deployment confirmed only when both agents report the connection up; one side starts, the other traps. Two proposal sets (modern GCM/Curve25519, compatible AES/SHA-256/modp2048). The key is generated, stored encrypted and shown once for an outside device with that device's settings (no-store). Blockers: automatic IPsec rules disabled, a legacy or MVC tunnel to the same endpoint, remote networks overlapping an interface, containing the endpoint or already a remote selector, a duplicate PSK identity pair, no Swanctl section. Written against OPNsense's Swanctl 1.0.0 and IPsec models and tested on the sanitized 26.7 fixtures with simulated agents; never applied to a real firewall, so validation is none and production apply stays limited to lab firewalls. Not built: certificate authentication, routed (VTI) tunnels, several children per link, per-tunnel traffic statistics, pfSense.",
+      "implementation": ["inc/vpn/ipsec.php", "inc/vpn/ipsec_panel.php", "inc/policy/render_ipsec.php", "vpn_ipsec.php", "database/migrations/0050_vpn_ipsec.sql"],
+      "tests": ["tests/vpn_ipsec_test.php"],
       "docs": "docs/VPN_MANAGER.md"
     },
     {

@@ -111,6 +111,8 @@ const TARGETS = [
   { file: 'vpn-firewall',        url: '/firewall_details.php?id=4',          theme: 'dark', tab: 'VPN' },
   { file: 'vpn-openvpn',         url: '/firewall_details.php?id=4',          theme: 'light', tab: 'VPN',
     scrollTo: 'Remote access (OpenVPN)' },
+  { file: 'vpn-ipsec',           url: '/firewall_details.php?id=4&ipsec_peer=external', theme: 'dark', tab: 'VPN',
+    scrollTo: 'Site-to-site links (IPsec)' },
   { file: 'vpn-topology',        url: '/vpn_topology.php',                   theme: 'dark'  },
   { file: 'vpn-designer',        url: '/vpn_designer.php',                   theme: 'light' },
   { file: 'sites',               url: '/sites.php',                          theme: 'light' },

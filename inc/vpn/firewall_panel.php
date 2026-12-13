@@ -149,6 +149,7 @@ if (!function_exists('vpn_firewall_panel')) {
         <?php vpn_remote_access_panel($fw); ?>
         <?php require_once __DIR__ . '/openvpn_panel.php'; vpn_openvpn_panel($fw); ?>
         <?php vpn_site_to_site_panel($fw); ?>
+        <?php require_once __DIR__ . '/ipsec_panel.php'; vpn_ipsec_panel($fw); ?>
         <?php
     }
 
