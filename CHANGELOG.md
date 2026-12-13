@@ -6,6 +6,46 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.98.0
+**Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+Security Center: **emergency blocking**. See [docs/SECURITY_CENTER.md](docs/SECURITY_CENTER.md#emergency-blocking-3980).
+
+- **Block right away:**
+  - an IP address or network;
+  - on the current firewall, a customer, several customers or all your firewalls;
+  - for 15 minutes, 1 hour, 4 hours, 24 hours, 7 days or a custom time; permanently with administrator rights;
+  - with a reason and an optional ticket.
+
+  The check shows the affected firewalls, which are ready, and conflicts. Special-use, private and over-broad ranges,
+  and anything covering the manager or a firewall's own addresses, are refused.
+- **Honest status.** A firewall counts as blocking only after it reports that its table contains the entry; queued,
+  failed and not-ready firewalls are shown as such. Undo takes one click and is confirmed per firewall.
+- **Expiry on the firewall.** Expiry, and restoring blocks after a reboot, run on the firewall itself (an entry list,
+  a detached timer and a boot hook), so they work while OPNManager is unreachable.
+- **No configuration change per block.** Enforcement uses an `OPNMGR_EMERGENCY` table (an OPNsense external alias) and
+  its block rules, deployed once by the new *Emergency blocking ready* protection (on and mandatory in Standard,
+  Enhanced and Strict).
+- **Shipped profile drafts.** Unpublished shipped profiles pick up the new protection; drafts someone has edited are
+  never overwritten.
+- **Entry points:** the dashboard, Security overview, firewall and customer pages, IP lookup results and incidents.
+- **New pieces:**
+  - permissions `security.emergency_block` (administrators and technicians) and `security.emergency_permanent`
+    (administrators);
+  - platform capability `firewall.emergency_block` (OPNsense; untested, so lab firewalls only);
+  - cron job `emergency_reconcile` (every minute, in `deploy/opnmanager.cron`);
+  - migration `0047_emergency_blocking`.
+- **Tests:** `tests/emergency_block_test.php`, 54 checks. The device scripts are executed in a sandbox: add, persist,
+  undo with shared entries, timed expiry, and restore after a reboot.
+- **Fixed: `.gitignore`.** The rule `emergency_*` (meant for one-off rescue scripts) ignored files with that prefix
+  in every directory, which would have kept the new cron job and test suite out of the repository. It is anchored now,
+  and `tests/code_assurance_test.php` fails when a file run by CI or cited by the roadmap is ignored.
+- **Cleanup:** `scripts/manage_ssh_access.php`'s private `queue_firewall_command` copy is renamed
+  `ssh_access_queue_rule_command` (behaviour unchanged). The name clash is gone and the PHPStan baseline drops from
+  176 to 153 findings.
+
+---
+
 ## Version 3.97.0
 **Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 

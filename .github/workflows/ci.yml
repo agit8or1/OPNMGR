@@ -432,6 +432,11 @@ jobs:
       - name: Security profiles suite
         run: php tests/security_profiles_test.php
 
+      # Emergency blocking: validation, scope, readiness, confirmation-based status, undo, expiry, and the device
+      # scripts executed in a sandbox (add, persist, undo with shared entries, timed expiry, restore after reboot).
+      - name: Emergency blocking suite
+        run: php tests/emergency_block_test.php
+
       # A call to a function that does not exist is a fatal that only appears
       # when that line is reached. verify2fa.php called clear2FA() on a correct
       # code; two-factor could not be completed by anyone.

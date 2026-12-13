@@ -36,7 +36,7 @@ New findings fail CI; existing ones are recorded and should only go down.
 
 | Tool | Baseline | Contents |
 |---|---|---|
-| PHPStan | `phpstan-baseline.neon`, **176** | 111 `arguments.count`: different test scripts define global helpers with the same name (`checkin`, `check`, `row`), and `scripts/manage_ssh_access.php` defines its own `queue_firewall_command` (see below). 42 `function.void`: test helpers' results compared. The rest: unused closure `use` variables, `??` on always-set variables, a few "might not be defined" in legacy include files. |
+| PHPStan | `phpstan-baseline.neon`, **153** (176 in 3.94.0) | `arguments.count`: different test scripts define global helpers with the same name (`checkin`, `check`, `row`). The 23 entries caused by `scripts/manage_ssh_access.php` defining its own `queue_firewall_command` went in 3.98.0, when that private copy was renamed. 42 `function.void`: test helpers' results compared. The rest: unused closure `use` variables, `??` on always-set variables, a few "might not be defined" in legacy include files. |
 | ShellCheck | `scripts/ci/shellcheck-baseline.json`, **172** | All in `agent.sh`: 87 SC2046 (unquoted command substitution), 85 SC2155 (declare and assign together). Tracked as roadmap item `agent.shell_quality`. |
 | ESLint | none | The tree is clean. |
 | Gitleaks | 2 line-shape allowlists, 1 fingerprint | See [secret scanning](#secret-scanning). |

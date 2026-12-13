@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-13'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Security profiles'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Emergency blocking'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,18 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.98.0',
+            'date' => '2026-12-13',
+            'type' => 'minor',
+            'title' => 'Emergency blocking',
+            'changes' => [
+                'NEW: Emergency block an address or network on a firewall, a customer, several customers or the whole fleet, for 15 minutes to 7 days, custom or permanent',
+                'NEW: Each firewall counts as blocking only after it confirms; expiry and reboot restore happen on the firewall itself; one-click undo',
+                'NEW: Emergency block buttons on the dashboard, Security Center, firewall and customer pages, IP lookup and incidents',
+                'NEW: "Emergency blocking ready" protection in Standard, Enhanced and Strict profiles',
+            ],
+        ],
         [
             'version' => '3.97.0',
             'date' => '2026-12-13',

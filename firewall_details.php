@@ -401,6 +401,7 @@ include __DIR__ . '/inc/header.php';
                             <a href="/firewalls.php" class="btn btn-outline-light btn-sm">
                                 <i class="fas fa-arrow-left me-1"></i>Back to Firewalls
                             </a>
+                            <?php if (can('security.emergency_block')): ?><a href="/security_emergency.php?firewall_id=<?php echo (int)$firewall['id']; ?>" class="btn btn-outline-danger btn-sm ms-1"><i class="fas fa-ban me-1" aria-hidden="true"></i>Emergency block</a><?php endif; ?>
                             <a href="firewall_edit.php?id=<?php echo $firewall['id']; ?>" class="btn btn-warning btn-sm ms-1">
                                 <i class="fas fa-edit me-1"></i>Edit
                             </a>

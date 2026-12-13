@@ -34,6 +34,7 @@ include __DIR__ . '/inc/header.php';
   <div class="card p-3 mb-3">
     <div class="d-flex flex-wrap gap-3 align-items-baseline">
       <span class="fs-5 font-monospace"><?= $h($res['query']) ?></span>
+      <?php if (!$res['special']): ?><?php if (can('security.emergency_block')): ?><a class="btn btn-sm btn-outline-danger ms-2" href="/security_emergency.php?ip=<?= urlencode((string)$res['query']) ?>"><i class="fas fa-ban" aria-hidden="true"></i> Emergency block</a><?php endif; ?><?php endif; ?>
       <?php
         $blockedBy = array_filter($res['feeds'], fn($f) => $f['in_use'] && $f['list_kind'] === 'block');
         $allowed = $res['allow'] || array_filter($res['feeds'], fn($f) => $f['in_use'] && $f['list_kind'] === 'allow');

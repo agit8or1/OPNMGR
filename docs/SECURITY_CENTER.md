@@ -362,3 +362,58 @@ secrets.
 
 Not built yet: scheduled deployments, UPnP and port-forward detection, malicious domain filtering.
 
+## Emergency blocking (3.98.0)
+
+*Security Center > Emergency blocking*, or the **Emergency block** button on the dashboard, the Security overview,
+a firewall's page, a customer, IP lookup results and incidents. The button pre-fills the address and scope.
+
+1. **Enter the block:**
+   - an IP address or network;
+   - where: these firewalls, this customer, these customers, or all my firewalls (always within the user's scope);
+   - for how long: 15 minutes, 1 hour, 4 hours, 24 hours, 7 days, custom (5 minutes to 30 days), or permanent
+     (administrators: `security.emergency_permanent`);
+   - a reason, and optionally a ticket.
+2. **Check.** Refused outright:
+   - special-use, private and over-broad ranges (`security_net_normalize`);
+   - any range covering the manager or a firewall's own addresses.
+
+   Shown before anything is sent: an overlap with the manual allow list, an existing block, and each firewall's
+   readiness.
+3. **Block now.** Every ready firewall gets the structured agent action `emergency_block` (capability
+   `firewall.emergency_block`).
+
+### Status per firewall
+
+| State | Meaning |
+|---|---|
+| Waiting for the firewall | The command is queued; nothing is confirmed yet. |
+| Enforced | The firewall reported that its table contains the entry (`pfctl -T test`). |
+| Failed | The firewall reported a failure, or the command ended without confirming. |
+| Not ready | Nothing was sent, with the reason. |
+| Removed / Expired | The block was undone or its time ran out. |
+
+**Undo** sends `emergency_unblock` wherever the block was sent; each firewall confirms the removal.
+`cron/emergency_reconcile.php` (every minute) records confirmations and expiries.
+
+### On the firewall
+
+- **Readiness.** A firewall is ready when it has the table `OPNMGR_EMERGENCY` (an OPNsense "External (advanced)"
+  alias) and its inbound and outbound block rules. These are deployed once through a security profile with
+  *Emergency blocking ready* (on and mandatory in Standard, Enhanced and Strict). Blocks are table entries, not
+  configuration changes, so they take effect within a check-in.
+- **What the block command does.** It adds the entry, records it in `/var/db/opnmgr/emergency.list`, starts a detached
+  timer (`/usr/local/opnmgr/emergency_expire.sh`) for its expiry, and installs the boot hook
+  `/usr/local/etc/rc.syshook.d/start/61-opnmgr-emergency`. After a reboot the hook restores unexpired entries and
+  their timers.
+- **Expiry works without the manager.** It happens on the firewall, even while OPNManager is unreachable.
+- **Several blocks on one address.** Undo or expiry removes the address from the table only when no other active
+  block holds it.
+
+### Limits
+
+- OPNsense only. pfSense has no external alias type.
+- The capability is untested on real firewalls, so it is allowed on lab firewalls only
+  (`policy_apply_lab_firewall_ids`).
+- The scripts are executed in a sandbox in CI (fake `pfctl` and `daemon`), not yet on a device.
+- Internal (private) addresses cannot be blocked; the table blocks traffic from the internet and to it.
+

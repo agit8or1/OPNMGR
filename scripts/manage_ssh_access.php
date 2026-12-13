@@ -220,8 +220,11 @@ function find_available_tunnel_port() {
     return null;
 }
 
-if (!function_exists('queue_firewall_command')) {
-function queue_firewall_command($firewall_id, $command, $description) {
+// Its own queue writer for the temporary SSH firewall-rule commands. It used to share the name of the shared
+// queue_firewall_command() (guarded by function_exists, which never matched here), so readers and static analysis
+// took it for the shared one. Renamed in 3.98.0; behaviour unchanged. Roadmap: security.ssh_rule_queue.
+if (!function_exists('ssh_access_queue_rule_command')) {
+function ssh_access_queue_rule_command($firewall_id, $command, $description) {
         $stmt = db()->prepare("INSERT INTO firewall_commands (firewall_id, command, description, status) VALUES (?, ?, ?, 'pending')");
     $stmt->execute([$firewall_id, $command, $description]);
     return db()->lastInsertId();
@@ -296,7 +299,7 @@ echo RULE_ADDED_%s',
         $rule_label
     );
     
-    $cmd_id = queue_firewall_command($firewall_id, $command, "Add temporary SSH rule: {$rule_label}");
+    $cmd_id = ssh_access_queue_rule_command($firewall_id, $command, "Add temporary SSH rule: {$rule_label}");
     error_log("Queued temporary SSH rule creation command {$cmd_id} for firewall {$firewall_id}");
     
     // DON'T wait for command - let it execute in background
@@ -321,7 +324,7 @@ echo RULE_REMOVED_%s',
         $rule_label
     );
     
-    $cmd_id = queue_firewall_command($firewall_id, $command, "Remove temporary SSH rule: {$rule_label}");
+    $cmd_id = ssh_access_queue_rule_command($firewall_id, $command, "Remove temporary SSH rule: {$rule_label}");
     error_log("Queued temporary SSH rule removal command {$cmd_id} for firewall {$firewall_id}");
     
     return wait_for_command($cmd_id);

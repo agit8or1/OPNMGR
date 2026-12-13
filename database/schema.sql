@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.97.0.
+-- Generated from the reference installation for OPNManager v3.98.0.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -920,6 +920,44 @@ CREATE TABLE IF NOT EXISTS `documentation_pages` (
   KEY `idx_category` (`category`),
   KEY `idx_page_key` (`page_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `emergency_block_targets` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `block_id` int(11) NOT NULL,
+  `firewall_id` int(11) NOT NULL,
+  `status` enum('queued','enforced','failed','not_ready','refused','removing','removed','expired') NOT NULL DEFAULT 'queued',
+  `command_id` int(11) DEFAULT NULL,
+  `remove_command_id` int(11) DEFAULT NULL,
+  `detail` varchar(500) DEFAULT NULL,
+  `confirmed_at` datetime DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_block_fw` (`block_id`,`firewall_id`),
+  KEY `idx_fw` (`firewall_id`,`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `emergency_blocks` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `value` varchar(64) NOT NULL COMMENT 'Canonical IP or CIDR',
+  `scope_type` enum('firewall','customer','customers','fleet') NOT NULL,
+  `scope_ids` text DEFAULT NULL COMMENT 'JSON list of firewall or customer ids, as chosen',
+  `reason` varchar(500) NOT NULL,
+  `ticket` varchar(128) DEFAULT NULL,
+  `duration_seconds` int(11) DEFAULT NULL COMMENT 'NULL = permanent',
+  `expires_at` datetime DEFAULT NULL,
+  `status` enum('active','expired','removed') NOT NULL DEFAULT 'active',
+  `created_by` varchar(64) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `removed_by` varchar(64) DEFAULT NULL,
+  `removed_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_status` (`status`,`expires_at`),
+  KEY `idx_value` (`value`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
@@ -2400,6 +2438,7 @@ CREATE TABLE IF NOT EXISTS `security_profile_revisions` (
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `published_by` varchar(64) DEFAULT NULL,
   `published_at` datetime DEFAULT NULL,
+  `edited` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Set when a person saves the draft',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uniq_rev` (`profile_id`,`revision`),
   KEY `idx_status` (`profile_id`,`status`)
@@ -3008,6 +3047,7 @@ INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `s
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('cleanup_stuck_commands', 'Requeues or settles commands left in flight.', 'Hourly at :30', 'active', '1', NULL, NULL, 'cron/cleanup_stuck_commands.php', '60', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('connect_process_inbound', 'Agit8or Connect: retries failed inbound events, retires rotated keys, prunes single-use records.', 'Every 5 minutes', 'active', '1', NULL, NULL, 'cron/connect_process_inbound.php', '5', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('connect_sync', 'Agit8or Connect: sends changed firewall inventory, health, VPN, posture and drift state to connected applications (only kinds enabled per connection).', 'Every 5 minutes', 'active', '1', NULL, NULL, 'cron/connect_sync.php', '5', NULL, NULL, NULL);
+INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('emergency_reconcile', 'Security Center: records which firewalls confirmed each emergency block or its removal, and marks expired blocks (the firewalls remove expired entries themselves).', 'Every minute', 'active', '1', NULL, NULL, 'cron/emergency_reconcile.php', '1', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('evaluate_alerts', 'Evaluates alert conditions and raises or resolves them.', 'Every 5 minutes', 'active', '1', NULL, NULL, 'cron/evaluate_alerts.php', '5', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('fleet_update_dispatch', 'Drives running update campaigns: retries held targets, auto-progresses rings, completes campaigns.', 'Every 5 minutes', 'active', '1', NULL, NULL, 'cron/fleet_update_dispatch.php', '5', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('integration_dispatch', 'Routes outbox events, fires escalations and delivers to integration destinations.', 'Every minute', 'active', '1', NULL, NULL, 'cron/integration_dispatch.php', '1', NULL, NULL, NULL);
@@ -3151,4 +3191,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0043_f
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0044_vpn_remote_access.sql', 'd6898845fffaa26f781b8d1b0c1b748acd11e7c8a6fa686fb7fa76ab0310bfd1');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0045_vpn_site_to_site.sql', '492fd065e49c0593a2f36da4584357eca84664882f48b29f19e432ce6e7b8d46');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0046_security_profiles.sql', '195452250b79b6b37eae50d3b87aa5ab54d6cde2fbae9ebe00e91a837c8fded8');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0047_emergency_blocking.sql', '1cb46533bd5b5c48631f38361015fcff36f3cd9a26b35e922b53e4bb0b42db90');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

@@ -200,6 +200,7 @@ $statusWord = ['online' => ['success', 'Online'], 'stale' => ['warning', 'Stale'
 <div class="page-header">
   <h1>Dashboard</h1>
   <div class="page-actions">
+    <?php if (can('security.emergency_block')): ?><a class="btn btn-sm btn-outline-danger" href="/security_emergency.php"><i class="fas fa-ban" aria-hidden="true"></i> Emergency block</a><?php endif; ?>
     <label class="visually-hidden" for="autoRefreshSelect">Automatic refresh</label>
     <select id="autoRefreshSelect" class="form-select form-select-sm" onchange="setAutoRefresh()">
       <option value="0">No automatic refresh</option>

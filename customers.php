@@ -286,6 +286,7 @@ require_once __DIR__ . '/inc/header.php';
                                         <?php else: ?>
                                             <span class="text-muted">None</span>
                                         <?php endif; ?>
+                                        <?php if (can('security.emergency_block')): ?><a class="btn btn-sm btn-outline-danger mt-1" href="/security_emergency.php?customer_id=<?php echo $cid; ?>"><i class="fas fa-ban" aria-hidden="true"></i> Emergency block</a><?php endif; ?>
                                         <a class="btn btn-sm btn-secondary mt-1" href="/sites.php?customer=<?php echo $cid; ?>">
                                             <i class="fas fa-location-dot" aria-hidden="true"></i><?php echo $can_manage ? 'Manage sites' : 'View sites'; ?>
                                         </a>

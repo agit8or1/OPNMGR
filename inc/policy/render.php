@@ -501,6 +501,7 @@ if (!function_exists('policy_concrete_objects')) {
         foreach ($content['components'] as $c) {
             if ($c['type'] === 'alias') { $tplAliases[strtolower((string)$c['name'])] = $c['alias_type']; }
             if (in_array($c['type'], ['ip_reputation', 'geo_restriction'], true)) { $tplAliases[strtolower((string)$c['name'])] = 'network'; }
+            if ($c['type'] === 'emergency_table') { $tplAliases['opnmgr_emergency'] = 'network'; }
             if ($c['type'] === 'wireguard_site_to_site') {
                 foreach (['LOCAL', 'REMOTE'] as $sfx) { $tplAliases[strtolower('OPNMGR_WG_S2S_' . (int)($c['link_id'] ?? 0) . '_' . $sfx)] = 'network'; }
             }
@@ -639,6 +640,23 @@ if (!function_exists('policy_concrete_objects')) {
 
                 case 'wireguard_remote_access':
                     $objects = array_merge($objects, policy_wireguard_objects($c, $s, $ctx, $checkIface, $errors, $where));
+                    break;
+
+                case 'emergency_table':
+                    $wanE = array_values(array_map('strval', (array)$s['wan_interfaces']));
+                    $lanE = array_values(array_map('strval', (array)$s['lan_interfaces']));
+                    foreach (array_merge($wanE, $lanE) as $i) { $checkIface($i, $where); }
+                    // An external alias is a pf table OPNManager fills at runtime; the emergency service refuses the
+                    // manager's and firewalls' own addresses, so the table never contains them (excludes_manager).
+                    $objects[] = ['kind' => 'alias', 'key' => $c['key'] . '__table', 'origin' => $c['key'], 'name' => 'OPNMGR_EMERGENCY',
+                                  'alias_type' => 'external', 'content' => [], 'excludes_manager' => true,
+                                  'description' => 'Emergency blocks (entries are added by OPNManager at runtime)'];
+                    $mk = fn(string $sfx, array $ifs, string $src, string $dst, string $label) => ['kind' => 'rule', 'key' => $c['key'] . $sfx,
+                        'origin' => $c['key'], 'action' => 'block', 'interfaces' => $ifs, 'direction' => 'in', 'ipprotocol' => 'inet46',
+                        'protocol' => 'any', 'source' => $src, 'source_port' => '', 'destination' => $dst, 'destination_port' => '',
+                        'log' => (bool)$s['log'], 'floating' => count($ifs) > 1, 'position' => 'top', 'description' => 'Emergency blocks: ' . $label];
+                    if ($wanE) { $objects[] = $mk('__in', $wanE, 'OPNMGR_EMERGENCY', 'any', 'inbound'); }
+                    if ($lanE) { $objects[] = $mk('__out', $lanE, 'any', 'OPNMGR_EMERGENCY', 'outbound'); }
                     break;
 
                 case 'wireguard_site_to_site':
@@ -891,6 +909,7 @@ if (!function_exists('policy_plan')) {
                          'ntp' => 'ntp_servers', 'syslog' => 'remote_syslog',
                          'wg_server' => 'wireguard_remote_access', 'wg_peer' => 'wireguard_remote_access',
                          'wg_remove' => 'wireguard_site_to_site'][$o['kind']];
+            if (($o['alias_type'] ?? '') === 'external') { $kindType = 'emergency_table'; }
             $compat = policy_component_compat($kindType, $family, $dialect);
             if (!$compat['supported']) {
                 $plan['unsupported'][] = ['key' => $o['key'], 'reason' => $compat['reason']];
@@ -1510,7 +1529,7 @@ if (!function_exists('policy_plan_management_path')) {
                 return policy_ip_in($ip, $ep);
             }
             $a = $tplAlias[strtolower($ep)] ?? null;
-            if ($a !== null && ($a['alias_type'] ?? '') === 'urltable') {
+            if ($a !== null && in_array($a['alias_type'] ?? '', ['urltable', 'external'], true)) {
                 // A URL table's content is fetched later: only an OPNManager reputation list, which is composed without
                 // any manager address (security_rep_compose), is known not to contain the manager.
                 return empty($a['excludes_manager']);
@@ -1546,7 +1565,7 @@ if (!function_exists('policy_plan_management_path')) {
                 // A destination that is an OPNManager reputation list never contains the firewall's own addresses
                 // (security_rep_protected_addresses), so the rule cannot match manager -> firewall traffic.
                 $dstA = $tplAlias[strtolower($o['destination'])] ?? null;
-                $dstExcludesFirewall = $dstA !== null && ($dstA['alias_type'] ?? '') === 'urltable' && !empty($dstA['excludes_manager']);
+                $dstExcludesFirewall = $dstA !== null && in_array($dstA['alias_type'] ?? '', ['urltable', 'external'], true) && !empty($dstA['excludes_manager']);
                 $inbound = !$dstExcludesFirewall && $matches($o['source'], $ip) && $portsHit($o['destination_port']);
                 if ($inbound && isset($o['mgmt_sources'])) {
                     // A management_access block rule is preceded by its allow rule.

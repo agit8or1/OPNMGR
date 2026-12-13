@@ -19,64 +19,10 @@ parameters:
 			path: api/ai_scan.php
 
 		-
-			message: '#^Function queue_firewall_command invoked with 4 parameters, 3 required\.$#'
-			identifier: arguments.count
-			count: 1
-			path: api/apply_secure_lockdown.php
-
-		-
-			message: '#^Function queue_firewall_command invoked with 4 parameters, 3 required\.$#'
-			identifier: arguments.count
-			count: 1
-			path: api/create_backup.php
-
-		-
-			message: '#^Function queue_firewall_command invoked with 4 parameters, 3 required\.$#'
-			identifier: arguments.count
-			count: 1
-			path: api/network_diagnostic.php
-
-		-
-			message: '#^Function queue_firewall_command invoked with 4 parameters, 3 required\.$#'
-			identifier: arguments.count
-			count: 1
-			path: api/queue_action.php
-
-		-
-			message: '#^Function queue_firewall_command invoked with 4 parameters, 3 required\.$#'
-			identifier: arguments.count
-			count: 1
-			path: api/queue_command.php
-
-		-
-			message: '#^Function queue_firewall_command invoked with 4 parameters, 3 required\.$#'
-			identifier: arguments.count
-			count: 1
-			path: api/trigger_agent_update.php
-
-		-
-			message: '#^Function queue_firewall_command invoked with 4 parameters, 3 required\.$#'
-			identifier: arguments.count
-			count: 1
-			path: api/update_firewall.php
-
-		-
-			message: '#^Function queue_firewall_command invoked with 4 parameters, 3 required\.$#'
-			identifier: arguments.count
-			count: 1
-			path: cron/nightly_backups.php
-
-		-
 			message: '#^Variable \$fbin in empty\(\) always exists and is not falsy\.$#'
 			identifier: empty.variable
 			count: 1
 			path: fail2ban.php
-
-		-
-			message: '#^Function queue_firewall_command invoked with 4 parameters, 3 required\.$#'
-			identifier: arguments.count
-			count: 1
-			path: firewall_details.php
 
 		-
 			message: '#^Variable \$log_analysis_rows on left side of \?\? always exists and is not nullable\.$#'
@@ -91,34 +37,10 @@ parameters:
 			path: inc/ai_scan_widget.php
 
 		-
-			message: '#^Function queue_firewall_command invoked with 4 parameters, 3 required\.$#'
-			identifier: arguments.count
-			count: 3
-			path: inc/bulk_ops.php
-
-		-
-			message: '#^Function queue_firewall_command invoked with 4 parameters, 3 required\.$#'
-			identifier: arguments.count
-			count: 2
-			path: inc/config_restore.php
-
-		-
-			message: '#^Function queue_firewall_command invoked with 4 parameters, 3 required\.$#'
-			identifier: arguments.count
-			count: 1
-			path: inc/fleet_updates.php
-
-		-
 			message: '#^Result of function integration_emit \(void\) is used\.$#'
 			identifier: function.void
 			count: 1
 			path: inc/integrations/delivery.php
-
-		-
-			message: '#^Function queue_firewall_command invoked with 4 parameters, 3 required\.$#'
-			identifier: arguments.count
-			count: 4
-			path: inc/policy/deploy.php
 
 		-
 			message: '#^Anonymous function has an unused use \$configAliases\.$#'
@@ -133,12 +55,6 @@ parameters:
 			path: inc/vpn/diagnostics.php
 
 		-
-			message: '#^Function queue_firewall_command invoked with 4 parameters, 3 required\.$#'
-			identifier: arguments.count
-			count: 1
-			path: inc/vpn/probe.php
-
-		-
 			message: '#^Function log_message invoked with 2 parameters, 1 required\.$#'
 			identifier: arguments.count
 			count: 7
@@ -149,18 +65,6 @@ parameters:
 			identifier: arguments.count
 			count: 14
 			path: scripts/auto_reset_stale_agents.php
-
-		-
-			message: '#^Function queue_firewall_command invoked with 4 parameters, 3 required\.$#'
-			identifier: arguments.count
-			count: 1
-			path: scripts/automated_backup.php
-
-		-
-			message: '#^Function queue_firewall_command invoked with 4 parameters, 3 required\.$#'
-			identifier: arguments.count
-			count: 1
-			path: scripts/check_agent_install.php
 
 		-
 			message: '#^Function check invoked with 8 parameters, 2\-3 required\.$#'
@@ -257,12 +161,6 @@ parameters:
 			identifier: function.void
 			count: 3
 			path: tests/platform_checkin_test.php
-
-		-
-			message: '#^Function queue_firewall_command invoked with 4 parameters, 3 required\.$#'
-			identifier: arguments.count
-			count: 1
-			path: tests/platform_test.php
 
 		-
 			message: '#^Function mkfw invoked with 3 parameters, 1\-2 required\.$#'
