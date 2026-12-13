@@ -76,7 +76,7 @@ if (!function_exists('security_rep_secret')) {
             return ['ok' => true, 'reason' => ''];
         }
         return ['ok' => false, 'reason' => "its terms do not clearly allow re-serving the data to firewalls (redistribution: {$p['redistribution']}); "
-            . 'an administrator can confirm redistribution for this feed under Threat Intelligence, or use a customer-specific feed with the customer\'s own credentials'];
+            . 'an administrator can confirm redistribution for this feed under Threat feeds, or use a customer-specific feed with the customer\'s own credentials'];
     }
 
     function security_rep_feed_by_slug(string $slug): ?array
@@ -84,6 +84,107 @@ if (!function_exists('security_rep_secret')) {
         $s = db()->prepare('SELECT * FROM security_feed_providers WHERE slug = ?');
         $s->execute([$slug]);
         return $s->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+}
+
+if (!function_exists('security_rep_feed_state')) {
+    /**
+     * What a feed needs before the IP reputation page can use it (3.104.2):
+     *   ready     deliverable now
+     *   enable    switched off and/or its terms not yet confirmed: the page's one confirmation enables it
+     *   key       it needs an API key that has not been entered (Threat intelligence)
+     *   no        cannot be used (allow list, no IP data)
+     * @return array{state:string, reason:string}
+     */
+    function security_rep_feed_state(array $p): array
+    {
+        if ($p['list_kind'] !== 'block' || !array_intersect(['ipv4', 'ipv6'], security_feed_types($p))) {
+            return ['state' => 'no', 'reason' => security_rep_delivery_allowed($p)['reason']];
+        }
+        if (($p['auth_type'] ?? 'none') !== 'none' && empty($p['credential_enc'])) {
+            return ['state' => 'key', 'reason' => 'needs an API key (Threat feeds)'];
+        }
+        if (security_rep_delivery_allowed($p)['ok']) {
+            return ['state' => 'ready', 'reason' => ''];
+        }
+        // An explicit "not allowed" is never overridden by the page's general terms confirmation; an administrator with a
+        // licence confirms that feed on its own under Threat feeds > Settings.
+        if ($p['redistribution'] === 'not_allowed' && (int)$p['builtin'] && $p['customer_id'] === null && empty($p['redistribution_confirmed_at'])) {
+            return ['state' => 'no', 'reason' => 'its terms do not allow serving it to firewalls (with a licence that does, confirm it under Threat feeds > Settings)'];
+        }
+        return ['state' => 'enable', 'reason' => (int)$p['enabled'] ? 'its terms need confirming' : 'off until selected'];
+    }
+
+    /**
+     * One step from the IP reputation page (3.104.2): enable the selected feeds (with one confirmation of their terms),
+     * save and publish the template, assign it to the chosen firewalls or customer, and plan the deployment. The plan
+     * still needs approval (and, for a firewall not yet allowed to receive changes, an administrator's permission),
+     * so nothing reaches a firewall from this call.
+     * @return array{ok:bool, error:string, deployment_id:int, notes:string[]}
+     */
+    function security_rep_protect(array $in, string $actor): array
+    {
+        $fail = fn(string $e) => ['ok' => false, 'error' => $e, 'deployment_id' => 0, 'notes' => []];
+        require_once __DIR__ . '/feeds.php';
+        $slugs = array_values(array_unique(array_filter(array_map('strval', (array)($in['feeds'] ?? [])))));
+        if (!$slugs) { return $fail('Select at least one feed'); }
+        // Targets first, so nothing is enabled for a request that cannot be planned.
+        $fws = [];
+        $cust = (int)($in['customer_id'] ?? 0);
+        if ($cust > 0) {
+            if (!scope_can_customer($cust)) { return $fail('Customer not found'); }
+            [$sw, $sp] = scope_sql('customer_id');
+            $q = db()->prepare("SELECT id FROM firewalls WHERE customer_id = ? AND {$sw}");
+            $q->execute(array_merge([$cust], $sp));
+            $fws = array_map('intval', $q->fetchAll(PDO::FETCH_COLUMN));
+        } else {
+            foreach ((array)($in['firewall_ids'] ?? []) as $f) {
+                if (!scope_can_firewall((int)$f)) { return $fail("Firewall #{$f} is outside your scope"); }
+                $fws[] = (int)$f;
+            }
+        }
+        $fws = array_values(array_unique(array_filter($fws)));
+        if (!$fws) { return $fail('Choose the firewalls to protect, or a customer with firewalls'); }
+        $notes = [];
+        foreach ($slugs as $slug) {
+            $p = security_rep_feed_by_slug($slug);
+            if (!$p) { return $fail("Unknown feed {$slug}"); }
+            $st = security_rep_feed_state($p);
+            if ($st['state'] === 'ready') { continue; }
+            if ($st['state'] !== 'enable') { return $fail("{$p['name']}: {$st['reason']}"); }
+            if (!can('security.feeds')) { return $fail("{$p['name']} is off; turning feeds on needs the threat-feed permission (administrators)"); }
+            if (empty($in['terms_ack'])) { return $fail("Confirm that the selected feeds' terms allow your use and serving them to your firewalls"); }
+            if (!(int)$p['enabled']) {
+                $r = security_feed_update_settings((int)$p['id'], ['enabled' => 1, 'license_ack' => 1, 'refresh_minutes' => $p['refresh_minutes'],
+                    'confidence_threshold' => $p['confidence_threshold'] ?? '', 'max_change_pct' => $p['max_change_pct'], 'stale_after_hours' => $p['stale_after_hours'],
+                    'stale_action' => $p['stale_action'], 'max_entries' => $p['max_entries']], $actor);
+                if (!$r['ok']) { return $fail("{$p['name']}: {$r['error']}"); }
+                $notes[] = "{$p['name']} enabled (first download within minutes)";
+            }
+            $p = security_rep_feed_by_slug($slug);
+            if (!security_rep_delivery_allowed($p)['ok']) {
+                $r = security_rep_confirm_redistribution((int)$p['id'], true, $actor);
+                if (!$r['ok']) { return $fail("{$p['name']}: {$r['error']}"); }
+            }
+        }
+        $t = security_rep_save_template($in, $actor);
+        if (!$t['ok']) { return $fail(ucfirst($t['error'])); }
+        $pub = policy_revision_publish((int)$t['revision_id']);
+        if (!$pub['ok']) { return $fail(implode('; ', (array)($pub['errors'] ?? ['The template could not be published']))); }
+        $tid = (int)$t['template_id'];
+        $rid = (int)$t['revision_id'];
+        // Replace this template's earlier assignments at the same scopes, then assign the new revision.
+        $scopes = $cust > 0 ? [['customer', $cust]] : array_map(fn($f) => ['firewall', $f], $fws);
+        foreach ($scopes as [$type, $id]) {
+            db()->prepare('UPDATE policy_assignments SET is_active = 0 WHERE template_id = ? AND scope_type = ? AND scope_id = ? AND is_active = 1')->execute([$tid, $type, $id]);
+            $a = policy_assignment_create($tid, $rid, $type, $id);
+            if (!$a['ok']) { return $fail($a['error']); }
+        }
+        $d = policy_deployment_create($rid, $fws, 'IP reputation: ' . implode(', ', $slugs));
+        if (!$d['ok']) { return $fail($d['error']); }
+        audit_log('security.reputation.protect', ['object_type' => 'policy_deployment', 'object_id' => (string)$d['id'],
+            'message' => 'IP reputation planned for ' . count($fws) . ' firewall(s) with ' . implode(', ', $slugs), 'metadata' => ['feeds' => $slugs, 'firewalls' => $fws]]);
+        return ['ok' => true, 'error' => '', 'deployment_id' => (int)$d['id'], 'notes' => $notes];
     }
 }
 

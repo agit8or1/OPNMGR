@@ -458,7 +458,16 @@ if (!function_exists('security_feed_request')) {
             return ['outcome' => 'skipped', 'detail' => 'feed disabled', 'version' => null];
         }
         if (in_array('geo', security_feed_types($p), true)) {
-            return ['outcome' => 'skipped', 'detail' => 'geolocation databases are not refreshed by this engine', 'version' => null];
+            // The country dataset is about 30 MB: it is downloaded by the scheduled job (security_geo_refresh), not inside
+            // a page request. A manual refresh queues that download (3.104.1: it used to say "skipped" and do nothing).
+            if ($manual && (int)$p['enabled']) {
+                db()->prepare('UPDATE security_feed_providers SET next_refresh_at = NOW() WHERE id = ?')->execute([$providerId]);
+                return ['outcome' => 'queued', 'detail' => 'the country dataset download is queued for the scheduled job (within 15 minutes, about 30 MB); Geographic Restrictions shows the result', 'version' => null];
+            }
+            if ($manual) {
+                return ['outcome' => 'skipped', 'detail' => 'enable the dataset first (its CC BY 4.0 terms must be confirmed)', 'version' => null];
+            }
+            return ['outcome' => 'skipped', 'detail' => 'downloaded by the geolocation job, not this one', 'version' => null];
         }
         // Serialise refreshes of the same provider (cron and a manual click).
         $lock = 'opnmgr_feed_' . $providerId;
@@ -838,9 +847,9 @@ if (!function_exists('security_feed_save_custom')) {
         if ($enable && !(int)$p['enabled'] && empty($in['license_ack']) && !$p['license_acknowledged_at']) {
             return ['ok' => false, 'error' => "confirm that this feed's terms permit your use before enabling it"];
         }
-        if ($enable && in_array('geo', security_feed_types($p), true)) {
-            return ['ok' => false, 'error' => 'geolocation databases are configured under Geographic Restrictions'];
-        }
+        // 3.104.1: enabling the geolocation dataset here works as on Geographic Restrictions (it used to be refused with
+        // a pointer to that page): the scheduled job downloads it, and that page loads and activates it.
+        $geo = in_array('geo', security_feed_types($p), true);
         $refresh = max((int)$p['min_refresh_minutes'], SECURITY_FEED_MIN_REFRESH_FLOOR, min(10080, (int)($in['refresh_minutes'] ?? $p['refresh_minutes'])));
         $thr = ($in['confidence_threshold'] ?? '') === '' ? null : max(0, min(100, (int)$in['confidence_threshold']));
         $chg = max(5, min(100, (int)($in['max_change_pct'] ?? $p['max_change_pct'])));
@@ -857,6 +866,9 @@ if (!function_exists('security_feed_save_custom')) {
         audit_log('security.feed.settings', ['object_type' => 'security_feed', 'object_id' => $id,
             'message' => "{$p['name']}: " . ($enable ? 'enabled' : 'disabled') . ", every {$refresh} min",
             'metadata' => ['confidence_threshold' => $thr, 'max_change_pct' => $chg, 'stale_action' => $staleA, 'license_acknowledged' => $ack]]);
+        if ($geo && $enable && !(int)$p['enabled']) {
+            return ['ok' => true, 'message' => 'Enabled. The scheduled job downloads the country dataset within 15 minutes (about 30 MB); Geographic Restrictions then shows it and its version.'];
+        }
         return ['ok' => true];
     }
 

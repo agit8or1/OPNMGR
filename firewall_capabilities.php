@@ -66,14 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!can('settings.manage')) {
             $message = '<div class="alert alert-danger">Only administrators can designate lab devices.</div>';
         } else {
-            $ids = platform_lab_firewall_ids();
-            $ids = in_array($id, $ids, true) ? array_values(array_diff($ids, [$id])) : array_merge($ids, [$id]);
-            db()->prepare("INSERT INTO settings (`name`,`value`) VALUES ('policy_apply_lab_firewall_ids', ?)
-                           ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)")->execute([implode(',', $ids)]);
-            audit_log('platform.lab_designation', [
-                'object_type' => 'firewall', 'object_id' => (string)$id, 'firewall_id' => $id,
-                'message' => (in_array($id, $ids, true) ? 'Designated as' : 'Removed as') . ' a lab device: ' . $fw['hostname'],
-            ]);
+            platform_set_lab_firewall($id, !in_array($id, platform_lab_firewall_ids(), true), (string)$fw['hostname']);
             $message = '<div class="alert alert-success">Lab designation updated.</div>';
         }
     }

@@ -117,7 +117,7 @@ include __DIR__ . '/inc/header.php';
 <?php if ($notice !== null): ?><div class="alert alert-<?= $h($noticeType) ?>" role="alert"><?= $h($notice) ?></div><?php endif; ?>
 <?php if (!$feedOk): ?>
 <div class="alert alert-warning" role="alert">No threat-intelligence feed can be delivered to firewalls yet, so profiles that use IP reputation cannot be published.
-  Enable one under <a href="/security_feeds.php">Threat intelligence</a> (Feodo Tracker is a good first choice).</div>
+  Turn one on under <a href="/security_feeds.php">Threat feeds</a> (Feodo Tracker is a good first choice).</div>
 <?php endif; ?>
 
 <div class="card mb-3" id="compare">

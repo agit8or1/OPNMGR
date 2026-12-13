@@ -6,6 +6,45 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.104.2
+**Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+### Fixed
+- **Feeds could not be selected on IP reputation.** Every feed that was switched off appeared as a greyed checkbox;
+  turning one on meant a second table with separate terms and redistribution confirmations, and the result was a
+  template draft to publish, assign and plan by hand.
+
+### Changed
+- **IP reputation is one form**: tick feeds (including ones that are off, for administrators), choose firewalls or a
+  customer and what to block, confirm the selected feeds' terms once, and *Plan protection*. It turns the feeds on,
+  saves, publishes and assigns the template, and opens the plan to review and approve.
+- **Threat feeds** (formerly Threat intelligence): one status column ("On · 4,606 addresses · updated 2 h ago"), terms in
+  plain words ("Free to use and serve", "Check the terms first", "Your account's terms", "Not for serving to
+  firewalls") with a link, and *Turn on* / *Turn off* per feed with the terms in the confirmation. Refresh intervals,
+  thresholds, history and API keys are under each feed's *Settings*; manual entries and custom feeds are folded away.
+- A feed whose terms forbid serving it to firewalls cannot be selected for protection; an administrator who holds a
+  licence confirms that one feed under its *Settings*.
+
+---
+
+## Version 3.104.1
+**Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+### Fixed
+- **DB-IP IP to Country Lite** could not be turned on from the threat feeds page: enabling was refused with
+  "geolocation databases are configured under Geographic Restrictions", and Refresh answered "skipped". Enabling there
+  (with the CC BY 4.0 terms confirmed) now works like on Geographic Restrictions, and Refresh queues the download for
+  the scheduled job (within 15 minutes, about 30 MB).
+- **Protecting a firewall stopped at "Preview only".** OPNManager applies changes only to firewalls an administrator
+  has allowed, because its change process has not yet been validated on a real firewall; the only way to allow one
+  was hidden under Firewall > Capabilities. The plan page now explains this and, for administrators, offers *Allow
+  changes on this firewall and re-check* (confirmed and audited). Each change still needs approval, takes a backup
+  first and rolls back automatically if the firewall stops checking in.
+- The *Fix* link of "No IP reputation blocking" and "No security profile applies" opens the profile deployment with
+  that firewall already selected.
+
+---
+
 ## Version 3.104.0
 **Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 

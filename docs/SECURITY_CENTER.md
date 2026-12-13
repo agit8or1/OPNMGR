@@ -156,18 +156,22 @@ reached the firewall. It is shown on the IP Reputation page, in the Overview and
 - Writing is limited to firewalls listed in `policy_apply_lab_firewall_ids` until the platform acceptance tests are
   recorded.
 
-### Walkthrough: enabling malicious IP blocking
+### Walkthrough: enabling malicious IP blocking (3.104.2)
 
-1. *Threat Intelligence*: open the feeds you want, check their terms, tick the confirmation and enable them. Wait for
-   the first download (or click **Refresh now**).
-2. *IP Reputation*: if a feed shows "not deliverable", either confirm permission for it (only if your agreement with
-   the provider allows it) or use a customer-specific feed with the customer's own credentials.
-3. Choose inbound, outbound or both (or Monitor only). The recommended feeds are pre-selected. Click
-   **Save as template draft**.
-4. Open the template, **publish** the revision and **assign** it to a firewall, site or customer.
-5. *Policy Deploy*: plan and review the changes (one alias and one or two rules per firewall), approve, run. On a
-   firewall not in the lab list the plan is a preview only.
-6. After the apply is confirmed, *IP Reputation › Deployed to* shows when each firewall fetched its list.
+1. *Security > More security tools > IP reputation* (or *Protect* on the Security overview).
+2. Tick the feeds. Recommended ones are pre-ticked. Feeds that are off can be ticked by administrators and are
+   turned on when you plan; feeds that need an API key say so, and feeds whose terms forbid serving them to firewalls
+   cannot be ticked.
+3. Choose the firewalls, or a customer for all of its firewalls, and what to block (incoming, outgoing or both;
+   *Monitor only* installs the list without blocking).
+4. If a ticked feed is not on yet, confirm that the selected feeds' terms allow your use and serving them to your
+   firewalls.
+5. *Plan protection* opens the plan: review the changes, approve, then apply. A firewall that OPNManager is not yet
+   allowed to change shows *Allow changes on this firewall and re-check* to administrators.
+
+Feeds themselves are managed under *Threat feeds*: *Turn on* / *Turn off*, plain-language terms, and per-feed
+*Settings* (refresh interval, change threshold, history, API key, and the licence confirmation for feeds whose
+published terms do not allow serving them to firewalls).
 
 ### Walkthrough: explaining a blocked connection
 

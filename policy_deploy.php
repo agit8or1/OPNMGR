@@ -57,6 +57,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $out = ($t && (int)$t['deployment_id'] === $depId && scope_can_firewall((int)$t['firewall_id']))
                      ? policy_replan_target((int)$t['id']) : ['ok' => false, 'error' => 'Target not found'];
                 break;
+            case 'allow_live':
+                // 3.104.1: the "Preview only" blocker had no way forward on this page. An administrator allows OPNManager
+                // to apply changes to this firewall (the lab designation, audited), and the target is re-planned.
+                require_permission('settings.manage');
+                $t = policy_target_get((int)$_POST['target_id']);
+                if ($t && (int)$t['deployment_id'] === $depId && scope_can_firewall((int)$t['firewall_id'])) {
+                    $lfw = platform_firewall((int)$t['firewall_id']);
+                    platform_set_lab_firewall((int)$t['firewall_id'], true, (string)($lfw['hostname'] ?? ''));
+                    $out = policy_replan_target((int)$t['id']);
+                    if ($out['ok']) { $out['msg'] = 'Changes are now allowed on ' . ($lfw['hostname'] ?? 'this firewall') . '; the plan was re-checked (' . $out['status'] . ').'; }
+                } else {
+                    $out = ['ok' => false, 'error' => 'Target not found'];
+                }
+                break;
             case 'fresh_backup':
                 require_permission('template.manage');
                 $fid = (int)$_POST['firewall_id'];
@@ -200,6 +214,22 @@ include __DIR__ . '/inc/header.php';
                 · plan <?php echo $h(substr((string)$t['plan_hash'], 0, 16)); ?>
                 <?php if ($t['approval_hash']): ?> · approved by <?php echo $h($t['approved_by']); ?><?php endif; ?>
                 <?php if ($t['recovery_deadline']): ?> · recovery deadline <?php echo $h($t['recovery_deadline']); ?><?php endif; ?></div>
+            <?php if (array_filter($blockers, fn($b) => str_starts_with($b, 'Preview only:')) && in_array($t['status'], ['blocked', 'planned', 'stale'], true)): ?>
+            <div class="alert alert-info small">
+                <strong>OPNManager is not yet allowed to change <?php echo $h($t['hostname']); ?>.</strong>
+                Its change process (fresh backup, apply, read-back check, and automatic rollback if the firewall stops checking in) has not been
+                validated on a real firewall yet, so plans for a firewall stay preview-only until an administrator allows changes on it.
+                <?php if (can('settings.manage')): ?>
+                <form method="post" class="mt-2" data-confirm="Allow OPNManager to apply approved changes to <?php echo $h($t['hostname']); ?>? Each change still needs approval, takes a backup first and rolls back automatically if the firewall stops checking in. You can withdraw this under Firewall > Capabilities." data-confirm-label="Allow changes">
+                    <input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>"><input type="hidden" name="action" value="allow_live">
+                    <input type="hidden" name="target_id" value="<?php echo (int)$t['id']; ?>">
+                    <button class="btn btn-sm btn-primary"><i class="fas fa-unlock me-1" aria-hidden="true"></i>Allow changes on this firewall and re-check</button>
+                    <a class="small ms-2" href="/firewall_capabilities.php?id=<?php echo (int)$t['firewall_id']; ?>">Firewall capabilities</a></form>
+                <?php else: ?>
+                <div class="mt-1">An administrator can allow it here or under Firewall &gt; Capabilities.</div>
+                <?php endif; ?>
+            </div>
+            <?php endif; ?>
             <?php echo render_plan($plan, $blockers, $h); ?>
         </div>
     </div>

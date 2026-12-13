@@ -195,4 +195,27 @@ $r = call_endpoint('settings.php', ['session' => $U['alice'], 'post' => ['csrf' 
 T::ok(policy_two_person_mode() === 'off' && str_contains($r['body'], 'Change approval saved'), 'an administrator turns it off again, and the page says so');
 T::ok(policy_two_person_approvers() >= 3, 'the settings page can count who may approve (warns when fewer than two)');
 
+// ---------------------------------------------------------------------------------------------------------------------
+T::group('A firewall not yet allowed to receive changes (3.104.1)');
+$fw4 = $mkfw();
+$set('policy_apply_lab_firewall_ids', implode(',', [$fw1, $fw2, $fw3]));   // $fw4 is not on the list
+$as('alice');
+$d = policy_deployment_create($ordinary, [$fw4], 'not allowed yet');
+$tid = (int)db()->query("SELECT id FROM policy_deployment_targets WHERE deployment_id = {$d['id']}")->fetchColumn();
+T::eq('blocked', db()->query("SELECT status FROM policy_deployment_targets WHERE id = {$tid}")->fetchColumn(), 'the plan is preview-only');
+$page = call_endpoint('policy_deploy.php', ['method' => 'GET', 'session' => $U['alice'], 'get' => ['id' => $d['id']]]);
+T::ok(str_contains($page['body'], 'not yet allowed to change') && str_contains($page['body'], 'value="allow_live"'), 'the plan page explains why and offers administrators the way forward');
+$page = call_endpoint('policy_deploy.php', ['method' => 'GET', 'session' => $U['tom'], 'get' => ['id' => $d['id']]]);
+T::ok(str_contains($page['body'], 'not yet allowed to change') && !str_contains($page['body'], 'value="allow_live"'), 'technicians see who can do it, without the button');
+call_endpoint('policy_deploy.php', ['session' => $U['tom'], 'get' => ['id' => $d['id']], 'post' => ['csrf' => str_repeat('t', 64), 'action' => 'allow_live', 'target_id' => $tid]]);
+T::ok(!in_array($fw4, platform_lab_firewall_ids(), true), 'a technician cannot allow changes');
+$r = call_endpoint('policy_deploy.php', ['session' => $U['alice'], 'get' => ['id' => $d['id']], 'post' => ['csrf' => str_repeat('t', 64), 'action' => 'allow_live', 'target_id' => $tid]]);
+$tr = db()->query("SELECT status, approvable FROM policy_deployment_targets WHERE id = {$tid}")->fetch(PDO::FETCH_ASSOC);
+T::ok(in_array($fw4, platform_lab_firewall_ids(), true) && $tr['status'] === 'planned' && (int)$tr['approvable'] === 1 && str_contains($r['body'], 'Changes are now allowed'),
+      'an administrator allows changes; the plan is re-checked and becomes approvable');
+T::ok((bool)db()->query("SELECT COUNT(*) FROM audit_log WHERE action = 'platform.lab_designation' AND firewall_id = {$fw4}")->fetchColumn(), 'and it is audited');
+policy_deployment_cancel($d['id']);
+T::ok(str_contains((string)file_get_contents(TEST_ROOT . '/security_exposure.php'), '"/security_profiles.php?firewall={$fw}#deploy"'),
+      'the exposure finding\'s Fix link opens the profile deployment for that firewall');
+
 exit(T::summary());

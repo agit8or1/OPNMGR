@@ -121,6 +121,23 @@ if (!function_exists('platform_lab_firewall_ids')) {
         $raw = platform_setting('policy_apply_lab_firewall_ids', '');
         return array_values(array_unique(array_filter(array_map('intval', preg_split('/[\s,]+/', $raw)))));
     }
+
+    /**
+     * Allow (or stop allowing) OPNManager to apply untested capabilities, such as policy changes, to one firewall: the
+     * "lab device" designation. Callers check settings.manage. Audited. (3.104.1: shared by Firewall > Capabilities
+     * and the deployment page.)
+     */
+    function platform_set_lab_firewall(int $firewallId, bool $on, string $hostname = ''): array {
+        $ids = platform_lab_firewall_ids();
+        $ids = $on ? array_values(array_unique(array_merge($ids, [$firewallId]))) : array_values(array_diff($ids, [$firewallId]));
+        db()->prepare("INSERT INTO settings (`name`,`value`) VALUES ('policy_apply_lab_firewall_ids', ?)
+                       ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)")->execute([implode(',', $ids)]);
+        audit_log('platform.lab_designation', [
+            'object_type' => 'firewall', 'object_id' => (string)$firewallId, 'firewall_id' => $firewallId,
+            'message' => ($on ? 'Designated as' : 'Removed as') . ' a lab device (OPNManager may apply untested changes): ' . ($hostname ?: '#' . $firewallId),
+        ]);
+        return $ids;
+    }
 }
 
 // ---------------------------------------------------------------------------

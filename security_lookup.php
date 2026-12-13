@@ -20,7 +20,7 @@ include __DIR__ . '/inc/header.php';
 <div class="d-flex align-items-center mb-3 flex-wrap gap-2">
   <h4 class="mb-0 me-3">IP lookup</h4>
   <a class="btn btn-sm btn-outline-light" href="/security_center.php">Overview</a>
-  <a class="btn btn-sm btn-outline-light" href="/security_feeds.php">Threat intelligence</a>
+  <a class="btn btn-sm btn-outline-light" href="/security_feeds.php">Threat feeds</a>
 </div>
 <form method="get" class="d-flex gap-2 mb-3" role="search">
   <input class="form-control" name="q" value="<?= $h($q) ?>" placeholder="IP address or CIDR, e.g. 198.51.100.7 or 2001:db8::/48" aria-label="IP address or CIDR" autofocus>

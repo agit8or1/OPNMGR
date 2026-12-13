@@ -12,7 +12,7 @@ $may = fn(?string $cap) => $cap === null || can($cap);
 $tools = [
     ['/security_reputation.php', 'fa-ban', 'IP reputation', 'Block known malicious addresses from threat feeds on chosen firewalls. Security profiles include it; use this page for a custom set-up.', 'security.view'],
     ['/security_geo.php', 'fa-earth-americas', 'Geographic restrictions', 'Allow or block traffic by country, for example to keep a service reachable only from where your staff are.', 'security.view'],
-    ['/security_feeds.php', 'fa-rss', 'Threat intelligence', 'The feeds behind IP reputation: enable, check their terms, test, and add your own lists or manual entries.', 'security.view'],
+    ['/security_feeds.php', 'fa-rss', 'Threat feeds', 'The lists of malicious addresses behind IP reputation: turn them on, see their terms, add your own lists or manual entries.', 'security.view'],
     ['/security_exposure.php', 'fa-gauge', 'Exposure and risk', 'Every firewall\'s score with all findings, weights, accepted risks and a printable customer report.', 'security.view'],
     ['/security_scan.php', 'fa-shield-virus', 'Security scans', 'AI review of a firewall\'s configuration (opt-in; secrets are redacted before anything leaves the server).', null],
     ['/security_lookup.php', 'fa-magnifying-glass-location', 'IP lookup', 'Which feeds, manual entries and firewalls block or allow a given address.', 'security.view'],
@@ -52,7 +52,7 @@ include __DIR__ . '/inc/header.php';
 <?php if ($health !== null): ?>
 <section class="card mb-3" aria-labelledby="feed-title">
   <div class="card-header d-flex align-items-center"><h2 class="section-title mb-0" id="feed-title">Threat feed health</h2><a class="small ms-auto" href="/security_feeds.php">Manage feeds</a></div>
-  <?php if (!$health): ?><div class="card-body small text-muted">No feed is enabled. Built-in feeds ship disabled: open Threat intelligence, check each feed's terms and enable the ones you may use.</div>
+  <?php if (!$health): ?><div class="card-body small text-muted">No feed is enabled. Built-in feeds ship disabled: open Threat feedse, check each feed's terms and enable the ones you may use.</div>
   <?php else: ?>
   <div class="table-responsive" role="region" aria-label="Enabled threat feeds" tabindex="0"><table class="table mb-0">
     <thead><tr><th scope="col">Feed</th><th scope="col">Status</th><th scope="col" class="num text-end">Entries</th><th scope="col">Last success</th></tr></thead><tbody>
