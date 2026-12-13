@@ -86,6 +86,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       }
     }
 
+    // Management server location on the map (3.100.2)
+    if (!empty($_POST['save_server_location'])) {
+      require_once __DIR__ . '/inc/firewall_location.php';
+      $slr = server_location_save((string)($_POST['server_location_mode'] ?? ''), (int)($_POST['server_location_site_id'] ?? 0),
+                                  (string)($_POST['server_location_address'] ?? ''), trim((string)($_POST['server_location_lat'] ?? '')),
+                                  trim((string)($_POST['server_location_lon'] ?? '')));
+      $notice = $slr['ok'] ? 'Management server location saved.' : 'Location not saved: ' . $slr['error'];
+    }
+
     // General Settings (Timezone and FQDN)
     if (!empty($_POST['save_general'])) {
       $timezone = trim($_POST['timezone'] ?? 'UTC');
@@ -277,6 +286,46 @@ include __DIR__ . '/inc/header.php';
       )->fetchColumn();
   } catch (Throwable $e) { $ar_behind = 0; }
   ?>
+  <?php
+  require_once __DIR__ . '/inc/firewall_location.php';
+  $sl_cur = server_location_get();
+  $sl_sites = db()->query("SELECT s.id, s.name, s.address, c.name AS customer FROM sites s LEFT JOIN customers c ON c.id = s.customer_id
+                            WHERE s.is_active = 1 ORDER BY c.name, s.name")->fetchAll(PDO::FETCH_ASSOC);
+  $sl_mode = $sl_cur['mode'] ?? 'auto';
+  ?>
+  <div class="col-md-6" id="server_location">
+    <div class="card h-100">
+      <div class="card-body p-3">
+        <h6 class="card-title"><i class="fas fa-location-dot me-2 text-info"></i>Management server location</h6>
+        <p class="card-text text-muted small mb-2">Where this server appears on the dashboard map.
+          <?= $sl_cur ? 'Now: <strong>' . htmlspecialchars($sl_cur['label']) . '</strong> (' . htmlspecialchars(sprintf('%.4f, %.4f', $sl_cur['latitude'], $sl_cur['longitude'])) . ').'
+                      : 'Now: automatic, from the server\'s public IP address (often the hosting provider\'s location).' ?></p>
+        <form method="post" class="vstack gap-2">
+          <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
+          <div class="d-flex flex-wrap gap-3" role="radiogroup" aria-label="Location source">
+            <?php foreach (['site' => 'A site', 'address' => 'An address', 'coordinates' => 'Coordinates', 'auto' => 'Automatic (GeoIP)'] as $k => $l): ?>
+            <div class="form-check"><input class="form-check-input" type="radio" name="server_location_mode" id="sl-<?= $k ?>" value="<?= $k ?>" <?= $sl_mode === $k ? 'checked' : '' ?>>
+              <label class="form-check-label small" for="sl-<?= $k ?>"><?= $l ?></label></div>
+            <?php endforeach; ?>
+          </div>
+          <div><label class="form-label small mb-1" for="sl-site">Site</label>
+            <select class="form-select form-select-sm" id="sl-site" name="server_location_site_id">
+              <option value="0">-</option>
+              <?php foreach ($sl_sites as $st): ?><option value="<?= (int)$st['id'] ?>" <?= ($sl_cur['site_id'] ?? 0) === (int)$st['id'] ? 'selected' : '' ?>><?= htmlspecialchars(($st['customer'] ? $st['customer'] . ' / ' : '') . $st['name'] . ($st['address'] ? '' : ' (no address)')) ?></option><?php endforeach; ?>
+            </select></div>
+          <div><label class="form-label small mb-1" for="sl-address">Address</label>
+            <input class="form-control form-control-sm" id="sl-address" name="server_location_address" placeholder="Street, city, country" value="<?= $sl_mode === 'address' ? htmlspecialchars($sl_cur['label'] ?? '') : '' ?>"></div>
+          <div class="row g-2">
+            <div class="col"><label class="form-label small mb-1" for="sl-lat">Latitude</label>
+              <input class="form-control form-control-sm" id="sl-lat" name="server_location_lat" inputmode="decimal" value="<?= $sl_mode === 'coordinates' ? htmlspecialchars((string)$sl_cur['latitude']) : '' ?>"></div>
+            <div class="col"><label class="form-label small mb-1" for="sl-lon">Longitude</label>
+              <input class="form-control form-control-sm" id="sl-lon" name="server_location_lon" inputmode="decimal" value="<?= $sl_mode === 'coordinates' ? htmlspecialchars((string)$sl_cur['longitude']) : '' ?>"></div>
+          </div>
+          <div><button class="btn btn-sm btn-primary" name="save_server_location" value="1">Save location</button></div>
+        </form>
+      </div>
+    </div>
+  </div>
   <?php if (!function_exists('can') || can('system.maintenance')): ?>
   <div class="col-md-6">
     <div class="card h-100">

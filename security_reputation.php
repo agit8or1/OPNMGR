@@ -48,6 +48,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $r = security_rep_confirm_redistribution((int)($_POST['id'] ?? 0), $action === 'confirm_redistribution', $actor);
                 [$notice, $noticeType] = $r['ok'] ? ['Saved.', 'success'] : [ucfirst($r['error']), 'danger'];
                 break;
+            case 'enable_feed':
+                // 3.100.2: a feed whose delivery is permitted but which is switched off could only be enabled on the
+                // Threat intelligence page, so its box here stayed greyed with no way forward. Same rules as there:
+                // security.feeds, and the terms acknowledgement on first enable. Other settings are kept as they are.
+                if (!can('security.feeds')) {
+                    [$notice, $noticeType] = ['Your role does not permit managing threat feeds.', 'danger'];
+                    break;
+                }
+                require_once __DIR__ . '/inc/security/feeds.php';
+                $fp = security_feed_get((int)($_POST['id'] ?? 0));
+                if (!$fp) {
+                    [$notice, $noticeType] = ['Unknown feed.', 'danger'];
+                    break;
+                }
+                $r = security_feed_update_settings((int)$fp['id'], ['enabled' => 1, 'license_ack' => !empty($_POST['license_ack']),
+                    'refresh_minutes' => $fp['refresh_minutes'], 'confidence_threshold' => $fp['confidence_threshold'] ?? '',
+                    'max_change_pct' => $fp['max_change_pct'], 'stale_after_hours' => $fp['stale_after_hours'],
+                    'stale_action' => $fp['stale_action'], 'max_entries' => $fp['max_entries']], $actor);
+                [$notice, $noticeType] = $r['ok'] ? ["{$fp['name']} enabled. OPNManager downloads it at the next refresh; it can then be selected above.", 'success']
+                                                  : [ucfirst($r['error']), 'danger'];
+                break;
         }
     }
 }
@@ -104,7 +125,7 @@ include __DIR__ . '/inc/header.php';
           <label class="form-check-label" for="f-<?= (int)$p['id'] ?>"><?= $h($p['name']) ?>
             <span class="text-muted">(<?= $h(SECURITY_FEED_CATEGORIES[$p['category']] ?? $p['category']) ?>)</span>
             <?= in_array($p['slug'], $recommended, true) ? '<span class="badge bg-info">recommended</span>' : '' ?>
-            <?= $d['ok'] ? '' : '<div class="text-muted">Not available: ' . $h($d['reason']) . '</div>' ?></label>
+            <?= $d['ok'] ? '' : '<div class="text-muted">Not available: ' . $h($d['reason']) . ($d['reason'] === 'it is disabled' ? ' (enable it under Feed delivery)' : '') . '</div>' ?></label>
         </div>
         <?php endforeach; ?>
         <div class="form-check"><input class="form-check-input" type="checkbox" name="include_manual" value="1" id="incm" checked>
@@ -158,9 +179,19 @@ include __DIR__ . '/inc/header.php';
         <tbody>
         <?php foreach ($feeds as $p): $d = security_rep_delivery_allowed($p); ?>
           <tr><td><?= $h($p['name']) ?></td>
-              <td><?= $d['ok'] ? '<span class="badge bg-success">deliverable</span>' : '<span class="badge bg-secondary">not deliverable</span>' ?>
+              <?php $permitted = $p['redistribution'] === 'allowed' || !(int)$p['builtin'] || $p['customer_id'] !== null || !empty($p['redistribution_confirmed_at']); ?>
+              <td><?= $d['ok'] ? '<span class="badge bg-success">deliverable</span>'
+                      : ($permitted && !(int)$p['enabled'] ? '<span class="badge bg-warning text-dark">permitted, feed off</span>' : '<span class="badge bg-secondary">not deliverable</span>') ?>
                 <?php if ($p['redistribution_confirmed_at']): ?><div class="text-muted">confirmed by <?= $h($p['redistribution_confirmed_by']) ?></div><?php endif; ?></td>
               <td class="text-end">
+                <?php if ($permitted && !(int)$p['enabled'] && can('security.feeds')): ?>
+                  <form method="post" class="d-flex gap-1 align-items-center justify-content-end mb-1"><input type="hidden" name="csrf" value="<?= $h($csrf) ?>"><input type="hidden" name="action" value="enable_feed"><input type="hidden" name="id" value="<?= (int)$p['id'] ?>">
+                    <?php if (!$p['license_acknowledged_at']): ?>
+                    <input class="form-check-input" type="checkbox" name="license_ack" value="1" id="la-<?= (int)$p['id'] ?>" required>
+                    <label class="small" for="la-<?= (int)$p['id'] ?>">Its terms permit our use</label>
+                    <?php endif; ?>
+                    <button class="btn btn-sm btn-primary py-0">Enable</button></form>
+                <?php endif; ?>
                 <?php if (can('security.feeds') && (int)$p['builtin'] && $p['redistribution'] !== 'allowed' && $p['customer_id'] === null): ?>
                   <?php if ($p['redistribution_confirmed_at']): ?>
                   <form method="post"><input type="hidden" name="csrf" value="<?= $h($csrf) ?>"><input type="hidden" name="action" value="withdraw_redistribution"><input type="hidden" name="id" value="<?= (int)$p['id'] ?>">

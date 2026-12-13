@@ -261,4 +261,19 @@ T::ok(str_contains($r['body'], 'Tick the confirmation') && security_feed_get($fU
 $r = call_endpoint('security_reputation.php', ['session' => $users['admin'], 'post' => ['csrf' => $csrf, 'action' => 'confirm_redistribution', 'id' => $fUnclear, 'ack' => 1]]);
 T::ok(security_feed_get($fUnclear)['redistribution_confirmed_by'] !== null, 'an administrator confirms redistribution (recorded)');
 
+// 3.100.2: a permitted feed that is switched off shows why and can be enabled here (it used to stay greyed with no way on).
+db()->prepare('UPDATE security_feed_providers SET enabled = 0, license_acknowledged_at = NULL, license_acknowledged_by = NULL WHERE id = ?')->execute([$fUnclear]);
+$r = call_endpoint('security_reputation.php', ['method' => 'GET', 'session' => $users['admin']]);
+T::ok(str_contains($r['body'], 'permitted, feed off') && str_contains($r['body'], 'value="enable_feed"') && str_contains($r['body'], '(enable it under Feed delivery)'),
+    'a permitted but disabled feed says so and offers Enable');
+$r = call_endpoint('security_reputation.php', ['session' => $users['readonly'], 'post' => ['csrf' => $csrf, 'action' => 'enable_feed', 'id' => $fUnclear, 'license_ack' => 1]]);
+T::ok(!(int)security_feed_get($fUnclear)['enabled'], 'read-only users cannot enable a feed');
+$r = call_endpoint('security_reputation.php', ['session' => $users['admin'], 'post' => ['csrf' => $csrf, 'action' => 'enable_feed', 'id' => $fUnclear]]);
+T::ok(!(int)security_feed_get($fUnclear)['enabled'] && str_contains($r['body'], 'terms permit'), 'enabling needs the terms acknowledgement the first time');
+$thrBefore = security_feed_get($fUnclear)['max_change_pct'];
+$r = call_endpoint('security_reputation.php', ['session' => $users['admin'], 'post' => ['csrf' => $csrf, 'action' => 'enable_feed', 'id' => $fUnclear, 'license_ack' => 1]]);
+$after = security_feed_get($fUnclear);
+T::ok((int)$after['enabled'] && $after['license_acknowledged_at'] !== null && $after['max_change_pct'] === $thrBefore, 'an administrator enables it; other settings are kept');
+T::ok(security_rep_delivery_allowed($after)['ok'], 'and its box can now be ticked');
+
 exit(T::summary());

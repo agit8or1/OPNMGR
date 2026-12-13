@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="878" viewBox="0 0 880 878" role="img" aria-labelledby="t d" font-family="-apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,&quot;Noto Sans&quot;,Helvetica,Arial,sans-serif">
 <title id="t">OPNManager development status</title>
-<desc id="d">OPNManager 3.100.1, current release of 127 items: development 89%, testing and validation 57%, production readiness 29%. Production ready 38, Validated, no CI test 5, Tested, not validated 62, Implemented, untested 1, In development 14, Not started 7. 13 future items and 3 validation prerequisites are listed but not counted.</desc>
+<desc id="d">OPNManager 3.100.2, current release of 127 items: development 89%, testing and validation 57%, production readiness 29%. Production ready 38, Validated, no CI test 5, Tested, not validated 62, Implemented, untested 1, In development 14, Not started 7. 13 future items and 3 validation prerequisites are listed but not counted.</desc>
 <rect x="0.5" y="0.5" width="879" height="877" rx="10" fill="#ffffff" stroke="#d0d7de"/>
 <text x="24" y="38" font-size="18" font-weight="600" fill="#1f2328">Development status</text>
-<text x="856" y="38" font-size="13" fill="#59636e" text-anchor="end">v3.100.1 · current release, 127 items · as of 2026-12-12</text>
+<text x="856" y="38" font-size="13" fill="#59636e" text-anchor="end">v3.100.2 · current release, 127 items · as of 2026-12-12</text>
 <text x="24" y="72" font-size="12" font-weight="600" fill="#59636e" letter-spacing="0.4">DEVELOPMENT</text>
 <text x="24" y="110" font-size="36" font-weight="600" fill="#1f2328">89%</text>
 <text x="24" y="132" font-size="12" fill="#59636e">implemented, weighted by stage</text>

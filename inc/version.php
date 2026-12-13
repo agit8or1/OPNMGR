@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-13'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Backups restored'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'One-screen dashboard'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,17 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.100.2',
+            'date' => '2026-12-13',
+            'type' => 'patch',
+            'title' => 'One-screen dashboard',
+            'changes' => [
+                'IMPROVED: The dashboard fits one screen on desktop; the map is visible without scrolling and lists are tabs beside it',
+                'NEW: Set the management server\'s map location on Settings (a site, an address or coordinates)',
+                'FIX: IP reputation feeds whose delivery is approved but which are switched off say so and can be enabled in place',
+            ],
+        ],
         [
             'version' => '3.100.1',
             'date' => '2026-12-13',

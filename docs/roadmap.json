@@ -722,7 +722,7 @@
     {
       "id": "ui.dashboard", "category": "ui", "title": "Fleet dashboard and navigation",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
-      "note": "Roll-up tiles and per-firewall health table. 3.92.0: rebuilt on the design system (attention first, scoped to the user's customers, which it was not before), tested in tests/design_system_test.php; the new layout is not yet confirmed on the production installation.",
+      "note": "Roll-up tiles and per-firewall health table. 3.92.0: rebuilt on the design system (attention first, scoped to the user's customers, which it was not before), tested in tests/design_system_test.php; the new layout is not yet confirmed on the production installation. 3.100.2: fits one screen on desktop (1366x768 and up): compact header and KPI row, Needs attention / Firewalls / Recent activity as tabs beside the map, Security and Status on the right, each panel scrolling inside itself; stacks normally below 1200 px. Checked in a browser at 1920x1080, 1440x900 and 1366x768 on the demo data.",
       "implementation": ["dashboard.php", "inc/navigation.php"],
       "tests": ["tests/dashboard_scan_grade_test.php", "tests/design_system_test.php", "tests/referenced_files_test.php"]
     },
@@ -905,7 +905,7 @@
     {
       "id": "seccenter.ip_reputation", "category": "seccenter", "title": "IP reputation blocking on firewalls (aliases and rules through policy deployments)",
       "scope": "current", "development": "substantial", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "3.89.0: ip_reputation policy component (URL-table alias + top block rules, inbound/outbound/both, monitor mode) through the existing plan/approve/watchdog/readback pipeline, lab-gated; tokenised per-firewall list endpoint composing feeds, manual entries, allow-list splitting and protected-address removal; redistribution gate per feed; fetch evidence; template builder page. Missing: per-policy confidence thresholds, selected networks/services, time-based exceptions, alert thresholds, pf-table hit telemetry. Fixture and simulated tests only; never applied to a real firewall.",
+      "note": "3.89.0: ip_reputation policy component (URL-table alias + top block rules, inbound/outbound/both, monitor mode) through the existing plan/approve/watchdog/readback pipeline, lab-gated; tokenised per-firewall list endpoint composing feeds, manual entries, allow-list splitting and protected-address removal; redistribution gate per feed; fetch evidence; template builder page. Missing: per-policy confidence thresholds, selected networks/services, time-based exceptions, alert thresholds, pf-table hit telemetry. Fixture and simulated tests only; never applied to a real firewall. 3.100.2: a feed whose delivery is permitted but which is switched off is labelled \"permitted, feed off\" and can be enabled in place (security.feeds, terms acknowledgement on first enable); before, its box stayed greyed with no way forward.",
       "implementation": ["inc/security/reputation.php", "api/security_rep_list.php", "security_reputation.php", "inc/policy/render.php", "database/migrations/0041_security_reputation.sql"],
       "tests": ["tests/security_reputation_test.php"],
       "docs": "docs/SECURITY_CENTER.md"
@@ -1007,7 +1007,7 @@
     {
       "id": "msp.map_location", "category": "msp", "title": "Firewall map location from the site or customer address",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "3.90.1: precedence manual > site address > customer address > WAN-IP geolocation, recorded per firewall; addresses geocoded with OpenStreetMap Nominatim (cached, 1 request/second, off switch address_geocoding_enabled); saving a customer or site address or assigning a firewall relocates it; manual or automatic on the firewall edit page and API. Simulated geocoder in tests; not yet confirmed on the production installation. 3.94.0: the map endpoint applies customer scope (it returned every firewall's hostname and WAN address to any signed-in user) and caches IP geolocation, including failures, with at most 3 remote lookups per request.",
+      "note": "3.90.1: precedence manual > site address > customer address > WAN-IP geolocation, recorded per firewall; addresses geocoded with OpenStreetMap Nominatim (cached, 1 request/second, off switch address_geocoding_enabled); saving a customer or site address or assigning a firewall relocates it; manual or automatic on the firewall edit page and API. Simulated geocoder in tests; not yet confirmed on the production installation. 3.94.0: the map endpoint applies customer scope (it returned every firewall's hostname and WAN address to any signed-in user) and caches IP geolocation, including failures, with at most 3 remote lookups per request. 3.100.2: the management server's own map location can be set on Settings (from a site's address, an address, or coordinates; automatic GeoIP otherwise).",
       "implementation": ["inc/firewall_location.php", "inc/geoip.php", "api/get_map_locations.php", "api/set_firewall_location.php", "database/migrations/0043_firewall_locations.sql"],
       "tests": ["tests/firewall_location_test.php"]
     },

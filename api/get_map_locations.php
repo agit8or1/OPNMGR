@@ -14,8 +14,12 @@ require_once __DIR__ . '/../inc/geoip.php';
 header('Content-Type: application/json');
 
 try {
-    // Cached (3.94.0): this used to call api.ipify.org and ip-api.com on every dashboard view.
-    $server_geoip = geoip_server_location_cached();
+    // A location set on Settings wins (3.100.2); otherwise GeoIP of the server's public address, cached (3.94.0).
+    require_once __DIR__ . '/../inc/firewall_location.php';
+    $configured = server_location_get();
+    $server_geoip = $configured
+        ? ['latitude' => $configured['latitude'], 'longitude' => $configured['longitude'], 'city' => $configured['label'], 'country' => '', 'ip' => '']
+        : geoip_server_location_cached();
 
     $server_location = [
         'type' => 'server',
