@@ -13,6 +13,7 @@
  */
 
 require_once __DIR__ . '/../policy/policy.php';
+require_once __DIR__ . '/../vpn/wireguard.php';
 
 if (!function_exists('exposure_checks')) {
     function exposure_checks(): array
@@ -117,18 +118,6 @@ if (!function_exists('exposure_checks')) {
             $addr = trim((string)($x->query('address', $ep)->item(0)?->textContent ?? ''));
             return ($net === '' || $net === 'any') && $addr === '';
         };
-        // Port forwards (OPNsense nat/rule, legacy and 23.x+ layout).
-        foreach ($x->query('/*/nat/rule') as $n) {
-            if ($t('disabled', $n) === '1' || $x->query('disabled', $n)->length && $t('disabled', $n) === '') { continue; }
-            $if = $t('interface', $n);
-            if ($if !== '' && !str_contains($if, 'wan')) { continue; }
-            if (!$isAny($x->query('source', $n)->item(0))) { continue; }
-            $port = $t('destination/port', $n);
-            $label = ($port !== '' ? $port : 'any port') . '/' . ($t('protocol', $n) ?: 'any') . ' to ' . ($t('target', $n) ?: '?');
-            $svc = exposure_port_hits($port);
-            if ($svc) { $add('port_forward_sensitive', implode(', ', $svc) . " ({$label})"); }
-            else { $add('port_forward_any', $label); }
-        }
         // Filter rules on the WAN (MVC and legacy).
         $rules = [];
         foreach ($x->query('//OPNsense/Firewall/Filter/rules/rule') as $n) {
@@ -145,6 +134,58 @@ if (!function_exists('exposure_checks')) {
                         'dst' => $isAny($dst) ? 'any' : ($t('destination/network', $n) ?: $t('destination/address', $n)),
                         'port' => $t('destination/port', $n), 'descr' => $t('descr', $n)];
         }
+        // Port forwards (OPNsense nat/rule). A forward exposes something only if traffic may actually pass (3.101.4: a forward
+        // whose filter association is "None" and that no WAN rule allows passes nothing, and was counted as exposed):
+        //   associated-rule-id = "pass"            the forward passes its own traffic
+        //   associated-rule-id = <id>              the linked filter rule, if it is enabled
+        //   empty                                  an enabled WAN pass rule to the target (address, alias containing it, or any)
+        $aliasHas = function (string $alias, string $ip) use ($x): bool {
+            foreach ($x->query('//OPNsense/Firewall/Alias/aliases/alias | /*/aliases/alias') as $al) {
+                if (strcasecmp(trim((string)$x->query('name', $al)->item(0)?->textContent), $alias) !== 0) { continue; }
+                $content = (string)($x->query('content', $al)->item(0)?->textContent ?? $x->query('address', $al)->item(0)?->textContent ?? '');
+                foreach (preg_split('/[\s,]+/', $content) ?: [] as $e) {
+                    if ($e === $ip || (str_contains($e, '/') && function_exists('vpn_wg_overlaps') && filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) && vpn_wg_overlaps($e, $ip . '/32'))) { return true; }
+                }
+            }
+            return false;
+        };
+        $linked = [];
+        foreach ($x->query('/*/filter/rule[associated-rule-id]') as $fr) {
+            if (!$x->query('disabled', $fr)->length) { $linked[$t('associated-rule-id', $fr)] = true; }
+        }
+        foreach ($x->query('/*/nat/rule') as $n) {
+            if ($t('disabled', $n) === '1' || $x->query('disabled', $n)->length && $t('disabled', $n) === '') { continue; }
+            if ($t('nordr', $n) === '1') { continue; }   // "no redirect": an exception, not a forward
+            $if = $t('interface', $n);
+            if ($if !== '' && !str_contains($if, 'wan')) { continue; }
+            if (!$isAny($x->query('source', $n)->item(0))) { continue; }
+            $target = $t('target', $n);
+            $lport = $t('local-port', $n);
+            $assoc = $t('associated-rule-id', $n);
+            // 26.x keeps "Pass" in its own field; older layouts use associated-rule-id = "pass".
+            $passes = $assoc === 'pass' || in_array(strtolower($t('pass', $n)), ['1', 'pass', 'yes'], true) || ($assoc !== '' && isset($linked[$assoc]));
+            if (!$passes && $assoc === '') {
+                foreach ($rules as $rl) {
+                    if (!$rl['enabled'] || $rl['action'] !== 'pass' || !preg_match('/(^|,)wan(,|$)/', $rl['if'])) { continue; }
+                    // From anyone, and for the forward's protocol: a ping-only rule or one for a single source address
+                    // does not open a forward to the internet.
+                    if ($rl['src'] !== 'any') { continue; }
+                    $fp = strtolower($t('protocol', $n) ?: 'tcp');
+                    if (!in_array($rl['proto'], ['any', 'tcp/udp'], true) && !in_array($rl['proto'], explode('/', $fp), true)) { continue; }
+                    $inNet = $target !== '' && filter_var($target, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)
+                             && (policy_valid_cidr($rl['dst']) || policy_valid_ip($rl['dst'])) && vpn_wg_overlaps(str_contains($rl['dst'], '/') ? $rl['dst'] : $rl['dst'] . '/32', $target . '/32');
+                    $dstOk = $rl['dst'] === 'any' || $rl['dst'] === $target || $inNet || ($target !== '' && $aliasHas($rl['dst'], $target));
+                    $portOk = $rl['port'] === '' || $lport === '' || $rl['port'] === $lport || $rl['port'] === $t('destination/port', $n);
+                    if ($dstOk && $portOk) { $passes = true; break; }
+                }
+            }
+            if (!$passes) { continue; }
+            $port = $t('destination/port', $n);
+            $label = ($port !== '' ? $port : 'any port') . '/' . ($t('protocol', $n) ?: 'any') . ' to ' . ($target ?: '?');
+            $svc = exposure_port_hits($port);
+            if ($svc) { $add('port_forward_sensitive', implode(', ', $svc) . " ({$label})"); }
+            else { $add('port_forward_any', $label); }
+        }
         $webPort = $t('/*/system/webgui/port') ?: ($t('/*/system/webgui/protocol') === 'http' ? '80' : '443');
         $sshPort = $t('/*/system/ssh/port') ?: '22';
         // Listening on the WAN: no interface list means every interface.
@@ -152,7 +193,8 @@ if (!function_exists('exposure_checks')) {
         $guiOnWan = $onWan($t('/*/system/webgui/interfaces'));
         $sshOnWan = in_array($t('/*/system/ssh/enabled'), ['enabled', '1'], true) && $onWan($t('/*/system/ssh/interfaces'));
         $portNames = ['http' => '80', 'https' => '443', 'ssh' => '22'];
-        $proxy = $x->query('//OPNsense/HAProxy | //OPNsense/Nginx | //Pischem/caddy | //OPNsense/caddy')->length > 0;
+        // A reverse proxy only matters when it is switched on (3.101.4: an installed but disabled HAProxy added a caveat).
+        $proxy = $x->query('//OPNsense/HAProxy/general[enabled="1"] | //OPNsense/Nginx/general[enabled="1"] | //Pischem/caddy/general[enabled="1"] | //OPNsense/caddy/general[enabled="1"]')->length > 0;
         foreach ($rules as $rl) {
             if (!$rl['enabled'] || $rl['action'] !== 'pass' || !preg_match('/(^|,)wan(,|$)/', $rl['if']) || $rl['src'] !== 'any') { continue; }
             $label = mb_substr($rl['descr'] ?: 'unnamed rule', 0, 80);
@@ -178,7 +220,9 @@ if (!function_exists('exposure_checks')) {
         }
         $sshOn = in_array($t('/*/system/ssh/enabled'), ['enabled', '1'], true);
         if ($sshOn && $t('/*/system/ssh/permitrootlogin') === '1' && $t('/*/system/ssh/passwordauth') === '1') {
-            $add('ssh_root_password', 'SSH enabled, root login and password authentication allowed');
+            $sshIfs = $t('/*/system/ssh/interfaces');
+            $add('ssh_root_password', 'SSH enabled, root login and password authentication allowed'
+                 . ($sshIfs !== '' && !$sshOnWan ? " (listening on {$sshIfs} only, not the WAN)" : ''));
         }
         $upnp = $x->query('//miniupnpd/enable | //OPNsense/miniupnpd/general/enabled | //installedpackages/miniupnpd/config/enable');
         foreach ($upnp as $u) { if (in_array(trim($u->textContent), ['1', 'on', 'yes'], true)) { $add('upnp_enabled', 'miniupnpd enabled'); break; } }
@@ -239,7 +283,9 @@ if (!function_exists('exposure_checks')) {
             } else {
                 $set('unsupported_version', null);
             }
+            // in_use is reported as "yes"/"no" (or a service name): "no" means not in use (3.101.4: it was counted).
             $cq = db()->prepare("SELECT name, not_after FROM firewall_certificates WHERE firewall_id = ? AND in_use IS NOT NULL AND in_use <> ''
+                                   AND LOWER(in_use) NOT IN ('no', '0', 'false', 'unused')
                                    AND not_after IS NOT NULL AND not_after < DATE_ADD(NOW(), INTERVAL 14 DAY) ORDER BY not_after LIMIT 3");
             $cq->execute([$id]);
             $certs = $cq->fetchAll(PDO::FETCH_ASSOC);

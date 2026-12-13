@@ -6,13 +6,14 @@
  * setting), the default follows what the tunnel is:
  *   site-to-site (including links to third parties)   on: a link between offices going down is an outage
  *   remote access (clients)                            off: phones and laptops disconnect all the time
- *   not known                                          the global vpn.down setting, as before
+ *   not known                                          off, like a client (3.101.4), until switched on or classified
  *
  * The role comes from the VPN model (an operator's classification first, then what the configuration shows) and is
  * matched to the telemetry row the alert is raised for (object key "<vpn_type>/<name>").
  */
 
 require_once __DIR__ . '/vpn.php';
+require_once __DIR__ . '/../alert_policy.php';
 
 if (!function_exists('vpn_alert_roles')) {
     /** objectKey ("wireguard/wg0:abc") => site_to_site | remote_access | unknown, for one firewall. Cached per request. */
@@ -47,7 +48,9 @@ if (!function_exists('vpn_alert_roles')) {
     /** The default for a role: true (alert), false (no alert) or null (no opinion: use the global setting). */
     function vpn_alert_role_default(string $role): ?bool
     {
-        return match ($role) { 'site_to_site' => true, 'remote_access' => false, default => null };
+        // 3.101.4 (owner: "we are primarily worried about site to site"): a tunnel whose kind cannot be told is treated
+        // like a client (off) until someone switches it on or classifies it as site-to-site.
+        return match ($role) { 'site_to_site' => true, default => false };
     }
 
     /**
@@ -100,4 +103,27 @@ if (!function_exists('vpn_alert_roles')) {
             'message' => "Tunnel-down alert for {$objectKey}: {$choice}" . ($choice === 'default' ? ' (' . ($state['enabled'] ? 'on' : 'off') . " for a {$state['role']} tunnel)" : '')]);
         return ['ok' => true, 'error' => '', 'state' => $state];
     }
+
+    /**
+     * Down tunnels that are monitored (their "alert if down" is on), per firewall: what dashboards and health counts show
+     * as "VPN down" (3.101.4; client tunnels going down is normal and was counted).
+     * @param int[]|null $firewallIds  restrict to these firewalls
+     * @return array<int,int>  firewall id => monitored down tunnels
+     */
+    function vpn_monitored_down(?array $firewallIds = null): array
+    {
+        $sql = "SELECT firewall_id, vpn_type, name FROM firewall_vpn_tunnels WHERE enabled = 1 AND LOWER(status) NOT IN ('up','connected','idle')";
+        if ($firewallIds !== null) {
+            if (!$firewallIds) { return []; }
+            $sql .= ' AND firewall_id IN (' . implode(',', array_map('intval', $firewallIds)) . ')';
+        }
+        $out = [];
+        foreach (db()->query($sql)->fetchAll(PDO::FETCH_ASSOC) as $t) {
+            if (vpn_alert_state((int)$t['firewall_id'], $t['vpn_type'] . '/' . $t['name'])['enabled']) {
+                $out[(int)$t['firewall_id']] = ($out[(int)$t['firewall_id']] ?? 0) + 1;
+            }
+        }
+        return $out;
+    }
 }
+

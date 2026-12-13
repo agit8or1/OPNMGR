@@ -46,6 +46,11 @@ try {
           LEFT JOIN sites s ON s.id = f.site_id
          ORDER BY f.hostname
     ")->fetchAll(PDO::FETCH_ASSOC);
+    // Monitored tunnels only (3.101.4): the per-firewall "down" badge counts tunnels whose alert is on.
+    require_once __DIR__ . '/inc/vpn/alerts.php';
+    $monitored = vpn_monitored_down(array_map(fn($r) => (int)$r['id'], $fleet));
+    foreach ($fleet as &$fr) { $fr['vpn_down'] = $monitored[(int)$fr['id']] ?? 0; }
+    unset($fr);
 } catch (Throwable $e) {
     error_log('firewall_health.php: ' . $e->getMessage());
 }

@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-13'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Simpler Security Center'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'No false alerts'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,17 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.101.4',
+            'date' => '2026-12-13',
+            'type' => 'patch',
+            'title' => 'No false alerts',
+            'changes' => [
+                'FIX: Exposure: port forwards count only when a rule actually lets traffic in; certificates not in use are not counted',
+                'FIX: Client and unknown VPN tunnels no longer count as down or alert by default; only site-to-site tunnels are monitored unless switched on',
+                'IMPROVED: The VPN tab shows unmonitored down tunnels separately from those that need attention',
+            ],
+        ],
         [
             'version' => '3.101.3',
             'date' => '2026-12-13',

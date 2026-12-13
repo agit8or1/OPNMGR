@@ -283,7 +283,12 @@ changes are audited. Without a choice for the tunnel, the alert is decided in th
 1. a firewall-wide setting for *VPN tunnel down* (firewall page, alert settings);
 2. the default for the tunnel's kind: **site-to-site on**, including links to third parties, and **client remote
    access off**, since phones and laptops disconnect all the time;
-3. the global setting, for tunnels whose kind is unknown.
+3. tunnels whose kind cannot be told are treated like clients, off, until you switch them on or classify them
+   as site-to-site (3.101.4).
 
 The kind comes from the VPN model, where an operator's classification wins over what the configuration suggests.
 *use default* removes the tunnel's own choice.
+
+Only monitored tunnels (alert on) count as *VPN down* on the dashboard, the health page and the VPN tab. Other down
+tunnels are shown as *down, not monitored*: an offline phone or laptop is normal.
+

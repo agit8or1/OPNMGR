@@ -90,11 +90,19 @@ T::eq(0, $h['wan_unrestricted_rule']['count'], 'home: an ICMP-only WAN rule is n
 T::ok($h['webgui_http']['count'] === 1 && $h['ssh_root_password']['count'] === 1 && $h['no_remote_syslog']['count'] === 1, 'home: GUI over HTTP, root SSH with password, no remote syslog');
 $e = exposure_config_checks($edge)['results'];
 $sens = implode(' ', $e['port_forward_sensitive']['evidence']);
-T::ok($e['port_forward_sensitive']['count'] === 4 && str_contains($sens, 'SSH') && str_contains($sens, 'FTP') && str_contains($sens, 'Proxmox') && str_contains($sens, 'Webmin'),
-    'edge: SSH, FTP, Proxmox and Webmin published to everyone');
-T::eq(50, $e['port_forward_any']['count'], 'edge: 50 other forwards open to any source');
-T::ok($e['mgmt_exposed']['count'] === 1 && str_contains($e['mgmt_exposed']['evidence'][0], 'web GUI (port 443)') && str_contains($e['mgmt_exposed']['evidence'][0], 'reverse proxy'),
-    'edge: GUI port open to everyone, with the reverse-proxy caveat');
+T::ok($e['port_forward_sensitive']['count'] === 2 && str_contains($sens, 'Webmin') && str_contains($sens, 'Proxmox') && !str_contains($sens, 'FTP') && !str_contains($sens, 'SSH'),
+    'edge: Webmin and Proxmox are published (a WAN rule lets them in); FTP and SSH forwards with no passing rule are not counted');
+T::eq(33, $e['port_forward_any']['count'], 'edge: 33 other forwards that a WAN rule lets in (ping-only and single-source rules open nothing)');
+T::ok($e['mgmt_exposed']['count'] === 1 && str_contains($e['mgmt_exposed']['evidence'][0], 'web GUI (port 443)') && !str_contains($e['mgmt_exposed']['evidence'][0], 'reverse proxy'),
+    'edge: GUI port open to everyone; no reverse-proxy caveat, because HAProxy is installed but disabled');
+// 3.101.4: false positives that reached production.
+$fx = fn(string $xml) => exposure_config_checks($xml)['results'];
+$plexNoRule = preg_replace('#<filter>.*?</filter>#s', '<filter/>', $home, 1);
+T::eq(0, $fx($plexNoRule)['port_forward_any']['count'], 'a forward that no rule lets in exposes nothing');
+$plexPass = preg_replace('#<pass/>#', '<pass>1</pass>', $plexNoRule, 1);
+T::eq(1, $fx($plexPass)['port_forward_any']['count'], 'a forward with the Pass association is counted without a separate rule');
+T::ok(str_contains(implode(' ', $fx($edge)['ssh_root_password']['evidence']), 'not the WAN'), 'SSH listening only inside says so');
+
 $synthetic = '<?xml version="1.0"?><opnsense><system><webgui><protocol>https</protocol><port>8443</port></webgui></system><nat>'
     . '<rule><interface>wan</interface><protocol>tcp</protocol><source><any/></source><destination><network>wanip</network><port>3389</port></destination><target>10.0.0.5</target></rule>'
     . '<rule><interface>wan</interface><protocol>tcp</protocol><source><network>203.0.113.0/24</network></source><destination><port>3389</port></destination><target>10.0.0.6</target></rule>'
@@ -121,8 +129,8 @@ T::eq($a['score'], exposure_assess($fwH)['score'], 'assessing again gives the sa
 T::ok($a['findings'][0]['points'] >= end($a['findings'])['points'], 'contributions are listed largest first');
 $fwE = ex_fw($cA, $edge, ['updates_available' => 1, 'available_version' => '26.7.9', 'current_version' => '23.1.2']);
 $ae = exposure_assess($fwE);
-T::ok($keys($ae)['port_forward_sensitive'] === 45.0 && $keys($ae)['port_forward_any'] === 20.0 && $keys($ae)['unsupported_version'] === 20.0 && isset($keys($ae)['updates_available']),
-    'counted findings stop at their cap (4 sensitive: 45, 50 others: 20); an old major release is unsupported');
+T::ok($keys($ae)['port_forward_sensitive'] === 30.0 && $keys($ae)['port_forward_any'] === 20.0 && $keys($ae)['unsupported_version'] === 20.0 && isset($keys($ae)['updates_available']),
+    'counted findings stop at their cap (2 sensitive: 30, 33 others: 20); an old major release is unsupported');
 T::eq(100, $ae['score'], 'the score is capped at 100');
 T::eq('Critical', $ae['band'], 'banded Critical');
 
@@ -190,5 +198,14 @@ T::ok(call_endpoint('security_exposure_report.php', ['method' => 'GET', 'session
 // 3.101.2: the Security Center overview summarises exposure instead of listing it as planned.
 $scSrc = (string)file_get_contents(TEST_ROOT . '/security_center.php');
 T::ok(str_contains($scSrc, 'exposure_fleet()') && !str_contains($scSrc, 'Planned (exposure'), 'the Security Center overview summarises the latest exposure assessments');
+
+// 3.101.4: a certificate reported as not in use ("no") is not a finding.
+$fwC = ex_fw($cA, $home, []);
+db()->prepare("INSERT INTO firewall_certificates (firewall_id, refid, name, in_use, not_after, days_remaining) VALUES (?, 'oldgui', 'Old GUI cert', 'no', DATE_SUB(NOW(), INTERVAL 30 DAY), -30)")->execute([$fwC]);
+$ac = exposure_assess($fwC);
+T::ok(!isset($keys($ac)['cert_expiring']), 'an expired certificate that is not in use is not counted');
+db()->prepare("INSERT INTO firewall_certificates (firewall_id, refid, name, in_use, not_after, days_remaining) VALUES (?, 'livecert', 'Live cert', 'yes', DATE_ADD(NOW(), INTERVAL 3 DAY), 3)")->execute([$fwC]);
+T::ok(isset($keys(exposure_assess($fwC))['cert_expiring']), 'a certificate in use that expires soon is');
+db()->prepare('DELETE FROM firewall_certificates WHERE firewall_id = ?')->execute([$fwC]);
 
 exit(T::summary());
