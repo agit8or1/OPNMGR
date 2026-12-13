@@ -148,15 +148,50 @@ The dashboard reads what agents already report; it never polls firewalls.
 
 ## Map tiles and privacy
 
-Map backgrounds come from OpenStreetMap's public tile servers, as before 3.103.0. *Settings > Dashboard map tiles*
-switches to another provider or to tiles served by your own server (an `https://` URL with `{z}`, `{x}` and `{y}`, or a
-path on this server). The provider's origin is added to the Content-Security-Policy; attribution is required and
-shown as plain text. Follow the provider's usage policy.
+*Settings > Dashboard map tiles* chooses the background of the Locations map:
 
-The browser asks the tile server only for map squares; firewall names, addresses, customers and identifiers are never
-sent to it. The tile server does see the visitor's IP address and which part of the world is being viewed. Firewalls
-without coordinates are placed from their site or customer address (geocoded once) or, failing that, from their WAN
-address through the existing GeoIP lookup (a few per page load, cached), exactly as before.
+| Mode | What it does |
+|---|---|
+| **OpenStreetMap** (default) | `https://tile.openstreetmap.org/{z}/{x}/{y}.png`: free, no key, a donated service with a [usage policy](https://operations.osmfoundation.org/policies/tiles/) |
+| **Another provider** | any `https://` XYZ tile URL with `{z}`, `{x}` and `{y}` (optionally a `{s}.` subdomain), no query string; attribution required |
+| **Self-hosted** | tiles served by this server, for example `/tiles/{z}/{x}/{y}.png` |
+| **No background map** | the widget lists firewall locations (state, health, place) instead |
+
+*Test provider* loads one tile of the saved provider in your browser and, for OpenStreetMap, checks that it is a real
+tile. *Reset to default* returns to OpenStreetMap. The card shows when a browser last loaded tiles successfully and the
+last failure it saw.
+
+**OpenStreetMap's rules, and how the dashboard meets them (3.103.2).** The canonical URL only (the old
+`a/b/c.tile.openstreetmap.org` and `{s}.` forms saved by earlier versions are served as the canonical URL); a valid
+Referer from the browser (the page's origin only, `https://your-server/`, never a path or query string); the browser's
+own User-Agent; normal HTTP caching (no cache-busting parameters); visible attribution linking to
+<https://www.openstreetmap.org/copyright>; and no bulk or prefetch downloads. The map loads tiles only for what is on
+screen, only once panning or zooming stops, not for a placeholder world view before it is fitted, not while the widget
+is collapsed, and never again on a dashboard refresh (refreshes replace markers only). For many wall screens or heavy
+use, use another provider or host your own tiles.
+
+**When the map cannot load.** OpenStreetMap answers a refused request (for example one without a Referer) with HTTP 200
+and an "Access blocked" picture, which looks like a tile to the browser. The dashboard therefore checks the first tile
+once per page: it re-reads it, normally from the browser's cache, and looks at its `Cache-Control` header (real tiles
+carry `max-age`, block pictures `no-cache`). Repeated tile errors, a provider outage and a Content-Security-Policy
+refusal are recognised too. The widget then stops requesting tiles and shows *Map temporarily unavailable*, with
+*Retry*, *View firewall locations as a list* and, for administrators, a link to the provider settings. It never retries
+by itself. Firewall states stay available in the list.
+
+Troubleshooting *access blocked*: something between the browser and OpenStreetMap is removing the Referer (a proxy,
+a privacy extension, or a `Referrer-Policy: no-referrer` added by a reverse proxy in front of OPNManager). Remove it,
+or choose another provider.
+
+**Privacy.** Each viewer's browser loads tiles directly; OPNManager never requests or proxies tiles itself. The
+provider sees the viewer's IP address and the map area being viewed; OpenStreetMap also sees this installation's
+origin, which its policy requires. Other providers receive no Referer. Firewall names, addresses, customers and
+identifiers are never sent. The configured provider's host (exactly that host) is added to the
+Content-Security-Policy; with OpenStreetMap that is `https://tile.openstreetmap.org` for images and for the one block
+check. The audit log records the provider's host, not its URL, since a URL can contain an API key (a key in a tile
+URL is visible to every viewer's browser in any case).
+
+Firewalls without coordinates are placed from their site or customer address (geocoded once) or, failing that, from
+their WAN address through the existing GeoIP lookup (a few per page load, cached), as before.
 
 ## Permissions
 

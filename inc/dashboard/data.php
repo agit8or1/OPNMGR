@@ -678,7 +678,11 @@ if (!function_exists('dashboard_data')) {
         require_once __DIR__ . '/map_tiles.php';
         $tiles = dashboard_map_tiles();
         return ['points' => $points, 'server' => $server, 'unlocated' => $unlocated, 'server_configured' => $server !== null && !empty($loc),
-                'tiles' => ['url' => $tiles['url'], 'attribution' => $tiles['attribution']],
+                // Mode, URL and referrer policy of the provider; the default OpenStreetMap attribution is static text in
+                // map.js, a custom provider's attribution is plain text the browser escapes.
+                'tiles' => ['mode' => $tiles['mode'], 'url' => $tiles['url'], 'attribution' => $tiles['custom'] ? $tiles['attribution'] : '',
+                            'referrer_policy' => $tiles['referrer_policy']],
+                'settings_href' => can('settings.manage') ? '/settings.php#map_tiles' : null,
                 'can_set_server' => function_exists('isAdmin') && isAdmin()];
     }
 

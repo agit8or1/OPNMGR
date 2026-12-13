@@ -5,17 +5,19 @@ header('X-Frame-Options: DENY');
 header('X-XSS-Protection: 1; mode=block');
 header('Referrer-Policy: strict-origin-when-cross-origin');
 // 3.91.0: every script, stylesheet and font is served from this installation (assets/vendor), so no CDN or font
-// host is allowed. Map tiles come from OpenStreetMap, or (3.103.0) from the provider an administrator configured for the
-// dashboard map, whose origin is validated in inc/dashboard/map_tiles.php.
+// host is allowed. Map tiles (3.103.2): exactly the dashboard map's provider, from inc/dashboard/map_tiles.php: by default
+// https://tile.openstreetmap.org (plus connect-src for its block check), or the validated host an administrator set.
 $opnmgr_tile_src = '';
+$opnmgr_tile_connect = '';
 try {
     require_once __DIR__ . '/dashboard/map_tiles.php';
     $opnmgr_tile_src = dashboard_map_tile_csp_source();
+    $opnmgr_tile_connect = dashboard_map_tile_connect_source();
 } catch (Throwable $e) {
     $opnmgr_tile_src = '';
 }
-$opnmgr_csp = 'default-src \'self\'; script-src \'self\' \'unsafe-inline\'; style-src \'self\' \'unsafe-inline\'; font-src \'self\'; img-src \'self\' data: https://*.tile.openstreetmap.org{TILES}; connect-src \'self\';';
-header('Content-Security-Policy: ' . str_replace('{TILES}', $opnmgr_tile_src !== '' ? ' ' . $opnmgr_tile_src : '', $opnmgr_csp));
+$opnmgr_csp = 'default-src \'self\'; script-src \'self\' \'unsafe-inline\'; style-src \'self\' \'unsafe-inline\'; font-src \'self\'; img-src \'self\' data:{TILES}; connect-src \'self\'{CONNECT};';
+header('Content-Security-Policy: ' . str_replace(['{TILES}', '{CONNECT}'], [$opnmgr_tile_src !== '' ? ' ' . $opnmgr_tile_src : '', $opnmgr_tile_connect !== '' ? ' ' . $opnmgr_tile_connect : ''], $opnmgr_csp));
 
 require_once __DIR__ . '/auth.php';
 

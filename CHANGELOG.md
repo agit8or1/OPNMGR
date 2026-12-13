@@ -6,6 +6,39 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.103.2
+**Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+### Fixed
+- **OpenStreetMap "Access blocked" tiles on the dashboard map.** The tile layer told browsers to send no Referer, which
+  OpenStreetMap's tile policy forbids (its servers answer such requests with HTTP 200 and a block picture), and used
+  the deprecated `{s}.tile.openstreetmap.org` subdomains. The map now uses exactly
+  `https://tile.openstreetmap.org/{z}/{x}/{y}.png`, sends this installation's origin as Referer (no path, no query
+  string), and links the attribution to the OpenStreetMap copyright page. Saved legacy OpenStreetMap URLs are served
+  as the canonical one; other providers keep sending no Referer. The CSP now allows exactly that host instead of
+  `*.tile.openstreetmap.org`.
+- **Settings never showed the result of a save**, so a refused change (for example a tile URL with markup in its
+  attribution) looked as if it had been saved.
+- **Exposure risk: Proxmox and Webmin are no longer "sensitive services".** HTTPS consoles with their own login that
+  are published on purpose were scored like RDP or SMB (15 points each). Forwards to them now count as ordinary port
+  forwards open to any source.
+
+### New
+- The map recognises refused, unreachable and CSP-blocked tiles (including OpenStreetMap's HTTP 200 block pictures,
+  through one check of the first tile's `Cache-Control`), stops requesting, and offers Retry, the firewall locations as
+  a list, and (administrators) the provider settings.
+- *Settings > Dashboard map tiles*: OpenStreetMap, another provider, self-hosted tiles or no background map (locations
+  list); Test provider; Reset to default; last successful load and last failure; privacy and troubleshooting notes.
+
+### Improved
+- No tiles are requested for a placeholder world view, while the widget is collapsed, or on dashboard refreshes;
+  tiles load when panning or zooming stops; resizing keeps the map centred.
+
+### Upgrade
+No migration. Reload the dashboard once (Ctrl+F5 is not needed: scripts are versioned).
+
+---
+
 ## Version 3.103.1
 **Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 

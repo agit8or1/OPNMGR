@@ -8,10 +8,15 @@
  *   [READONLY_USER=... READONLY_PASS=...]       a read-only user (optional)
  *   node scripts/dashboard_check.js
  *
+ * Map tiles are mocked by default (no traffic to public tile servers): requests to tile.openstreetmap.org and to the
+ * test provider tiles.example.net are answered with a generated image, and the Referer the browser sent is recorded.
+ * LIVE_TILES=1 adds one check against the real OpenStreetMap servers (a handful of tiles) and saves a screenshot.
+ *
  * Exit code 1 when any check fails. Checks that need an optional account are reported as skipped.
  */
 'use strict';
 const puppeteer = require('puppeteer');
+const zlib = require('zlib');
 
 const URL = process.env.DEMO_URL || 'http://127.0.0.1:8899';
 const USER = process.env.DEMO_USER || 'demo';
@@ -24,19 +29,68 @@ function check(name, ok, detail) {
 function skipped(name, why) { skip++; console.log('  SKIP  ' + name + ' (' + why + ')'); }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function login(browser, user, password, viewport) {
+/** A plain 256x256 PNG used as the mocked map tile. */
+function solidPng(r, g, b) {
+  const crcTable = [];
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) { c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; } crcTable[n] = c >>> 0; }
+  const crc = (buf) => { let c = 0xffffffff; for (const x of buf) { c = crcTable[(c ^ x) & 0xff] ^ (c >>> 8); } return (c ^ 0xffffffff) >>> 0; };
+  const chunk = (type, data) => {
+    const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
+    const td = Buffer.concat([Buffer.from(type), data]);
+    const c = Buffer.alloc(4); c.writeUInt32BE(crc(td));
+    return Buffer.concat([len, td, c]);
+  };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(256, 0); ihdr.writeUInt32BE(256, 4); ihdr[8] = 8; ihdr[9] = 2;
+  const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(256 * 3).map((_, i) => [r, g, b][i % 3])]);
+  const raw = Buffer.concat(Array(256).fill(row));
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
+const TILE = solidPng(170, 211, 223);
+const TILE_HOSTS = /^https:\/\/(tile\.openstreetmap\.org|[a-z]?\.?tiles\.example\.net)\//;
+
+/**
+ * Request router for a page: mocked tiles (mode ok | blocked | error), and optionally failing dashboard data.
+ * Every tile request is logged with the Referer the browser sent.
+ */
+async function route(page, live) {
+  const rt = { tiles: 'ok', blockData: false, log: [], reports: [], live: !!live };
+  await page.setRequestInterception(true);
+  page.on('request', (req) => {
+    const u = req.url();
+    if (TILE_HOSTS.test(u) && !rt.live) {
+      rt.log.push({ url: u, referer: req.headers().referer || '', type: req.resourceType() });
+      if (rt.tiles === 'error') { return req.respond({ status: 503, contentType: 'text/plain', body: 'unavailable' }); }
+      return req.respond({ status: 200, contentType: 'image/png', body: TILE,
+        headers: { 'access-control-allow-origin': '*', 'cache-control': rt.tiles === 'blocked' ? 'no-cache' : 'max-age=86400, stale-while-revalidate=604800' } });
+    }
+    if (u.startsWith(URL + '/tiles/') && !rt.live) {
+      rt.log.push({ url: u, referer: req.headers().referer || '', type: req.resourceType() });
+      return req.respond({ status: 200, contentType: 'image/png', body: TILE, headers: { 'cache-control': 'max-age=86400' } });
+    }
+    if (u.includes('/api/dashboard_action.php') && /"map_status"/.test(req.postData() || '')) {
+      try { rt.reports.push(JSON.parse(req.postData()).state); } catch (e) { /* ignore */ }
+    }
+    if (rt.blockData && u.includes('/api/dashboard_data.php')) { return req.abort(); }
+    return req.continue();
+  });
+  return rt;
+}
+const imageRequests = (rt) => rt.log.filter((x) => x.type === 'image').length;
+
+async function login(browser, user, password, viewport, live) {
   const ctx = await browser.createBrowserContext();
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error' && !/favicon|Failed to load resource.*tile/.test(m.text())) { errors.push(m.text()); } });
+  page.on('console', (m) => { if (m.type() === 'error' && !/favicon/.test(m.text())) { errors.push(m.text()); } });
+  const rt = await route(page, live);
   await page.setViewport(viewport || { width: 1920, height: 1080 });
   await page.goto(URL + '/login.php', { waitUntil: 'networkidle2' });
   await page.type('#username', user);
   await page.type('#password', password);
   await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle2' }), page.click('button[type=submit]')]);
   if (page.url().includes('login.php')) { throw new Error('login failed for ' + user); }
-  return { ctx, page, errors };
+  return { ctx, page, errors, rt };
 }
 async function dash(page, qs) {
   await page.goto(URL + '/dashboard.php' + (qs || ''), { waitUntil: 'networkidle2' });
@@ -49,10 +103,15 @@ const widgets = (page) => page.evaluate(() => Array.from(document.querySelectorA
 }));
 const byId = (list, id) => list.find((w) => w.id === id);
 async function confirmDialog(page) {
-  await page.waitForSelector('.modal.show .btn-danger, .modal.show .btn-primary', { timeout: 5000 });
+  // The shared confirmation dialog (assets/js/confirm.js). A click during its fade-in can be lost, so press OK and,
+  // if the dialog is still open after a moment, press it again.
+  await page.waitForSelector('#opnmgr-confirm.show [data-role="ok"]', { visible: true, timeout: 5000 });
+  for (let i = 0; i < 3; i++) {
+    await sleep(400);
+    await page.evaluate(() => { const b = document.querySelector('#opnmgr-confirm.show [data-role="ok"]'); if (b) { b.click(); } });
+    try { await page.waitForFunction(() => !document.querySelector('#opnmgr-confirm.show'), { timeout: 2000 }); break; } catch (e) { /* try again */ }
+  }
   await sleep(300);
-  await page.evaluate(() => { const b = document.querySelector('.modal.show .modal-footer .btn-danger, .modal.show .modal-footer .btn-primary'); b.click(); });
-  await sleep(500);
 }
 async function cleanLayouts(page) {
   const l = await api(page, { action: 'list' });
@@ -80,7 +139,29 @@ async function cleanLayouts(page) {
     const left = w.filter((x) => x.x === 0).map((x) => x.type), right = w.filter((x) => x.x === 8).map((x) => x.type);
     check('left column: attention, inventory, activity; right: map, security, fleet', left.join() === 'attention,inventory,activity' && right.join() === 'map,security,fleet', left + ' | ' + right);
     check('outside customize mode widgets cannot be dragged', await p.evaluate(() => !document.getElementById('dash').classList.contains('editing') && document.querySelector('.grid-stack-item').classList.contains('ui-draggable-disabled')));
-    check('the map drew tiles and markers', await p.evaluate(() => document.querySelectorAll('.dw-map .leaflet-tile').length > 0 && document.querySelectorAll('.dw-map .mk, .dw-map .mk-cluster').length > 0));
+    check('the map drew markers and clusters', await p.evaluate(() => document.querySelectorAll('.dw-map .mk, .dw-map .mk-cluster').length > 0));
+
+    console.log('Map tiles (mocked)');
+    A.rt.log = []; A.rt.reports = [];
+    await dash(p, '?layout=0'); await sleep(1500);
+    const tileUrls = A.rt.log.filter((x) => x.type === 'image').map((x) => x.url);
+    check('tiles come from exactly https://tile.openstreetmap.org/{z}/{x}/{y}.png', tileUrls.length > 0 && tileUrls.every((u) => /^https:\/\/tile\.openstreetmap\.org\/\d+\/\d+\/\d+\.png$/.test(u)), tileUrls.slice(0, 2).join(' '));
+    const refs = [...new Set(A.rt.log.filter((x) => x.type === 'image').map((x) => x.referer))];
+    check('every OpenStreetMap tile request carries this installation\'s origin as Referer, and nothing more', refs.length === 1 && refs[0] === URL.replace(/\/$/, '') + '/', refs.join(' | '));
+    check('no tile URL carries a query string (no cache busting)', tileUrls.every((u) => !u.includes('?')));
+    check('the first tiles are for the fitted view, not a world view at zoom 2', !tileUrls.some((u) => /\/2\/\d+\/\d+\.png$/.test(u)) || tileUrls.every((u) => /\/2\//.test(u)));
+    check('the attribution links to the OpenStreetMap copyright page', await p.evaluate(() => !!document.querySelector('.dw-map .leaflet-control-attribution a[href="https://www.openstreetmap.org/copyright"]')));
+    check('the block check ran once and reported real tiles (no notice)', A.rt.reports.length === 1 && A.rt.reports[0] === 'ok' && !(await p.$('.map-fail')), JSON.stringify(A.rt.reports));
+    check('the block check re-read a tile at most once (normally from the browser cache)', A.rt.log.filter((x) => x.type === 'fetch').length <= 1);
+    const tilesBefore = imageRequests(A.rt);
+    await p.evaluate(() => window.OPNDash.core.refreshAll()); await sleep(800);
+    await p.evaluate(() => window.OPNDash.core.refreshAll()); await sleep(800);
+    check('dashboard refreshes download no tiles again', imageRequests(A.rt) === tilesBefore, tilesBefore + ' -> ' + imageRequests(A.rt));
+    await p.evaluate(() => { document.documentElement.setAttribute('data-theme', 'light'); document.dispatchEvent(new CustomEvent('themechange')); });
+    await sleep(400);
+    await p.evaluate(() => { document.documentElement.setAttribute('data-theme', 'dark'); document.dispatchEvent(new CustomEvent('themechange')); });
+    await sleep(400);
+    check('switching theme restyles the same tiles without downloading them again', imageRequests(A.rt) === tilesBefore);
     check('scroll-wheel zoom is off until the map is clicked', await p.evaluate(() => { const m = document.querySelector('.dw-map .leaflet-container'); return m && !m.classList.contains('leaflet-scroll-zoom-enabled'); }) !== false);
 
     console.log('Refresh');
@@ -91,15 +172,12 @@ async function cleanLayouts(page) {
     check('a refresh keeps every widget where it was', JSON.stringify(await widgets(p)) === JSON.stringify(before));
     check('a refresh keeps the inventory scroll position', await p.evaluate(() => { const s = document.querySelector('.inv-wrap'); return !s || s.scrollHeight <= s.clientHeight || s.scrollTop === 60; }));
     const kpiBefore = await p.$eval('#dashKpis .kpi-value', (e) => e.textContent);
-    await p.setRequestInterception(true);
-    const block = (r) => (r.url().includes('/api/dashboard_data.php') ? r.abort() : r.continue());
-    p.on('request', block);
+    A.rt.blockData = true;
     await p.evaluate(() => window.OPNDash.core.refreshAll());
     await sleep(600);
     check('a failed refresh keeps the last values (never zeros)', (await p.$eval('#dashKpis .kpi-value', (e) => e.textContent)) === kpiBefore);
     check('a failed refresh says so and marks widgets stale', await p.evaluate(() => !document.getElementById('dashStale').classList.contains('d-none') && document.querySelectorAll('.dw-badge.stale').length > 0));
-    p.off('request', block);
-    await p.setRequestInterception(false);
+    A.rt.blockData = false;
     await p.evaluate(() => window.OPNDash.core.refreshAll());
     await sleep(600);
     check('the next good refresh clears the stale markers', await p.evaluate(() => document.getElementById('dashStale').classList.contains('d-none') && !document.querySelector('.dw-badge.stale')));
@@ -211,7 +289,9 @@ async function cleanLayouts(page) {
     await p.click('#dashGrid .grid-stack-item[gs-id="activity"] .hide-w'); await sleep(300);
     await p.click('#editCancel');
     await confirmDialog(p);
-    check('cancel restores the layout from before customizing', JSON.stringify(await widgets(p)) === JSON.stringify(c0));
+    await sleep(600);
+    const c1 = await widgets(p);
+    check('cancel restores the layout from before customizing', JSON.stringify(c1) === JSON.stringify(c0), JSON.stringify(c1.filter((x, i) => JSON.stringify(x) !== JSON.stringify(c0[i]))) + ' vs ' + JSON.stringify(c0.filter((x, i) => JSON.stringify(x) !== JSON.stringify(c1[i]))));
     await p.click('#dashCustomize'); await sleep(200);
     await p.click('#editReset');
     await confirmDialog(p);
@@ -282,6 +362,72 @@ async function cleanLayouts(page) {
     await p.evaluate(() => { const b = Array.from(document.querySelectorAll('#dashFilters button')).find((x) => /Clear filters/.test(x.textContent)); if (b) { b.click(); } });
     await sleep(800);
 
+    console.log('Map failures and providers (mocked)');
+    const mapState = () => p.evaluate(() => { const w = window.OPNDash.core.state.w.map; const m = w && w.state.map; return m ? { z: m.getZoom(), c: m.getCenter(), failed: w.state.failed || false } : null; });
+    A.rt.tiles = 'blocked'; A.rt.log = [];
+    await dash(p, '?layout=' + mine.id); await sleep(1500);
+    check('an "access blocked" tile (HTTP 200, uncacheable) is recognised and replaced by a notice',
+      await p.evaluate(() => { const f = document.querySelector('.map-fail'); return !!f && /Map temporarily unavailable/.test(f.textContent) && /could not be reached or denied access/.test(f.textContent); }));
+    check('the notice offers Retry, the locations list and (administrators) the provider settings',
+      await p.evaluate(() => { const f = document.querySelector('.map-fail'); return /Retry/.test(f.textContent) && /as a list/.test(f.textContent) && !!f.querySelector('a[href="/settings.php#map_tiles"]'); }));
+    const stopped = imageRequests(A.rt); await sleep(3000);
+    check('after failing, the map stops requesting tiles (no retry storm)', imageRequests(A.rt) === stopped);
+    await p.evaluate(() => Array.from(document.querySelectorAll('.map-fail button')).find((b) => /as a list/.test(b.textContent)).click()); await sleep(300);
+    check('firewall locations remain available as a list with their state and health', await p.evaluate(() => document.querySelectorAll('.map-list-overlay tbody tr').length > 0 && /%/.test(document.querySelector('.map-list-overlay tbody').textContent)));
+    await p.evaluate(() => Array.from(document.querySelectorAll('.map-list-overlay button')).find((b) => /Show map/.test(b.textContent)).click());
+    A.rt.tiles = 'ok';
+    await p.evaluate(() => Array.from(document.querySelectorAll('.map-fail button')).find((b) => /Retry/.test(b.textContent)).click()); await sleep(1500);
+    check('Retry loads the map again once the provider is back', !(await p.$('.map-fail')) && imageRequests(A.rt) > stopped);
+    // Tiles already in the browser cache would hide an outage; this simulates a first visit during one.
+    await p.setCacheEnabled(false);
+    A.rt.tiles = 'error'; A.rt.log = [];
+    await dash(p, '?layout=' + mine.id); await sleep(2500);
+    check('a provider outage (HTTP 503) also ends in the notice, with its reason', await p.evaluate(() => { const f = document.querySelector('.map-fail'); return !!f && /could not be loaded/.test(f.textContent); }));
+    A.rt.tiles = 'ok';
+    await p.setCacheEnabled(true);
+    // remembered view
+    await dash(p, '?layout=' + mine.id);
+    await p.evaluate(() => { const m = window.OPNDash.core.state.w.map.state.map; m.setView([48.85, 2.35], 6, { animate: false }); });
+    await sleep(600);
+    await p.click('#dashGrid .grid-stack-item[gs-id="map"] .map-tools button[title="Remember this view"]'); await sleep(1200);
+    await dash(p, '?layout=' + mine.id);
+    const v = await mapState();
+    check('a remembered map view is restored after reloading', v && v.z === 6 && Math.abs(v.c.lat - 48.85) < 0.05 && Math.abs(v.c.lng - 2.35) < 0.05, JSON.stringify(v));
+    // providers, through the settings page
+    const setProvider = async (mode, url, attr) => {
+      await p.goto(URL + '/settings.php', { waitUntil: 'networkidle2' });
+      await p.evaluate((m, u, a) => {
+        document.getElementById('mt-' + m).checked = true;
+        document.getElementById('mt-url').value = u || '';
+        document.getElementById('mt-attr').value = a || '';
+      }, mode, url, attr);
+      await Promise.all([p.waitForNavigation({ waitUntil: 'networkidle2' }), p.click('#map-tiles-form button[name=save_map_tiles]')]);
+    };
+    await p.goto(URL + '/settings.php', { waitUntil: 'networkidle2' });
+    await p.click('#mt-test'); await sleep(1500);
+    check('Test provider confirms OpenStreetMap serves real tiles', /served a map tile normally/.test(await p.$eval('#mt-test-result', (e) => e.textContent)));
+    await setProvider('custom', 'https://tiles.example.net/{z}/{x}/{y}.png', 'Example <b>tiles</b>');
+    check('custom attribution with markup is refused, and the page says so', /Map tiles not saved/.test(await p.evaluate(() => (document.querySelector('.alert') || {}).textContent || '')));
+    await setProvider('custom', 'https://tiles.example.net/{z}/{x}/{y}.png', 'Tiles by Example & Co');
+    A.rt.log = [];
+    await dash(p, '?layout=' + mine.id); await sleep(1500);
+    const cu = A.rt.log.filter((x) => x.type === 'image');
+    check('a custom provider is used, within the Content-Security-Policy', cu.length > 0 && cu.every((x) => x.url.startsWith('https://tiles.example.net/')) && !(await p.$('.map-fail')));
+    check('a custom provider receives no Referer (privacy unchanged)', cu.every((x) => x.referer === ''));
+    check('custom attribution is shown as text', await p.evaluate(() => /Tiles by Example & Co/.test(document.querySelector('.leaflet-control-attribution').textContent)));
+    await setProvider('self', '/tiles/{z}/{x}/{y}.png', 'Own tiles');
+    A.rt.log = [];
+    await dash(p, '?layout=' + mine.id); await sleep(1500);
+    check('self-hosted tiles load from this server', A.rt.log.filter((x) => x.type === 'image').every((x) => x.url.startsWith(URL + '/tiles/')) && A.rt.log.length > 0 && !(await p.$('.map-fail')));
+    await setProvider('disabled');
+    A.rt.log = [];
+    await dash(p, '?layout=' + mine.id);
+    check('with the map turned off, the widget lists locations and loads no tiles', (await p.$('.map-list-only tbody tr')) !== null && A.rt.log.length === 0);
+    await p.goto(URL + '/settings.php', { waitUntil: 'networkidle2' });
+    await Promise.all([p.waitForNavigation({ waitUntil: 'networkidle2' }), p.click('#map-tiles-form button[name=reset_map_tiles]')]);
+    check('reset to default restores OpenStreetMap', /Now:\s*OpenStreetMap/.test(await p.$eval('#map_tiles', (e) => e.textContent)));
+    await dash(p, '?layout=' + mine.id);
+
     console.log('Phone');
     const M = await login(browser, USER, PASS, { width: 390, height: 844, isMobile: true, hasTouch: true });
     await dash(M.page, '?layout=' + mine.id);
@@ -308,6 +454,9 @@ async function cleanLayouts(page) {
       const R = await login(browser, process.env.READONLY_USER, process.env.READONLY_PASS || '');
       await dash(R.page, '?layout=0');
       check('read-only users see no acknowledge buttons', await R.page.evaluate(() => !document.querySelector('.att-side .btn.dash-action')));
+      R.rt.tiles = 'blocked';
+      await dash(R.page, '?layout=0'); await sleep(1500);
+      check('non-administrators get the map notice without the provider settings link', await R.page.evaluate(() => { const f = document.querySelector('.map-fail'); return !!f && !f.querySelector('a[href*="settings.php"]'); }));
       const srv = await R.page.evaluate(() => window.OPNDash.core.api('/api/dashboard_data.php', { widgets: [{ id: 's', type: 'server_health', config: {}, params: {} }], filters: {}, kpis: false }));
       check('a widget above the user\'s role is refused by the server', srv.widgets.s && srv.widgets.s.error);
       check('read-only users can still save their own layout', (await api(R.page, { action: 'create', name: 'RO test', layout: { lg: [{ id: 'fleet', type: 'fleet', x: 0, y: 0, w: 4, h: 3, config: {} }] }, settings: {} })).ok);
@@ -317,7 +466,19 @@ async function cleanLayouts(page) {
 
     // Excluded: the refresh the test blocked on purpose (ERR_FAILED) and the 409/422 answers to the deliberate
     // negative API calls above (duplicate name, deleting the built-in layout). Anything else is a real error.
-    const real = A.errors.filter((e) => !/net::ERR_FAILED|ERR_ABORTED|status of (409|422)/.test(e));
+    const real = A.errors.filter((e) => !/net::ERR_FAILED|ERR_ABORTED|status of (409|422|503)/.test(e));
+    if (process.env.LIVE_TILES) {
+      console.log('Live OpenStreetMap');
+      const L1 = await login(browser, USER, PASS, null, true);
+      const live = [];
+      L1.page.on('requestfinished', (r) => { if (/tile\.openstreetmap\.org/.test(r.url())) { const res = r.response(); live.push({ status: res && res.status(), cc: res && res.headers()['cache-control'], blocked: res && res.headers()['x-blocked'], referer: r.headers().referer || '' }); } });
+      await dash(L1.page, '?layout=0'); await sleep(4000);
+      check('real OpenStreetMap tiles load with the origin as Referer and are not blocked', live.length > 0 && live.every((x) => x.status === 200 && !x.blocked && /max-age/.test(x.cc || '')) && live.every((x) => x.referer === URL.replace(/\/$/, '') + '/'),
+        live.length + ' tiles; ' + JSON.stringify(live[0] || {}));
+      check('no map notice with the real provider', !(await L1.page.$('.map-fail')));
+      await L1.page.screenshot({ path: process.env.LIVE_SHOT || '/tmp/dashboard-live-map.png' });
+      await L1.ctx.close();
+    } else { skipped('live OpenStreetMap check', 'set LIVE_TILES=1'); }
     check('no console errors during the whole run (desktop)', real.length === 0, real.slice(0, 3).join(' | '));
     await cleanLayouts(p);
     await A.ctx.close();

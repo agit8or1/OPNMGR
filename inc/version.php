@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-13'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Dashboard counts corrected'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Map tiles and published consoles'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,20 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.103.2',
+            'date' => '2026-12-13',
+            'type' => 'patch',
+            'title' => 'Map tiles and published consoles',
+            'changes' => [
+                'FIXED: The dashboard map showed OpenStreetMap "Access blocked" tiles: it asked browsers to send no Referer, which OpenStreetMap\'s usage policy forbids, and used the deprecated a/b/c subdomains. It now uses https://tile.openstreetmap.org with the page origin as Referer and the attribution linked to the copyright page',
+                'NEW: When tiles are refused, unreachable or blocked by the browser, the map says so and offers Retry, a list of firewall locations and (administrators) the provider settings; it never retries by itself',
+                'IMPROVED: The map loads no tiles for a placeholder view, while collapsed, or on dashboard refreshes',
+                'NEW: Settings > Dashboard map tiles: OpenStreetMap, another provider, self-hosted tiles or no background map; Test provider; Reset to default; last success and failure',
+                'FIXED: Settings never displayed the result of a save, so refused changes looked successful',
+                'CHANGED: Exposure risk no longer treats Proxmox (8006) and Webmin (10000) as sensitive services; forwards to them count as ordinary forwards open to any source',
+            ],
+        ],
         [
             'version' => '3.103.1',
             'date' => '2026-12-13',
