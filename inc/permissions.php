@@ -135,6 +135,8 @@ if (!function_exists('opnmgr_permission_matrix')) {
             'security.lists'            => $operators,  // manual block and allow entries (within customer scope)
             'security.profiles'         => $operators,  // security profiles: drafts, publish, assign, overrides, deploy plans (3.97.0)
             'security.profile_override' => $adminOnly,  // override a protection a profile marks mandatory
+            'security.emergency_block'  => $operators,  // emergency block an address on firewalls in scope, and undo it (3.98.0)
+            'security.emergency_permanent' => $adminOnly, // a permanent emergency block
             'system.maintenance'    => $adminOnly,
         ];
     }

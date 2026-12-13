@@ -826,7 +826,7 @@
     {
       "id": "testing.static_analysis", "category": "testing", "title": "Static analysis and blocking ShellCheck",
       "scope": "current", "development": "complete", "testLevel": "unit", "validation": "none", "readiness": "not_ready",
-      "note": "3.94.0: a Code assurance CI job runs PHPStan 2.3.7 at level 1 (176 existing findings baselined; new ones and stale baseline entries fail), ESLint 10 on first-party JavaScript (clean, blocking), actionlint, and a redacted Gitleaks scan of the tree and of each pull request's commits (17 reviewed false positives allowlisted by exact line shape or fingerprint; a canary is still caught). ShellCheck is blocking against a per-file baseline; it used to end in `|| true`, forced `sh` onto bash scripts, and a malformed directive had stopped it analysing most of agent.sh. PHP is linted on 8.1, 8.2, 8.3, 8.4 and 8.5. Inline JavaScript in PHP pages is not linted; PHPStan level 1 only. See docs/CODE_ASSURANCE.md.",
+      "note": "3.94.0: a Code assurance CI job runs PHPStan 2.3.7 at level 1 (176 existing findings baselined, 153 since 3.98.0; new ones and stale baseline entries fail), ESLint 10 on first-party JavaScript (clean, blocking), actionlint, and a redacted Gitleaks scan of the tree and of each pull request's commits (17 reviewed false positives allowlisted by exact line shape or fingerprint; a canary is still caught). ShellCheck is blocking against a per-file baseline; it used to end in `|| true`, forced `sh` onto bash scripts, and a malformed directive had stopped it analysing most of agent.sh. PHP is linted on 8.1, 8.2, 8.3, 8.4 and 8.5. Inline JavaScript in PHP pages is not linted; PHPStan level 1 only. See docs/CODE_ASSURANCE.md.",
       "implementation": ["phpstan.neon.dist", "phpstan-baseline.neon", "eslint.config.mjs", ".gitleaks.toml", "scripts/ci/shellcheck_gate.php", ".github/workflows/ci.yml"],
       "tests": ["tests/code_assurance_test.php"],
       "docs": "docs/CODE_ASSURANCE.md"
@@ -849,7 +849,7 @@
     {
       "id": "security.ssh_rule_queue", "category": "security", "title": "Temporary SSH rule commands through the shared command queue",
       "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "Found by PHPStan in 3.94.0: scripts/manage_ssh_access.php defines its own queue_firewall_command() (guarded by function_exists, and the shared one is not loaded there), which inserts the temporary SSH firewall-rule commands directly, without the shared function's platform gate, risk classification and audit entry. Switching as-is would also mark them raw and production refuses raw commands, so the fix needs an approved action type for these rules. Not started."
+      "note": "Found by PHPStan in 3.94.0: scripts/manage_ssh_access.php defines its own queue_firewall_command() (guarded by function_exists, and the shared one is not loaded there), which inserts the temporary SSH firewall-rule commands directly, without the shared function's platform gate, risk classification and audit entry. Switching as-is would also mark them raw and production refuses raw commands, so the fix needs an approved action type for these rules. 3.98.0 renamed the private copy to ssh_access_queue_rule_command() (behaviour unchanged; it removes the name clash), the bypass itself is not fixed."
     },
     {
       "id": "agent.shell_quality", "category": "agent", "title": "Agent shell script: clear the ShellCheck baseline",
@@ -954,8 +954,11 @@
     },
     {
       "id": "seccenter.emergency_block", "category": "seccenter", "title": "Emergency blocking with expiry, including agent-side expiry",
-      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "Not started."
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.98.0: block an IP or network on a firewall, a customer, several customers or the user's fleet for 15 minutes to 7 days, custom, or permanently (administrators), with a reason and ticket; preview of affected firewalls, readiness and conflicts (special-use, private, broad, manager and firewall addresses refused; allow-list overlaps reported); enforced through the OPNMGR_EMERGENCY external-alias table (deployed once by a profile protection) with the structured agent action emergency_block, so no configuration change; a firewall counts as enforcing only after it reports the table contains the entry; expiry and reboot restore run on the firewall (list file, detached timer, syshook), so they work while the manager is unreachable; immediate undo; audited; reconciled every minute. Linked from the dashboard, Security Center, firewall and customer pages, IP lookup and incidents. Device scripts are executed in a sandbox in CI; never run on a real firewall yet, and the capability is untested (lab firewalls only). OPNsense only.",
+      "implementation": ["inc/security/emergency.php", "security_emergency.php", "cron/emergency_reconcile.php", "database/migrations/0047_emergency_blocking.sql"],
+      "tests": ["tests/emergency_block_test.php"],
+      "docs": "docs/SECURITY_CENTER.md"
     },
     {
       "id": "seccenter.exposure_risk", "category": "seccenter", "title": "Internet exposure inventory and explainable risk score",

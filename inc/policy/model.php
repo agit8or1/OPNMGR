@@ -182,6 +182,17 @@ if (!function_exists('policy_component_catalog')) {
                 ],
                 'sync' => ['wireguard', 'aliases', 'rules'],
             ],
+            // Security Center (3.98.0): the pf table emergency blocks are added to at runtime (an OPNsense "external"
+            // alias), and the rules that block it in both directions. Entries are never part of the configuration.
+            'emergency_table' => [
+                'label'  => 'Emergency blocking table (Security Center)',
+                'fields' => [
+                    'wan_interfaces' => ['iface_list', true, null],
+                    'lan_interfaces' => ['iface_list', false, []],
+                    'log'            => ['bool', false, true],
+                ],
+                'sync' => ['aliases', 'rules'],
+            ],
             'remote_syslog' => [
                 'label'  => 'Remote syslog destination',
                 'fields' => [
@@ -544,6 +555,9 @@ if (!function_exists('policy_component_compat')) {
             'wireguard_site_to_site' => $family === 'opnsense'
                 ? ['supported' => true, 'reason' => '', 'target' => 'OPNsense/wireguard (server, peer) + aliases + MVC rules']
                 : $no('WireGuard site-to-site is implemented for OPNsense only'),
+            'emergency_table' => $family === 'opnsense' && $aliases === 'mvc'
+                ? ['supported' => true, 'reason' => '', 'target' => 'external alias OPNMGR_EMERGENCY + MVC rules']
+                : $no('Emergency blocking uses an OPNsense "External (advanced)" alias; it is not implemented for this platform'),
             'dns_servers' => ['supported' => true, 'reason' => '', 'target' => 'system/dnsserver'],
             'ntp_servers' => ['supported' => true, 'reason' => '', 'target' => 'system/timeservers'],
             'remote_syslog' => $family === 'pfsense'

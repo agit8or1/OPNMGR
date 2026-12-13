@@ -55,6 +55,7 @@ if (!function_exists('platform_capability_catalog')) {
             'agent.update'        => ['label' => 'Agent update / restart',     'class' => 'write'],
             'remote.tunnel'       => ['label' => 'Remote GUI / SSH tunnel',    'class' => 'write'],
             'policy.apply'        => ['label' => 'Template application',       'class' => 'write'],
+            'firewall.emergency_block' => ['label' => 'Emergency block (pf table)', 'class' => 'write'],
             'command.raw'         => ['label' => 'Raw shell commands',         'class' => 'write'],
         ];
     }
@@ -79,6 +80,7 @@ if (!function_exists('platform_action_capability')) {
             'agent_restart', 'agent_update'     => 'agent.update',
             'policy_apply', 'policy_confirm',
             'policy_rollback'                   => 'policy.apply',
+            'emergency_block', 'emergency_unblock' => 'firewall.emergency_block',
             null                                => 'command.raw',
             default                             => null,
         };

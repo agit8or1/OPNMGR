@@ -184,7 +184,10 @@ playwright/.auth/
 *.saved
 fix_*.sh
 fix_*.php
-emergency_*
+/emergency_*
+# Local one-off agent rescue scripts (not product). The anchored rule above keeps product files such as
+# inc/security/emergency.php and cron/emergency_reconcile.php tracked.
+scripts/emergency_agent_*.sh
 *_fix.php
 /simple_*.sh
 # ...but the enrollment script is product: api/get_enroll_script.php reads it

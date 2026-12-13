@@ -119,6 +119,7 @@ include __DIR__ . '/inc/header.php';
 <div class="container-fluid">
     <div class="mb-3">
         <h4 class="mb-0"><i class="fas fa-bell me-2"></i>Incidents</h4>
+        <?php if (can('security.emergency_block')): ?><a class="btn btn-sm btn-outline-danger" href="/security_emergency.php"><i class="fas fa-ban" aria-hidden="true"></i> Emergency block</a><?php endif; ?>
         <small class="text-muted">
             One entry per ongoing problem. Acknowledging stops notifications without closing the incident;
             an incident closes when the condition actually clears.

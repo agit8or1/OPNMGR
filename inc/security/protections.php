@@ -55,6 +55,13 @@ if (!function_exists('security_protection_catalog')) {
                 'depends' => 'authorized_smtp_servers (required); lan_interface.',
                 'compat' => 'OPNsense and pfSense',
             ],
+            'emergency_ready' => [
+                'label' => 'Emergency blocking ready', 'category' => 'Incident response', 'risk' => 'high', 'modes' => ['off', 'enforce'],
+                'explanation' => 'Adds the empty table OPNMGR_EMERGENCY and the rules that block it in both directions, so an emergency block (Security Center > Emergency blocking) takes effect within a check-in instead of a configuration change.',
+                'impact' => 'None until an address is added to the table. Entries expire on the firewall itself.',
+                'depends' => 'wan_interface and lan_interface. OPNsense only (an "External (advanced)" alias).',
+                'compat' => 'OPNsense',
+            ],
             'force_dns' => [
                 'label' => 'Force DNS through the firewall', 'category' => 'DNS', 'risk' => 'medium', 'modes' => ['off', 'enforce'],
                 'explanation' => 'LAN clients may use DNS (TCP/UDP 53) only on the firewall itself, so its resolver and any DNS filtering apply to everyone.',
@@ -72,16 +79,16 @@ if (!function_exists('security_protection_catalog')) {
         return [
             'monitor' => ['name' => 'Monitor only', 'description' => 'Changes nothing that blocks traffic: keeps the reputation list on the firewall so matches can be seen.',
                 'settings' => ['reputation' => $p('monitor', false, ['direction' => 'both']), 'inbound_legacy' => $p('off'), 'management_access' => $p('off'),
-                               'outbound_smb' => $p('off'), 'outbound_smtp' => $p('off'), 'force_dns' => $p('off')]],
+                               'outbound_smb' => $p('off'), 'outbound_smtp' => $p('off'), 'force_dns' => $p('off'), 'emergency_ready' => $p('off')]],
             'standard' => ['name' => 'Standard', 'description' => 'Low-impact essentials: reputation blocking inbound and no RDP, SMB or Telnet from the internet.',
                 'settings' => ['reputation' => $p('enforce', true, ['direction' => 'inbound']), 'inbound_legacy' => $p('enforce'), 'management_access' => $p('off'),
-                               'outbound_smb' => $p('off'), 'outbound_smtp' => $p('off'), 'force_dns' => $p('off')]],
+                               'outbound_smb' => $p('off'), 'outbound_smtp' => $p('off'), 'force_dns' => $p('off'), 'emergency_ready' => $p('enforce', true)]],
             'enhanced' => ['name' => 'Enhanced', 'description' => 'Recommended for typical MSP-managed businesses: Standard, plus outbound reputation blocking, restricted management and no SMB to the internet.',
                 'settings' => ['reputation' => $p('enforce', true, ['direction' => 'both']), 'inbound_legacy' => $p('enforce', true), 'management_access' => $p('enforce'),
-                               'outbound_smb' => $p('enforce'), 'outbound_smtp' => $p('off'), 'force_dns' => $p('off')]],
+                               'outbound_smb' => $p('enforce'), 'outbound_smtp' => $p('off'), 'force_dns' => $p('off'), 'emergency_ready' => $p('enforce', true)]],
             'strict' => ['name' => 'Strict', 'description' => 'Enhanced, plus outbound mail only to authorized servers and DNS only through the firewall. Validate each customer first.',
                 'settings' => ['reputation' => $p('enforce', true, ['direction' => 'both']), 'inbound_legacy' => $p('enforce', true), 'management_access' => $p('enforce', true),
-                               'outbound_smb' => $p('enforce', true), 'outbound_smtp' => $p('enforce'), 'force_dns' => $p('enforce')]],
+                               'outbound_smb' => $p('enforce', true), 'outbound_smtp' => $p('enforce'), 'force_dns' => $p('enforce'), 'emergency_ready' => $p('enforce', true)]],
         ];
     }
 
@@ -200,6 +207,11 @@ if (!function_exists('security_protection_catalog')) {
             $add('force_dns', ['key' => 'sp_dns_block', 'type' => 'filter_rule', 'action' => 'block', 'interfaces' => $lan, 'direction' => 'in',
                 'protocol' => 'tcp/udp', 'source' => 'any', 'destination' => 'any', 'destination_port' => '53', 'log' => true,
                 'position' => 'top', 'description' => 'Security profile: block other DNS servers']);
+        }
+        if ($settings['emergency_ready']['mode'] === 'enforce') {
+            $declare('wan_interface', 'interface', 'Internet-facing interface');
+            $declare('lan_interface', 'interface', 'LAN interface');
+            $add('emergency_ready', ['key' => 'sp_emergency', 'type' => 'emergency_table', 'wan_interfaces' => $wan, 'lan_interfaces' => $lan, 'log' => true]);
         }
         if ($needPrivate) {
             array_unshift($components, ['key' => 'sp_private_nets', 'type' => 'alias', 'name' => 'OPNMGR_SP_PRIVATE_NETS', 'alias_type' => 'network',

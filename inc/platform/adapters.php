@@ -137,6 +137,8 @@ final class OpnmgrOpnsenseAdapter extends OpnmgrBaseAdapter {
             'policy.apply'     => ['implemented' => true, 'reason' => 'Full-config install through Config::restoreBackup() with a local recovery timer',
                                    'requires_probe' => 'opnsense_config_api'],
             'remote.tunnel'    => ['implemented' => true, 'reason' => 'On-demand reverse SSH tunnel'],
+            'firewall.emergency_block' => ['implemented' => true,
+                                   'reason' => 'pfctl on the OPNMGR_EMERGENCY external alias table, entries kept in /var/db/opnmgr with on-device expiry'],
             default            => ['implemented' => true, 'reason' => ''],
         };
     }
@@ -244,6 +246,8 @@ final class OpnmgrPfsenseAdapter extends OpnmgrBaseAdapter {
             'policy.apply'     => ['implemented' => true,
                                    'reason' => 'Full-config install through config_restore() with a local recovery timer',
                                    'requires_probe' => 'pfsense_config_restore'],
+            'firewall.emergency_block' => ['implemented' => false,
+                                   'reason' => 'pfSense has no "external" alias type; the emergency table has not been written for it.'],
             'remote.tunnel'    => ['implemented' => false,
                                    'reason' => 'The on-demand SSH tunnel installs pf rules through an OPNsense syshook; '
                                              . 'no pfSense equivalent has been written.'],

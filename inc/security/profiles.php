@@ -105,16 +105,24 @@ if (!function_exists('security_profile_get')) {
         foreach (security_builtin_profiles() as $key => $b) {
             $q = db()->prepare('SELECT id FROM security_profiles WHERE builtin = ?');
             $q->execute([$key]);
-            if (!$q->fetchColumn()) {
+            $id = (int)$q->fetchColumn();
+            if (!$id) {
                 security_profile_create($b['name'], $b['description'], $b['settings'], $key);
+                continue;
             }
+            // A shipped profile nobody has published or edited yet follows the shipped definition (new protections in
+            // later versions appear in it); once published or changed it is the operator's.
+            $settings = json_encode(security_profile_normalize($b['settings']));
+            db()->prepare("UPDATE security_profile_revisions SET settings = ?
+                            WHERE profile_id = ? AND revision = 1 AND status = 'draft' AND edited = 0")
+                ->execute([$settings, $id]);
         }
     }
 
     function security_profile_save_draft(int $profileId, array $settings, string $notes = ''): array
     {
         $d = security_profile_draft($profileId, true);
-        db()->prepare('UPDATE security_profile_revisions SET settings = ?, notes = ? WHERE id = ? AND status = "draft"')
+        db()->prepare('UPDATE security_profile_revisions SET settings = ?, notes = ?, edited = 1 WHERE id = ? AND status = "draft"')
             ->execute([json_encode(security_profile_normalize($settings)), mb_substr(trim($notes), 0, 500) ?: null, (int)$d['id']]);
         return ['ok' => true, 'error' => ''];
     }

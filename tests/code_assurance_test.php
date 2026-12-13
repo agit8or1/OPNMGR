@@ -135,6 +135,24 @@ check('the map endpoint applies customer scope', str_contains($read('api/get_map
 check('the map endpoint uses cached geolocation with a per-request budget',
     str_contains($read('api/get_map_locations.php'), 'geoip_lookup_cached(') && str_contains($read('api/get_map_locations.php'), 'geoip_server_location_cached()'));
 
+
+echo "Cited files are in git\n";
+// A file that exists only in a working copy passes dev_status --check locally and breaks CI (3.98.0: an
+// unanchored .gitignore pattern silently excluded a new cron job and test suite).
+$trackedAll = array_flip(array_filter(explode("\0", (string)shell_exec('cd ' . escapeshellarg($R) . ' && git ls-files -z'))));
+$untracked = [];
+preg_match_all('#(?:php|python3)(?:\s+-\S+)*\s+((?:tests|tools)/[\w./-]+)#', $ci, $cm);
+foreach (array_unique($cm[1]) as $f) {
+    if (!isset($trackedAll[$f]) && shell_exec('cd ' . escapeshellarg($R) . ' && git check-ignore -q ' . escapeshellarg($f) . ' && echo yes') !== null) { $untracked[] = $f; }
+}
+$rm = json_decode($read('docs/roadmap.json'), true);
+foreach ($rm['items'] ?? [] as $it) {
+    foreach (array_merge($it['implementation'] ?? [], $it['tests'] ?? []) as $f) {
+        if (!isset($trackedAll[$f]) && shell_exec('cd ' . escapeshellarg($R) . ' && git check-ignore -q ' . escapeshellarg($f) . ' && echo yes') !== null) { $untracked[] = $f; }
+    }
+}
+check('no file run by CI or cited by the roadmap is excluded by .gitignore', $untracked === [], implode(', ', array_unique($untracked)));
+
 echo "\n" . str_repeat('-', 60) . "\n";
 printf("%d passed, %d failed\n", $pass, $fail);
 foreach ($failures as $f) { echo "  FAILED: {$f}\n"; }

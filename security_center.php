@@ -80,6 +80,8 @@ include __DIR__ . '/inc/header.php';
 <div class="d-flex align-items-center mb-3 flex-wrap gap-2">
   <h4 class="mb-0 me-3">Security Center</h4>
   <a class="btn btn-sm btn-outline-light" href="/security_reputation.php">IP reputation</a>
+  <?php if (can('security.emergency_block')): ?><a class="btn btn-sm btn-outline-danger" href="/security_emergency.php"><i class="fas fa-ban" aria-hidden="true"></i> Emergency block</a><?php endif; ?>
+  <a class="btn btn-sm btn-outline-light" href="/security_profiles.php">Security profiles</a>
   <a class="btn btn-sm btn-outline-light" href="/security_geo.php">Geographic restrictions</a>
   <a class="btn btn-sm btn-outline-light" href="/security_lookup.php">IP lookup</a>
   <a class="btn btn-sm btn-outline-light" href="/security_feeds.php">Threat intelligence</a>
