@@ -42,11 +42,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         switch ($action) {
             case 'settings':
                 $res = security_feed_update_settings($id, $_POST, $actor);
-                $msg = 'Feed settings saved.';
+                $msg = $res['message'] ?? 'Feed settings saved.';
                 break;
             case 'refresh':
                 $r = security_feed_refresh($id, $actor, true);
-                $res = ['ok' => in_array($r['outcome'], ['updated', 'unchanged', 'not_modified', 'held'], true), 'error' => $r['detail']];
+                $res = ['ok' => in_array($r['outcome'], ['updated', 'unchanged', 'not_modified', 'held', 'queued'], true), 'error' => $r['detail']];
                 $msg = ucfirst(str_replace('_', ' ', $r['outcome'])) . ': ' . $r['detail'];
                 audit_log('security.feed.refresh', ['object_type' => 'security_feed', 'object_id' => $id, 'success' => $res['ok'], 'message' => $msg]);
                 break;

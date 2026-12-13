@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-13'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Two-person approval'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Geolocation and protection fixes'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,17 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.104.1',
+            'date' => '2026-12-13',
+            'type' => 'patch',
+            'title' => 'Geolocation and protection fixes',
+            'changes' => [
+                'FIXED: The DB-IP country dataset could not be enabled or refreshed from the threat feeds page ("configured under Geographic Restrictions", "skipped"); enabling there now works and Refresh queues the download',
+                'FIXED: A plan for a firewall not yet allowed to receive changes ended at "Preview only" with no way forward; administrators can now allow changes on that firewall from the plan page (confirmed, audited) and the plan is re-checked',
+                'FIXED: The "Fix" link of a missing-protection finding opens the profile deployment with that firewall selected',
+            ],
+        ],
         [
             'version' => '3.104.0',
             'date' => '2026-12-13',

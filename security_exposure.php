@@ -50,7 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 $bandTone = ['Low' => 'success', 'Guarded' => 'info', 'Elevated' => 'warning', 'High' => 'danger', 'Critical' => 'danger'];
 $actionLink = fn(string $a, int $fw) => match ($a) {
-    'profiles' => '/security_profiles.php', 'feeds' => '/security_feeds.php', 'updates' => '/fleet_updates.php',
+    'profiles' => "/security_profiles.php?firewall={$fw}#deploy", 'feeds' => '/security_feeds.php', 'updates' => '/fleet_updates.php',
     'drift' => '/config_drift.php', 'backups' => "/firewall_details.php?id={$fw}#backups", default => "/firewall_details.php?id={$fw}",
 };
 $csrf = csrf_token();

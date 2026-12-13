@@ -311,4 +311,23 @@ $srv['months'] = [];
 $t = security_feed_test((int)$gp['id'], 'tester');
 T::ok(!$t['ok'] && $t['detail'] === 'HTTP 404', 'when neither is published the reason is given: ' . $t['detail']);
 
+// ---------------------------------------------------------------------------------------------------------------------
+T::group('The threat feeds page manages the dataset too (3.104.1)');
+$gp = security_geo_provider();
+db()->prepare('UPDATE security_feed_providers SET enabled = 0, license_acknowledged_at = NULL, license_acknowledged_by = NULL, next_refresh_at = NULL WHERE id = ?')->execute([(int)$gp['id']]);
+$r = security_feed_update_settings((int)$gp['id'], ['enabled' => 1], 'tester');
+T::ok(!$r['ok'] && str_contains($r['error'], 'terms'), 'enabling still needs the licence terms confirmed');
+$r = security_feed_update_settings((int)$gp['id'], ['enabled' => 1, 'license_ack' => 1], 'tester');
+$gp = security_geo_provider();
+T::ok($r['ok'] && (int)$gp['enabled'] === 1 && $gp['license_acknowledged_at'] && strtotime((string)$gp['next_refresh_at']) <= time() + 5 && str_contains($r['message'] ?? '', 'within 15 minutes'),
+      'enabling it from the threat feeds page works (it used to be refused) and queues the download');
+db()->prepare('UPDATE security_feed_providers SET next_refresh_at = DATE_ADD(NOW(), INTERVAL 7 DAY) WHERE id = ?')->execute([(int)$gp['id']]);
+$r = security_feed_refresh((int)$gp['id'], 'tester', true);
+T::ok($r['outcome'] === 'queued' && strtotime((string)security_geo_provider()['next_refresh_at']) <= time() + 5, 'Refresh on that page queues the download instead of "skipped"');
+T::eq('skipped', security_feed_refresh((int)$gp['id'], 'system', false)['outcome'], 'the feed job itself still leaves the dataset to the geolocation job');
+db()->prepare('UPDATE security_feed_providers SET enabled = 0 WHERE id = ?')->execute([(int)$gp['id']]);
+$r = security_feed_refresh((int)$gp['id'], 'tester', true);
+T::ok($r['outcome'] === 'skipped' && str_contains($r['detail'], 'enable'), 'a disabled dataset says to enable it first');
+db()->prepare('UPDATE security_feed_providers SET enabled = 1 WHERE id = ?')->execute([(int)$gp['id']]);
+
 exit(T::summary());

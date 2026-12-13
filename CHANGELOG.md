@@ -6,6 +6,24 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.104.1
+**Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+### Fixed
+- **DB-IP IP to Country Lite** could not be turned on from the threat feeds page: enabling was refused with
+  "geolocation databases are configured under Geographic Restrictions", and Refresh answered "skipped". Enabling there
+  (with the CC BY 4.0 terms confirmed) now works like on Geographic Restrictions, and Refresh queues the download for
+  the scheduled job (within 15 minutes, about 30 MB).
+- **Protecting a firewall stopped at "Preview only".** OPNManager applies changes only to firewalls an administrator
+  has allowed, because its change process has not yet been validated on a real firewall; the only way to allow one
+  was hidden under Firewall > Capabilities. The plan page now explains this and, for administrators, offers *Allow
+  changes on this firewall and re-check* (confirmed and audited). Each change still needs approval, takes a backup
+  first and rolls back automatically if the firewall stops checking in.
+- The *Fix* link of "No IP reputation blocking" and "No security profile applies" opens the profile deployment with
+  that firewall already selected.
+
+---
+
 ## Version 3.104.0
 **Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 
