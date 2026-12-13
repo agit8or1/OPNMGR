@@ -417,3 +417,58 @@ a firewall's page, a customer, IP lookup results and incidents. The button pre-f
 - The scripts are executed in a sandbox in CI (fake `pfctl` and `daemon`), not yet on a device.
 - Internal (private) addresses cannot be blocked; the table blocks traffic from the internet and to it.
 
+## Exposure and risk (3.99.0)
+
+*Security Center > Exposure and risk* shows what each firewall exposes to the internet and which protections are
+missing. It works only from OPNManager's own data: the newest configuration backup and its records. It never scans,
+and never uses AI to score.
+
+### Score
+
+The score runs from **0 (lowest assessed risk) to 100 (highest)**, the same direction as Clientst0r:
+
+| Band | Score |
+|---|---|
+| Low | 0–19 |
+| Guarded | 20–39 |
+| Elevated | 40–59 |
+| High | 60–79 |
+| Critical | 80–100 |
+
+Each check that finds something adds its weight, or its weight per occurrence up to a cap. The page lists every
+contribution with its evidence, the fix, and the estimated improvement.
+
+| Check | Weight (cap) | Source |
+|---|---|---|
+| Sensitive services published to everyone (RDP, SMB, SSH, FTP, databases, Proxmox, Webmin, VNC...) | 15 (45) | configuration |
+| Port forwards open to any source | 4 (20) | configuration |
+| WAN rule allowing everything (any protocol, source and destination; ICMP-only is not counted) | 25 | configuration |
+| GUI or SSH reachable from the internet (matched to the real ports and listening interfaces) | 25 | configuration |
+| GUI over plain HTTP | 10 | configuration |
+| Root SSH login with a password | 8 | configuration |
+| UPnP enabled | 10 | configuration |
+| No remote syslog | 3 | configuration |
+| No IP reputation / no security profile / protections not applied / emergency blocking not ready | 12 / 5 / 6 / 3 | OPNManager |
+| Feeds in use outdated or failing | 6 | OPNManager |
+| Updates available / unsupported major release | 8 / 20 | agent telemetry (check-in within 24 hours) |
+| Newest backup older than 7 days / unreviewed drift / certificate in use expiring within 14 days | 8 / 5 / 5 | OPNManager |
+
+### Unknown, coverage and confidence
+
+- **Unknown is never safe.** A check that cannot be made (no backup, no recent check-in) adds a share of its weight,
+  50% by default (`exposure_unknown_share`), and is listed under *Not assessed*.
+- **Coverage** is the share of checks that could be made.
+- **Confidence** (high, medium, low) also considers how fresh the backup and the telemetry are.
+
+### Weights, accepted risks, history and reports
+
+- **Weights.** Administrators set weights and the unknown share on *Weights*. A weight of 0 turns a check off.
+  Changes are audited.
+- **Accepted risks.** Users with `security.exposure_accept` can accept a finding on a firewall, with a reason, an
+  owner and an optional expiry. It stays listed but adds nothing while in force, and counts again once it expires or
+  is withdrawn.
+- **History.** `cron/exposure_assess.php` assesses every firewall every 6 hours and keeps the history; the fleet view
+  shows the 7-day trend. *Assess now* re-runs on demand.
+- **Customer report.** `security_exposure_report.php?customer=ID` is printable: the scores, then the recommended next
+  steps ordered by estimated improvement.
+

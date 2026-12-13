@@ -137,6 +137,7 @@ if (!function_exists('opnmgr_permission_matrix')) {
             'security.profile_override' => $adminOnly,  // override a protection a profile marks mandatory
             'security.emergency_block'  => $operators,  // emergency block an address on firewalls in scope, and undo it (3.98.0)
             'security.emergency_permanent' => $adminOnly, // a permanent emergency block
+            'security.exposure_accept'  => $operators,  // exposure: assess now, accept a risk (reason, owner, expiry) and withdraw it (3.99.0)
             'system.maintenance'    => $adminOnly,
         ];
     }
