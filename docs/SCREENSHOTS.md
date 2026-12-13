@@ -7,7 +7,7 @@ refuses to run against anything else. Addresses are reserved documentation range
 (RFC 5737, RFC 3849) and hostnames use the reserved `.example` domain (RFC 6761).
 No live firewall is contacted, and no update, reboot or restore is triggered.
 
-**43 captures · 22 light · 21 dark · 1440×1000 at 2× · click any image for full size**
+**44 captures · 23 light · 21 dark · 1440×1000 at 2× · click any image for full size**
 
 [← Back to the README](../README.md) ·
 [Walkthrough video](#walkthrough-video) ·
@@ -196,11 +196,17 @@ tokens are single-use and expire.
 
 ### Security overview
 
-Protection status across the fleet at a glance: IP reputation coverage, threat feeds, manual entries and how exposed
-the firewalls are, with a link to each tool. Data OPNManager does not have yet is shown as *not measured*, never as
-zero.
+One question per firewall: is it protected, and what should be fixed first? Three numbers, then each firewall's risk,
+its security profile and its top issue, with **Protect** and **Details** beside it.
 
-[![Security Center overview in dark theme with tiles for IP reputation protection, enabled threat feeds, indicators in active datasets and manual entries, an exposure and risk summary line, a threat feed health table and a list of figures not measured yet](images/github/security-center-dark.png)](images/github/security-center-dark.png)
+[![Security overview in dark theme with tiles for firewalls at high or critical risk, firewalls protected by a profile and emergency blocks in force, above a table of firewalls with risk band and score, security profile, the issue to fix first, and Protect and Details buttons](images/github/security-center-dark.png)](images/github/security-center-dark.png)
+
+### More security tools
+
+The specialist tools on one page: IP reputation, geographic restrictions, threat intelligence, exposure details,
+security scans and IP lookup, with threat-feed health and what is not measured yet.
+
+[![More security tools in light theme with cards for IP reputation, geographic restrictions, threat intelligence, exposure and risk, security scans and IP lookup, above threat feed health and a not-measured-yet list](images/github/security-tools-light.png)](images/github/security-tools-light.png)
 
 ### Exposure and risk, one firewall
 

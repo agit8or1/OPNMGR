@@ -246,7 +246,7 @@ foreach (['security_reputation.php', 'security_center.php', 'security_lookup.php
 $r = call_endpoint('security_lookup.php', ['method' => 'GET', 'session' => $users['admin'], 'get' => ['q' => '47.0.5.5']]);
 T::ok(str_contains($r['body'], 'Blocked on __rtest_fw__'), 'lookup page shows enforcement');
 $r = call_endpoint('security_center.php', ['method' => 'GET', 'session' => $users['admin']]);
-T::ok(str_contains($r['body'], 'IP reputation protection'), 'overview shows protection status');
+T::ok(str_contains($r['body'], 'Protected by a profile') && str_contains($r['body'], 'aria-label="Protection by firewall"'), 'overview shows protection status per firewall');
 $r = call_endpoint('security_reputation.php', ['method' => 'GET', 'session' => $users['readonly']]);
 T::ok($r['status'] === 200 && str_contains($r['body'], '<fieldset disabled'), 'read-only users see the configuration disabled');
 $before = (int)db()->query("SELECT COUNT(*) FROM policy_templates WHERE name = '__rtest__ ro'")->fetchColumn();

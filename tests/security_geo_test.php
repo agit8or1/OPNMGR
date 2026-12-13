@@ -296,4 +296,19 @@ T::ok(in_array($r['status'], [302, 403], true) && !db()->query("SELECT COUNT(*) 
 $r = call_endpoint('security_geo.php', ['session' => $users['admin'], 'post' => ['csrf' => $csrf, 'action' => 'queue_refresh']]);
 T::ok(str_contains($r['body'], 'queued') && strtotime((string)security_geo_provider()['next_refresh_at']) <= time() + 5, 'Download now queues the job (no 30 MB download in a web request)');
 
+// 3.101.3: the Test button on Threat intelligence requested the URL template itself ("{YYYY-MM}") and got HTTP 404.
+$gp = security_geo_provider();
+$seen = [];
+$srv['months'] = [date('Y-m') => true];
+$t = security_feed_test((int)$gp['id'], 'tester');
+T::ok($t['ok'] && str_contains($t['detail'], date('Y-m')) && !array_filter($seen, fn($u) => str_contains($u, '{YYYY-MM}')),
+    "Test requests this month's file, never the template: " . $t['detail']);
+$seen = [];
+$srv['months'] = [date('Y-m', strtotime('first day of last month')) => true];
+$t = security_feed_test((int)$gp['id'], 'tester');
+T::ok($t['ok'] && count($seen) === 2 && str_contains($t['detail'], date('Y-m', strtotime('first day of last month'))), "early in a month, last month's file is tested");
+$srv['months'] = [];
+$t = security_feed_test((int)$gp['id'], 'tester');
+T::ok(!$t['ok'] && $t['detail'] === 'HTTP 404', 'when neither is published the reason is given: ' . $t['detail']);
+
 exit(T::summary());

@@ -200,14 +200,6 @@
     "bytes": 487210
   },
   {
-    "name": "security-center-dark",
-    "url": "/security_center.php",
-    "theme": "dark",
-    "tab": null,
-    "viewport": "1440x1000@2x",
-    "bytes": 333840
-  },
-  {
     "name": "exposure-risk-light",
     "url": "/security_exposure.php?firewall=4",
     "theme": "light",
@@ -342,5 +334,21 @@
     "tab": null,
     "viewport": "1440x1000@2x",
     "bytes": 434990
+  },
+  {
+    "name": "security-tools-light",
+    "url": "/security_tools.php",
+    "theme": "light",
+    "tab": null,
+    "viewport": "1440x1000@2x",
+    "bytes": 329302
+  },
+  {
+    "name": "security-center-dark",
+    "url": "/security_center.php",
+    "theme": "dark",
+    "tab": null,
+    "viewport": "1440x1000@2x",
+    "bytes": 557788
   }
 ]

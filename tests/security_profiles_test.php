@@ -265,4 +265,36 @@ T::ok(security_profile_draft($enh)['settings_decoded']['reputation']['options'][
 $exp = call_endpoint('security_profile.php', ['method' => 'GET', 'session' => $U['admin'], 'get' => ['id' => $enh, 'export' => '1']]);
 T::ok(str_contains($exp['body'], '"format": "opnmgr-security-profile/1"'), 'the page exports the profile as JSON');
 
+// ---------------------------------------------------------------------------------------------------------------------
+T::group('Simplified Security Center (3.101.3)');
+require_once TEST_ROOT . '/inc/navigation_model.php';
+$secItems = array_values(array_filter(opnmgr_nav_model(), fn($g) => $g['id'] === 'security'))[0]['items'];
+T::eq(['Security overview', 'Security profiles', 'Emergency blocking', 'More security tools'], array_column($secItems, 'label'), 'the Security Center menu has four entries');
+db()->prepare('INSERT INTO customers (name) VALUES (?)')->execute(['__sp_simple_' . bin2hex(random_bytes(3))]);
+$cS = (int)db()->lastInsertId();
+$fwS = sp_fw($cS, $home);
+$ov = call_endpoint('security_center.php', ['method' => 'GET', 'session' => $U['admin']]);
+T::ok($ov['status'] === 200 && str_contains($ov['body'], 'Protected by a profile') && str_contains($ov['body'], "/security_profiles.php?firewall={$fwS}#deploy"),
+    'a firewall without a profile has a Protect action beside it');
+db()->prepare("INSERT INTO exposure_assessments (firewall_id, score, band, confidence, coverage_pct, findings, computed_at) VALUES (?, 82, 'Critical', 'high', 100, ?, NOW())")
+    ->execute([$fwS, json_encode(['findings' => [['key' => 'upnp', 'title' => 'UPnP is enabled', 'points' => 10]], 'unknown' => []])]);
+$ov2 = call_endpoint('security_center.php', ['method' => 'GET', 'session' => $U['admin']]);
+T::ok((bool)preg_match('/At high or critical risk<\/div>\s*<div class="kpi-value">[1-9]/', $ov2['body']) && str_contains($ov2['body'], 'tone-danger">Critical') && str_contains($ov2['body'], 'UPnP is enabled'),
+    'a critical firewall is counted, coloured, and its top issue shown');
+db()->prepare('DELETE FROM exposure_assessments WHERE firewall_id = ?')->execute([$fwS]);
+$ovr = call_endpoint('security_center.php', ['method' => 'GET', 'session' => $U['readonly']]);
+T::ok($ovr['status'] === 200 && !str_contains($ovr['body'], 'Protect firewalls') && !str_contains($ovr['body'], '#deploy">Protect'), 'read-only users see status without Protect actions');
+$pp = call_endpoint('security_profiles.php', ['method' => 'GET', 'session' => $U['admin'], 'get' => ['firewall' => $fwS]]);
+T::ok(str_contains($pp['body'], 'id="deploy"') && (bool)preg_match('/<option value="' . $fwS . '" selected>/', $pp['body']), 'Protect opens the deploy form with that firewall chosen');
+security_profile_draft($enh, true);
+$revBefore = (int)db()->query("SELECT COUNT(*) FROM security_profile_revisions WHERE profile_id = {$enh} AND status = 'published'")->fetchColumn();
+call_endpoint('security_profiles.php', ['method' => 'POST', 'session' => $U['readonly'], 'post' => ['csrf' => $csrf, 'action' => 'publish_recommended']]);
+T::eq($revBefore, (int)db()->query("SELECT COUNT(*) FROM security_profile_revisions WHERE profile_id = {$enh} AND status = 'published'")->fetchColumn(), 'read-only users cannot publish');
+$pr = call_endpoint('security_profiles.php', ['method' => 'POST', 'session' => $U['admin'], 'post' => ['csrf' => $csrf, 'action' => 'publish_recommended']]);
+T::ok(str_contains($pr['body'], 'Enhanced is published'), 'one click publishes the recommended profile so it can be deployed');
+$tl = call_endpoint('security_tools.php', ['method' => 'GET', 'session' => $U['readonly']]);
+T::ok($tl['status'] === 200 && str_contains($tl['body'], '/security_reputation.php') && str_contains($tl['body'], '/security_geo.php') && str_contains($tl['body'], '/security_lookup.php'),
+    'More security tools leads to every specialist page');
+db()->prepare('DELETE FROM customers WHERE id = ?')->execute([$cS]);
+
 exit(T::summary());

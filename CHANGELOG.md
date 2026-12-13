@@ -6,6 +6,27 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.101.3
+**Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+- **A simpler Security Center.** The menu has four entries instead of nine: *Security overview*, *Security profiles*,
+  *Emergency blocking* and *More security tools*.
+  - **Overview.** Three numbers sit above one table:
+    - the numbers: at high or critical risk, protected by a profile, emergency blocks in force;
+    - the table: each firewall's risk, profile and the issue to fix first, worst first, with **Protect** and
+      **Details** beside it.
+  - **Protect** opens the profile deployment with that firewall chosen. When no profile is published yet, the form
+    offers **Publish Enhanced** in one click.
+  - **More security tools** gathers IP reputation, geographic restrictions, threat intelligence, exposure details,
+    scans and IP lookup, plus threat-feed health and what is not measured. Every page and permission is unchanged.
+- **Fix: testing the DB-IP geolocation feed.** *Test* on Threat intelligence requested
+  `dbip-country-lite-{YYYY-MM}.csv.gz` literally and got HTTP 404. It now tests this month's file, falling back to
+  last month's while the new one is unpublished, and always gives a reason when a test fails. The scheduled download
+  on Geographic Restrictions was not affected.
+- **Screenshots:** updated (44 captures).
+
+---
+
 ## Version 3.101.2
 **Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 

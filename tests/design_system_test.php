@@ -156,6 +156,8 @@ $before = ['/search.php' => null, '/dashboard.php' => null, '/firewalls.php' => 
 $byHref = [];
 foreach ($items as $i) {
     $byHref[parse_url($i['href'], PHP_URL_PATH)] = $i['cap'];
+    // 3.101.3: a hub item (More security tools) declares the pages it leads to, each with its own gate.
+    foreach ($i['also'] ?? [] as $ah => $acap) { $byHref[$ah] = $acap; }
 }
 foreach ($before as $h => $cap) {
     T::ok(array_key_exists($h, $byHref) && $byHref[$h] === $cap, "kept: {$h} (" . ($cap ?? 'all signed-in users') . ')');

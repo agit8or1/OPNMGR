@@ -1,166 +1,107 @@
 <?php
 /**
- * Security Center > Overview (3.88.0).
+ * Security Center > Overview (simplified in 3.101.3).
  *
- * Shows only what OPNManager actually measures. Anything not collected is listed as "not measured", never as
- * zero: blocked-connection counts, blocked countries and threat categories need firewall telemetry the agents do
- * not send yet, and protection status needs enforcement (IP reputation policies), which is the next increment.
+ * One question per firewall: is it protected, and what is the most important thing to fix? Three numbers, then one
+ * table: risk (from the latest exposure assessment), the security profile that applies, the top issue, and the next
+ * action beside it (Protect: deploy a profile; Details: every finding). Specialist tools (IP reputation, geographic
+ * restrictions, threat feeds, scans, IP lookup) are one click away on "More security tools".
  */
 require_once __DIR__ . '/inc/bootstrap.php';
 require_once __DIR__ . '/inc/policy/policy.php';
-require_once __DIR__ . '/inc/security/reputation.php';
+require_once __DIR__ . '/inc/security/exposure.php';
+require_once __DIR__ . '/inc/security/profiles.php';
 require_permission('security.view');
 
 $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
-$ready = true;
+$bandTone = ['low' => 'success', 'guarded' => 'info', 'elevated' => 'warning', 'high' => 'danger', 'critical' => 'danger'];
+
+// Firewalls in scope with their latest assessment (exposure_fleet()) and the profile that applies.
+$secRows = [];
 try {
-    security_feed_sync_builtins();
+    $secRows = exposure_fleet();
 } catch (Throwable $e) {
-    $ready = false;
+    $secRows = [];
 }
-
-[$w, $wp] = scope_sql('f.customer_id');
-$fw = db()->prepare("SELECT COUNT(*) AS total, SUM(f.status = 'online') AS online FROM firewalls f WHERE {$w}");
-$fw->execute($wp);
-$fleet = $fw->fetch(PDO::FETCH_ASSOC) ?: ['total' => 0, 'online' => 0];
-
-$feeds = [];
-$health = ['ok' => 0, 'failing' => 0, 'stale' => 0, 'failed' => 0, 'held' => 0, 'never' => 0, 'disabled' => 0];
-$entriesInUse = 0;
-if ($ready) {
-    $held = array_map('intval', db()->query('SELECT DISTINCT provider_id FROM security_feed_versions WHERE status = "held"')->fetchAll(PDO::FETCH_COLUMN));
-    $scoped = scope_customer_ids();
-    foreach (db()->query('SELECT p.*, v.entry_count FROM security_feed_providers p
-                          LEFT JOIN security_feed_versions v ON v.provider_id = p.id AND v.status = "active" ORDER BY p.name')->fetchAll(PDO::FETCH_ASSOC) as $p) {
-        if ($p['customer_id'] !== null && $scoped !== null && !in_array((int)$p['customer_id'], $scoped, true)) {
-            continue;
-        }
-        $hs = security_feed_health($p, $p['entry_count'] !== null ? ['x' => 1] : null, in_array((int)$p['id'], $held, true));
-        $health[$hs['state']]++;
-        if ((int)$p['enabled'] && $p['entry_count'] !== null) {
-            $entriesInUse += (int)$p['entry_count'];
-        }
-        $p['health'] = $hs;
-        $feeds[] = $p;
+$fwq = db()->prepare('SELECT id, customer_id, site_id FROM firewalls WHERE id = ?');
+foreach ($secRows as &$r) {
+    $r['profile'] = null;
+    try {
+        $fwq->execute([(int)$r['id']]);
+        if ($fwRow = $fwq->fetch(PDO::FETCH_ASSOC)) { $r['profile'] = security_profile_for_firewall($fwRow); }
+    } catch (Throwable $e) {}
+    $top = null;
+    foreach ((json_decode((string)($r['findings'] ?? ''), true)['findings'] ?? []) as $f) {
+        if ($top === null || $f['points'] > $top['points']) { $top = $f; }
     }
-    $manualBlock = count(security_manual_active('block'));
-    $manualAllow = count(security_manual_active('allow'));
-    $expiring = db()->query('SELECT COUNT(*) FROM security_manual_entries WHERE revoked_at IS NULL AND expires_at IS NOT NULL
-                             AND expires_at > NOW() AND expires_at < NOW() + INTERVAL 7 DAY')->fetchColumn();
-    $events = db()->query('SELECT e.*, p.name FROM security_feed_events e JOIN security_feed_providers p ON p.id = e.provider_id
-                           WHERE e.kind IN ("failed","rejected","held","rolled_back","activated") ORDER BY e.id DESC LIMIT 8')->fetchAll(PDO::FETCH_ASSOC);
+    $r['top'] = $top;
+    $r['band'] = strtolower((string)($r['band'] ?? ''));   // stored as "High", "Critical" ...
 }
-// Protection status from IP reputation deployments (3.89.0): protected = a block-mode component deployed AND the
-// firewall fetched its list recently (within twice its refresh interval). Deployed but not fetched = attention.
-$protected = $monitorOnly = $notFetched = [];
-if ($ready) {
-    foreach (security_rep_deployments() as $d) {
-        if (!scope_can_firewall($d['firewall_id'])) {
-            continue;
-        }
-        $c = $d['component'];
-        $limit = 2 * (int)($c['update_hours'] ?? 6) * 3600 + 3600;
-        $fresh = $d['fetched_at'] && strtotime($d['fetched_at']) > time() - $limit;
-        if (!$fresh) {
-            $notFetched[$d['firewall_id']] = $d['hostname'];
-        } elseif (($c['mode'] ?? 'block') === 'monitor') {
-            $monitorOnly[$d['firewall_id']] = true;
-        } else {
-            $protected[$d['firewall_id']] = true;
-        }
+unset($r);
+$total = count($secRows);
+$atRisk = count(array_filter($secRows, fn($r) => in_array($r['band'], ['high', 'critical'], true)));
+$withProfile = count(array_filter($secRows, fn($r) => $r['profile'] !== null));
+$blocks = 0;
+try {
+    $blocks = (int)db()->query("SELECT COUNT(*) FROM emergency_blocks WHERE status = 'active' AND (expires_at IS NULL OR expires_at > NOW())")->fetchColumn();
+} catch (Throwable $e) {}
+$feedTrouble = 0;
+try {
+    require_once __DIR__ . '/inc/security/feeds.php';
+    foreach (db()->query('SELECT p.*, v.entry_count FROM security_feed_providers p LEFT JOIN security_feed_versions v ON v.provider_id = p.id AND v.status = "active" WHERE p.enabled = 1')
+                 ->fetchAll(PDO::FETCH_ASSOC) as $p) {
+        $st = security_feed_health($p, $p['entry_count'] !== null ? ['x' => 1] : null)['state'];
+        $feedTrouble += in_array($st, ['failing', 'stale', 'failed', 'held'], true) ? 1 : 0;
     }
-}
-$unprotected = max(0, (int)$fleet['total'] - count($protected));
-$enabledFeeds = $health['ok'] + $health['failing'] + $health['stale'] + $health['failed'] + $health['held'] + $health['never'];
-$attention = $health['failing'] + $health['stale'] + $health['failed'] + $health['held'];
-$badge = ['ok' => 'success', 'failing' => 'warning', 'stale' => 'warning', 'failed' => 'danger', 'held' => 'info', 'never' => 'secondary', 'disabled' => 'secondary'];
+} catch (Throwable $e) {}
+$canProtect = can('security.profiles');
+// Worst first: at risk, then without a profile, then by score.
+usort($secRows, fn($a, $b) => [-(int)in_array($a['band'], ['high', 'critical'], true), $a['profile'] !== null, -(int)$a['score'], $a['hostname']]
+                         <=> [-(int)in_array($b['band'], ['high', 'critical'], true), $b['profile'] !== null, -(int)$b['score'], $b['hostname']]);
 
+$page_title = 'Security overview';
 include __DIR__ . '/inc/header.php';
 ?>
-<div class="d-flex align-items-center mb-3 flex-wrap gap-2">
-  <h4 class="mb-0 me-3">Security Center</h4>
-  <a class="btn btn-sm btn-outline-light" href="/security_reputation.php">IP reputation</a>
-  <?php if (can('security.emergency_block')): ?><a class="btn btn-sm btn-outline-danger" href="/security_emergency.php"><i class="fas fa-ban" aria-hidden="true"></i> Emergency block</a><?php endif; ?>
-  <a class="btn btn-sm btn-outline-light" href="/security_profiles.php">Security profiles</a>
-  <a class="btn btn-sm btn-outline-light" href="/security_exposure.php">Exposure and risk</a>
-  <a class="btn btn-sm btn-outline-light" href="/security_geo.php">Geographic restrictions</a>
-  <a class="btn btn-sm btn-outline-light" href="/security_lookup.php">IP lookup</a>
-  <a class="btn btn-sm btn-outline-light" href="/security_feeds.php">Threat intelligence</a>
-</div>
-<?php if (!$ready): ?><div class="alert alert-warning">Run <code>scripts/migrate.php</code>: the Security Center tables are missing.</div><?php endif; ?>
-
-<div class="row g-2 mb-3">
-  <div class="col-6 col-md-3"><div class="card p-2 h-100"><div class="small text-muted">IP reputation protection</div>
-    <div class="fs-5 fw-semibold"><?= count($protected) ?> of <?= (int)$fleet['total'] ?> firewalls</div>
-    <div class="small <?= $notFetched ? 'text-warning' : 'text-muted' ?>"><?= $unprotected ?> unprotected<?= $monitorOnly ? ', ' . count($monitorOnly) . ' monitor only' : '' ?><?= $notFetched ? ', ' . count($notFetched) . ' not fetching their list' : '' ?></div></div></div>
-  <div class="col-6 col-md-3"><div class="card p-2 h-100"><div class="small text-muted">Threat feeds enabled</div>
-    <div class="fs-5 fw-semibold"><?= $enabledFeeds ?></div><div class="small <?= $attention ? 'text-warning' : 'text-muted' ?>"><?= $attention ?> need attention</div></div></div>
-  <div class="col-6 col-md-3"><div class="card p-2 h-100"><div class="small text-muted">Indicators in active datasets</div>
-    <div class="fs-5 fw-semibold"><?= number_format($entriesInUse) ?></div><div class="small text-muted">enabled feeds only</div></div></div>
-  <div class="col-6 col-md-3"><div class="card p-2 h-100"><div class="small text-muted">Manual entries</div>
-    <div class="fs-5 fw-semibold"><?= (int)($manualBlock ?? 0) ?> block · <?= (int)($manualAllow ?? 0) ?> allow</div>
-    <div class="small text-muted"><?= (int)($expiring ?? 0) ?> expire within 7 days</div></div></div>
-</div>
-<?php
-// Exposure and risk (3.99.0): the latest assessment per firewall in scope.
-$exp = [];
-try { require_once __DIR__ . '/inc/security/exposure.php'; $exp = array_values(array_filter(exposure_fleet(), fn($r) => $r['score'] !== null)); } catch (Throwable $e) {}
-$expHigh = count(array_filter($exp, fn($r) => in_array($r['band'], ['high', 'critical'], true)));
-?>
-<div class="card p-2 mb-3 d-flex flex-row flex-wrap align-items-center gap-3">
-  <div class="small text-muted">Exposure and risk</div>
-  <?php if ($exp): ?>
-    <div><span class="fw-semibold"><?= count($exp) ?></span> firewall<?= count($exp) === 1 ? '' : 's' ?> assessed</div>
-    <div><span class="fw-semibold <?= $expHigh ? 'text-danger' : '' ?>"><?= $expHigh ?></span> high or critical</div>
-    <div>highest: <a href="/security_exposure.php?firewall=<?= (int)$exp[0]['id'] ?>"><?= htmlspecialchars($exp[0]['hostname']) ?></a> at <?= (int)$exp[0]['score'] ?></div>
-  <?php else: ?><div class="text-muted">No assessment yet (every 6 hours, or Assess now).</div><?php endif; ?>
-  <a class="ms-auto small" href="/security_exposure.php">Exposure and risk</a>
-</div>
-
-<div class="row g-3">
-  <div class="col-lg-7">
-    <div class="card p-3 h-100">
-      <div class="d-flex align-items-center mb-2"><h6 class="mb-0">Threat feed health</h6>
-        <a class="small ms-auto" href="/security_feeds.php">Manage</a></div>
-      <?php if (!$enabledFeeds): ?>
-        <p class="small text-muted mb-0">No feed is enabled. Built-in feeds ship disabled: open <a href="/security_feeds.php">Threat intelligence</a>, check each feed's terms and enable the ones you may use.</p>
-      <?php else: ?>
-      <table class="table table-sm table-compact small mb-0">
-        <thead><tr><th>Feed</th><th>Status</th><th class="text-end">Entries</th><th>Last success</th></tr></thead>
-        <tbody>
-        <?php foreach ($feeds as $p): if (!(int)$p['enabled']) { continue; } ?>
-          <tr><td><a href="/security_feeds.php#feed-<?= (int)$p['id'] ?>"><?= $h($p['name']) ?></a></td>
-              <td><span class="badge bg-<?= $badge[$p['health']['state']] ?>"><?= $h($p['health']['label']) ?></span></td>
-              <td class="text-end"><?= $p['entry_count'] !== null ? number_format((int)$p['entry_count']) : '<span class="text-muted">none</span>' ?></td>
-              <td><?= $p['last_success_at'] ? $h($p['last_success_at']) : '<span class="text-muted">never</span>' ?></td></tr>
-        <?php endforeach; ?>
-        </tbody>
-      </table>
-      <?php endif; ?>
-    </div>
+<div class="page-header"><h1>Security</h1>
+  <div class="page-actions">
+    <?php if (can('security.emergency_block')): ?><a class="btn btn-outline-danger" href="/security_emergency.php"><i class="fas fa-ban" aria-hidden="true"></i>Emergency block</a><?php endif; ?>
+    <?php if ($canProtect): ?><a class="btn btn-primary" href="/security_profiles.php#deploy"><i class="fas fa-shield-halved" aria-hidden="true"></i>Protect firewalls</a><?php endif; ?>
   </div>
-  <div class="col-lg-5">
-    <div class="card p-3 h-100">
-      <h6>Recent feed events</h6>
-      <?php if (empty($events)): ?><p class="small text-muted mb-0">No failures, held updates or rollbacks.</p><?php else: ?>
-      <ul class="list-unstyled small mb-0">
-        <?php foreach ($events as $e): ?>
-        <li class="mb-1"><span class="text-muted"><?= $h($e['at']) ?></span> <strong><?= $h($e['name']) ?></strong>: <?= $h($e['kind']) ?> - <?= $h($e['detail']) ?></li>
-        <?php endforeach; ?>
-      </ul>
-      <?php endif; ?>
-    </div>
-  </div>
+  <p class="page-description">Is each firewall protected, and what should be fixed first. Protection comes from a <a href="/security_profiles.php">security profile</a>;
+    every change is reviewed and approved before it reaches a firewall.</p></div>
+
+<?php if ($feedTrouble): ?><div class="alert alert-warning py-2" role="alert"><?= $feedTrouble ?> threat feed<?= $feedTrouble === 1 ? ' needs' : 's need' ?> attention.
+  <a href="/security_tools.php">See feed health</a></div><?php endif; ?>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-4"><div class="kpi-tile<?= $atRisk ? ' tone-danger' : ' tone-success' ?>"><div class="kpi-label">At high or critical risk</div>
+    <div class="kpi-value"><?= $atRisk ?></div><div class="kpi-meta">of <?= $total ?> firewall<?= $total === 1 ? '' : 's' ?></div></div></div>
+  <div class="col-md-4"><div class="kpi-tile<?= $withProfile < $total ? ' tone-warning' : ' tone-success' ?>"><div class="kpi-label">Protected by a profile</div>
+    <div class="kpi-value"><?= $withProfile ?> / <?= $total ?></div><div class="kpi-meta"><?= $total - $withProfile ?> without one</div></div></div>
+  <div class="col-md-4"><a class="kpi-tile d-block text-reset text-decoration-none" href="/security_emergency.php"><div class="kpi-label">Emergency blocks in force</div>
+    <div class="kpi-value"><?= $blocks ?></div><div class="kpi-meta">expire on the firewalls themselves</div></a></div>
 </div>
 
-<div class="card p-3 mt-3">
-  <h6>Not measured yet</h6>
-  <p class="small text-muted mb-2">These are shown as not measured, not as zero: OPNManager does not have the data.</p>
-  <table class="table table-sm small mb-0">
+<section class="card" aria-labelledby="fw-title">
+  <div class="card-header d-flex align-items-center"><h2 class="section-title mb-0" id="fw-title">Firewalls</h2>
+    <a class="small ms-auto" href="/security_tools.php">More security tools</a></div>
+  <?php if (!$secRows): ?><div class="card-body text-muted">No firewall in your view.</div><?php else: ?>
+  <div class="table-responsive" role="region" aria-label="Protection by firewall" tabindex="0"><table class="table mb-0">
+    <thead><tr><th scope="col">Firewall</th><th scope="col">Risk</th><th scope="col">Security profile</th><th scope="col">Fix first</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
     <tbody>
-      <tr><td>Blocked connections, unique blocked IPs, inbound vs outbound, top countries and categories</td><td class="text-muted">The agents do not report firewall-log or pf-table statistics yet.</td></tr>
-      <tr><td>Malicious outbound connections</td><td class="text-muted">Needs outbound reputation enforcement with logging, and log telemetry.</td></tr>
-    </tbody>
-  </table>
-</div>
+    <?php foreach ($secRows as $r): ?>
+      <tr>
+        <td><span class="fw-medium"><?= $h($r['hostname']) ?></span><?php if ($r['customer_name']): ?><div class="small text-muted"><?= $h($r['customer_name']) ?></div><?php endif; ?></td>
+        <td class="text-nowrap"><?php if ($r['score'] !== null): ?><span class="status-badge tone-<?= $bandTone[$r['band']] ?? 'neutral' ?>"><?= $h(ucfirst((string)$r['band'])) ?></span>
+          <span class="small text-muted"><?= (int)$r['score'] ?></span><?php else: ?><span class="text-muted small">Not assessed yet</span><?php endif; ?></td>
+        <td><?= $r['profile'] ? $h($r['profile']['name']) : '<span class="status-badge tone-warning">None</span>' ?></td>
+        <td class="small"><?= $r['top'] ? $h($r['top']['title']) : '<span class="text-muted">-</span>' ?></td>
+        <td class="text-end text-nowrap">
+          <?php if (!$r['profile'] && $canProtect): ?><a class="btn btn-sm btn-primary" href="/security_profiles.php?firewall=<?= (int)$r['id'] ?>#deploy">Protect</a><?php endif; ?>
+          <a class="btn btn-sm btn-secondary" href="/security_exposure.php?firewall=<?= (int)$r['id'] ?>">Details</a></td>
+      </tr>
+    <?php endforeach; ?>
+    </tbody></table></div>
+  <?php endif; ?>
+</section>
 <?php include __DIR__ . '/inc/footer.php'; ?>
