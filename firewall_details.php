@@ -227,7 +227,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_alert_policy']))
                     if (in_array((string)$obj['k'], $muted, true)) {
                         alert_policy_set($type, $id, (string)$obj['k'], false, null, 'muted individually');
                     } else {
-                        alert_policy_clear($type, $id, (string)$obj['k']);
+                        // Clear only a mute: a tunnel switched on from the VPN tab (3.101.1) keeps its choice.
+                        $own = alert_policy_rows()["{$type}|{$id}|" . (string)$obj['k']] ?? null;
+                        if ($own !== null && (int)$own['enabled'] === 0) {
+                            alert_policy_clear($type, $id, (string)$obj['k']);
+                        }
                     }
                 }
             }

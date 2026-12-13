@@ -457,6 +457,11 @@ jobs:
       - name: OpenVPN remote access suite
         run: php tests/vpn_openvpn_test.php
 
+      # Per-tunnel "tunnel down" alerts: defaults by role (site-to-site on, clients off), switches, precedence, the
+      # evaluator (dry run), the VPN tab and the endpoint's permission, scope and CSRF checks.
+      - name: VPN tunnel alerts suite
+        run: php tests/vpn_alerts_test.php
+
       # A call to a function that does not exist is a fatal that only appears
       # when that line is reached. verify2fa.php called clear2FA() on a correct
       # code; two-factor could not be completed by anyone.

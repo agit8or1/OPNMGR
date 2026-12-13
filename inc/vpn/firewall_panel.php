@@ -54,6 +54,8 @@ if (!function_exists('vpn_firewall_panel')) {
         $tone = ['success' => 'success', 'warning' => 'warning', 'info' => 'info', 'danger' => 'danger', 'secondary' => 'neutral'];
         $proto = ['wireguard' => 'WireGuard', 'ipsec' => 'IPsec', 'openvpn' => 'OpenVPN'];
         $id = (int)$fw['id'];
+        require_once __DIR__ . '/alerts.php';
+        $canAlert = function_exists('can') && can('alert.manage');
         ?>
         <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
           <h3 class="section-title mb-0">VPN</h3>
@@ -77,7 +79,8 @@ if (!function_exists('vpn_firewall_panel')) {
         <div class="table-responsive" role="region" aria-label="VPN tunnels on this firewall" tabindex="0">
           <table class="table mb-0">
             <thead><tr><th scope="col">Tunnel</th><th scope="col">State</th><th scope="col">Role</th><th scope="col">Peer</th>
-              <th scope="col">Networks</th><th scope="col">Last handshake</th><th scope="col" class="num text-end">Received / sent</th></tr></thead>
+              <th scope="col">Networks</th><th scope="col">Last handshake</th><th scope="col" class="num text-end">Received / sent</th>
+              <th scope="col" title="Raise an incident when this tunnel goes down">Alert if down</th></tr></thead>
             <tbody>
             <?php foreach ($d['endpoints'] as $ep):
                 $st = $ep['state']['state'] ?? 'unknown';
@@ -95,11 +98,45 @@ if (!function_exists('vpn_firewall_panel')) {
                 <td class="small font-monospace"><?= $nets ? $h(implode(', ', $nets)) : '<span class="text-muted">-</span>' ?></td>
                 <td class="small"><?= !empty($rt['latest_handshake']) ? $h($rt['latest_handshake']) : '<span class="text-muted">-</span>' ?></td>
                 <td class="small num text-end text-nowrap"><?= $rt ? $h(vpn_panel_bytes($rt['rx_bytes'] ?? null) . ' / ' . vpn_panel_bytes($rt['tx_bytes'] ?? null)) : '-' ?></td>
+                <td class="small text-nowrap"><?php if ($rt):
+                    $akey = $rt['vpn_type'] . '/' . $rt['name'];
+                    $as = vpn_alert_state($id, $akey);
+                    $why = ['tunnel' => 'set for this tunnel', 'firewall' => 'firewall setting', 'role' => 'default for ' . str_replace('_', ' ', $as['role']),
+                            'global' => 'global setting', 'none' => 'default'][$as['source']] ?? '';
+                    if ($canAlert): ?>
+                  <div class="form-check form-switch mb-0 vpn-alert" data-key="<?= $h($akey) ?>">
+                    <input class="form-check-input" type="checkbox" role="switch" id="va-<?= $h(md5($akey)) ?>" <?= $as['enabled'] ? 'checked' : '' ?>>
+                    <label class="form-check-label" for="va-<?= $h(md5($akey)) ?>"><span class="visually-hidden">Alert when <?= $h($ep['name'] ?? $akey) ?> is down</span><span class="va-why text-muted"><?= $h($why) ?></span></label>
+                    <button type="button" class="btn btn-link btn-sm p-0 ms-1 va-reset<?= $as['source'] === 'tunnel' ? '' : ' d-none' ?>">use default</button>
+                  </div>
+                  <?php else: ?><?= $as['enabled'] ? 'On' : 'Off' ?> <span class="text-muted">(<?= $h($why) ?>)</span><?php endif; ?>
+                <?php else: ?><span class="text-muted">-</span><?php endif; ?></td>
               </tr>
             <?php endforeach; ?>
             </tbody>
           </table>
         </div>
+        <?php if ($canAlert): ?>
+        <script>
+        (function () {
+          var csrf = <?= json_encode(function_exists('csrf_token') ? csrf_token() : '') ?>;
+          function send(box, choice) {
+            var body = new URLSearchParams({ csrf: csrf, firewall_id: '<?= $id ?>', key: box.dataset.key, choice: choice });
+            fetch('/vpn_alert.php', { method: 'POST', body: body, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) {
+              if (!j.ok) { box.querySelector('.va-why').textContent = j.error || 'Not saved'; box.querySelector('input').checked = !box.querySelector('input').checked; return; }
+              box.querySelector('input').checked = !!j.enabled;
+              var why = { tunnel: 'set for this tunnel', firewall: 'firewall setting', role: 'default for ' + String(j.role).replace('_', ' '), global: 'global setting', none: 'default' };
+              box.querySelector('.va-why').textContent = why[j.source] || '';
+              box.querySelector('.va-reset').classList.toggle('d-none', j.source !== 'tunnel');
+            });
+          }
+          document.querySelectorAll('.vpn-alert').forEach(function (box) {
+            box.querySelector('input').addEventListener('change', function (e) { send(box, e.target.checked ? 'on' : 'off'); });
+            box.querySelector('.va-reset').addEventListener('click', function () { send(box, 'default'); });
+          });
+        })();
+        </script>
+        <?php endif; ?>
         <p class="small text-muted mt-2 mb-0">From the latest configuration backup<?= !empty($d['device']['config_time']) ? ' (' . $h($d['device']['config_time']) . ')' : '' ?> and the agent's telemetry<?= !empty($d['device']['telemetry_at']) ? ' (' . $h($d['device']['telemetry_at']) . ')' : '' ?>. No secrets are read or shown.</p>
         <?php endif; ?>
         <?php vpn_remote_access_panel($fw); ?>

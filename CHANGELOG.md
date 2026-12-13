@@ -6,6 +6,26 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.101.1
+**Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+**Tunnel-down alerts per tunnel.**
+
+- **A switch per tunnel.** Each tunnel on a firewall's VPN tab has an *Alert if down* switch. Changing it needs
+  `alert.manage` and is audited.
+- **Defaults by kind.** Without a choice for the tunnel or the firewall, the default follows what the tunnel is:
+  - **site-to-site** tunnels, including links to third parties, alert;
+  - **client** (remote access) tunnels do not;
+  - tunnels of unknown kind follow the global `vpn.down` setting.
+
+  The kind comes from the VPN model, where an operator's classification wins.
+- **Precedence:** the tunnel's own switch, then a firewall-wide setting, then the default for its kind, then the
+  global setting.
+- **Fix:** saving the per-firewall alert form clears only mutes, so a tunnel switched on keeps its choice.
+- **Tests:** `tests/vpn_alerts_test.php` (21 checks, including the evaluator in a dry run).
+
+---
+
 ## Version 3.101.0
 **Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 

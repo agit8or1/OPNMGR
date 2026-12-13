@@ -115,6 +115,12 @@ function alert_policy_flush_cache(): void
  */
 function alert_policy_allows(string $type, ?int $firewallId = null, ?string $objectKey = null): bool
 {
+    // 3.101.1: a tunnel's own switch, then the firewall's, then a default by what the tunnel is (site-to-site on,
+    // client remote access off), and only then the global setting. See inc/vpn/alerts.php.
+    if ($type === 'vpn.down' && (int)$firewallId !== 0 && (string)$objectKey !== '') {
+        require_once __DIR__ . '/vpn/alerts.php';
+        return vpn_alert_state((int)$firewallId, (string)$objectKey)['enabled'];
+    }
     $row = alert_policy_resolve($type, $firewallId, $objectKey);
     return $row === null ? true : ((int) $row['enabled'] === 1);
 }
