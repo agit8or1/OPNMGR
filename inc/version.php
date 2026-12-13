@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-13'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'OpenVPN remote access'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Tunnel alerts'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,17 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.101.1',
+            'date' => '2026-12-13',
+            'type' => 'patch',
+            'title' => 'Tunnel alerts',
+            'changes' => [
+                'NEW: Each VPN tunnel has an "alert if down" switch on the firewall\'s VPN tab',
+                'IMPROVED: By default site-to-site tunnels alert when down and client (remote access) tunnels do not',
+                'FIX: Saving the per-firewall alert settings no longer clears a tunnel switched on individually',
+            ],
+        ],
         [
             'version' => '3.101.0',
             'date' => '2026-12-13',

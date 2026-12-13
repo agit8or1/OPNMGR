@@ -274,3 +274,16 @@ policies need OpenVPN, or when people should also sign in with a user name, a pa
 tested against sanitized 26.7 configurations only. Applying it on production firewalls stays limited to lab firewalls
 until it is validated on a real device.
 
+
+## Tunnel-down alerts (3.101.1)
+
+Every tunnel on a firewall's **VPN** tab has an *Alert if down* switch. Users with `alert.manage` can change it, and
+changes are audited. Without a choice for the tunnel, the alert is decided in this order:
+
+1. a firewall-wide setting for *VPN tunnel down* (firewall page, alert settings);
+2. the default for the tunnel's kind: **site-to-site on**, including links to third parties, and **client remote
+   access off**, since phones and laptops disconnect all the time;
+3. the global setting, for tunnels whose kind is unknown.
+
+The kind comes from the VPN model, where an operator's classification wins over what the configuration suggests.
+*use default* removes the tunnel's own choice.

@@ -486,9 +486,9 @@
     {
       "id": "incident.policy", "category": "incident", "title": "Per-firewall and per-object alert policies and mutes",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
-      "note": "In use on the maintainer's installation, where every condition is currently muted by choice.",
-      "implementation": ["inc/alert_policy.php", "firewall_details.php"],
-      "tests": ["tests/alert_policy_test.php"]
+      "note": "In use on the maintainer's installation, where every condition is currently muted by choice. 3.101.1: every VPN tunnel has its own 'alert if down' switch on the firewall's VPN tab (alert.manage; audited). Without a choice for the tunnel or the firewall, site-to-site tunnels (including links to third parties) alert and client remote-access tunnels do not, whatever the global vpn.down setting; tunnels of unknown kind follow the global setting. The role comes from the VPN model (operator classification first). The per-firewall alert form now clears only mutes, so a tunnel switched on keeps its choice.",
+      "implementation": ["inc/alert_policy.php", "firewall_details.php", "inc/vpn/alerts.php", "vpn_alert.php"],
+      "tests": ["tests/alert_policy_test.php", "tests/vpn_alerts_test.php"]
     },
     {
       "id": "incident.maintenance", "category": "incident", "title": "Maintenance windows",
