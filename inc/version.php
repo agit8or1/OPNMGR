@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-13'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'IPsec site to site'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Certificates in use'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,16 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.102.1',
+            'date' => '2026-12-13',
+            'type' => 'patch',
+            'title' => 'Certificates in use',
+            'changes' => [
+                'FIX: Certificate expiry warnings on the dashboard, fleet health and Connect count only certificates in use; leftovers OPNsense keeps (the install certificate, superseded ACME certificates) no longer warn',
+                'IMPROVED: The firewall health page lists unused certificates last, marked not in use, instead of with an expiry badge',
+            ],
+        ],
         [
             'version' => '3.102.0',
             'date' => '2026-12-13',

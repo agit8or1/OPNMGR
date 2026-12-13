@@ -372,7 +372,7 @@ foreach ($firewalls as $fw) {
         // Only suppress when the agent positively reports the certificate as
         // unused. NULL means an agent too old to say, and silently dropping
         // certificate alerts for those firewalls would be worse than the noise.
-        if (($cert['in_use'] ?? null) === 'no') {
+        if (!health_cert_in_use($cert)) {   // "no" (or 0/false/unused), never NULL; see health_cert_in_use()
             resolve('cert.expiring', $id, $cert['refid'], 'certificate is not in use');
             resolve('cert.expired', $id, $cert['refid'], 'certificate is not in use');
             continue;

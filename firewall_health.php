@@ -39,7 +39,7 @@ try {
                  WHERE sv.firewall_id = f.id AND sv.enabled = 1 AND sv.running = 0) AS svc_stopped,
                (SELECT COUNT(*) FROM firewall_services sv WHERE sv.firewall_id = f.id) AS svc_total,
                (SELECT MIN(ct.days_remaining) FROM firewall_certificates ct
-                 WHERE ct.firewall_id = f.id AND ct.days_remaining IS NOT NULL) AS cert_min_days,
+                 WHERE ct.firewall_id = f.id AND ct.days_remaining IS NOT NULL AND " . health_cert_in_use_sql('ct') . ") AS cert_min_days,
                (SELECT COUNT(*) FROM firewall_certificates ct WHERE ct.firewall_id = f.id) AS cert_total
           FROM firewalls f
           LEFT JOIN customers c ON c.id = f.customer_id
@@ -448,6 +448,7 @@ include __DIR__ . '/inc/header.php';
                     <thead><tr><th>Name</th><th>Type</th><th>Issuer</th><th>Expires</th><th>Days remaining</th></tr></thead>
                     <tbody>
                     <?php foreach ($h['certificates'] as $c):
+                        $certUsed = health_cert_in_use($c);
                         $sev = health_cert_severity($c['days_remaining'] === null ? null : (int)$c['days_remaining']); ?>
                         <tr>
                             <td class="small"><?php echo htmlspecialchars($c['name'] ?: $c['refid']); ?></td>
@@ -457,7 +458,8 @@ include __DIR__ . '/inc/header.php';
                             <td>
                                 <?php if ($c['days_remaining'] === null): ?>
                                     <span class="text-muted">unknown</span>
-                                <?php else: ?>
+                                <?php elseif (!$certUsed): ?>
+                                    <span class="badge bg-secondary" title="The firewall reports this certificate is not in use, so its expiry is not checked">not in use</span>
                                     <span class="badge bg-<?php echo hb($sev); ?>">
                                         <?php echo (int)$c['days_remaining'] < 0
                                             ? 'expired ' . abs((int)$c['days_remaining']) . 'd ago'

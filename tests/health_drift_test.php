@@ -154,6 +154,30 @@ $cs = array_column($certs->fetchAll(PDO::FETCH_ASSOC), 'days_remaining', 'refid'
 T::eq(5, (int)$cs['c1'], 'days remaining is computed server-side, not trusted from the agent');
 T::ok((int)$cs['c2'] < 0, 'an expired certificate has negative days remaining');
 
+// 3.102.1: only certificates in use count. "no" is skipped; NULL (an old agent) still counts.
+health_ingest_certificates($fwId, [
+    ['refid' => 'c1', 'name' => 'webgui',   'not_after' => $now + 86400 * 5 + 43200, 'in_use' => 'yes'],
+    ['refid' => 'c2', 'name' => 'old',      'not_after' => $now - 86400 * 3,         'in_use' => 'no'],
+    ['refid' => 'c3', 'name' => 'leftover', 'not_after' => $now + 86400 * 2,         'in_use' => 'no'],
+    ['refid' => 'c4', 'name' => 'legacy',   'not_after' => $now - 86400 * 1],
+]);
+T::ok(health_cert_in_use(['in_use' => 'yes']) && health_cert_in_use(['in_use' => null]) && health_cert_in_use(['in_use' => 'webgui'])
+      && !health_cert_in_use(['in_use' => 'no']) && !health_cert_in_use(['in_use' => ' No ']), 'in use unless the agent says it is not');
+$exp = array_column(array_filter(health_expiring_certificates(), fn($c) => (int)$c['firewall_id'] === $fwId), 'refid');
+sort($exp);
+T::eq(['c1', 'c4'], $exp, 'expiring certificates list only those in use (and those an old agent cannot classify)');
+$sumQ = db()->prepare('SELECT COUNT(*) FROM firewall_certificates WHERE firewall_id = ? AND days_remaining < 0 AND ' . health_cert_in_use_sql());
+$sumQ->execute([$fwId]);
+T::eq(1, (int)$sumQ->fetchColumn(), 'the SQL rule agrees: the expired unused certificate is not counted, the unknown one is');
+$h = health_for_firewall($fwId);
+$tail = array_column(array_slice($h['certificates'], -2), 'refid');
+sort($tail);
+T::eq(['c2', 'c3'], $tail, 'the firewall page lists unused certificates after those in use');
+foreach (['dashboard.php' => 'the dashboard tile', 'firewall_health.php' => 'the fleet health table', 'inc/connect/sync.php' => 'Connect sync'] as $f => $what) {
+    T::ok(str_contains(file_get_contents(TEST_ROOT . '/' . $f), 'health_cert_in_use_sql('), "{$what} applies the rule");
+}
+T::ok(str_contains(file_get_contents(TEST_ROOT . '/cron/evaluate_alerts.php'), '!health_cert_in_use($cert)'), 'alerts use the same rule');
+
 $carp = db()->prepare('SELECT carp_enabled, carp_state FROM firewalls WHERE id = ?');
 $carp->execute([$fwId]);
 $c = $carp->fetch(PDO::FETCH_ASSOC);
