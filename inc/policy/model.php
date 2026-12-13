@@ -132,6 +132,30 @@ if (!function_exists('policy_component_catalog')) {
                 ],
                 'sync' => ['aliases', 'rules'],
             ],
+            // VPN Manager (3.95.0): a WireGuard remote-access server, its clients and the two rules it needs. Only the
+            // VPN remote-access service writes this component (internal: not offered in the template editor), and it
+            // renders only in the template and on the firewall its server belongs to. Keys are not in the content:
+            // the server's private key and the preshared keys are read, encrypted, from vpn_wg_* at plan time.
+            'wireguard_remote_access' => [
+                'label'    => 'WireGuard remote access (VPN Manager)',
+                'internal' => true,
+                'fields'   => [
+                    'server_id'         => ['int', true, null],
+                    'name'              => ['text', true, null],
+                    'listen_port'       => ['port', true, null],
+                    'tunnel_cidr'       => ['cidr', true, null],
+                    'endpoint_host'     => ['host', true, null],
+                    'peer_dns'          => ['text', false, ''],
+                    'access_mode'       => ['enum:full|split', false, 'split'],
+                    'allowed_networks'  => ['list:network', false, []],
+                    'wan_interface'     => ['interface', false, 'wan'],
+                    'keepalive'         => ['int', false, 25],
+                    'server_public_key' => ['text', true, null],
+                    'peers'             => ['wg_peers', false, []],
+                    'removed'           => ['bool', false, false],
+                ],
+                'sync' => ['wireguard', 'aliases', 'rules'],
+            ],
             'remote_syslog' => [
                 'label'  => 'Remote syslog destination',
                 'fields' => [
@@ -488,6 +512,9 @@ if (!function_exists('policy_component_compat')) {
                         'target' => 'URL-table alias + ' . ($rules === 'mvc' ? 'MVC rule' : 'filter/rule')],
             'ip_reputation' => ['supported' => true, 'reason' => '',
                         'target' => 'URL-table alias + ' . ($rules === 'mvc' ? 'MVC rules' : 'filter/rule')],
+            'wireguard_remote_access' => $family === 'opnsense'
+                ? ['supported' => true, 'reason' => '', 'target' => 'OPNsense/wireguard (server, clients) + alias + MVC rules']
+                : $no('WireGuard remote access is implemented for OPNsense only (pfSense keeps WireGuard in a package with a different configuration)'),
             'dns_servers' => ['supported' => true, 'reason' => '', 'target' => 'system/dnsserver'],
             'ntp_servers' => ['supported' => true, 'reason' => '', 'target' => 'system/timeservers'],
             'remote_syslog' => $family === 'pfsense'

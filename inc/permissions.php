@@ -104,6 +104,7 @@ if (!function_exists('opnmgr_permission_matrix')) {
             'vpn.view'              => $all,
             'vpn.diagnose'          => $operators,  // run bounded probes
             'vpn.manage'            => $operators,  // pairing / corrections
+            'vpn.configure'         => $operators,  // remote access: set up, add / rotate / revoke clients (3.95.0); applying stays template.approve + template.apply
             'report.generate'       => $operators,
             'report.manage'         => $operators,  // schedules, recipients
             'report.deliver'        => $adminOnly,  // enable delivery / share links
