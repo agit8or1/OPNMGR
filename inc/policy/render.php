@@ -501,6 +501,9 @@ if (!function_exists('policy_concrete_objects')) {
         foreach ($content['components'] as $c) {
             if ($c['type'] === 'alias') { $tplAliases[strtolower((string)$c['name'])] = $c['alias_type']; }
             if (in_array($c['type'], ['ip_reputation', 'geo_restriction'], true)) { $tplAliases[strtolower((string)$c['name'])] = 'network'; }
+            if ($c['type'] === 'wireguard_site_to_site') {
+                foreach (['LOCAL', 'REMOTE'] as $sfx) { $tplAliases[strtolower('OPNMGR_WG_S2S_' . (int)($c['link_id'] ?? 0) . '_' . $sfx)] = 'network'; }
+            }
             if ($c['type'] === 'wireguard_remote_access' && ($c['access_mode'] ?? 'split') === 'split') {
                 $tplAliases[strtolower(policy_wg_alias_name((int)($c['server_id'] ?? 0)))] = 'network';
             }
@@ -636,6 +639,10 @@ if (!function_exists('policy_concrete_objects')) {
 
                 case 'wireguard_remote_access':
                     $objects = array_merge($objects, policy_wireguard_objects($c, $s, $ctx, $checkIface, $errors, $where));
+                    break;
+
+                case 'wireguard_site_to_site':
+                    $objects = array_merge($objects, policy_wg_link_objects($c, $ctx, $checkIface, $errors, $where));
                     break;
 
                 case 'dns_servers':
@@ -882,7 +889,8 @@ if (!function_exists('policy_plan')) {
             }
             $kindType = ['alias' => 'alias', 'rule' => 'filter_rule', 'dns' => 'dns_servers',
                          'ntp' => 'ntp_servers', 'syslog' => 'remote_syslog',
-                         'wg_server' => 'wireguard_remote_access', 'wg_peer' => 'wireguard_remote_access'][$o['kind']];
+                         'wg_server' => 'wireguard_remote_access', 'wg_peer' => 'wireguard_remote_access',
+                         'wg_remove' => 'wireguard_site_to_site'][$o['kind']];
             $compat = policy_component_compat($kindType, $family, $dialect);
             if (!$compat['supported']) {
                 $plan['unsupported'][] = ['key' => $o['key'], 'reason' => $compat['reason']];
@@ -934,7 +942,7 @@ if (!function_exists('policy_plan')) {
         }
         // --- WireGuard (VPN Manager) -------------------------------------------
         if ($family === 'opnsense') {
-            policy_plan_wireguard($doc, $root, $tpl, $objects, $plan);
+            policy_plan_wireguard($doc, $root, $tpl, $objects, $plan, $ctx);
         }
         policy_plan_management_path($objects, $configAliases, $ctx['manager_ips'] ?? [], $plan);
 
@@ -1728,7 +1736,7 @@ if (!function_exists('policy_wg_alias_name')) {
      * Write the server and clients into OPNsense/wireguard, keep unmanaged instances untouched, and delete clients
      * this template issued that are no longer in the revision (revoked, or rotated under a new key).
      */
-    function policy_plan_wireguard(DOMDocument $doc, DOMElement $root, int $tpl, array $objects, array &$plan): void {
+    function policy_plan_wireguard(DOMDocument $doc, DOMElement $root, int $tpl, array $objects, array &$plan, array $ctx = []): void {
         if (!function_exists('vpn_wg_overlaps')) {
             require_once __DIR__ . '/../vpn/wireguard.php';
         }
@@ -1738,6 +1746,52 @@ if (!function_exists('policy_wg_alias_name')) {
         $srvSec = $wg ? policy_dom_child($wg, 'server') : null;
         $cliSec = $wg ? policy_dom_child($wg, 'client') : null;
         $genSec = $wg ? policy_dom_child($wg, 'general') : null;
+
+        // Removed site-to-site links: delete exactly the instance and peer they created on this firewall.
+        foreach (array_filter($objects, fn($o) => $o['kind'] === 'wg_remove') as $o) {
+            foreach ([[$srvSec, 'servers', 'server', 'wg_server'], [$cliSec, 'clients', 'client', 'wg_peer']] as [$sec, $boxName, $tag, $kind]) {
+                $box = $sec ? policy_dom_child($sec, $boxName) : null;
+                foreach ($box ? policy_dom_children($box, $tag) : [] as $n) {
+                    if (in_array($n->getAttribute('uuid'), $o['uuids'], true)) {
+                        $plan['changes'][] = ['op' => 'delete', 'kind' => $kind, 'key' => 'removed:' . $n->getAttribute('uuid'),
+                                              'identity' => (string)policy_dom_text($n, 'name'), 'fields' => [], 'object' => []];
+                        policy_dom_remove($n);
+                    }
+                }
+            }
+        }
+
+        // Networks routed into a tunnel must not capture this firewall's own networks, its WAN address or the manager.
+        $ownNets = [];
+        $wanAddrs = [];
+        if ($ifs = policy_dom_child($root, 'interfaces')) {
+            foreach (policy_dom_children($ifs) as $i) {
+                $ip = (string)policy_dom_text($i, 'ipaddr');
+                $bits = (string)policy_dom_text($i, 'subnet');
+                if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) && ctype_digit($bits)) {
+                    $ownNets[$i->nodeName] = $ip . '/' . $bits;
+                    if ($i->nodeName === 'wan') { $wanAddrs[] = $ip; }
+                }
+            }
+        }
+        foreach ($peers as $p) {
+            foreach ($p['route_check'] ?? [] as $net) {
+                foreach ($ownNets as $ifName => $own) {
+                    if ($ifName !== 'lo0' && vpn_wg_overlaps($net, $own)) {
+                        $plan['blockers'][] = "{$p['name']}: the remote network {$net} overlaps this firewall's {$ifName} network ({$own}); traffic for it would be routed into the tunnel";
+                    }
+                }
+                $peerEp = (string)($p['serveraddress'] ?? '');
+                if (filter_var($peerEp, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) && vpn_wg_overlaps($net, $peerEp . '/32')) {
+                    $plan['blockers'][] = "{$p['name']}: the remote network {$net} contains the other site's own endpoint {$peerEp}; the tunnel would route itself into the tunnel and never come up";
+                }
+                foreach (array_merge($ctx['manager_ips'] ?? [], $wanAddrs) as $addr) {
+                    if (filter_var($addr, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) && vpn_wg_overlaps($net, $addr . '/32')) {
+                        $plan['blockers'][] = "{$p['name']}: the remote network {$net} contains {$addr} (the manager or this firewall's WAN address); routing it into the tunnel could cut management off";
+                    }
+                }
+            }
+        }
         if (!$servers) {
             // Remote access removed from this template: delete the server and every client it issued.
             if (!$srvSec || !$cliSec) {
@@ -1847,7 +1901,8 @@ if (!function_exists('policy_wg_alias_name')) {
                     }
                 }
                 $pf = ['enabled' => '1', 'name' => $p['name'], 'pubkey' => $p['pubkey'], 'psk' => $p['psk'],
-                       'tunneladdress' => $p['tunneladdress'], 'serveraddress' => '', 'serverport' => '', 'keepalive' => $p['keepalive']];
+                       'tunneladdress' => $p['tunneladdress'], 'serveraddress' => (string)($p['serveraddress'] ?? ''),
+                       'serverport' => (string)($p['serverport'] ?? ''), 'keepalive' => $p['keepalive']];
                 $psum = ['name' => $p['name'], 'address' => $p['tunneladdress']];
                 $plan['managed'][] = ['kind' => 'wg_peer', 'key' => $p['key']];
                 if (isset($cliNodes[$pu])) {
@@ -1877,6 +1932,104 @@ if (!function_exists('policy_wg_alias_name')) {
             $plan['changes'][] = ['op' => 'modify', 'kind' => 'wg_general', 'key' => 'wireguard_general', 'identity' => 'WireGuard',
                                   'fields' => ['enabled' => [$before, '1']], 'object' => []];
         }
+    }
+}
+
+if (!function_exists('policy_wg_link_objects')) {
+    /**
+     * Concrete objects for one side of a WireGuard site-to-site link (3.96.0). The firewall being planned decides the
+     * side: side A takes the first host of the /30 transfer network, side B the second. Renders only in the link's
+     * own template, on one of its two firewalls, with keys that match the database.
+     */
+    function policy_wg_link_objects(array $c, array $ctx, callable $checkIface, array &$errors, string $where): array {
+        if (!function_exists('vpn_wg_valid_key')) {
+            require_once __DIR__ . '/../vpn/wireguard.php';
+        }
+        if (!function_exists('opnmgr_decrypt')) {
+            require_once __DIR__ . '/../crypto.php';
+        }
+        $q = db()->prepare('SELECT * FROM vpn_wg_links WHERE id = ?');
+        $q->execute([(int)($c['link_id'] ?? 0)]);
+        $link = $q->fetch(PDO::FETCH_ASSOC);
+        $fid = (int)($ctx['firewall_id'] ?? -1);
+        if (!$link || (int)$link['template_id'] !== (int)($ctx['template_id'] ?? -1)
+            || !in_array($fid, [(int)$link['a_firewall_id'], (int)$link['b_firewall_id']], true)) {
+            $errors[] = "{$where}: this site-to-site link does not belong to this template and firewall";
+            return [];
+        }
+        $me = $fid === (int)$link['a_firewall_id'] ? 'a' : 'b';
+        $them = $me === 'a' ? 'b' : 'a';
+        $key = (string)$c['key'];
+        $peerKey = $key . '__peer';
+        if (!empty($c['removed'])) {
+            if ($link['status'] !== 'removed') { $errors[] = "{$where}: marked removed, but the link is still active"; return []; }
+            return [['kind' => 'wg_remove', 'key' => $key . '__remove', 'origin' => $key,
+                     'uuids' => [policy_uuid((int)$ctx['template_id'], $key), policy_uuid((int)$ctx['template_id'], $peerKey)]]];
+        }
+        if ($link['status'] !== 'active') {
+            $errors[] = "{$where}: the link was removed; this revision is out of date";
+            return [];
+        }
+        foreach (['a', 'b'] as $side) {
+            if ($link["{$side}_public_key"] !== (string)($c["{$side}_public_key"] ?? '')) {
+                $errors[] = "{$where}: the keys changed after this revision was made; create a new revision from the VPN tab";
+                return [];
+            }
+        }
+        $priv = opnmgr_decrypt($link["{$me}_private_key_enc"]);
+        $psk = opnmgr_decrypt($link['psk_enc']);
+        if (!$priv || vpn_wg_public_key($priv) !== $link["{$me}_public_key"] || !$psk || !vpn_wg_valid_key($psk)) {
+            $errors[] = "{$where}: this side's keys cannot be read";
+            return [];
+        }
+        [$net, $bits] = array_pad(explode('/', (string)$c['tunnel_cidr'], 2), 2, '');
+        $base = ip2long($net);
+        if ($base === false || $bits !== '30' || ($base & 3) !== 0) {
+            $errors[] = "{$where}: the transfer network must be an aligned /30";
+            return [];
+        }
+        $ip = ['a' => long2ip($base + 1), 'b' => long2ip($base + 2)];
+        $name = (string)$c['name'];
+        if (!vpn_wg_valid_name($name)) { $errors[] = "{$where}: name '{$name}' is not valid on the firewall"; }
+        $myNets = array_values(array_map('strval', (array)$c["{$me}_networks"]));
+        $theirNets = array_values(array_map('strval', (array)$c["{$them}_networks"]));
+        foreach (array_merge($myNets, $theirNets) as $n) {
+            if (!policy_valid_ip($n) && !policy_valid_cidr($n)) { $errors[] = "{$where}: '{$n}' is not a network"; }
+        }
+        foreach ($myNets as $m) {
+            foreach ($theirNets as $t) {
+                if (vpn_wg_overlaps($m, $t)) { $errors[] = "{$where}: {$m} on this side overlaps {$t} on the other side; the sites need distinct networks"; }
+            }
+        }
+        $wan = (string)$c["{$me}_wan_interface"];
+        $checkIface($wan, $where);
+        if ($errors) {
+            return [];
+        }
+        $tpl = (int)$ctx['template_id'];
+        $port = (string)$c["{$me}_port"];
+        $label = 'WireGuard link ' . $name;
+        $local = 'OPNMGR_WG_S2S_' . (int)$link['id'] . '_LOCAL';
+        $remote = 'OPNMGR_WG_S2S_' . (int)$link['id'] . '_REMOTE';
+        return [
+            ['kind' => 'wg_server', 'key' => $key, 'origin' => $key, 'name' => $name, 'port' => $port,
+             'tunneladdress' => $ip[$me] . '/30', 'tunnel_cidr' => (string)$c['tunnel_cidr'], 'privkey' => $priv,
+             'pubkey' => $link["{$me}_public_key"], 'peer_dns' => '', 'endpoint' => '', 'peer_keys' => [$peerKey], 'known_peer_keys' => [$peerKey]],
+            ['kind' => 'wg_peer', 'key' => $peerKey, 'origin' => $key, 'name' => $name . ' peer', 'pubkey' => $link["{$them}_public_key"],
+             'psk' => $psk, 'tunneladdress' => implode(',', array_merge([$ip[$them] . '/32'], $theirNets)),
+             'serveraddress' => (string)$c["{$them}_endpoint"], 'serverport' => (string)$c["{$them}_port"],
+             'keepalive' => (string)(int)$c['keepalive'], 'route_check' => $theirNets],
+            ['kind' => 'alias', 'key' => $key . '__local', 'origin' => $key, 'name' => $local, 'alias_type' => 'network',
+             'content' => $myNets, 'description' => $label . ': networks at this site'],
+            ['kind' => 'alias', 'key' => $key . '__remote', 'origin' => $key, 'name' => $remote, 'alias_type' => 'network',
+             'content' => $theirNets, 'description' => $label . ': networks at the other site'],
+            ['kind' => 'rule', 'key' => $key . '__wan', 'origin' => $key, 'action' => 'pass', 'interfaces' => [$wan], 'direction' => 'in',
+             'ipprotocol' => 'inet', 'protocol' => 'udp', 'source' => 'any', 'source_port' => '', 'destination' => 'self',
+             'destination_port' => $port, 'log' => false, 'floating' => false, 'position' => 'top', 'description' => $label . ': tunnel'],
+            ['kind' => 'rule', 'key' => $key . '__in', 'origin' => $key, 'action' => 'pass', 'interfaces' => ['wireguard'], 'direction' => 'in',
+             'ipprotocol' => 'inet', 'protocol' => 'any', 'source' => $remote, 'source_port' => '', 'destination' => $local,
+             'destination_port' => '', 'log' => false, 'floating' => false, 'position' => 'top', 'description' => $label . ': other site to this site'],
+        ];
     }
 }
 

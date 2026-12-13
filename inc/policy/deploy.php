@@ -275,7 +275,12 @@ if (!function_exists('policy_deployment_create')) {
      *
      * @return array{ok:bool, error:string, id:int}
      */
-    function policy_deployment_create(int $revisionId, array $firewallIds, string $notes = ''): array {
+    /**
+     * $opts (3.96.0): coordination 'all_or_nothing' applies every target together, confirms them together and rolls
+     * them all back when one fails; link_check [{firewall_id, peer_public_key}] requires a fresh WireGuard handshake on
+     * each before the confirms are queued (site-to-site links).
+     */
+    function policy_deployment_create(int $revisionId, array $firewallIds, string $notes = '', array $opts = []): array {
         $fail = fn(string $e) => ['ok' => false, 'error' => $e, 'id' => 0];
         $rev = policy_revision_get($revisionId);
         if (!$rev || $rev['status'] !== 'published') {
@@ -304,8 +309,10 @@ if (!function_exists('policy_deployment_create')) {
                                     <=> [$rings[$b['fw']['update_ring'] ?? 'production'] ?? 2, $b['fw']['hostname']]);
         $roles = policy_ha_roles($targets);
 
-        db()->prepare('INSERT INTO policy_deployments (template_id, revision_id, notes, created_by) VALUES (?,?,?,?)')
-            ->execute([(int)$rev['template_id'], $revisionId, substr($notes, 0, 255) ?: null, policy_actor()]);
+        $coord = ($opts['coordination'] ?? 'sequential') === 'all_or_nothing' ? 'all_or_nothing' : 'sequential';
+        db()->prepare('INSERT INTO policy_deployments (template_id, revision_id, notes, created_by, coordination, link_check) VALUES (?,?,?,?,?,?)')
+            ->execute([(int)$rev['template_id'], $revisionId, substr($notes, 0, 255) ?: null, policy_actor(), $coord,
+                       !empty($opts['link_check']) ? json_encode(array_values($opts['link_check'])) : null]);
         $depId = (int)db()->lastInsertId();
 
         $i = 0;
@@ -494,7 +501,7 @@ if (!function_exists('policy_target_update')) {
 
 if (!function_exists('policy_target_get')) {
     function policy_target_get(int $id): ?array {
-        $s = db()->prepare('SELECT t.*, d.revision_id, d.template_id, d.status AS deployment_status
+        $s = db()->prepare('SELECT t.*, d.revision_id, d.template_id, d.status AS deployment_status, d.coordination
                               FROM policy_deployment_targets t JOIN policy_deployments d ON d.id = t.deployment_id WHERE t.id = ?');
         $s->execute([$id]);
         return $s->fetch(PDO::FETCH_ASSOC) ?: null;
@@ -512,8 +519,21 @@ if (!function_exists('policy_dispatch_next')) {
             return ['ok' => false, 'error' => 'Deployment is not running'];
         }
         $byFw = [];
+        $coordinated = ($dep['coordination'] ?? 'sequential') === 'all_or_nothing';
+        if ($coordinated) {
+            // All together: start every approved target now; the coordinated step confirms or rolls back as one.
+            $started = [];
+            foreach ($dep['targets'] as $t) {
+                if ($t['status'] === 'approved' && $t['ha_role'] !== 'secondary_verify') {
+                    $started[] = policy_target_start((int)$t['id']);
+                }
+            }
+            if ($started) {
+                return ['ok' => true, 'error' => '', 'started' => count($started)];
+            }
+        }
         foreach ($dep['targets'] as $t) {
-            if (in_array($t['status'], ['pre_backup', 'applying', 'verifying', 'confirming'], true)) {
+            if (in_array($t['status'], ['pre_backup', 'applying', 'verifying', 'awaiting_peers', 'confirming'], true)) {
                 return ['ok' => true, 'error' => '', 'waiting' => (int)$t['id']];
             }
             if (in_array($t['status'], ['failed', 'rolled_back'], true)) {
@@ -653,7 +673,10 @@ if (!function_exists('policy_target_start')) {
         }
 
         $token = bin2hex(random_bytes(32));
-        $window = max(300, (int)policy_setting('policy_recovery_window_seconds', '900'));
+        // A coordinated change waits for every firewall and for the tunnel before anyone confirms: a longer window.
+        $window = ($t['coordination'] ?? 'sequential') === 'all_or_nothing'
+            ? max(600, (int)policy_setting('policy_coordinated_window_seconds', '1800'))
+            : max(300, (int)policy_setting('policy_recovery_window_seconds', '900'));
         $script = policy_build_apply_script(platform_adapter($fw), [
             'target_id' => $targetId, 'firewall_id' => $fid, 'token' => $token,
             'base_sha' => $plan['base_fingerprint'], 'artifact_sha' => $plan['artifact_sha256'], 'window' => $window,
@@ -853,16 +876,16 @@ if (!function_exists('policy_reconcile')) {
                         $stats['failed']++;
                         continue;
                     }
-                    $q = queue_firewall_command((int)$t['firewall_id'], policy_build_confirm_script(platform_adapter($fw), (int)$id),
-                        sprintf('Confirm template apply (deployment #%d)', $t['deployment_id']),
-                        ['is_raw' => false, 'action' => 'policy_confirm', 'risk' => 'HIGH', 'parameters' => ['target_id' => (int)$id]]);
-                    if (!$q['ok']) {
-                        policy_target_rollback($t, 'Could not queue the confirm: ' . $q['error']);
+                    if (($t['coordination'] ?? 'sequential') === 'all_or_nothing') {
+                        policy_target_update((int)$id, ['status' => 'awaiting_peers',
+                            'detail' => 'Read-back verified; waiting for the other firewall(s) and the tunnel before confirming']);
+                        $stats['advanced']++;
+                        continue;
+                    }
+                    if (!policy_queue_confirm($t, $fw)) {
                         $stats['failed']++;
                         continue;
                     }
-                    policy_target_update((int)$id, ['status' => 'confirming', 'confirm_command_id' => $q['command_id'],
-                        'detail' => 'Read-back verified; confirm queued']);
                     $stats['advanced']++;
                     continue;
                 }
@@ -884,6 +907,14 @@ if (!function_exists('policy_reconcile')) {
             } catch (Throwable $e) {
                 error_log('OPNMGR: policy_reconcile target ' . $id . ': ' . $e->getMessage());
             }
+        }
+        // Coordinated deployments: confirm together, or roll back together.
+        foreach (db()->query('SELECT DISTINCT d.id FROM policy_deployments d JOIN policy_deployment_targets t ON t.deployment_id = d.id
+                               WHERE d.coordination = "all_or_nothing"
+                                 AND t.status IN ("applying","verifying","awaiting_peers")')->fetchAll(PDO::FETCH_COLUMN) as $d) {
+            $r = policy_coordinated_step((int)$d);
+            $stats['advanced'] += $r['confirmed'];
+            $stats['failed'] += $r['rolled_back'];
         }
         // Carry running deployments forward.
         foreach (db()->query('SELECT id FROM policy_deployments WHERE status = "running"')->fetchAll(PDO::FETCH_COLUMN) as $d) {
@@ -925,3 +956,112 @@ if (!function_exists('policy_target_succeed')) {
             'object_id' => (string)$t['id'], 'firewall_id' => (int)$t['firewall_id'], 'message' => $detail]);
     }
 }
+
+
+if (!function_exists('policy_queue_confirm')) {
+    /** Queue the confirm for a verified target; rolls it back when the confirm cannot be queued. */
+    function policy_queue_confirm(array $t, ?array $fw): bool {
+        $q = $fw ? queue_firewall_command((int)$t['firewall_id'], policy_build_confirm_script(platform_adapter($fw), (int)$t['id']),
+            sprintf('Confirm template apply (deployment #%d)', $t['deployment_id']),
+            ['is_raw' => false, 'action' => 'policy_confirm', 'risk' => 'HIGH', 'parameters' => ['target_id' => (int)$t['id']]])
+            : ['ok' => false, 'error' => 'firewall not found'];
+        if (!$q['ok']) {
+            policy_target_rollback($t, 'Could not queue the confirm: ' . $q['error']);
+            return false;
+        }
+        policy_target_update((int)$t['id'], ['status' => 'confirming', 'confirm_command_id' => $q['command_id'],
+            'detail' => 'Read-back verified; confirm queued']);
+        return true;
+    }
+}
+
+if (!function_exists('policy_link_check_status')) {
+    /**
+     * For each [firewall_id, peer_public_key]: has the firewall's agent reported a WireGuard handshake with that peer
+     * after $since (the last apply)? The handshake must be recent at the time of the report (5 minutes), so a stale
+     * row from before the change never counts.
+     * @return array{ok:bool, missing:string[]}
+     */
+    function policy_link_check_status(array $checks, string $since): array {
+        $missing = [];
+        foreach ($checks as $c) {
+            $q = db()->prepare("SELECT 1 FROM firewall_vpn_tunnels
+                                 WHERE firewall_id = ? AND vpn_type = 'wireguard' AND peer = ? AND latest_handshake IS NOT NULL
+                                   AND updated_at > ? AND latest_handshake >= DATE_SUB(?, INTERVAL 120 SECOND)
+                                   AND TIMESTAMPDIFF(SECOND, latest_handshake, updated_at) <= 300");
+            $q->execute([(int)$c['firewall_id'], (string)$c['peer_public_key'], $since, $since]);
+            if (!$q->fetchColumn()) {
+                $fw = platform_firewall((int)$c['firewall_id']);
+                $missing[] = $fw['hostname'] ?? ('#' . $c['firewall_id']);
+            }
+        }
+        return ['ok' => !$missing, 'missing' => $missing];
+    }
+}
+
+if (!function_exists('policy_coordinated_step')) {
+    /**
+     * One step of an all-or-nothing deployment (3.96.0):
+     *   - any target failed or rolled back: roll back every target still applying, verifying or waiting;
+     *   - every written target verified (awaiting_peers) and the link check passes: queue every confirm;
+     *   - otherwise, past the earliest recovery deadline minus a margin: roll everything back (each device would revert
+     *     at its own deadline anyway; this makes it prompt and recorded).
+     * @return array{confirmed:int, rolled_back:int}
+     */
+    function policy_coordinated_step(int $deploymentId): array {
+        $out = ['confirmed' => 0, 'rolled_back' => 0];
+        $dep = policy_deployment_get($deploymentId);
+        if (!$dep || ($dep['coordination'] ?? '') !== 'all_or_nothing') {
+            return $out;
+        }
+        $written = array_values(array_filter($dep['targets'], fn($t) => $t['ha_role'] !== 'secondary_verify'
+            && !in_array($t['status'], ['skipped', 'cancelled', 'planned', 'blocked', 'stale'], true)));
+        $inflight = array_values(array_filter($written, fn($t) => in_array($t['status'], ['applying', 'verifying', 'awaiting_peers'], true)));
+        $failed = array_values(array_filter($written, fn($t) => in_array($t['status'], ['failed', 'rolled_back'], true)));
+        $rollAll = function (string $why) use ($inflight, &$out) {
+            foreach ($inflight as $t) {
+                $full = policy_target_get((int)$t['id']);
+                if ($full && in_array($full['status'], ['applying', 'verifying', 'awaiting_peers'], true)) {
+                    policy_target_rollback($full, $why);
+                    $out['rolled_back']++;
+                }
+            }
+        };
+        if ($failed) {
+            $names = implode(', ', array_map(fn($t) => $t['hostname'], $failed));
+            $rollAll("Rolled back with the rest of a coordinated change: {$names} did not complete, so no firewall keeps half of it");
+            return $out;
+        }
+        if (!$written || array_filter($written, fn($t) => $t['status'] !== 'awaiting_peers')) {
+            return $out;   // someone is still applying or verifying
+        }
+        $deadlines = array_filter(array_map(fn($t) => $t['recovery_deadline'] ? strtotime($t['recovery_deadline']) : null, $written));
+        $earliest = $deadlines ? min($deadlines) : time() + 3600;
+        $lastApplied = max(array_map(fn($t) => (string)$t['applied_at'], $written));
+        $checks = json_decode((string)($dep['link_check'] ?? ''), true) ?: [];
+        $link = $checks ? policy_link_check_status($checks, $lastApplied) : ['ok' => true, 'missing' => []];
+        if ($link['ok']) {
+            foreach ($written as $t) {
+                $full = policy_target_get((int)$t['id']);
+                if (policy_queue_confirm($full, platform_firewall((int)$t['firewall_id']))) {
+                    $out['confirmed']++;
+                }
+            }
+            if ($checks) {
+                audit_log('policy.deployment.link_up', ['actor_type' => 'system', 'object_type' => 'policy_deployment',
+                    'object_id' => (string)$deploymentId, 'message' => "Deployment #{$deploymentId}: tunnel handshake seen on every side; confirming"]);
+            }
+            return $out;
+        }
+        if (time() > $earliest - 180) {
+            $rollAll('The tunnel did not come up before the recovery deadline (no handshake reported by ' . implode(', ', $link['missing'])
+                     . '); rolling back every side');
+            return $out;
+        }
+        foreach ($written as $t) {
+            policy_target_update((int)$t['id'], ['detail' => 'Verified; waiting for a tunnel handshake on ' . implode(', ', $link['missing'])]);
+        }
+        return $out;
+    }
+}
+

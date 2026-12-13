@@ -2385,7 +2385,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     // #vpn opens the VPN tab (linked from the VPN pages and the topology).
-    if (window.location.hash === '#vpn' && document.getElementById('vpn-tab')) {
+    if ((window.location.hash === '#vpn' || new URLSearchParams(window.location.search).has('s2s_peer')) && document.getElementById('vpn-tab')) {
         new bootstrap.Tab(document.getElementById('vpn-tab')).show();
     }
 

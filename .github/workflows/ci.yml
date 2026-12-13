@@ -422,6 +422,11 @@ jobs:
       - name: VPN remote access suite
         run: php tests/vpn_remote_access_test.php
 
+      # VPN Manager: WireGuard site-to-site links and all-or-nothing deployments (both sides confirmed only after a
+      # handshake on both; one failure or no handshake rolls both back).
+      - name: VPN site-to-site suite
+        run: php tests/vpn_site_to_site_test.php
+
       # A call to a function that does not exist is a fatal that only appears
       # when that line is reached. verify2fa.php called clear2FA() on a correct
       # code; two-factor could not be completed by anyone.

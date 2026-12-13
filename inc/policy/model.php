@@ -156,6 +156,32 @@ if (!function_exists('policy_component_catalog')) {
                 ],
                 'sync' => ['wireguard', 'aliases', 'rules'],
             ],
+            // VPN Manager (3.96.0): one WireGuard site-to-site link. The same content is deployed to both firewalls and
+            // each renders its own side; internal, written only by the VPN site-to-site service.
+            'wireguard_site_to_site' => [
+                'label'    => 'WireGuard site-to-site link (VPN Manager)',
+                'internal' => true,
+                'fields'   => [
+                    'link_id'         => ['int', true, null],
+                    'name'            => ['text', true, null],
+                    'tunnel_cidr'     => ['cidr', true, null],
+                    'keepalive'       => ['int', false, 25],
+                    'a_firewall_id'   => ['int', true, null],
+                    'a_port'          => ['port', true, null],
+                    'a_endpoint'      => ['host', true, null],
+                    'a_wan_interface' => ['interface', false, 'wan'],
+                    'a_networks'      => ['list:network', true, null],
+                    'a_public_key'    => ['text', true, null],
+                    'b_firewall_id'   => ['int', true, null],
+                    'b_port'          => ['port', true, null],
+                    'b_endpoint'      => ['host', true, null],
+                    'b_wan_interface' => ['interface', false, 'wan'],
+                    'b_networks'      => ['list:network', true, null],
+                    'b_public_key'    => ['text', true, null],
+                    'removed'         => ['bool', false, false],
+                ],
+                'sync' => ['wireguard', 'aliases', 'rules'],
+            ],
             'remote_syslog' => [
                 'label'  => 'Remote syslog destination',
                 'fields' => [
@@ -515,6 +541,9 @@ if (!function_exists('policy_component_compat')) {
             'wireguard_remote_access' => $family === 'opnsense'
                 ? ['supported' => true, 'reason' => '', 'target' => 'OPNsense/wireguard (server, clients) + alias + MVC rules']
                 : $no('WireGuard remote access is implemented for OPNsense only (pfSense keeps WireGuard in a package with a different configuration)'),
+            'wireguard_site_to_site' => $family === 'opnsense'
+                ? ['supported' => true, 'reason' => '', 'target' => 'OPNsense/wireguard (server, peer) + aliases + MVC rules']
+                : $no('WireGuard site-to-site is implemented for OPNsense only'),
             'dns_servers' => ['supported' => true, 'reason' => '', 'target' => 'system/dnsserver'],
             'ntp_servers' => ['supported' => true, 'reason' => '', 'target' => 'system/timeservers'],
             'remote_syslog' => $family === 'pfsense'

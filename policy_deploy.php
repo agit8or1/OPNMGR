@@ -130,6 +130,11 @@ include __DIR__ . '/inc/header.php';
             <small class="text-muted">Planned by <?php echo $h($dep['created_by']); ?> <?php echo $h($dep['created_at']); ?>
                 <?php if ($dep['approved_by']): ?> · approved by <?php echo $h($dep['approved_by']); ?> <?php echo $h($dep['approved_at']); ?><?php endif; ?>
                 <?php if ($dep['detail']): ?><br><?php echo $h($dep['detail']); ?><?php endif; ?></small>
+            <?php if (($dep['coordination'] ?? '') === 'all_or_nothing'): ?>
+            <div class="alert alert-info small mt-2 mb-0"><strong>All or nothing.</strong> Every firewall below applies at the same time and waits
+                (<em>awaiting peers</em>) until all are verified<?php echo !empty($dep['link_check']) ? ' and each reports a handshake on the tunnel' : ''; ?>;
+                only then are they confirmed together. If one fails, or that does not happen before the recovery deadline, all of them are rolled back.</div>
+            <?php endif; ?>
         </div>
         <div class="d-flex gap-2">
             <?php if ($dep['status'] === 'planned' && $approvable && can('template.approve')): ?>

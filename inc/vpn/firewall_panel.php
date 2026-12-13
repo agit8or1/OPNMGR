@@ -103,6 +103,7 @@ if (!function_exists('vpn_firewall_panel')) {
         <p class="small text-muted mt-2 mb-0">From the latest configuration backup<?= !empty($d['device']['config_time']) ? ' (' . $h($d['device']['config_time']) . ')' : '' ?> and the agent's telemetry<?= !empty($d['device']['telemetry_at']) ? ' (' . $h($d['device']['telemetry_at']) . ')' : '' ?>. No secrets are read or shown.</p>
         <?php endif; ?>
         <?php vpn_remote_access_panel($fw); ?>
+        <?php vpn_site_to_site_panel($fw); ?>
         <?php
     }
 
@@ -237,8 +238,131 @@ if (!function_exists('vpn_firewall_panel')) {
           <button class="btn btn-sm btn-outline-danger"><i class="fas fa-trash" aria-hidden="true"></i>Remove remote access</button>
         </form>
         <?php endif; ?>
-        <p class="small text-muted mt-2 mb-0">Changes are applied through the policy pipeline (approve, then apply, with backup and automatic rollback).
-          Connecting two sites comes next in the VPN Manager.</p>
+        <p class="small text-muted mt-2 mb-0">Changes are applied through the policy pipeline (approve, then apply, with backup and automatic rollback).</p>
+        </section>
+        <?php
+    }
+
+    /** WireGuard site-to-site links of this firewall (VPN Manager, 3.96.0). */
+    function vpn_site_to_site_panel(array $fw): void
+    {
+        require_once __DIR__ . '/site_to_site.php';
+        $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+        $id = (int)$fw['id'];
+        $can = function_exists('can') && can('vpn.configure');
+        $csrf = function_exists('csrf_token') ? csrf_token() : '';
+        echo '<section class="mt-4" aria-labelledby="s2s-title"><h3 class="section-title" id="s2s-title">Site-to-site links (WireGuard)</h3>';
+        if (platform_adapter($fw)->family() !== 'opnsense') {
+            echo '<div class="empty-state">Site-to-site links are available between verified OPNsense firewalls.</div></section>';
+            return;
+        }
+        try {
+            $links = vpn_s2s_links_for($id);
+        } catch (Throwable $e) {
+            echo '<div class="error-state" role="alert">Site-to-site links need the 3.96.0 database migration (scripts/migrate.php).</div></section>';
+            return;
+        }
+        $hs = [];
+        try {
+            $q = db()->prepare("SELECT peer, latest_handshake FROM firewall_vpn_tunnels WHERE firewall_id = ? AND vpn_type = 'wireguard'");
+            $q->execute([$id]);
+            foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $r) { $hs[(string)$r['peer']] = $r['latest_handshake']; }
+        } catch (Throwable $e) {}
+        if ($links): ?>
+        <div class="table-responsive" role="region" aria-label="Site-to-site links" tabindex="0">
+          <table class="table mb-3">
+            <thead><tr><th scope="col">Link</th><th scope="col">Other site</th><th scope="col">Networks here</th><th scope="col">Networks there</th>
+              <th scope="col">Last change</th><th scope="col">Last handshake</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+            <tbody>
+            <?php foreach ($links as $l):
+                $me = (int)$l['a_firewall_id'] === $id ? 'a' : 'b';
+                $them = $me === 'a' ? 'b' : 'a';
+                $dep = vpn_s2s_last_deployment($l);
+                $states = $dep ? array_unique(array_column($dep['targets'], 'status')) : [];
+            ?>
+              <tr>
+                <td class="fw-medium"><?= $h($l['name']) ?><div class="small text-muted font-monospace"><?= $h($l['tunnel_cidr']) ?></div></td>
+                <td><a href="/firewall_details.php?id=<?= (int)$l["{$them}_firewall_id"] ?>#vpn"><?= $h($l["{$them}_hostname"]) ?></a>
+                  <div class="small text-muted font-monospace"><?= $h($l["{$them}_endpoint"]) ?>:<?= (int)$l["{$them}_port"] ?></div></td>
+                <td class="small font-monospace"><?= $h(implode(', ', json_decode((string)$l["{$me}_networks"], true) ?: [])) ?></td>
+                <td class="small font-monospace"><?= $h(implode(', ', json_decode((string)$l["{$them}_networks"], true) ?: [])) ?></td>
+                <td class="small"><?php if ($dep): ?><a href="/policy_deploy.php?id=<?= (int)$dep['id'] ?>">#<?= (int)$dep['id'] ?></a>
+                  <?= $h(implode(', ', array_map(fn($s) => str_replace('_', ' ', (string)$s), $states))) ?><?php endif; ?></td>
+                <td class="small"><?= !empty($hs[$l["{$them}_public_key"]]) ? $h($hs[$l["{$them}_public_key"]]) : '<span class="text-muted">-</span>' ?></td>
+                <td class="text-end"><?php if ($can): ?>
+                  <form method="post" action="/vpn_site_to_site.php" data-confirm="Remove the link <?= $h($l['name']) ?> from both firewalls? Traffic between the sites stops once applied." data-confirm-danger>
+                    <input type="hidden" name="csrf" value="<?= $h($csrf) ?>"><input type="hidden" name="firewall_id" value="<?= $id ?>">
+                    <input type="hidden" name="action" value="remove"><input type="hidden" name="link_id" value="<?= (int)$l['id'] ?>">
+                    <button class="icon-button" title="Remove link" aria-label="Remove link <?= $h($l['name']) ?>"><i class="fas fa-link-slash" aria-hidden="true"></i></button></form>
+                <?php endif; ?></td>
+              </tr>
+            <?php endforeach; ?>
+            </tbody>
+          </table>
+        </div>
+        <?php else: ?>
+        <p class="small text-muted">Connect this site's network with another managed site over an encrypted WireGuard tunnel. Both firewalls are
+          changed together and rolled back together if the tunnel does not come up.</p>
+        <?php endif;
+        if (!$can) {
+            echo '</section>';
+            return;
+        }
+        // Step 1: choose the other firewall. Step 2 (?s2s_peer=): settings suggested from both backups.
+        $linked = [];
+        foreach ($links as $l) { $linked[(int)$l['a_firewall_id']] = true; $linked[(int)$l['b_firewall_id']] = true; }
+        [$sw, $sp] = scope_sql('f.customer_id');
+        $q = db()->prepare("SELECT f.id, f.hostname, c.name AS customer_name FROM firewalls f LEFT JOIN customers c ON c.id = f.customer_id
+                             WHERE f.platform_family = 'opnsense' AND f.platform_verified_at IS NOT NULL AND f.id <> ? AND {$sw} ORDER BY c.name, f.hostname");
+        $q->execute(array_merge([$id], $sp));
+        $candidates = array_values(array_filter($q->fetchAll(PDO::FETCH_ASSOC), fn($c) => !isset($linked[(int)$c['id']])));
+        $peerId = (int)($_GET['s2s_peer'] ?? 0);
+        $peer = null;
+        foreach ($candidates as $c) { if ((int)$c['id'] === $peerId) { $peer = platform_firewall($peerId); } }
+        if (!$candidates) {
+            echo '<p class="small text-muted mb-0">No other verified OPNsense firewall in your scope to connect to.</p></section>';
+            return;
+        }
+        if (!$peer): ?>
+        <form method="get" action="/firewall_details.php" class="row g-2 align-items-end content-narrow">
+          <input type="hidden" name="id" value="<?= $id ?>">
+          <div class="col-md-7"><label class="form-label" for="s2s-peer">Connect to another location</label>
+            <select class="form-select" id="s2s-peer" name="s2s_peer" required><option value="">Choose a firewall</option>
+              <?php foreach ($candidates as $c): ?><option value="<?= (int)$c['id'] ?>"><?= $h(($c['customer_name'] ? $c['customer_name'] . ' / ' : '') . $c['hostname']) ?></option><?php endforeach; ?>
+            </select></div>
+          <div class="col-md-auto"><button class="btn btn-secondary">Next</button></div>
+        </form>
+        <?php else:
+            $sg = vpn_s2s_suggest($fw, $peer);
+            foreach ($sg['notes'] as $n) { echo '<div class="alert alert-info small">' . $h($n) . '</div>'; }
+        ?>
+        <form method="post" action="/vpn_site_to_site.php" class="card card-body vstack gap-3" id="s2s-form" aria-label="Connect two locations">
+          <input type="hidden" name="csrf" value="<?= $h($csrf) ?>"><input type="hidden" name="firewall_id" value="<?= $id ?>">
+          <input type="hidden" name="action" value="create"><input type="hidden" name="peer_id" value="<?= (int)$peer['id'] ?>">
+          <div class="row g-3">
+            <div class="col-md-6"><label class="form-label" for="s2s-name">Link name</label><input class="form-control" id="s2s-name" name="name" value="<?= $h($sg['name']) ?>" maxlength="64" required></div>
+            <div class="col-md-6"><label class="form-label" for="s2s-cidr">Transfer network (/30)</label><input class="form-control" id="s2s-cidr" name="tunnel_cidr" value="<?= $h($sg['tunnel_cidr']) ?>" required>
+              <div class="form-text">Overlaps nothing on either firewall.</div></div>
+          </div>
+          <div class="row g-3">
+            <?php foreach (['a' => $fw, 'b' => $peer] as $s => $f): ?>
+            <fieldset class="col-md-6"><legend class="fs-6 fw-semibold"><?= $s === 'a' ? 'This site' : 'Other site' ?>: <?= $h($f['hostname']) ?></legend>
+              <label class="form-label" for="s2s-<?= $s ?>-ep">Public address (WAN)</label>
+              <input class="form-control mb-2" id="s2s-<?= $s ?>-ep" name="<?= $s ?>_endpoint" value="<?= $h($sg["{$s}_endpoint"]) ?>" required>
+              <div class="row g-2 mb-2"><div class="col-6"><label class="form-label" for="s2s-<?= $s ?>-port">UDP port</label>
+                <input class="form-control" id="s2s-<?= $s ?>-port" name="<?= $s ?>_port" type="number" min="1024" max="65535" value="<?= (int)$sg["{$s}_port"] ?>" required></div>
+                <div class="col-6"><label class="form-label" for="s2s-<?= $s ?>-wan">WAN interface</label>
+                <input class="form-control" id="s2s-<?= $s ?>-wan" name="<?= $s ?>_wan_interface" value="wan" required></div></div>
+              <label class="form-label" for="s2s-<?= $s ?>-nets">Networks the other site reaches</label>
+              <input class="form-control" id="s2s-<?= $s ?>-nets" name="<?= $s ?>_networks" value="<?= $h(implode(', ', $sg["{$s}_networks"])) ?>" required>
+            </fieldset>
+            <?php endforeach; ?>
+          </div>
+          <div class="d-flex gap-2 align-items-center"><button class="btn btn-primary"><i class="fas fa-link" aria-hidden="true"></i>Plan the link</button>
+            <a class="btn btn-secondary" href="/firewall_details.php?id=<?= $id ?>#vpn">Cancel</a>
+            <span class="small text-muted">Plans both firewalls together; nothing is sent until it is approved.</span></div>
+        </form>
+        <?php endif; ?>
         </section>
         <?php
     }

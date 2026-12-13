@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.95.0.
+-- Generated from the reference installation for OPNManager v3.96.0.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -1862,7 +1862,7 @@ CREATE TABLE IF NOT EXISTS `policy_deployment_targets` (
   `order_index` int(11) NOT NULL DEFAULT 0 COMMENT 'Ring order, then hostname',
   `ring` varchar(16) DEFAULT NULL,
   `ha_role` enum('standalone','primary','secondary_verify') NOT NULL DEFAULT 'standalone',
-  `status` enum('planned','blocked','stale','approved','pre_backup','applying','verifying','confirming','succeeded','failed','rolled_back','held','skipped','cancelled') NOT NULL DEFAULT 'planned',
+  `status` enum('planned','blocked','stale','approved','pre_backup','applying','verifying','awaiting_peers','confirming','succeeded','failed','rolled_back','held','skipped','cancelled') NOT NULL DEFAULT 'planned',
   `approvable` tinyint(1) NOT NULL DEFAULT 0,
   `base_backup_id` int(11) DEFAULT NULL,
   `base_fingerprint` char(64) DEFAULT NULL COMMENT 'sha256 of the raw base config bytes',
@@ -1910,6 +1910,8 @@ CREATE TABLE IF NOT EXISTS `policy_deployments` (
   `started_at` datetime DEFAULT NULL,
   `finished_at` datetime DEFAULT NULL,
   `detail` text DEFAULT NULL,
+  `coordination` enum('sequential','all_or_nothing') NOT NULL DEFAULT 'sequential' COMMENT 'all_or_nothing: targets apply together, are confirmed together after link_check, and roll back together',
+  `link_check` text DEFAULT NULL COMMENT 'JSON [{firewall_id, peer_public_key}]: a fresh WireGuard handshake required on each before confirming',
   PRIMARY KEY (`id`),
   KEY `idx_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
@@ -2789,6 +2791,39 @@ CREATE TABLE IF NOT EXISTS `vpn_peer_pairings` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `vpn_wg_links` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `template_id` int(11) DEFAULT NULL,
+  `name` varchar(64) NOT NULL COMMENT 'Instance name on both firewalls',
+  `tunnel_cidr` varchar(43) NOT NULL COMMENT 'A /30 transfer network: side A takes the first host, side B the second',
+  `keepalive` int(11) NOT NULL DEFAULT 25,
+  `a_firewall_id` int(11) NOT NULL,
+  `a_port` int(11) NOT NULL,
+  `a_endpoint` varchar(255) NOT NULL,
+  `a_wan_interface` varchar(32) NOT NULL DEFAULT 'wan',
+  `a_networks` text NOT NULL COMMENT 'JSON: networks behind side A that side B reaches',
+  `a_public_key` varchar(64) NOT NULL,
+  `a_private_key_enc` text NOT NULL,
+  `b_firewall_id` int(11) NOT NULL,
+  `b_port` int(11) NOT NULL,
+  `b_endpoint` varchar(255) NOT NULL,
+  `b_wan_interface` varchar(32) NOT NULL DEFAULT 'wan',
+  `b_networks` text NOT NULL,
+  `b_public_key` varchar(64) NOT NULL,
+  `b_private_key_enc` text NOT NULL,
+  `psk_enc` text NOT NULL,
+  `status` enum('active','removed') NOT NULL DEFAULT 'active',
+  `created_by` varchar(64) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NULL DEFAULT NULL ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_a` (`a_firewall_id`,`status`),
+  KEY `idx_b` (`b_firewall_id`,`status`),
+  KEY `idx_template` (`template_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE IF NOT EXISTS `vpn_wg_peers` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `server_id` int(11) NOT NULL,
@@ -3078,4 +3113,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0041_s
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0042_security_geoip.sql', '467e209afaa967364402c30f2dfb796fdeb6f96ac4baf60c7a18417d5bbaa98d');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0043_firewall_locations.sql', '13121a0a6df84d3f14aa31e6936369c73941860c34192d84cfed083eae304a7f');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0044_vpn_remote_access.sql', 'd6898845fffaa26f781b8d1b0c1b748acd11e7c8a6fa686fb7fa76ab0310bfd1');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0045_vpn_site_to_site.sql', '492fd065e49c0593a2f36da4584357eca84664882f48b29f19e432ce6e7b8d46');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');
