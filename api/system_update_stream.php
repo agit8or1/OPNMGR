@@ -52,7 +52,22 @@ $db_pass = env('DB_PASS', '');
 $db_backup = $backup_dir . '/database.sql';
 
 $output = [];
-exec("mysqldump -h " . escapeshellarg($db_host) . " -u " . escapeshellarg($db_user) . " -p" . escapeshellarg($db_pass) . " " . escapeshellarg($db_name) . " > " . escapeshellarg($db_backup) . " 2>&1", $output, $rc);
+// Credentials go in a private option file, never on the command line (visible to every local user in ps). The
+// dump is written owner-only, and mysqldump's stderr is kept out of the SQL file.
+require_once __DIR__ . '/../inc/system_backup.php';
+$rc = 1;
+$dbDefaults = null;
+try {
+    $dbDefaults = sysbackup_defaults_file($db_host, $db_user, $db_pass);
+    $oldUmask = umask(0077);
+    exec('mysqldump --defaults-extra-file=' . escapeshellarg($dbDefaults) . ' --single-transaction --no-tablespaces '
+         . escapeshellarg($db_name) . ' > ' . escapeshellarg($db_backup) . ' 2>/dev/null', $output, $rc);
+    umask($oldUmask);
+} catch (Throwable $e) {
+    error_log('system_update_stream: database backup option file: ' . $e->getMessage());
+} finally {
+    if ($dbDefaults !== null) { @unlink($dbDefaults); }
+}
 if ($rc === 0) {
     sendEvent('db_backup', 'Database backed up successfully', 'done');
 } else {

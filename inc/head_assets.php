@@ -37,3 +37,4 @@ $opnmgr_asset_v = defined('APP_VERSION') ? rawurlencode(APP_VERSION) : '1';
 <link href="/assets/css/app.css?v=<?php echo $opnmgr_asset_v; ?>" rel="stylesheet">
 <link href="/assets/css/design-system.css?v=<?php echo $opnmgr_asset_v; ?>" rel="stylesheet">
 <script src="/assets/js/theme.js?v=<?php echo $opnmgr_asset_v; ?>"></script>
+<script src="/assets/js/refresh.js?v=<?php echo $opnmgr_asset_v; ?>"></script>

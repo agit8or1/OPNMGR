@@ -69,12 +69,22 @@ jobs:
           php-version: '8.3'
           coverage: none
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
 
-      - name: Validate composer.json
-        run: composer validate --no-check-publish
+      # --strict turns warnings (including a composer.lock out of date with composer.json) into failures.
+      - name: Validate composer.json and composer.lock
+        run: composer validate --strict --no-check-publish
+
+      # Lockfile consistency: both installs refuse a lockfile that does not match its manifest.
+      - name: Lockfiles install reproducibly
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+        run: |
+          composer install --no-dev --no-interaction --no-progress --dry-run
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ls --all > /dev/null
 
       # Blocking. Exit 1 = advisories (listed with the parent-package fix),
       # exit 2 = a scanner could not run - which is reported as such, never as
@@ -92,18 +102,114 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Install ShellCheck
-        run: sudo apt-get update && sudo apt-get install -y shellcheck
-
-      - name: Check shell scripts and the agent
+      # Pinned and verified, so finding counts do not drift with the runner image.
+      - name: Install ShellCheck 0.10.0
         run: |
-          # SC2039/SC2166: these target FreeBSD /bin/sh on OPNsense.
-          find . -name '*.sh' \
-            -not -path './backups/*' \
-            -not -path './vendor/*' \
-            -not -path './node_modules/*' \
-            -print0 \
-          | xargs -0 -r shellcheck -s sh -S warning -e SC2039,SC2166 || true
+          curl -fsSL -o "$RUNNER_TEMP/sc.tar.xz" https://github.com/koalaman/shellcheck/releases/download/v0.10.0/shellcheck-v0.10.0.linux.x86_64.tar.xz
+          echo "6c881ab0698e4e6ea235245f22832860544f17ba386442fe7e9d629f8cbedf87  $RUNNER_TEMP/sc.tar.xz" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/sc.tar.xz" -C "$RUNNER_TEMP"
+
+      # Blocking since 3.94.0 (it used to end in `|| true`). Each script is checked as the shell its shebang names;
+      # new findings fail, existing ones are in scripts/ci/shellcheck-baseline.json, and a parse error or a
+      # ShellCheck that cannot run fails as well.
+      - name: Check shell scripts and the agent
+        run: php scripts/ci/shellcheck_gate.php --shellcheck="$RUNNER_TEMP/shellcheck-v0.10.0/shellcheck"
+
+  php-compat:
+    name: PHP compatibility (${{ matrix.php }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 8.1 is the declared minimum (composer.json); 8.3 is linted in "PHP syntax" and runs the suites.
+        php: ['8.1', '8.2', '8.4', '8.5']
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+
+      - name: Lint every PHP file
+        run: |
+          git ls-files -z '*.php' ':!:vendor/*' ':!:backups/*' ':!:plugin/*' ':!:agent/pfsense/*' \
+            | xargs -0 -n1 -P4 php -d error_reporting=-1 -d display_errors=stderr -l > /dev/null
+
+  code-assurance:
+    name: Code assurance
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: xmlwriter
+          coverage: none
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+
+      - name: Install dependencies (lockfiles only)
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+        run: |
+          composer install --no-dev --no-interaction --no-progress
+          npm ci --ignore-scripts --no-audit --no-fund
+
+      # Tools are pinned by version and SHA-256, downloaded from their official releases.
+      - name: Install PHPStan, Gitleaks and actionlint
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o phpstan.phar https://github.com/phpstan/phpstan/releases/download/2.3.7/phpstan.phar
+          curl -fsSL -o gitleaks.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          curl -fsSL -o actionlint.tgz https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          sha256sum -c - <<'SUMS'
+          87fa9aa451bb9b61d7c65d40ec7d14d5bab67e3ad74ce75a09b3140d6f22631a  phpstan.phar
+          551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tgz
+          8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  actionlint.tgz
+          SUMS
+          tar -xzf gitleaks.tgz gitleaks
+          tar -xzf actionlint.tgz actionlint
+
+      # Level 1 (undefined functions, classes, variables, wrong argument counts). Existing findings are in
+      # phpstan-baseline.neon; a new one fails, and so does a baseline entry that no longer matches.
+      - name: PHPStan
+        run: php -d memory_limit=2G "$RUNNER_TEMP/phpstan.phar" analyse -c phpstan.neon.dist --no-progress --error-format=github
+
+      - name: ESLint
+        run: npx eslint .
+
+      - name: Validate GitHub Actions workflows
+        run: '"$RUNNER_TEMP/actionlint" -color'
+
+      # Redacted: no value is ever printed. The tree is scanned on every run; on a pull request, so are its commits.
+      # Reviewed false positives are allowlisted by exact line shape (.gitleaks.toml) or fingerprint (.gitleaksignore).
+      - name: Secret scan (tree)
+        run: '"$RUNNER_TEMP/gitleaks" dir --redact=100 --no-banner --config .gitleaks.toml --gitleaks-ignore-path .gitleaksignore .'
+
+      - name: Secret scan (commits in this pull request)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: '"$RUNNER_TEMP/gitleaks" git --redact=100 --no-banner --config .gitleaks.toml --gitleaks-ignore-path .gitleaksignore --log-opts="$BASE..$HEAD" .'
+
+      - name: Code assurance suite
+        run: php tests/code_assurance_test.php
+
+      - name: Software bill of materials (CycloneDX)
+        run: php scripts/ci/sbom.php "$RUNNER_TEMP/opnmanager-sbom.cdx.json"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-cyclonedx
+          path: ${{ runner.temp }}/opnmanager-sbom.cdx.json
+          retention-days: 90
 
   security-tests:
     name: Security regression tests
@@ -116,12 +222,20 @@ jobs:
       mariadb:
         image: mariadb:10.11
         env:
-          MARIADB_ROOT_PASSWORD: ci-root
+          # Bootstrap only: scripts/ci/db_credentials.sh replaces it with a random
+          # per-run password before any test runs (a service cannot read a step output).
+          MARIADB_ROOT_PASSWORD: ci-bootstrap
           MARIADB_DATABASE: opnsense_fw_test
         ports: ['3306:3306']
         options: >-
           --health-cmd="healthcheck.sh --connect --innodb_initialized"
           --health-interval=10s --health-timeout=5s --health-retries=10
+
+    # Every run step goes through scripts/ci/step_shell.sh (same bash flags as the default shell), which records
+    # each suite's result for the report at the end of the job.
+    defaults:
+      run:
+        shell: bash scripts/ci/step_shell.sh {0}
 
     steps:
       - uses: actions/checkout@v5
@@ -138,22 +252,31 @@ jobs:
       - name: Install Composer dependencies
         run: composer install --no-dev --no-interaction --no-progress
 
+      # Credentials live in ~/.my.cnf (0600) and a private file, never in a
+      # command line, the log or an artifact. Removed by the last step.
+      - name: Database credentials (private, per run)
+        env:
+          CI_DB_BOOTSTRAP_PASSWORD: ci-bootstrap
+        run: scripts/ci/db_credentials.sh setup
+
       - name: Configure environment
         run: |
           cat > .env <<EOF
           DB_HOST=127.0.0.1
           DB_NAME=opnsense_fw_test
           DB_USER=root
-          DB_PASS=ci-root
           APP_ENV=testing
           EOF
+          printf 'DB_PASS=%s\n' "$(cat "$RUNNER_TEMP/opnmgr-db/password")" >> .env
+          chmod 600 .env
           php scripts/generate_master_key.php
           php scripts/sign_release.php --generate-key
 
       - name: Load schema (clean install path)
         run: |
+          # shellcheck disable=SC2016  # backticks are SQL identifiers, not command substitution
           sed -e 's/`opnsense_fw`/`opnsense_fw_test`/g' database/schema.sql \
-            | mysql -h 127.0.0.1 -u root -pci-root
+            | mysql
 
       # schema.sql records every migration it already contains, so the first
       # migrate.php on a clean install applies nothing. Before 3.80.3 it re-ran
@@ -172,7 +295,7 @@ jobs:
 
       - name: Clean install stores secure defaults
         run: |
-          q() { mysql -h 127.0.0.1 -u root -pci-root -N opnsense_fw_test -e "SELECT value FROM settings WHERE name = '$1'"; }
+          q() { mysql -N opnsense_fw_test -e "SELECT value FROM settings WHERE name = '$1'"; }
           test "$(q raw_command_enabled)" = "0"    || { echo "FAIL: raw_command_enabled is not 0"; exit 1; }
           test "$(q require_mfa_for_admins)" = "1" || { echo "FAIL: require_mfa_for_admins is not 1"; exit 1; }
           test "$(q agent_auth_mode)" = "require_signed" || { echo "FAIL: agent_auth_mode is not require_signed"; exit 1; }
@@ -264,7 +387,7 @@ jobs:
       - name: Clean manager to first firewall
         env:
           DB_NAME: opnsense_fw_test_clean
-          OPNMGR_TEST_MYSQL: mysql -h 127.0.0.1 -u root -pci-root
+          OPNMGR_TEST_MYSQL: mysql
         run: php tests/clean_install_enrollment_test.php
 
       # Customer-side checks on update rings: healthy rollout, offline probe,
@@ -288,6 +411,11 @@ jobs:
       # it, and the reason was replaced with "Internal server error".
       - name: Notification health suite
         run: php tests/notification_health_test.php
+
+      # Statement counts for the dashboard, the firewall list and an agent check-in, at two fleet sizes: no
+      # per-firewall queries, bounded HTML, and ceilings that fail on a regression.
+      - name: Performance suite
+        run: php tests/performance_test.php
 
       # A call to a function that does not exist is a fatal that only appears
       # when that line is reached. verify2fa.php called clear2FA() on a correct
@@ -542,6 +670,7 @@ jobs:
           # through a JSON parse rather than sed, so the test does not silently
           # pass because the file's formatting changed.
           php scripts/sign_release.php --publish
+          # shellcheck disable=SC2016  # PHP code: $ is PHP, not the shell
           php -r '
             $f = "downloads/manifest.json";
             $e = json_decode(file_get_contents($f), true);
@@ -554,6 +683,23 @@ jobs:
           fi
           echo "Tampered manifest correctly rejected." 
 
+      - name: Test report
+        if: always()
+        env:
+          OPNMGR_REPORT_JOB: security-tests
+        run: php scripts/ci/test_report.php "$RUNNER_TEMP/junit-security-tests.xml"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: test-report-security-tests
+          path: ${{ runner.temp }}/junit-security-tests.xml
+          retention-days: 30
+
+      - name: Remove database credentials
+        if: always()
+        run: scripts/ci/db_credentials.sh cleanup
+
   upgrade-path:
     name: Upgrade from the previous schema
     runs-on: ubuntu-latest
@@ -564,12 +710,20 @@ jobs:
       mariadb:
         image: mariadb:10.11
         env:
-          MARIADB_ROOT_PASSWORD: ci-root
+          # Bootstrap only: scripts/ci/db_credentials.sh replaces it with a random
+          # per-run password before any test runs (a service cannot read a step output).
+          MARIADB_ROOT_PASSWORD: ci-bootstrap
           MARIADB_DATABASE: opnsense_fw_test
         ports: ['3306:3306']
         options: >-
           --health-cmd="healthcheck.sh --connect --innodb_initialized"
           --health-interval=10s --health-timeout=5s --health-retries=10
+
+    # Every run step goes through scripts/ci/step_shell.sh (same bash flags as the default shell), which records
+    # each suite's result for the report at the end of the job.
+    defaults:
+      run:
+        shell: bash scripts/ci/step_shell.sh {0}
 
     steps:
       - uses: actions/checkout@v5
@@ -582,12 +736,20 @@ jobs:
           extensions: pdo_mysql, sodium, openssl, xml, gd
           coverage: none
 
+      # Credentials live in ~/.my.cnf (0600) and a private file, never in a
+      # command line, the log or an artifact. Removed by the last step.
+      - name: Database credentials (private, per run)
+        env:
+          CI_DB_BOOTSTRAP_PASSWORD: ci-bootstrap
+        run: scripts/ci/db_credentials.sh setup
+
       - name: Load the schema as it was before this branch
         run: |
           git show origin/main:database/schema.sql > /tmp/old-schema.sql 2>/dev/null \
             || git show HEAD~1:database/schema.sql > /tmp/old-schema.sql
+          # shellcheck disable=SC2016  # backticks are SQL identifiers, not command substitution
           sed -e 's/`opnsense_fw`/`opnsense_fw_test`/g' /tmp/old-schema.sql \
-            | mysql -h 127.0.0.1 -u root -pci-root
+            | mysql
 
       - name: Configure environment
         run: |
@@ -595,8 +757,9 @@ jobs:
           DB_HOST=127.0.0.1
           DB_NAME=opnsense_fw_test
           DB_USER=root
-          DB_PASS=ci-root
           EOF
+          printf 'DB_PASS=%s\n' "$(cat "$RUNNER_TEMP/opnmgr-db/password")" >> .env
+          chmod 600 .env
           php scripts/generate_master_key.php
 
       - name: Migrate the old schema forward
@@ -616,3 +779,20 @@ jobs:
           php tests/fleet_test.php
           php tests/ai_redaction_test.php
           php tests/reboot_state_test.php
+
+      - name: Test report
+        if: always()
+        env:
+          OPNMGR_REPORT_JOB: upgrade-path
+        run: php scripts/ci/test_report.php "$RUNNER_TEMP/junit-upgrade-path.xml"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: test-report-upgrade-path
+          path: ${{ runner.temp }}/junit-upgrade-path.xml
+          retention-days: 30
+
+      - name: Remove database credentials
+        if: always()
+        run: scripts/ci/db_credentials.sh cleanup

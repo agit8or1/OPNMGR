@@ -6,6 +6,79 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.94.0
+**Released**: December 12, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+Code quality, CI reliability, dependency and security assurance, and efficiency. Details, baselines and remaining
+exceptions: [docs/CODE_ASSURANCE.md](docs/CODE_ASSURANCE.md).
+
+### Security
+- **Map scope.** The dashboard map endpoint (`api/get_map_locations.php`) returned every firewall's hostname and WAN
+  address to any signed-in user. It now applies customer scope.
+- **Database password in `ps`.** The backup taken before an in-app update passed the database password to `mysqldump`
+  on the command line. It now uses a private option file, and the dump is written owner-only.
+- **CI credentials.** The CI database password is random per run, sent through stdin, kept in a 0600 option file and
+  removed at the end. It was a fixed value on `mysql -p` command lines.
+
+### Efficiency
+- **Firewall list:** tags and agent check-in times are loaded once per page, not twice per row (65 to 17 statements).
+- **Dashboard:**
+  - it sends 28 statements at any fleet size;
+  - its firewall table stops at the 50 firewalls most in need of attention, with a link to the full list (886 KB to
+    126 KB of HTML at 500 firewalls).
+- **Map geolocation:**
+  - the server location is cached for 24 hours, and IP lookups are cached, including failures;
+  - at most 3 remote lookups per request, with a 3-second timeout;
+  - documentation and reserved addresses are never looked up.
+
+  It used to make two remote calls on every view, plus one 5-second lookup per unlocated firewall.
+- **Background tabs:** auto-refresh and polling (dashboard, firewall list, logs, admin queue, health monitor, tunnel
+  modal) pause while the tab is hidden.
+- **Deployment:** `deploy.sh` no longer ships `node_modules/` (development tools only).
+
+### Code assurance (CI)
+- **New *Code assurance* job:**
+  - PHPStan level 1, with 176 existing findings baselined;
+  - ESLint, clean and blocking;
+  - actionlint;
+  - a redacted Gitleaks scan of the tree and of pull-request commits;
+  - a CycloneDX SBOM artifact.
+- **ShellCheck is blocking.** It ended in `|| true`, forced `sh` onto bash scripts, and a malformed directive had
+  stopped it analysing most of `agent.sh`. The 172 agent findings are baselined.
+- **PHP compatibility:** linted on 8.1, 8.2, 8.4 and 8.5 as well as 8.3. `composer.json` now declares PHP 8.1, the
+  real minimum; the README said 8.0.
+- **Lockfiles:** `composer validate --strict`, and `npm ci` proves `package-lock.json`.
+- **Dependabot** for Composer, npm and GitHub Actions.
+- **Test reports:** per-suite results in the job summary, plus JUnit artifacts.
+- **New suites:** `tests/code_assurance_test.php` and `tests/performance_test.php`.
+- `actions/setup-node` v7.1.0 replaces v4, which ran on deprecated Node 20.
+
+### Secret scanning review
+The 17 Gitleaks findings were reviewed:
+- 10 are SHA-256 hashes;
+- 7 are synthetic test fixtures;
+- none is a secret.
+
+They are allowlisted by exact line shape or fingerprint, never by file, and a canary is still caught in every file.
+History holds an obsolete 2.x agent key that no current code accepts.
+
+### Fixed
+- **A test assertion that could never fail.** It passed `scope_id` twice and ended in `|| true`; it is now a real
+  check that site reports respect customer scope.
+- `session_regenerate_id()` warning when sessions are revoked outside a web request.
+- `agent_auth_fail()` declared `never`.
+- `$DB` replaced by `db()` in three legacy files.
+
+### Dependencies
+- npm is now development-only: Puppeteer 25.19.0, ESLint 10.16.0, exact versions.
+- A duplicate untracked `scripts/package.json` was removed.
+- Composer packages unchanged: no advisories. `bacon/bacon-qr-code` 2.0.8 is the latest 2.x; 3.x changes the QR API.
+
+### Not changed
+- Firewall policy rendering, command approval, configuration safeguards, the agent and the database schema.
+
+---
+
 ## Version 3.93.0
 **Released**: December 12, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 

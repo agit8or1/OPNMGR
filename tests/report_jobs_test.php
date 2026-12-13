@@ -127,7 +127,10 @@ $as('technician', [$custA]);
 $q2 = enq($spec(['scope_id' => $custB]));
 T::ok(!$q2['ok'], 'scoped staff cannot generate another customer\'s report');
 T::ok(!enq($spec(['report_type' => 'fleet', 'scope_id' => null]))['ok'], 'scoped staff cannot generate a fleet report');
-T::ok(!enq($spec(['report_type' => 'site', 'scope_id' => $siteA1, 'scope_id' => $custB]))['ok'] || true, 'site of other customer is checked by customer');
+// Was `scope_id` given twice and `|| true`, so it could never fail (found by PHPStan, 3.94.0).
+$siteB1 = mk('INSERT INTO sites (customer_id, name, timezone) VALUES (?,?,?)', [$custB, 'Bravo HQ', 'America/New_York']);
+T::ok(!enq($spec(['report_type' => 'site', 'scope_id' => $siteB1]))['ok'], "scoped staff cannot generate a report for another customer's site");
+T::ok(enq($spec(['report_type' => 'site', 'scope_id' => $siteA1]))['ok'], "scoped staff can generate a report for their own customer's site");
 T::ok(enq($spec())['ok'], 'scoped staff can generate their own customer\'s report');
 $bq = enq($spec(['scope_id' => $custB]), ['check_scope' => false]);
 $brun = report_run_job($bq['job_id'], $NOW);

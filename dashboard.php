@@ -265,13 +265,25 @@ $statusWord = ['online' => ['success', 'Online'], 'stale' => ['warning', 'Stale'
       <?php if (!$firewalls): ?>
         <div class="empty-state"><div class="empty-icon"><i class="fas fa-network-wired" aria-hidden="true"></i></div>
           <div class="empty-title">No firewalls yet</div><div><a href="/add_firewall_page.php">Add your first firewall</a> to start monitoring it.</div></div>
-      <?php else: ?>
+      <?php else:
+        // Large fleets (3.94.0): the KPIs count every firewall, but the table shows the 50 most in need of attention
+        // (offline, then stale, then lowest health), so the page does not grow with the fleet. Up to 50 it is the
+        // whole fleet in name order, as before.
+        $dashRows = $firewalls;
+        $dashLimit = 50;
+        if (count($dashRows) > $dashLimit) {
+            $rank = ['offline' => 0, 'stale' => 1];
+            usort($dashRows, fn($a, $b) => [$rank[$a['live_status']] ?? 2, (int)$a['health_score'], $a['hostname']]
+                                          <=> [$rank[$b['live_status']] ?? 2, (int)$b['health_score'], $b['hostname']]);
+            $dashRows = array_slice($dashRows, 0, $dashLimit);
+        }
+      ?>
       <div class="table-responsive dash-fw-wrap" role="region" aria-label="Firewalls" tabindex="0">
         <table class="table mb-0 dash-fw-table">
           <thead><tr><th scope="col">Firewall</th><th scope="col">Status</th><th scope="col">Customer / site</th><th scope="col">Health</th>
             <th scope="col" title="Grade from the most recent configuration scan. Health and this measure different things.">Scan</th><th scope="col">Last check-in</th><th scope="col">Agent</th><th scope="col"><span class="visually-hidden">Flags</span></th></tr></thead>
           <tbody>
-          <?php foreach ($firewalls as $fw):
+          <?php foreach ($dashRows as $fw):
             [$tone, $word] = $statusWord[$fw['live_status']];
             $health = (int)$fw['health_score'];
             $hTone = $health >= 80 ? 'success' : ($health >= 50 ? 'warning' : 'danger');
@@ -305,6 +317,10 @@ $statusWord = ['online' => ['success', 'Online'], 'stale' => ['warning', 'Stale'
           </tbody>
         </table>
       </div>
+      <?php if (count($dashRows) < $total_firewalls): ?>
+      <div class="card-footer small text-muted">Showing the <?= count($dashRows) ?> firewalls most in need of attention, of <?= (int)$total_firewalls ?>.
+        <a href="/firewalls.php">See every firewall</a></div>
+      <?php endif; ?>
       <?php endif; ?>
     </section>
   </div>
@@ -454,7 +470,7 @@ function setAutoRefresh() {
   var s = parseInt(document.getElementById('autoRefreshSelect').value, 10);
   if (autoRefreshInterval) { clearInterval(autoRefreshInterval); autoRefreshInterval = null; }
   try {
-    if (s > 0) { autoRefreshInterval = setInterval(function () { location.reload(); }, s * 1000); localStorage.setItem('dashboardAutoRefresh', s); }
+    if (s > 0) { autoRefreshInterval = opnmgrEvery(function () { location.reload(); }, s * 1000); localStorage.setItem('dashboardAutoRefresh', s); }
     else { localStorage.removeItem('dashboardAutoRefresh'); }
   } catch (e) {}
 }

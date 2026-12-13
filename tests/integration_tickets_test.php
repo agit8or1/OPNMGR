@@ -82,7 +82,7 @@ function pump(int $n = 1): void {
 }
 function mkticketdest(array $over = [], array $secretOver = [], array $cfgOver = []): int {
     global $base;
-    $secrets = $secretOver + ['url' => "$base/tickets", 'update_url' => "$base/tickets/{external_id}", 'inbound_secret' => 'inbound-secret-0123456789'];
+    $secrets = $secretOver + ['url' => "$base/tickets", 'update_url' => "$base/tickets/{external_id}", 'inbound_secret' => 'inbound-secret-0123456789']; // gitleaks:allow synthetic test fixture
     $r = integration_destination_save($over + ['name' => 'tkt-' . bin2hex(random_bytes(3)), 'type' => 'ticket_webhook', 'secrets' => $secrets,
         'config' => $cfgOver + ['external_id_path' => 'data.id', 'external_url_path' => 'data.url'], 'allow_internal' => 1, 'timeout_seconds' => 2,
         'max_attempts' => 4, 'inbound_ack_enabled' => 1, 'inbound_comment_enabled' => 1, 'inbound_assign_enabled' => 1], null, 'test');
@@ -274,7 +274,7 @@ T::eq(200, integration_inbound_handle($d, $rawNoNonce, $h2)['code'], 'event_id i
 T::eq(401, integration_inbound_handle($d, $rawNoNonce, $h2)['code'], 'and replays are rejected by it');
 db()->prepare("UPDATE integration_destinations SET secrets_enc=? WHERE id=?")->execute([opnmgr_encrypt(json_encode(['url' => "$base/tickets", 'update_url' => "$base/tickets/{external_id}"])), $d]);
 T::eq(401, signed($d, $ack)['code'], 'a destination with no inbound secret accepts nothing');
-db()->prepare("UPDATE integration_destinations SET secrets_enc=? WHERE id=?")->execute([opnmgr_encrypt(json_encode(['url' => "$base/tickets", 'update_url' => "$base/tickets/{external_id}", 'inbound_secret' => 'inbound-secret-0123456789'])), $d]);
+db()->prepare("UPDATE integration_destinations SET secrets_enc=? WHERE id=?")->execute([opnmgr_encrypt(json_encode(['url' => "$base/tickets", 'update_url' => "$base/tickets/{external_id}", 'inbound_secret' => 'inbound-secret-0123456789'])), $d]); // gitleaks:allow synthetic test fixture
 db()->prepare("UPDATE integration_destinations SET enabled=0 WHERE id=?")->execute([$d]);
 T::eq(401, signed($d, $ack)['code'], 'a disabled destination accepts nothing');
 db()->prepare("UPDATE integration_destinations SET enabled=1 WHERE id=?")->execute([$d]);

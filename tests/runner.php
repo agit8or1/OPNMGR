@@ -81,6 +81,21 @@ register_shutdown_function(function () {
     echo $body;
 });
 
+// Opt-in profiling (3.94.0, tests/performance_test.php): with OPNMGR_TEST_PROFILE_FILE set, record the SQL statements
+// this request sent on its database connection, its wall time and its peak memory.
+$profileFile = getenv('OPNMGR_TEST_PROFILE_FILE');
+if ($profileFile) {
+    require_once dirname(__DIR__) . '/inc/bootstrap_agent.php';
+    $q = fn() => (int)db()->query("SHOW SESSION STATUS LIKE 'Questions'")->fetch(PDO::FETCH_NUM)[1];
+    $q0 = $q();
+    $t0 = hrtime(true);
+    register_shutdown_function(function () use ($profileFile, $q, $q0, $t0) {
+        // Questions counts the two SHOW statements too; subtract them.
+        file_put_contents($profileFile, json_encode(['statements' => $q() - $q0 - 1, 'ms' => (hrtime(true) - $t0) / 1e6,
+            'peak_mb' => memory_get_peak_usage() / 1048576]));
+    });
+}
+
 ob_start();
 
 try {

@@ -571,7 +571,7 @@ document.addEventListener('DOMContentLoaded', function() {
     refreshData();
     
     // Auto-refresh every 5 seconds
-    refreshInterval = setInterval(refreshData, 5000);
+    refreshInterval = opnmgrEvery(refreshData, 5000);
     
     // Add timezone change listener
     const timezoneSelect = document.querySelector('select[name="display_timezone"]');

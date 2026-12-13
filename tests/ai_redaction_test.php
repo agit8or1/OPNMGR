@@ -103,7 +103,7 @@ T::ok($prepared['summary'] !== '', 'and it reports a summary of what was removed
 T::group('Log redaction');
 
 $log = "Aug 27 10:00:01 fw sshd[1]: Accepted publickey for root\n"
-     . "password=hunter2 api_key=sk-abcdef123456\n"
+     . "password=hunter2 api_key=sk-abcdef123456\n" // gitleaks:allow synthetic test fixture
      . "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\n"
      // Synthetic fixture, not a key: the body is a marker string so a secret
      // scan over this repository does not flag the test that proves keys are

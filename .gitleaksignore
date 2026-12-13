@@ -1,0 +1,5 @@
+# Reviewed findings, by exact fingerprint (file:rule:line). A moved line reappears and fails CI on purpose.
+# Record: docs/CODE_ASSURANCE.md#secret-scanning
+
+# Synthetic <prv> stub in the sample config.xml of the AI redaction test (36 base64 characters, no key material).
+tests/ai_redaction_test.php:private-key:32

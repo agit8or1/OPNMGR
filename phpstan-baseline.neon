@@ -1,0 +1,313 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Variable \$current_version in empty\(\) always exists and is not falsy\.$#'
+			identifier: empty.variable
+			count: 1
+			path: agent_checkin.php
+
+		-
+			message: '#^Variable \$where in empty\(\) always exists and is not falsy\.$#'
+			identifier: empty.variable
+			count: 1
+			path: ai_reports.php
+
+		-
+			message: '#^Variable \$log_data in empty\(\) always exists and is not falsy\.$#'
+			identifier: empty.variable
+			count: 2
+			path: api/ai_scan.php
+
+		-
+			message: '#^Function queue_firewall_command invoked with 4 parameters, 3 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: api/apply_secure_lockdown.php
+
+		-
+			message: '#^Function queue_firewall_command invoked with 4 parameters, 3 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: api/create_backup.php
+
+		-
+			message: '#^Function queue_firewall_command invoked with 4 parameters, 3 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: api/network_diagnostic.php
+
+		-
+			message: '#^Function queue_firewall_command invoked with 4 parameters, 3 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: api/queue_action.php
+
+		-
+			message: '#^Function queue_firewall_command invoked with 4 parameters, 3 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: api/queue_command.php
+
+		-
+			message: '#^Function queue_firewall_command invoked with 4 parameters, 3 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: api/trigger_agent_update.php
+
+		-
+			message: '#^Function queue_firewall_command invoked with 4 parameters, 3 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: api/update_firewall.php
+
+		-
+			message: '#^Function queue_firewall_command invoked with 4 parameters, 3 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: cron/nightly_backups.php
+
+		-
+			message: '#^Variable \$fbin in empty\(\) always exists and is not falsy\.$#'
+			identifier: empty.variable
+			count: 1
+			path: fail2ban.php
+
+		-
+			message: '#^Function queue_firewall_command invoked with 4 parameters, 3 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: firewall_details.php
+
+		-
+			message: '#^Variable \$log_analysis_rows on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: firewall_details.php
+
+		-
+			message: '#^Variable \$firewall_id might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: inc/ai_scan_widget.php
+
+		-
+			message: '#^Function queue_firewall_command invoked with 4 parameters, 3 required\.$#'
+			identifier: arguments.count
+			count: 3
+			path: inc/bulk_ops.php
+
+		-
+			message: '#^Function queue_firewall_command invoked with 4 parameters, 3 required\.$#'
+			identifier: arguments.count
+			count: 2
+			path: inc/config_restore.php
+
+		-
+			message: '#^Function queue_firewall_command invoked with 4 parameters, 3 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: inc/fleet_updates.php
+
+		-
+			message: '#^Result of function integration_emit \(void\) is used\.$#'
+			identifier: function.void
+			count: 1
+			path: inc/integrations/delivery.php
+
+		-
+			message: '#^Function queue_firewall_command invoked with 4 parameters, 3 required\.$#'
+			identifier: arguments.count
+			count: 4
+			path: inc/policy/deploy.php
+
+		-
+			message: '#^Anonymous function has an unused use \$configAliases\.$#'
+			identifier: closure.unusedUse
+			count: 1
+			path: inc/policy/render.php
+
+		-
+			message: '#^Anonymous function has an unused use \$find\.$#'
+			identifier: closure.unusedUse
+			count: 1
+			path: inc/vpn/diagnostics.php
+
+		-
+			message: '#^Function queue_firewall_command invoked with 4 parameters, 3 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: inc/vpn/probe.php
+
+		-
+			message: '#^Function log_message invoked with 2 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 7
+			path: scripts/auto_reset_stale_agents.php
+
+		-
+			message: '#^Function log_message invoked with 3 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 14
+			path: scripts/auto_reset_stale_agents.php
+
+		-
+			message: '#^Function queue_firewall_command invoked with 4 parameters, 3 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: scripts/automated_backup.php
+
+		-
+			message: '#^Function queue_firewall_command invoked with 4 parameters, 3 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: scripts/check_agent_install.php
+
+		-
+			message: '#^Function check invoked with 8 parameters, 2\-3 required\.$#'
+			identifier: arguments.count
+			count: 11
+			path: scripts/check_versions.php
+
+		-
+			message: '#^Function checkin invoked with 2 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 24
+			path: tests/agent_auth_policy_test.php
+
+		-
+			message: '#^Function fw invoked with 1 parameter, 2\-3 required\.$#'
+			identifier: arguments.count
+			count: 5
+			path: tests/agent_auth_policy_test.php
+
+		-
+			message: '#^Function fw invoked with 4 parameters, 2\-3 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: tests/agent_auth_policy_test.php
+
+		-
+			message: '#^Result of function checkin \(void\) is used\.$#'
+			identifier: function.void
+			count: 32
+			path: tests/agent_auth_policy_test.php
+
+		-
+			message: '#^Function campaign invoked with 1 parameter, 3 required\.$#'
+			identifier: arguments.count
+			count: 5
+			path: tests/campaign_tick_test.php
+
+		-
+			message: '#^Variable \$http_response_header on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: tests/clean_install_enrollment_test.php
+
+		-
+			message: '#^Function session_as invoked with 2 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: tests/customer_checks_test.php
+
+		-
+			message: '#^Variable \$moved might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: tests/dev_status_test.php
+
+		-
+			message: '#^Anonymous function has an unused use \$fwId\.$#'
+			identifier: closure.unusedUse
+			count: 1
+			path: tests/enrollment_race_test.php
+
+		-
+			message: '#^Function mkfw invoked with 3 parameters, 1\-2 required\.$#'
+			identifier: arguments.count
+			count: 2
+			path: tests/integration_pipeline_test.php
+
+		-
+			message: '#^Function row invoked with 1 parameter, 2\-4 required\.$#'
+			identifier: arguments.count
+			count: 8
+			path: tests/integration_pipeline_test.php
+
+		-
+			message: '#^Result of function integration_emit \(void\) is used\.$#'
+			identifier: function.void
+			count: 6
+			path: tests/integration_pipeline_test.php
+
+		-
+			message: '#^Function row invoked with 1 parameter, 2\-4 required\.$#'
+			identifier: arguments.count
+			count: 2
+			path: tests/integration_tickets_test.php
+
+		-
+			message: '#^Function checkin invoked with 2 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 3
+			path: tests/platform_checkin_test.php
+
+		-
+			message: '#^Result of function checkin \(void\) is used\.$#'
+			identifier: function.void
+			count: 3
+			path: tests/platform_checkin_test.php
+
+		-
+			message: '#^Function queue_firewall_command invoked with 4 parameters, 3 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: tests/platform_test.php
+
+		-
+			message: '#^Function mkfw invoked with 3 parameters, 1\-2 required\.$#'
+			identifier: arguments.count
+			count: 2
+			path: tests/policy_deploy_test.php
+
+		-
+			message: '#^Offset 0 on array\{\} on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 4
+			path: tests/policy_deploy_test.php
+
+		-
+			message: '#^Anonymous function has an unused use \$custA\.$#'
+			identifier: closure.unusedUse
+			count: 1
+			path: tests/report_jobs_test.php
+
+		-
+			message: '#^Function mkfw invoked with 3 parameters, 1\-2 required\.$#'
+			identifier: arguments.count
+			count: 3
+			path: tests/report_jobs_test.php
+
+		-
+			message: '#^Variable \$b2Ep in isset\(\) always exists and is not nullable\.$#'
+			identifier: isset.variable
+			count: 1
+			path: tests/vpn_topology_test.php
+
+		-
+			message: '#^Anonymous function has an unused use \$proxy_url\.$#'
+			identifier: closure.unusedUse
+			count: 1
+			path: tunnel_proxy.php
+
+		-
+			message: '#^Anonymous function has an unused use \$session_id\.$#'
+			identifier: closure.unusedUse
+			count: 2
+			path: tunnel_proxy.php
+
+		-
+			message: '#^Variable \$qrCodeUrl might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: twofactor_setup.php

@@ -255,7 +255,9 @@ function auth_revoke_sessions(int $userId, string $reason, bool $keepCurrent = f
         $stmt = db()->prepare('SELECT session_version FROM users WHERE id = ?');
         $stmt->execute([$userId]);
         $_SESSION['session_version'] = (int) $stmt->fetchColumn();
-        session_regenerate_id(true);
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_regenerate_id(true);
+        }
     }
     auth_sync_session(true);
     if (function_exists('audit_log')) {

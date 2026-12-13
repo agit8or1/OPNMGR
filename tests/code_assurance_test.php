@@ -1,0 +1,141 @@
+<?php
+/**
+ * Code assurance regression suite (3.94.0). No database. Pins the corrections of the 3.94.0 maintenance release so
+ * they cannot quietly come undone:
+ *   - database passwords never on a command line (CI, test helpers, the application's own mysqldump call);
+ *   - scanners in CI cannot be silenced with `|| true`, and each one is still wired in;
+ *   - Gitleaks allowlists are line-shaped (no file-wide `paths`), and marked test fixtures exist nowhere outside tests/;
+ *   - the step shell keeps exit statuses and the report never turns a crash into a pass;
+ *   - development tools are not runtime dependencies and are not deployed.
+ */
+if (PHP_SAPI !== 'cli') {
+    exit(1);
+}
+$R = dirname(__DIR__);
+$pass = $fail = 0;
+$failures = [];
+function check(string $name, bool $ok, string $detail = ''): void
+{
+    global $pass, $fail, $failures;
+    if ($ok) { $pass++; echo "  ok    {$name}\n"; return; }
+    $fail++; $failures[] = $name . ($detail !== '' ? " ({$detail})" : '');
+    echo "  FAIL  {$name}" . ($detail !== '' ? " - {$detail}" : '') . "\n";
+}
+$read = fn(string $f) => (string)@file_get_contents("{$R}/{$f}");
+$ci = $read('.github/workflows/ci.yml');
+$code = fn(string $text) => implode("\n", array_filter(explode("\n", $text), fn($l) => !preg_match('/^\s*#/', $l)));
+
+echo "Database credentials\n";
+check('ci.yml passes no password to a mysql client', !preg_match('/mysql(dump)?\b[^\n]*\s-p\S/', $ci));
+check('ci.yml keeps no fixed root password beyond the bootstrap value', !str_contains($ci, 'ci-root'));
+check('both database jobs rotate the password before use and remove it at the end',
+    substr_count($ci, 'scripts/ci/db_credentials.sh setup') === 2 && substr_count($ci, 'scripts/ci/db_credentials.sh cleanup') === 2);
+$cred = $read('scripts/ci/db_credentials.sh');
+check('the rotation sends ALTER USER on standard input and masks the value',
+    str_contains($cred, '::add-mask::') && preg_match('/printf "ALTER USER[^\n]*\n?[^\n]*\|\s*\n?\s*mysql/s', $cred) === 1);
+check('the rotation proves the bootstrap password no longer works', str_contains($cred, 'bootstrap password still opens'));
+check('make_test_db.sh does not document a command-line password', !preg_match('/-p[A-Za-z]/', $read('tests/lib/make_test_db.sh')));
+$tracked = array_filter(explode("\0", (string)shell_exec('cd ' . escapeshellarg($R) . ' && git ls-files -z -- "*.php"')));
+$bad = [];
+foreach ($tracked as $f) {
+    if (preg_match('#^(vendor|backups|tests)/#', $f)) { continue; }
+    if (preg_match('/mysqldump[^;\n]*[\'"]\s*\.\s*escapeshellarg\(\$\w*pass/i', $read($f)) || preg_match('/mysqldump[^;\n]*-p["\']\s*\./', $read($f))) {
+        $bad[] = $f;
+    }
+}
+check('no application code passes a database password to mysqldump on the command line', $bad === [], implode(', ', $bad));
+check('system_update_stream.php uses a private option file', str_contains($read('api/system_update_stream.php'), 'sysbackup_defaults_file('));
+
+echo "Scanners are wired in and cannot be silenced\n";
+check('no `|| true` after a scanner in ci.yml', !preg_match('/(shellcheck|phpstan|eslint|gitleaks|actionlint|audit)[^\n]*\|\|\s*true/i', $code($ci)));
+foreach (['scripts/ci/shellcheck_gate.php', 'phpstan.phar" analyse', 'npx eslint .', 'gitleaks" dir --redact', 'actionlint',
+          'composer validate --strict', 'npm ci --ignore-scripts', 'scripts/ci/sbom.php', 'scripts/ci/test_report.php',
+          'php tests/code_assurance_test.php'] as $needle) {
+    check("ci.yml runs {$needle}", str_contains($ci, $needle));
+}
+foreach (["'8.1'", "'8.4'", "'8.5'"] as $v) {
+    check("PHP compatibility matrix includes {$v}", str_contains($ci, $v));
+}
+check('downloaded tools are verified by SHA-256', substr_count($ci, 'sha256sum -c') >= 2);
+check('PHPStan baseline is included by the config', str_contains($read('phpstan.neon.dist'), 'phpstan-baseline.neon') && is_file("{$R}/phpstan-baseline.neon"));
+check('PHPStan reports baseline entries that no longer match', str_contains($read('phpstan.neon.dist'), 'reportUnmatchedIgnoredErrors: true'));
+$scb = json_decode($read('scripts/ci/shellcheck-baseline.json'), true);
+check('ShellCheck baseline exists and is per file and code', is_array($scb['counts'] ?? null));
+check('the agent ShellCheck directive is well-formed (a malformed one stopped analysis of agent.sh)',
+    !preg_match('/# shellcheck disable=SC\d+ - /', $read('plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh')));
+
+echo "Secret scanning\n";
+$gl = $code($read('.gitleaks.toml'));
+check('.gitleaks.toml extends the default rules', str_contains($gl, 'useDefault = true'));
+check('no allowlist names a path (gitleaks 8.30 treats paths as file-wide)', !preg_match('/^\s*paths\s*=/m', $gl));
+check('every allowlist is line-shaped', substr_count($gl, '[[allowlists]]') === substr_count($gl, 'regexTarget = "line"'));
+$ignore = array_filter(array_map('trim', explode("\n", $read('.gitleaksignore'))), fn($l) => $l !== '' && $l[0] !== '#');
+check('.gitleaksignore holds only exact file:rule:line fingerprints under tests/',
+    $ignore !== [] && array_filter($ignore, fn($l) => !preg_match('#^tests/[\w./-]+:[\w-]+:\d+$#', $l)) === []);
+$leak = [];
+$marked = 0;
+foreach (glob("{$R}/tests/*.php") as $tf) {
+    foreach (explode("\n", (string)file_get_contents($tf)) as $line) {
+        if (!str_contains($line, 'gitleaks:allow')) { continue; }
+        $marked++;
+        preg_match_all('/[\'"]([^\'"\s]{16,})[\'"]/', $line, $m);
+        foreach ($m[1] as $tok) {
+            if (preg_match('/^[a-z_]+$/', $tok) || str_contains($tok, '$')) { continue; }
+            $hits = trim((string)shell_exec('cd ' . escapeshellarg($R) . ' && git grep -l -F -e ' . escapeshellarg($tok) . " -- ':!tests/' 2>/dev/null"));
+            if ($hits !== '') { $leak[] = basename($tf) . ' -> ' . str_replace("\n", ',', $hits); }
+        }
+    }
+}
+check('test fixtures marked gitleaks:allow exist', $marked >= 6, "{$marked} marked");
+check('no marked test fixture value appears outside tests/ (it cannot become a production default)', $leak === [], implode('; ', $leak));
+
+echo "Test reporting\n";
+$tmp = sys_get_temp_dir() . '/opnmgr-ca-' . bin2hex(random_bytes(4));
+mkdir($tmp);
+$env = 'RUNNER_TEMP=' . escapeshellarg($tmp) . ' GITHUB_STEP_SUMMARY=' . escapeshellarg("{$tmp}/summary.md");
+file_put_contents("{$tmp}/ok.sh", "echo '5 passed, 0 failed' ; : php tests/okish_test.php\n");
+file_put_contents("{$tmp}/crash.sh", "echo 'PHP Fatal error: boom' >&2; exit 255; : php tests/crashy_test.php\n");
+file_put_contents("{$tmp}/fail.sh", "echo '  FAILED: x'; echo '2 passed, 1 failed'; exit 1; : php tests/faily_test.php\n");
+exec("cd {$R} && {$env} bash scripts/ci/step_shell.sh {$tmp}/ok.sh > /dev/null 2>&1", $o, $rcOk);
+exec("cd {$R} && {$env} bash scripts/ci/step_shell.sh {$tmp}/crash.sh > /dev/null 2>&1", $o, $rcCrash);
+exec("cd {$R} && {$env} bash scripts/ci/step_shell.sh {$tmp}/fail.sh > /dev/null 2>&1", $o, $rcFail);
+check('step shell keeps exit statuses (0, 255, 1)', [$rcOk, $rcCrash, $rcFail] === [0, 255, 1], "{$rcOk}/{$rcCrash}/{$rcFail}");
+exec("cd {$R} && {$env} php scripts/ci/test_report.php {$tmp}/junit.xml 2>&1", $rep);
+$repText = implode("\n", $rep);
+check('report marks a crashed suite as ERROR, not pass', (bool)preg_match('/crashy_test\.php` \| ERROR/', $repText));
+check('report marks a failing suite as FAIL with counts', (bool)preg_match('/faily_test\.php` \| FAIL \| 2 \| 1/', $repText));
+check('report marks a passing suite as pass', (bool)preg_match('/okish_test\.php` \| pass \| 5 \| 0/', $repText));
+$junit = (string)@file_get_contents("{$tmp}/junit.xml");
+check('JUnit XML records one error and one failure', substr_count($junit, '<error ') === 1 && substr_count($junit, '<failure ') === 1);
+exec('rm -rf ' . escapeshellarg($tmp));
+
+echo "Dependencies and deployment\n";
+$pkg = json_decode($read('package.json'), true);
+check('package.json has no runtime dependencies (development tools only)', empty($pkg['dependencies']) && !empty($pkg['devDependencies']));
+check('development npm versions are exact (reproducible)', array_filter($pkg['devDependencies'] ?? [], fn($v) => !preg_match('/^\d+\.\d+\.\d+$/', $v)) === []);
+$cj = json_decode($read('composer.json'), true);
+check('composer.json declares the PHP minimum (8.1)', ($cj['require']['php'] ?? '') === '>=8.1');
+$lock = json_decode($read('composer.lock'), true);
+check('composer.lock matches composer.json (content hash)', isset($lock['content-hash'])
+    && trim((string)shell_exec('cd ' . escapeshellarg($R) . ' && composer validate --no-check-publish --strict >/dev/null 2>&1; echo $?')) === '0');
+check('deploy.sh does not ship node_modules or the PHPStan cache', str_contains($read('scripts/deploy.sh'), "--exclude='node_modules/'")
+    && str_contains($read('scripts/deploy.sh'), "--exclude='.phpstan-cache/'"));
+check('Dependabot watches composer, npm and GitHub Actions', (bool)preg_match('/composer.*npm.*github-actions/s', $read('.github/dependabot.yml')));
+
+
+echo "Background refresh\n";
+check('every shell page loads the background-tab aware timer helper', str_contains($read('inc/head_assets.php'), '/assets/js/refresh.js'));
+$reloaders = [];
+foreach ($tracked as $f) {
+    if (preg_match('#^(vendor|backups|tests)/#', $f)) { continue; }
+    if (preg_match('/setInterval\([^;]{0,80}location\.reload/s', $read($f))) { $reloaders[] = $f; }
+}
+check('no page reloads itself on a plain setInterval (it would reload in background tabs)', $reloaders === [], implode(', ', $reloaders));
+check('the map endpoint applies customer scope', str_contains($read('api/get_map_locations.php'), "scope_sql('customer_id')"));
+check('the map endpoint uses cached geolocation with a per-request budget',
+    str_contains($read('api/get_map_locations.php'), 'geoip_lookup_cached(') && str_contains($read('api/get_map_locations.php'), 'geoip_server_location_cached()'));
+
+echo "\n" . str_repeat('-', 60) . "\n";
+printf("%d passed, %d failed\n", $pass, $fail);
+foreach ($failures as $f) { echo "  FAILED: {$f}\n"; }
+exit($fail === 0 ? 0 : 1);

@@ -14,8 +14,8 @@ require_once __DIR__ . '/../inc/geoip.php';
 header('Content-Type: application/json');
 
 try {
-    // Get server location using GeoIP
-    $server_geoip = geoip_get_server_location();
+    // Cached (3.94.0): this used to call api.ipify.org and ip-api.com on every dashboard view.
+    $server_geoip = geoip_server_location_cached();
 
     $server_location = [
         'type' => 'server',
@@ -29,8 +29,10 @@ try {
         'status' => 'online'
     ];
 
-    // Get all firewalls with WAN IPs OR stored location (to show offline firewalls)
-    $stmt = db()->query("
+    // Firewalls with a WAN IP or a stored location, within the user's customer scope (3.94.0: this endpoint returned
+    // every firewall's hostname and WAN address to any signed-in user).
+    [$scopeWhere, $scopeParams] = scope_sql('customer_id');
+    $stmt = db()->prepare("
         SELECT
             id,
             hostname,
@@ -44,16 +46,19 @@ try {
             wan_interface_stats,
             last_checkin
         FROM firewalls
-        WHERE (wan_ip IS NOT NULL AND wan_ip != '')
+        WHERE ((wan_ip IS NOT NULL AND wan_ip != '')
            OR (latitude IS NOT NULL AND latitude != 0)
-           OR (longitude IS NOT NULL AND longitude != 0)
+           OR (longitude IS NOT NULL AND longitude != 0))
+          AND {$scopeWhere}
         ORDER BY hostname ASC
     ");
+    $stmt->execute($scopeParams);
 
     $firewalls = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     // Format firewall data with GeoIP fallback
     $firewall_locations = [];
+    $lookupBudget = 3;   // remote lookups per request; the rest are cached or picked up on later loads
     foreach ($firewalls as $fw) {
         // The reported wan_ip can be the LAN address; geolocating that yields
         // nothing, so the marker silently never appears.
@@ -68,7 +73,7 @@ try {
         if (in_array($source, ['manual', 'site', 'customer'], true) && ($lat != 0 || $lon != 0)) {
             $city = (string)($fw['location_label'] ?? '');   // address or manual: never replaced by IP geolocation
         } elseif (($lat == 0 && $lon == 0) && !empty($fw['wan_ip'])) {
-            $geoip = geoip_lookup($fw['wan_ip']);   // fallback: geolocate the (derived) WAN address
+            $geoip = geoip_lookup_cached((string)$fw['wan_ip'], $lookupBudget);   // fallback: geolocate the (derived) WAN address
             if ($geoip) {
                 $lat = $geoip['latitude'];
                 $lon = $geoip['longitude'];

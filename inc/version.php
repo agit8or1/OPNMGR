@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-12'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Sites and firewall VPN tab'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Code assurance and efficiency'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,22 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.94.0',
+            'date' => '2026-12-12',
+            'type' => 'minor',
+            'title' => 'Code assurance and efficiency',
+            'changes' => [
+                'SECURITY: The dashboard map returned every firewall\'s hostname and WAN address regardless of customer scope; it is now scoped',
+                'SECURITY: The pre-update database backup no longer passes the database password on the mysqldump command line',
+                'IMPROVED: Firewall list loads tags and check-in times once per page instead of per row (65 to 17 queries)',
+                'IMPROVED: Dashboard firewall table shows the 50 firewalls most in need of attention on large fleets; the page no longer grows with the fleet',
+                'IMPROVED: Map geolocation is cached and limited per request; no remote calls on every dashboard view',
+                'IMPROVED: Auto-refresh and polling pause while the browser tab is hidden',
+                'NEW: CI runs PHPStan, ESLint, actionlint, Gitleaks, a blocking ShellCheck, PHP 8.1 to 8.5 lint, lockfile checks, an SBOM and per-suite test reports',
+                'FIXED: CI database credentials are random per run and never on a command line',
+            ],
+        ],
         [
             'version' => '3.93.0',
             'date' => '2026-12-12',

@@ -119,7 +119,7 @@ T::group('Envelope: versioned, complete, and free of credentials');
 
 $eid = integration_emit('policy.deployment_failed', [
     'firewall_id' => $fwA,
-    'summary' => 'Deploy failed password=hunter2secret token: abcdef0123456789abcdef0123456789abcdef01',
+    'summary' => 'Deploy failed password=hunter2secret token: abcdef0123456789abcdef0123456789abcdef01', // gitleaks:allow synthetic test fixture
     'details' => ['reason' => 'rule rejected', 'ssh_private_key' => 'KEYDATA', 'api_secret' => 'S3CR3T', 'config_xml' => '<opnsense>raw</opnsense>',
                   'note' => "-----BEGIN OPENSSH PRIVATE KEY-----\nAAAA\n-----END OPENSSH PRIVATE KEY-----", 'nested' => ['password' => 'pw']],
     'link_path' => '/policies.php?x=1',
@@ -136,7 +136,7 @@ T::eq($fwA, $env['firewall']['id'], 'firewall id');
 T::ok(array_key_exists('platform', $env) && array_key_exists('correlation_id', $env) && !empty($env['occurred_at']), 'platform, correlation id and timestamp present');
 T::ok(str_ends_with($env['links']['manager'], '/policies.php?x=1'), 'manager link built from the supplied path');
 $json = $ev['envelope_json'];
-foreach (['hunter2secret', 'abcdef0123456789abcdef0123456789abcdef01', 'KEYDATA', 'S3CR3T', '<opnsense>', 'BEGIN OPENSSH', '"pw"'] as $needle) {
+foreach (['hunter2secret', 'abcdef0123456789abcdef0123456789abcdef01', 'KEYDATA', 'S3CR3T', '<opnsense>', 'BEGIN OPENSSH', '"pw"'] as $needle) { // gitleaks:allow synthetic test fixture
     T::ok(strpos($json, $needle) === false, "envelope does not contain '" . substr($needle, 0, 20) . "'");
 }
 T::ok(strpos($json, 'rule rejected') !== false, 'harmless detail is kept');

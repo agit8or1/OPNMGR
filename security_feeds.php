@@ -38,6 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $id = (int)($_POST['id'] ?? 0);
         $open = $id;
         $res = ['ok' => false, 'error' => 'unknown action'];
+        $msg = '';
         switch ($action) {
             case 'settings':
                 $res = security_feed_update_settings($id, $_POST, $actor);

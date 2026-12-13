@@ -1063,7 +1063,7 @@ except:
                 (
                     if [ "$cmd_data" = "run_speedtest" ] || [ "${cmd_data#run_speedtest }" != "$cmd_data" ]; then
                         log_message "Running speedtest as requested"
-                        # shellcheck disable=SC2086 - word splitting the key=value list is intended
+                        # shellcheck disable=SC2086 # word splitting the key=value list is intended
                         result=$(set -f; run_speedtest ${cmd_data#run_speedtest} 2>&1)
                         echo "$result" > /tmp/cmd_${cmd_id}_result.txt
 

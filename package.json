@@ -1,5 +1,17 @@
 {
-  "dependencies": {
-    "puppeteer": "^25.16.0"
+  "name": "opnmanager-dev-tools",
+  "private": true,
+  "description": "Development tools only (UI checks, screenshots, linting). The application has no runtime npm dependency; node_modules is not deployed.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "lint:js": "eslint ."
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.16.0",
+    "globals": "17.14.0",
+    "puppeteer": "25.19.0"
   }
 }

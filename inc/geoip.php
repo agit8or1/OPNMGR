@@ -5,6 +5,16 @@
  * Rate limit: 45 requests per minute
  */
 
+/** True for an address worth geolocating: public and globally routable (not private, reserved, documentation, ...). */
+function geoip_is_public(string $ip): bool
+{
+    $flags = FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE;
+    if (defined('FILTER_FLAG_GLOBAL_RANGE')) {   // PHP 8.2+: also excludes documentation, benchmark and shared ranges
+        $flags |= FILTER_FLAG_GLOBAL_RANGE;
+    }
+    return $ip !== '' && filter_var($ip, FILTER_VALIDATE_IP, $flags) !== false;
+}
+
 /**
  * Lookup location for an IP address
  *
@@ -13,8 +23,7 @@
  */
 function geoip_lookup($ip_address) {
     // Skip private/local IPs
-    if (empty($ip_address) ||
-        filter_var($ip_address, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+    if (!geoip_is_public((string)$ip_address)) {
         return false;
     }
 
@@ -23,12 +32,15 @@ function geoip_lookup($ip_address) {
 
     $context = stream_context_create([
         'http' => [
-            'timeout' => 5,
-            'user_agent' => 'OPNManager/2.3'
+            'timeout' => 3,
+            'user_agent' => 'OPNManager'
         ]
     ]);
 
-    $response = @file_get_contents($url, false, $context);
+    // Tests (and offline installations) can replace the remote call.
+    $response = isset($GLOBALS['OPNMGR_GEOIP_FETCH']) && is_callable($GLOBALS['OPNMGR_GEOIP_FETCH'])
+        ? ($GLOBALS['OPNMGR_GEOIP_FETCH'])($ip_address)
+        : @file_get_contents($url, false, $context);
 
     if ($response === false) {
         error_log("GeoIP: Failed to fetch location for IP: {$ip_address}");
@@ -156,4 +168,100 @@ function geoip_get_server_location() {
 
     return $location;
 }
-?>
+
+
+/**
+ * Cached IP geolocation (3.94.0). Results go in geocode_cache under sha256("geoip:<ip>"): a found location is kept for
+ * 30 days, a failed or empty lookup for 6 hours, so a page that needs many locations does not repeat remote calls on
+ * every load. $budget is the number of remote lookups the caller may still make; when it is spent, uncached addresses
+ * return false at once and are looked up on a later request. One slow or failing address therefore costs at most one
+ * timeout per request, never one per firewall.
+ *
+ * @return array|false like geoip_lookup()
+ */
+function geoip_lookup_cached(string $ip, int &$budget)
+{
+    if (!geoip_is_public($ip)) {
+        return false;   // private, reserved, documentation or invalid: never looked up, never logged
+    }
+    $hash = hash('sha256', 'geoip:' . $ip);
+    $row = null;
+    try {
+        $c = db()->prepare('SELECT * FROM geocode_cache WHERE address_hash = ?');
+        $c->execute([$hash]);
+        $row = $c->fetch(PDO::FETCH_ASSOC) ?: null;
+    } catch (Throwable $e) {
+        error_log('GeoIP: cache read failed: ' . $e->getMessage());
+    }
+    if ($row) {
+        $age = time() - strtotime((string)$row['looked_up_at']);
+        if ($row['status'] === 'ok' && $age < 30 * 86400) {
+            $meta = json_decode((string)$row['display_name'], true) ?: [];
+            return ['latitude' => (float)$row['latitude'], 'longitude' => (float)$row['longitude'],
+                    'city' => (string)($meta['city'] ?? ''), 'country' => (string)($meta['country'] ?? ''), 'isp' => (string)($meta['isp'] ?? '')];
+        }
+        if ($row['status'] !== 'ok' && $age < 6 * 3600) {
+            return false;
+        }
+    }
+    if ($budget <= 0) {
+        return false;
+    }
+    $budget--;
+    $loc = geoip_lookup($ip);
+    try {
+        db()->prepare('INSERT INTO geocode_cache (address_hash, latitude, longitude, display_name, status, looked_up_at) VALUES (?, ?, ?, ?, ?, NOW())
+                       ON DUPLICATE KEY UPDATE latitude = VALUES(latitude), longitude = VALUES(longitude), display_name = VALUES(display_name),
+                           status = VALUES(status), looked_up_at = NOW()')
+            ->execute([$hash, $loc['latitude'] ?? null, $loc['longitude'] ?? null,
+                       $loc ? mb_substr(json_encode(['city' => $loc['city'], 'country' => $loc['country'], 'isp' => $loc['isp']]), 0, 255) : null,
+                       $loc ? 'ok' : 'error']);
+    } catch (Throwable $e) {
+        error_log('GeoIP: cache write failed: ' . $e->getMessage());
+    }
+    return $loc;
+}
+
+/**
+ * The management server's location, cached for 24 hours (an hour after a failure). It used to be looked up on every
+ * map load: one request to api.ipify.org and one to ip-api.com per dashboard view.
+ *
+ * @return array|false like geoip_get_server_location()
+ */
+function geoip_server_location_cached()
+{
+    $hash = hash('sha256', 'geoip:server');
+    try {
+        $c = db()->prepare('SELECT * FROM geocode_cache WHERE address_hash = ?');
+        $c->execute([$hash]);
+        $row = $c->fetch(PDO::FETCH_ASSOC) ?: null;
+        if ($row) {
+            $age = time() - strtotime((string)$row['looked_up_at']);
+            if ($row['status'] === 'ok' && $age < 86400) {
+                $meta = json_decode((string)$row['display_name'], true) ?: [];
+                return ['latitude' => (float)$row['latitude'], 'longitude' => (float)$row['longitude'],
+                        'city' => (string)($meta['city'] ?? ''), 'country' => (string)($meta['country'] ?? ''), 'ip' => (string)($meta['ip'] ?? '')];
+            }
+            if ($row['status'] !== 'ok' && $age < 3600) {
+                return false;
+            }
+        }
+    } catch (Throwable $e) {
+        error_log('GeoIP: cache read failed: ' . $e->getMessage());
+    }
+    $loc = isset($GLOBALS['OPNMGR_SERVER_LOCATION']) && is_callable($GLOBALS['OPNMGR_SERVER_LOCATION'])
+        ? ($GLOBALS['OPNMGR_SERVER_LOCATION'])()
+        : geoip_get_server_location();
+    try {
+        db()->prepare('INSERT INTO geocode_cache (address_hash, latitude, longitude, display_name, status, looked_up_at) VALUES (?, ?, ?, ?, ?, NOW())
+                       ON DUPLICATE KEY UPDATE latitude = VALUES(latitude), longitude = VALUES(longitude), display_name = VALUES(display_name),
+                           status = VALUES(status), looked_up_at = NOW()')
+            ->execute([$hash, $loc['latitude'] ?? null, $loc['longitude'] ?? null,
+                       $loc ? mb_substr(json_encode(['city' => $loc['city'], 'country' => $loc['country'], 'ip' => $loc['ip'] ?? '']), 0, 255) : null,
+                       $loc ? 'ok' : 'error']);
+    } catch (Throwable $e) {
+        error_log('GeoIP: cache write failed: ' . $e->getMessage());
+    }
+    return $loc;
+}
+

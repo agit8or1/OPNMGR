@@ -34,7 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$authz['ok']) {
     $user_id = $_SESSION['user_id'] ?? null;
 
     // Get firewall info
-    $stmt = $DB->prepare("SELECT hostname, wan_ip FROM firewalls WHERE id = ?");
+    $stmt = db()->prepare("SELECT hostname, wan_ip FROM firewalls WHERE id = ?");
     $stmt->execute([$firewall_id]);
     $firewall = $stmt->fetch();
 
@@ -73,7 +73,7 @@ $sql = "SELECT id, hostname, wan_ip, status, last_checkin, agent_version,
                 ELSE 3
             END,
             last_checkin ASC";
-$stmt = $DB->query($sql);
+$stmt = db()->query($sql);
 $firewalls = $stmt->fetchAll();
 
 ?>

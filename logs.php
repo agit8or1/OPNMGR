@@ -300,7 +300,7 @@ function toggleAutoRefresh() {
     } else {
         // Turn on auto-refresh
         localStorage.setItem('logsAutoRefresh', 'true');
-        autoRefreshInterval = setInterval(() => {
+        autoRefreshInterval = opnmgrEvery(() => {
             location.reload();
         }, refreshIntervalSeconds * 1000);
         document.getElementById('refreshStatus').textContent = `ON (${refreshIntervalSeconds}s)`;
@@ -313,7 +313,7 @@ function toggleAutoRefresh() {
 document.addEventListener('DOMContentLoaded', function() {
     if (localStorage.getItem('logsAutoRefresh') === 'true') {
         // Auto-start the refresh
-        autoRefreshInterval = setInterval(() => {
+        autoRefreshInterval = opnmgrEvery(() => {
             location.reload();
         }, refreshIntervalSeconds * 1000);
         document.getElementById('refreshStatus').textContent = `ON (${refreshIntervalSeconds}s)`;

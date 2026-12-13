@@ -1,0 +1,29 @@
+# Dependency monitoring (3.94.0). Weekly pull requests for outdated or vulnerable dependencies; each one runs the full
+# CI (tests, PHPStan, ESLint, audit, secret scan) before anyone merges it. Major versions of the runtime libraries
+# are proposed like any other update and reviewed by hand (bacon/bacon-qr-code 3 changes the QR API used by 2FA).
+version: 2
+updates:
+  - package-ecosystem: composer
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    labels: [dependencies]
+
+  - package-ecosystem: npm          # development tools only (ESLint, Puppeteer); nothing is deployed
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    labels: [dependencies]
+    groups:
+      dev-tools:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    labels: [dependencies]
