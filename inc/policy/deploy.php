@@ -277,7 +277,8 @@ if (!function_exists('policy_deployment_create')) {
      */
     /**
      * $opts (3.96.0): coordination 'all_or_nothing' applies every target together, confirms them together and rolls
-     * them all back when one fails; link_check [{firewall_id, peer_public_key}] requires a fresh WireGuard handshake on
+     * them all back when one fails; link_check [{firewall_id, peer_public_key}] requires a fresh WireGuard handshake
+     * ([{firewall_id, vpn_type: 'ipsec', name}] an IPsec connection reported up, 3.102.0) on
      * each before the confirms are queued (site-to-site links).
      */
     function policy_deployment_create(int $revisionId, array $firewallIds, string $notes = '', array $opts = []): array {
@@ -985,6 +986,19 @@ if (!function_exists('policy_link_check_status')) {
     function policy_link_check_status(array $checks, string $since): array {
         $missing = [];
         foreach ($checks as $c) {
+            if (($c['vpn_type'] ?? 'wireguard') === 'ipsec') {
+                // IPsec (3.102.0): the firewall's agent must report the connection (matched by its description) up in a
+                // check-in after the apply.
+                $q = db()->prepare("SELECT 1 FROM firewall_vpn_tunnels
+                                     WHERE firewall_id = ? AND vpn_type = 'ipsec' AND name LIKE ? AND updated_at > ?
+                                       AND LOWER(status) IN ('up', 'connected', 'established', 'installed')");
+                $q->execute([(int)$c['firewall_id'], '%' . addcslashes((string)$c['name'], '%_\\') . '%', $since]);
+                if (!$q->fetchColumn()) {
+                    $fw = platform_firewall((int)$c['firewall_id']);
+                    $missing[] = $fw['hostname'] ?? ('#' . $c['firewall_id']);
+                }
+                continue;
+            }
             $q = db()->prepare("SELECT 1 FROM firewall_vpn_tunnels
                                  WHERE firewall_id = ? AND vpn_type = 'wireguard' AND peer = ? AND latest_handshake IS NOT NULL
                                    AND updated_at > ? AND latest_handshake >= DATE_SUB(?, INTERVAL 120 SECOND)

@@ -7,7 +7,7 @@ refuses to run against anything else. Addresses are reserved documentation range
 (RFC 5737, RFC 3849) and hostnames use the reserved `.example` domain (RFC 6761).
 No live firewall is contacted, and no update, reboot or restore is triggered.
 
-**44 captures · 23 light · 21 dark · 1440×1000 at 2× · click any image for full size**
+**45 captures · 23 light · 22 dark · 1440×1000 at 2× · click any image for full size**
 
 [← Back to the README](../README.md) ·
 [Walkthrough video](#walkthrough-video) ·
@@ -260,6 +260,13 @@ Certificates, a server and client profiles created for you, with optional expiry
 (LDAP, RADIUS or one-time passwords on the firewall), revoke and reissue.
 
 [![OpenVPN remote access section in light theme for a server on UDP 1194 requiring a certificate plus user name and password, listing three clients with owner, certificate name, expiry and status (two active, one revoked), above the site-to-site links of the firewall](images/github/vpn-openvpn-light.png)](images/github/vpn-openvpn-light.png)
+
+### IPsec site to site
+
+IKEv2 links to another managed firewall (both sides deployed together, rolled back together) or to a device outside
+OPNManager, with the key and that device's settings shown once.
+
+[![Site-to-site links (IPsec) section in dark theme listing a link named Azure-Hub to an Azure VPN gateway at 203.0.113.40 with IKEv2 modern encryption, networks 10.0.0.0/24 here and 10.40.0.0/16 there and a planned change, above the form for a new link to an outside device with name, encryption set, this firewall's public address, networks here, the other device's name, address and networks](images/github/vpn-ipsec-dark.png)](images/github/vpn-ipsec-dark.png)
 
 ### VPN topology
 

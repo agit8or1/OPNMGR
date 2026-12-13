@@ -456,6 +456,8 @@ jobs:
       # certificate, tls-crypt key, instance, blocks), collisions, revoke/reissue/remove, secrets, pages and roles.
       - name: OpenVPN remote access suite
         run: php tests/vpn_openvpn_test.php
+      - name: VPN IPsec site-to-site suite
+        run: php tests/vpn_ipsec_test.php
 
       # Per-tunnel "tunnel down" alerts: defaults by role (site-to-site on, clients off), switches, precedence, the
       # evaluator (dry run), the VPN tab and the endpoint's permission, scope and CSRF checks.

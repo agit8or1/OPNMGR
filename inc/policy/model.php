@@ -208,6 +208,30 @@ if (!function_exists('policy_component_catalog')) {
                 ],
                 'sync' => ['openvpn', 'certs', 'aliases', 'rules'],
             ],
+            // VPN Manager (3.102.0): one IPsec site-to-site link (IKEv2, PSK). Between two managed firewalls the same content is
+            // deployed to both and each renders its side; to an outside device only side A is managed. Internal.
+            'ipsec_site_to_site' => [
+                'label'    => 'IPsec site-to-site link (VPN Manager)',
+                'internal' => true,
+                'fields'   => [
+                    'link_id'         => ['int', true, null],
+                    'name'            => ['text', true, null],
+                    'mode'            => ['enum:managed|external', true, null],
+                    'ike_proposal'    => ['text', true, null],
+                    'esp_proposal'    => ['text', true, null],
+                    'psk_sha256'      => ['text', true, null],
+                    'a_firewall_id'   => ['int', true, null],
+                    'a_endpoint'      => ['host', true, null],
+                    'a_wan_interface' => ['interface', false, 'wan'],
+                    'a_networks'      => ['list:network', true, null],
+                    'b_firewall_id'   => ['int', false, 0],
+                    'b_endpoint'      => ['host', true, null],
+                    'b_wan_interface' => ['interface', false, 'wan'],
+                    'b_networks'      => ['list:network', true, null],
+                    'removed'         => ['bool', false, false],
+                ],
+                'sync' => ['ipsec', 'aliases', 'rules'],
+            ],
             // Security Center (3.98.0): the pf table emergency blocks are added to at runtime (an OPNsense "external"
             // alias), and the rules that block it in both directions. Entries are never part of the configuration.
             'emergency_table' => [
@@ -584,6 +608,9 @@ if (!function_exists('policy_component_compat')) {
             'openvpn_remote_access' => $family === 'opnsense'
                 ? ['supported' => true, 'reason' => '', 'target' => 'ca + cert + OPNsense/OpenVPN (instance, tls-crypt key, overrides) + alias + MVC rules']
                 : $no('OpenVPN remote access is implemented for OPNsense only (pfSense keeps OpenVPN in a different configuration layout)'),
+            'ipsec_site_to_site' => $family === 'opnsense'
+                ? ['supported' => true, 'reason' => '', 'target' => 'OPNsense/Swanctl (connection, local, remote, child) + IPsec pre-shared key + aliases + MVC rule']
+                : $no('IPsec links are implemented for OPNsense only (pfSense keeps IPsec in a different configuration layout)'),
             'emergency_table' => $family === 'opnsense' && $aliases === 'mvc'
                 ? ['supported' => true, 'reason' => '', 'target' => 'external alias OPNMGR_EMERGENCY + MVC rules']
                 : $no('Emergency blocking uses an OPNsense "External (advanced)" alias; it is not implemented for this platform'),

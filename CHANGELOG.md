@@ -6,6 +6,29 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.102.0
+**Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+IPsec site to site, for firewalls and partners that need IPsec rather than WireGuard.
+
+### New
+- **IPsec links from a firewall's VPN tab** (*Site-to-site links (IPsec)*): to another verified OPNsense firewall,
+  or to a device outside OPNManager such as a cloud VPN gateway or a partner's router. IKEv2 with a pre-shared key;
+  a *modern* (AES-256-GCM, Curve25519) or *compatible* (AES-256, SHA-256, DH group 14) proposal set.
+- **All or nothing between managed firewalls**: one deployment applies both sides and is confirmed only when both
+  agents report the connection up; otherwise both roll back.
+- **Outside devices**: only the managed side is written. The key and the settings for the other device are shown
+  once (not cached); the key is stored encrypted.
+- **Blockers** for disabled automatic IPsec rules, an existing tunnel to the same endpoint, remote networks that
+  overlap an interface, contain the endpoint or are already routed by another IPsec child, and a pre-shared key
+  identity pair already in use.
+
+### Validation
+Written against OPNsense's Swanctl and IPsec model definitions and tested on sanitized 26.7 configurations with
+simulated agents. Not yet applied to a real firewall: production apply stays limited to lab firewalls.
+
+---
+
 ## Version 3.101.4
 **Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 
