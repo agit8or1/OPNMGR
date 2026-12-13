@@ -195,7 +195,7 @@ if (!function_exists('agent_auth_fail')) {
      * @param int|null    $firewallId  Claimed firewall, if any
      * @param array       $meta        Extra non-secret context for the audit row
      */
-    function agent_auth_fail(int $status, string $reason, ?int $firewallId = null, array $meta = []): void {
+    function agent_auth_fail(int $status, string $reason, ?int $firewallId = null, array $meta = []): never {
         // Path only: legacy reinstall commands carried api_key in the query
         // string, and the log must never hold a credential.
         $path = parse_url((string)($_SERVER['REQUEST_URI'] ?? '-'), PHP_URL_PATH) ?: '-';

@@ -22,7 +22,7 @@ esac
 echo "$NAME" | grep -Eq '^[A-Za-z0-9_]+$' || { echo "refusing: bad name" >&2; exit 1; }
 
 # OPNMGR_TEST_MYSQL names a client command for a server without a root socket,
-# e.g. CI's: "mysql -h 127.0.0.1 -u root -pci-root".
+# e.g. CI's plain "mysql", whose credentials are in a private ~/.my.cnf (never put a password in this variable).
 MYSQL="${OPNMGR_TEST_MYSQL:-mysql}"
 [ -z "${OPNMGR_TEST_MYSQL:-}" ] && [ "$(id -u)" -ne 0 ] && MYSQL="sudo mysql"
 

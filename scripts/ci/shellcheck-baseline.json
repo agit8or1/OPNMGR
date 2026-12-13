@@ -1,0 +1,7 @@
+{
+    "_comment": "Existing ShellCheck findings by file and code. Lower these as they are fixed; CI fails when one rises. Regenerate: php scripts/ci/shellcheck_gate.php --update",
+    "counts": {
+        "plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh SC2046": 87,
+        "plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh SC2155": 85
+    }
+}

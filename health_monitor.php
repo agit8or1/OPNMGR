@@ -327,7 +327,7 @@ function escHtml(v) {
             loadHealthData();
             
             // Auto-refresh every 30 seconds
-            setInterval(loadHealthData, 30000);
+            opnmgrEvery(loadHealthData, 30000);
         });
 </script>
 

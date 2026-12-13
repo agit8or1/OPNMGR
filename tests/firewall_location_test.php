@@ -163,4 +163,57 @@ T::ok(str_contains($r['body'], '__loc AGIT8OR / HQ') && str_contains($r['body'],
 $r = call_endpoint('firewalls.php', ['method' => 'GET', 'session' => $adm]);
 T::ok(str_contains($r['body'], '__loc AGIT8OR / HQ'), 'the firewall list shows customer / site');
 
+
+// ---------------------------------------------------------------------------------------------------
+T::group('Map endpoint: customer scope and cached geolocation (3.94.0)');
+require_once TEST_ROOT . '/inc/geoip.php';
+db()->exec('DELETE FROM geocode_cache');
+// Seed the server location so the endpoint makes no remote call in this test.
+db()->prepare("INSERT INTO geocode_cache (address_hash, latitude, longitude, display_name, status, looked_up_at) VALUES (?, 30.3, -81.6, '{\"city\":\"Jacksonville\",\"country\":\"US\",\"ip\":\"\"}', 'ok', NOW())")
+    ->execute([hash('sha256', 'geoip:server')]);
+$scA = customer_save(['name' => '__loc MapA', 'is_active' => 1]); $made['cust'][] = $scA['id'];
+$scB = customer_save(['name' => '__loc MapB', 'is_active' => 1]); $made['cust'][] = $scB['id'];
+foreach ([[$scA['id'], '__map_a__'], [$scB['id'], '__map_b__']] as [$cid, $host]) {
+    db()->prepare('INSERT INTO firewalls (hostname, ip_address, hardware_id, status, customer_id, latitude, longitude, location_source) VALUES (?, "198.51.100.90", ?, "online", ?, 10, 10, "manual")')
+        ->execute([$host, md5(random_bytes(4)), $cid]);
+    $made['fw'][] = (int)db()->lastInsertId();
+}
+db()->prepare('INSERT INTO users (username, password, role, is_active, totp_secret) VALUES (?, "x", "technician", 1, "JBSWY3DPEHPK3PXP")')
+    ->execute(['__loc_tech' . bin2hex(random_bytes(3))]);
+$techId = (int)db()->lastInsertId(); $made['users'][] = $techId;
+db()->prepare('INSERT INTO user_customer_scopes (user_id, customer_id) VALUES (?, ?)')->execute([$techId, $scA['id']]);
+register_shutdown_function(fn() => db()->prepare('DELETE FROM user_customer_scopes WHERE user_id = ?')->execute([$techId]));
+$tech = ['user_id' => $techId, 'username' => 'tech', 'role' => 'technician', 'session_version' => 0, 'twofa_verified' => true,
+         'login_time' => time(), 'last_activity' => time(), 'last_regenerated' => time(), 'csrf_token' => $csrf];
+$names = fn(array $r) => array_column($r['json']['firewalls'] ?? [], 'hostname');
+$r = call_endpoint('api/get_map_locations.php', ['method' => 'GET', 'session' => $tech]);
+T::ok(in_array('__map_a__', $names($r), true) && !in_array('__map_b__', $names($r), true),
+    "a technician scoped to one customer does not get another customer's firewall (hostname, WAN address) from the map");
+$r = call_endpoint('api/get_map_locations.php', ['method' => 'GET', 'session' => $adm]);
+T::ok(in_array('__map_a__', $names($r), true) && in_array('__map_b__', $names($r), true), 'an unscoped administrator gets every firewall');
+
+$fetches = [];
+$GLOBALS['OPNMGR_GEOIP_FETCH'] = function (string $ip) use (&$fetches) {
+    $fetches[] = $ip;
+    return $ip === '9.9.9.9' ? false : json_encode(['status' => 'success', 'lat' => 51.5, 'lon' => -0.1, 'city' => 'London', 'country' => 'UK', 'isp' => 'x']);
+};
+$budget = 5;
+$a = geoip_lookup_cached('8.8.4.4', $budget);
+$b = geoip_lookup_cached('8.8.4.4', $budget);
+T::ok($a && $b && $b['city'] === 'London' && count($fetches) === 1, 'a found location is fetched once and then served from the cache');
+geoip_lookup_cached('9.9.9.9', $budget);
+geoip_lookup_cached('9.9.9.9', $budget);
+T::eq(2, count($fetches), 'a failed lookup is cached too (not retried on every page load)');
+$zero = 0;
+T::ok(geoip_lookup_cached('1.0.0.1', $zero) === false && count($fetches) === 2, 'with the budget spent, an uncached address costs no remote call');
+$budget = 5;
+T::ok(geoip_lookup_cached('10.1.2.3', $budget) === false && geoip_lookup_cached('192.0.2.5', $budget) === false && count($fetches) === 2 && $budget === 5,
+    'private and reserved addresses are never looked up');
+$serverCalls = 0;
+db()->prepare('DELETE FROM geocode_cache WHERE address_hash = ?')->execute([hash('sha256', 'geoip:server')]);
+$GLOBALS['OPNMGR_SERVER_LOCATION'] = function () use (&$serverCalls) { $serverCalls++; return ['latitude' => 1.0, 'longitude' => 2.0, 'city' => 'C', 'country' => 'D', 'ip' => '']; };
+geoip_server_location_cached(); geoip_server_location_cached();
+T::eq(1, $serverCalls, 'the management server location is looked up once, then cached');
+unset($GLOBALS['OPNMGR_GEOIP_FETCH'], $GLOBALS['OPNMGR_SERVER_LOCATION']);
+
 exit(T::summary());

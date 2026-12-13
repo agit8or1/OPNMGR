@@ -148,7 +148,7 @@ if (function_exists('smtp_safe_error')) {
     check('the SMTP response code survives redaction', strpos($kept, '535-5.7.8') !== false);
     check('the human-readable reason survives', stripos($kept, 'not accepted') !== false);
 
-    $secret = 'dXNlcm5hbWU6cGFzc3dvcmRzZWNyZXQxMjM0NQ==';
+    $secret = 'dXNlcm5hbWU6cGFzc3dvcmRzZWNyZXQxMjM0NQ=='; // gitleaks:allow synthetic test fixture
     $red = smtp_safe_error('AUTH failed: 334 ' . $secret);
     check('a base64 credential is redacted', strpos($red, 'dXNlcm5hbWU') === false, $red);
     check('the redaction is visible', strpos($red, '[redacted]') !== false);

@@ -1175,7 +1175,7 @@ async function killTunnel(pid) {
 // Auto-refresh when modal is open
 document.getElementById('tunnelManagementModal')?.addEventListener('shown.bs.modal', function() {
     loadTunnelData();
-    tunnelRefreshInterval = setInterval(loadTunnelData, 5000);
+    tunnelRefreshInterval = opnmgrEvery(loadTunnelData, 5000);
 });
 
 document.getElementById('tunnelManagementModal')?.addEventListener('hidden.bs.modal', function() {

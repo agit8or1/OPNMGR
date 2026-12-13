@@ -1,3 +1,4 @@
+/* exported connectViaOnDemandTunnelWithHealthCheck, showTunnelHealthStatus */
 /**
  * Tunnel System Preflight Check
  * Verifies system health before allowing tunnel creation

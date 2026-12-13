@@ -1,0 +1,23 @@
+# Gitleaks configuration (3.94.0). The default rule set, plus two line-shape allowlists and one fingerprint for reviewed false positives.
+#
+# Each allowlist matches one exact line shape (regexTarget = "line"), never a whole file, so a real secret added to
+# the same file is still reported. Gitleaks 8.30 treated a `paths` entry as a file-wide exclusion even with
+# condition = "AND" (a canary in schema.sql went unreported), so no allowlist here names a path.
+# The AI redaction test's sample <prv> (a 36-character base64 stub, 27 bytes, too short to hold any key) is matched
+# only after Gitleaks decodes it, so a line rule cannot see it; it is listed by exact fingerprint in .gitleaksignore.
+# Other test fixtures are marked inline with "gitleaks:allow" on their own line instead. tests/code_assurance_test.php
+# checks that no marked fixture value appears outside tests/ and that a canary secret is still caught.
+# Review record: docs/CODE_ASSURANCE.md#secret-scanning.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "schema.sql: SHA-256 checksums of migration files (names contain words such as key or token)"
+regexTarget = "line"
+regexes = ['''^\s*INSERT IGNORE INTO `schema_migrations` \(`migration`, `checksum`\) VALUES \('[0-9a-z_]+\.sql', '[0-9a-f]{64}'\);\s*$''']
+
+[[allowlists]]
+description = "Vendored agit8or-connect PIN.json: SHA-256 hashes keyed by a file path with an extension"
+regexTarget = "line"
+regexes = ['''^\s*"[A-Za-z0-9_-]+(/[A-Za-z0-9_.-]+)*\.(php|json|md|ts|js|sql|txt)": "[0-9a-f]{64}",?\s*$''']

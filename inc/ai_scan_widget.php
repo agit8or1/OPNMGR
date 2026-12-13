@@ -15,7 +15,7 @@
         
         <?php
         // Get last scan info
-        $last_scan = $DB->prepare("SELECT * FROM ai_scan_reports WHERE firewall_id = ? ORDER BY created_at DESC LIMIT 1");
+        $last_scan = db()->prepare("SELECT * FROM ai_scan_reports WHERE firewall_id = ? ORDER BY created_at DESC LIMIT 1");
         $last_scan->execute([$firewall_id]);
         $last_scan_data = $last_scan->fetch();
         ?>
@@ -57,7 +57,7 @@
                 <select id="aiProvider" style="width: 100%; padding: 10px; background: var(--cs-color-bg-sunken); border: 1px solid var(--cs-color-border-subtle); border-radius: 4px; color: var(--cs-color-text-primary);">
                     <option value="">Select Provider</option>
                     <?php
-                    $providers = $DB->query("SELECT * FROM ai_settings WHERE is_active = TRUE ORDER BY provider ASC")->fetchAll();
+                    $providers = db()->query("SELECT * FROM ai_settings WHERE is_active = TRUE ORDER BY provider ASC")->fetchAll();
                     foreach ($providers as $prov):
                     ?>
                         <option value="<?= htmlspecialchars($prov['provider']) ?>">

@@ -12,6 +12,8 @@
 #   logs/   runtime output. This one was learned the hard way: without it,
 #           every deploy overwrote production's logs with whatever stale copies
 #           happened to sit in the working tree.
+#   node_modules/, .phpstan-cache/   development tools only (3.94.0): the application has no runtime npm
+#           dependency. An existing production node_modules/ is left alone (not deleted) and can be removed by hand.
 #
 # Run the test suite first; this script does not, because a deploy is sometimes
 # a rollback.
@@ -31,16 +33,18 @@ sudo rsync -a --delete \
     --exclude='keys/' \
     --exclude='.env' \
     --exclude='logs/' \
+    --exclude='node_modules/' \
+    --exclude='.phpstan-cache/' \
     "$SRC" "$DEST"
 
 echo "deployed $(cat "${SRC}VERSION" 2>/dev/null || echo '?') to ${DEST}"
 
 # Anything left differing, excluding the paths above, is drift worth seeing.
-if diff -rq --exclude='.git' --exclude='keys' --exclude='.env' --exclude='logs' \
+if diff -rq --exclude='.git' --exclude='keys' --exclude='.env' --exclude='logs' --exclude='node_modules' --exclude='.phpstan-cache' \
         "$SRC" "$DEST" >/dev/null 2>&1; then
     echo "drift: none"
 else
     echo "drift:"
-    diff -rq --exclude='.git' --exclude='keys' --exclude='.env' --exclude='logs' \
+    diff -rq --exclude='.git' --exclude='keys' --exclude='.env' --exclude='logs' --exclude='node_modules' --exclude='.phpstan-cache' \
         "$SRC" "$DEST" 2>/dev/null | head -20
 fi

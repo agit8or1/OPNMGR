@@ -154,6 +154,24 @@ try {
     $tags = [];
 }
 
+// Tags and agent check-in times for the firewalls on this page, in two queries (3.94.0). They were queried once
+// per row, two statements for every firewall shown.
+$rowTags = $rowAgents = [];
+$pageIds = array_values(array_filter(array_map(fn($f) => (int)($f['id'] ?? 0), $firewalls)));
+if ($pageIds) {
+    $in = implode(',', array_fill(0, count($pageIds), '?'));
+    try {
+        $st = db()->prepare("SELECT ft.firewall_id, t.name, t.color FROM tags t JOIN firewall_tags ft ON t.id = ft.tag_id WHERE ft.firewall_id IN ({$in})");
+        $st->execute($pageIds);
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $t) { $rowTags[(int)$t['firewall_id']][] = $t; }
+        $st = db()->prepare("SELECT firewall_id, agent_type, last_checkin FROM firewall_agents WHERE firewall_id IN ({$in})");
+        $st->execute($pageIds);
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $a) { $rowAgents[(int)$a['firewall_id']][] = $a; }
+    } catch (PDOException $e) {
+        error_log('firewalls.php tags/agents: ' . $e->getMessage());
+    }
+}
+
 include __DIR__ . '/inc/header.php';
 ?>
 
@@ -563,10 +581,7 @@ include __DIR__ . '/inc/header.php';
                                 <!-- Tags Column -->
                                 <td>
                                     <?php
-                                        // Get tags for this firewall
-                                        $stmt = db()->prepare("SELECT t.name, t.color FROM tags t JOIN firewall_tags ft ON t.id = ft.tag_id WHERE ft.firewall_id = ?");
-                                        $stmt->execute([$firewall["id"]]);
-                                        $firewall_tags = $stmt->fetchAll();
+                                        $firewall_tags = $rowTags[(int)$firewall['id']] ?? [];
                                         
                                         if (!empty($firewall_tags)):
                                             foreach ($firewall_tags as $tag):
@@ -599,9 +614,7 @@ include __DIR__ . '/inc/header.php';
                                 <td>
                                     <?php 
                                     // Get both agent check-in times
-                                    $agent_stmt = db()->prepare('SELECT agent_type, last_checkin FROM firewall_agents WHERE firewall_id = ?');
-                                    $agent_stmt->execute([$firewall['id']]);
-                                    $agents = $agent_stmt->fetchAll(PDO::FETCH_ASSOC);
+                                    $agents = $rowAgents[(int)$firewall['id']] ?? [];
                                     
                                     $primary_checkin = null;
                                     $update_checkin = null;
@@ -1362,7 +1375,7 @@ function setAutoRefresh() {
     
     // Set new interval if selected
     if (seconds > 0) {
-        autoRefreshInterval = setInterval(() => {
+        autoRefreshInterval = opnmgrEvery(() => {
             location.reload();
         }, seconds * 1000);
         
@@ -1384,7 +1397,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Auto-refresh every 10 seconds when any firewall is updating
     if (document.querySelector('.updating-animation')) {
-        setInterval(() => location.reload(), 10000);
+        opnmgrEvery(() => location.reload(), 10000);
     }
 });
 
