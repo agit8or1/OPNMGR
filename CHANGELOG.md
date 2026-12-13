@@ -6,6 +6,17 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.103.1
+**Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+### Fixed
+- The dashboard suite and the performance suite claimed to load every widget but checked only the first 40: one data
+  request carries at most 40 widgets (the most a layout can hold). They now load all 48 widgets that have data, in
+  batches, and the ceiling is stated for a full 40-widget request.
+- The catalog is 52 widgets (48 with data, 4 waiting for agent telemetry), not 48 as 3.103.0's notes said.
+
+---
+
 ## Version 3.103.0
 **Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 
@@ -15,7 +26,7 @@ A customizable dashboard. Details: [docs/DASHBOARD.md](docs/DASHBOARD.md).
 - **Widget grid.** Six summary cards, then Needs attention, Firewall inventory and Recent activity on the left and
   Locations, Security overview and Fleet status on the right. It fits one desktop screen from 1366x768 up; tablets
   get six columns and phones one, in priority order. The tabbed panel and the large map are gone.
-- **Customize mode.** Drag, resize (also with the keyboard), add from a catalog of 48 widgets, hide, undo and redo,
+- **Customize mode.** Drag, resize (also with the keyboard), add from a catalog of 52 widgets (48 with data, 4 awaiting telemetry), hide, undo and redo,
   compact, density, fit to window, reset to default, cancel and save. Summary cards can be reordered, hidden and added.
 - **Layouts per user**, stored on the server: named layouts, duplicate, rename, delete, open by default. A save that
   lost a race with another tab is refused instead of overwriting. Unreadable layouts fall back to the default without

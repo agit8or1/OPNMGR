@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-13'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Customizable dashboard'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Dashboard counts corrected'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -51,6 +51,16 @@ function getChangelogEntries($limit = 10) {
     // entire history. Slice before returning.
     $entries = [
         [
+            'version' => '3.103.1',
+            'date' => '2026-12-13',
+            'type' => 'patch',
+            'title' => 'Dashboard counts corrected',
+            'changes' => [
+                'FIXED: The dashboard and performance tests checked only the first 40 widgets (one request carries at most 40, a layout\'s limit); they now load all 48 widgets that have data',
+                'CHANGED: Documentation states the catalog correctly: 52 widgets, 48 with data and 4 waiting for agent telemetry',
+            ],
+        ],
+        [
             'version' => '3.103.0',
             'date' => '2026-12-13',
             'type' => 'minor',
@@ -58,7 +68,7 @@ function getChangelogEntries($limit = 10) {
             'changes' => [
                 'NEW: The dashboard is a widget grid: drag, resize, add, hide and save; it fits one desktop screen and reorders by priority on phones',
                 'NEW: Needs attention, Firewall inventory and Recent activity are separate widgets (no more tabs); the map is smaller and follows the dark theme',
-                'NEW: 48 widgets in a searchable catalog (network, VPN, security, maintenance, system, customers); widgets that need telemetry not yet collected say so',
+                'NEW: 52 widgets in a searchable catalog (48 with data) (network, VPN, security, maintenance, system, customers); widgets that need telemetry not yet collected say so',
                 'NEW: Named layouts saved per user on the server, with revision checks against conflicting saves from other tabs',
                 'NEW: Administrator templates per role, versioned, with locked widgets; copies users made are never overwritten',
                 'NEW: Global filters (customer, site, group, firewall, platform, favourites, problems) checked against each user\'s scope, with saved presets',

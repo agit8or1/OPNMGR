@@ -7,7 +7,8 @@
  *     (no per-firewall queries), under a ceiling.
  *   - The dashboard (3.103.0: widget grid) pages its firewall inventory on the server (25 rows), so its first
  *     payload does not grow with the fleet; its summary cards still count every firewall.
- *   - One dashboard data request for every widget in the catalog stays flat between 20 and 200 firewalls.
+ *   - A full dashboard data request (40 widgets, the most a layout can hold) stays flat between 20 and 200 firewalls,
+ *     and every widget with data loads at 200 firewalls.
  *   - One signed agent check-in stays under a statement ceiling: every firewall sends one every ~2 minutes.
  *
  * Ceilings are the measured values in 3.94.0 plus headroom; raise one only with a reason in the commit message.
@@ -21,7 +22,7 @@ require_once TEST_ROOT . '/inc/crypto.php';
 // the first data for six widgets (incidents, inventory, map, security, fleet, activity) plus the summary cards, all
 // in one request so it paints without a second round trip. Measured: 64 at 20 and at 200 firewalls.
 const PERF_DASHBOARD_MAX = 70;
-const PERF_DASHDATA_MAX = 85;    // all 48 widgets in one request; measured 71 at 20 and 200 firewalls (3.103.0)
+const PERF_DASHDATA_MAX = 85;    // a full request (40 widgets, the most a layout holds); measured 71 at 20 and 200 firewalls (3.103.0)
 const PERF_FIREWALLS_MAX = 25;
 const PERF_CHECKIN_MAX = 40;
 
@@ -124,9 +125,14 @@ $results['data'] = [];
 $body = ['csrf' => str_repeat('p', 64), 'widgets' => $all, 'filters' => [], 'kpis' => true];
 [$r, $p] = perf_call('api/dashboard_data.php', ['session' => $admin, 'body' => $body, 'headers' => ['Content-Type' => 'application/json']]);
 $results['data'][200] = $p + ['status' => $r['status'], 'json' => $r['json']];
-printf("  dashboard_data   200 firewalls: %3d statements, %6.1f ms, %5.1f MB peak, %d widgets\n", $p['statements'], $p['ms'], $p['peak_mb'], count($all));
-T::ok($r['status'] === 200 && ($r['json']['ok'] ?? false) && !array_filter($r['json']['widgets'] ?? [], fn($w) => isset($w['error'])), 'every widget loads at 200 firewalls');
-T::ok($p['statements'] <= PERF_DASHDATA_MAX, 'one request for all ' . count($all) . " widgets sends at most " . PERF_DASHDATA_MAX . " statements ({$p['statements']})");
+printf("  dashboard_data   200 firewalls: %3d statements, %6.1f ms, %5.1f MB peak, %d widgets\n", $p['statements'], $p['ms'], $p['peak_mb'], min(count($all), DASHBOARD_MAX_WIDGETS));
+$rest = array_slice($all, DASHBOARD_MAX_WIDGETS);
+[$r2] = $rest ? perf_call('api/dashboard_data.php', ['session' => $admin, 'body' => ['csrf' => str_repeat('p', 64), 'widgets' => $rest, 'filters' => [], 'kpis' => false],
+                                                    'headers' => ['Content-Type' => 'application/json']]) : [['json' => ['widgets' => []]]];
+$loaded = ($r['json']['widgets'] ?? []) + ($r2['json']['widgets'] ?? []);
+T::ok($r['status'] === 200 && ($r['json']['ok'] ?? false) && count($loaded) === count($all) && !array_filter($loaded, fn($w) => isset($w['error'])),
+      'every widget with data (' . count($all) . ') loads at 200 firewalls');
+T::ok($p['statements'] <= PERF_DASHDATA_MAX, 'a full request (' . min(count($all), DASHBOARD_MAX_WIDGETS) . " widgets) sends at most " . PERF_DASHDATA_MAX . " statements ({$p['statements']})");
 T::ok(($results['data20']['statements'] ?? 0) === $p['statements'], "and the same number as at 20 firewalls ({$results['data20']['statements']} at 20, {$p['statements']} at 200)");
 
 T::group('Firewall list');
