@@ -409,7 +409,7 @@
     {
       "id": "vpn.manage", "category": "vpn", "title": "Create and edit VPN tunnels from OPNManager",
       "scope": "current", "development": "partial", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "Requested 2026-12-12 as the VPN Manager; broken down into vpn.remote_access (built in 3.95.0), vpn.site_to_site (built in 3.96.0) and vpn.designer (not started). OpenVPN and IPsec writes come after WireGuard. Writes go through the policy pipeline, so they are preview-only outside lab firewalls until policy.apply is validated on a real device.",
+      "note": "Requested 2026-12-12 as the VPN Manager; broken down into vpn.remote_access (built in 3.95.0), vpn.site_to_site (built in 3.96.0), vpn.designer (3.100.0) and vpn.openvpn_remote_access (3.101.0). IPsec writes come next. Writes go through the policy pipeline, so they are preview-only outside lab firewalls until policy.apply is validated on a real device.",
       "implementation": ["inc/vpn/remote_access.php", "inc/vpn/site_to_site.php", "inc/policy/render.php"],
       "tests": ["tests/vpn_remote_access_test.php", "tests/vpn_site_to_site_test.php"]
     },
@@ -986,6 +986,14 @@
       "note": "3.95.0, on each firewall's VPN tab (owner's direction): set up a server with suggestions from the newest backup (free port, non-overlapping pool, LAN networks, WAN address); add clients with a configuration file and QR code shown once (the client private key is never stored; server and preshared keys are encrypted); rotate and revoke clients; remove. Each change is a revision of the firewall's own template, planned into OPNsense/wireguard plus an alias and two rules, and applied through the policy pipeline (approval, backup, automatic rollback, read-back). Clashes with existing instances (port, network, name) block the plan. OPNsense only. Tested on the sanitized 26.7 fixtures; not yet applied to a real firewall, and preview-only outside lab firewalls.",
       "implementation": ["inc/vpn/remote_access.php", "inc/vpn/wireguard.php", "vpn_remote_access.php", "inc/vpn/firewall_panel.php", "database/migrations/0044_vpn_remote_access.sql"],
       "tests": ["tests/vpn_remote_access_test.php"],
+      "docs": "docs/VPN_MANAGER.md"
+    },
+    {
+      "id": "vpn.openvpn_remote_access", "category": "vpn", "title": "OpenVPN remote access (per firewall): certificates, profiles, revoke, reissue, optional MFA",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.101.0, on each firewall's VPN tab beside WireGuard: a per-server certificate authority whose private key never leaves OPNManager (encrypted), a server certificate and tls-crypt key, one OPNsense OpenVPN instance (server, tun, subnet, client certificates required, AES-256-GCM / ChaCha20-Poly1305), an alias of the allowed networks (split tunnel by default; full tunnel by choice) and two rules, all through the policy pipeline. Clients get a .ovpn profile shown once (private key never stored), an optional expiry enforced by the certificate itself, and optionally a user name and password checked by an authentication server configured on the firewall (LDAP, RADIUS, or an OTP server for MFA). Revoke and reissue block the certificate name with a client-specific override ('disable'); removal deletes exactly what was created. Written against OPNsense's model definitions (OpenVPN 1.0.1, Trust 1.0.0) and the sanitized 26.7 fixtures; never applied to a real firewall, so validation is none and production apply stays limited to lab firewalls. Not built: CRL publication, per-client static addresses, connection and bandwidth statistics per client (server status only, from telemetry), pfSense.",
+      "implementation": ["inc/vpn/openvpn.php", "inc/vpn/openvpn_remote_access.php", "inc/vpn/openvpn_panel.php", "inc/policy/render_openvpn.php", "vpn_openvpn.php", "database/migrations/0049_vpn_openvpn.sql"],
+      "tests": ["tests/vpn_openvpn_test.php"],
       "docs": "docs/VPN_MANAGER.md"
     },
     {

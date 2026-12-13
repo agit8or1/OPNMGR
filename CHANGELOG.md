@@ -6,6 +6,28 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.101.0
+**Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+VPN Manager: **OpenVPN remote access**. See [docs/VPN_MANAGER.md](docs/VPN_MANAGER.md#openvpn-remote-access-31010).
+
+- **Set-up on each firewall's VPN tab.** OPNManager creates a per-server certificate authority, a server certificate
+  and tls-crypt key, one OPNsense OpenVPN instance, an alias of the allowed networks, and two rules.
+  - Clients reach only the allowed networks (split tunnel) by default; a full tunnel is a separate choice.
+  - Changes go through the policy pipeline: plan, approval, apply with backup, verification and rollback.
+  - The CA's private key never leaves OPNManager.
+- **Clients:**
+  - a `.ovpn` profile shown once (its private key is never stored);
+  - an optional expiry, enforced by the certificate;
+  - optionally, a user name and password checked by an authentication server on the firewall (LDAP, RADIUS, or a
+    one-time-password server for MFA).
+- **Revoke and reissue** block the old certificate on the server. **Removal** deletes exactly what was created.
+- **Validation:** written against OPNsense's model definitions and tested on sanitized 26.7 configurations, but never
+  applied to a real firewall. Applying stays limited to lab firewalls.
+- **New pieces:** migration `0049_vpn_openvpn`; tests `tests/vpn_openvpn_test.php` (55 checks).
+
+---
+
 ## Version 3.100.2
 **Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 

@@ -230,3 +230,47 @@ Limits:
 - Spokes reach the hub's networks; spoke-to-spoke traffic through the hub is not routed.
 - Health, traffic and diagnostics stay on *VPN topology*.
 
+## OpenVPN remote access (3.101.0)
+
+Set up on a firewall's **VPN** tab, under *Remote access (OpenVPN)*, beside WireGuard. Use it when devices or
+policies need OpenVPN, or when people should also sign in with a user name, a password and a one-time code.
+
+### What OPNManager creates
+
+| On the firewall | Where in the configuration |
+|---|---|
+| The server's certificate authority, **without its private key** | `<ca>` |
+| The server certificate and key | `<cert>` |
+| A tls-crypt key | `OPNsense/OpenVPN/StaticKeys` |
+| One instance: server, tun, subnet topology, client certificates required, AES-256-GCM / ChaCha20-Poly1305 | `OPNsense/OpenVPN/Instances` |
+| A block for every revoked or reissued certificate | `OPNsense/OpenVPN/Overwrites` (client-specific override, *block*) |
+| The networks clients may reach, and two rules (the WAN port; the OpenVPN group to those networks) | alias and filter rules |
+
+- **The CA's private key stays in OPNManager, encrypted.** It signs client certificates here; the firewall only
+  needs the CA certificate to check them.
+- **Placement.** OPNsense's empty `<ca/>` placeholder is replaced. Other CAs, certificates, instances and overrides
+  are only read, to avoid port, network and identifier collisions.
+
+### Clients
+
+- **Adding a client** shows a `.ovpn` profile **once**, with the CA, certificate, private key and tls-crypt key
+  inline. The private key is never stored or logged.
+- **An optional expiry date** becomes the certificate's end of validity, so the server enforces it even if
+  OPNManager is unreachable.
+- **Optional second sign-in step.** Tick one or more authentication servers configured on the firewall: LDAP or
+  Active Directory, RADIUS (for example Entra ID through NPS), or a one-time-password server for MFA. Clients then
+  also enter a user name and password. The certificate is always required.
+- **Revoke** blocks the client's certificate name. **Reissue**, for a lost device, issues a certificate with a new
+  name and blocks the old one. Both take effect once the change is applied.
+
+### Not built
+
+- Certificate revocation lists (blocking is by certificate name).
+- Fixed client addresses.
+- Per-client connection and bandwidth statistics (the server's status comes from telemetry).
+- pfSense support.
+
+**Validation:** the configuration follows OPNsense's model definitions (OpenVPN 1.0.1, Trust 1.0.0) and has been
+tested against sanitized 26.7 configurations only. Applying it on production firewalls stays limited to lab firewalls
+until it is validated on a real device.
+

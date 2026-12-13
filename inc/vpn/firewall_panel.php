@@ -103,6 +103,7 @@ if (!function_exists('vpn_firewall_panel')) {
         <p class="small text-muted mt-2 mb-0">From the latest configuration backup<?= !empty($d['device']['config_time']) ? ' (' . $h($d['device']['config_time']) . ')' : '' ?> and the agent's telemetry<?= !empty($d['device']['telemetry_at']) ? ' (' . $h($d['device']['telemetry_at']) . ')' : '' ?>. No secrets are read or shown.</p>
         <?php endif; ?>
         <?php vpn_remote_access_panel($fw); ?>
+        <?php require_once __DIR__ . '/openvpn_panel.php'; vpn_openvpn_panel($fw); ?>
         <?php vpn_site_to_site_panel($fw); ?>
         <?php
     }
