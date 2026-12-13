@@ -118,22 +118,26 @@ s2s_setting('policy_max_backup_age_minutes', '60');
 s2s_setting('policy_apply_lab_firewall_ids', '');
 $home = file_get_contents("{$FIX}/opnsense-26.7-home-sanitized.xml");
 $edge = file_get_contents("{$FIX}/opnsense-26.7-edge-sanitized.xml");
+// The two fixtures already have a hand-made tunnel between them (home routes 192.168.22.0/24 to its peer, edge routes
+// 10.0.0.0/24 to its peer). The happy path uses networks no existing peer routes (home copy on 10.1.0.0/24, and
+// 192.168.23.0/24 on the other side); the conflict itself is tested under Route safety.
+$homeAlt = str_replace('<ipaddr>10.0.0.1</ipaddr>', '<ipaddr>10.1.0.1</ipaddr>', $home);
 
 // ---------------------------------------------------------------------------------------------------------------------
 T::group('Suggestions and validation');
 $fa = s2s_fw('198.51.100.21');
 $fb = s2s_fw('203.0.113.13');
-s2s_backup($fa, $home);
+s2s_backup($fa, $homeAlt);
 s2s_backup($fb, $edge);
 $A = platform_firewall($fa);
 $B = platform_firewall($fb);
 $sg = vpn_s2s_suggest($A, $B);
 T::ok(preg_match('#^10\.255\.\d+\.\d+/30$#', $sg['tunnel_cidr']) && !in_array($sg['a_port'], [51820, 51821], true), "a free /30 and a port neither firewall uses ({$sg['tunnel_cidr']}, {$sg['a_port']})");
-T::ok(in_array('10.0.0.0/24', $sg['a_networks'], true) && in_array('192.168.22.0/24', $sg['b_networks'], true) && $sg['b_endpoint'] === '203.0.113.13',
+T::ok(in_array('10.1.0.0/24', $sg['a_networks'], true) && in_array('192.168.22.0/24', $sg['b_networks'], true) && $sg['b_endpoint'] === '203.0.113.13',
     'each side\'s LAN networks and WAN address are offered');
 $good = ['name' => 'HQ-Branch', 'tunnel_cidr' => '10.255.7.0/30', 'a_port' => 51900, 'b_port' => 51900, 'a_endpoint' => 'hq.example.net', 'b_endpoint' => '203.0.113.13',
-         'a_networks' => '10.0.0.0/24', 'b_networks' => '192.168.22.0/24', 'a_wan_interface' => 'wan', 'b_wan_interface' => 'wan'];
-$v = vpn_s2s_validate(['tunnel_cidr' => '10.255.7.1/30', 'a_networks' => '10.0.0.0/24', 'b_networks' => '10.0.0.0/16'] + $good);
+         'a_networks' => '10.1.0.0/24', 'b_networks' => '192.168.23.0/24', 'a_wan_interface' => 'wan', 'b_wan_interface' => 'wan'];
+$v = vpn_s2s_validate(['tunnel_cidr' => '10.255.7.1/30', 'a_networks' => '10.1.0.0/24', 'b_networks' => '10.1.0.0/16'] + $good);
 T::ok(!$v['ok'] && str_contains(implode(' ', $v['errors']), 'overlap') && str_contains(implode(' ', $v['errors']), 'aligned private /30'), 'overlapping site networks and a misaligned /30 are refused');
 T::ok(!vpn_s2s_validate(['b_networks' => '0.0.0.0/0'] + $good)['ok'], 'a default route is not a site network');
 T::ok(!vpn_s2s_create($A, $A, $good)['ok'], 'a firewall cannot be linked to itself');
@@ -166,7 +170,7 @@ T::ok($t($xa, $sa, 'tunneladdress') === '10.255.7.1/30' && $t($xb, $sb, 'tunnela
 T::ok($t($xa, $sa, 'pubkey') === $link['a_public_key'] && $t($xa, $ca, 'pubkey') === $link['b_public_key']
       && $t($xb, $sb, 'pubkey') === $link['b_public_key'] && $t($xb, $cb, 'pubkey') === $link['a_public_key'], 'each side holds its own key and the other\'s public key');
 T::ok($t($xa, $ca, 'psk') === $t($xb, $cb, 'psk') && $t($xa, $ca, 'psk') === opnmgr_decrypt($link['psk_enc']), 'both sides share the preshared key');
-T::ok($t($xa, $ca, 'tunneladdress') === '10.255.7.2/32,192.168.22.0/24' && $t($xb, $cb, 'tunneladdress') === '10.255.7.1/32,10.0.0.0/24',
+T::ok($t($xa, $ca, 'tunneladdress') === '10.255.7.2/32,192.168.23.0/24' && $t($xb, $cb, 'tunneladdress') === '10.255.7.1/32,10.1.0.0/24',
     "each side routes the other's transfer address and networks into the tunnel");
 T::ok($t($xa, $ca, 'serveraddress') === '203.0.113.13' && $t($xa, $ca, 'serverport') === '51900' && $t($xb, $cb, 'serveraddress') === 'hq.example.net',
     'each side connects to the other\'s endpoint');
@@ -199,6 +203,13 @@ $blD = implode(' | ', json_decode((string)s2s_target($bad['deployment_id'], $fd)
 T::ok(str_contains($blE, 'contains 10.50.0.5'), 'a remote network containing the manager blocks the plan');
 T::ok(str_contains($blE, '192.168.22.128/25') && str_contains($blE, "overlaps this firewall's opt4 network"), "a remote network overlapping a firewall's own interface network blocks the plan");
 T::ok(str_contains($blD, "contains the other site's own endpoint 203.0.113.13"), "a remote network containing the other site's endpoint blocks the plan");
+$fg = s2s_fw('198.51.100.45');
+$fh = s2s_fw('203.0.113.13');
+s2s_backup($fg, $home);
+s2s_backup($fh, $edge);
+$dup = vpn_s2s_create(platform_firewall($fg), platform_firewall($fh), ['tunnel_cidr' => '10.255.9.0/30', 'a_networks' => '10.0.0.0/24'] + $good);
+$blH = implode(' | ', json_decode((string)s2s_target($dup['deployment_id'], $fh)['blockers'], true) ?: []);
+T::ok(str_contains($blH, "already routed to the existing WireGuard peer 'HomeFW'"), 'a network another WireGuard peer on the firewall already routes blocks the plan (two tunnels, one network)');
 
 // ---------------------------------------------------------------------------------------------------------------------
 T::group('Coordinated apply: confirmed together after the handshake');
@@ -229,7 +240,7 @@ T::ok(s2s_target($dep2['id'], $fa)['status'] === 'succeeded' && s2s_target($dep2
 // ---------------------------------------------------------------------------------------------------------------------
 T::group('Coordinated apply: one side fails, the other rolls back');
 db()->exec("DELETE FROM firewall_vpn_tunnels WHERE firewall_id IN ({$fa}, {$fb})");
-s2s_backup($fa, $home);   // fresh base configurations: the previous run's read-backs already contain the link
+s2s_backup($fa, $homeAlt);   // fresh base configurations: the previous run's read-backs already contain the link
 s2s_backup($fb, $edge);
 $dep3 = policy_deployment_create($rev, [$fa, $fb], 'test', ['coordination' => 'all_or_nothing', 'link_check' => $lc]);
 policy_deployment_approve($dep3['id']);
@@ -245,7 +256,7 @@ T::ok($a3['status'] === 'rolled_back' && (int)$a3['rollback_command_id'] > 0 && 
 
 // ---------------------------------------------------------------------------------------------------------------------
 T::group('Coordinated apply: no handshake before the deadline rolls both back');
-s2s_backup($fa, $home);
+s2s_backup($fa, $homeAlt);
 s2s_backup($fb, $edge);
 $dep4 = policy_deployment_create($rev, [$fa, $fb], 'test', ['coordination' => 'all_or_nothing', 'link_check' => $lc]);
 policy_deployment_approve($dep4['id']);

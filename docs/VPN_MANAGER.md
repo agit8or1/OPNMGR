@@ -171,7 +171,11 @@ Each firewall renders its own side from the same revision:
 - one of the firewall's own interface networks;
 - the manager's addresses (`policy_manager_source_ips`);
 - the firewall's own WAN address;
-- the other site's endpoint (the tunnel would route itself and never come up).
+- the other site's endpoint (the tunnel would route itself and never come up);
+- a network that another WireGuard peer on that firewall already routes (3.96.1). For example, a hand-made tunnel
+  between the same two sites must be removed first, or other networks chosen: two tunnels cannot carry one network.
+
+Remote-access pools are checked the same way against existing peers' routes.
 
 ### All-or-nothing deployments
 
