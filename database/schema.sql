@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.98.0.
+-- Generated from the reference installation for OPNManager v3.99.0.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -975,6 +975,38 @@ CREATE TABLE IF NOT EXISTS `enrollment_tokens` (
   KEY `idx_token` (`token`),
   KEY `idx_expires` (`expires_at`),
   KEY `idx_firewall_id` (`firewall_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `exposure_accepted_risks` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `firewall_id` int(11) NOT NULL,
+  `finding_key` varchar(64) NOT NULL,
+  `reason` varchar(500) NOT NULL,
+  `owner` varchar(128) NOT NULL,
+  `expires_at` datetime DEFAULT NULL,
+  `created_by` varchar(64) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `revoked_at` datetime DEFAULT NULL,
+  `revoked_by` varchar(64) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_fw` (`firewall_id`,`finding_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `exposure_assessments` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `firewall_id` int(11) NOT NULL,
+  `score` int(11) NOT NULL,
+  `band` varchar(16) NOT NULL,
+  `coverage_pct` int(11) NOT NULL COMMENT 'Checks assessed / checks defined',
+  `confidence` enum('high','medium','low') NOT NULL,
+  `findings` mediumtext NOT NULL COMMENT 'JSON: contributions with evidence, points, remediation',
+  `computed_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_fw_time` (`firewall_id`,`computed_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -3049,6 +3081,7 @@ INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `s
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('connect_sync', 'Agit8or Connect: sends changed firewall inventory, health, VPN, posture and drift state to connected applications (only kinds enabled per connection).', 'Every 5 minutes', 'active', '1', NULL, NULL, 'cron/connect_sync.php', '5', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('emergency_reconcile', 'Security Center: records which firewalls confirmed each emergency block or its removal, and marks expired blocks (the firewalls remove expired entries themselves).', 'Every minute', 'active', '1', NULL, NULL, 'cron/emergency_reconcile.php', '1', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('evaluate_alerts', 'Evaluates alert conditions and raises or resolves them.', 'Every 5 minutes', 'active', '1', NULL, NULL, 'cron/evaluate_alerts.php', '5', NULL, NULL, NULL);
+INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('exposure_assess', 'Security Center: assesses every firewall\'s internet exposure and risk score from its configuration and OPNManager\'s records, and keeps the history.', 'Every 6 hours at :15', 'active', '1', NULL, NULL, 'cron/exposure_assess.php', '360', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('fleet_update_dispatch', 'Drives running update campaigns: retries held targets, auto-progresses rings, completes campaigns.', 'Every 5 minutes', 'active', '1', NULL, NULL, 'cron/fleet_update_dispatch.php', '5', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('integration_dispatch', 'Routes outbox events, fires escalations and delivers to integration destinations.', 'Every minute', 'active', '1', NULL, NULL, 'cron/integration_dispatch.php', '1', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('integration_poll', 'Polls ticketing destinations for status changes and prunes integration history.', 'Every 5 minutes', 'active', '1', NULL, NULL, 'cron/integration_poll.php', '5', NULL, NULL, NULL);
@@ -3099,6 +3132,8 @@ INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('customer_check_stale_mi
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('default_timezone', 'America/New_York');
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('drift_alert_enabled', '1');
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('drift_check_enabled', '1');
+INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('exposure_unknown_share', '50');
+INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('exposure_weights', '{}');
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('health_gateway_latency_warn', '150');
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('health_gateway_loss_warn', '5');
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('integrations_inbound_window_seconds', '300');
@@ -3192,4 +3227,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0044_v
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0045_vpn_site_to_site.sql', '492fd065e49c0593a2f36da4584357eca84664882f48b29f19e432ce6e7b8d46');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0046_security_profiles.sql', '195452250b79b6b37eae50d3b87aa5ab54d6cde2fbae9ebe00e91a837c8fded8');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0047_emergency_blocking.sql', '1cb46533bd5b5c48631f38361015fcff36f3cd9a26b35e922b53e4bb0b42db90');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0048_exposure_scoring.sql', '277cfef1fb473e3f4c36f0d5f655b02d145ab2703868fc458c06c0bb3dd852a2');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

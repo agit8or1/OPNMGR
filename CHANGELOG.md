@@ -6,6 +6,30 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.99.0
+**Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+Security Center: **exposure and risk**. See [docs/SECURITY_CENTER.md](docs/SECURITY_CENTER.md#exposure-and-risk-3990).
+
+- **Inventory.** What each firewall exposes and lacks, from its newest configuration backup and OPNManager's records,
+  without scanning:
+  - port forwards open to anyone (sensitive services weighted higher);
+  - rules allowing everything on the WAN;
+  - GUI or SSH reachable from the internet;
+  - plain-HTTP GUI, root SSH with a password, UPnP, no remote logging;
+  - missing protections and outdated feeds;
+  - pending updates, unsupported releases, stale backups, unreviewed drift, expiring certificates.
+- **Score.** A deterministic 0–100 risk score (0 lowest) in Clientst0r's bands. Every contribution shows its
+  evidence, the fix and the estimated improvement. Checks that cannot be made count as risk, never as safe; coverage
+  and confidence are shown separately.
+- **Weights** are configurable by administrators. **Accepted risks** carry a reason, owner and expiry.
+- **Over time:** history every 6 hours, a 7-day trend, fleet and customer views, and a printable customer report.
+- **New pieces:** permission `security.exposure_accept`; cron job `exposure_assess` (every 6 hours); migration
+  `0048_exposure_scoring`.
+- **Tests:** `tests/exposure_scoring_test.php`, 56 checks on the sanitized OPNsense 26.7 fixtures.
+
+---
+
 ## Version 3.98.0
 **Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 

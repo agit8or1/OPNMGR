@@ -547,3 +547,7 @@ details > summary { cursor: pointer; }
 
 /* Row headers (th scope=row) read as body text, not as column headings (3.97.0). */
 .table tbody th[scope="row"] { text-transform: none; letter-spacing: normal; font-size: inherit; color: var(--cs-color-text-primary); font-weight: 500; }
+
+/* Width-limited inputs (3.99.0). */
+.input-w-narrow { max-width: 6rem; }
+.input-w-medium { max-width: 12rem; }

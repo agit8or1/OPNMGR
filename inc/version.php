@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-13'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Emergency blocking'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Exposure and risk'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,17 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.99.0',
+            'date' => '2026-12-13',
+            'type' => 'minor',
+            'title' => 'Exposure and risk',
+            'changes' => [
+                'NEW: Exposure and risk: what each firewall exposes to the internet and which protections are missing, from its configuration and OPNManager\'s records (no scanning)',
+                'NEW: Deterministic 0-100 risk score with bands, every contribution explained with its fix and estimated improvement; unknown checks count as risk',
+                'NEW: Configurable weights, accepted risks with expiry, history with a 7-day trend, and a printable customer report',
+            ],
+        ],
         [
             'version' => '3.98.0',
             'date' => '2026-12-13',

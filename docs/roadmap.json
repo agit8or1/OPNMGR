@@ -962,13 +962,18 @@
     },
     {
       "id": "seccenter.exposure_risk", "category": "seccenter", "title": "Internet exposure inventory and explainable risk score",
-      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "Not started."
+      "scope": "current", "development": "substantial", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.99.0: 18 checks from each firewall's newest configuration backup and OPNManager's records, no scanning and no AI: port forwards open to any source (sensitive services weighted higher), unrestricted WAN rules (ICMP-only excluded), GUI or SSH reachable from the internet (matched to the real GUI and SSH ports and listening interfaces, reverse-proxy caveat), plain-HTTP GUI, root SSH with password, UPnP, no remote syslog, missing reputation / profile / emergency readiness, protections not applied, outdated feeds, pending updates, unsupported releases, stale backups, unreviewed drift, expiring certificates. Deterministic 0-100 score (0 lowest risk) with Clientst0r's bands, every contribution with evidence, remediation and estimated improvement; unknown checks add a configurable share of their weight and lower confidence, shown apart from coverage; administrator weights; accepted risks with owner and expiry; history every 6 hours with a 7-day trend; fleet and customer views; printable customer report. Not built: hosting-location, geo and VPN-requirement inventory lines, expired-exception listing, and remediation beyond links to the profile wizard.",
+      "implementation": ["inc/security/exposure.php", "security_exposure.php", "security_exposure_report.php", "cron/exposure_assess.php", "database/migrations/0048_exposure_scoring.sql"],
+      "tests": ["tests/exposure_scoring_test.php"],
+      "docs": "docs/SECURITY_CENTER.md"
     },
     {
       "id": "seccenter.reports", "category": "seccenter", "title": "Security reports and deployment history",
-      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "Not started."
+      "scope": "current", "development": "early", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.99.0: a printable customer exposure report (scores, bands, confidence, recommended next steps with estimated improvement). Deployment history exists per policy deployment; a Security Center report set across features is not built.",
+      "implementation": ["security_exposure_report.php"],
+      "tests": ["tests/exposure_scoring_test.php"]
     },
     {
       "id": "seccenter.two_person", "category": "seccenter", "title": "Optional two-person approval for high-impact changes",

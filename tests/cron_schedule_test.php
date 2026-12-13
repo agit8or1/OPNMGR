@@ -25,6 +25,7 @@ function expected(string $schedule): ?string {
     if ($schedule === 'Every minute') return '*/1 * * * *';
     if (preg_match('/^Every (\d+) minutes$/', $schedule, $m)) return "*/{$m[1]} * * * *";
     if (preg_match('/^Hourly at :(\d{2})$/', $schedule, $m)) return (int)$m[1] . ' * * * *';
+    if (preg_match('/^Every (\d+) hours at :(\d{2})$/', $schedule, $m)) return (int)$m[2] . " */{$m[1]} * * *";
     if (preg_match('/^Daily at (\d{2}):(\d{2})$/', $schedule, $m)) return (int)$m[2] . ' ' . (int)$m[1] . ' * * *';
     return null;
 }
