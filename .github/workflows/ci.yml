@@ -11,7 +11,7 @@ jobs:
     name: PHP syntax
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           # Roadmap reconciliation reads the commits being merged.
           fetch-depth: 0
@@ -62,7 +62,7 @@ jobs:
     name: Composer validate and audit
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -100,7 +100,7 @@ jobs:
     name: ShellCheck
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       # Pinned and verified, so finding counts do not drift with the runner image.
       - name: Install ShellCheck 0.10.0
@@ -124,7 +124,7 @@ jobs:
         # 8.1 is the declared minimum (composer.json); 8.3 is linted in "PHP syntax" and runs the suites.
         php: ['8.1', '8.2', '8.4', '8.5']
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -140,7 +140,7 @@ jobs:
     name: Code assurance
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -238,7 +238,7 @@ jobs:
         shell: bash scripts/ci/step_shell.sh {0}
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -731,7 +731,7 @@ jobs:
         shell: bash scripts/ci/step_shell.sh {0}
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
