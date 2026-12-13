@@ -1,0 +1,260 @@
+<?php
+/**
+ * Security profiles (3.97.0), against the disposable database and the sanitized OPNsense 26.7 home fixture.
+ *
+ * Proves: the four shipped profiles and the comparison; publishing needs a deliverable threat feed (Tor and geo data
+ * never count); each protection compiles into components that plan on a real configuration; customer-specific values
+ * are variables with wan/lan defaults; the management restriction refuses to lock the manager out; assignment with
+ * one profile per firewall; overrides (non-mandatory by technicians, mandatory only by administrators); clone,
+ * export and import; publishing re-pins assignments; deployment plans; pages and permissions.
+ *
+ *   DB_NAME=opnsense_fw_test php tests/security_profiles_test.php
+ */
+
+require_once __DIR__ . '/bootstrap.php';
+require_once TEST_ROOT . '/inc/bootstrap_agent.php';
+require_once TEST_ROOT . '/inc/security/feeds.php';
+require_once TEST_ROOT . '/inc/security/profiles.php';
+require_once TEST_ROOT . '/inc/auth.php';
+require_once TEST_ROOT . '/inc/permissions.php';
+
+if (strpos((string)db()->query('SELECT DATABASE()')->fetchColumn(), 'opnsense_fw_test') !== 0) {
+    fwrite(STDERR, "Refusing: not connected to a test database\n");
+    exit(2);
+}
+
+$FIX = TEST_ROOT . '/tests/fixtures/configs';
+$TMP = sys_get_temp_dir() . '/opnmgr-sp-' . getmypid();
+@mkdir($TMP, 0700, true);
+$FWS = [];
+$CUST = [];
+$saved = db()->query("SELECT name, value FROM settings WHERE name IN ('policy_manager_source_ips','policy_max_backup_age_minutes','policy_apply_lab_firewall_ids')")
+             ->fetchAll(PDO::FETCH_KEY_PAIR);
+register_shutdown_function(function () use (&$FWS, &$CUST, $TMP, $saved) {
+    foreach (db()->query('SELECT id, template_id FROM security_profiles')->fetchAll(PDO::FETCH_ASSOC) as $p) {
+        foreach (['policy_deployments', 'policy_template_revisions', 'policy_assignments', 'policy_variable_values', 'policy_exceptions', 'policy_firewall_state'] as $tb) {
+            db()->exec("DELETE FROM {$tb} WHERE template_id = " . (int)$p['template_id']);
+        }
+        db()->exec('DELETE FROM policy_templates WHERE id = ' . (int)$p['template_id']);
+    }
+    db()->exec('DELETE FROM security_profile_revisions');
+    db()->exec('DELETE FROM security_profiles');
+    if ($FWS) {
+        $ids = implode(',', $FWS);
+        foreach (['backups', 'audit_log', 'policy_deployment_targets', 'firewall_commands'] as $t) { db()->exec("DELETE FROM {$t} WHERE firewall_id IN ({$ids})"); }
+        db()->exec("DELETE FROM firewalls WHERE id IN ({$ids})");
+    }
+    foreach ($CUST as $c) { db()->exec("DELETE FROM user_customer_scopes WHERE customer_id = {$c}"); db()->exec("DELETE FROM customers WHERE id = {$c}"); }
+    db()->exec("UPDATE security_feed_providers SET enabled = 0");
+    foreach ($saved as $k => $v) { db()->prepare('UPDATE settings SET value = ? WHERE name = ?')->execute([$v, $k]); }
+    exec('rm -rf ' . escapeshellarg($TMP));
+});
+
+function sp_setting(string $k, string $v): void {
+    db()->prepare('INSERT INTO settings (name, value) VALUES (?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)')->execute([$k, $v]);
+}
+function sp_customer(string $name): int {
+    global $CUST;
+    db()->prepare('INSERT INTO customers (name) VALUES (?)')->execute([$name . bin2hex(random_bytes(2))]);
+    return $CUST[] = (int)db()->lastInsertId();
+}
+function sp_fw(int $customerId, string $xml): int {
+    global $FWS, $TMP;
+    $cols = ['hostname' => 'sp-' . bin2hex(random_bytes(3)), 'ip_address' => '198.51.100.70', 'hardware_id' => bin2hex(random_bytes(16)), 'status' => 'online',
+             'update_ring' => 'production', 'platform_family' => 'opnsense', 'platform_os_version' => '26.7.8', 'platform_detection_confidence' => 'high',
+             'platform_verified_at' => date('Y-m-d H:i:s'), 'platform_probe' => json_encode(['opnsense_config_api' => true]), 'customer_id' => $customerId,
+             'last_checkin' => date('Y-m-d H:i:s', time() - 60)];
+    db()->prepare('INSERT INTO firewalls (' . implode(',', array_keys($cols)) . ') VALUES (' . implode(',', array_fill(0, count($cols), '?')) . ')')->execute(array_values($cols));
+    $id = $FWS[] = (int)db()->lastInsertId();
+    $path = "{$TMP}/fw{$id}.xml";
+    file_put_contents($path, $xml);
+    db()->prepare('INSERT INTO backups (firewall_id, backup_file, description, backup_type, file_size, storage_path, checksum_sha256, validated, uploaded_at, created_at)
+                   VALUES (?,?,?,"automated",?,?,?,1,NOW(),NOW())')->execute([$id, basename($path), 'test', strlen($xml), $path, hash('sha256', $xml)]);
+    return $id;
+}
+function sp_plan(int $fwId, int $profileId): array {
+    $pub = security_profile_published($profileId);
+    $c = policy_context(platform_firewall($fwId), (int)$pub['template_revision_id']);
+    if (!$c['ok']) { return ['ok' => false, 'errors' => $c['errors'], 'changes' => [], 'blockers' => [], 'xml' => null, 'skipped' => []]; }
+    return policy_plan(policy_base_config($fwId)['xml'], $c['ctx']);
+}
+function sp_profile(string $builtin): int {
+    return (int)db()->query("SELECT id FROM security_profiles WHERE builtin = " . db()->quote($builtin))->fetchColumn();
+}
+
+$csrf = str_repeat('p', 64);
+$U = [];
+foreach (['admin', 'technician', 'readonly'] as $role) {
+    db()->prepare('INSERT INTO users (username, password, role, is_active, totp_secret) VALUES (?, "x", ?, 1, "JBSWY3DPEHPK3PXP")')->execute(['__sp_' . $role . bin2hex(random_bytes(3)), $role]);
+    $uid = (int)db()->lastInsertId();
+    $U[$role] = ['user_id' => $uid, 'username' => 'u' . $uid, 'role' => $role, 'session_version' => 0, 'twofa_verified' => true,
+                 'login_time' => time(), 'last_activity' => time(), 'last_regenerated' => time(), 'csrf_token' => $csrf];
+}
+register_shutdown_function(function () use ($U) { foreach ($U as $u) { db()->prepare('DELETE FROM users WHERE id = ?')->execute([$u['user_id']]); } });
+$_SESSION = $U['admin'];
+sp_setting('policy_manager_source_ips', '10.50.0.5');
+sp_setting('policy_max_backup_age_minutes', '60');
+sp_setting('policy_apply_lab_firewall_ids', '');
+db()->exec('DELETE FROM security_profile_revisions');
+db()->exec('DELETE FROM security_profiles');
+security_feed_sync_builtins();
+db()->exec('UPDATE security_feed_providers SET enabled = 0');
+$home = file_get_contents("{$FIX}/opnsense-26.7-home-sanitized.xml");
+
+// ---------------------------------------------------------------------------------------------------------------------
+T::group('Shipped profiles and the catalog');
+security_profiles_ensure_builtin();
+security_profiles_ensure_builtin();
+T::eq(4, (int)db()->query('SELECT COUNT(*) FROM security_profiles')->fetchColumn(), 'four shipped profiles, created once');
+$list = security_profile_list();
+T::eq(['Monitor only', 'Standard', 'Enhanced', 'Strict'], array_column($list, 'name'), 'listed in order of strength');
+$b = security_builtin_profiles();
+T::ok($b['monitor']['settings']['reputation']['mode'] === 'monitor' && !array_filter($b['monitor']['settings'], fn($s) => $s['mode'] === 'enforce'),
+    'Monitor only enforces nothing');
+T::ok($b['enhanced']['settings']['management_access']['mode'] === 'enforce' && $b['enhanced']['settings']['reputation']['mandatory']
+      && $b['enhanced']['settings']['outbound_smtp']['mode'] === 'off', 'Enhanced: management restricted, reputation mandatory, mail not restricted');
+T::ok($b['strict']['settings']['force_dns']['mode'] === 'enforce' && $b['strict']['settings']['outbound_smtp']['mode'] === 'enforce', 'Strict adds mail and DNS restrictions');
+foreach (security_protection_catalog() as $k => $c) {
+    T::ok($c['label'] && $c['explanation'] && $c['impact'] && $c['depends'] && $c['compat'] && in_array($c['risk'], ['high', 'medium', 'low'], true),
+        "protection {$k} documents what it does, its impact, dependencies and compatibility");
+}
+$norm = security_profile_normalize(['reputation' => ['mode' => 'bogus', 'mandatory' => true], 'force_dns' => ['mode' => 'enforce', 'mandatory' => 1]]);
+T::ok($norm['reputation']['mode'] === 'off' && !$norm['reputation']['mandatory'] && $norm['force_dns']['mandatory'] && count($norm) === count(security_protection_catalog()),
+    'settings are normalised: unknown modes are off, an off protection is never mandatory');
+
+// ---------------------------------------------------------------------------------------------------------------------
+T::group('Publishing needs a deliverable threat feed');
+$enh = sp_profile('enhanced');
+$r = security_profile_publish($enh);
+T::ok(!$r['ok'] && str_contains(implode(' ', $r['errors']), 'threat-intelligence feed'), 'without an enabled feed, publishing is refused with what to do');
+db()->exec("UPDATE security_feed_providers SET enabled = 1 WHERE slug = 'tor-exit-nodes'");
+T::ok(!security_profile_publish($enh)['ok'], 'the Tor exit list does not count as a threat feed');
+db()->exec("UPDATE security_feed_providers SET enabled = 1 WHERE slug = 'feodo-recommended'");
+$r = security_profile_publish($enh);
+T::ok($r['ok'], 'with Feodo Tracker enabled, Enhanced publishes: ' . implode('; ', $r['errors'] ?? []));
+$pubE = security_profile_published($enh);
+$rev = policy_revision_get((int)$pubE['template_revision_id']);
+$types = array_count_values(array_column($rev['content_decoded']['components'], 'type'));
+T::ok($rev['status'] === 'published' && ($types['ip_reputation'] ?? 0) === 1 && ($types['management_access'] ?? 0) === 1 && ($types['filter_rule'] ?? 0) === 3,
+    'Enhanced compiles to reputation, management access, the RDP/SMB block and the SMB rules: ' . json_encode($types));
+$rep = array_values(array_filter($rev['content_decoded']['components'], fn($c) => $c['type'] === 'ip_reputation'))[0];
+T::ok($rep['feeds'] === ['feodo-recommended'] && $rep['direction'] === 'both', 'reputation uses the deliverable threat feeds only, both directions');
+$vars = array_column($rev['content_decoded']['variables'], 'name');
+sort($vars);
+T::eq(['lan_interface', 'management_sources', 'wan_interface'], $vars, 'customer-specific values are declared as variables');
+T::ok((bool)db()->query("SELECT COUNT(*) FROM policy_variable_values WHERE scope_type = 'global' AND template_id = " . (int)security_profile_get($enh)['template_id'])->fetchColumn(),
+    'wan and lan interface defaults are set globally for the profile');
+T::eq('security_profile', db()->query('SELECT managed_by FROM policy_templates WHERE id = ' . (int)security_profile_get($enh)['template_id'])->fetchColumn(),
+    "the profile's template is marked as managed by the Security Center");
+
+// ---------------------------------------------------------------------------------------------------------------------
+T::group('Planning on a real configuration');
+$cA = sp_customer('__sp_a');
+$fw1 = sp_fw($cA, $home);
+$fw2 = sp_fw($cA, $home);
+$as = security_profile_assign($enh, 'customer', $cA);
+T::ok($as['ok'], 'Enhanced is assigned to the customer');
+$p = sp_plan($fw1, $enh);
+T::ok(!$p['ok'] && str_contains(implode(' ', $p['errors']), 'management_sources'), 'without management sources the plan says which value is missing');
+policy_variable_set('customer', $cA, (int)security_profile_get($enh)['template_id'], 'management_sources', 'list:network', ['192.0.2.0/24']);
+$p = sp_plan($fw1, $enh);
+T::ok($p['ok'] && str_contains(implode(' ', $p['blockers']), '10.50.0.5'), "management sources that leave the manager out block the plan (the manager would be locked out)");
+policy_variable_set('customer', $cA, (int)security_profile_get($enh)['template_id'], 'management_sources', 'list:network', ['10.50.0.0/24', '192.0.2.0/24']);
+$p = sp_plan($fw1, $enh);
+T::ok($p['ok'] && !array_filter($p['blockers'], fn($b) => !str_starts_with($b, 'Preview only')), 'with the manager among the sources the plan builds: ' . implode('; ', array_merge($p['errors'], $p['blockers'])));
+$x = new DOMXPath(policy_dom_load($p['xml']));
+foreach (['OPNMGR_SP_REPUTATION', 'OPNMGR_SP_LEGACY_PORTS', 'OPNMGR_SP_MGMT', 'OPNMGR_SP_SMB_PORTS', 'OPNMGR_SP_PRIVATE_NETS'] as $alias) {
+    T::eq(1, $x->query("//OPNsense/Firewall/Alias/aliases/alias[name='{$alias}']")->length, "alias {$alias} is created");
+}
+$rules = [];
+foreach ($x->query('//OPNsense/Firewall/Filter/rules/rule') as $n) {
+    $d = $x->query('description', $n)->item(0)?->textContent ?? '';
+    if (str_contains($d, 'Security profile')) { $rules[] = [$x->query('action', $n)->item(0)->textContent, $x->query('interface', $n)->item(0)->textContent, $d]; }
+}
+$hasRule = fn(string $action, string $iface, string $text) => (bool)array_filter($rules, fn($r) => $r[0] === $action && $r[1] === $iface && str_contains($r[2], $text));
+T::ok($hasRule('block', 'wan', 'block RDP, SMB') && $hasRule('pass', 'lan', 'SMB inside private') && $hasRule('block', 'lan', 'block SMB to the internet'),
+    'the RDP/SMB block sits on wan, the SMB pass-then-block pair on lan');
+T::eq(0, policy_plan($p['xml'], policy_context(platform_firewall($fw1), (int)$pubE['template_revision_id'])['ctx'])['change_count'], 'the plan converges');
+policy_variable_set('firewall', $fw2, (int)security_profile_get($enh)['template_id'], 'lan_interface', 'interface', 'opt1');
+$p2 = sp_plan($fw2, $enh);
+T::ok($p2['ok'] && str_contains((string)$p2['xml'], '<interface>opt1</interface>'), 'a firewall value overrides the customer and global ones (lan is opt1 there)');
+
+// ---------------------------------------------------------------------------------------------------------------------
+T::group('Overrides and mandatory protections');
+$_SESSION = $U['technician'];
+$o = security_profile_override($enh, $fw1, 'reputation', 'Customer hosts a mail relay listed by mistake', 'tech');
+T::ok(!$o['ok'] && str_contains($o['error'], 'mandatory'), 'a technician cannot override a mandatory protection');
+$o = security_profile_override($enh, $fw1, 'outbound_smb', 'Backup to an SMB share at the hosting provider', 'tech');
+T::ok($o['ok'], 'a technician can override a protection that is not mandatory');
+$_SESSION = $U['admin'];
+$o = security_profile_override($enh, $fw1, 'reputation', 'Temporary, pending feed correction', 'admin', date('Y-m-d H:i:s', time() + 86400));
+T::ok($o['ok'], 'an administrator can override a mandatory protection, with an expiry');
+T::ok(!security_profile_override($enh, $fw1, 'force_dns', 'x is a reason', 'admin')['ok'], 'a protection that is off in the profile cannot be overridden');
+$ov = security_profile_overrides($enh);
+T::ok(isset($ov[$fw1]['outbound_smb'], $ov[$fw1]['reputation']) && !isset($ov[$fw2]), 'overrides are listed per firewall and protection');
+$p = sp_plan($fw1, $enh);
+$skipped = array_column($p['skipped'], 'key');
+T::ok(in_array('sp_smb_block', $skipped, true) && in_array('sp_reputation', $skipped, true) && !str_contains((string)$p['xml'], 'block SMB to the internet'),
+    'the overridden protections are left out of that firewall\'s plan');
+
+// ---------------------------------------------------------------------------------------------------------------------
+T::group('One profile per firewall');
+$strict = sp_profile('strict');
+T::ok(security_profile_publish($strict)['ok'], 'Strict publishes');
+$a2 = security_profile_assign($strict, 'firewall', $fw2);
+T::ok($a2['ok'], 'Strict is assigned to one firewall of the customer');
+$eff = security_profile_for_firewall(platform_firewall($fw2));
+T::ok($eff && (int)$eff['id'] === $strict, 'that firewall now uses Strict');
+T::ok(isset(policy_active_exceptions($fw2, (int)security_profile_get($enh)['template_id'])['*']), "and the customer's Enhanced is excepted there, with the reason recorded");
+T::eq($enh, (int)security_profile_for_firewall(platform_firewall($fw1))['id'], 'the other firewall keeps Enhanced');
+$ps = sp_plan($fw2, $strict);
+T::ok(!$ps['ok'] && str_contains(implode(' ', $ps['errors']), 'authorized_smtp_servers'), 'Strict needs the authorized mail servers before it can plan');
+
+// ---------------------------------------------------------------------------------------------------------------------
+T::group('Versions, clone, export and import');
+security_profile_save_draft($enh, array_replace_recursive(security_profile_published($enh)['settings_decoded'], ['force_dns' => ['mode' => 'enforce']]), 'add DNS');
+$before = (int)db()->query("SELECT revision_id FROM policy_assignments WHERE scope_type = 'customer' AND scope_id = {$cA} AND is_active = 1")->fetchColumn();
+T::ok(security_profile_publish($enh)['ok'], 'a second revision publishes');
+$after = (int)db()->query("SELECT revision_id FROM policy_assignments WHERE scope_type = 'customer' AND scope_id = {$cA} AND is_active = 1")->fetchColumn();
+T::ok($after !== $before && $after === (int)security_profile_published($enh)['template_revision_id'], 'publishing moves existing assignments to the new revision');
+T::eq(2, count(security_profile_revisions($enh)), 'both revisions are kept (history)');
+$cl = security_profile_clone($enh, 'Enhanced for clinics');
+T::ok($cl['ok'] && security_profile_draft($cl['id'])['settings_decoded']['force_dns']['mode'] === 'enforce', 'a clone starts from the source profile');
+$ex = security_profile_export($enh);
+T::ok($ex['format'] === 'opnmgr-security-profile/1' && isset($ex['settings']['reputation']) && !str_contains(json_encode($ex), 'feodo'), 'export carries settings, not feeds or secrets');
+$im = security_profile_import(json_encode($ex), 'Imported Enhanced');
+T::ok($im['ok'] && security_profile_draft($im['id'])['settings_decoded'] == security_profile_normalize($ex['settings']), 'import recreates the settings as a draft');
+T::ok(!security_profile_import('{"format":"other"}')['ok'] && !security_profile_import(json_encode(['settings' => ['bogus' => []]] + $ex))['ok'],
+    'foreign formats and unknown protections are refused');
+T::ok(!security_profile_create('Enhanced', '', [])['ok'], 'profile names are unique');
+
+// ---------------------------------------------------------------------------------------------------------------------
+T::group('Deployment wizard');
+$d = security_profile_deploy($enh, [$fw1]);
+T::ok($d['ok'] && $d['id'] > 0, 'a deployment of the profile is planned for the chosen firewalls');
+$t = db()->query('SELECT * FROM policy_deployment_targets WHERE deployment_id = ' . (int)$d['id'])->fetch(PDO::FETCH_ASSOC);
+T::ok(str_contains((string)$t['blockers'], 'Preview only') && (int)$t['change_count'] > 0, 'it shows the changes and is preview-only outside lab firewalls');
+$mon = sp_profile('monitor');
+security_profile_publish($mon);
+$mp = (new ReflectionFunction('security_profile_compile'))->invoke(security_profile_published($mon)['settings_decoded']);
+T::ok(count($mp['content']['components']) === 1 && $mp['content']['components'][0]['mode'] === 'monitor', 'Monitor only compiles to the reputation list in monitor mode, nothing that blocks');
+
+// ---------------------------------------------------------------------------------------------------------------------
+T::group('Pages and permissions');
+
+$l = call_endpoint('security_profiles.php', ['method' => 'GET', 'session' => $U['readonly']]);
+T::ok($l['status'] === 200 && str_contains($l['body'], 'Enhanced') && str_contains($l['body'], 'Recommended') && str_contains($l['body'], 'Block SMB to the internet'),
+    'the profiles page shows the comparison table to every role');
+$pg = call_endpoint('security_profile.php', ['method' => 'GET', 'session' => $U['admin'], 'get' => ['id' => $enh]]);
+T::ok($pg['status'] === 200 && str_contains($pg['body'], 'management_sources') && str_contains($pg['body'], 'Overrides'), 'the profile page shows values and overrides');
+$before = count(security_profile_revisions($enh));
+call_endpoint('security_profile.php', ['method' => 'POST', 'session' => $U['readonly'], 'get' => ['id' => $enh], 'post' => ['csrf' => $csrf, 'action' => 'publish']]);
+call_endpoint('security_profile.php', ['method' => 'POST', 'session' => $U['readonly'], 'get' => ['id' => $enh], 'post' => ['csrf' => $csrf, 'action' => 'save_draft', 'p' => []]]);
+T::eq($before, count(security_profile_revisions($enh)), 'a read-only user cannot change a profile');
+call_endpoint('security_profile.php', ['method' => 'POST', 'session' => $U['admin'], 'get' => ['id' => $enh],
+    'post' => ['csrf' => $csrf, 'action' => 'save_draft', 'p' => ['reputation' => ['mode' => 'enforce', 'mandatory' => '1', 'options' => ['direction' => 'inbound']]]]]);
+T::ok(security_profile_draft($enh)['settings_decoded']['reputation']['options']['direction'] === 'inbound', 'an administrator saves a draft from the page');
+$exp = call_endpoint('security_profile.php', ['method' => 'GET', 'session' => $U['admin'], 'get' => ['id' => $enh, 'export' => '1']]);
+T::ok(str_contains($exp['body'], '"format": "opnmgr-security-profile/1"'), 'the page exports the profile as JSON');
+
+exit(T::summary());

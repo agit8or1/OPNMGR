@@ -223,9 +223,13 @@ if (!function_exists('policy_resolve_for_firewall')) {
                                 'assignment_id' => (int)$w['id']];
         }
 
-        // Cross-template ownership conflicts.
+        // Cross-template ownership conflicts. A template excepted as a whole on this firewall (object '*') is not
+        // applied there, so it owns nothing on it (3.97.0: a firewall-level security profile excepts the customer's).
         $owners = [];
         foreach ($effective as $tid => $e) {
+            if (!empty($fw['id']) && isset(policy_active_exceptions((int)$fw['id'], $tid)['*'])) {
+                continue;
+            }
             $rev = policy_revision_get($e['revision_id']);
             foreach (policy_owned_objects($rev['content_decoded'] ?? []) as $obj) {
                 $owners[$obj][] = $tid;

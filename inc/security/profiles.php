@@ -1,0 +1,336 @@
+<?php
+/**
+ * Security profiles (3.97.0). See inc/security/protections.php for the protections and database/migrations/
+ * 0046_security_profiles.sql for the model.
+ *
+ *   security_profiles_ensure_builtin()   create Monitor only / Standard / Enhanced / Strict as drafts if missing
+ *   security_profile_draft / _save / _publish / _clone / _export / _import
+ *   security_profile_assign()            customer, site or firewall; one profile per firewall (a more specific
+ *                                         assignment of another profile excepts the less specific one on that firewall)
+ *   security_profile_override()          turn a protection off on one firewall (policy exception); mandatory
+ *                                         protections need security.profile_override
+ *   security_profile_deploy()            plan a deployment of the published profile to firewalls
+ *
+ * Publishing compiles the settings into a published revision of the profile's policy template; everything after that
+ * (plans, approval, backup, rollback, compliance) is the policy pipeline's.
+ */
+
+require_once __DIR__ . '/protections.php';
+require_once __DIR__ . '/../policy/policy.php';
+
+const SECURITY_PROFILE_FORMAT = 'opnmgr-security-profile/1';
+
+if (!function_exists('security_profile_get')) {
+    function security_profile_get(int $id): ?array
+    {
+        $q = db()->prepare('SELECT * FROM security_profiles WHERE id = ?');
+        $q->execute([$id]);
+        return $q->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    function security_profile_list(): array
+    {
+        return db()->query("SELECT p.*,
+                (SELECT MAX(revision) FROM security_profile_revisions r WHERE r.profile_id = p.id AND r.status = 'published') AS published_revision,
+                (SELECT id FROM security_profile_revisions r WHERE r.profile_id = p.id AND r.status = 'draft' LIMIT 1) AS draft_id
+              FROM security_profiles p WHERE p.is_retired = 0
+              ORDER BY FIELD(p.builtin, 'monitor', 'standard', 'enhanced', 'strict') = 0, FIELD(p.builtin, 'monitor', 'standard', 'enhanced', 'strict'), p.name")
+            ->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    function security_profile_revisions(int $profileId): array
+    {
+        $q = db()->prepare('SELECT * FROM security_profile_revisions WHERE profile_id = ? ORDER BY revision DESC');
+        $q->execute([$profileId]);
+        return $q->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** The newest published revision, with settings decoded. */
+    function security_profile_published(int $profileId): ?array
+    {
+        $q = db()->prepare("SELECT * FROM security_profile_revisions WHERE profile_id = ? AND status = 'published' ORDER BY revision DESC LIMIT 1");
+        $q->execute([$profileId]);
+        $r = $q->fetch(PDO::FETCH_ASSOC);
+        if ($r) { $r['settings_decoded'] = json_decode((string)$r['settings'], true) ?: []; }
+        return $r ?: null;
+    }
+
+    /** The draft (creating one from the newest revision when asked). */
+    function security_profile_draft(int $profileId, bool $create = false): ?array
+    {
+        $q = db()->prepare("SELECT * FROM security_profile_revisions WHERE profile_id = ? AND status = 'draft' LIMIT 1");
+        $q->execute([$profileId]);
+        $r = $q->fetch(PDO::FETCH_ASSOC);
+        if (!$r && $create) {
+            $last = db()->prepare('SELECT settings, revision FROM security_profile_revisions WHERE profile_id = ? ORDER BY revision DESC LIMIT 1');
+            $last->execute([$profileId]);
+            $l = $last->fetch(PDO::FETCH_ASSOC);
+            db()->prepare('INSERT INTO security_profile_revisions (profile_id, revision, status, settings, created_by) VALUES (?,?,"draft",?,?)')
+                ->execute([$profileId, (int)($l['revision'] ?? 0) + 1, $l['settings'] ?? json_encode(security_profile_normalize([])), policy_actor()]);
+            return security_profile_draft($profileId);
+        }
+        if ($r) { $r['settings_decoded'] = json_decode((string)$r['settings'], true) ?: []; }
+        return $r ?: null;
+    }
+
+    /** Create a profile with its template and a first draft. */
+    function security_profile_create(string $name, string $description, array $settings, ?string $builtin = null): array
+    {
+        $name = trim($name);
+        if ($name === '' || mb_strlen($name) > 64) {
+            return ['ok' => false, 'error' => 'Give the profile a name (64 characters at most)', 'id' => 0];
+        }
+        db()->beginTransaction();
+        try {
+            db()->prepare('INSERT INTO security_profiles (name, description, builtin, created_by) VALUES (?,?,?,?)')
+                ->execute([$name, mb_substr(trim($description), 0, 500) ?: null, $builtin, policy_actor()]);
+            $id = (int)db()->lastInsertId();
+            db()->prepare("INSERT INTO policy_templates (name, description, created_by, managed_by) VALUES (?,?,?, 'security_profile')")
+                ->execute(["Security profile: {$name} (#{$id})", 'Compiled from the security profile; change it in Security Center > Security profiles.', policy_actor()]);
+            db()->prepare('UPDATE security_profiles SET template_id = ? WHERE id = ?')->execute([(int)db()->lastInsertId(), $id]);
+            db()->prepare('INSERT INTO security_profile_revisions (profile_id, revision, status, settings, created_by) VALUES (?,1,"draft",?,?)')
+                ->execute([$id, json_encode(security_profile_normalize($settings)), policy_actor()]);
+            db()->commit();
+        } catch (PDOException $e) {
+            db()->rollBack();
+            return ['ok' => false, 'error' => str_contains($e->getMessage(), 'Duplicate') ? 'A profile with that name already exists' : 'The profile could not be saved', 'id' => 0];
+        }
+        audit_log('security.profile.create', ['object_type' => 'security_profile', 'object_id' => (string)$id, 'message' => "Security profile created: {$name}"]);
+        return ['ok' => true, 'error' => '', 'id' => $id];
+    }
+
+    /** The shipped profiles, as drafts (publishing needs an enabled feed, so it is a deliberate step). */
+    function security_profiles_ensure_builtin(): void
+    {
+        foreach (security_builtin_profiles() as $key => $b) {
+            $q = db()->prepare('SELECT id FROM security_profiles WHERE builtin = ?');
+            $q->execute([$key]);
+            if (!$q->fetchColumn()) {
+                security_profile_create($b['name'], $b['description'], $b['settings'], $key);
+            }
+        }
+    }
+
+    function security_profile_save_draft(int $profileId, array $settings, string $notes = ''): array
+    {
+        $d = security_profile_draft($profileId, true);
+        db()->prepare('UPDATE security_profile_revisions SET settings = ?, notes = ? WHERE id = ? AND status = "draft"')
+            ->execute([json_encode(security_profile_normalize($settings)), mb_substr(trim($notes), 0, 500) ?: null, (int)$d['id']]);
+        return ['ok' => true, 'error' => ''];
+    }
+
+    /** Compile the draft into a published template revision and publish both. */
+    function security_profile_publish(int $profileId): array
+    {
+        $p = security_profile_get($profileId);
+        $d = security_profile_draft($profileId);
+        if (!$p || !$d) {
+            return ['ok' => false, 'errors' => ['There is no draft to publish']];
+        }
+        $c = security_profile_compile($d['settings_decoded']);
+        if (!$c['ok']) {
+            return ['ok' => false, 'errors' => $c['errors']];
+        }
+        $tid = (int)$p['template_id'];
+        $draft = policy_revision_create_draft($tid, $c['content']);
+        if (!$draft['ok']) {
+            db()->prepare('DELETE FROM policy_template_revisions WHERE id = ? AND status = "draft"')->execute([$draft['id']]);
+            $draft = policy_revision_create_draft($tid, $c['content']);
+        }
+        if (!$draft['ok']) {
+            return ['ok' => false, 'errors' => [$draft['error']]];
+        }
+        $pub = policy_revision_publish((int)$draft['id']);
+        if (!$pub['ok']) {
+            return ['ok' => false, 'errors' => $pub['errors']];
+        }
+        // Defaults every firewall can override: wan and lan are the usual interface keys.
+        foreach (['wan_interface' => 'wan', 'lan_interface' => 'lan'] as $var => $default) {
+            $has = db()->prepare("SELECT 1 FROM policy_variable_values WHERE scope_type = 'global' AND template_id = ? AND name = ?");
+            $has->execute([$tid, $var]);
+            if (!$has->fetchColumn()) {
+                policy_variable_set('global', 0, $tid, $var, 'interface', $default);
+            }
+        }
+        db()->prepare("UPDATE security_profile_revisions SET status = 'published', template_revision_id = ?, published_by = ?, published_at = NOW() WHERE id = ?")
+            ->execute([(int)$draft['id'], policy_actor(), (int)$d['id']]);
+        // A profile assignment means "this profile, as currently published": move existing assignments to the new
+        // revision. Firewalls show as pending in compliance until the change is deployed.
+        db()->prepare('UPDATE policy_assignments SET revision_id = ? WHERE template_id = ? AND is_active = 1')->execute([(int)$draft['id'], $tid]);
+        audit_log('security.profile.publish', ['object_type' => 'security_profile', 'object_id' => (string)$profileId,
+            'message' => "Security profile {$p['name']} revision {$d['revision']} published",
+            'metadata' => ['template_revision_id' => (int)$draft['id'], 'feeds' => $c['feeds'], 'protections' => array_keys($c['keys'])]]);
+        return ['ok' => true, 'errors' => [], 'template_revision_id' => (int)$draft['id']];
+    }
+
+    function security_profile_clone(int $profileId, string $name): array
+    {
+        $p = security_profile_get($profileId);
+        $src = security_profile_draft($profileId) ?? security_profile_published($profileId);
+        if (!$p || !$src) {
+            return ['ok' => false, 'error' => 'Profile not found', 'id' => 0];
+        }
+        return security_profile_create($name, 'Copy of ' . $p['name'] . ($p['description'] ? ': ' . $p['description'] : ''), $src['settings_decoded']);
+    }
+
+    function security_profile_export(int $profileId): ?array
+    {
+        $p = security_profile_get($profileId);
+        $r = security_profile_published($profileId) ?? security_profile_draft($profileId);
+        if (!$p || !$r) {
+            return null;
+        }
+        return ['format' => SECURITY_PROFILE_FORMAT, 'name' => $p['name'], 'description' => (string)$p['description'],
+                'revision' => (int)$r['revision'], 'status' => $r['status'], 'exported_at' => gmdate('c'), 'settings' => $r['settings_decoded']];
+    }
+
+    function security_profile_import(string $json, ?string $name = null): array
+    {
+        $d = json_decode($json, true);
+        if (!is_array($d) || ($d['format'] ?? '') !== SECURITY_PROFILE_FORMAT || !is_array($d['settings'] ?? null)) {
+            return ['ok' => false, 'error' => 'Not an OPNManager security profile export (' . SECURITY_PROFILE_FORMAT . ')', 'id' => 0];
+        }
+        foreach (array_keys($d['settings']) as $k) {
+            if (!isset(security_protection_catalog()[$k])) {
+                return ['ok' => false, 'error' => "The export uses a protection this version does not have: {$k}", 'id' => 0];
+            }
+        }
+        return security_profile_create($name ?: (string)($d['name'] ?? 'Imported profile'), (string)($d['description'] ?? ''), $d['settings']);
+    }
+
+    /** Which profile (template) applies to a firewall, from the policy assignments. */
+    function security_profile_for_firewall(array $fw): ?array
+    {
+        $res = policy_resolve_for_firewall($fw);
+        $ex = [];
+        foreach (security_profile_list() as $p) {
+            if (isset($res['effective'][(int)$p['template_id']])) {
+                $exc = policy_active_exceptions((int)$fw['id'], (int)$p['template_id']);
+                if (isset($exc['*'])) { $ex[] = $p; continue; }
+                return $p + ['assignment' => $res['effective'][(int)$p['template_id']]];
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Assign the published profile at a scope. A firewall keeps one profile: assigning a different profile more
+     * specifically excepts the other profile on the affected firewalls, recorded with a reason.
+     */
+    function security_profile_assign(int $profileId, string $scopeType, int $scopeId): array
+    {
+        $p = security_profile_get($profileId);
+        $pub = $p ? security_profile_published($profileId) : null;
+        if (!$pub) {
+            return ['ok' => false, 'error' => 'Publish the profile before assigning it'];
+        }
+        if (!in_array($scopeType, ['customer', 'site', 'firewall'], true)) {
+            return ['ok' => false, 'error' => 'Assign to a customer, a site or a firewall'];
+        }
+        // Replace an earlier assignment of any profile at exactly this scope.
+        $tids = array_map(fn($x) => (int)$x['template_id'], security_profile_list());
+        if ($tids) {
+            $in = implode(',', $tids);
+            db()->prepare("UPDATE policy_assignments SET is_active = 0 WHERE scope_type = ? AND scope_id = ? AND is_active = 1 AND template_id IN ({$in})")
+                ->execute([$scopeType, $scopeId]);
+        }
+        $r = policy_assignment_create((int)$p['template_id'], (int)$pub['template_revision_id'], $scopeType, $scopeId);
+        if (!$r['ok']) {
+            return $r;
+        }
+        // One profile per firewall: except the other profiles that would still apply from a wider scope.
+        $fws = match ($scopeType) {
+            'firewall' => [$scopeId],
+            'site'     => array_map('intval', db()->query('SELECT id FROM firewalls WHERE site_id = ' . (int)$scopeId)->fetchAll(PDO::FETCH_COLUMN)),
+            'customer' => array_map('intval', db()->query('SELECT id FROM firewalls WHERE customer_id = ' . (int)$scopeId)->fetchAll(PDO::FETCH_COLUMN)),
+        };
+        // Other profiles assigned anywhere in the firewall's scope chain are excepted on it (the resolver would
+        // otherwise see two templates owning the same objects and apply neither).
+        $rank = ['global' => 0, 'customer' => 1, 'site' => 2, 'firewall' => 3];
+        foreach ($fws as $fid) {
+            $fw = platform_firewall($fid);
+            if (!$fw) { continue; }
+            foreach (policy_scope_chain($fw) as [$st, $sid]) {
+                if ($rank[$st] >= $rank[$scopeType]) { continue; }   // only wider scopes yield to this assignment
+                foreach (security_profile_list() as $other) {
+                    $otid = (int)$other['template_id'];
+                    if ($otid === (int)$p['template_id'] || isset(policy_active_exceptions($fid, $otid)['*'])) { continue; }
+                    $q = db()->prepare('SELECT 1 FROM policy_assignments WHERE template_id = ? AND scope_type = ? AND ' . ($st === 'global' ? 'scope_id IS NULL' : 'scope_id = ?') . ' AND is_active = 1');
+                    $q->execute($st === 'global' ? [$otid, $st] : [$otid, $st, $sid]);
+                    if ($q->fetchColumn()) {
+                        policy_exception_create($fid, $otid, '*', "Uses security profile {$p['name']} ({$scopeType} assignment) instead", policy_actor());
+                    }
+                }
+            }
+        }
+        audit_log('security.profile.assign', ['object_type' => 'security_profile', 'object_id' => (string)$profileId,
+            'message' => "Security profile {$p['name']} assigned to {$scopeType} #{$scopeId}"]);
+        return ['ok' => true, 'error' => '', 'assignment_id' => $r['id']];
+    }
+
+    /** Turn one protection off on one firewall. Mandatory protections need security.profile_override. */
+    function security_profile_override(int $profileId, int $firewallId, string $protection, string $reason, string $owner, ?string $expires = null): array
+    {
+        $p = security_profile_get($profileId);
+        $pub = $p ? security_profile_published($profileId) : null;
+        if (!$pub) {
+            return ['ok' => false, 'error' => 'Profile not published'];
+        }
+        $set = $pub['settings_decoded'][$protection] ?? null;
+        if (!$set || $set['mode'] === 'off') {
+            return ['ok' => false, 'error' => 'That protection is not on in this profile'];
+        }
+        if (!empty($set['mandatory']) && !(function_exists('can') && can('security.profile_override'))) {
+            return ['ok' => false, 'error' => 'This protection is mandatory in the profile; only an administrator can override it'];
+        }
+        $keys = security_profile_compile($pub['settings_decoded'])['keys'][$protection] ?? [];
+        if (!$keys) {
+            return ['ok' => false, 'error' => 'Nothing to override'];
+        }
+        foreach ($keys as $k) {
+            $r = policy_exception_create($firewallId, (int)$p['template_id'], $k, $reason, $owner, $expires);
+            if (!$r['ok']) {
+                return $r;
+            }
+        }
+        audit_log('security.profile.override', ['object_type' => 'security_profile', 'object_id' => (string)$profileId, 'firewall_id' => $firewallId,
+            'message' => "Protection {$protection} of {$p['name']} turned off on firewall #{$firewallId}" . (!empty($set['mandatory']) ? ' (mandatory: administrator override)' : ''),
+            'metadata' => ['reason' => $reason, 'owner' => $owner, 'expires_at' => $expires]]);
+        return ['ok' => true, 'error' => ''];
+    }
+
+    /** Overrides in force for a profile: firewall => [protection => exception]. */
+    function security_profile_overrides(int $profileId): array
+    {
+        $p = security_profile_get($profileId);
+        $pub = $p ? security_profile_published($profileId) : null;
+        if (!$pub) {
+            return [];
+        }
+        $byKey = [];
+        foreach (security_profile_compile($pub['settings_decoded'])['keys'] as $prot => $keys) {
+            foreach ($keys as $k) { $byKey[$k] = $prot; }
+        }
+        $q = db()->prepare('SELECT e.*, f.hostname FROM policy_exceptions e JOIN firewalls f ON f.id = e.firewall_id
+                             WHERE e.template_id = ? AND e.revoked_at IS NULL AND (e.expires_at IS NULL OR e.expires_at > NOW()) ORDER BY f.hostname');
+        $q->execute([(int)$p['template_id']]);
+        $out = [];
+        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $e) {
+            if (!scope_can_firewall((int)$e['firewall_id'])) { continue; }
+            $prot = $e['object_key'] === '*' ? '*' : ($byKey[$e['object_key']] ?? null);
+            if ($prot !== null) { $out[(int)$e['firewall_id']][$prot] = $e; }
+        }
+        return $out;
+    }
+
+    /** Plan a deployment of the published profile to firewalls (they must have it assigned). */
+    function security_profile_deploy(int $profileId, array $firewallIds): array
+    {
+        $p = security_profile_get($profileId);
+        $pub = $p ? security_profile_published($profileId) : null;
+        if (!$pub) {
+            return ['ok' => false, 'error' => 'Publish the profile first', 'id' => 0];
+        }
+        return policy_deployment_create((int)$pub['template_revision_id'], $firewallIds, 'Security profile: ' . $p['name']);
+    }
+}

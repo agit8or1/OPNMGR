@@ -427,6 +427,11 @@ jobs:
       - name: VPN site-to-site suite
         run: php tests/vpn_site_to_site_test.php
 
+      # Security Center profiles: catalog, compile, plans on a real configuration, overrides and mandatory controls,
+      # one profile per firewall, versions, export/import, wizard, pages and permissions.
+      - name: Security profiles suite
+        run: php tests/security_profiles_test.php
+
       # A call to a function that does not exist is a fatal that only appears
       # when that line is reached. verify2fa.php called clear2FA() on a correct
       # code; two-factor could not be completed by anyone.

@@ -133,6 +133,8 @@ if (!function_exists('opnmgr_permission_matrix')) {
             'security.feeds'            => $adminOnly,  // threat-intelligence providers: enable, refresh, test, versions, custom feeds
             'security.feed_credentials' => $adminOnly,  // set or remove a feed's API key
             'security.lists'            => $operators,  // manual block and allow entries (within customer scope)
+            'security.profiles'         => $operators,  // security profiles: drafts, publish, assign, overrides, deploy plans (3.97.0)
+            'security.profile_override' => $adminOnly,  // override a protection a profile marks mandatory
             'system.maintenance'    => $adminOnly,
         ];
     }

@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.96.0.
+-- Generated from the reference installation for OPNManager v3.97.0.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -2388,6 +2388,42 @@ CREATE TABLE IF NOT EXISTS `security_manual_entries` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `security_profile_revisions` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `profile_id` int(11) NOT NULL,
+  `revision` int(11) NOT NULL,
+  `status` enum('draft','published','retired') NOT NULL DEFAULT 'draft',
+  `settings` text NOT NULL COMMENT 'JSON {protection_key: {enabled, mode, mandatory}}',
+  `notes` varchar(500) DEFAULT NULL,
+  `template_revision_id` int(11) DEFAULT NULL COMMENT 'The compiled policy template revision (published together)',
+  `created_by` varchar(64) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `published_by` varchar(64) DEFAULT NULL,
+  `published_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_rev` (`profile_id`,`revision`),
+  KEY `idx_status` (`profile_id`,`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `security_profiles` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `name` varchar(64) NOT NULL,
+  `description` varchar(500) DEFAULT NULL,
+  `builtin` varchar(16) DEFAULT NULL COMMENT 'monitor | standard | enhanced | strict for the shipped profiles; NULL for custom ones',
+  `template_id` int(11) DEFAULT NULL COMMENT 'The policy template this profile compiles into',
+  `is_retired` tinyint(1) NOT NULL DEFAULT 0,
+  `created_by` varchar(64) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NULL DEFAULT NULL ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_name` (`name`),
+  UNIQUE KEY `uniq_builtin` (`builtin`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE IF NOT EXISTS `security_rep_fetches` (
   `firewall_id` int(11) NOT NULL,
   `template_id` int(11) NOT NULL,
@@ -3114,4 +3150,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0042_s
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0043_firewall_locations.sql', '13121a0a6df84d3f14aa31e6936369c73941860c34192d84cfed083eae304a7f');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0044_vpn_remote_access.sql', 'd6898845fffaa26f781b8d1b0c1b748acd11e7c8a6fa686fb7fa76ab0310bfd1');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0045_vpn_site_to_site.sql', '492fd065e49c0593a2f36da4584357eca84664882f48b29f19e432ce6e7b8d46');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0046_security_profiles.sql', '195452250b79b6b37eae50d3b87aa5ab54d6cde2fbae9ebe00e91a837c8fded8');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

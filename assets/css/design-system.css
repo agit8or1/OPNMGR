@@ -544,3 +544,6 @@ details > summary { cursor: pointer; }
 
 /* Readable width for forms and definition lists inside wide pages (3.95.0). */
 .content-narrow { max-width: 48rem; }
+
+/* Row headers (th scope=row) read as body text, not as column headings (3.97.0). */
+.table tbody th[scope="row"] { text-transform: none; letter-spacing: normal; font-size: inherit; color: var(--cs-color-text-primary); font-weight: 500; }
