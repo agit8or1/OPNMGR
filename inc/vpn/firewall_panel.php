@@ -18,13 +18,19 @@ if (!function_exists('vpn_firewall_panel')) {
         } catch (Throwable $e) {
             return ['endpoints' => [], 'counts' => [], 'device' => [], 'error' => 'VPN data could not be read: ' . $e->getMessage()];
         }
-        $counts = ['total' => 0, 'up' => 0, 'attention' => 0];
+        require_once __DIR__ . '/alerts.php';
+        $counts = ['total' => 0, 'up' => 0, 'attention' => 0, 'unmonitored' => 0];
         foreach ($eps as &$ep) {
             $st = vpn_endpoint_state($ep, ['telemetry_at' => $device['telemetry_at'] ?? null]);
             $ep['state'] = $st;
             $counts['total']++;
             $counts['up'] += $st['state'] === 'up' ? 1 : 0;
-            $counts['attention'] += in_array($st['state'], ['down', 'degraded', 'stale'], true) ? 1 : 0;
+            if (in_array($st['state'], ['down', 'degraded', 'stale'], true)) {
+                // Only monitored tunnels need attention (3.101.4): a client that is offline is normal.
+                $rt = $ep['runtime'] ?? null;
+                $mon = $rt ? vpn_alert_state((int)$fw['id'], $rt['vpn_type'] . '/' . $rt['name'])['enabled'] : ($ep['role'] ?? '') === 'site_to_site';
+                $counts[$mon ? 'attention' : 'unmonitored']++;
+            }
         }
         unset($ep);
         return ['endpoints' => $eps, 'counts' => $counts, 'device' => $device, 'error' => null];
@@ -63,6 +69,7 @@ if (!function_exists('vpn_firewall_panel')) {
             <span class="status-badge tone-neutral"><?= (int)$d['counts']['total'] ?> tunnel<?= $d['counts']['total'] === 1 ? '' : 's' ?></span>
             <?php if ($d['counts']['up']): ?><span class="status-badge tone-success"><?= (int)$d['counts']['up'] ?> up</span><?php endif; ?>
             <?php if ($d['counts']['attention']): ?><span class="status-badge tone-danger"><?= (int)$d['counts']['attention'] ?> need attention</span><?php endif; ?>
+            <?php if (!empty($d['counts']['unmonitored'])): ?><span class="status-badge tone-neutral" title="Down, but their alert is off (clients by default)"><?= (int)$d['counts']['unmonitored'] ?> down, not monitored</span><?php endif; ?>
           <?php endif; ?>
           <div class="ms-auto d-flex gap-2">
             <?php if (function_exists('can') && can('vpn.diagnose')): ?><a class="btn btn-sm btn-secondary" href="/vpn_diagnostics.php?firewall=<?= $id ?>"><i class="fas fa-stethoscope" aria-hidden="true"></i>Diagnostics</a><?php endif; ?>

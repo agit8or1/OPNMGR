@@ -671,10 +671,9 @@ if (!function_exists('health_fleet_summary')) {
             $stmt->execute([$t['gw_loss'], $t['gw_latency']]);
             $summary['gateways_warn'] = (int)$stmt->fetchColumn();
 
-            $summary['vpn_down'] = (int)db()->query(
-                "SELECT COUNT(*) FROM firewall_vpn_tunnels
-                  WHERE enabled = 1 AND LOWER(status) NOT IN ('up','connected','idle')"
-            )->fetchColumn();
+            // Monitored tunnels only (3.101.4): clients going down is normal unless someone switched them on.
+            require_once __DIR__ . '/vpn/alerts.php';
+            $summary['vpn_down'] = array_sum(vpn_monitored_down());
 
             $summary['services_stopped'] = (int)db()->query(
                 'SELECT COUNT(*) FROM firewall_services WHERE enabled = 1 AND running = 0'

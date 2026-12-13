@@ -63,22 +63,23 @@ $OTHER = 999002;
 
 // --- absence means alert ------------------------------------------------------
 
+// vpn.down has defaults by tunnel kind since 3.101.1 (tests/vpn_alerts_test.php); the generic semantics use gateway.down.
 check('with nothing stored, a condition is allowed',
-    alert_policy_allows('vpn.down', $FW, 'tunnel-a'),
+    alert_policy_allows('gateway.down', $FW, 'gw-a'),
     'the policy table only ever takes alerting away');
 check('an unknown condition is allowed too',
     alert_policy_allows('something.new', $FW, null));
 
 // --- one object, not the firewall --------------------------------------------
 
-alert_policy_set('vpn.down', $FW, 'tunnel-a', false, null, 'down by design');
-check('the named object is muted', !alert_policy_allows('vpn.down', $FW, 'tunnel-a'));
-check('a sibling object is unaffected', alert_policy_allows('vpn.down', $FW, 'tunnel-b'),
-    'this is the whole point: selectable per tunnel');
+alert_policy_set('gateway.down', $FW, 'gw-a', false, null, 'down by design');
+check('the named object is muted', !alert_policy_allows('gateway.down', $FW, 'gw-a'));
+check('a sibling object is unaffected', alert_policy_allows('gateway.down', $FW, 'gw-b'),
+    'this is the whole point: selectable per gateway or tunnel');
 check('the same object on another firewall is unaffected',
-    alert_policy_allows('vpn.down', $OTHER, 'tunnel-a'));
+    alert_policy_allows('gateway.down', $OTHER, 'gw-a'));
 check('the firewall-wide condition is unaffected',
-    alert_policy_allows('vpn.down', $FW, null));
+    alert_policy_allows('gateway.down', $FW, null));
 
 // --- the firewall, not the fleet ---------------------------------------------
 

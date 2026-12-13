@@ -6,6 +6,27 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.101.4
+**Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+False alerts reported from production, fixed.
+
+- **Exposure, port forwards.** A forward counts only when traffic can actually pass: the *Pass* association, a linked
+  enabled filter rule, or an enabled WAN pass rule from any source, for its protocol, to the target (the address, a
+  network containing it, or an alias holding it).
+  - Before, any rule to *any* destination counted, including a ping-only rule and a rule for a single source address.
+  - Forwards whose association is *None* and that no rule lets in were counted too.
+- **Exposure, certificates.** Certificates the agent reports as not in use (`no`) are no longer counted.
+- **Exposure, other findings.** The reverse-proxy caveat appears only when a proxy is enabled. SSH listening only
+  inside says so.
+- **VPN tunnels.** Monitoring is about site-to-site tunnels.
+  - A tunnel whose kind cannot be told now defaults to off, like a client.
+  - The dashboard, the health page and the VPN tab count only monitored tunnels as down. Others are shown as *down,
+    not monitored*.
+- **Tests:** new regression checks in `exposure_scoring` (65) and `vpn_alerts` (23).
+
+---
+
 ## Version 3.101.3
 **Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 

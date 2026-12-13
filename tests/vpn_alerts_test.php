@@ -76,7 +76,16 @@ T::ok($s['enabled'] && $s['source'] === 'role', 'a site-to-site tunnel alerts by
 $c = vpn_alert_state($FW, $CLI);
 T::ok(!$c['enabled'] && $c['source'] === 'role', 'a client tunnel does not alert by default');
 T::ok(alert_policy_allows('vpn.down', $FW, $S2S) && !alert_policy_allows('vpn.down', $FW, $CLI), 'the alert policy (used by the evaluator) agrees');
-T::ok(!alert_policy_allows('vpn.down', $FW, 'wireguard/unknown-tunnel'), 'a tunnel of unknown kind follows the global setting (off here)');
+T::ok(!alert_policy_allows('vpn.down', $FW, 'wireguard/unknown-tunnel'), 'a tunnel of unknown kind is off by default');
+alert_policy_set('vpn.down', 0, '', true, null, 'test: global on');
+T::ok(!alert_policy_allows('vpn.down', $FW, 'wireguard/unknown-tunnel') && !alert_policy_allows('vpn.down', $FW, $CLI) && alert_policy_allows('vpn.down', $FW, $S2S),
+    'even with the global setting on, only site-to-site tunnels alert by default (3.101.4)');
+T::eq([$FW => 1], vpn_monitored_down([$FW]), 'dashboards count only monitored tunnels as down: the site-to-site one, not the client');
+$GLOBALS['__vpn_alert_roles'] = [];
+vpn_alert_roles_prefetch([$FW]);
+T::eq($roles, $GLOBALS['__vpn_alert_roles'][$FW] ?? null, 'the batched role lookup (dashboard) gives the same roles as the per-firewall one');
+T::eq([$FW => 1], vpn_monitored_down([$FW]), 'and the same monitored count');
+alert_policy_set('vpn.down', 0, '', false, null, 'disabled by default (test)');
 
 // ---------------------------------------------------------------------------------------------------------------------
 T::group('Switches');

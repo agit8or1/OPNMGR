@@ -99,8 +99,9 @@ $incident_counts = alert_incident_counts();   // scope-aware
 $t = health_thresholds();
 $gateways_down = $dashCount("SELECT COUNT(*) FROM firewall_gateways g JOIN firewalls f ON f.id = g.firewall_id
                              WHERE LOWER(g.status) IN ('down','force_down') AND {scope}");
-$vpn_down = $dashCount("SELECT COUNT(*) FROM firewall_vpn_tunnels v JOIN firewalls f ON f.id = v.firewall_id
-                        WHERE v.enabled = 1 AND LOWER(v.status) NOT IN ('up','connected','idle') AND {scope}");
+// Only monitored tunnels count (3.101.4): site-to-site by default, clients only when switched on (inc/vpn/alerts.php).
+require_once __DIR__ . '/inc/vpn/alerts.php';
+$vpn_down = array_sum(vpn_monitored_down(array_map(fn($f) => (int)$f['id'], $firewalls)));
 $certs_due = $dashCount("SELECT COUNT(*) FROM firewall_certificates c JOIN firewalls f ON f.id = c.firewall_id
                          WHERE c.days_remaining IS NOT NULL AND c.days_remaining <= ? AND {scope}", [$t['cert_medium']]);
 $reboot_required = $dashCount('SELECT COUNT(*) FROM firewalls f WHERE f.reboot_required = 1 AND {scope}');

@@ -488,3 +488,15 @@ The menu has four entries: **Security overview**, **Security profiles**, **Emerg
   exposure details, security scans and IP lookup, plus threat-feed health and what is not measured yet. Each keeps
   its own permission.
 
+### What counts as exposed (3.101.4)
+
+- **Port forwards.** A forward counts only when traffic can actually reach it:
+  - the forward has the *Pass* association;
+  - or its linked filter rule is enabled;
+  - or an enabled WAN pass rule allows its protocol from any source to the target (the address itself, a network
+    containing it, or an alias holding it).
+
+  A ping-only rule, or a rule for one source address, opens nothing.
+- **Certificates** count only when they are in use.
+- **Reverse proxy.** The caveat appears only when a proxy is enabled.
+

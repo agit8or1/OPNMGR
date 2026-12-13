@@ -72,8 +72,9 @@ T::eq('down', $row->fetchColumn(), 'a non-WireGuard tunnel keeps the status the 
 
 T::group('idle does not count as a fault');
 
-$src = file_get_contents(TEST_ROOT . '/inc/firewall_health.php');
-T::ok(str_contains($src, "NOT IN ('up','connected','idle')"),
+// Since 3.101.4 the fleet summary counts down tunnels through vpn_monitored_down() (only tunnels that alert).
+$src = file_get_contents(TEST_ROOT . '/inc/vpn/alerts.php');
+T::ok(str_contains($src, "NOT IN ('up','connected','idle')") && str_contains(file_get_contents(TEST_ROOT . '/inc/firewall_health.php'), 'vpn_monitored_down('),
       'the fleet health summary does not count idle tunnels as down');
 
 $page = file_get_contents(TEST_ROOT . '/firewall_health.php');
