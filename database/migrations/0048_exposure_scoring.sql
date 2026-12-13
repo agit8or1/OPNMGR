@@ -43,6 +43,6 @@ INSERT IGNORE INTO settings (name, value) VALUES
 
 INSERT INTO scheduled_tasks (task_name, description, schedule, script_path, expected_interval_minutes, enabled)
 VALUES ('exposure_assess', 'Security Center: assesses every firewall''s internet exposure and risk score from its configuration and OPNManager''s records, and keeps the history.',
-        'Every 6 hours', 'cron/exposure_assess.php', 360, 1)
+        'Every 6 hours at :15', 'cron/exposure_assess.php', 360, 1)
 ON DUPLICATE KEY UPDATE description = VALUES(description), schedule = VALUES(schedule), script_path = VALUES(script_path),
                         expected_interval_minutes = VALUES(expected_interval_minutes);
