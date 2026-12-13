@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-13'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'VPN Manager: connect two locations'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'WireGuard route conflicts'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,15 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.96.1',
+            'date' => '2026-12-13',
+            'type' => 'patch',
+            'title' => 'WireGuard route conflicts',
+            'changes' => [
+                'FIXED: A site-to-site link or remote-access pool could route networks that an existing WireGuard peer on the firewall already routes; the plan is now blocked with the peer named',
+            ],
+        ],
         [
             'version' => '3.96.0',
             'date' => '2026-12-13',

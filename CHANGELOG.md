@@ -6,6 +6,20 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.96.1
+**Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+- **Fixed:** route-safety checks did not consider routes of WireGuard peers already on the firewall. A site-to-site
+  link, or a remote-access pool, overlapping networks that an existing peer routes is now blocked, naming that peer.
+  Two tunnels cannot carry the same network.
+
+  Found right after deploying 3.96.0, while checking the suggested link between the maintainer's two firewalls: they
+  already have a hand-made WireGuard tunnel carrying exactly those LANs. Nothing had been planned or applied.
+- **Tests:** a site-to-site check for the conflict (the sanitized fixtures carry the same hand-made tunnel), a
+  remote-access check for an overlapping pool, and a happy path on networks no peer routes.
+
+---
+
 ## Version 3.96.0
 **Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 

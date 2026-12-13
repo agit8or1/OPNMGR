@@ -1774,8 +1774,34 @@ if (!function_exists('policy_wg_alias_name')) {
                 }
             }
         }
+        // Networks other WireGuard peers on this firewall already route (their allowed IPs), excluding our own objects.
+        $ownUuids = [];
+        foreach ($servers as $o) {
+            foreach (array_merge([$o['key']], $o['known_peer_keys'] ?? []) as $k) { $ownUuids[policy_uuid($tpl, $k)] = true; }
+        }
+        $routedByOthers = [];
+        $cliBoxAll = $cliSec ? policy_dom_child($cliSec, 'clients') : null;
+        foreach ($cliBoxAll ? policy_dom_children($cliBoxAll, 'client') : [] as $n) {
+            if (isset($ownUuids[$n->getAttribute('uuid')]) || policy_dom_text($n, 'enabled') !== '1') { continue; }
+            foreach (array_filter(array_map('trim', explode(',', (string)policy_dom_text($n, 'tunneladdress')))) as $a) {
+                if (!str_contains($a, ':')) { $routedByOthers[] = [$a, (string)policy_dom_text($n, 'name')]; }
+            }
+        }
+        foreach ($servers as $o) {
+            foreach ($routedByOthers as [$a, $who]) {
+                if (!empty($o['tunnel_cidr']) && vpn_wg_overlaps($o['tunnel_cidr'], $a)) {
+                    $plan['blockers'][] = "{$o['name']}: the tunnel network {$o['tunnel_cidr']} overlaps {$a}, which the existing WireGuard peer '{$who}' on this firewall already routes";
+                    break;
+                }
+            }
+        }
         foreach ($peers as $p) {
             foreach ($p['route_check'] ?? [] as $net) {
+                foreach ($routedByOthers as [$a, $who]) {
+                    if (vpn_wg_overlaps($net, $a)) {
+                        $plan['blockers'][] = "{$p['name']}: the remote network {$net} is already routed to the existing WireGuard peer '{$who}' ({$a}) on this firewall; two tunnels cannot carry the same network. Remove or change that peer first, or choose other networks";
+                    }
+                }
                 foreach ($ownNets as $ifName => $own) {
                     if ($ifName !== 'lo0' && vpn_wg_overlaps($net, $own)) {
                         $plan['blockers'][] = "{$p['name']}: the remote network {$net} overlaps this firewall's {$ifName} network ({$own}); traffic for it would be routed into the tunnel";

@@ -245,6 +245,7 @@ $tc = ra_target($clash['deployment_id']);
 $bl = (string)$tc['blockers'];
 T::ok(str_contains($bl, 'already listens on port 51820') && str_contains($bl, 'overlaps instance') && str_contains($bl, "named 'example.net' already exists"),
     'port, network and name clashes with the existing instance block the plan');
+T::ok(str_contains($bl, 'which the existing WireGuard peer') && str_contains($bl, 'already routes'), 'a pool overlapping addresses an existing peer routes blocks the plan (3.96.1)');
 
 $fwP = ra_fw('pfsense');
 ra_backup($fwP, file_get_contents("{$FIX}/pfsense-ce-2.7.2-synthetic.xml"));
