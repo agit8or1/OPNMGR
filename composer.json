@@ -6,7 +6,7 @@
     "require": {
         "php": ">=8.1",
         "erusev/parsedown": "^1.7",
-        "bacon/bacon-qr-code": "^2.0"
+        "bacon/bacon-qr-code": "^3.1"
     },
     "config": {
         "platform-check": true,
