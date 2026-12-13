@@ -62,7 +62,7 @@ settings. Clicking a state filters the inventory (or opens the firewall list).
 changes, incidents opened and resolved, backups, firmware updates, configuration changes, deployments and threat
 feed updates. Filter by category and severity in the widget header. User actions stay in the audit log.
 
-The **catalog** (*Customize*, then *Add widget*) has 48 widgets in nine categories: network (gateways, latency, loss,
+The **catalog** (*Customize*, then *Add widget*) has 52 widgets in nine categories (48 with data): network (gateways, latency, loss,
 bandwidth, interfaces, outage history), VPN (active, disconnected, site-to-site, remote access, disconnect history),
 security (findings, risk distribution, reputation and Geo-IP coverage, feed health, emergency blocks, internet-facing
 services, certificate expiry, update compliance), maintenance (updates, reboots, backup compliance and failures,

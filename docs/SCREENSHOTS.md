@@ -64,7 +64,7 @@ reorderable summary cards. Layouts are saved per user on the server.
 [![Dashboard in customize mode, dark theme: a toolbar with Add widget, Undo, Redo, Compact, density, Fit to window, Reset to default, Cancel and Save layout above summary cards with move and hide buttons and widgets showing grid lines and drag handles](images/github/dashboard-customize-dark.png)](images/github/dashboard-customize-dark.png)
 
 ### Widget catalog
-**Light** — 48 widgets in nine categories with search; widgets that need telemetry not yet collected are listed as
+**Light** — 52 widgets in nine categories with search; widgets that need telemetry not yet collected are listed as
 unavailable with the reason.
 
 [![Add a widget dialog in light theme with a search box, category filters and cards for Needs attention, Firewall inventory, Recent activity, Locations, Security overview, Fleet status, network and VPN widgets, one marked unavailable because the agent does not report DNS checks](images/github/dashboard-catalog-light.png)](images/github/dashboard-catalog-light.png)

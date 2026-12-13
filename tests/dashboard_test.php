@@ -227,9 +227,16 @@ T::group('Data is scoped and honest');
 $req = fn(array $types) => array_map(fn($t) => ['id' => $t, 'type' => $t, 'config' => [], 'params' => []], $types);
 $all = array_keys(array_filter($reg, fn($d) => $d['available']));
 $as('admin');
-$out = dashboard_data($req($all), [], true);
+// A request carries at most DASHBOARD_MAX_WIDGETS widgets (a layout's limit), so the catalog is checked in batches.
+$out = ['widgets' => []];
+foreach (array_chunk($all, DASHBOARD_MAX_WIDGETS) as $i => $chunk) {
+    $o = dashboard_data($req($chunk), [], $i === 0);
+    $out['widgets'] += $o['widgets'];
+    $out['kpis'] = $out['kpis'] ?? $o['kpis'];
+}
 $errs = array_filter($out['widgets'], fn($w) => isset($w['error']));
-T::ok(!$errs, 'every available widget loads for an administrator: ' . implode(', ', array_keys($errs)));
+T::ok(!$errs && count($out['widgets']) === count($all), 'every available widget (' . count($all) . ') loads for an administrator: ' . implode(', ', array_keys($errs)));
+T::eq(DASHBOARD_MAX_WIDGETS, count(dashboard_data($req($all), [], false)['widgets']), 'one request is limited to ' . DASHBOARD_MAX_WIDGETS . ' widgets');
 $ids = array_column($out['widgets']['inventory']['rows'], 'id');
 T::ok(in_array($F['a1'], $ids, true) && in_array($F['b1'], $ids, true), 'an administrator\'s inventory includes both customers');
 T::ok(collect_contains($out['widgets']['attention']['rows'], 'Gateway WAN_GW is down'), 'needs attention lists the open incident');
