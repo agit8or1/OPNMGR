@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-13'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Current screenshots'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Simpler Security Center'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,17 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.101.3',
+            'date' => '2026-12-13',
+            'type' => 'patch',
+            'title' => 'Simpler Security Center',
+            'changes' => [
+                'IMPROVED: Security Center menu cut from nine entries to four; specialist tools are on one page',
+                'IMPROVED: The overview shows each firewall\'s risk, profile and top issue with Protect and Details beside it',
+                'FIX: Testing the DB-IP geolocation feed requested the URL template and failed with HTTP 404',
+            ],
+        ],
         [
             'version' => '3.101.2',
             'date' => '2026-12-13',

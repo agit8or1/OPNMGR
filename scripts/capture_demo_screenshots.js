@@ -100,6 +100,7 @@ const TARGETS = [
 
   // --- Security Center (3.89.0 onwards) --------------------------------------
   { file: 'security-center',     url: '/security_center.php',                theme: 'dark'  },
+  { file: 'security-tools',      url: '/security_tools.php',                 theme: 'light' },
   { file: 'exposure-risk',       url: '/security_exposure.php?firewall=4',   theme: 'light' },
   { file: 'exposure-fleet',      url: '/security_exposure.php',              theme: 'dark'  },
   { file: 'security-profiles',   url: '/security_profiles.php',              theme: 'light' },

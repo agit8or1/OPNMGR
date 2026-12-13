@@ -881,7 +881,7 @@
     {
       "id": "seccenter.overview", "category": "seccenter", "title": "Security Center overview dashboard",
       "scope": "current", "development": "partial", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "3.88.0 fleet, feed health, manual entries, feed events; 3.89.0 IP reputation protection status (deployed in block mode and list fetched recently; monitor only; not fetching). Blocked-connection statistics, risk score, exposure and compliance figures need features that are not built.",
+      "note": "3.88.0 fleet, feed health, manual entries, feed events; 3.89.0 IP reputation protection status (deployed in block mode and list fetched recently; monitor only; not fetching). Blocked-connection statistics, risk score, exposure and compliance figures need features that are not built. 3.101.3 (owner: 'too complex'): menu reduced from nine entries to four (overview, profiles, emergency blocking, more tools); the overview answers 'is each firewall protected and what to fix first' with three numbers and one table (risk band, profile, top issue, Protect / Details); Protect preselects the firewall in the profile deployment, and Publish Enhanced removes the dead end when no profile is published. Specialist pages moved to a hub (security_tools.php).",
       "implementation": ["security_center.php"],
       "tests": ["tests/security_feeds_test.php", "tests/security_reputation_test.php"],
       "docs": "docs/SECURITY_CENTER.md"

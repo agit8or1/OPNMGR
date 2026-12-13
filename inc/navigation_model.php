@@ -52,15 +52,18 @@ if (!function_exists('opnmgr_nav_model')) {
                  'pages' => ['policy_templates.php', 'policy_template.php', 'policy_deploy.php', 'policy_compliance.php'], 'cap' => 'template.view'],
             ]],
             ['id' => 'security', 'label' => 'Security Center', 'icon' => 'fa-shield-halved', 'items' => [
-                ['label' => 'Security overview', 'href' => '/security_center.php', 'icon' => 'fa-shield-halved', 'pages' => ['security_center.php'], 'cap' => 'security.view'],
-                ['label' => 'IP reputation', 'href' => '/security_reputation.php', 'icon' => 'fa-ban', 'pages' => ['security_reputation.php'], 'cap' => 'security.view'],
-                ['label' => 'Exposure and risk', 'href' => '/security_exposure.php', 'icon' => 'fa-gauge', 'pages' => ['security_exposure.php', 'security_exposure_report.php'], 'cap' => 'security.view'],
-                ['label' => 'Emergency blocking', 'href' => '/security_emergency.php', 'icon' => 'fa-hand', 'pages' => ['security_emergency.php'], 'cap' => 'security.view'],
+                // 3.101.3: four entries instead of nine. The specialist tools moved to one hub page; 'also' lists the pages each
+                // hub leads to, with their own gates, so no destination is lost (tests/design_system_test.php).
+                ['label' => 'Security overview', 'href' => '/security_center.php', 'icon' => 'fa-shield-halved',
+                 'pages' => ['security_center.php', 'security_exposure.php', 'security_exposure_report.php'], 'cap' => 'security.view',
+                 'also' => ['/security_exposure.php' => 'security.view']],
                 ['label' => 'Security profiles', 'href' => '/security_profiles.php', 'icon' => 'fa-layer-group', 'pages' => ['security_profiles.php', 'security_profile.php'], 'cap' => 'security.view'],
-                ['label' => 'Geographic restrictions', 'href' => '/security_geo.php', 'icon' => 'fa-earth-americas', 'pages' => ['security_geo.php'], 'cap' => 'security.view'],
-                ['label' => 'Threat intelligence', 'href' => '/security_feeds.php', 'icon' => 'fa-rss', 'pages' => ['security_feeds.php'], 'cap' => 'security.view'],
-                ['label' => 'Security scans', 'href' => '/security_scan.php', 'icon' => 'fa-shield-virus', 'pages' => ['security_scan.php'], 'cap' => null],
-                ['label' => 'IP lookup', 'href' => '/security_lookup.php', 'icon' => 'fa-magnifying-glass-location', 'pages' => ['security_lookup.php'], 'cap' => 'security.view'],
+                ['label' => 'Emergency blocking', 'href' => '/security_emergency.php', 'icon' => 'fa-hand', 'pages' => ['security_emergency.php'], 'cap' => 'security.view'],
+                ['label' => 'More security tools', 'href' => '/security_tools.php', 'icon' => 'fa-toolbox',
+                 'pages' => ['security_tools.php', 'security_reputation.php', 'security_geo.php', 'security_feeds.php', 'security_scan.php', 'security_lookup.php'],
+                 'cap' => null,
+                 'also' => ['/security_reputation.php' => 'security.view', '/security_geo.php' => 'security.view', '/security_feeds.php' => 'security.view',
+                            '/security_scan.php' => null, '/security_lookup.php' => 'security.view']],
             ]],
             ['id' => 'admin', 'label' => 'Administration', 'icon' => 'fa-screwdriver-wrench', 'items' => [
                 ['label' => 'Users and permissions', 'href' => '/users.php', 'icon' => 'fa-users', 'pages' => ['users.php'], 'cap' => 'user.manage'],

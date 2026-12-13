@@ -724,12 +724,32 @@ if (!function_exists('security_feed_request')) {
         } catch (RuntimeException $e) {
             return ['ok' => false, 'detail' => $e->getMessage()];
         }
-        $r = security_feed_http($url, $headers, 262144, 30, true);
+        // Monthly datasets (DB-IP: ".../dbip-country-lite-{YYYY-MM}.csv.gz"): test this month's file, or last month's while the
+        // new one is not published yet. Requesting the template itself returned HTTP 404 (3.101.3).
+        $month = null;
+        if (str_contains($url, '{YYYY-MM}')) {
+            foreach ([date('Y-m'), date('Y-m', strtotime('first day of last month'))] as $m) {
+                $month = $m;
+                $r = security_feed_http(str_replace('{YYYY-MM}', $m, $url), $headers, 65536, 30, true);
+                if ($r['ok'] || $r['status'] !== 404) { break; }
+            }
+        } else {
+            $r = security_feed_http($url, $headers, 262144, 30, true);
+        }
         security_feed_record_quota($providerId, $r['headers']);
         if (!$r['ok']) {
-            $d = security_feed_redact($p, $r['status'] === 429 ? 'rate limited (HTTP 429)' : ($r['error'] ?: 'HTTP ' . $r['status']));
+            $why = $r['status'] === 429 ? 'rate limited (HTTP 429)' : (trim((string)$r['error']) !== '' ? $r['error'] : ($r['status'] ? 'HTTP ' . $r['status'] : 'no response (DNS, connection or TLS failure)'));
+            $d = security_feed_redact($p, $why) ?: 'request failed';
             security_feed_event($providerId, 'tested', 'test failed: ' . $d, $actor);
             return ['ok' => false, 'detail' => $d];
+        }
+        if (in_array('geo', security_feed_types($p), true)) {
+            // A compressed geolocation database cannot be parsed from its first bytes; reaching it is the test. It is downloaded,
+            // checked and loaded in full by Geographic Restrictions.
+            $d = 'reachable; the ' . ($month ?? 'current') . ' dataset is published (' . strlen($r['body']) . ' bytes read). '
+               . 'It is downloaded and loaded on Geographic Restrictions.';
+            security_feed_event($providerId, 'tested', $d, $actor);
+            return ['ok' => true, 'detail' => $d, 'sample' => []];
         }
         $parsed = security_feed_parse((string)$p['format'], $r['body'], security_feed_types($p), null, $p['list_kind'] === 'allow');
         $d = 'reachable; ' . count($parsed['entries']) . ' usable entries and ' . $parsed['rejected'] . ' refused lines in the first '

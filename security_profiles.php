@@ -35,6 +35,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($r['ok']) { header('Location: /security_profile.php?id=' . $r['id']); exit; }
                 [$notice, $noticeType] = [$r['error'], 'danger'];
                 break;
+            case 'publish_recommended':
+                // 3.101.3: Protect from the overview needs a published profile; built-in profiles ship as drafts. One click
+                // publishes the recommended one (Enhanced), exactly as Publish on its page would.
+                $enh = array_values(array_filter(security_profile_list(), fn($p) => $p['builtin'] === 'enhanced'))[0] ?? null;
+                $r = $enh ? security_profile_publish((int)$enh['id']) : ['ok' => false, 'errors' => ['The Enhanced profile is missing']];
+                [$notice, $noticeType] = $r['ok'] ? ['Enhanced is published. Choose where to deploy it below.', 'success']
+                                                  : [implode(' ', (array)($r['errors'] ?? [$r['error'] ?? 'Not published'])), 'danger'];
+                break;
             case 'deploy':
                 // Wizard: assign (customer or each firewall) and plan one deployment for the affected firewalls.
                 $pid = (int)($_POST['profile_id'] ?? 0);
@@ -112,7 +120,7 @@ include __DIR__ . '/inc/header.php';
   Enable one under <a href="/security_feeds.php">Threat intelligence</a> (Feodo Tracker is a good first choice).</div>
 <?php endif; ?>
 
-<div class="card mb-3">
+<div class="card mb-3" id="compare">
   <div class="card-header"><h2 class="section-title mb-0">Compare profiles</h2></div>
   <div class="table-responsive" role="region" aria-label="Profile comparison" tabindex="0">
     <table class="table mb-0">
@@ -136,11 +144,15 @@ include __DIR__ . '/inc/header.php';
 <?php if ($can): ?>
 <div class="row g-3">
   <div class="col-lg-7">
-    <form method="post" class="card card-body vstack gap-3" aria-labelledby="wiz-title">
+    <form method="post" class="card card-body vstack gap-3" aria-labelledby="wiz-title" id="deploy">
       <h2 class="section-title mb-0" id="wiz-title">Deploy a profile</h2>
       <input type="hidden" name="csrf" value="<?= $h($csrf) ?>"><input type="hidden" name="action" value="deploy">
       <?php if (!array_filter($profiles, fn($p) => $p['published_revision'])): ?>
-      <p class="mb-0 small">No profile is published yet. Open a profile, review it, and publish it; it can then be deployed here.</p>
+      <p class="mb-2 small">No profile is published yet. Publish the recommended one (Enhanced) to deploy it now, or open any profile, review it and publish it.</p>
+      </form>
+      <form method="post" class="mt-n2 mb-2 px-3"><input type="hidden" name="csrf" value="<?= $h($csrf) ?>"><input type="hidden" name="action" value="publish_recommended">
+        <button class="btn btn-primary"><i class="fas fa-check" aria-hidden="true"></i>Publish Enhanced</button>
+        <a class="btn btn-link" href="#compare">Compare profiles first</a>
       <?php else: ?>
       <div><label class="form-label" for="wiz-profile">1. Profile</label>
         <select class="form-select" id="wiz-profile" name="profile_id" required>
@@ -154,7 +166,7 @@ include __DIR__ . '/inc/header.php';
             <?php foreach ($customers as $c): ?><option value="<?= (int)$c['id'] ?>"><?= $h($c['name']) ?></option><?php endforeach; ?></select></div>
         <div class="col-md-6"><label class="form-label" for="wiz-fws">or firewalls</label>
           <select class="form-select" id="wiz-fws" name="firewall_ids[]" multiple size="4">
-            <?php foreach ($firewalls as $f): ?><option value="<?= (int)$f['id'] ?>"><?= $h(($f['customer_name'] ? $f['customer_name'] . ' / ' : '') . $f['hostname']) ?></option><?php endforeach; ?></select></div>
+            <?php $pre = (int)($_GET['firewall'] ?? 0); foreach ($firewalls as $f): ?><option value="<?= (int)$f['id'] ?>" <?= $pre === (int)$f['id'] ? 'selected' : '' ?>><?= $h(($f['customer_name'] ? $f['customer_name'] . ' / ' : '') . $f['hostname']) ?></option><?php endforeach; ?></select></div>
       </div>
       <div><button class="btn btn-primary"><i class="fas fa-list-check" aria-hidden="true"></i>3. Check and plan</button>
         <span class="small text-muted ms-2">Assigns the profile and opens the plan: compatibility and safety checks, proposed changes, then approve and apply.</span></div>

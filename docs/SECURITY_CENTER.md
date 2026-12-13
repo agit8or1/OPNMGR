@@ -472,3 +472,19 @@ contribution with its evidence, the fix, and the estimated improvement.
 - **Customer report.** `security_exposure_report.php?customer=ID` is printable: the scores, then the recommended next
   steps ordered by estimated improvement.
 
+## A simpler Security Center (3.101.3)
+
+The menu has four entries: **Security overview**, **Security profiles**, **Emergency blocking** and
+**More security tools**.
+
+- **Overview.** Three numbers sit above one table:
+  - the numbers: firewalls at high or critical risk, firewalls protected by a profile, and emergency blocks in force;
+  - the table: each firewall's risk (band and score from the latest exposure assessment), its security profile, and
+    the issue to fix first, worst first.
+  - **Protect** opens the profile deployment with that firewall chosen. **Details** shows every finding.
+- **No published profile yet?** The deployment form offers **Publish Enhanced**, the recommended profile, in one
+  click.
+- **More security tools** gathers the specialist pages: IP reputation, geographic restrictions, threat intelligence,
+  exposure details, security scans and IP lookup, plus threat-feed health and what is not measured yet. Each keeps
+  its own permission.
+
