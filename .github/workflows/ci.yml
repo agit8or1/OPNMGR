@@ -417,6 +417,11 @@ jobs:
       - name: Performance suite
         run: php tests/performance_test.php
 
+      # VPN Manager: WireGuard remote access planned and applied through the policy pipeline (keys, plans on the
+      # OPNsense fixtures, revoke / rotate / remove, clashes, permissions, no client private key stored).
+      - name: VPN remote access suite
+        run: php tests/vpn_remote_access_test.php
+
       # A call to a function that does not exist is a fatal that only appears
       # when that line is reached. verify2fa.php called clear2FA() on a correct
       # code; two-factor could not be completed by anyone.

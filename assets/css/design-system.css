@@ -541,3 +541,6 @@ details > summary { cursor: pointer; }
   .app-header, .app-sidebar, .skip-link, .sidebar-backdrop { display: none !important; }
   .app-content { margin: 0 !important; padding: 0 !important; }
 }
+
+/* Readable width for forms and definition lists inside wide pages (3.95.0). */
+.content-narrow { max-width: 48rem; }

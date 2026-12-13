@@ -408,8 +408,10 @@
     },
     {
       "id": "vpn.manage", "category": "vpn", "title": "Create and edit VPN tunnels from OPNManager",
-      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "VPN support is read-only today. Requested 2026-12-12 as part of the VPN Manager; broken down into vpn.remote_access, vpn.site_to_site and vpn.designer. OpenVPN and IPsec writes come after WireGuard."
+      "scope": "current", "development": "early", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "Requested 2026-12-12 as the VPN Manager; broken down into vpn.remote_access (built in 3.95.0), vpn.site_to_site and vpn.designer (not started). OpenVPN and IPsec writes come after WireGuard. Writes go through the policy pipeline, so they are preview-only outside lab firewalls until policy.apply is validated on a real device.",
+      "implementation": ["inc/vpn/remote_access.php", "inc/policy/render.php"],
+      "tests": ["tests/vpn_remote_access_test.php"]
     },
     {
       "id": "cert.telemetry", "category": "cert", "title": "Certificate expiry and in-use telemetry",
@@ -777,7 +779,7 @@
     {
       "id": "install.cron", "category": "install", "title": "Ship the cron schedule",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "Since 3.82.0 deploy/opnmanager.cron schedules every registered job as the scheduled_tasks registry records it. Not yet installed anywhere: the maintainer's installation still uses its own crontab. 3.94.0 compared the two: every job in this file runs on the maintainer's installation except cron/prune_telemetry.php, so telemetry has never been pruned there (about 1.4 million rows past the 90-day retention on 2026-12-12).",
+      "note": "Since 3.82.0 deploy/opnmanager.cron schedules every registered job as the scheduled_tasks registry records it. Not yet installed anywhere: the maintainer's installation still uses its own crontab. 3.94.0 compared the two: every job in this file runs on the maintainer's installation except cron/prune_telemetry.php, so telemetry had never been pruned there (about 1.4 million rows past the 90-day retention on 2026-12-12). It was added to the installation's www-data crontab on 2026-12-12 (03:45).",
       "implementation": ["deploy/opnmanager.cron"],
       "tests": ["tests/cron_schedule_test.php"]
     },
@@ -963,8 +965,11 @@
     },
     {
       "id": "vpn.remote_access", "category": "vpn", "title": "WireGuard remote-access wizard (per firewall), enrollment, revoke, rotate",
-      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "Not started. Entry points will sit on each firewall's page (owner's direction, 2026-12-12); the VPN tab they will start from exists since 3.93.0 (vpn.firewall_tab)."
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.95.0, on each firewall's VPN tab (owner's direction): set up a server with suggestions from the newest backup (free port, non-overlapping pool, LAN networks, WAN address); add clients with a configuration file and QR code shown once (the client private key is never stored; server and preshared keys are encrypted); rotate and revoke clients; remove. Each change is a revision of the firewall's own template, planned into OPNsense/wireguard plus an alias and two rules, and applied through the policy pipeline (approval, backup, automatic rollback, read-back). Clashes with existing instances (port, network, name) block the plan. OPNsense only. Tested on the sanitized 26.7 fixtures; not yet applied to a real firewall, and preview-only outside lab firewalls.",
+      "implementation": ["inc/vpn/remote_access.php", "inc/vpn/wireguard.php", "vpn_remote_access.php", "inc/vpn/firewall_panel.php", "database/migrations/0044_vpn_remote_access.sql"],
+      "tests": ["tests/vpn_remote_access_test.php"],
+      "docs": "docs/VPN_MANAGER.md"
     },
     {
       "id": "vpn.site_to_site", "category": "vpn", "title": "WireGuard site-to-site 'Connect two locations' (from a firewall) with coordinated rollback",

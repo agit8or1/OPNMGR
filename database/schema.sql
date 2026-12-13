@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.91.0.
+-- Generated from the reference installation for OPNManager v3.95.0.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -2003,6 +2003,7 @@ CREATE TABLE IF NOT EXISTS `policy_templates` (
   `created_by` varchar(64) DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `updated_at` timestamp NULL DEFAULT NULL ON UPDATE current_timestamp(),
+  `managed_by` varchar(32) DEFAULT NULL COMMENT 'Set when a feature owns the template (vpn_remote_access); the generic editor is read-only for it',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uniq_name` (`name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
@@ -2786,6 +2787,54 @@ CREATE TABLE IF NOT EXISTS `vpn_peer_pairings` (
   KEY `idx_b` (`endpoint_b`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `vpn_wg_peers` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `server_id` int(11) NOT NULL,
+  `name` varchar(64) NOT NULL COMMENT 'Shown on the firewall (letters, digits, . _ - and spaces)',
+  `owner` varchar(128) DEFAULT NULL COMMENT 'Who the client belongs to (free text, never sent to the firewall)',
+  `tunnel_ip` varchar(45) NOT NULL,
+  `public_key` varchar(64) NOT NULL,
+  `psk_enc` text NOT NULL COMMENT 'opnmgr_encrypt(base64 preshared key)',
+  `status` enum('active','revoked') NOT NULL DEFAULT 'active',
+  `key_version` int(11) NOT NULL DEFAULT 1 COMMENT 'Incremented on every rotation',
+  `created_by` varchar(64) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `rotated_at` timestamp NULL DEFAULT NULL,
+  `revoked_at` timestamp NULL DEFAULT NULL,
+  `revoked_by` varchar(64) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_server` (`server_id`,`status`),
+  KEY `idx_server_ip` (`server_id`,`tunnel_ip`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `vpn_wg_servers` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `firewall_id` int(11) NOT NULL,
+  `template_id` int(11) DEFAULT NULL COMMENT 'The per-firewall policy template that carries this server',
+  `name` varchar(64) NOT NULL,
+  `listen_port` int(11) NOT NULL,
+  `tunnel_cidr` varchar(43) NOT NULL COMMENT 'Client address pool, e.g. 10.66.0.0/24; the server takes the first host',
+  `endpoint_host` varchar(255) NOT NULL COMMENT 'What clients connect to: the WAN address or a DNS name',
+  `peer_dns` varchar(255) DEFAULT NULL COMMENT 'DNS servers handed to clients (comma separated)',
+  `access_mode` enum('full','split') NOT NULL DEFAULT 'split' COMMENT 'full: all client traffic; split: allowed_networks only',
+  `allowed_networks` text DEFAULT NULL COMMENT 'JSON list of networks clients may reach (split tunnel)',
+  `wan_interface` varchar(32) NOT NULL DEFAULT 'wan',
+  `keepalive` int(11) NOT NULL DEFAULT 25,
+  `public_key` varchar(64) NOT NULL,
+  `private_key_enc` text NOT NULL COMMENT 'opnmgr_encrypt(base64 private key)',
+  `status` enum('active','removed') NOT NULL DEFAULT 'active',
+  `created_by` varchar(64) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NULL DEFAULT NULL ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_fw` (`firewall_id`),
+  KEY `idx_template` (`template_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
 /*!50001 DROP VIEW IF EXISTS `v_firewall_wan_status`*/;
 /*!50001 SET @saved_cs_client          = @@character_set_client */;
 /*!50001 SET @saved_cs_results         = @@character_set_results */;
@@ -3028,4 +3077,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0040_s
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0041_security_reputation.sql', '53a7688662eb74352a7413c7a5c915a9daedc47a36a7b7533701651d243793ed');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0042_security_geoip.sql', '467e209afaa967364402c30f2dfb796fdeb6f96ac4baf60c7a18417d5bbaa98d');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0043_firewall_locations.sql', '13121a0a6df84d3f14aa31e6936369c73941860c34192d84cfed083eae304a7f');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0044_vpn_remote_access.sql', 'd6898845fffaa26f781b8d1b0c1b748acd11e7c8a6fa686fb7fa76ab0310bfd1');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

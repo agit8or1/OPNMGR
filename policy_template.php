@@ -33,9 +33,19 @@ $flash = function (bool $ok, string $good, $errors) use (&$message, $h) {
                     : '<div class="alert alert-warning"><ul class="mb-0">' . implode('', array_map(fn($e) => '<li>' . $h($e) . '</li>', $errors)) . '</ul></div>';
 };
 
+// Templates owned by a feature (VPN remote access, 3.95.0) change only through that feature.
+$managedBy = (string)($tpl['managed_by'] ?? '');
+$catalogAll = policy_component_catalog();
+$internalTypes = array_keys(array_filter($catalogAll, fn($c) => !empty($c['internal'])));
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!csrf_verify($_POST['csrf'] ?? '')) {
         $message = '<div class="alert alert-danger">Invalid CSRF token.</div>';
+    } elseif ($managedBy !== '') {
+        $message = '<div class="alert alert-warning">This template is managed by the VPN Manager. Change it from the firewall\'s VPN tab.</div>';
+    } elseif (($_POST['action'] ?? '') === 'save_draft'
+              && array_intersect($internalTypes, array_column((array)(json_decode((string)($_POST['content'] ?? ''), true)['components'] ?? []), 'type'))) {
+        $message = '<div class="alert alert-warning">' . htmlspecialchars(implode(', ', $internalTypes)) . ' components are created by the VPN Manager and cannot be added here.</div>';
     } else {
         $a = (string)($_POST['action'] ?? '');
         $fwArg = (int)($_POST['firewall_id'] ?? 0);
@@ -164,6 +174,8 @@ include __DIR__ . '/inc/header.php';
         <div>
             <a href="policy_templates.php" class="small text-muted"><i class="fas fa-arrow-left me-1"></i>Templates</a>
             <h4 class="mb-0"><?php echo $h($tpl['name']); ?></h4>
+            <?php if ($managedBy !== ''): ?><div class="alert alert-info small mt-2 mb-0">Managed by the VPN Manager: read-only here.
+                Change it from the firewall's <strong>VPN</strong> tab; deploy it from <a href="policy_deploy.php">Deployments</a> as usual.</div><?php endif; ?>
             <?php if ($tpl['description']): ?><small class="text-muted"><?php echo $h($tpl['description']); ?></small><?php endif; ?>
         </div>
         <?php if ($published): ?>
@@ -204,7 +216,7 @@ include __DIR__ . '/inc/header.php';
                 <div class="card-header"><strong>Reference</strong></div>
                 <div class="card-body small">
                     <div class="fw-bold">Components</div>
-                    <?php foreach ($catalog as $type => $c): ?>
+                    <?php foreach ($catalog as $type => $c): if (!empty($c['internal'])) { continue; } ?>
                         <div><code><?php echo $h($type); ?></code>: <?php echo $h(implode(', ', array_keys($c['fields']))); ?></div>
                     <?php endforeach; ?>
                     <div class="fw-bold mt-2">Variable types</div>

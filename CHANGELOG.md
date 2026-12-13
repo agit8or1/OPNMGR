@@ -6,6 +6,42 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.95.0
+**Released**: December 12, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+VPN Manager, first increment: WireGuard remote access, from each firewall's VPN tab.
+See [docs/VPN_MANAGER.md](docs/VPN_MANAGER.md).
+
+- **Set up remote access.** A form prefilled from the firewall's newest backup:
+  - a free UDP port;
+  - a client address pool that overlaps nothing;
+  - the WAN address;
+  - split tunnel to the LAN networks, or a full tunnel;
+  - DNS for clients.
+- **Clients.** Each client gets its own keys, a preshared key and the next free address. Its configuration file and a
+  QR code are shown once; the client's private key is never stored. You can also rotate keys, revoke, and remove
+  remote access.
+- **Through the policy pipeline.** Each change is a revision of the firewall's own template (read-only in the template
+  editor). It is planned into `OPNsense/wireguard`, plus an alias and two rules, then approved and applied with a
+  backup, automatic rollback and read-back verification. Existing WireGuard instances are never touched; port,
+  network and name clashes block the plan.
+- **Permissions:** new capability `vpn.configure` (administrators and technicians) to plan changes; applying still
+  needs `template.approve` and `template.apply`.
+- **Safeguards.** OPNsense only, and preview-only outside lab firewalls until live apply is validated on a real
+  device.
+- **Database:** migration `0044_vpn_remote_access` adds `vpn_wg_servers`, `vpn_wg_peers` and
+  `policy_templates.managed_by`.
+- **Tests:** `tests/vpn_remote_access_test.php`, 64 checks:
+  - RFC 7748 key vectors;
+  - plans on the OPNsense fixtures;
+  - revoke, rotate and remove;
+  - clashes, permissions and scope;
+  - no client private key stored anywhere;
+  - a lab apply that converges.
+- **Installation:** telemetry pruning (`cron/prune_telemetry.php`) is now scheduled on the maintainer's installation.
+
+---
+
 ## Version 3.94.0
 **Released**: December 12, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 
