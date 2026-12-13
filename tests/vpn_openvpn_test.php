@@ -116,6 +116,7 @@ T::ok(abs($exp['validTo_time_t'] - strtotime(date('Y-m-d', strtotime('+10 days')
 $sk = vpn_ovpn_static_key();
 T::ok(vpn_ovpn_valid_static_key($sk) && $sk !== vpn_ovpn_static_key() && !vpn_ovpn_valid_static_key(str_replace('V1', 'V2', $sk)), 'tls-crypt keys: openvpn --genkey format, random');
 T::eq('Alice-s-Phone-v3', vpn_ovpn_common_name("Alice's Phone", 3), 'certificate names are safe for client-specific configuration files');
+T::eq('Contractor-HVAC-v1', vpn_ovpn_common_name('Contractor - HVAC', 1), 'separators collapse to one hyphen');
 $prof = vpn_ovpn_client_profile(['name' => 'RA', 'protocol' => 'udp', 'endpoint_host' => 'vpn.example.net', 'listen_port' => 1194, 'server_cert' => $sv['cert'],
                                  'ca_cert' => $ca['cert'], 'auth_servers' => ''], $cl['cert'], $cl['key'], $sk);
 T::ok(str_contains($prof, "remote vpn.example.net 1194\n") && str_contains($prof, "remote-cert-tls server\n") && str_contains($prof, 'verify-x509-name "srv" name')

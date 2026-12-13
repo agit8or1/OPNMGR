@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-13'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Tunnel alerts'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Current screenshots'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,17 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.101.2',
+            'date' => '2026-12-13',
+            'type' => 'patch',
+            'title' => 'Current screenshots',
+            'changes' => [
+                'DOCS: README and screenshot gallery updated: 43 captures including the Security Center, exposure scores, VPN remote access, topology and designer',
+                'FIX: The Security Center overview showed the exposure score as planned; it now summarises the latest assessments',
+                'FIX: OpenVPN certificate names no longer repeat hyphens; the AI settings page sends its security headers again',
+            ],
+        ],
         [
             'version' => '3.101.1',
             'date' => '2026-12-13',

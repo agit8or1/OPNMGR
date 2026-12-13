@@ -187,4 +187,8 @@ $rep = call_endpoint('security_exposure_report.php', ['method' => 'GET', 'sessio
 T::ok($rep['status'] === 200 && str_contains($rep['body'], 'Recommended next steps') && str_contains($rep['body'], 'Estimated improvement'), 'the customer report renders with next steps');
 T::ok(call_endpoint('security_exposure_report.php', ['method' => 'GET', 'session' => $U['technician'], 'get' => ['customer' => $cB]])['status'] === 404, "a technician cannot open another customer's report");
 
+// 3.101.2: the Security Center overview summarises exposure instead of listing it as planned.
+$scSrc = (string)file_get_contents(TEST_ROOT . '/security_center.php');
+T::ok(str_contains($scSrc, 'exposure_fleet()') && !str_contains($scSrc, 'Planned (exposure'), 'the Security Center overview summarises the latest exposure assessments');
+
 exit(T::summary());

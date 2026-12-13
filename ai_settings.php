@@ -259,6 +259,7 @@ $available_providers = [
     ],
 ];
 ?>
+<?php include __DIR__ . '/inc/header.php'; ?>
 
 <style>
 .ai-container {
@@ -474,8 +475,6 @@ $available_providers = [
     word-break: break-all;
 }
 </style>
-
-<?php include __DIR__ . '/inc/header.php'; ?>
 <?php $disclosure = ai_disclosure(); $aiOn = ai_enabled(); ?>
 <div class="ai-container">
 <div class="card mb-3" style="border:1px solid <?php echo $aiOn ? '#f0ad4e' : 'rgba(255,255,255,.12)'; ?>">

@@ -129,7 +129,7 @@ CNF);
     /** Certificate names on the firewall: letters, digits, '.', '_', '-' (no spaces, so they are safe in CSC files). */
     function vpn_ovpn_common_name(string $clientName, int $version): string
     {
-        $base = trim(preg_replace('/[^A-Za-z0-9._-]+/', '-', $clientName), '-') ?: 'client';
+        $base = trim(preg_replace('/[-\s]*[^A-Za-z0-9._]+[-\s]*|-{2,}/', '-', $clientName), '-.') ?: 'client';
         return substr($base, 0, 60) . '-v' . $version;
     }
 

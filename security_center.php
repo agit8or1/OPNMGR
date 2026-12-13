@@ -101,6 +101,21 @@ include __DIR__ . '/inc/header.php';
     <div class="fs-5 fw-semibold"><?= (int)($manualBlock ?? 0) ?> block · <?= (int)($manualAllow ?? 0) ?> allow</div>
     <div class="small text-muted"><?= (int)($expiring ?? 0) ?> expire within 7 days</div></div></div>
 </div>
+<?php
+// Exposure and risk (3.99.0): the latest assessment per firewall in scope.
+$exp = [];
+try { require_once __DIR__ . '/inc/security/exposure.php'; $exp = array_values(array_filter(exposure_fleet(), fn($r) => $r['score'] !== null)); } catch (Throwable $e) {}
+$expHigh = count(array_filter($exp, fn($r) => in_array($r['band'], ['high', 'critical'], true)));
+?>
+<div class="card p-2 mb-3 d-flex flex-row flex-wrap align-items-center gap-3">
+  <div class="small text-muted">Exposure and risk</div>
+  <?php if ($exp): ?>
+    <div><span class="fw-semibold"><?= count($exp) ?></span> firewall<?= count($exp) === 1 ? '' : 's' ?> assessed</div>
+    <div><span class="fw-semibold <?= $expHigh ? 'text-danger' : '' ?>"><?= $expHigh ?></span> high or critical</div>
+    <div>highest: <a href="/security_exposure.php?firewall=<?= (int)$exp[0]['id'] ?>"><?= htmlspecialchars($exp[0]['hostname']) ?></a> at <?= (int)$exp[0]['score'] ?></div>
+  <?php else: ?><div class="text-muted">No assessment yet (every 6 hours, or Assess now).</div><?php endif; ?>
+  <a class="ms-auto small" href="/security_exposure.php">Exposure and risk</a>
+</div>
 
 <div class="row g-3">
   <div class="col-lg-7">
@@ -144,7 +159,6 @@ include __DIR__ . '/inc/header.php';
   <table class="table table-sm small mb-0">
     <tbody>
       <tr><td>Blocked connections, unique blocked IPs, inbound vs outbound, top countries and categories</td><td class="text-muted">The agents do not report firewall-log or pf-table statistics yet.</td></tr>
-      <tr><td>Security risk score and exposure findings</td><td class="text-muted">Planned (exposure inventory and explainable risk score).</td></tr>
       <tr><td>Malicious outbound connections</td><td class="text-muted">Needs outbound reputation enforcement with logging, and log telemetry.</td></tr>
     </tbody>
   </table>
