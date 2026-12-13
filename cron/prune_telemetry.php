@@ -149,6 +149,6 @@ printf("\n%s\n", $apply
 
 if ($failures > 0) {
     cron_run_finish('prune_telemetry', false, "{$failures} table(s) failed");
-    exit(1);
+    cron_run_exit(1);
 }
 exit(0);

@@ -110,6 +110,6 @@ try {
 
 } catch (Exception $e) {
     error_log("[SpeedTest Scheduler] Error: " . $e->getMessage());
-    exit(1);
+    cron_run_exit(1);
 }
 ?>

@@ -128,7 +128,7 @@ if ($unreadable) {
         . "  sudo -u www-data php scripts/check_backup_health.php\n");
     backup_health_log($toLog, 'ERROR',
         'Backup health check could not read ' . backup_storage_root() . '; coverage unknown');
-    exit(3);
+    cron_run_exit(3);
 }
 
 if ($asJson) {
@@ -141,7 +141,7 @@ if ($asJson) {
     ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), "\n";
     backup_health_log($toLog, $uncovered > 0 ? 'ERROR' : ($recentMissing > 0 ? 'WARNING' : 'INFO'),
         backup_health_summary($rows, $uncovered, (int)$recentMissing));
-    exit($uncovered > 0 ? 1 : ($recentMissing > 0 ? 2 : 0));
+    cron_run_exit($uncovered > 0 ? 1 : ($recentMissing > 0 ? 2 : 0), "{$uncovered} uncovered, {$recentMissing} missing a recent backup");
 }
 
 printf("Verified backup coverage (a backup counts only if its file is on disk), window %dd\n\n", $days);
@@ -176,7 +176,7 @@ if ($missing > 0) {
 backup_health_log($toLog, $uncovered > 0 ? 'ERROR' : ($recentMissing > 0 ? 'WARNING' : 'INFO'),
                   backup_health_summary($rows, $uncovered, (int)$recentMissing));
 
-exit($uncovered > 0 ? 1 : ($recentMissing > 0 ? 2 : 0));
+cron_run_exit($uncovered > 0 ? 1 : ($recentMissing > 0 ? 2 : 0), "{$uncovered} uncovered, {$recentMissing} missing a recent backup");
 
 /** One-line verdict, for system_logs and for syslog. */
 function backup_health_summary(array $rows, int $uncovered, int $recentMissing): string {

@@ -59,14 +59,14 @@ function prune_log(string $msg): void {
  */
 function run_reap_and_exit(bool $apply, bool $noReap, ?int $grace, int $status): void {
     if ($noReap) {
-        exit($status);
+        cron_run_exit($status);
     }
 
     $reap = reap_fileless_backups($apply, $grace);
 
     if ($reap['hours'] <= 0) {
         prune_log('Fileless reaping is disabled (backup_fileless_grace_hours = 0).');
-        exit($status);
+        cron_run_exit($status);
     }
 
     // Reaping depends on telling a missing file from an unreadable one. Run as a
@@ -81,12 +81,12 @@ function run_reap_and_exit(bool $apply, bool $noReap, ?int $grace, int $status):
             $reap['unreadable']
         ));
         prune_log('Re-run as the web server user or root:  sudo -u www-data php cron/prune_backups.php');
-        exit(3);
+        cron_run_exit(3);
     }
 
     if ($reap['candidates'] === 0) {
         prune_log(sprintf('No backup rows without a file older than %dh.', $reap['hours']));
-        exit($status);
+        cron_run_exit($status);
     }
 
     if (!$apply) {
@@ -111,7 +111,7 @@ function run_reap_and_exit(bool $apply, bool $noReap, ?int $grace, int $status):
         prune_log(sprintf('WARNING: ... and %d more', count($reap['errors']) - 5));
     }
 
-    exit($status !== 0 || !empty($reap['errors']) ? 1 : 0);
+    cron_run_exit($status !== 0 || !empty($reap['errors']) ? 1 : 0);
 }
 
 $report = prune_expired_backups($apply, $days, $floor);

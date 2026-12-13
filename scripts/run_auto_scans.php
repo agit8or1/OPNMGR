@@ -185,7 +185,7 @@ try {
 } catch (Exception $e) {
     log_message("FATAL ERROR: " . $e->getMessage());
     log_message("Stack trace: " . $e->getTraceAsString());
-    exit(1);
+    cron_run_exit(1);
 }
 
 exit(0);

@@ -75,7 +75,7 @@ if (!function_exists('platform_action_capability')) {
             'ping', 'traceroute', 'dns_lookup',
             'interface_list'                    => 'diagnostics.network',
             'vpn_status', 'vpn_probe'           => 'vpn.diagnostics',
-            'retrieve_config'                   => 'config.backup',
+            'retrieve_config', 'backup_upload'  => 'config.backup',
             'restore_config'                    => 'config.restore',
             'agent_restart', 'agent_update'     => 'agent.update',
             'policy_apply', 'policy_confirm',

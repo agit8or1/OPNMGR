@@ -31,7 +31,7 @@ require_once __DIR__ . '/../inc/backup_storage.php';
 $reinstall_host = opnmgr_server_host();
 if ($reinstall_host === '') {
     fwrite(STDERR, "This manager's URL is not configured; set the server_url setting or APP_URL in .env.\n");
-    exit(1);
+    cron_run_exit(1);
 }
 require_once __DIR__ . '/../inc/logging.php';
 
@@ -301,6 +301,6 @@ try {
     exit(0);
 } catch (Exception $e) {
     log_message('ERROR', "Fatal error: " . $e->getMessage());
-    exit(1);
+    cron_run_exit(1);
 }
 ?>

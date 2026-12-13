@@ -152,9 +152,9 @@ try {
         ]);
     }
 
-    exit($failed > 0 ? 1 : 0);
+    cron_run_exit($failed > 0 ? 1 : 0, "{$queued} queued, {$skipped} skipped, {$failed} failed of {$total}");
 
 } catch (Throwable $e) {
     log_message('FATAL: ' . $e->getMessage());
-    exit(1);
+    cron_run_exit(1);
 }

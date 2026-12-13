@@ -149,5 +149,5 @@ try {
 
 } catch (Exception $e) {
     error_log("[Queue Cleanup] Error: " . $e->getMessage());
-    exit(1);
+    cron_run_exit(1);
 }

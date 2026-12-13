@@ -55,18 +55,37 @@ if (!function_exists('cron_run_begin')) {
             error_log('OPNMGR: could not record the start of cron job ' . $job . ': ' . $e->getMessage());
         }
 
+        $GLOBALS['__cron_run_exit'] = null;
         register_shutdown_function(static function () use ($job, $started): void {
             $error = error_get_last();
             $fatal = $error !== null
                 && in_array($error['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true);
+            // A job that ended through cron_run_exit() with a non-zero code failed, even without a PHP error.
+            // (PHP cannot see the exit code here, so plain exit(1) would otherwise be recorded as ok.)
+            $exit = $GLOBALS['__cron_run_exit'] ?? null;
+            $failed = $fatal || ($exit !== null && $exit['code'] !== 0);
 
             cron_run_finish(
                 $job,
-                !$fatal,
-                $fatal ? ($error['message'] . ' in ' . $error['file'] . ':' . $error['line']) : '',
+                !$failed,
+                $fatal ? ($error['message'] . ' in ' . $error['file'] . ':' . $error['line'])
+                       : ($failed ? ($exit['message'] !== '' ? $exit['message'] : 'exited with code ' . $exit['code']) : ''),
                 (int) round((microtime(true) - $started) * 1000)
             );
         });
+    }
+}
+
+if (!function_exists('cron_run_exit')) {
+    /**
+     * End a scheduled job with an exit code, recording a non-zero code as a failure (since 3.100.1: plain exit(1)
+     * was recorded as ok, which hid five weeks of failed backups). Use instead of exit() in jobs that call
+     * cron_run_begin(); before cron_run_begin() it behaves like exit().
+     */
+    function cron_run_exit(int $code, string $message = ''): never
+    {
+        $GLOBALS['__cron_run_exit'] = ['code' => $code, 'message' => $message];
+        exit($code);
     }
 }
 

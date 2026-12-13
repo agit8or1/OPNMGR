@@ -49,5 +49,5 @@ try {
     $error = $e->getMessage();
     log_event('error', 'HOUSEKEEPING', "Report cleanup failed: {$error}");
     echo "✗ Error: {$error}\n";
-    exit(1);
+    cron_run_exit(1);
 }

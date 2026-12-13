@@ -315,5 +315,5 @@ switch ($action) {
     default:
         echo "Unknown action: {$action}\n";
         echo "Usage: {$argv[0]} create|remove|cleanup [session_id]\n";
-        exit(1);
+        cron_run_exit(1);
 }

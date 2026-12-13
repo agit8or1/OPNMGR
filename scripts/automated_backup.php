@@ -126,10 +126,10 @@ try {
     error_log("[AUTOMATED_BACKUP] Backup run completed: {$success_count} successful, {$error_count} errors");
     error_log("[AUTOMATED_BACKUP] ========================================");
     
-    exit($error_count > 0 ? 1 : 0);
+    cron_run_exit($error_count > 0 ? 1 : 0, "{$success_count} successful, {$error_count} failed");
     
 } catch (Exception $e) {
     error_log("[AUTOMATED_BACKUP] FATAL ERROR: " . $e->getMessage());
     error_log("[AUTOMATED_BACKUP] Trace: " . $e->getTraceAsString());
-    exit(1);
+    cron_run_exit(1);
 }
