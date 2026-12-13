@@ -362,6 +362,25 @@ secrets.
 
 Not built yet: scheduled deployments, UPnP and port-forward detection, malicious domain filtering.
 
+## Two-person approval (3.104.0)
+
+*Settings > Change approval* decides whether a change to firewalls needs a second person:
+
+| Mode | Effect |
+|---|---|
+| Off (default) | anyone with approval rights (`template.approve`, administrators) may approve, including the person who planned it |
+| High-impact changes | a deployment that restricts management access, adds IP reputation or geographic blocking, a site-to-site tunnel, the emergency block table or block/reject rules, or reaches three or more firewalls, must be approved by someone who did not plan it |
+| Every change | no one approves their own change |
+
+"Planned it" includes re-planning any of its targets. Automated re-plans by the system do not count. The deployment page
+says when the rule applies and shows *Needs another approver* to the planner instead of *Approve*; the server refuses a
+direct attempt as well. Refusals and approvals are audited with both names, and the deployment records that two-person
+approval applied. The rule covers every change that goes through approval: policy templates, security profiles and
+the VPN wizards. **Emergency blocking is not affected**: it is queued directly so it stays fast.
+
+Before turning it on, make sure a second administrator exists; the settings card warns when fewer than two users can
+approve.
+
 ## Emergency blocking (3.98.0)
 
 *Security Center > Emergency blocking*, or the **Emergency block** button on the dashboard, the Security overview,

@@ -311,8 +311,10 @@ if (!function_exists('policy_deployment_create')) {
         $roles = policy_ha_roles($targets);
 
         $coord = ($opts['coordination'] ?? 'sequential') === 'all_or_nothing' ? 'all_or_nothing' : 'sequential';
-        db()->prepare('INSERT INTO policy_deployments (template_id, revision_id, notes, created_by, coordination, link_check) VALUES (?,?,?,?,?,?)')
-            ->execute([(int)$rev['template_id'], $revisionId, substr($notes, 0, 255) ?: null, policy_actor(), $coord,
+        $impact = policy_deployment_impact($rev['content_decoded'] ?? [], count($targets));
+        db()->prepare('INSERT INTO policy_deployments (template_id, revision_id, notes, created_by, planned_by, impact_reason, coordination, link_check) VALUES (?,?,?,?,?,?,?,?)')
+            ->execute([(int)$rev['template_id'], $revisionId, substr($notes, 0, 255) ?: null, policy_actor(),
+                       in_array(policy_actor(), ['', 'system'], true) ? '' : policy_actor(), mb_substr($impact, 0, 255), $coord,
                        !empty($opts['link_check']) ? json_encode(array_values($opts['link_check'])) : null]);
         $depId = (int)db()->lastInsertId();
 
@@ -392,6 +394,13 @@ if (!function_exists('policy_deployment_approve')) {
         if (!$rev || !$rev['integrity_ok'] || $rev['status'] !== 'published') {
             return ['ok' => false, 'error' => 'The revision is no longer a valid published revision', 'approved' => 0];
         }
+        // Two-person approval (3.104.0): when it applies, the planner cannot approve their own deployment.
+        $tp = policy_two_person_check($dep, $rev['content_decoded'] ?? [], policy_actor());
+        if (!$tp['allowed']) {
+            audit_log('policy.deployment.approve_refused', ['success' => false, 'object_type' => 'policy_deployment', 'object_id' => (string)$deploymentId,
+                'message' => $tp['message'], 'metadata' => ['planners' => $tp['planners'], 'mode' => $tp['mode'], 'reason' => $tp['reason']]]);
+            return ['ok' => false, 'error' => $tp['message'], 'approved' => 0, 'two_person' => true];
+        }
         $n = 0;
         foreach ($dep['targets'] as $t) {
             if ($t['status'] !== 'planned' || (int)$t['approvable'] !== 1) {
@@ -410,11 +419,11 @@ if (!function_exists('policy_deployment_approve')) {
         if ($n === 0) {
             return ['ok' => false, 'error' => 'No target has an approvable plan', 'approved' => 0];
         }
-        db()->prepare('UPDATE policy_deployments SET status = "approved", approved_by = ?, approved_at = NOW() WHERE id = ?')
-            ->execute([policy_actor(), $deploymentId]);
+        db()->prepare('UPDATE policy_deployments SET status = "approved", approved_by = ?, approved_at = NOW(), two_person = ? WHERE id = ?')
+            ->execute([policy_actor(), $tp['required'] ? 1 : 0, $deploymentId]);
         audit_log('policy.deployment.approve', ['object_type' => 'policy_deployment', 'object_id' => (string)$deploymentId,
-            'message' => sprintf('Deployment #%d approved for %d target(s)', $deploymentId, $n),
-            'metadata' => ['targets' => array_map(fn($t) => ['firewall_id' => (int)$t['firewall_id'], 'plan_hash' => $t['plan_hash'],
+            'message' => sprintf('Deployment #%d approved for %d target(s)', $deploymentId, $n) . ($tp['required'] ? ' (two-person: planned by ' . implode(', ', $tp['planners']) . ')' : ''),
+            'metadata' => ['two_person' => $tp['required'], 'planners' => $tp['planners'], 'targets' => array_map(fn($t) => ['firewall_id' => (int)$t['firewall_id'], 'plan_hash' => $t['plan_hash'],
                                                              'base_fingerprint' => $t['base_fingerprint']], $dep['targets'])]]);
         return ['ok' => true, 'error' => '', 'approved' => $n];
     }
@@ -748,6 +757,8 @@ if (!function_exists('policy_replan_target')) {
             'change_count' => (int)$plan['change_count'], 'blockers' => $blockers ? json_encode($blockers) : null,
             'detail' => $status === 'skipped' ? 'No changes: the firewall already matches this revision' : 'Re-planned',
         ]);
+        // Whoever re-plans a target shaped what gets approved: they count as a planner for two-person approval.
+        policy_deployment_add_planner((int)$t['deployment_id'], policy_actor());
         return ['ok' => true, 'error' => '', 'status' => $status];
     }
 }

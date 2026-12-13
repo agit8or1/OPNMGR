@@ -121,15 +121,25 @@ include __DIR__ . '/inc/header.php';
 <?php echo $message; ?>
 <?php if ($depId > 0 && ($dep = policy_deployment_get($depId))):
     $dep['targets'] = array_values(array_filter($dep['targets'], fn($t) => scope_can_firewall((int)$t['firewall_id'])));
-    $approvable = array_filter($dep['targets'], fn($t) => $t['status'] === 'planned' && (int)$t['approvable'] === 1); ?>
+    $approvable = array_filter($dep['targets'], fn($t) => $t['status'] === 'planned' && (int)$t['approvable'] === 1);
+    // Two-person approval (3.104.0): shown before anyone tries, enforced in policy_deployment_approve().
+    $tpRev = policy_revision_get((int)$dep['revision_id']);
+    $tp = policy_two_person_check($dep, $tpRev['content_decoded'] ?? [], policy_actor()); ?>
     <div class="d-flex justify-content-between align-items-start mb-3">
         <div>
             <a href="policy_deploy.php" class="small text-muted"><i class="fas fa-arrow-left me-1"></i>Deployments</a>
             <h4 class="mb-0">Deployment #<?php echo (int)$dep['id']; ?>: <?php echo $h($dep['template_name']); ?> rev <?php echo (int)$dep['revision']; ?>
                 <span class="badge bg-secondary"><?php echo $h($dep['status']); ?></span></h4>
-            <small class="text-muted">Planned by <?php echo $h($dep['created_by']); ?> <?php echo $h($dep['created_at']); ?>
+            <small class="text-muted">Planned by <?php echo $h(implode(', ', policy_deployment_planners($dep)) ?: $dep['created_by']); ?> <?php echo $h($dep['created_at']); ?>
                 <?php if ($dep['approved_by']): ?> · approved by <?php echo $h($dep['approved_by']); ?> <?php echo $h($dep['approved_at']); ?><?php endif; ?>
                 <?php if ($dep['detail']): ?><br><?php echo $h($dep['detail']); ?><?php endif; ?></small>
+            <?php if ($tp['required'] && $dep['status'] === 'planned'): ?>
+            <div class="alert alert-<?php echo $tp['allowed'] ? 'info' : 'warning'; ?> small mt-2 mb-0"><strong>Two-person approval.</strong>
+                <?php echo $h($tp['mode'] === 'all' ? 'Every change needs approval by someone other than its planner.' : 'High-impact change (' . $tp['reason'] . '): it needs approval by someone other than its planner.'); ?>
+                <?php echo $tp['allowed'] ? '' : 'You planned or re-planned it, so another approver must approve it.'; ?></div>
+            <?php elseif ((int)($dep['two_person'] ?? 0) === 1): ?>
+            <div class="small text-muted mt-1"><i class="fas fa-user-check me-1" aria-hidden="true"></i>Approved under two-person approval.</div>
+            <?php endif; ?>
             <?php if (($dep['coordination'] ?? '') === 'all_or_nothing'): ?>
             <div class="alert alert-info small mt-2 mb-0"><strong>All or nothing.</strong> Every firewall below applies at the same time and waits
                 (<em>awaiting peers</em>) until all are verified<?php echo !empty($dep['link_check']) ? ' and each reports a handshake on the tunnel' : ''; ?>;
@@ -137,7 +147,9 @@ include __DIR__ . '/inc/header.php';
             <?php endif; ?>
         </div>
         <div class="d-flex gap-2">
-            <?php if ($dep['status'] === 'planned' && $approvable && can('template.approve')): ?>
+            <?php if ($dep['status'] === 'planned' && $approvable && can('template.approve') && !$tp['allowed']): ?>
+            <button class="btn btn-sm btn-warning" type="button" disabled title="<?php echo $h($tp['message']); ?>"><i class="fas fa-stamp me-1"></i>Needs another approver</button>
+            <?php elseif ($dep['status'] === 'planned' && $approvable && can('template.approve')): ?>
             <form method="post" data-confirm="Approve these exact plans? The approval is bound to each plan and configuration fingerprint.">
                 <input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>"><input type="hidden" name="action" value="approve">
                 <button class="btn btn-sm btn-warning"><i class="fas fa-stamp me-1"></i>Approve <?php echo count($approvable); ?> plan(s)</button></form>

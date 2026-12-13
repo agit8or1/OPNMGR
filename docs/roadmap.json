@@ -990,8 +990,11 @@
     },
     {
       "id": "seccenter.two_person", "category": "seccenter", "title": "Optional two-person approval for high-impact changes",
-      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "Not started. policy_deployment_approve does not require a different approver today."
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.104.0: Settings > Change approval: off (default, so single-administrator installations keep working), high-impact changes, or every change. When it applies, nobody who planned a deployment or re-planned one of its targets can approve it (enforced in policy_deployment_approve(), so security profiles, VPN wizards and policy templates are all covered); another user with template.approve must. High impact is decided from what the deployment does: management access restrictions, IP reputation or geographic blocking, site-to-site tunnels, the emergency block table, block or reject rules, or three or more firewalls. Refusals and approvals are audited with both names; the deployment records that two-person approval applied and why. Emergency blocking is queued directly, not approved, so it is never delayed. The settings page warns when fewer than two users can approve. Tested on the sanitized 26.7 fixture with lab-listed simulated firewalls; not yet switched on in production.",
+      "implementation": ["inc/policy/two_person.php", "inc/policy/deploy.php", "policy_deploy.php", "settings.php", "database/migrations/0052_two_person_approval.sql"],
+      "tests": ["tests/two_person_test.php"],
+      "docs": "docs/SECURITY_CENTER.md"
     },
     {
       "id": "vpn.remote_access", "category": "vpn", "title": "WireGuard remote-access wizard (per firewall), enrollment, revoke, rotate",

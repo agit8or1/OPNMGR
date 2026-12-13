@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.102.1.
+-- Generated from the reference installation for OPNManager v3.104.0.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -2052,6 +2052,9 @@ CREATE TABLE IF NOT EXISTS `policy_deployments` (
   `status` enum('planned','approved','running','completed','stopped','cancelled') NOT NULL DEFAULT 'planned',
   `notes` varchar(255) DEFAULT NULL,
   `created_by` varchar(64) DEFAULT NULL,
+  `planned_by` varchar(512) NOT NULL DEFAULT '',
+  `two_person` tinyint(1) NOT NULL DEFAULT 0,
+  `impact_reason` varchar(255) NOT NULL DEFAULT '',
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `approved_by` varchar(64) DEFAULT NULL,
   `approved_at` datetime DEFAULT NULL,
@@ -3392,4 +3395,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0048_e
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0049_vpn_openvpn.sql', 'd456f9f285ad9ceea19b37bab49532fd2ed7451c61ce181230fa27deaffcbd50');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0050_vpn_ipsec.sql', '1170784ccf3ad649981d6cafcefc5804f4a088cfdb2a273110407d67e5ec565e');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0051_dashboard_layouts.sql', '379eff17c2d680e8680c4190535ab01e6537c7013acb8752bff46acb04417c9e');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0052_two_person_approval.sql', '8626c23085b602e403f300ee97362a62b96b7b677e7554b05fdc96c96738578f');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

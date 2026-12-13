@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-13'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Map tiles and published consoles'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Two-person approval'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,18 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.104.0',
+            'date' => '2026-12-13',
+            'type' => 'minor',
+            'title' => 'Two-person approval',
+            'changes' => [
+                'NEW: Optional two-person approval (Settings > Change approval): off, high-impact changes, or every change. When it applies, whoever planned or re-planned a deployment cannot approve it',
+                'NEW: High impact is decided from what a change does: management restrictions, IP reputation or geographic blocking, site-to-site tunnels, the emergency table, block rules, or three or more firewalls',
+                'NEW: The deployment page explains the rule and shows "Needs another approver" to the planner; refusals and approvals are audited with both names',
+                'NOTE: Off by default. Emergency blocking is not affected',
+            ],
+        ],
         [
             'version' => '3.103.2',
             'date' => '2026-12-13',
