@@ -10,6 +10,7 @@
  */
 require_once __DIR__ . '/inc/bootstrap.php';
 require_once __DIR__ . '/inc/security/feeds.php';
+require_once __DIR__ . '/inc/health.php';   // timeAgo() for "updated ... ago" (3.104.3)
 
 $action = (string)($_POST['action'] ?? '');
 $need = match ($action) {

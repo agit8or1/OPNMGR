@@ -6,6 +6,16 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.104.3
+**Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+### Fixed
+- The Threat feeds page failed to load in 3.104.2 when a feed had downloaded successfully: its new "updated ... ago"
+  text used a helper the page did not load. The tests only rendered feeds that had never succeeded; one now renders a
+  feed that has.
+
+---
+
 ## Version 3.104.2
 **Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 
