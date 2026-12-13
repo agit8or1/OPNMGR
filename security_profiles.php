@@ -1,0 +1,184 @@
+<?php
+/**
+ * Security Center > Security profiles (3.97.0): the profiles, a comparison of what each one enables, and the deployment
+ * wizard (choose customer or firewalls, choose a profile, review the plan, approve and apply in the policy pipeline).
+ */
+require_once __DIR__ . '/inc/bootstrap.php';
+require_once __DIR__ . '/inc/security/profiles.php';
+require_permission('security.view');
+
+$h = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+$can = can('security.profiles');
+$notice = null;
+$noticeType = 'info';
+security_profiles_ensure_builtin();
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!csrf_verify($_POST['csrf'] ?? '')) {
+        [$notice, $noticeType] = ['Invalid CSRF token.', 'danger'];
+    } elseif (!$can) {
+        [$notice, $noticeType] = ['Your role does not permit changing security profiles.', 'danger'];
+    } else {
+        switch ((string)($_POST['action'] ?? '')) {
+            case 'create':
+                $from = (int)($_POST['from'] ?? 0);
+                $r = $from ? security_profile_clone($from, (string)($_POST['name'] ?? '')) : security_profile_create((string)($_POST['name'] ?? ''), '', []);
+                if ($r['ok']) { header('Location: /security_profile.php?id=' . $r['id']); exit; }
+                [$notice, $noticeType] = [$r['error'], 'danger'];
+                break;
+            case 'import':
+                $json = (string)($_POST['json'] ?? '');
+                if (!empty($_FILES['file']['tmp_name']) && is_uploaded_file($_FILES['file']['tmp_name']) && $_FILES['file']['size'] < 65536) {
+                    $json = (string)file_get_contents($_FILES['file']['tmp_name']);
+                }
+                $r = security_profile_import($json, trim((string)($_POST['name'] ?? '')) ?: null);
+                if ($r['ok']) { header('Location: /security_profile.php?id=' . $r['id']); exit; }
+                [$notice, $noticeType] = [$r['error'], 'danger'];
+                break;
+            case 'deploy':
+                // Wizard: assign (customer or each firewall) and plan one deployment for the affected firewalls.
+                $pid = (int)($_POST['profile_id'] ?? 0);
+                $cust = (int)($_POST['customer_id'] ?? 0);
+                $fws = array_values(array_filter(array_map('intval', (array)($_POST['firewall_ids'] ?? []))));
+                $errors = [];
+                if ($cust > 0) {
+                    if (!scope_can_customer($cust)) { $errors[] = 'Customer not found'; }
+                    else {
+                        $a = security_profile_assign($pid, 'customer', $cust);
+                        if (!$a['ok']) { $errors[] = $a['error']; }
+                        [$sw, $sp] = scope_sql('customer_id');
+                        $q = db()->prepare("SELECT id FROM firewalls WHERE customer_id = ? AND {$sw}");
+                        $q->execute(array_merge([$cust], $sp));
+                        $fws = array_map('intval', $q->fetchAll(PDO::FETCH_COLUMN));
+                    }
+                } else {
+                    foreach ($fws as $f) {
+                        if (!scope_can_firewall($f)) { $errors[] = "Firewall #{$f} is outside your scope"; continue; }
+                        $a = security_profile_assign($pid, 'firewall', $f);
+                        if (!$a['ok']) { $errors[] = $a['error']; }
+                    }
+                }
+                if (!$errors && !$fws) { $errors[] = 'Choose a customer with firewalls, or firewalls'; }
+                if (!$errors) {
+                    $d = security_profile_deploy($pid, $fws);
+                    if ($d['ok']) { header('Location: /policy_deploy.php?id=' . $d['id']); exit; }
+                    $errors[] = $d['error'];
+                }
+                [$notice, $noticeType] = [implode(' ', $errors), 'danger'];
+                break;
+        }
+    }
+}
+
+$profiles = security_profile_list();
+$catalog = security_protection_catalog();
+$settingsOf = [];
+foreach ($profiles as $p) {
+    $r = security_profile_published((int)$p['id']) ?? security_profile_draft((int)$p['id']);
+    $settingsOf[(int)$p['id']] = $r['settings_decoded'] ?? [];
+}
+$feedOk = false;
+try {
+    require_once __DIR__ . '/inc/security/reputation.php';
+    foreach (db()->query("SELECT * FROM security_feed_providers WHERE customer_id IS NULL AND category NOT IN ('anonymity','geo')")->fetchAll(PDO::FETCH_ASSOC) as $f) {
+        if (security_rep_delivery_allowed($f)['ok']) { $feedOk = true; break; }
+    }
+} catch (Throwable $e) {}
+[$sw, $sp] = scope_sql('c.id');
+$cq = db()->prepare("SELECT c.id, c.name FROM customers c WHERE {$sw} ORDER BY c.name");
+$cq->execute($sp);
+$customers = $cq->fetchAll(PDO::FETCH_ASSOC);
+[$fw_w, $fw_p] = scope_sql('f.customer_id');
+$fq = db()->prepare("SELECT f.id, f.hostname, c.name AS customer_name FROM firewalls f LEFT JOIN customers c ON c.id = f.customer_id WHERE {$fw_w} ORDER BY c.name, f.hostname");
+$fq->execute($fw_p);
+$firewalls = $fq->fetchAll(PDO::FETCH_ASSOC);
+$modeBadge = fn(array $s) => match ($s['mode'] ?? 'off') {
+    'enforce' => '<span class="status-badge tone-success">On' . (!empty($s['mandatory']) ? ', mandatory' : '') . '</span>',
+    'monitor' => '<span class="status-badge tone-info">Monitor</span>',
+    default   => '<span class="text-muted">Off</span>',
+};
+$csrf = csrf_token();
+$page_title = 'Security profiles';
+include __DIR__ . '/inc/header.php';
+?>
+<div class="page-header">
+  <h1>Security profiles</h1>
+  <p class="page-description">Ready-made sets of protections for a customer or firewall. Each change is planned against the firewall's configuration,
+    approved, and applied with a backup and automatic rollback. Enhanced is the recommended starting point for typical business customers.</p>
+</div>
+<?php if ($notice !== null): ?><div class="alert alert-<?= $h($noticeType) ?>" role="alert"><?= $h($notice) ?></div><?php endif; ?>
+<?php if (!$feedOk): ?>
+<div class="alert alert-warning" role="alert">No threat-intelligence feed can be delivered to firewalls yet, so profiles that use IP reputation cannot be published.
+  Enable one under <a href="/security_feeds.php">Threat intelligence</a> (Feodo Tracker is a good first choice).</div>
+<?php endif; ?>
+
+<div class="card mb-3">
+  <div class="card-header"><h2 class="section-title mb-0">Compare profiles</h2></div>
+  <div class="table-responsive" role="region" aria-label="Profile comparison" tabindex="0">
+    <table class="table mb-0">
+      <thead><tr><th scope="col">Protection</th>
+        <?php foreach ($profiles as $p): ?><th scope="col"><a href="/security_profile.php?id=<?= (int)$p['id'] ?>"><?= $h($p['name']) ?></a>
+          <?= $p['builtin'] === 'enhanced' ? '<div><span class="status-badge tone-info">Recommended</span></div>' : '' ?>
+          <div class="small text-muted fw-normal"><?= $p['published_revision'] ? 'rev ' . (int)$p['published_revision'] : 'not published' ?></div></th><?php endforeach; ?></tr></thead>
+      <tbody>
+      <?php foreach ($catalog as $key => $c): ?>
+        <tr><th scope="row" class="fw-medium"><?= $h($c['label']) ?><div class="small text-muted fw-normal"><?= $h($c['category']) ?> · risk <?= $h($c['risk']) ?></div></th>
+          <?php foreach ($profiles as $p): $s = $settingsOf[(int)$p['id']][$key] ?? []; ?>
+            <td><?= $modeBadge($s) ?><?php if (($s['options']['direction'] ?? '') === 'both' && ($s['mode'] ?? 'off') !== 'off'): ?><div class="small text-muted">in and out</div><?php endif; ?></td>
+          <?php endforeach; ?></tr>
+      <?php endforeach; ?>
+      </tbody>
+    </table>
+  </div>
+  <div class="card-body small text-muted">Each protection is described, with its expected impact and dependencies, on the profile's page.</div>
+</div>
+
+<?php if ($can): ?>
+<div class="row g-3">
+  <div class="col-lg-7">
+    <form method="post" class="card card-body vstack gap-3" aria-labelledby="wiz-title">
+      <h2 class="section-title mb-0" id="wiz-title">Deploy a profile</h2>
+      <input type="hidden" name="csrf" value="<?= $h($csrf) ?>"><input type="hidden" name="action" value="deploy">
+      <?php if (!array_filter($profiles, fn($p) => $p['published_revision'])): ?>
+      <p class="mb-0 small">No profile is published yet. Open a profile, review it, and publish it; it can then be deployed here.</p>
+      <?php else: ?>
+      <div><label class="form-label" for="wiz-profile">1. Profile</label>
+        <select class="form-select" id="wiz-profile" name="profile_id" required>
+          <?php foreach ($profiles as $p): if (!$p['published_revision']) { continue; } ?>
+            <option value="<?= (int)$p['id'] ?>" <?= $p['builtin'] === 'enhanced' ? 'selected' : '' ?>><?= $h($p['name']) ?> (rev <?= (int)$p['published_revision'] ?>)</option>
+          <?php endforeach; ?></select>
+        <div class="form-text">Only published profiles can be deployed.</div></div>
+      <div class="row g-2">
+        <div class="col-md-6"><label class="form-label" for="wiz-cust">2. A customer (all its firewalls)</label>
+          <select class="form-select" id="wiz-cust" name="customer_id"><option value="0">-</option>
+            <?php foreach ($customers as $c): ?><option value="<?= (int)$c['id'] ?>"><?= $h($c['name']) ?></option><?php endforeach; ?></select></div>
+        <div class="col-md-6"><label class="form-label" for="wiz-fws">or firewalls</label>
+          <select class="form-select" id="wiz-fws" name="firewall_ids[]" multiple size="4">
+            <?php foreach ($firewalls as $f): ?><option value="<?= (int)$f['id'] ?>"><?= $h(($f['customer_name'] ? $f['customer_name'] . ' / ' : '') . $f['hostname']) ?></option><?php endforeach; ?></select></div>
+      </div>
+      <div><button class="btn btn-primary"><i class="fas fa-list-check" aria-hidden="true"></i>3. Check and plan</button>
+        <span class="small text-muted ms-2">Assigns the profile and opens the plan: compatibility and safety checks, proposed changes, then approve and apply.</span></div>
+      <?php endif; ?>
+    </form>
+  </div>
+  <div class="col-lg-5 vstack gap-3">
+    <form method="post" class="card card-body vstack gap-2" aria-labelledby="new-title">
+      <h2 class="section-title mb-0" id="new-title">New profile</h2>
+      <input type="hidden" name="csrf" value="<?= $h($csrf) ?>"><input type="hidden" name="action" value="create">
+      <label class="form-label" for="new-name">Name</label><input class="form-control" id="new-name" name="name" maxlength="64" required>
+      <label class="form-label" for="new-from">Start from</label>
+      <select class="form-select" id="new-from" name="from"><option value="0">Nothing (all protections off)</option>
+        <?php foreach ($profiles as $p): ?><option value="<?= (int)$p['id'] ?>"><?= $h($p['name']) ?></option><?php endforeach; ?></select>
+      <div><button class="btn btn-secondary">Create</button></div>
+    </form>
+    <form method="post" enctype="multipart/form-data" class="card card-body vstack gap-2" aria-labelledby="imp-title">
+      <h2 class="section-title mb-0" id="imp-title">Import</h2>
+      <input type="hidden" name="csrf" value="<?= $h($csrf) ?>"><input type="hidden" name="action" value="import">
+      <label class="form-label" for="imp-file">Profile file (.json exported from OPNManager)</label><input class="form-control" type="file" id="imp-file" name="file" accept=".json,application/json">
+      <label class="form-label" for="imp-name">Name (optional)</label><input class="form-control" id="imp-name" name="name" maxlength="64">
+      <div><button class="btn btn-secondary">Import</button></div>
+    </form>
+  </div>
+</div>
+<?php endif; ?>
+<?php include __DIR__ . '/inc/footer.php'; ?>

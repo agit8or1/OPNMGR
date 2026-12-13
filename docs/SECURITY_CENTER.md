@@ -312,3 +312,53 @@ The enforcement panel lists, for each firewall running IP reputation, whether th
 | "Stale: last-known-good in use" | No successful download for longer than *Stale after*. |
 | Feed "not deliverable" on IP Reputation | Its terms do not clearly allow re-serving it to firewalls. Confirm permission (if you have it) or use a customer-specific feed. |
 | "List fetched: not yet" after a successful apply | The firewall has not downloaded the list. Check that it can reach the manager over HTTPS at the address in `server_url`, and that the alias refresh ran (OPNsense: Firewall › Aliases). |
+
+## Security profiles (3.97.0)
+
+*Security Center > Security profiles* offers ready-made sets of protections:
+
+| Profile | What it does |
+|---|---|
+| **Monitor only** | Keeps the reputation list on the firewall so matches can be seen; blocks nothing. |
+| **Standard** | Reputation blocking inbound (mandatory), and no RDP, SMB, RPC or Telnet from the internet. |
+| **Enhanced** (recommended) | Standard, plus reputation blocking outbound, management restricted to listed sources, and no SMB to the internet. |
+| **Strict** | Enhanced, plus outbound mail only to authorized servers and DNS only through the firewall. Validate each customer first. |
+
+Custom profiles start empty or from a copy. The comparison table shows exactly what each profile enables.
+
+### Protections
+
+Defined in `inc/security/protections.php`. Each protection documents its risk, what it does, its expected impact,
+what it needs and where it works. Modes are *off*, *monitor* (reputation only) and *on*. A protection can be
+**mandatory**: only administrators (`security.profile_override`) can turn it off for a firewall.
+
+| Protection | Compiles to |
+|---|---|
+| IP reputation | The `ip_reputation` component. Feeds are the enabled threat feeds whose terms allow delivery; never Tor or geolocation. |
+| Block RDP, SMB and Telnet from the internet | A port alias plus a block rule on `wan_interface`, ahead of other rules. |
+| Restrict firewall management from the internet | `management_access` (TCP 22, 80, 443) for `management_sources`. The plan is refused if the manager is not among them. |
+| Block SMB to the internet | Pass SMB to private address space, then block SMB, on `lan_interface`. |
+| Outbound mail only to authorized servers | Pass TCP 25 to `authorized_smtp_servers` and private space, block the rest. |
+| Force DNS through the firewall | Pass DNS to the firewall, block other DNS servers. |
+
+### How a profile reaches firewalls
+
+1. **Publish.** Publishing a draft compiles it into a published revision of the profile's own policy template
+   (`managed_by = security_profile`). It needs a deliverable threat feed if reputation is on.
+2. **Assign.** Profiles are assigned to customers or firewalls, one profile per firewall: a firewall assignment of
+   another profile excepts the customer's on that firewall, with the reason recorded. Publishing a new revision moves
+   existing assignments to it, and those firewalls show as *pending* in compliance until deployed.
+3. **Customer-specific values.** These are template variables, set per customer or firewall on the profile page:
+   `management_sources`, `authorized_smtp_servers`, `wan_interface` and `lan_interface` (the last two default to
+   `wan` and `lan`). A missing value is reported by name in the plan.
+4. **Overrides.** An override turns one protection off on one firewall. It is a policy exception with a reason, an
+   owner and an optional expiry.
+5. **Deploy.** The wizard (*Deploy a profile*) assigns the profile to a customer or firewalls and opens the plan. From
+   there, approval, the pre-change backup, application, read-back verification and automatic rollback are the policy
+   pipeline's. Live apply remains limited to lab firewalls.
+
+Export and import use the `opnmgr-security-profile/1` JSON format. It carries settings only, never feeds, values or
+secrets.
+
+Not built yet: scheduled deployments, UPnP and port-forward detection, malicious domain filtering.
+

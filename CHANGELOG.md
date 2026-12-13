@@ -6,6 +6,38 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.97.0
+**Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+Security Center: **security profiles**. See [docs/SECURITY_CENTER.md](docs/SECURITY_CENTER.md#security-profiles-3970).
+
+- **Profiles:** Monitor only, Standard, Enhanced (recommended for typical business customers) and Strict are shipped
+  as drafts, and custom profiles can be created, cloned, exported and imported. A comparison table shows what each
+  profile enables.
+- **Protections,** each with its explanation, impact, dependencies and compatibility:
+  - IP reputation blocking (inbound or both directions);
+  - management restricted from the internet (the plan refuses to lock the manager out);
+  - no RDP, SMB, RPC or Telnet from the internet;
+  - no SMB to the internet;
+  - outbound mail only to authorized servers;
+  - DNS only through the firewall.
+
+  Protections can be mandatory, in which case only administrators can override them.
+- **Through the policy pipeline.** Publishing compiles a profile into its own template revision. Assignment works by
+  customer or firewall, with one profile per firewall. Customer and firewall values cover management sources,
+  authorized mail servers and interfaces. Per-firewall overrides carry a reason, owner and expiry. Compliance is
+  tracked. Plans, approval, backup, rollback and history come from the policy pipeline, and live apply remains
+  limited to lab firewalls.
+- **Deployment wizard:** choose a profile, then a customer or firewalls, then check and plan, then approve and apply.
+- **Policy resolution:** a template excepted as a whole on a firewall no longer counts as owning objects there, so two
+  profiles never cancel each other out.
+- **Permissions:** `security.profiles` (administrators and technicians) and `security.profile_override`
+  (administrators).
+- **Database:** migration `0046_security_profiles`.
+- **Tests:** `tests/security_profiles_test.php`, 60 checks.
+
+---
+
 ## Version 3.96.1
 **Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 

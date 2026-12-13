@@ -925,23 +925,32 @@
     },
     {
       "id": "seccenter.network_protections", "category": "seccenter", "title": "One-click network protections (management, RDP/SMB exposure, outbound SMTP/DNS, UPnP, broad port forwards)",
-      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "Not started."
+      "scope": "current", "development": "partial", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.97.0 protection catalog (inc/security/protections.php), deployed through security profiles: restrict management from the internet (refuses to lock the manager out), block RDP/SMB/RPC/Telnet from the internet, block SMB to the internet, outbound mail only to authorized servers, force DNS through the firewall, IP reputation. Each documents risk, explanation, impact, dependencies and compatibility. Not built: UPnP detection, broad port-forward and unrestricted-inbound detection, insecure-protocol and logging checks (those belong with exposure scoring).",
+      "implementation": ["inc/security/protections.php"],
+      "tests": ["tests/security_profiles_test.php"]
     },
     {
       "id": "seccenter.dns_protection", "category": "seccenter", "title": "DNS protection (malicious domain filtering, unauthorised DNS)",
-      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "Not started. Domain feeds are already kept as domains for this."
+      "scope": "current", "development": "early", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.97.0: unauthorised DNS (force DNS through the firewall) is a profile protection. Malicious domain filtering is not built; domain feeds are already kept as domains for it.",
+      "implementation": ["inc/security/protections.php"],
+      "tests": ["tests/security_profiles_test.php"]
     },
     {
       "id": "seccenter.profiles", "category": "seccenter", "title": "Security profiles (Monitor only, Standard, Enhanced, Strict, Custom) with deployment wizard",
-      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "Not started."
+      "scope": "current", "development": "substantial", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.97.0: Monitor only, Standard, Enhanced (recommended) and Strict shipped as drafts, plus custom profiles; comparison table; per-protection mode, options and mandatory flag; drafts, publishing, history, cloning, JSON export/import; assignment to customers or firewalls with one profile per firewall; customer and firewall values (management sources, authorized mail servers, interfaces); per-firewall overrides with reason, owner and expiry (mandatory ones administrators only); compliance; a deployment wizard that assigns and opens the plan. Each published revision compiles into a policy template revision, so plans, approval, backup, rollback and compliance are the policy pipeline's. Publishing needs a deliverable threat feed. Not built: deployment scheduling. Preview-only outside lab firewalls.",
+      "implementation": ["inc/security/profiles.php", "security_profiles.php", "security_profile.php", "database/migrations/0046_security_profiles.sql"],
+      "tests": ["tests/security_profiles_test.php"],
+      "docs": "docs/SECURITY_CENTER.md"
     },
     {
       "id": "seccenter.exceptions", "category": "seccenter", "title": "Security exceptions with expiry and precedence",
-      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "Not started. Policy template exceptions exist and will be reused."
+      "scope": "current", "development": "partial", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.97.0: security profile overrides are policy exceptions per firewall and protection, with reason, owner and expiry; mandatory protections can only be overridden by administrators; a firewall-level profile excepts the customer's. A Security Center exceptions page across all features is not built.",
+      "implementation": ["inc/security/profiles.php", "inc/policy/assignment.php"],
+      "tests": ["tests/security_profiles_test.php"]
     },
     {
       "id": "seccenter.emergency_block", "category": "seccenter", "title": "Emergency blocking with expiry, including agent-side expiry",

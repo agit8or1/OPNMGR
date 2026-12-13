@@ -53,6 +53,7 @@ if (!function_exists('opnmgr_nav_model')) {
             ['id' => 'security', 'label' => 'Security Center', 'icon' => 'fa-shield-halved', 'items' => [
                 ['label' => 'Security overview', 'href' => '/security_center.php', 'icon' => 'fa-shield-halved', 'pages' => ['security_center.php'], 'cap' => 'security.view'],
                 ['label' => 'IP reputation', 'href' => '/security_reputation.php', 'icon' => 'fa-ban', 'pages' => ['security_reputation.php'], 'cap' => 'security.view'],
+                ['label' => 'Security profiles', 'href' => '/security_profiles.php', 'icon' => 'fa-layer-group', 'pages' => ['security_profiles.php', 'security_profile.php'], 'cap' => 'security.view'],
                 ['label' => 'Geographic restrictions', 'href' => '/security_geo.php', 'icon' => 'fa-earth-americas', 'pages' => ['security_geo.php'], 'cap' => 'security.view'],
                 ['label' => 'Threat intelligence', 'href' => '/security_feeds.php', 'icon' => 'fa-rss', 'pages' => ['security_feeds.php'], 'cap' => 'security.view'],
                 ['label' => 'Security scans', 'href' => '/security_scan.php', 'icon' => 'fa-shield-virus', 'pages' => ['security_scan.php'], 'cap' => null],

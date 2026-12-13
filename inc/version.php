@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-13'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'WireGuard route conflicts'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Security profiles'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,18 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.97.0',
+            'date' => '2026-12-13',
+            'type' => 'minor',
+            'title' => 'Security profiles',
+            'changes' => [
+                'NEW: Security profiles: Monitor only, Standard, Enhanced (recommended), Strict and custom, with a comparison table',
+                'NEW: Protections: IP reputation, management restricted from the internet, no RDP/SMB/Telnet from the internet, no SMB to the internet, outbound mail only to authorized servers, DNS through the firewall',
+                'NEW: Drafts, publishing, history, cloning, export and import; assignment to customers or firewalls; per-firewall overrides with expiry; mandatory protections',
+                'NEW: Deployment wizard: choose a customer or firewalls and a profile, review the plan, approve and apply with automatic rollback',
+            ],
+        ],
         [
             'version' => '3.96.1',
             'date' => '2026-12-13',
