@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.99.0.
+-- Generated from the reference installation for OPNManager v3.101.0.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -2881,6 +2881,60 @@ CREATE TABLE IF NOT EXISTS `vpn_layout_prefs` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `vpn_ovpn_clients` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `server_id` int(11) NOT NULL,
+  `name` varchar(64) NOT NULL,
+  `owner` varchar(128) DEFAULT NULL,
+  `common_name` varchar(80) NOT NULL COMMENT 'Certificate CN; changes on every reissue so the old certificate can be blocked',
+  `cert_serial` varchar(40) NOT NULL,
+  `cert_pem` text NOT NULL COMMENT 'Public certificate only',
+  `expires_at` datetime DEFAULT NULL COMMENT 'The certificate is not valid after this; NULL = the default lifetime',
+  `status` enum('active','revoked','superseded') NOT NULL DEFAULT 'active',
+  `key_version` int(11) NOT NULL DEFAULT 1,
+  `created_by` varchar(64) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `revoked_at` datetime DEFAULT NULL,
+  `revoked_by` varchar(64) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_cn` (`server_id`,`common_name`),
+  KEY `idx_server` (`server_id`,`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `vpn_ovpn_servers` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `firewall_id` int(11) NOT NULL,
+  `template_id` int(11) DEFAULT NULL,
+  `name` varchar(64) NOT NULL,
+  `protocol` enum('udp','tcp') NOT NULL DEFAULT 'udp',
+  `listen_port` int(11) NOT NULL,
+  `tunnel_cidr` varchar(43) NOT NULL,
+  `endpoint_host` varchar(255) NOT NULL,
+  `peer_dns` varchar(255) DEFAULT NULL,
+  `dns_domain` varchar(255) DEFAULT NULL,
+  `access_mode` enum('split','full') NOT NULL DEFAULT 'split',
+  `allowed_networks` text NOT NULL COMMENT 'JSON list of networks clients may reach (split tunnel)',
+  `wan_interface` varchar(32) NOT NULL DEFAULT 'wan',
+  `auth_servers` varchar(255) DEFAULT NULL COMMENT 'Comma-separated authentication server names on the firewall; empty = certificate only',
+  `ca_cert` text NOT NULL COMMENT 'PEM',
+  `ca_key_enc` text NOT NULL COMMENT 'Encrypted PEM; never written to a firewall',
+  `ca_serial` bigint(20) NOT NULL DEFAULT 1,
+  `server_cert` text NOT NULL COMMENT 'PEM',
+  `server_key_enc` text NOT NULL,
+  `tls_key_enc` text NOT NULL COMMENT 'Encrypted OpenVPN static key (tls-crypt)',
+  `status` enum('active','removed') NOT NULL DEFAULT 'active',
+  `created_by` varchar(64) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NULL DEFAULT NULL ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_fw` (`firewall_id`,`status`),
+  KEY `idx_template` (`template_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE IF NOT EXISTS `vpn_peer_pairings` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `kind` enum('pair','unpair','classify') NOT NULL,
@@ -3228,4 +3282,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0045_v
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0046_security_profiles.sql', '195452250b79b6b37eae50d3b87aa5ab54d6cde2fbae9ebe00e91a837c8fded8');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0047_emergency_blocking.sql', '1cb46533bd5b5c48631f38361015fcff36f3cd9a26b35e922b53e4bb0b42db90');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0048_exposure_scoring.sql', '277cfef1fb473e3f4c36f0d5f655b02d145ab2703868fc458c06c0bb3dd852a2');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0049_vpn_openvpn.sql', 'd456f9f285ad9ceea19b37bab49532fd2ed7451c61ce181230fa27deaffcbd50');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

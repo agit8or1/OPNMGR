@@ -452,6 +452,11 @@ jobs:
       - name: Job outcome suite
         run: php tests/job_outcome_test.php
 
+      # OpenVPN remote access: PKI verified with openssl, the plan against the 26.7 fixtures (CA without its key,
+      # certificate, tls-crypt key, instance, blocks), collisions, revoke/reissue/remove, secrets, pages and roles.
+      - name: OpenVPN remote access suite
+        run: php tests/vpn_openvpn_test.php
+
       # A call to a function that does not exist is a fatal that only appears
       # when that line is reached. verify2fa.php called clear2FA() on a correct
       # code; two-factor could not be completed by anyone.

@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-13'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'One-screen dashboard'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'OpenVPN remote access'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,17 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.101.0',
+            'date' => '2026-12-13',
+            'type' => 'minor',
+            'title' => 'OpenVPN remote access',
+            'changes' => [
+                'NEW: OpenVPN remote access on each firewall\'s VPN tab: certificate authority, server, rules and client profiles, through the policy pipeline',
+                'NEW: Client profiles shown once (private keys never stored), optional expiry, optional user name and password with MFA via the firewall\'s authentication servers',
+                'NEW: Revoke and reissue block the old certificate on the server; removal deletes exactly what was created',
+            ],
+        ],
         [
             'version' => '3.100.2',
             'date' => '2026-12-13',

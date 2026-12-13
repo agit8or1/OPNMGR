@@ -59,6 +59,7 @@
 
 require_once __DIR__ . '/model.php';
 require_once __DIR__ . '/assignment.php';
+require_once __DIR__ . '/render_openvpn.php';
 
 const POLICY_MARKER_RE = '/\s*\[opnmgr:tpl=(\d+):obj=([a-z0-9_]+)(:bottom)?\]\s*$/';
 
@@ -508,6 +509,9 @@ if (!function_exists('policy_concrete_objects')) {
             if ($c['type'] === 'wireguard_remote_access' && ($c['access_mode'] ?? 'split') === 'split') {
                 $tplAliases[strtolower(policy_wg_alias_name((int)($c['server_id'] ?? 0)))] = 'network';
             }
+            if ($c['type'] === 'openvpn_remote_access' && ($c['access_mode'] ?? 'split') === 'split') {
+                $tplAliases[strtolower(policy_ovpn_alias_name((int)($c['server_id'] ?? 0)))] = 'network';
+            }
             if ($c['type'] === 'management_access') { $tplAliases[strtolower(policy_mgmt_alias_name($c))] = 'network'; }
         }
         $aliasKnown = fn(string $n) => isset($tplAliases[strtolower($n)]) || isset($configAliases[strtolower($n)]);
@@ -661,6 +665,10 @@ if (!function_exists('policy_concrete_objects')) {
 
                 case 'wireguard_site_to_site':
                     $objects = array_merge($objects, policy_wg_link_objects($c, $ctx, $checkIface, $errors, $where));
+                    break;
+
+                case 'openvpn_remote_access':
+                    $objects = array_merge($objects, policy_openvpn_objects($c, $s, $ctx, $checkIface, $errors, $where));
                     break;
 
                 case 'dns_servers':
@@ -908,7 +916,8 @@ if (!function_exists('policy_plan')) {
             $kindType = ['alias' => 'alias', 'rule' => 'filter_rule', 'dns' => 'dns_servers',
                          'ntp' => 'ntp_servers', 'syslog' => 'remote_syslog',
                          'wg_server' => 'wireguard_remote_access', 'wg_peer' => 'wireguard_remote_access',
-                         'wg_remove' => 'wireguard_site_to_site'][$o['kind']];
+                         'wg_remove' => 'wireguard_site_to_site',
+                         'ovpn_server' => 'openvpn_remote_access', 'ovpn_remove' => 'openvpn_remote_access'][$o['kind']];
             if (($o['alias_type'] ?? '') === 'external') { $kindType = 'emergency_table'; }
             $compat = policy_component_compat($kindType, $family, $dialect);
             if (!$compat['supported']) {
@@ -962,6 +971,7 @@ if (!function_exists('policy_plan')) {
         // --- WireGuard (VPN Manager) -------------------------------------------
         if ($family === 'opnsense') {
             policy_plan_wireguard($doc, $root, $tpl, $objects, $plan, $ctx);
+            policy_plan_openvpn($doc, $root, $tpl, $objects, $plan);
         }
         policy_plan_management_path($objects, $configAliases, $ctx['manager_ips'] ?? [], $plan);
 

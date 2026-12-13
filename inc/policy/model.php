@@ -182,6 +182,32 @@ if (!function_exists('policy_component_catalog')) {
                 ],
                 'sync' => ['wireguard', 'aliases', 'rules'],
             ],
+            // VPN Manager (3.101.0): an OpenVPN remote-access server with its CA certificate, server certificate, tls-crypt
+            // key, blocked (revoked or reissued) client certificates and two rules. Internal: only the OpenVPN service
+            // writes it. Keys are not in the content: they are read, encrypted, from vpn_ovpn_servers at plan time.
+            'openvpn_remote_access' => [
+                'label'    => 'OpenVPN remote access (VPN Manager)',
+                'internal' => true,
+                'fields'   => [
+                    'server_id'          => ['int', true, null],
+                    'name'               => ['text', true, null],
+                    'protocol'           => ['enum:udp|tcp', false, 'udp'],
+                    'listen_port'        => ['port', true, null],
+                    'tunnel_cidr'        => ['cidr', true, null],
+                    'endpoint_host'      => ['host', true, null],
+                    'peer_dns'           => ['text', false, ''],
+                    'dns_domain'         => ['text', false, ''],
+                    'access_mode'        => ['enum:full|split', false, 'split'],
+                    'allowed_networks'   => ['list:network', false, []],
+                    'wan_interface'      => ['interface', false, 'wan'],
+                    'auth_servers'       => ['text', false, ''],
+                    'server_cert_sha256' => ['text', true, null],
+                    'blocked'            => ['cn_list', false, []],
+                    'active_serials'     => ['cn_list', false, []],
+                    'removed'            => ['bool', false, false],
+                ],
+                'sync' => ['openvpn', 'certs', 'aliases', 'rules'],
+            ],
             // Security Center (3.98.0): the pf table emergency blocks are added to at runtime (an OPNsense "external"
             // alias), and the rules that block it in both directions. Entries are never part of the configuration.
             'emergency_table' => [
@@ -555,6 +581,9 @@ if (!function_exists('policy_component_compat')) {
             'wireguard_site_to_site' => $family === 'opnsense'
                 ? ['supported' => true, 'reason' => '', 'target' => 'OPNsense/wireguard (server, peer) + aliases + MVC rules']
                 : $no('WireGuard site-to-site is implemented for OPNsense only'),
+            'openvpn_remote_access' => $family === 'opnsense'
+                ? ['supported' => true, 'reason' => '', 'target' => 'ca + cert + OPNsense/OpenVPN (instance, tls-crypt key, overrides) + alias + MVC rules']
+                : $no('OpenVPN remote access is implemented for OPNsense only (pfSense keeps OpenVPN in a different configuration layout)'),
             'emergency_table' => $family === 'opnsense' && $aliases === 'mvc'
                 ? ['supported' => true, 'reason' => '', 'target' => 'external alias OPNMGR_EMERGENCY + MVC rules']
                 : $no('Emergency blocking uses an OPNsense "External (advanced)" alias; it is not implemented for this platform'),
