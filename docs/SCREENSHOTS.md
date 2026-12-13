@@ -7,7 +7,7 @@ refuses to run against anything else. Addresses are reserved documentation range
 (RFC 5737, RFC 3849) and hostnames use the reserved `.example` domain (RFC 6761).
 No live firewall is contacted, and no update, reboot or restore is triggered.
 
-**28 captures · 14 light · 14 dark · 1440×1000 at 2× · click any image for full size**
+**43 captures · 22 light · 21 dark · 1440×1000 at 2× · click any image for full size**
 
 [← Back to the README](../README.md) ·
 [Walkthrough video](#walkthrough-video) ·
@@ -21,6 +21,8 @@ No live firewall is contacted, and no update, reboot or restore is triggered.
 - [Visual insight and monitoring](#visual-insight-and-monitoring)
 - [Configuration and change control](#configuration-and-change-control)
 - [Everyday workflows](#everyday-workflows)
+- [Security Center](#security-center)
+- [VPN Manager](#vpn-manager)
 - [Management and administration](#management-and-administration)
 
 ---
@@ -47,13 +49,13 @@ A **[40-second highlight](https://github.com/agit8or1/OPNMGR/releases/download/v
 **Dark** — See what needs attention before anything else: roll-up tiles appear only
 when the count is non-zero, so a quiet fleet stays a short page.
 
-[![Fleet dashboard in dark theme: eleven firewalls across five customers, with tiles for offline devices, pending updates, gateways down, VPN down, configuration drift, expiring certificates, critical incidents and active maintenance, above a per-firewall health table](images/github/fleet-dashboard-dark.png)](images/github/fleet-dashboard-dark.png)
+[![Fleet dashboard in dark theme fitting one screen: KPI tiles for firewalls online, open incidents, fleet health, gateways and VPNs down, updates and drift, then a Needs attention list with tabs for firewalls and recent activity, a map of locations, and security and status panels](images/github/fleet-dashboard-dark.png)](images/github/fleet-dashboard-dark.png)
 
 ### Fleet dashboard, light theme
 **Light** — The same view with the theme toggled, showing that the whole interface
 follows system preference or a manual choice.
 
-[![The same fleet dashboard rendered in the light theme, with identical tiles and health table](images/github/fleet-dashboard-light.png)](images/github/fleet-dashboard-light.png)
+[![The same one-screen fleet dashboard in the light theme](images/github/fleet-dashboard-light.png)](images/github/fleet-dashboard-light.png)
 
 ### Firewall list
 **Light** — Sort and filter the whole fleet, with colour-coded tags, health grade,
@@ -187,6 +189,91 @@ matches any firewall with an address inside it.
 tokens are single-use and expire.
 
 [![Add New Firewall in light theme showing one-click enrollment with a single copyable command, an explanation of what it does, and a security notes panel covering token uniqueness, expiry and agent removal](images/github/enroll-firewall-light.png)](images/github/enroll-firewall-light.png)
+
+---
+
+## Security Center
+
+### Security overview
+
+Protection status across the fleet at a glance: IP reputation coverage, threat feeds, manual entries and how exposed
+the firewalls are, with a link to each tool. Data OPNManager does not have yet is shown as *not measured*, never as
+zero.
+
+[![Security Center overview in dark theme with tiles for IP reputation protection, enabled threat feeds, indicators in active datasets and manual entries, an exposure and risk summary line, a threat feed health table and a list of figures not measured yet](images/github/security-center-dark.png)](images/github/security-center-dark.png)
+
+### Exposure and risk, one firewall
+
+What a firewall exposes to the internet and which protections are missing, from its configuration and OPNManager's
+records, without scanning. Every point of the score has its evidence, the fix and the estimated improvement.
+
+[![Exposure page in light theme for a demo firewall scored 63, band High, with coverage 100%, high confidence and an estimated score of 0 if all fixed, above a table of findings such as no IP reputation blocking, plain-HTTP web GUI and root SSH with a password, each with evidence, points and how to fix it](images/github/exposure-risk-light.png)](images/github/exposure-risk-light.png)
+
+### Exposure and risk, the fleet
+
+Every firewall's score, band, confidence and largest contribution, filterable by customer, with weights and a
+printable customer report.
+
+[![Exposure and risk fleet view in dark theme with band counters (one critical, one high, nine guarded) above a table of eleven firewalls sorted by score, each with band, confidence and largest contribution](images/github/exposure-fleet-dark.png)](images/github/exposure-fleet-dark.png)
+
+### Security profiles
+
+Ready-made protection sets (Monitor only, Standard, Enhanced, Strict, or your own) compared side by side, deployed to
+a customer or chosen firewalls through the policy pipeline.
+
+[![Security profiles in light theme comparing Monitor only, Standard, Enhanced (recommended) and Strict across protections such as IP reputation blocking, blocking RDP, SMB and Telnet from the internet, restricting firewall management, emergency blocking readiness and forcing DNS through the firewall, above deploy and new-profile forms](images/github/security-profiles-light.png)](images/github/security-profiles-light.png)
+
+### IP reputation
+
+Choose feeds and direction, see where each feed may be delivered and why, and enable a permitted feed in place. Every
+change is planned against the firewall's backup and applied only after approval.
+
+[![IP reputation in dark theme with protection direction, feed choices with reasons for unavailable feeds, and a feed delivery table showing deliverable, not deliverable and permitted-but-off feeds with confirm and enable controls](images/github/ip-reputation-dark.png)](images/github/ip-reputation-dark.png)
+
+### Emergency blocking
+
+Block an address or network on one firewall, a customer or the whole fleet within a check-in, with an expiry the
+firewall enforces itself.
+
+[![Emergency blocking in light theme with a form for the address or network, duration, scope (these firewalls, this customer, these customers or all firewalls), reason and ticket, above an empty list of blocks](images/github/emergency-blocking-light.png)](images/github/emergency-blocking-light.png)
+
+---
+
+## VPN Manager
+
+### A firewall's VPN tab
+
+Every tunnel with its state, role, peer, networks, last handshake, traffic and its own *alert if down* switch, then
+remote access and site-to-site links for that firewall.
+
+[![VPN tab of a demo firewall in dark theme listing two WireGuard tunnels with state, role, peer, networks, last handshake, traffic and an alert-if-down switch, above the WireGuard remote access section with its settings, last deployment and clients](images/github/vpn-firewall-dark.png)](images/github/vpn-firewall-dark.png)
+
+### OpenVPN remote access
+
+Certificates, a server and client profiles created for you, with optional expiry, optional user name and password
+(LDAP, RADIUS or one-time passwords on the firewall), revoke and reissue.
+
+[![OpenVPN remote access section in light theme for a server on UDP 1194 requiring a certificate plus user name and password, listing three clients with owner, certificate name, expiry and status (two active, one revoked), above the site-to-site links of the firewall](images/github/vpn-openvpn-light.png)](images/github/vpn-openvpn-light.png)
+
+### VPN topology
+
+The whole fleet's tunnels on one map built from stored configurations and telemetry, with filters, a table view and
+findings.
+
+[![VPN topology in dark theme with state counters (up, degraded, idle, down, stale, unknown, disabled), filters for customer, site, platform, protocol, state, relationship and type, and a map of firewalls linked to peers by observed and inferred tunnels](images/github/vpn-topology-dark.png)](images/github/vpn-topology-dark.png)
+
+### VPN designer
+
+Connect several sites at once (point to point, hub and spoke, full or partial mesh, primary and backup hubs), preview
+the links and conflicts, and plan them through the normal site-to-site service.
+
+[![VPN designer in light theme with the design type choices, firewall selection, hub, backup hub and partial-mesh pair fields, and a preview button](images/github/vpn-designer-light.png)](images/github/vpn-designer-light.png)
+
+### Sites
+
+Each customer can have any number of sites; a site's address places its firewalls on the map.
+
+[![Sites in light theme listing eleven sites across five customers with code, address, timezone, maintenance window and firewall count, with edit and delete controls and an add-site button](images/github/sites-light.png)](images/github/sites-light.png)
 
 ---
 

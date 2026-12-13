@@ -6,6 +6,23 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.101.2
+**Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+- **Docs.** The README describes the Security Center and the VPN Manager, and every screenshot is recaptured from
+  the demo data: 43 captures, up from 28.
+  - New captures: Security Center, exposure for one firewall and for the fleet, security profiles, IP reputation,
+    emergency blocking, a firewall's VPN tab, OpenVPN remote access, VPN topology, VPN designer and sites.
+  - `scripts/capture_demo_screenshots.js`: a partial run (`ONLY=`) now updates `captures.json` instead of replacing it.
+- **Fix: Security Center overview.** It listed the exposure score as *planned* although it shipped in 3.99.0. It now
+  summarises the latest assessments: firewalls assessed, how many are high or critical, and the highest score.
+- **Fix: OpenVPN certificate names.** Separators collapse, so "Contractor - HVAC" becomes `Contractor-HVAC-v1`
+  rather than `Contractor---HVAC-v1`.
+- **Fix: AI settings page.** It printed its styles before the page header, so its security headers were never sent
+  ("headers already sent"). The header now comes first.
+
+---
+
 ## Version 3.101.1
 **Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 

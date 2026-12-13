@@ -98,6 +98,22 @@ const TARGETS = [
   { file: 'fleet-search',        url: '/search.php?q=tag%3Acritical-site',   theme: 'light' },
   { file: 'enroll-firewall',     url: '/add_firewall_page.php',              theme: 'light' },
 
+  // --- Security Center (3.89.0 onwards) --------------------------------------
+  { file: 'security-center',     url: '/security_center.php',                theme: 'dark'  },
+  { file: 'exposure-risk',       url: '/security_exposure.php?firewall=4',   theme: 'light' },
+  { file: 'exposure-fleet',      url: '/security_exposure.php',              theme: 'dark'  },
+  { file: 'security-profiles',   url: '/security_profiles.php',              theme: 'light' },
+  { file: 'ip-reputation',       url: '/security_reputation.php',            theme: 'dark'  },
+  { file: 'emergency-blocking',  url: '/security_emergency.php',             theme: 'light' },
+
+  // --- VPN Manager (3.95.0 onwards) ------------------------------------------
+  { file: 'vpn-firewall',        url: '/firewall_details.php?id=4',          theme: 'dark', tab: 'VPN' },
+  { file: 'vpn-openvpn',         url: '/firewall_details.php?id=4',          theme: 'light', tab: 'VPN',
+    scrollTo: 'Remote access (OpenVPN)' },
+  { file: 'vpn-topology',        url: '/vpn_topology.php',                   theme: 'dark'  },
+  { file: 'vpn-designer',        url: '/vpn_designer.php',                   theme: 'light' },
+  { file: 'sites',               url: '/sites.php',                          theme: 'light' },
+
   // --- Management and administration --------------------------------------
   { file: 'settings',            url: '/settings.php',                       theme: 'dark'  },
   { file: 'users-roles',         url: '/users.php',                          theme: 'light' },
@@ -235,7 +251,16 @@ const FREEZE_CSS = `*,*::before,*::after{animation:none!important;
                 `${check.skeleton ? '  SKELETON?' : ''}`);
   }
 
-  fs.writeFileSync(path.join(OUT, 'captures.json'), JSON.stringify(manifest, null, 2));
+  // A partial run (ONLY=...) updates its own entries and keeps the rest of the record.
+  let record = manifest;
+  if (ONLY.length) {
+    try {
+      const prev = JSON.parse(fs.readFileSync(path.join(OUT, 'captures.json'), 'utf8'));
+      const fresh = new Set(manifest.map((m) => m.name));
+      record = prev.filter((m) => !fresh.has(m.name)).concat(manifest);
+    } catch (e) { /* no previous record */ }
+  }
+  fs.writeFileSync(path.join(OUT, 'captures.json'), JSON.stringify(record, null, 2));
   console.log(`\n${manifest.length} captures -> ${OUT}`);
   console.log(`light: ${manifest.filter((m) => m.theme === 'light').length}  ` +
               `dark: ${manifest.filter((m) => m.theme === 'dark').length}`);

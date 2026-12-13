@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/agit8or1/OPNMGR/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/agit8or1/OPNMGR/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![v3.101.1](https://img.shields.io/badge/version-3.101.1-blue)](CHANGELOG.md)
+[![v3.101.2](https://img.shields.io/badge/version-3.101.2-blue)](CHANGELOG.md)
 [![Development](docs/dev-status-badge.svg)](ROADMAP.md)
 [![Testing and validation](docs/dev-status-testing-badge.svg)](ROADMAP.md#the-three-indicators)
 [![Production readiness](docs/dev-status-readiness-badge.svg)](ROADMAP.md#the-three-indicators)
@@ -26,7 +26,7 @@ and update every OPNsense firewall you look after, grouped by customer and site.
 Customers and sites are organisational groupings inside your installation — they are
 not tenant logins, and nobody outside your own team signs in.
 
-[![Fleet dashboard showing eleven managed firewalls across five customers, with roll-up tiles for offline devices, pending updates, gateways down, configuration drift and expiring certificates above a per-firewall health table](docs/images/github/fleet-dashboard-dark.png)](docs/images/github/fleet-dashboard-dark.png)
+[![Fleet dashboard in dark theme fitting one screen: KPI tiles for firewalls online, open incidents, fleet health, gateways and VPNs down, updates and drift, then a Needs attention list with tabs for firewalls and recent activity, a map of locations, and security and status panels](docs/images/github/fleet-dashboard-dark.png)](docs/images/github/fleet-dashboard-dark.png)
 
 <sub>All screenshots show the real interface populated with simulated data from an
 isolated demo fixture. Addresses are reserved documentation ranges and every
@@ -62,6 +62,19 @@ closed when it actually clears, rather than one email per poll.
 schedule and kept per firewall. Mark one as the approved baseline and every firewall
 is compared against it, ignoring serialisation noise and the fields OPNsense rewrites
 on every save. Nothing is ever restored automatically.
+
+**Protect firewalls from one place.** The Security Center adds IP reputation and
+geographic blocking from threat feeds, ready-made security profiles, emergency blocking
+of an address across a customer or the fleet within a check-in, and an explainable 0–100
+exposure score for every firewall: what it exposes to the internet, which protections are
+missing, and the fix for each point. Every change is planned against the firewall's own
+backup and applied only after approval, with automatic rollback.
+
+**Build and run VPNs.** Set up WireGuard or OpenVPN remote access on a firewall in a few
+fields (client profiles are shown once and their keys never stored; OpenVPN can add a
+user name, password and one-time code checked by the firewall), connect two sites, or
+design a hub-and-spoke or mesh across many at once. Each tunnel has its own *alert if
+down* switch: site-to-site on by default, client tunnels off.
 
 **Coordinate maintenance and updates.** Updates run as campaigns through canary, pilot
 and production rings with manual progression. Members of a CARP pair are never updated
@@ -141,6 +154,22 @@ findings that remain are named as preferences rather than problems.
 
 [![AI security report in light theme for a demo firewall graded A at 94 out of 100, risk level low, with two low-severity hardening notes and one informational finding confirming SSH is restricted to management addresses](docs/images/github/ai-report-clean-light.png)](docs/images/github/ai-report-clean-light.png)
 
+### See what each firewall exposes, and how to fix it
+
+Every firewall gets a 0–100 risk score from its own configuration and OPNManager's records — no
+scanning. Each point names the evidence, the fix and how much it would improve the score; checks
+that cannot be made count as risk, not as safe.
+
+[![Exposure page in light theme for a demo firewall scored 63, band High, listing findings such as no IP reputation blocking, plain-HTTP web GUI and root SSH with a password, each with evidence, points and the fix](docs/images/github/exposure-risk-light.png)](docs/images/github/exposure-risk-light.png)
+
+### Remote access without hand-editing VPN configuration
+
+WireGuard and OpenVPN remote access per firewall: OPNManager creates the server, the rules and each
+person's profile, and every change goes through approval with automatic rollback. Revoke, reissue
+and expiry are one click; each tunnel can raise an incident when it goes down.
+
+[![OpenVPN remote access in light theme for a server requiring a certificate plus user name and password, listing three clients with owner, certificate name, expiry and status, two active and one revoked](docs/images/github/vpn-openvpn-light.png)](docs/images/github/vpn-openvpn-light.png)
+
 ### Organised the way you actually support them
 
 Customers group sites, sites group firewalls, each with a code, timezone, contacts and
@@ -148,7 +177,7 @@ a default maintenance window.
 
 [![Customer management in light theme listing five customer organisations with code, contact, timezone, default maintenance window, their sites and firewall counts](docs/images/github/fleet-firewalls-light.png)](docs/images/github/fleet-firewalls-light.png)
 
-**[See all 28 screenshots →](docs/SCREENSHOTS.md)** — fleet health, config search,
+**[See all 43 screenshots →](docs/SCREENSHOTS.md)** — Security Center, exposure scores, VPN remote access and topology, fleet health, config search,
 backups, bulk operations, maintenance windows, staff roles, tags, approved commands,
 audit history and more, in both themes.
 
@@ -242,13 +271,13 @@ OPNsense GUI. The agent installs as a native plugin, checks in every two minutes
 
 | | Version | Notes |
 |---|---|---|
-| Application | 3.101.1 | Install from `main`. |
+| Application | 3.101.2 | Install from `main`. |
 | Agent | v1.8.2 | Newest published OPNsense package (held behind the rollout gate). Built and signed by the release workflow; stage it with `scripts/stage_agent_package.php`. |
 | pfSense agent | v1.0.0 | Built from `agent/pfsense/` with `scripts/build_pfsense_agent_package.sh`. |
 | Minimum supported agent | 1.3.0 | Not enforced at check-in: older agents still report in, but lose health score and version-gated features. |
 | Database schema | 1.4.0 | `database/schema.sql`, regenerated by `scripts/generate_schema.sh`. |
 
-CI enforces these against `VERSION` and the published artifact — application 3.101.1,
+CI enforces these against `VERSION` and the published artifact — application 3.101.2,
 **Agent**: v1.8.2 — so no reference in the tree can drift out of step.
 
 Feature availability depends on the agent version a firewall is actually running:
@@ -263,6 +292,9 @@ Feature availability depends on the agent version a firewall is actually running
 | Web GUI access restriction, outbound lockdown | agent 1.3.0+ | Released. Queued as a policy the agent applies; see the note below. |
 | Health telemetry — gateways, VPN, CARP, services, certificates | agent 1.6.2+ | Released. 1.6.0 reported no gateways and 1.6.1 miscounted services; use 1.6.2. |
 | AI configuration review | server only, opt-in | Released, off by default. Secrets are redacted before anything leaves your server and redaction cannot be disabled. |
+| Security Center: IP reputation, geographic restrictions, security profiles, exposure and risk score | server; enforcement through policy templates | Released (3.89.0–3.99.0). Writes to firewalls are planned and approved like any template; apply is limited to lab firewalls until validated on a real device. |
+| Emergency blocking | agent 1.8+ (runtime table) | Released in 3.98.0; not yet exercised on a production firewall. |
+| VPN Manager: WireGuard and OpenVPN remote access, WireGuard site-to-site, VPN designer, per-tunnel alerts | server; OPNsense only | Released (3.95.0–3.101.1). Built against OPNsense's configuration models and tested on sanitized 26.7 configurations; apply is limited to lab firewalls until validated on a real device. IPsec writes are in progress. |
 
 Firewalls below the health minimum are shown as *not reporting* rather than as
 failures. Anything present in this repository but not listed above should be treated
@@ -274,7 +306,7 @@ tested against fixtures and stubs, shows as *untested* per capability, and runs
 write operations only on firewalls you designate as lab devices. The full matrix,
 detection rules, agent packaging and enrollment are in
 [docs/PLATFORMS.md](docs/PLATFORMS.md). New modules: [policy templates](docs/POLICY_TEMPLATES.md),
-[VPN topology](docs/VPN_TOPOLOGY.md), [customer reports](docs/CUSTOMER_REPORTS.md),
+[VPN topology](docs/VPN_TOPOLOGY.md), [VPN Manager](docs/VPN_MANAGER.md), [Security Center](docs/SECURITY_CENTER.md), [customer reports](docs/CUSTOMER_REPORTS.md),
 [integrations](docs/INTEGRATIONS.md).
 
 **Validated on** OPNsense 26.7 (FreeBSD 14), which is what the maintainer's own fleet
@@ -332,7 +364,7 @@ Tagging was intermittent before 3.22 — v3.11.1 was the previous tag, and 3.12 
 
 | | |
 |---|---|
-| [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) | Full screenshot gallery — 28 captures in both themes. |
+| [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) | Full screenshot gallery — 43 captures in both themes. |
 | [ROADMAP.md](ROADMAP.md) | Development status: every feature, deficiency and future item with its development, testing, validation and readiness. Generated from [docs/roadmap.json](docs/roadmap.json). |
 | [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md) | How the three progress indicators are calculated. |
 | [CHANGELOG.md](CHANGELOG.md) | Full release-by-release history. |
