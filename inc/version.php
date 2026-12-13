@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-13'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Geolocation and protection fixes'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Simpler IP reputation and feeds'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,18 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.104.2',
+            'date' => '2026-12-13',
+            'type' => 'patch',
+            'title' => 'Simpler IP reputation and feeds',
+            'changes' => [
+                'FIXED: Feeds could not be selected on IP reputation: every feed that was off showed a greyed box, and turning it on meant a separate table with its own confirmations',
+                'CHANGED: IP reputation is one form: choose feeds (off ones included), firewalls or a customer, and what to block, confirm the feeds\' terms once, and Plan protection. It turns the feeds on, publishes and assigns the template and opens the plan to approve',
+                'CHANGED: Threat feeds (formerly Threat intelligence): one status column, terms in plain words, Turn on / Turn off per feed with the terms in the confirmation; technical settings under Settings; manual entries and custom feeds folded away',
+                'CHANGED: Feeds whose terms forbid serving them to firewalls cannot be selected for protection; an administrator with a licence confirms such a feed under its Settings',
+            ],
+        ],
         [
             'version' => '3.104.1',
             'date' => '2026-12-13',

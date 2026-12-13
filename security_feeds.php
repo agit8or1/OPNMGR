@@ -1,6 +1,8 @@
 <?php
 /**
- * Security Center > Threat Intelligence (3.88.0).
+ * Security Center > Threat feeds (3.88.0; simplified in 3.104.2: one status column, terms in plain words, Turn on / Turn off
+ * per feed with the terms in the confirmation, technical settings under each feed's Settings, manual entries and custom
+ * feeds folded away).
  *
  * Feed providers with health, licensing, refresh schedule, quota, version history (approve a held update, roll back
  * to an earlier dataset), Test connection, manual refresh, API keys, custom feeds, and the manual block / allow
@@ -72,6 +74,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $res = security_feed_set_credential($id, (string)($_POST['secret'] ?? ''), $actor);
                 $msg = trim((string)($_POST['secret'] ?? '')) === '' ? 'API key removed.' : 'API key stored (encrypted).';
                 break;
+            case 'confirm_redistribution':
+            case 'withdraw_redistribution':
+                // Serving a built-in feed to firewalls when its published terms do not clearly allow it: an administrator
+                // confirms it for that one feed (for example with a commercial licence). Moved here from the IP reputation
+                // page in 3.104.2.
+                require_once __DIR__ . '/inc/security/reputation.php';
+                if ($action === 'confirm_redistribution' && empty($_POST['ack'])) { $res = ['ok' => false, 'error' => 'tick the confirmation first']; break; }
+                $res = security_rep_confirm_redistribution($id, $action === 'confirm_redistribution', $actor);
+                $msg = $action === 'confirm_redistribution' ? 'Recorded: this feed may be served to your firewalls.' : 'Withdrawn: this feed is no longer served to firewalls.';
+                break;
+            case 'toggle':
+                // 3.104.2: one button per feed. Turning on confirms the terms (shown in the confirmation dialog) the first
+                // time; the feed's other settings stay as they are.
+                $fp = security_feed_get($id);
+                if (!$fp) { $res = ['ok' => false, 'error' => 'unknown feed']; break; }
+                $on = !empty($_POST['on']);
+                $res = security_feed_update_settings($id, ['enabled' => $on ? 1 : 0, 'license_ack' => $on && !empty($_POST['license_ack']),
+                    'refresh_minutes' => $fp['refresh_minutes'], 'confidence_threshold' => $fp['confidence_threshold'] ?? '', 'max_change_pct' => $fp['max_change_pct'],
+                    'stale_after_hours' => $fp['stale_after_hours'], 'stale_action' => $fp['stale_action'], 'max_entries' => $fp['max_entries']], $actor);
+                $msg = $res['message'] ?? ($on ? "{$fp['name']} is on. Its first download runs within a few minutes." : "{$fp['name']} is off. Firewalls keep its last list until their protection is changed.");
+                break;
             case 'manual_add':
                 $cust = (int)($_POST['customer_id'] ?? 0) ?: null;
                 $res = security_manual_add((string)($_POST['list_kind'] ?? 'block'), (string)($_POST['value'] ?? ''), (string)($_POST['reason'] ?? ''),
@@ -124,34 +147,55 @@ $hid = fn(string $act, int $id = 0) => '<input type="hidden" name="csrf" value="
 
 include __DIR__ . '/inc/header.php';
 ?>
-<div class="d-flex align-items-center mb-3 flex-wrap gap-2">
-  <h4 class="mb-0 me-3">Threat Intelligence</h4>
-  <a class="btn btn-sm btn-outline-light" href="/security_center.php">Overview</a>
-  <a class="btn btn-sm btn-outline-light" href="/security_lookup.php">IP lookup</a>
-  <span class="small text-muted ms-auto">Feeds are downloaded and checked here. Enforcement on firewalls is configured separately.</span>
-</div>
+<div class="page-header"><h1>Threat feeds</h1>
+  <div class="page-actions"><a class="btn btn-primary" href="/security_reputation.php"><i class="fas fa-shield-halved" aria-hidden="true"></i> Protect firewalls</a>
+    <a class="btn btn-secondary" href="/security_lookup.php">IP lookup</a></div>
+  <p class="page-description">Lists of malicious addresses that OPNManager downloads and checks. Turn on the ones you want, then use
+    <a href="/security_reputation.php">Protect firewalls</a> to block them. Nothing on this page changes a firewall.</p></div>
 <?php if ($notice !== null): ?><div class="alert alert-<?= $h($noticeType) ?>"><?= $h($notice) ?></div><?php endif; ?>
 
-<div class="card p-3 mb-3">
-  <table class="table table-sm table-compact small mb-0 align-middle">
-    <thead><tr><th>Feed</th><th>Category</th><th>Types</th><th>Status</th><th class="text-end">Entries</th><th>Last success</th><th>Next</th><th>Terms</th><th></th></tr></thead>
+<?php
+$plainTerms = function (array $p): array {
+    if ($p['redistribution'] === 'not_allowed') { return ['Not for serving to firewalls', 'danger']; }
+    if ($p['commercial_use'] === 'own_terms' || $p['redistribution'] === 'own_terms') { return ["Your account's terms", 'info']; }
+    if ($p['commercial_use'] === 'allowed' && $p['redistribution'] === 'allowed') { return ['Free to use and serve', 'success']; }
+    return ['Check the terms first', 'warning'];
+};
+?>
+<div class="card mb-3">
+  <div class="table-responsive"><table class="table mb-0 align-middle">
+    <thead><tr><th scope="col">Feed</th><th scope="col">What it lists</th><th scope="col">Status</th><th scope="col">Terms</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
     <tbody>
-    <?php foreach ($providers as $p): $pid = (int)$p['id']; ?>
+    <?php foreach ($providers as $p): $pid = (int)$p['id']; [$tText, $tTone] = $plainTerms($p); $needsKey = $p['auth_type'] !== 'none' && empty($p['credential_enc']);
+          $st = $p['health']['state']; ?>
       <tr id="feed-<?= $pid ?>">
-        <td><strong><?= $h($p['name']) ?></strong><?= $p['customer_name'] ? ' <span class="badge bg-secondary">' . $h($p['customer_name']) . '</span>' : '' ?>
-            <?= $p['list_kind'] === 'allow' ? ' <span class="badge bg-success">allow list</span>' : '' ?><?= (int)$p['builtin'] ? '' : ' <span class="badge bg-dark">custom</span>' ?></td>
-        <td><?= $h(SECURITY_FEED_CATEGORIES[$p['category']] ?? $p['category']) ?></td>
-        <td><?= $h(str_replace(',', ', ', $p['data_types'])) ?></td>
-        <td><span class="badge bg-<?= $badge[$p['health']['state']] ?>"><?= $h($p['health']['label']) ?></span>
-            <?= $p['last_error'] ? '<div class="text-danger">' . $h($p['last_error']) . '</div>' : '' ?></td>
-        <td class="text-end"><?= $p['active'] ? number_format((int)$p['active']['entry_count']) : '<span class="text-muted">none</span>' ?></td>
-        <td><?= $p['last_success_at'] ? $h($p['last_success_at']) : '<span class="text-muted">never</span>' ?></td>
-        <td><?= (int)$p['enabled'] && $p['next_refresh_at'] ? $h($p['next_refresh_at']) : '<span class="text-muted">-</span>' ?></td>
-        <td><span class="badge bg-<?= $termBadge[$p['commercial_use']] ?>" title="Commercial use">use: <?= $h($termText[$p['commercial_use']]) ?></span>
-            <span class="badge bg-<?= $termBadge[$p['redistribution']] ?>" title="Central redistribution to customers' firewalls">redistribution: <?= $h($termText[$p['redistribution']]) ?></span></td>
-        <td class="text-end"><button class="btn btn-sm btn-outline-light" type="button" data-bs-toggle="collapse" data-bs-target="#d-<?= $pid ?>" aria-expanded="<?= $open === $pid ? 'true' : 'false' ?>">Details</button></td>
+        <td><span class="fw-medium"><?= $h($p['name']) ?></span><?= $p['customer_name'] ? ' <span class="status-badge tone-neutral">' . $h($p['customer_name']) . '</span>' : '' ?>
+            <?= $p['list_kind'] === 'allow' ? ' <span class="status-badge tone-success">allow list</span>' : '' ?><?= (int)$p['builtin'] ? '' : ' <span class="status-badge tone-neutral">custom</span>' ?>
+            <?php if ($p['description']): ?><div class="small text-muted text-truncate" style="max-width:420px" title="<?= $h($p['description']) ?>"><?= $h($p['description']) ?></div><?php endif; ?></td>
+        <td class="small"><?= $h(SECURITY_FEED_CATEGORIES[$p['category']] ?? $p['category']) ?></td>
+        <td class="small"><?php if (!(int)$p['enabled']): ?><span class="text-muted">Off</span>
+            <?php else: ?><span class="status-badge tone-<?= ['ok' => 'success', 'failing' => 'warning', 'stale' => 'warning', 'failed' => 'danger', 'held' => 'info'][$st] ?? 'neutral' ?>"><?= $h($st === 'ok' ? 'On' : $p['health']['label']) ?></span>
+              <?= $p['active'] ? number_format((int)$p['active']['entry_count']) . ' ' . (in_array('geo', explode(',', (string)$p['data_types']), true) ? 'ranges' : 'addresses') : '' ?>
+              <?= $p['last_success_at'] ? '<div class="text-muted">updated ' . $h(strip_tags(timeAgo($p['last_success_at']))) . '</div>' : '' ?>
+              <?= $p['last_error'] ? '<div class="text-danger text-truncate" style="max-width:260px" title="' . $h($p['last_error']) . '">' . $h($p['last_error']) . '</div>' : '' ?><?php endif; ?></td>
+        <td class="small"><span class="status-badge tone-<?= $tTone ?>"><?= $h($tText) ?></span>
+            <?php if ($p['license_url']): ?><a class="d-block" href="<?= $h($p['license_url']) ?>" target="_blank" rel="noopener noreferrer">terms</a><?php endif; ?></td>
+        <td class="text-end text-nowrap">
+          <?php if (can('security.feeds')): ?>
+            <?php if ($needsKey && !(int)$p['enabled']): ?>
+              <button class="btn btn-sm btn-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#d-<?= $pid ?>">Add API key</button>
+            <?php elseif ((int)$p['enabled']): ?>
+              <form method="post" class="d-inline" data-confirm="Turn off <?= $h($p['name']) ?>? OPNManager stops downloading it; firewalls keep its last list until their protection is changed." data-confirm-label="Turn off"><?= $hid('toggle', $pid) ?>
+                <button class="btn btn-sm btn-secondary">Turn off</button></form>
+            <?php else: ?>
+              <form method="post" class="d-inline" data-confirm="Turn on <?= $h($p['name']) ?>?&#10;&#10;Terms: <?= $h($tText) ?><?= $p['license_name'] ? ' (' . $h($p['license_name']) . ')' : '' ?>.<?= $p['attribution'] ? ' ' . $h($p['attribution']) : '' ?>&#10;&#10;By turning it on you confirm these terms allow your use." data-confirm-label="Turn on">
+                <?= $hid('toggle', $pid) ?><input type="hidden" name="on" value="1"><input type="hidden" name="license_ack" value="1">
+                <button class="btn btn-sm btn-primary">Turn on</button></form>
+            <?php endif; ?>
+          <?php endif; ?>
+          <button class="btn btn-sm btn-link" type="button" data-bs-toggle="collapse" data-bs-target="#d-<?= $pid ?>" aria-expanded="<?= $open === $pid ? 'true' : 'false' ?>">Settings</button></td>
       </tr>
-      <tr class="collapse<?= $open === $pid ? ' show' : '' ?>" id="d-<?= $pid ?>"><td colspan="9">
+      <tr class="collapse<?= $open === $pid ? ' show' : '' ?>" id="d-<?= $pid ?>"><td colspan="5" class="small">
         <div class="row g-3 py-2">
           <div class="col-lg-4">
             <p class="mb-1"><?= $h($p['description']) ?></p>
@@ -198,6 +242,19 @@ include __DIR__ . '/inc/header.php';
               <form method="post"><?= $hid('refresh', $pid) ?><button class="btn btn-sm btn-outline-light">Refresh now</button></form>
               <form method="post"><?= $hid('test', $pid) ?><button class="btn btn-sm btn-outline-light">Test connection</button></form>
             </div>
+            <?php if ((int)$p['builtin'] && $p['customer_id'] === null && $p['redistribution'] !== 'allowed' && $p['list_kind'] === 'block'): ?>
+            <div class="mt-2 pt-2 border-top">
+              <?php if ($p['redistribution_confirmed_at']): ?>
+              <form method="post" class="d-flex align-items-center gap-2"><?= $hid('withdraw_redistribution', $pid) ?>
+                <span>Served to firewalls: confirmed by <?= $h($p['redistribution_confirmed_by']) ?>.</span><button class="btn btn-link btn-sm p-0">Withdraw</button></form>
+              <?php else: ?>
+              <form method="post" class="vstack gap-1"><?= $hid('confirm_redistribution', $pid) ?>
+                <div class="form-check"><input class="form-check-input" type="checkbox" name="ack" value="1" id="rd-<?= $pid ?>">
+                  <label class="form-check-label" for="rd-<?= $pid ?>">We have permission (for example a licence) to serve this feed to our managed firewalls</label></div>
+                <div><button class="btn btn-sm btn-outline-light">Confirm</button></div></form>
+              <?php endif; ?>
+            </div>
+            <?php endif; ?>
             <?php endif; ?>
             <?php if ($p['auth_type'] !== 'none' && can('security.feed_credentials')): ?>
             <form method="post" class="input-group input-group-sm mt-2" autocomplete="off">
@@ -243,9 +300,10 @@ include __DIR__ . '/inc/header.php';
       </td></tr>
     <?php endforeach; ?>
     </tbody>
-  </table>
+  </table></div>
 </div>
 
+<details class="mb-3"<?= $manual ? ' open' : '' ?>><summary class="fw-medium mb-2">Manual block and allow entries, and custom feeds</summary>
 <div class="row g-3">
   <div class="col-lg-7">
     <div class="card p-3 h-100" id="manual">
@@ -315,4 +373,5 @@ include __DIR__ . '/inc/header.php';
     </div>
   </div>
 </div>
+</details>
 <?php include __DIR__ . '/inc/footer.php'; ?>

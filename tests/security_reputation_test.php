@@ -249,31 +249,65 @@ $r = call_endpoint('security_center.php', ['method' => 'GET', 'session' => $user
 T::ok(str_contains($r['body'], 'Protected by a profile') && str_contains($r['body'], 'aria-label="Protection by firewall"'), 'overview shows protection status per firewall');
 $r = call_endpoint('security_reputation.php', ['method' => 'GET', 'session' => $users['readonly']]);
 T::ok($r['status'] === 200 && str_contains($r['body'], '<fieldset disabled'), 'read-only users see the configuration disabled');
-$before = (int)db()->query("SELECT COUNT(*) FROM policy_templates WHERE name = '__rtest__ ro'")->fetchColumn();
-$r = call_endpoint('security_reputation.php', ['session' => $users['readonly'], 'post' => ['csrf' => $csrf, 'action' => 'save_template',
-    'template_name' => '__rtest__ ro', 'feeds' => ['rtest-a']]]);
-T::ok(in_array($r['status'], [302, 403], true) && (int)db()->query("SELECT COUNT(*) FROM policy_templates WHERE name = '__rtest__ ro'")->fetchColumn() === $before,
-    'read-only users cannot save a template (server-side)');
-$r = call_endpoint('security_reputation.php', ['session' => $users['technician'], 'post' => ['csrf' => $csrf, 'action' => 'confirm_redistribution', 'id' => $fUnclear, 'ack' => 1]]);
-T::ok(in_array($r['status'], [302, 403], true) && security_feed_get($fUnclear)['redistribution_confirmed_at'] === null, 'technicians cannot confirm redistribution');
-$r = call_endpoint('security_reputation.php', ['session' => $users['admin'], 'post' => ['csrf' => $csrf, 'action' => 'confirm_redistribution', 'id' => $fUnclear]]);
-T::ok(str_contains($r['body'], 'Tick the confirmation') && security_feed_get($fUnclear)['redistribution_confirmed_at'] === null, 'confirmation needs the checkbox');
-$r = call_endpoint('security_reputation.php', ['session' => $users['admin'], 'post' => ['csrf' => $csrf, 'action' => 'confirm_redistribution', 'id' => $fUnclear, 'ack' => 1]]);
-T::ok(security_feed_get($fUnclear)['redistribution_confirmed_by'] !== null, 'an administrator confirms redistribution (recorded)');
-
-// 3.100.2: a permitted feed that is switched off shows why and can be enabled here (it used to stay greyed with no way on).
-db()->prepare('UPDATE security_feed_providers SET enabled = 0, license_acknowledged_at = NULL, license_acknowledged_by = NULL WHERE id = ?')->execute([$fUnclear]);
+// 3.104.2: one step on the page: select feeds (off ones too, for administrators), firewalls and direction, confirm the
+// feeds' terms once, and "Plan protection" enables the feeds, publishes and assigns the template and opens the plan.
+$deps = fn() => (int)db()->query("SELECT COUNT(*) FROM policy_deployments d JOIN policy_templates t ON t.id = d.template_id WHERE t.name = '__rtest__ page'")->fetchColumn();
+$post = fn(array $u, array $in) => call_endpoint('security_reputation.php', ['session' => $u, 'post' => $in + ['csrf' => $csrf, 'action' => 'protect', 'template_name' => '__rtest__ page',
+    'wan_interfaces' => 'wan', 'firewall_ids' => [$fw]]]);
+$r = $post($users['readonly'], ['feeds' => ['rtest-a']]);
+T::ok(in_array($r['status'], [302, 403], true) && $deps() === 0, 'read-only users cannot plan protection (server-side)');
+db()->prepare('UPDATE security_feed_providers SET enabled = 0, license_acknowledged_at = NULL, license_acknowledged_by = NULL, redistribution_confirmed_at = NULL, redistribution_confirmed_by = NULL WHERE id = ?')->execute([$fUnclear]);
+db()->prepare("UPDATE security_feed_providers SET builtin = 1, redistribution = 'unclear' WHERE id = ?")->execute([$fUnclear]);
 $r = call_endpoint('security_reputation.php', ['method' => 'GET', 'session' => $users['admin']]);
-T::ok(str_contains($r['body'], 'permitted, feed off') && str_contains($r['body'], 'value="enable_feed"') && str_contains($r['body'], '(enable it under Feed delivery)'),
-    'a permitted but disabled feed says so and offers Enable');
-$r = call_endpoint('security_reputation.php', ['session' => $users['readonly'], 'post' => ['csrf' => $csrf, 'action' => 'enable_feed', 'id' => $fUnclear, 'license_ack' => 1]]);
-T::ok(!(int)security_feed_get($fUnclear)['enabled'], 'read-only users cannot enable a feed');
-$r = call_endpoint('security_reputation.php', ['session' => $users['admin'], 'post' => ['csrf' => $csrf, 'action' => 'enable_feed', 'id' => $fUnclear]]);
-T::ok(!(int)security_feed_get($fUnclear)['enabled'] && str_contains($r['body'], 'terms permit'), 'enabling needs the terms acknowledgement the first time');
-$thrBefore = security_feed_get($fUnclear)['max_change_pct'];
-$r = call_endpoint('security_reputation.php', ['session' => $users['admin'], 'post' => ['csrf' => $csrf, 'action' => 'enable_feed', 'id' => $fUnclear, 'license_ack' => 1]]);
+T::ok(preg_match('~value="rtest-unclear" id="f-\d+" data-state="enable"([^>]*)>~', $r['body'], $mm) && !str_contains($mm[1], 'disabled') && str_contains($r['body'], 'turned on when you plan'),
+      'administrators can tick a feed that is off (no greyed box); it is turned on when they plan');
+$r = call_endpoint('security_reputation.php', ['method' => 'GET', 'session' => $users['technician']]);
+T::ok((bool)preg_match('~value="rtest-unclear" id="f-\d+" data-state="enable"\s+disabled~', $r['body']) && str_contains($r['body'], 'an administrator can turn it on'),
+      'technicians see that an administrator can turn it on');
+$r = $post($users['technician'], ['feeds' => ['rtest-unclear'], 'terms_ack' => 1]);
+T::ok($deps() === 0 && !(int)security_feed_get($fUnclear)['enabled'] && str_contains($r['body'], 'needs the threat-feed permission'), 'and cannot turn it on by posting');
+$r = $post($users['admin'], ['feeds' => ['rtest-unclear']]);
+T::ok($deps() === 0 && !(int)security_feed_get($fUnclear)['enabled'] && str_contains($r['body'], "Confirm that the selected feeds"), 'turning a feed on needs the one terms confirmation');
+$r = $post($users['admin'], ['feeds' => ['rtest-unclear'], 'terms_ack' => 1, 'firewall_ids' => []]);
+T::ok($deps() === 0 && !(int)security_feed_get($fUnclear)['enabled'], 'without firewalls nothing is enabled or planned');
+$r = $post($users['admin'], ['feeds' => ['rtest-unclear', 'rtest-a'], 'terms_ack' => 1, 'direction' => 'inbound']);
 $after = security_feed_get($fUnclear);
-T::ok((int)$after['enabled'] && $after['license_acknowledged_at'] !== null && $after['max_change_pct'] === $thrBefore, 'an administrator enables it; other settings are kept');
-T::ok(security_rep_delivery_allowed($after)['ok'], 'and its box can now be ticked');
+T::ok((int)$after['enabled'] && $after['license_acknowledged_at'] && $after['redistribution_confirmed_at'], 'the off feed is enabled, its terms and permission to serve it recorded');
+T::ok($r['status'] === 302 && $deps() === 1, 'and the deployment is planned (the page redirects to the plan)');
+$tplId = (int)db()->query("SELECT id FROM policy_templates WHERE name = '__rtest__ page'")->fetchColumn();
+$made['tpl'][] = $tplId;
+$pubRev = (int)db()->query("SELECT COUNT(*) FROM policy_template_revisions WHERE template_id = {$tplId} AND status = 'published'")->fetchColumn();
+$asg = (int)db()->query("SELECT COUNT(*) FROM policy_assignments WHERE template_id = {$tplId} AND scope_type = 'firewall' AND scope_id = {$fw} AND is_active = 1")->fetchColumn();
+T::ok($pubRev === 1 && $asg === 1, 'the template is published and assigned to the firewall');
+$r = $post($users['admin'], ['feeds' => ['rtest-a'], 'direction' => 'both']);
+$asg = (int)db()->query("SELECT COUNT(*) FROM policy_assignments WHERE template_id = {$tplId} AND scope_type = 'firewall' AND scope_id = {$fw} AND is_active = 1")->fetchColumn();
+T::ok($deps() === 2 && $asg === 1, 'planning again replaces the earlier assignment at that firewall');
+T::ok((bool)db()->query("SELECT COUNT(*) FROM audit_log WHERE action = 'security.reputation.protect'")->fetchColumn(), 'planning is audited');
+db()->exec("DELETE FROM policy_assignments WHERE template_id = {$tplId}");
+db()->prepare("UPDATE security_feed_providers SET auth_type = 'header', credential_enc = NULL WHERE id = ?")->execute([$fUnclear]);
+T::eq('key', security_rep_feed_state(security_feed_get($fUnclear))['state'], 'a feed needing an API key that has none is not selectable');
+db()->prepare("UPDATE security_feed_providers SET auth_type = 'none' WHERE id = ?")->execute([$fUnclear]);
+$r = call_endpoint('security_reputation.php', ['session' => $users['admin'], 'post' => ['csrf' => $csrf, 'action' => 'withdraw_redistribution', 'id' => $fUnclear]]);
+T::ok(security_feed_get($fUnclear)['redistribution_confirmed_at'] === null, 'an administrator can withdraw the permission to serve a feed');
+
+// Terms that say "not allowed" are never overridden by the page's general confirmation.
+db()->prepare("UPDATE security_feed_providers SET redistribution = 'not_allowed', enabled = 0, redistribution_confirmed_at = NULL WHERE id = ?")->execute([$fUnclear]);
+T::eq('no', security_rep_feed_state(security_feed_get($fUnclear))['state'], 'a feed whose terms forbid serving it to firewalls cannot be selected');
+$r = $post($users['admin'], ['feeds' => ['rtest-unclear'], 'terms_ack' => 1]);
+T::ok(!(int)security_feed_get($fUnclear)['enabled'] && str_contains($r['body'], 'do not allow serving'), 'and posting it anyway is refused');
+// Threat feeds page: Turn on / Turn off, and the per-feed licence confirmation.
+$r = call_endpoint('security_feeds.php', ['session' => $users['technician'], 'post' => ['csrf' => $csrf, 'action' => 'confirm_redistribution', 'id' => $fUnclear, 'ack' => 1]]);
+T::ok(security_feed_get($fUnclear)['redistribution_confirmed_at'] === null, 'technicians cannot confirm permission to serve a feed');
+call_endpoint('security_feeds.php', ['session' => $users['admin'], 'post' => ['csrf' => $csrf, 'action' => 'confirm_redistribution', 'id' => $fUnclear, 'ack' => 1]]);
+T::ok(security_feed_get($fUnclear)['redistribution_confirmed_at'] !== null && security_rep_feed_state(security_feed_get($fUnclear))['state'] === 'enable',
+      'an administrator with a licence confirms it for that feed on the feeds page; it becomes selectable');
+db()->prepare('UPDATE security_feed_providers SET license_acknowledged_at = NULL WHERE id = ?')->execute([$fUnclear]);
+$r = call_endpoint('security_feeds.php', ['session' => $users['admin'], 'post' => ['csrf' => $csrf, 'action' => 'toggle', 'id' => $fUnclear, 'on' => 1, 'license_ack' => 1]]);
+$f = security_feed_get($fUnclear);
+T::ok((int)$f['enabled'] && $f['license_acknowledged_at'] !== null && str_contains($r['body'], 'is on'), 'Turn on enables the feed and records the terms confirmation');
+$r = call_endpoint('security_feeds.php', ['session' => $users['admin'], 'post' => ['csrf' => $csrf, 'action' => 'toggle', 'id' => $fUnclear]]);
+T::ok(!(int)security_feed_get($fUnclear)['enabled'] && str_contains($r['body'], 'is off'), 'Turn off disables it');
+$r = call_endpoint('security_feeds.php', ['method' => 'GET', 'session' => $users['admin']]);
+T::ok(str_contains($r['body'], 'Not for serving to firewalls') && str_contains($r['body'], '>Turn on<') && !str_contains($r['body'], 'redistribution: not allowed'), 'the feeds page states terms in plain words with a Turn on button');
 
 exit(T::summary());
