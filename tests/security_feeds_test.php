@@ -349,4 +349,11 @@ T::ok($r['status'] === 200 && str_contains($r['body'], 'Added 45.9.9.9/32'), 'te
 $r = call_endpoint('security_feeds.php', ['session' => $users['admin'], 'post' => ['csrf' => 'wrong', 'action' => 'refresh', 'id' => $fid2]]);
 T::ok(str_contains($r['body'], 'Invalid CSRF token'), 'CSRF enforced');
 
+// 3.104.3: an enabled feed with a last success time ("updated ... ago") crashed the page in production (timeAgo was not
+// loaded); every earlier render here had feeds that had never succeeded.
+db()->prepare('UPDATE security_feed_providers SET enabled = 1, last_success_at = DATE_SUB(NOW(), INTERVAL 2 HOUR) WHERE id = ?')->execute([$fid2]);
+$r = call_endpoint('security_feeds.php', ['method' => 'GET', 'session' => $users['admin']]);
+T::ok($r['status'] === 200 && !preg_match('/(Fatal error|Uncaught|Warning|Notice):/', $r['body'] . ($r['stderr'] ?? '')) && str_contains($r['body'], 'updated 2'),
+      'the feeds page renders a feed that has downloaded successfully ("updated 2h ago")');
+
 exit(T::summary());
