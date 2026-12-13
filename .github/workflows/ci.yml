@@ -442,6 +442,11 @@ jobs:
       - name: Exposure scoring suite
         run: php tests/exposure_scoring_test.php
 
+      # VPN designer: design pairs, allocation across a design, cross-link conflicts, one coordinated
+      # site-to-site deployment per link, permissions and page.
+      - name: VPN designer suite
+        run: php tests/vpn_designer_test.php
+
       # A call to a function that does not exist is a fatal that only appears
       # when that line is reached. verify2fa.php called clear2FA() on a correct
       # code; two-factor could not be completed by anyone.
