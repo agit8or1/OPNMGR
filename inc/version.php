@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-13'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Exposure and risk'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'VPN designer'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,17 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.100.0',
+            'date' => '2026-12-13',
+            'type' => 'minor',
+            'title' => 'VPN designer',
+            'changes' => [
+                'NEW: VPN designer: connect several sites at once (point to point, hub and spoke, full or partial mesh, primary and backup hubs)',
+                'NEW: Preview with a diagram and an equivalent table, allocation across the design, and conflicts the single-link wizard cannot see',
+                'NEW: Each link is planned through the normal site-to-site service with the same approval and all-or-nothing rollback',
+            ],
+        ],
         [
             'version' => '3.99.0',
             'date' => '2026-12-13',

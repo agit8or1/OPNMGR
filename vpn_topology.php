@@ -33,6 +33,7 @@ include __DIR__ . '/inc/header.php';
             </small>
         </div>
         <div class="d-flex gap-1 mt-2 mt-md-0">
+            <a class="btn btn-sm btn-outline-primary" href="/vpn_designer.php"><i class="fas fa-bezier-curve me-1"></i>Designer</a>
             <a class="btn btn-sm btn-outline-primary" href="/vpn_diagnostics.php"><i class="fas fa-stethoscope me-1"></i>Diagnostics</a>
             <button class="btn btn-sm btn-outline-secondary" id="btn-refresh" type="button"><i class="fas fa-sync me-1"></i>Refresh</button>
         </div>

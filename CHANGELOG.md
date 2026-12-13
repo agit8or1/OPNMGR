@@ -6,6 +6,22 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.100.0
+**Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+VPN Manager: the **VPN designer**. See [docs/VPN_MANAGER.md](docs/VPN_MANAGER.md#vpn-designer-31000).
+
+- **Designs:** point to point, hub and spoke, full mesh, partial mesh, primary and backup hubs.
+- **Preview:** a diagram and an equivalent accessible table. Transfer networks and ports are allocated across the
+  whole design. Conflicts the single-link wizard cannot see are flagged: overlapping remote networks behind one
+  firewall, routes an existing peer already carries, own-network overlap, existing links, WireGuard never configured.
+  Offline sites are warnings.
+- **Creating:** one all-or-nothing site-to-site deployment per link through the normal service; conflicting links are
+  skipped. Nothing is applied before approval.
+- **Tests:** `tests/vpn_designer_test.php` (23 checks).
+
+---
+
 ## Version 3.99.0
 **Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 

@@ -201,3 +201,32 @@ The deployment page shows an *All or nothing* banner, and each target's detail s
 - One link per pair of firewalls.
 - Not applied to a real pair of firewalls yet: tested on the sanitized OPNsense 26.7 fixtures with simulated agents.
 
+## VPN designer (3.100.0)
+
+*Network > VPN designer* connects several sites at once with WireGuard site-to-site links.
+
+1. **Choose a design.**
+   - **Point to point:** two firewalls.
+   - **Hub and spoke:** a hub linked to each spoke.
+   - **Full mesh:** every pair; at least three firewalls.
+   - **Partial mesh:** the pairs you pick.
+   - **Primary and backup hubs:** every site linked to both hubs.
+2. **Preview.** The preview draws the proposed links, with a table that has the same content. For every link it shows
+   the transfer network, the ports, and the networks each side offers.
+   - Transfer networks and ports are allocated across the whole design, so links never clash with each other.
+   - **Conflicts block a link:**
+     - two remote sites with overlapping networks behind the same firewall;
+     - a network an existing WireGuard peer already routes;
+     - overlap with a firewall's own networks;
+     - an existing link between the pair;
+     - WireGuard never configured on a firewall.
+   - **Offline sites are warnings.** The link still rolls back if a site does not check in during the apply window.
+3. **Plan the links.** Each link without a conflict becomes its own all-or-nothing site-to-site deployment, made by
+   the same service as *Connect two locations*: the same permission (`vpn.configure`), validation, plan, approval and
+   rollback. Nothing reaches a firewall until each deployment is approved and applied.
+
+Limits:
+- A design makes at most 20 links at a time.
+- Spokes reach the hub's networks; spoke-to-spoke traffic through the hub is not routed.
+- Health, traffic and diagnostics stay on *VPN topology*.
+

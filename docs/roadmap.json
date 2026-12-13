@@ -998,8 +998,11 @@
     },
     {
       "id": "vpn.designer", "category": "vpn", "title": "Visual VPN topology designer and topology templates",
-      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "Not started; the read-only topology view exists (vpn.topology items)."
+      "scope": "current", "development": "partial", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.100.0: VPN designer page with reusable designs (point to point, hub and spoke, full mesh, partial mesh, primary and backup hubs). The preview draws the proposed links (diagram plus an equivalent accessible table), allocates distinct transfer networks and per-firewall ports across the whole design, and finds conflicts the single-link wizard cannot: two remote sites with overlapping networks behind one firewall, networks an existing WireGuard peer already routes, overlap with a firewall's own networks, existing links, WireGuard never configured; offline sites are warnings. Creating calls the normal site-to-site service per link (same permissions, validation, plan, approval, all-or-nothing rollback). Not built: drag-and-drop editing, live health and traffic on the designer itself (they stay on VPN topology), launching diagnostics from it, spoke-to-spoke routing through the hub, saved designs. Never run against a real firewall.",
+      "implementation": ["inc/vpn/designer.php", "vpn_designer.php"],
+      "tests": ["tests/vpn_designer_test.php"],
+      "docs": "docs/VPN_MANAGER.md"
     },
     {
       "id": "msp.map_location", "category": "msp", "title": "Firewall map location from the site or customer address",
