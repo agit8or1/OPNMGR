@@ -12,6 +12,6 @@
     "@eslint/js": "10.0.1",
     "eslint": "10.16.0",
     "globals": "17.15.0",
-    "puppeteer": "25.19.0"
+    "puppeteer": "26.1.0"
   }
 }
