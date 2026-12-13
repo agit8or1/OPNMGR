@@ -408,10 +408,10 @@
     },
     {
       "id": "vpn.manage", "category": "vpn", "title": "Create and edit VPN tunnels from OPNManager",
-      "scope": "current", "development": "early", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "Requested 2026-12-12 as the VPN Manager; broken down into vpn.remote_access (built in 3.95.0), vpn.site_to_site and vpn.designer (not started). OpenVPN and IPsec writes come after WireGuard. Writes go through the policy pipeline, so they are preview-only outside lab firewalls until policy.apply is validated on a real device.",
-      "implementation": ["inc/vpn/remote_access.php", "inc/policy/render.php"],
-      "tests": ["tests/vpn_remote_access_test.php"]
+      "scope": "current", "development": "partial", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "Requested 2026-12-12 as the VPN Manager; broken down into vpn.remote_access (built in 3.95.0), vpn.site_to_site (built in 3.96.0) and vpn.designer (not started). OpenVPN and IPsec writes come after WireGuard. Writes go through the policy pipeline, so they are preview-only outside lab firewalls until policy.apply is validated on a real device.",
+      "implementation": ["inc/vpn/remote_access.php", "inc/vpn/site_to_site.php", "inc/policy/render.php"],
+      "tests": ["tests/vpn_remote_access_test.php", "tests/vpn_site_to_site_test.php"]
     },
     {
       "id": "cert.telemetry", "category": "cert", "title": "Certificate expiry and in-use telemetry",
@@ -973,8 +973,11 @@
     },
     {
       "id": "vpn.site_to_site", "category": "vpn", "title": "WireGuard site-to-site 'Connect two locations' (from a firewall) with coordinated rollback",
-      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "Not started."
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.96.0: from either firewall's VPN tab, choose another verified OPNsense firewall in scope; transfer /30, ports, endpoints and networks are suggested from both backups. One template per link renders each side (keys, mirrored addresses, routes, endpoint, aliases, two rules) and one deployment with the new all_or_nothing coordination applies both together, confirms both only after both read-backs and a fresh handshake reported by both agents, and rolls both back if either fails or the tunnel does not come up before the deadline. Route-safety blockers: own interface networks, the manager, the firewall's WAN, the other endpoint. Tested on the sanitized fixtures with simulated agents; not applied to a real pair yet.",
+      "implementation": ["inc/vpn/site_to_site.php", "vpn_site_to_site.php", "inc/policy/deploy.php", "database/migrations/0045_vpn_site_to_site.sql"],
+      "tests": ["tests/vpn_site_to_site_test.php"],
+      "docs": "docs/VPN_MANAGER.md"
     },
     {
       "id": "vpn.designer", "category": "vpn", "title": "Visual VPN topology designer and topology templates",

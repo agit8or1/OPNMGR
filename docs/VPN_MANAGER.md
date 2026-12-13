@@ -6,7 +6,7 @@ firewall's tunnels and, below them, the VPN Manager's tools.
 | Increment | Status |
 |---|---|
 | WireGuard remote access (people to a site) | 3.95.0 |
-| WireGuard site to site ("Connect two locations") | next |
+| WireGuard site to site ("Connect two locations") | 3.96.0 |
 | Visual designer, OpenVPN and IPsec | later |
 
 ## How a change reaches the firewall
@@ -130,3 +130,70 @@ The policy pipeline records its own entries for the revision, deployment, approv
 - No per-client network restrictions.
 - An existing instance cannot be adopted.
 - Never applied to a real firewall yet: tested on the sanitized OPNsense 26.7 configurations in `tests/fixtures/`.
+
+## WireGuard site to site (3.96.0)
+
+*Site-to-site links (WireGuard)* on the VPN tab connects this firewall's networks with another managed OPNsense
+firewall in your scope:
+
+1. **Choose the other firewall.** Verified OPNsense only; firewalls already linked to this one are not offered.
+2. **Review the settings,** suggested from both firewalls' newest backups:
+   - **Link name.**
+   - **Transfer network:** a free `/30` from `10.255.0.0/16`. This side takes `.1`, the other side `.2`.
+   - **For each side:** the public address (WAN), a UDP port neither firewall uses, the WAN interface, and the networks
+     the other site may reach (its LAN networks).
+3. **Plan the link.** One template (`VPN link #<id>`, managed by the VPN Manager) is deployed to **both** firewalls in
+   **one all-or-nothing deployment**.
+
+The link is listed on both firewalls' VPN tabs, with the other site, both network lists, the last deployment and the
+last handshake. Remove it from either side.
+
+### What each side gets
+
+Each firewall renders its own side from the same revision:
+- **Instance:** its own key, the transfer address and the UDP port.
+- **Peer:** the other side's public key and the shared preshared key. Its allowed IPs are the other side's transfer
+  address plus the other side's networks, which OPNsense routes into the tunnel. Its endpoint is the other side's
+  public address and port, with keepalive.
+- **Aliases:** `OPNMGR_WG_S2S_<id>_LOCAL` and `OPNMGR_WG_S2S_<id>_REMOTE`.
+- **Two rules:**
+  - pass UDP on the WAN to the firewall on its port;
+  - pass from the other site's networks to this site's networks on the `wireguard` group.
+
+### Route safety
+
+**The settings are refused when:**
+- networks overlap between the sites;
+- a network is a default route;
+- the transfer network is not an aligned private `/30`.
+
+**The plan is blocked when a network routed into the tunnel would capture:**
+- one of the firewall's own interface networks;
+- the manager's addresses (`policy_manager_source_ips`);
+- the firewall's own WAN address;
+- the other site's endpoint (the tunnel would route itself and never come up).
+
+### All-or-nothing deployments
+
+The policy pipeline gained `coordination = all_or_nothing` (also usable by other features). Applying a link:
+
+1. Both firewalls apply **at the same time**, each with the longer recovery window
+   `policy_coordinated_window_seconds` (default 1800 s).
+2. Each is verified by read-back as usual, then waits as **awaiting peers** instead of confirming.
+3. When every firewall is verified **and** each agent reports a WireGuard handshake with the other side's key
+   (`link_check`: reported after the apply, and at most 5 minutes old when reported), all confirms are queued.
+4. **Roll back together:**
+   - if any firewall fails or is rolled back, every other one still applying, verifying or waiting is rolled back;
+   - if no handshake arrives by 3 minutes before the earliest recovery deadline, all are rolled back.
+
+   Each device also reverts on its own at its deadline, so a lost manager cannot leave half a link.
+
+The deployment page shows an *All or nothing* banner, and each target's detail says what it is waiting for.
+
+### Limits
+
+- Both sites need a reachable public endpoint. There is no NAT-only side yet.
+- IPv4 only.
+- One link per pair of firewalls.
+- Not applied to a real pair of firewalls yet: tested on the sanitized OPNsense 26.7 fixtures with simulated agents.
+

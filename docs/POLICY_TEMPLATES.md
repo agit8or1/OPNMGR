@@ -158,6 +158,16 @@ Each deployment goes through these steps:
     partner is `secondary_verify`: it is checked by read-back and never
     written. Deploying to the secondary on its own is blocked.
 
+### Coordinated deployments (3.96.0)
+
+A deployment created with `coordination = all_or_nothing` (VPN site-to-site links) changes steps 5 to 9:
+
+- every target starts at once, with `policy_coordinated_window_seconds` (default 1800) as its recovery window;
+- a verified target waits as `awaiting_peers` instead of confirming;
+- confirms are queued for all targets only when every one is verified and the optional `link_check` passes: a fresh
+  WireGuard handshake with the given peer key, reported by each firewall's agent;
+- one failure, or no link check 3 minutes before the earliest deadline, rolls every in-flight target back.
+
 ## Compliance and drift
 
 `cron/policy_compliance.php` and the Compliance page re-plan every effective

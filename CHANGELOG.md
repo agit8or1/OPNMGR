@@ -6,6 +6,45 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.96.0
+**Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+VPN Manager, second increment: **connect two locations** with WireGuard. See [docs/VPN_MANAGER.md](docs/VPN_MANAGER.md).
+
+- **Site-to-site links.** From either firewall's VPN tab, choose another verified OPNsense firewall in your scope.
+  Settings are suggested from both backups:
+  - a free /30 transfer network;
+  - a port neither firewall uses;
+  - both WAN addresses;
+  - each site's LAN networks.
+
+  One template per link renders each firewall's side: its keys, mirrored transfer addresses, the routes to the other
+  site, the other site's endpoint, two aliases and two rules.
+- **All or nothing.** New policy-pipeline coordination for multi-firewall changes:
+  - both firewalls apply together, with a longer recovery window;
+  - each is verified by read-back;
+  - both are confirmed only once **each agent reports a handshake with the other side**;
+  - if either fails, or the tunnel does not come up before the deadline, both are rolled back.
+
+  The deployment page explains it, and targets show *awaiting peers* while they wait.
+- **Route safety.** Links are refused when:
+  - the sites' networks overlap;
+  - a network is a default route;
+  - routing a network into the tunnel would capture a firewall's own interface network, its WAN address, the
+    manager, or the other site's endpoint.
+- **Database:** migration `0045_vpn_site_to_site` adds `vpn_wg_links`, `policy_deployments.coordination` and
+  `link_check`, and the `awaiting_peers` target status.
+- **Tests:** `tests/vpn_site_to_site_test.php`, 52 checks:
+  - mirror-image plans on both fixtures;
+  - route-safety blockers;
+  - a coordinated apply confirmed only after handshakes on both sides;
+  - one side failing, so the other is rolled back;
+  - no handshake before the deadline, so both are rolled back;
+  - removal;
+  - permissions and scope across both firewalls.
+
+---
+
 ## Version 3.95.0
 **Released**: December 12, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 
