@@ -19,8 +19,8 @@ if (!function_exists('vpn_alert_roles')) {
     /** objectKey ("wireguard/wg0:abc") => site_to_site | remote_access | unknown, for one firewall. Cached per request. */
     function vpn_alert_roles(int $firewallId, bool $reset = false): array
     {
-        static $cache = [];
-        if ($reset) { $cache = []; }
+        $cache = &$GLOBALS['__vpn_alert_roles'];
+        if ($reset || !is_array($cache)) { $cache = []; }
         if (isset($cache[$firewallId])) {
             return $cache[$firewallId];
         }
@@ -28,21 +28,84 @@ if (!function_exists('vpn_alert_roles')) {
         try {
             $fw = platform_firewall($firewallId);
             if ($fw) {
-                $device = vpn_collect_device($fw);
-                $classify = [];
-                try { $classify = vpn_pairings_index(vpn_pairings_load())['classify'] ?? []; } catch (Throwable $e) {}
-                foreach (vpn_build_endpoints($device) as $ep) {
-                    if (empty($ep['runtime'])) { continue; }
-                    $role = (string)($classify[$ep['key']] ?? $ep['role'] ?? 'unknown');
-                    if ($role === 'external') { $role = 'site_to_site'; }   // a link to a third party is still a site link
-                    if (!in_array($role, ['site_to_site', 'remote_access'], true)) { $role = 'unknown'; }
-                    $out[$ep['runtime']['vpn_type'] . '/' . $ep['runtime']['name']] = $role;
-                }
+                $out = vpn_alert_roles_from_device(vpn_collect_device($fw), vpn_alert_classify());
             }
         } catch (Throwable $e) {
             error_log('vpn_alert_roles: ' . $e->getMessage());
         }
         return $cache[$firewallId] = $out;
+    }
+
+    /** Operator classifications from the pairings table, loaded once per request. */
+    function vpn_alert_classify(): array
+    {
+        if (!isset($GLOBALS['__vpn_alert_classify'])) {
+            $GLOBALS['__vpn_alert_classify'] = [];
+            try { $GLOBALS['__vpn_alert_classify'] = vpn_pairings_index(vpn_pairings_load())['classify'] ?? []; } catch (Throwable $e) {}
+        }
+        return $GLOBALS['__vpn_alert_classify'];
+    }
+
+    /** objectKey => role for one collected device (see vpn_collect_device()). */
+    function vpn_alert_roles_from_device(array $device, array $classify): array
+    {
+        $out = [];
+        foreach (vpn_build_endpoints($device) as $ep) {
+            if (empty($ep['runtime'])) { continue; }
+            $role = (string)($classify[$ep['key']] ?? $ep['role'] ?? 'unknown');
+            if ($role === 'external') { $role = 'site_to_site'; }   // a link to a third party is still a site link
+            if (!in_array($role, ['site_to_site', 'remote_access'], true)) { $role = 'unknown'; }
+            $out[$ep['runtime']['vpn_type'] . '/' . $ep['runtime']['name']] = $role;
+        }
+        return $out;
+    }
+
+    /**
+     * Fill the role cache for many firewalls with a fixed number of statements (dashboard, health summary): one query
+     * per table instead of one device collection per firewall. Uses the cached configuration slice as stored; a
+     * firewall without one falls back to vpn_alert_roles() (which parses and caches it).
+     */
+    function vpn_alert_roles_prefetch(array $firewallIds): void
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $firewallIds))));
+        $cache = &$GLOBALS['__vpn_alert_roles'];
+        if (!is_array($cache)) { $cache = []; }
+        $ids = array_values(array_filter($ids, fn($id) => !isset($cache[$id])));
+        if (!$ids) { return; }
+        try {
+            $in = implode(',', array_fill(0, count($ids), '?'));
+            $q = function (string $sql) use ($ids): array { $st = db()->prepare($sql); $st->execute($ids); return $st->fetchAll(PDO::FETCH_ASSOC); };
+            $fws = [];
+            foreach ($q("SELECT id, hostname, wan_ip FROM firewalls WHERE id IN ($in)") as $f) {
+                $fws[(int)$f['id']] = ['id' => (int)$f['id'], 'hostname' => (string)$f['hostname'], 'wan_ip' => $f['wan_ip'],
+                                       'config' => null, 'runtime' => [], 'activity' => []];
+            }
+            foreach ($q("SELECT firewall_id, slice FROM vpn_config_cache WHERE firewall_id IN ($in)") as $c) {
+                if (isset($fws[(int)$c['firewall_id']])) { $fws[(int)$c['firewall_id']]['config'] = json_decode((string)$c['slice'], true) ?: null; }
+            }
+            foreach ($q("SELECT * FROM firewall_vpn_tunnels WHERE firewall_id IN ($in) ORDER BY firewall_id, vpn_type, name") as $t) {
+                if (isset($fws[(int)$t['firewall_id']])) { $fws[(int)$t['firewall_id']]['runtime'][] = $t; }
+            }
+            try {
+                foreach ($q("SELECT * FROM vpn_activity WHERE firewall_id IN ($in)") as $a) {
+                    if (isset($fws[(int)$a['firewall_id']])) { $fws[(int)$a['firewall_id']]['activity'][$a['vpn_type'] . '|' . $a['name']] = $a; }
+                }
+            } catch (Throwable $e) {}
+            // A firewall with no backup has no configuration to read: its roles come from telemetry alone, exactly as
+            // vpn_collect_device() would give. One with backups but no cached slice yet is left to vpn_alert_roles(),
+            // which parses and caches it, so the next request is batched too.
+            $hasBackup = [];
+            foreach ($q("SELECT DISTINCT firewall_id FROM backups WHERE firewall_id IN ($in)") as $b) {
+                $hasBackup[(int)$b['firewall_id']] = true;
+            }
+            $classify = vpn_alert_classify();
+            foreach ($fws as $id => $device) {
+                if ($device['config'] === null && isset($hasBackup[$id])) { continue; }
+                $cache[$id] = vpn_alert_roles_from_device($device, $classify);
+            }
+        } catch (Throwable $e) {
+            error_log('vpn_alert_roles_prefetch: ' . $e->getMessage());
+        }
     }
 
     /** The default for a role: true (alert), false (no alert) or null (no opinion: use the global setting). */
@@ -118,7 +181,9 @@ if (!function_exists('vpn_alert_roles')) {
             $sql .= ' AND firewall_id IN (' . implode(',', array_map('intval', $firewallIds)) . ')';
         }
         $out = [];
-        foreach (db()->query($sql)->fetchAll(PDO::FETCH_ASSOC) as $t) {
+        $down = db()->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+        vpn_alert_roles_prefetch(array_column($down, 'firewall_id'));
+        foreach ($down as $t) {
             if (vpn_alert_state((int)$t['firewall_id'], $t['vpn_type'] . '/' . $t['name'])['enabled']) {
                 $out[(int)$t['firewall_id']] = ($out[(int)$t['firewall_id']] ?? 0) + 1;
             }
