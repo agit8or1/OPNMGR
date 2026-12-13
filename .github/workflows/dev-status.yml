@@ -33,7 +33,7 @@ jobs:
     outputs:
       changed: ${{ steps.regen.outputs.changed }}
     steps:
-      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0           # reconciliation reads the pushed commits
           persist-credentials: false
@@ -82,7 +82,7 @@ jobs:
     env:
       BRANCH: dev-status/regenerate
     steps:
-      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Regenerate and push a branch for a pull request
         run: |
           php scripts/dev_status.php
