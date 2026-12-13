@@ -18,6 +18,13 @@ a database backup first.
 
 ---
 
+## Upgrading to 3.104.0
+
+Migration `0052_two_person_approval.sql` (three columns on `policy_deployments`). Two-person approval is off until an
+administrator turns it on under **Settings > Change approval**; add a second administrator first.
+
+---
+
 ## Upgrading to 3.103.2
 
 No migration. The dashboard map switches to `https://tile.openstreetmap.org` and sends the page's origin as Referer, as

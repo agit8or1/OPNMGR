@@ -6,6 +6,23 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.104.0
+**Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+### New
+- **Two-person approval** (*Settings > Change approval*, off by default): for high-impact changes or for every change,
+  the person who planned a deployment, or re-planned one of its targets, cannot approve it; another approver must.
+  High impact: management access restrictions, IP reputation or geographic blocking, site-to-site tunnels, the
+  emergency block table, block or reject rules, or three or more firewalls. Enforced on the server for every change
+  that goes through approval (policy templates, security profiles, VPN wizards); the deployment page explains it; the
+  audit log names both people. Emergency blocking is not affected. See
+  [docs/SECURITY_CENTER.md](docs/SECURITY_CENTER.md#two-person-approval-31040).
+
+### Upgrade
+Migration `0052_two_person_approval.sql` adds three columns to `policy_deployments`.
+
+---
+
 ## Version 3.103.2
 **Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 

@@ -18,5 +18,6 @@ require_once __DIR__ . '/model.php';
 require_once __DIR__ . '/assignment.php';
 require_once __DIR__ . '/render.php';
 require_once __DIR__ . '/device.php';
+require_once __DIR__ . '/two_person.php';
 require_once __DIR__ . '/deploy.php';
 require_once __DIR__ . '/compliance.php';

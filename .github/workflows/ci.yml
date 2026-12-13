@@ -423,6 +423,11 @@ jobs:
       - name: Dashboard suite
         run: php tests/dashboard_test.php
 
+      # Optional two-person approval (3.104.0): impact classification, planner cannot approve when required,
+      # re-planners count, the system never does, audit records, page and settings permissions.
+      - name: Two-person approval suite
+        run: php tests/two_person_test.php
+
       # VPN Manager: WireGuard remote access planned and applied through the policy pipeline (keys, plans on the
       # OPNsense fixtures, revoke / rotate / remove, clashes, permissions, no client private key stored).
       - name: VPN remote access suite

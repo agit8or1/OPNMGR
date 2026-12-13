@@ -95,6 +95,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       $notice = $slr['ok'] ? 'Management server location saved.' : 'Location not saved: ' . $slr['error'];
     }
 
+    // Two-person approval for policy deployments (3.104.0)
+    if (!empty($_POST['save_two_person'])) {
+      require_once __DIR__ . '/inc/policy/policy.php';
+      $tpr = policy_two_person_set((string)($_POST['two_person_mode'] ?? ''));
+      $notice = $tpr['ok'] ? 'Change approval saved.' : 'Change approval not saved: ' . $tpr['error'];
+    }
+
     // Dashboard map tiles (3.103.0; modes, reset and OpenStreetMap policy compliance 3.103.2)
     if (!empty($_POST['save_map_tiles']) || !empty($_POST['reset_map_tiles'])) {
       require_once __DIR__ . '/inc/dashboard/map_tiles.php';
@@ -336,6 +343,30 @@ include __DIR__ . '/inc/header.php';
               <input class="form-control form-control-sm" id="sl-lon" name="server_location_lon" inputmode="decimal" value="<?= $sl_mode === 'coordinates' ? htmlspecialchars((string)$sl_cur['longitude']) : '' ?>"></div>
           </div>
           <div><button class="btn btn-sm btn-primary" name="save_server_location" value="1">Save location</button></div>
+        </form>
+      </div>
+    </div>
+  </div>
+  <?php require_once __DIR__ . '/inc/policy/policy.php'; $tpMode = policy_two_person_mode(); $tpApprovers = policy_two_person_approvers(); ?>
+  <div class="col-md-6" id="change_approval">
+    <div class="card h-100">
+      <div class="card-body p-3">
+        <h6 class="card-title"><i class="fas fa-user-check me-2 text-info"></i>Change approval</h6>
+        <p class="card-text text-muted small mb-2">Every change to a firewall (policies, security profiles, VPNs) is planned, then approved, then applied.
+          Two-person approval stops the person who planned a change from also approving it. High impact means management restrictions,
+          IP reputation or geographic blocking, site-to-site tunnels, the emergency table, block rules, or three or more firewalls at once.
+          Emergency blocking is never delayed by it.</p>
+        <form method="post" class="vstack gap-2">
+          <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
+          <div role="radiogroup" aria-label="Two-person approval" class="vstack gap-1">
+            <?php foreach (policy_two_person_modes() as $k => $l): ?>
+            <div class="form-check"><input class="form-check-input" type="radio" name="two_person_mode" id="tp-<?= $k ?>" value="<?= $k ?>" <?= $tpMode === $k ? 'checked' : '' ?>>
+              <label class="form-check-label small" for="tp-<?= $k ?>"><?= htmlspecialchars($l) ?></label></div>
+            <?php endforeach; ?>
+          </div>
+          <?php if ($tpApprovers < 2): ?><div class="alert alert-warning small py-1 mb-0" role="note">Only <?= (int)$tpApprovers ?> active user may approve changes.
+            With two-person approval on, changes that need it cannot be approved until a second administrator exists.</div><?php endif; ?>
+          <div><button class="btn btn-sm btn-primary" name="save_two_person" value="1">Save change approval</button></div>
         </form>
       </div>
     </div>
