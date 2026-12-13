@@ -270,26 +270,70 @@ $k = dashboard_data([], ['customer_id' => $C['Bravo']], true)['kpis']['cards'];
 T::ok($k['down']['value'] === '1' && $k['incidents']['value'] === '1', 'the summary cards follow the filter');
 
 // ---------------------------------------------------------------------------------------------------------------------
-T::group('Map tiles');
+T::group('Map tiles (OpenStreetMap policy, 3.103.2)');
 require_once TEST_ROOT . '/inc/dashboard/map_tiles.php';
-$savedTiles = db()->query("SELECT name, value FROM settings WHERE name IN ('dashboard_map_tile_url', 'dashboard_map_attribution')")->fetchAll(PDO::FETCH_KEY_PAIR);
-T::ok(dashboard_map_tile_url_error('https://{s}.tiles.example.net/{z}/{x}/{y}.png') === null && dashboard_map_tile_url_error('/tiles/{z}/{x}/{y}.png') === null, 'https providers and self-hosted paths are accepted');
-foreach (['http://tiles.example.net/{z}/{x}/{y}.png' => 'plain http', 'https://tiles.example.net/{z}/{x}.png' => 'no {y}', "https://x.example.net/{z}/{x}/{y}.png' onerror='a" => 'quotes',
-          '//evil.example/{z}/{x}/{y}' => 'protocol-relative', 'javascript:alert(1)//{z}{x}{y}' => 'a script URL', 'https://*.example.net/{z}/{x}/{y}' => 'a wildcard host'] as $u => $why) {
-    T::ok(dashboard_map_tile_url_error($u) !== null, "a tile URL with {$why} is refused");
+$savedTiles = db()->query("SELECT name, value FROM settings WHERE name LIKE 'dashboard\\_map\\_%'")->fetchAll(PDO::FETCH_KEY_PAIR);
+$setRaw = function (string $url, string $attr = '') {
+    $q = db()->prepare('INSERT INTO settings (name, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)');
+    $q->execute(['dashboard_map_tile_url', $url]);
+    $q->execute(['dashboard_map_attribution', $attr]);
+    dashboard_map_tiles(true);
+};
+$csp = function (): array {
+    $out = shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg('putenv("DB_NAME=' . getenv('DB_NAME') . '"); require "' . TEST_ROOT . '/inc/bootstrap_agent.php"; require "' . TEST_ROOT . '/inc/dashboard/map_tiles.php"; echo json_encode([dashboard_map_tile_csp_source(), dashboard_map_tile_connect_source()]);'));
+    return json_decode((string)$out, true) ?: ['?', '?'];
+};
+$setRaw('');
+$t = dashboard_map_tiles();
+T::eq('https://tile.openstreetmap.org/{z}/{x}/{y}.png', $t['url'], 'the default is exactly the canonical OpenStreetMap URL (no {s} subdomains)');
+T::eq('strict-origin-when-cross-origin', $t['referrer_policy'], 'OpenStreetMap gets the origin as Referer (its policy forbids suppressing it)');
+T::eq(['https://tile.openstreetmap.org', 'https://tile.openstreetmap.org'], $csp(), 'the CSP allows exactly tile.openstreetmap.org for images and the block check, no wildcard');
+foreach (['https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', 'https://a.tile.openstreetmap.org/{z}/{x}/{y}.png', 'http://tile.openstreetmap.org/{z}/{x}/{y}.png'] as $legacy) {
+    $setRaw($legacy, 'whatever');
+    T::ok(dashboard_map_tiles()['url'] === DASHBOARD_TILE_OSM && dashboard_map_tiles()['mode'] === 'osm', "a saved legacy OpenStreetMap URL ({$legacy}) is served as the canonical one");
 }
 $as('admin');
-T::ok(!dashboard_map_tiles_save('https://{s}.tiles.example.net/{z}/{x}/{y}.png', '')['ok'], 'a provider without attribution is refused');
-T::ok(!dashboard_map_tiles_save('https://{s}.tiles.example.net/{z}/{x}/{y}.png', '<a href=x>map</a>')['ok'], 'attribution is plain text');
-T::ok(dashboard_map_tiles_save('https://{s}.tiles.example.net:8443/{z}/{x}/{y}.png', 'Tiles by Example')['ok'], 'a valid provider is saved');
-$t = db()->query("SELECT value FROM settings WHERE name = 'dashboard_map_tile_url'")->fetchColumn();
-T::eq('https://{s}.tiles.example.net:8443/{z}/{x}/{y}.png', $t, 'and stored');
-T::ok((bool)db()->query("SELECT COUNT(*) FROM audit_log WHERE action = 'settings.dashboard_map_tiles'")->fetchColumn(), 'the change is audited');
-$out = shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg('putenv("DB_NAME=' . getenv('DB_NAME') . '"); require "' . TEST_ROOT . '/inc/bootstrap_agent.php"; require "' . TEST_ROOT . '/inc/dashboard/map_tiles.php"; echo dashboard_map_tile_csp_source();'));
-T::eq('https://*.tiles.example.net:8443', trim((string)$out), 'the provider\'s origin (and nothing else) is added to the Content-Security-Policy');
-foreach (['dashboard_map_tile_url', 'dashboard_map_attribution'] as $k) {
-    db()->prepare('INSERT INTO settings (name, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)')->execute([$k, $savedTiles[$k] ?? '']);
+T::ok(dashboard_map_tiles_save('custom', 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', 'x')['ok'] && db()->query("SELECT value FROM settings WHERE name = 'dashboard_map_tile_url'")->fetchColumn() === '',
+      'saving the legacy URL stores the default instead');
+T::ok(dashboard_map_tile_url_error('https://{s}.tiles.example.net/{z}/{x}/{y}.png') === null && dashboard_map_tile_url_error('/tiles/{z}/{x}/{y}.png') === null, 'https providers and self-hosted paths are accepted');
+foreach (['http://tiles.example.net/{z}/{x}/{y}.png' => 'plain http', 'https://tiles.example.net/{z}/{x}.png' => 'no {y}', "https://x.example.net/{z}/{x}/{y}.png' onerror='a" => 'quotes',
+          '//evil.example/{z}/{x}/{y}' => 'protocol-relative', 'javascript:alert(1)//{z}{x}{y}' => 'a script URL', 'https://*.example.net/{z}/{x}/{y}' => 'a wildcard host',
+          'https://tiles.example.net/{z}/{x}/{y}.png?nocache=1' => 'a cache-busting query string'] as $u => $why) {
+    T::ok(dashboard_map_tile_url_error($u) !== null, "a tile URL with {$why} is refused");
 }
+T::ok(!dashboard_map_tiles_save('custom', 'https://{s}.tiles.example.net/{z}/{x}/{y}.png', '')['ok'], 'a provider without attribution is refused');
+T::ok(!dashboard_map_tiles_save('custom', 'https://{s}.tiles.example.net/{z}/{x}/{y}.png', '<a href=x>map</a>')['ok'], 'attribution is plain text');
+T::ok(!dashboard_map_tiles_save('self', 'https://tiles.example.net/{z}/{x}/{y}.png', 'x')['ok'] && !dashboard_map_tiles_save('custom', '/tiles/{z}/{x}/{y}.png', 'x')['ok'], 'the mode must match the URL');
+T::ok(dashboard_map_tiles_save('custom', 'https://{s}.tiles.example.net:8443/{z}/{x}/{y}.png', 'Tiles by Example')['ok'], 'a custom provider is saved');
+$t = dashboard_map_tiles();
+T::ok($t['mode'] === 'custom' && $t['referrer_policy'] === 'no-referrer', 'custom providers keep no-referrer (their privacy behaviour is unchanged)');
+T::eq(['https://*.tiles.example.net:8443', ''], $csp(), 'the CSP allows that provider\'s origin only, and no connect-src (the block check is for OpenStreetMap)');
+T::ok((bool)db()->query("SELECT COUNT(*) FROM audit_log WHERE action = 'settings.dashboard_map_tiles' AND message LIKE '%tiles.example.net%' AND message NOT LIKE '%{z}%'")->fetchColumn(),
+      'the change is audited with the host only (a URL path can hold an API key)');
+T::ok(dashboard_map_tiles_save('self', '/tiles/{z}/{x}/{y}.png', 'Own tiles')['ok'] && dashboard_map_tiles()['mode'] === 'self' && $csp() === ['', ''], 'self-hosted tiles need no CSP addition');
+T::ok(dashboard_map_tiles_save('disabled')['ok'] && dashboard_map_tiles()['mode'] === 'disabled' && $csp() === ['', ''], 'the map can be turned off: no tile host is allowed at all');
+$m = dashboard_data([['id' => 'm', 'type' => 'map', 'config' => [], 'params' => []]], [], false)['widgets']['m'];
+T::ok($m['tiles']['mode'] === 'disabled' && $m['settings_href'] === '/settings.php#map_tiles', 'the widget is told to list locations, and administrators get the settings link');
+T::ok(dashboard_map_tiles_save('osm')['ok'] && dashboard_map_tiles()['mode'] === 'osm', 'reset to default');
+$m = dashboard_data([['id' => 'm', 'type' => 'map', 'config' => [], 'params' => []]], [], false)['widgets']['m'];
+T::ok($m['tiles']['url'] === DASHBOARD_TILE_OSM && $m['tiles']['attribution'] === '' && $m['tiles']['referrer_policy'] === 'strict-origin-when-cross-origin',
+      'the widget gets the canonical URL and policy; the OpenStreetMap attribution is static in the script, not data');
+$as('technician');
+$m = dashboard_data([['id' => 'm', 'type' => 'map', 'config' => [], 'params' => []]], [], false)['widgets']['m'];
+T::ok($m['settings_href'] === null, 'non-administrators get no provider settings link');
+T::ok(dashboard_map_tiles_report('blocked') && dashboard_map_tile_settings()['dashboard_map_last_fail_reason'] === 'blocked' && !dashboard_map_tiles_report('<script>'),
+      'browsers report what they saw (a fixed set of states only)');
+$js = (string)file_get_contents(TEST_ROOT . '/assets/js/dashboard/map.js');
+T::ok(!str_contains($js, "referrerPolicy: 'no-referrer'") && str_contains($js, "referrerPolicy: d.tiles.referrer_policy"), 'the map no longer hard-codes no-referrer');
+T::ok(str_contains($js, 'https://www.openstreetmap.org/copyright') && str_contains($js, 'escapeText(d.tiles.attribution)'), 'OpenStreetMap attribution links to the copyright page; custom attribution is escaped');
+T::ok(str_contains($js, 'updateWhenIdle: true') && !preg_match('/L\.map\([^)]*\)\.setView/', $js), 'tiles load when the view is idle, and no placeholder view is set before the real one');
+$hdr = (string)file_get_contents(TEST_ROOT . '/inc/header.php');
+T::ok(!str_contains($hdr, '*.tile.openstreetmap.org'), 'the old *.tile.openstreetmap.org wildcard is gone from the CSP');
+db()->exec("DELETE FROM settings WHERE name LIKE 'dashboard\\_map\\_%'");
+foreach ($savedTiles as $k => $v) {
+    db()->prepare('INSERT INTO settings (name, value) VALUES (?, ?)')->execute([$k, $v]);
+}
+dashboard_map_tiles(true);
 
 // ---------------------------------------------------------------------------------------------------------------------
 T::group('Endpoints');

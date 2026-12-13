@@ -95,11 +95,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       $notice = $slr['ok'] ? 'Management server location saved.' : 'Location not saved: ' . $slr['error'];
     }
 
-    // Dashboard map tiles (3.103.0)
-    if (!empty($_POST['save_map_tiles'])) {
+    // Dashboard map tiles (3.103.0; modes, reset and OpenStreetMap policy compliance 3.103.2)
+    if (!empty($_POST['save_map_tiles']) || !empty($_POST['reset_map_tiles'])) {
       require_once __DIR__ . '/inc/dashboard/map_tiles.php';
-      $mtr = dashboard_map_tiles_save((string)($_POST['map_tile_url'] ?? ''), (string)($_POST['map_tile_attribution'] ?? ''));
-      $notice = $mtr['ok'] ? 'Map tiles saved.' : 'Map tiles not saved: ' . $mtr['error'];
+      $mtr = !empty($_POST['reset_map_tiles'])
+        ? dashboard_map_tiles_save('osm')
+        : dashboard_map_tiles_save((string)($_POST['map_tile_mode'] ?? ''), (string)($_POST['map_tile_url'] ?? ''), (string)($_POST['map_tile_attribution'] ?? ''));
+      $notice = $mtr['ok'] ? (!empty($_POST['reset_map_tiles']) ? 'Map tiles reset to OpenStreetMap.' : 'Map tiles saved.') : 'Map tiles not saved: ' . $mtr['error'];
     }
 
     // General Settings (Timezone and FQDN)
@@ -228,6 +230,11 @@ if (!empty($fbin)) {
 include __DIR__ . '/inc/header.php';
 ?>
 <h4>Settings</h4>
+<?php if ($notice !== ''):
+  // 3.103.2: every save sets $notice, but nothing displayed it, so a refused change looked like a successful one.
+  $noticeBad = (bool)preg_match('/not saved|bad csrf|must|unknown|permission|invalid|failed|error/i', $notice); ?>
+<div class="alert alert-<?= $noticeBad ? 'warning' : 'success' ?> py-2" role="<?= $noticeBad ? 'alert' : 'status' ?>"><?= htmlspecialchars($notice) ?></div>
+<?php endif; ?>
 <div class="row g-2">
   <?php
   // These were sidebar entries of their own, then briefly a sidebar dropdown.
@@ -333,26 +340,79 @@ include __DIR__ . '/inc/header.php';
       </div>
     </div>
   </div>
-  <?php require_once __DIR__ . '/inc/dashboard/map_tiles.php'; $mt = dashboard_map_tiles(); ?>
+  <?php require_once __DIR__ . '/inc/dashboard/map_tiles.php'; $mt = dashboard_map_tiles(); $mts = dashboard_map_tile_settings(); ?>
   <div class="col-md-6" id="map_tiles">
     <div class="card h-100">
       <div class="card-body p-3">
         <h6 class="card-title"><i class="fas fa-map me-2 text-info"></i>Dashboard map tiles</h6>
-        <p class="card-text text-muted small mb-2">Where the Locations map loads its background from. The browser asks the tile server only for map squares;
-          firewall names, addresses and customers are never sent. Leave empty for OpenStreetMap, or use another provider or self-hosted tiles
-          (respect the provider's usage policy).</p>
-        <form method="post" class="vstack gap-2">
+        <p class="card-text text-muted small mb-2">The background of the dashboard's Locations map. Now:
+          <strong><?= htmlspecialchars(['osm' => 'OpenStreetMap', 'custom' => 'custom provider', 'self' => 'self-hosted tiles', 'disabled' => 'turned off (locations list)'][$mt['mode']]) ?></strong>.
+          <?php if (!empty($mts['dashboard_map_last_ok'])): ?>Last tiles loaded by a browser: <?= htmlspecialchars($mts['dashboard_map_last_ok']) ?>.<?php endif; ?>
+          <?php if (!empty($mts['dashboard_map_last_fail']) && (empty($mts['dashboard_map_last_ok']) || $mts['dashboard_map_last_fail'] > $mts['dashboard_map_last_ok'])): ?><span class="text-warning">Last failure (since the last success): <?= htmlspecialchars($mts['dashboard_map_last_fail']) ?>
+            (<?= htmlspecialchars(['blocked' => 'access blocked by the provider', 'csp' => 'blocked by the browser\'s security policy', 'error' => 'tiles did not load'][$mts['dashboard_map_last_fail_reason'] ?? ''] ?? 'unknown') ?>).</span><?php endif; ?></p>
+        <form method="post" class="vstack gap-2" id="map-tiles-form">
           <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
-          <div><label class="form-label small mb-1" for="mt-url">Tile URL</label>
-            <input class="form-control form-control-sm font-monospace" id="mt-url" name="map_tile_url" maxlength="300" placeholder="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" value="<?= $mt['custom'] ? htmlspecialchars($mt['url']) : '' ?>">
-            <div class="form-text">https with {z}, {x} and {y} (and optionally {s}.), or a path on this server such as /tiles/{z}/{x}/{y}.png.</div></div>
-          <div><label class="form-label small mb-1" for="mt-attr">Attribution (plain text)</label>
-            <input class="form-control form-control-sm" id="mt-attr" name="map_tile_attribution" maxlength="200" value="<?= $mt['custom'] ? htmlspecialchars($mt['attribution']) : '' ?>"></div>
-          <div><button class="btn btn-sm btn-primary" name="save_map_tiles" value="1">Save map tiles</button></div>
+          <div role="radiogroup" aria-label="Map provider" class="vstack gap-1">
+            <?php foreach (['osm' => 'OpenStreetMap (default, free, no key)', 'custom' => 'Another provider (https XYZ tiles)', 'self' => 'Self-hosted tiles on this server', 'disabled' => 'No background map: list firewall locations'] as $k => $l): ?>
+            <div class="form-check"><input class="form-check-input" type="radio" name="map_tile_mode" id="mt-<?= $k ?>" value="<?= $k ?>" <?= $mt['mode'] === $k ? 'checked' : '' ?>>
+              <label class="form-check-label small" for="mt-<?= $k ?>"><?= $l ?></label></div>
+            <?php endforeach; ?>
+          </div>
+          <div><label class="form-label small mb-1" for="mt-url">Tile URL (other provider or self-hosted)</label>
+            <input class="form-control form-control-sm font-monospace" id="mt-url" name="map_tile_url" maxlength="300" placeholder="https://tiles.example.net/{z}/{x}/{y}.png  or  /tiles/{z}/{x}/{y}.png" value="<?= $mt['custom'] ? htmlspecialchars($mt['url']) : '' ?>">
+            <div class="form-text">https with {z}, {x} and {y} (optionally a {s}. subdomain), no query string; or a path on this server. If a provider needs an API key in the URL, it is visible to every viewer's browser.</div></div>
+          <div><label class="form-label small mb-1" for="mt-attr">Attribution (plain text, required by the provider)</label>
+            <input class="form-control form-control-sm" id="mt-attr" name="map_tile_attribution" maxlength="200" placeholder="© OpenStreetMap contributors" value="<?= $mt['custom'] ? htmlspecialchars($mt['attribution']) : '' ?>"></div>
+          <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-sm btn-primary" name="save_map_tiles" value="1">Save map tiles</button>
+            <button class="btn btn-sm btn-secondary" type="button" id="mt-test" <?= $mt['mode'] === 'disabled' ? 'disabled' : '' ?>>Test provider</button>
+            <button class="btn btn-sm btn-outline-secondary" name="reset_map_tiles" value="1" formnovalidate>Reset to default</button>
+          </div>
+          <div id="mt-test-result" class="small" role="status" aria-live="polite"></div>
         </form>
+        <details class="small mt-2"><summary>Privacy, OpenStreetMap's rules and troubleshooting</summary>
+          <ul class="mt-2 mb-0 ps-3 text-muted">
+            <li>Each viewer's browser loads tiles directly; OPNManager never fetches or proxies them. The provider sees the viewer's IP address and the
+              map area; OpenStreetMap also sees this installation's address (its origin, without any path or query), which its policy requires.
+              Firewall names, customers and addresses are never sent.</li>
+            <li>OpenStreetMap's public tiles are a donated service with a <a href="https://operations.osmfoundation.org/policies/tiles/" target="_blank" rel="noopener">usage policy</a>:
+              the map loads only what is on screen, caches normally and shows the required attribution. For heavy use (many wall screens) use another
+              provider or host your own tiles.</li>
+            <li><em>Test provider</em> loads one tile in your browser for the saved provider; save first after changing it.</li>
+            <li>"Map temporarily unavailable" on the dashboard: <em>access blocked</em> means the provider refused the requests (for OpenStreetMap,
+              check that no proxy or browser extension strips the Referer header); <em>security policy</em> means the URL's host is not the saved one
+              (reload the page after saving); <em>tiles did not load</em> means a network problem or an outage. Retry is manual; the locations list works without tiles.</li>
+          </ul>
+        </details>
       </div>
     </div>
   </div>
+  <script>
+  (function () {
+    var btn = document.getElementById('mt-test'), out = document.getElementById('mt-test-result');
+    if (!btn) { return; }
+    var tile = <?= json_encode(['mode' => $mt['mode'], 'url' => $mt['url'], 'referrer' => $mt['referrer_policy']], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES) ?>;
+    btn.addEventListener('click', function () {
+      var src = tile.url.replace('{s}', 'a').replace('{z}', '0').replace('{x}', '0').replace('{y}', '0');
+      var img = new Image();
+      img.referrerPolicy = tile.referrer;
+      out.className = 'small text-muted';
+      out.textContent = 'Loading one tile…';
+      var done = function (ok, text) { out.className = 'small ' + (ok ? 'text-success' : 'text-danger'); out.textContent = text; };
+      img.onload = function () {
+        if (tile.mode !== 'osm' || !window.fetch) { done(true, 'A tile loaded (' + img.naturalWidth + '×' + img.naturalHeight + ').'); return; }
+        // OpenStreetMap sends an "access blocked" image as HTTP 200 marked uncacheable; real tiles carry max-age.
+        fetch(src, { mode: 'cors', credentials: 'omit', cache: 'force-cache', referrerPolicy: 'strict-origin-when-cross-origin' }).then(function (r) {
+          var cc = (r.headers.get('cache-control') || '').toLowerCase();
+          if (/no-cache|no-store/.test(cc) && !/max-age=[1-9]/.test(cc)) { done(false, 'OpenStreetMap answered with an "access blocked" image. See troubleshooting below.'); }
+          else { done(true, 'OpenStreetMap served a map tile normally.'); }
+        }).catch(function () { done(true, 'A tile loaded; the block check could not run in this browser.'); });
+      };
+      img.onerror = function () { done(false, 'The tile did not load: the provider is unreachable, refused the request, or the URL is wrong.'); };
+      img.src = src;
+    });
+  })();
+  </script>
   <?php if (!function_exists('can') || can('system.maintenance')): ?>
   <div class="col-md-6">
     <div class="card h-100">

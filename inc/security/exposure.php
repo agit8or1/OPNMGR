@@ -77,13 +77,19 @@ if (!function_exists('exposure_checks')) {
         return $out;
     }
 
-    /** Sensitive ports for "published to the internet": remote desktop, file sharing, databases, admin panels, telnet, FTP, SSH. */
+    /**
+     * Sensitive ports for "published to the internet": protocols that are unsafe to expose to everyone (cleartext or
+     * routinely attacked): FTP, SSH, Telnet, RPC, SMB, RDP, VNC and databases.
+     *
+     * 3.103.2: web consoles that run over HTTPS with their own login (Proxmox on 8006, Webmin on 10000) are no longer
+     * in this list. Operators publish them deliberately, and the maintainer reported the "sensitive services" finding
+     * for them as wrong. A forward to them still counts as a port forward open to any source (port_forward_any).
+     */
     function exposure_sensitive_ports(): array
     {
         return ['21' => 'FTP', 'ftp' => 'FTP', '22' => 'SSH', 'ssh' => 'SSH', '23' => 'Telnet', 'telnet' => 'Telnet', '135' => 'RPC', '139' => 'SMB',
                 '445' => 'SMB', 'microsoft-ds' => 'SMB', '1433' => 'SQL Server', '3306' => 'MySQL', '3389' => 'RDP', 'ms-wbt-server' => 'RDP',
-                '5432' => 'PostgreSQL', '5900' => 'VNC', '6379' => 'Redis', '8006' => 'Proxmox', '9200' => 'Elasticsearch', '10000' => 'Webmin',
-                '27017' => 'MongoDB'];
+                '5432' => 'PostgreSQL', '5900' => 'VNC', '6379' => 'Redis', '9200' => 'Elasticsearch', '27017' => 'MongoDB'];
     }
 
     /** Which sensitive services a destination port specification touches (single port, name or range). */

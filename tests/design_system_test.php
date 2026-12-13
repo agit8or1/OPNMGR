@@ -113,9 +113,11 @@ $hdr = (string)file_get_contents("{$R}/inc/header.php");
 // inc/dashboard/map_tiles.php (https host or nothing).
 preg_match('/\$opnmgr_csp = \'(.*?)\';\n/', $hdr, $m);
 $csp = str_replace("\\'", "'", $m[1] ?? '');
-T::ok($csp !== '' && !preg_match('/jsdelivr|cdnjs|googleapis|gstatic|picsum/', $csp) && str_contains($csp, "font-src 'self'") && substr_count($csp, '{TILES}') === 1
-      && str_contains($hdr, "header('Content-Security-Policy: ' . str_replace('{TILES}'") && str_contains($hdr, 'dashboard_map_tile_csp_source()'),
-    'CSP allows only this installation (plus map tiles)');
+// 3.103.2: {CONNECT} is the same tile origin for the OpenStreetMap block check (connect-src), or nothing.
+T::ok($csp !== '' && !preg_match('/jsdelivr|cdnjs|googleapis|gstatic|picsum|\*\./', $csp) && str_contains($csp, "font-src 'self'") && substr_count($csp, '{TILES}') === 1
+      && substr_count($csp, '{CONNECT}') === 1 && str_contains($hdr, "header('Content-Security-Policy: ' . str_replace(['{TILES}', '{CONNECT}']")
+      && str_contains($hdr, 'dashboard_map_tile_csp_source()') && str_contains($hdr, 'dashboard_map_tile_connect_source()'),
+    'CSP allows only this installation (plus the configured map tile host, never a wildcard by default)');
 
 // ---------------------------------------------------------------------------------------------------
 T::group('Drift ceilings');

@@ -90,9 +90,15 @@ T::eq(0, $h['wan_unrestricted_rule']['count'], 'home: an ICMP-only WAN rule is n
 T::ok($h['webgui_http']['count'] === 1 && $h['ssh_root_password']['count'] === 1 && $h['no_remote_syslog']['count'] === 1, 'home: GUI over HTTP, root SSH with password, no remote syslog');
 $e = exposure_config_checks($edge)['results'];
 $sens = implode(' ', $e['port_forward_sensitive']['evidence']);
-T::ok($e['port_forward_sensitive']['count'] === 2 && str_contains($sens, 'Webmin') && str_contains($sens, 'Proxmox') && !str_contains($sens, 'FTP') && !str_contains($sens, 'SSH'),
-    'edge: Webmin and Proxmox are published (a WAN rule lets them in); FTP and SSH forwards with no passing rule are not counted');
-T::eq(33, $e['port_forward_any']['count'], 'edge: 33 other forwards that a WAN rule lets in (ping-only and single-source rules open nothing)');
+// 3.103.2: Webmin (10000) and Proxmox (8006) are HTTPS consoles with their own login, published on purpose; the
+// maintainer reported them as wrongly "sensitive". They count as ordinary forwards open to any source.
+T::ok($e['port_forward_sensitive']['count'] === 0, 'edge: no sensitive services published (Webmin and Proxmox are ordinary forwards; FTP and SSH forwards with no passing rule are not counted)');
+T::ok(str_contains(implode(' ', $e['port_forward_any']['evidence']), '10000/tcp') && str_contains(implode(' ', $e['port_forward_any']['evidence']), '8006/tcp'),
+    'edge: the Webmin and Proxmox forwards are still listed, as forwards open to any source');
+T::eq(35, $e['port_forward_any']['count'], 'edge: 35 forwards that a WAN rule lets in (ping-only and single-source rules open nothing)');
+T::ok(exposure_port_hits('10000') === [] && exposure_port_hits('8006') === [] && exposure_port_hits('10000-20000') === [], 'Webmin and Proxmox ports are not sensitive, alone or in a range');
+T::ok(exposure_port_hits('3389') === ['RDP'] && exposure_port_hits('telnet') === ['Telnet'] && exposure_port_hits('445') === ['SMB'] && exposure_port_hits('3300-3400') === ['MySQL', 'RDP'],
+    'RDP, Telnet, SMB and databases still are');
 T::ok($e['mgmt_exposed']['count'] === 1 && str_contains($e['mgmt_exposed']['evidence'][0], 'web GUI (port 443)') && !str_contains($e['mgmt_exposed']['evidence'][0], 'reverse proxy'),
     'edge: GUI port open to everyone; no reverse-proxy caveat, because HAProxy is installed but disabled');
 // 3.101.4: false positives that reached production.
@@ -127,10 +133,12 @@ T::eq('Elevated', $a['band'], 'banded Elevated');
 T::ok($a['coverage_pct'] === 100 && $a['confidence'] === 'high' && !$a['unknown'], 'every check could be made: full coverage, high confidence');
 T::eq($a['score'], exposure_assess($fwH)['score'], 'assessing again gives the same score');
 T::ok($a['findings'][0]['points'] >= end($a['findings'])['points'], 'contributions are listed largest first');
-$fwE = ex_fw($cA, $edge, ['updates_available' => 1, 'available_version' => '26.7.9', 'current_version' => '23.1.2']);
+// The edge fixture with its two console forwards (10000, 8006) turned into RDP and SMB, to exercise the sensitive cap.
+$edgeSensitive = str_replace(['<port>10000</port>', '<port>8006</port>'], ['<port>3389</port>', '<port>445</port>'], $edge);
+$fwE = ex_fw($cA, $edgeSensitive, ['updates_available' => 1, 'available_version' => '26.7.9', 'current_version' => '23.1.2']);
 $ae = exposure_assess($fwE);
 T::ok($keys($ae)['port_forward_sensitive'] === 30.0 && $keys($ae)['port_forward_any'] === 20.0 && $keys($ae)['unsupported_version'] === 20.0 && isset($keys($ae)['updates_available']),
-    'counted findings stop at their cap (2 sensitive: 30, 33 others: 20); an old major release is unsupported');
+    'counted findings stop at their cap (2 sensitive (RDP, SMB): 30, 33 others: 20); an old major release is unsupported');
 T::eq(100, $ae['score'], 'the score is capped at 100');
 T::eq('Critical', $ae['band'], 'banded Critical');
 

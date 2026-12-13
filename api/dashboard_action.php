@@ -4,6 +4,7 @@
  * each with its own capability and a scope check; nothing is acknowledged or resolved automatically.
  *
  * POST application/json {csrf, action: "acknowledge", incident_id, note?} -> {ok, error}
+ *                        {csrf, action: "map_status", state: ok|error|blocked|csp} -> {ok}   (3.103.2)
  */
 require_once __DIR__ . '/../inc/bootstrap.php';
 require_once __DIR__ . '/../inc/alerting.php';
@@ -30,6 +31,12 @@ switch ((string)($in['action'] ?? '')) {
         }
         $r = alert_acknowledge($iid, mb_substr(trim((string)($in['note'] ?? 'Acknowledged from the dashboard')), 0, 255));
         echo json_encode(['ok' => (bool)($r['ok'] ?? $r['success'] ?? false), 'error' => (string)($r['error'] ?? $r['message'] ?? '')]);
+        break;
+    case 'map_status':
+        // What the viewer's browser saw when loading map tiles (Settings > Dashboard map tiles shows it). No URL or
+        // other free text is accepted, and writes are throttled in dashboard_map_tiles_report().
+        require_once __DIR__ . '/../inc/dashboard/map_tiles.php';
+        echo json_encode(['ok' => dashboard_map_tiles_report((string)($in['state'] ?? '')), 'error' => '']);
         break;
     default:
         http_response_code(400);

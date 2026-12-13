@@ -257,7 +257,7 @@ a.sec-row:hover { background: var(--cs-color-bg-hover); color: inherit; }
 .fleet-rows button { display: flex; align-items: center; gap: 6px; border: 0; background: none; padding: 3px 0; color: inherit; font-size: var(--cs-font-size-sm); text-align: left; border-radius: var(--cs-radius-sm); }
 .fleet-rows button:hover .fl { text-decoration: underline; }
 .fleet-rows .n { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 600; }
-.fleet-rows .pct { color: var(--cs-color-text-muted); font-size: 12px; width: 4ch; text-align: right; font-variant-numeric: tabular-nums; }
+.fleet-rows .pct { color: var(--cs-color-text-muted); font-size: 12px; width: 5ch; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
 .fleet-numbers { display: flex; gap: 18px; flex-wrap: wrap; }
 .fleet-numbers button { border: 0; background: none; padding: 0; color: inherit; text-align: left; }
 .fleet-numbers .n { font-size: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; display: block; line-height: 1.1; }
@@ -318,6 +318,14 @@ a.sec-row:hover { background: var(--cs-color-bg-hover); color: inherit; }
   .map-legend { gap: 4px; max-width: none; }
   .map-note { display: none; }
 }
+
+/* map unavailable, and the locations list (3.103.2) */
+.map-fail { position: absolute; inset: 0; z-index: 900; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 16px 20px;
+  background: color-mix(in srgb, var(--cs-color-bg-surface) 92%, transparent); color: var(--cs-color-text-secondary); font-size: var(--cs-font-size-sm); }
+.map-fail-title { font-weight: 600; color: var(--cs-color-text-primary); font-size: .95rem; }
+.map-list-overlay { position: absolute; inset: 0; z-index: 950; overflow: auto; background: var(--cs-color-bg-surface); }
+.map-list-only { height: 100%; overflow: auto; }
+.dw-map.as-list .map-tools, .dw-map.as-list .map-legend, .dw-map.as-list .map-note { display: none; }
 
 /* catalog and settings dialogs */
 .cat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }

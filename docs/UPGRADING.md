@@ -18,6 +18,16 @@ a database backup first.
 
 ---
 
+## Upgrading to 3.103.2
+
+No migration. The dashboard map switches to `https://tile.openstreetmap.org` and sends the page's origin as Referer, as
+OpenStreetMap requires; a saved `{s}.tile.openstreetmap.org` URL is used as the canonical one. If you put a reverse
+proxy in front of OPNManager that sets `Referrer-Policy: no-referrer`, remove that header or choose another tile
+provider under **Settings > Dashboard map tiles**. Exposure scores of firewalls that publish Proxmox or Webmin drop at
+the next assessment (every six hours, or *Assess now*).
+
+---
+
 ## Upgrading to 3.103.0
 
 One migration, `0051_dashboard_layouts.sql`: five new tables for dashboard layouts, templates, template versions,

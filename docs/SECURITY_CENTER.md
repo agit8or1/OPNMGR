@@ -440,7 +440,7 @@ contribution with its evidence, the fix, and the estimated improvement.
 
 | Check | Weight (cap) | Source |
 |---|---|---|
-| Sensitive services published to everyone (RDP, SMB, SSH, FTP, databases, Proxmox, Webmin, VNC...) | 15 (45) | configuration |
+| Sensitive services published to everyone (RDP, SMB, SSH, FTP, Telnet, RPC, VNC, databases). Since 3.103.2 HTTPS consoles with their own login (Proxmox, Webmin) count as ordinary forwards instead | 15 (45) | configuration |
 | Port forwards open to any source | 4 (20) | configuration |
 | WAN rule allowing everything (any protocol, source and destination; ICMP-only is not counted) | 25 | configuration |
 | GUI or SSH reachable from the internet (matched to the real ports and listening interfaces) | 25 | configuration |
