@@ -26,6 +26,7 @@ require_once __DIR__ . '/../inc/cron_runs.php';
 cron_run_begin('tunnel_health_monitor');
 
 require_once __DIR__ . '/../inc/logging.php';
+require_once __DIR__ . '/../inc/ssh_host.php';
 
 require_once __DIR__ . '/../inc/secrets.php';
 // Prevent overlapping runs
@@ -60,7 +61,7 @@ foreach ($sessions as $session) {
     $sid = $session['id'];
     $port = $session['tunnel_port'];
     $fw_id = $session['firewall_id'];
-    $fw_ip = $session['wan_ip'] ?: ($session['ip_address'] ?: $session['hostname']);
+    $fw_ip = firewall_ssh_host(['id' => $fw_id] + $session);   // WAN, else LAN (3.108.2)
     $fw_web_port = !empty($session['web_port']) ? (int)$session['web_port'] : 443;
     $protocol = ($fw_web_port == 443) ? 'https' : 'http';
 

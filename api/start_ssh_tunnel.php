@@ -67,7 +67,8 @@ try {
     
     // Start SSH tunnel in background
     // Tunnel from localhost:8103 to firewall:443
-    $target_ip = $firewall['wan_ip'] ?: $firewall['ip_address'];
+    require_once __DIR__ . '/../inc/ssh_host.php';
+    $target_ip = firewall_ssh_host($firewall);
     $tunnel_port = $firewall['proxy_port'] + 1; // Use proxy_port + 1 for SSH tunnel
     
     // Build SSH command

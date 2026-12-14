@@ -56,7 +56,7 @@ function start_tunnel($firewall, $duration_minutes = 30) {
         return ['success' => false, 'error' => 'Remote tunnel not available: ' . $tunnel_allowed['reason']];
     }
     $hostname = $firewall['hostname'];
-    $ip = $firewall['wan_ip'] ?: ($firewall['ip_address'] ?: $firewall['hostname']);
+    $ip = firewall_ssh_host($firewall);   // WAN, else LAN (3.108.2); manage_ssh_keys.php loads inc/ssh_host.php
     
     // Request temporary SSH access (creates firewall rule with expiry)
     $access_result = request_ssh_access($firewall_id, $duration_minutes);

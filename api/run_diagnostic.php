@@ -50,7 +50,8 @@ if (!file_exists($key_path)) {
 }
 
 // Use WAN IP for SSH connection, fallback to ip_address, then hostname
-$ssh_host = $firewall['wan_ip'] ?: ($firewall['ip_address'] ?: $firewall['hostname']);
+require_once __DIR__ . '/../inc/ssh_host.php';
+$ssh_host = firewall_ssh_host($firewall);
 
 
 /** IP address or RFC-1123 hostname, nothing else. */
