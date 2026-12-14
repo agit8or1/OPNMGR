@@ -6,6 +6,15 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.108.4
+**Released**: December 14, 2026 | **Agent**: v1.9.1 | **pfSense agent**: v1.0.1
+
+### Verified
+- Remote sessions to both production firewalls stayed usable on 3.108.3 (427 of 427 proxied requests succeeded, none
+  abandoned, PHP workers never exhausted). Roadmap readiness for on-demand tunnels is restored.
+
+---
+
 ## Version 3.108.3
 **Released**: December 14, 2026 | **Agent**: v1.9.1 | **pfSense agent**: v1.0.1
 
