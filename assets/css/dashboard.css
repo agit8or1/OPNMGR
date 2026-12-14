@@ -371,3 +371,14 @@ html.dash-noc .dw { border-color: color-mix(in srgb, var(--cs-color-border-subtl
   .dash-head h1 { font-size: 1.15rem; }
   .dash-tools { margin-left: 0; width: 100%; }
 }
+
+/* 3.108.2: compact Details / Launch buttons next to each firewall name. The cell grows to fit them; only the name
+   truncates, so the buttons are never clipped. Narrow widgets show the icons alone (labels stay for screen readers). */
+.dt td:has(.inv-btn) { max-width: none; }
+.dt td:has(.inv-btn) .fw-name { display: inline-block; width: 280px; max-width: 280px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+.dt .btn.inv-btn { display: inline-flex; align-items: center; gap: 3px; height: 20px; min-height: 0; padding: 0 6px; font-size: 11px; line-height: 1; border-radius: 4px; }
+.dt .btn.inv-btn .fa-solid, .dt .btn.inv-btn i { font-size: 10px; }
+@container (max-width: 760px) {
+  .dt .btn.inv-btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .dt td:has(.inv-btn) .fw-name { width: auto; max-width: 160px; }
+}

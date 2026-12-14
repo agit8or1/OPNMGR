@@ -6,6 +6,21 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.108.2
+**Released**: December 14, 2026 | **Agent**: v1.9.1 | **pfSense agent**: v1.0.1
+
+### Fixed
+- Remote sessions to a firewall whose WAN does not accept SSH from OPNManager (but whose LAN does) always failed with
+  "SSH command failed". SSH now uses the first of the WAN, LAN, address and hostname that accepts a connection, for
+  tunnels, the key check, diagnostics and the tunnel monitor.
+- On narrow screens the dashboard firewall list was pushed beside its toolbar, off-screen.
+
+### Added
+- Small Details and Launch buttons next to each firewall on the dashboard. Launch opens the remote session in a
+  full-size window (administrators, OPNsense firewalls); narrow widgets show the icons only.
+
+---
+
 ## Version 3.108.1
 **Released**: December 14, 2026 | **Agent**: v1.9.1 | **pfSense agent**: v1.0.1
 

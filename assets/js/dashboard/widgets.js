@@ -136,15 +136,17 @@
   var INV_COLS = {
     status: { label: 'Status', sort: 'status', cell: function (r) { var s = STATUS[r.status] || STATUS.unknown; return h('span', { class: 'd-inline-flex align-items-center gap-1' }, h('span', { class: 'dot ' + r.status, 'aria-hidden': 'true' }), s[0]); } },
     firewall: { label: 'Firewall', sort: 'firewall', cell: function (r, ctx) {
-      var wrap = h('span', { class: 'd-inline-flex align-items-center gap-1' });
+      var wrap = h('span', { class: 'd-inline-flex flex-nowrap align-items-center gap-1' });
       if (!ctx.data.presentation) {
         wrap.appendChild(h('button', { type: 'button', class: 'star' + (r.favorite ? ' on' : ''), 'aria-pressed': r.favorite ? 'true' : 'false', title: r.favorite ? 'Remove from favourites' : 'Add to favourites',
           'aria-label': (r.favorite ? 'Remove ' : 'Add ') + r.firewall + (r.favorite ? ' from' : ' to') + ' favourites',
           on: { click: function (e) { e.stopPropagation(); ctx.dash.favorite(r.id, !r.favorite, function () { r.favorite = !r.favorite; R.inventory.render(ctx); }); } } }, icon('star')));
       }
-      var name = h('span', null, link(r.firewall, '/firewall_details.php?id=' + encodeURIComponent(r.id), 'fw-name'));
+      var name = h('span', null, link(r.firewall, '/firewall_details.php?id=' + encodeURIComponent(r.id), 'fw-name', r.firewall));
       if (r.wan && ctx.state.wide) { name.appendChild(h('span', { class: 'sub', text: r.wan })); }
       wrap.appendChild(name);
+      // 3.108.2: Details and Launch sit next to the name, so they are visible however far the table scrolls.
+      if (!ctx.data.presentation) { wrap.appendChild(invButtons(r)); }
       return wrap;
     } },
     customer: { label: 'Customer', sort: 'customer', cell: function (r) { return r.customer || h('span', { class: 'text-muted', text: 'Unassigned' }); } },
@@ -203,12 +205,26 @@
       }
       return s;
     } },
-    actions: { label: '', cell: function (r) {
-      return h('span', { class: 'd-inline-flex gap-1 dash-action' },
-        h('a', { href: '/firewall_details.php?id=' + encodeURIComponent(r.id), class: 'dw-act', title: 'Open', 'aria-label': 'Open ' + r.firewall }, icon('arrow-up-right-from-square')),
-        h('a', { href: '/firewall_health.php?firewall=' + encodeURIComponent(r.id), class: 'dw-act', title: 'Health', 'aria-label': 'Health of ' + r.firewall }, icon('heart-pulse')));
-    } }
+    actions: { label: '', cell: function (r) { return invButtons(r); } }
   };
+  // Small Details / Launch buttons for one firewall row (3.108.2). Launch opens the remote session in a full-size window
+  // and is only offered where it can work (administrators, OPNsense).
+  function invButtons(r) {
+    var wrap = h('span', { class: 'd-inline-flex flex-nowrap gap-1 dash-action text-nowrap ms-1' },
+      h('a', { href: '/firewall_details.php?id=' + encodeURIComponent(r.id), class: 'btn btn-secondary btn-xs inv-btn', title: 'View details of ' + r.firewall,
+               'aria-label': 'View details of ' + r.firewall }, icon('circle-info'), h('span', { text: 'Details' })));
+    if (r.launch) {
+      wrap.appendChild(h('button', { type: 'button', class: 'btn btn-primary btn-xs inv-btn', title: 'Open a remote session to ' + r.firewall,
+        'aria-label': 'Launch a remote session to ' + r.firewall,
+        on: { click: function (e) {
+          e.stopPropagation();
+          var w = window.open('/firewall_proxy_ondemand.php?id=' + encodeURIComponent(r.id), '_blank',
+            'width=' + screen.availWidth + ',height=' + screen.availHeight + ',left=0,top=0,resizable=yes,scrollbars=yes');
+          if (!w) { alert('Pop-up blocked. Allow pop-ups for this site to open remote sessions.'); }
+        } } }, icon('arrow-up-right-from-square'), h('span', { text: 'Launch' })));
+    }
+    return wrap;
+  }
   function pctCell(v) {
     if (v === null || v === undefined) { return tip('n/a', 'Not reported by this firewall\'s agent yet.'); }
     var t = v > 90 ? 'danger' : (v > 80 ? 'warning' : 'success');
@@ -216,7 +232,7 @@
   }
   var COLS_NARROW = ['status', 'firewall', 'health', 'seen'];
   var COLS_DEFAULT = ['status', 'firewall', 'customer', 'version', 'health', 'gateway', 'vpn', 'updates', 'seen'];
-  var COLS_WIDE = ['status', 'firewall', 'customer', 'site', 'platform', 'version', 'health', 'scan', 'memory', 'disk', 'gateway', 'vpn', 'updates', 'backup', 'drift', 'seen', 'alerts', 'agent', 'actions'];
+  var COLS_WIDE = ['status', 'firewall', 'customer', 'site', 'platform', 'version', 'health', 'scan', 'memory', 'disk', 'gateway', 'vpn', 'updates', 'backup', 'drift', 'seen', 'alerts', 'agent'];
   function invColumns(ctx) {
     var chosen = (ctx.item.config && ctx.item.config.columns) || [];
     if (chosen.length) { return chosen.filter(function (c) { return INV_COLS[c]; }); }
@@ -230,7 +246,7 @@
   R.inventory = {
     render: function (ctx) {
       var d = ctx.data, st = ctx.state, p = st.params = st.params || {};
-      var root = h('div', { class: 'd-flex flex-column h-100' });
+      var root = h('div', { class: 'd-flex flex-column flex-nowrap h-100' });   // nowrap: phone rules wrap flex containers, which moved the table beside the toolbar
       // toolbar
       var tools = h('div', { class: 'inv-tools' });
       var search = h('input', { type: 'search', class: 'form-control', placeholder: 'Search', 'aria-label': 'Search firewalls', value: p.q || '' });

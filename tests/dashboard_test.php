@@ -247,8 +247,18 @@ T::ok(collect_contains($out['widgets']['attention']['rows'], 'Gateway WAN_GW is 
 T::ok(($out['widgets']['security']['rows'][count($out['widgets']['security']['rows']) - 1]['unavailable'] ?? false) === true, 'blocked connections are "not measured", not zero');
 $un = dashboard_data($req(['dns_health']), [], false);
 T::ok(!empty($un['widgets']['dns_health']['unavailable']) && $un['widgets']['dns_health']['needs'] !== '', 'a widget without telemetry returns why, not numbers');
+// 3.108.2: each inventory row carries whether its Launch (remote session) button can work.
+$invRows = array_column($out['widgets']['inventory']['rows'], null, 'id');
+$launchPf = db()->prepare('SELECT platform_family FROM firewalls WHERE id = ?');
+$launchOk = true;
+foreach ([$F['a1'], $F['b1']] as $fid) {
+    $launchPf->execute([$fid]);
+    $launchOk = $launchOk && ($invRows[$fid]['launch'] ?? null) === ((string)$launchPf->fetchColumn() !== 'pfsense');
+}
+T::ok($launchOk, 'for an administrator, Launch is offered on OPNsense firewalls and never on pfSense');
 $as('technician');
 $out = dashboard_data($req(['inventory', 'map', 'attention', 'fleet', 'customer_health']), [], true);
+T::ok(!array_filter($out['widgets']['inventory']['rows'], fn($r) => $r['launch']), 'a technician is not offered Launch (the session page is administrators-only)');
 $ids = array_column($out['widgets']['inventory']['rows'], 'id');
 T::ok(in_array($F['a1'], $ids, true) && !in_array($F['b1'], $ids, true), 'a scoped technician\'s inventory shows only their customer');
 T::ok(!in_array($F['b1'], array_column($out['widgets']['map']['points'], 'id'), true), 'and their map');

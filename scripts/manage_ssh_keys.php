@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/../inc/cli_guard.php';
 opnmgr_block_direct_web_access(__FILE__);
+require_once __DIR__ . '/../inc/ssh_host.php';
 /**
  * SSH Key Manager for Firewalls
  * Automatically generates, deploys, and manages SSH keys for firewall access
@@ -159,7 +160,7 @@ function ensure_ssh_key($firewall_id, $force_regenerate = false, $allow_blocking
         chmod($key_file, 0600);
 
         // Test if key works - use wan_ip as primary, fallback to ip_address, then hostname
-        $test_ip = $firewall['wan_ip'] ?: ($firewall['ip_address'] ?: $firewall['hostname']);
+        $test_ip = firewall_ssh_host($firewall);
         error_log("Testing existing SSH key for firewall {$firewall_id} at {$test_ip}");
 
         if (!test_ssh_key($test_ip, $key_file)) {
@@ -213,7 +214,7 @@ function ensure_ssh_key($firewall_id, $force_regenerate = false, $allow_blocking
         }
 
         // Test new key - use wan_ip as primary, fallback to ip_address, then hostname
-        $test_ip = $firewall['wan_ip'] ?: ($firewall['ip_address'] ?: $firewall['hostname']);
+        $test_ip = firewall_ssh_host($firewall);
         error_log("Testing new SSH key for firewall {$firewall_id} at {$test_ip}");
         sleep(2); // Give sshd time to reload
         if (!test_ssh_key($test_ip, $key_result['private_key_file'])) {
@@ -270,7 +271,7 @@ if (php_sapi_name() === 'cli' && basename($_SERVER['SCRIPT_FILENAME']) === 'mana
                 chmod($key_file, 0600);
             }
             
-            $test_ip = $firewall['wan_ip'] ?: ($firewall['ip_address'] ?: $firewall['hostname']);
+            $test_ip = firewall_ssh_host($firewall);
             $valid = test_ssh_key($test_ip, $key_file);
             echo json_encode(['valid' => $valid, 'tested_ip' => $test_ip]) . "\n";
             exit($valid ? 0 : 1);

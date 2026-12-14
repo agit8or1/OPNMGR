@@ -41,4 +41,20 @@ T::ok(str_contains($page, "require __DIR__ . '/inc/head_assets.php'") && !preg_m
       'the connecting page uses the design system, not the old purple gradient');
 T::ok(str_contains($page, 'escapeHtml(data.error') && str_contains($page, 'escapeHtml(msg)'), 'error messages are inserted as text');
 
+T::group('SSH address: WAN, else LAN (3.108.2)');
+require_once TEST_ROOT . '/inc/ssh_host.php';
+$fw = ['id' => 0, 'wan_ip' => '203.0.113.51', 'lan_ip' => '10.20.0.1', 'ip_address' => '0.0.0.0', 'hostname' => 'fw.example.net'];
+T::eq(['203.0.113.51', '10.20.0.1', 'fw.example.net'], firewall_ssh_candidates($fw), 'candidates: WAN, LAN, hostname; 0.0.0.0 is skipped');
+$tried = [];
+$probe = function (string $h) use (&$tried) { $tried[] = $h; return $h === '10.20.0.1'; };
+T::eq('10.20.0.1', firewall_ssh_host($fw, $probe), 'a WAN that refuses SSH falls back to the LAN address (the data-centre firewall)');
+T::eq(['203.0.113.51', '10.20.0.1'], $tried, 'the WAN is tried first and the search stops at the first answer');
+T::eq('203.0.113.51', firewall_ssh_host($fw, fn() => true), 'a reachable WAN is still preferred');
+T::eq('203.0.113.51', firewall_ssh_host($fw, fn() => false), 'when nothing answers, the WAN is returned so the usual error names it');
+T::eq(['10.0.0.1'], firewall_ssh_candidates(['wan_ip' => '', 'lan_ip' => '10.0.0.1', 'ip_address' => '10.0.0.1', 'hostname' => 'bad host;rm']), 'duplicates and invalid hostnames are dropped');
+foreach (['scripts/manage_ssh_tunnel.php', 'scripts/manage_ssh_keys.php', 'cron/tunnel_health_monitor.php', 'api/run_diagnostic.php', 'api/start_ssh_tunnel.php'] as $f) {
+    $code = $src($f);
+    T::ok(str_contains($code, 'firewall_ssh_host(') && !preg_match("/\\['wan_ip'\\]\\s*\\?:\\s*\\(?\\\$[a-z_]+\\['ip_address'\\]/", $code), "{$f} picks the SSH address with firewall_ssh_host()");
+}
+
 exit(T::summary());

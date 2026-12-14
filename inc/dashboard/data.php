@@ -615,6 +615,7 @@ if (!function_exists('dashboard_data')) {
         $pages = max(1, (int)ceil($total / $size));
         $page = min($pages, max(1, (int)($params['page'] ?? 1)));
         $rollout = agent_rollout_state();
+        $canLaunch = !$ctx->presentation && function_exists('isAdmin') && isAdmin();
         $rows = [];
         foreach (array_slice($fleet, ($page - 1) * $size, $size) as $r) {
             $grade = $r['scan_grade'] ? strtoupper($r['scan_grade']) : null;
@@ -631,6 +632,9 @@ if (!function_exists('dashboard_data')) {
                 'backup' => ['status' => $r['last_backup_status'] ?: '', 'at' => dash_ts($r['last_backup_at'])], 'drift' => $r['drift'],
                 'seen' => dash_ts($r['seen']), 'alerts' => $r['incidents'], 'critical' => $r['critical'], 'agent' => $r['agent_version'] ?: '',
                 'favorite' => isset($favs[$r['id']]),
+                // 3.108.2: a Launch button opens the remote session; the session page is administrators-only and the
+                // SSH tunnel exists for OPNsense only, so the button appears exactly where it can work.
+                'launch' => $canLaunch && $r['platform_family'] !== 'pfsense',
             ];
         }
         return ['rows' => $rows, 'total' => $total, 'page' => $page, 'pages' => $pages, 'page_size' => $size, 'sort' => $sort, 'dir' => $dir === 1 ? 'asc' : 'desc',

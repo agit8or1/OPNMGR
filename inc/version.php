@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-14'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Remote session and speed test servers'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Launch from the dashboard'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,17 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.108.2',
+            'date' => '2026-12-14',
+            'type' => 'patch',
+            'title' => 'Launch from the dashboard',
+            'changes' => [
+                'FIXED: Remote sessions to a firewall whose WAN does not accept SSH from OPNManager (but whose LAN does, as when OPNManager sits on that firewall\'s LAN) always failed with "SSH command failed". SSH now uses the first of the WAN, LAN, address and hostname that accepts a connection, for tunnels, the key check, diagnostics and the tunnel monitor',
+                'NEW: Small Details and Launch buttons next to each firewall on the dashboard. Launch opens the remote session in a full-size window and appears for administrators on OPNsense firewalls; narrow widgets show the icons only',
+                'FIXED: On narrow screens the dashboard firewall list was pushed beside its toolbar, off-screen, by the phone layout\'s flex wrapping',
+            ]
+        ],
         [
             'version' => '3.108.1',
             'date' => '2026-12-14',
