@@ -65,7 +65,7 @@ function ra_fw(string $family = 'opnsense'): int {
              'platform_os_version' => $family === 'pfsense' ? '2.7.2-RELEASE' : '26.7.8', 'platform_detection_confidence' => 'high',
              'platform_verified_at' => date('Y-m-d H:i:s'),
              'platform_probe' => json_encode(['opnsense_config_api' => true, 'pfsense_config_restore' => true]),
-             'last_checkin' => date('Y-m-d H:i:s', time() - 60)];
+             'last_checkin' => date('Y-m-d H:i:s', time() - 60), 'agent_version' => $family === 'pfsense' ? '1.0.1' : '1.9.1'];
     db()->prepare('INSERT INTO firewalls (' . implode(',', array_keys($cols)) . ') VALUES (' . implode(',', array_fill(0, count($cols), '?')) . ')')
         ->execute(array_values($cols));
     return $FWS[] = (int)db()->lastInsertId();

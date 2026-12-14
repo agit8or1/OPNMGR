@@ -168,6 +168,31 @@ if (!function_exists('policy_context')) {
     }
 }
 
+if (!function_exists('policy_agent_apply_ready')) {
+    /**
+     * Whether the firewall's agent keeps a policy apply's recovery timer alive (3.108.0).
+     *
+     * Agents before OPNsense 1.9.1 / pfSense 1.0.1 ran commands under timeout(1) without --foreground: FreeBSD's
+     * timeout then reaps and kills every descendant at 300 s, which killed the 15-minute recovery timer of the first
+     * live apply (2026-12-14), so an unconfirmed change was never reverted on the device. Those agents may preview
+     * but not apply.
+     *
+     * @return array{ok:bool, reason:string}
+     */
+    function policy_agent_apply_ready(array $fw): array {
+        $family = (string)($fw['platform_family'] ?? 'opnsense') === 'pfsense' ? 'pfsense' : 'opnsense';
+        $min = $family === 'pfsense' ? '1.0.1' : '1.9.1';
+        $v = trim((string)($fw['agent_version'] ?? ''));
+        if ($v === '' || !preg_match('/^\d+(\.\d+)*$/', $v)) {
+            return ['ok' => false, 'reason' => "the agent version is unknown; applying needs agent {$min} or later"];
+        }
+        if (version_compare($v, $min, '<')) {
+            return ['ok' => false, 'reason' => "agent {$v} would stop the on-device recovery timer after 5 minutes; update the agent to {$min} or later"];
+        }
+        return ['ok' => true, 'reason' => ''];
+    }
+}
+
 if (!function_exists('policy_preview_firewall')) {
     /**
      * Preview one revision on one firewall: the plan plus every reason it is
@@ -202,6 +227,9 @@ if (!function_exists('policy_preview_firewall')) {
         $previewOnly = !$apply['allowed'];
         if ($previewOnly) {
             $blockers[] = 'Preview only: ' . $apply['reason'];
+        } elseif (!($ready = policy_agent_apply_ready($fw))['ok']) {
+            $previewOnly = true;
+            $blockers[] = 'Preview only: ' . $ready['reason'];
         }
         return ['plan' => policy_redact($plan), 'blockers' => array_values(array_unique($blockers)),
                 'approvable' => !$blockers && $plan['ok'], 'base' => array_diff_key($base, ['xml' => 1]),
@@ -634,6 +662,11 @@ if (!function_exists('policy_target_start')) {
         if (!$allow['allowed']) {
             policy_target_fail($t, 'failed', 'Template application is not allowed: ' . $allow['reason']);
             return ['ok' => false, 'error' => $allow['reason']];
+        }
+        $ready = policy_agent_apply_ready($fw ?? []);
+        if (!$ready['ok']) {
+            policy_target_fail($t, 'failed', 'Template application is not allowed: ' . $ready['reason']);
+            return ['ok' => false, 'error' => $ready['reason']];
         }
         $ha = ha_dispatch_check($fid);
         if (!$ha['safe']) {

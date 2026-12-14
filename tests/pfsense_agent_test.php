@@ -95,7 +95,8 @@ check('post_to_manager targets the configured server path', strpos($args, 'https
 
 // --- queued command round trip ---------------------------------------------
 @unlink($dir . '/curl.bodies');
-file_put_contents($dir . '/bin/timeout', "#!/bin/sh\nshift\nexec \"\$@\"\n");
+// Records its arguments so the test can prove --foreground is passed (1.0.1), then runs the command.
+file_put_contents($dir . '/bin/timeout', "#!/bin/sh\necho \"\$*\" >> \"\$(dirname \"\$0\")/timeout.args\"\n[ \"\$1\" = --foreground ] && shift\nshift\nexec \"\$@\"\n");
 chmod($dir . '/bin/timeout', 0700);
 $cmdText = "echo hello-from-pfsense; echo second line";
 $queued = json_encode(['success' => true, 'queued_commands' => [['id' => 77, 'command' => $cmdText]]]);
@@ -110,6 +111,8 @@ if (is_array($report)) {
         && strpos($decoded, 'hello-from-pfsense') !== false && strpos($decoded, 'second line') !== false, (string)$decoded);
     check('status completed', ($report['status'] ?? '') === 'completed');
 }
+check('commands run under timeout --foreground (a reaping timeout killed policy recovery timers)',
+      str_starts_with(trim((string)@file_get_contents($dir . '/bin/timeout.args')), '--foreground 300 sh -c'), (string)@file_get_contents($dir . '/bin/timeout.args'));
 
 // --- installer refuses anything that is not pfSense -------------------------
 file_put_contents($dir . '/bin/id', "#!/bin/sh\necho 0\n");

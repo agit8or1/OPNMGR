@@ -160,7 +160,7 @@ final class OpnmgrOpnsenseAdapter extends OpnmgrBaseAdapter {
              . 'exit($ok ? 0 : 3);';
         return 'cd /usr/local/opnsense/mvc || exit 4' . "\n"
              . 'OPNMGR_CFG="$' . $tmpVar . '" /usr/local/bin/php -r ' . escapeshellarg($php) . ' || exit $?' . "\n"
-             . '/usr/local/etc/rc.reload_all >/dev/null 2>&1 &' . "\n";
+             . '/usr/local/etc/rc.reload_all </dev/null >/dev/null 2>&1 &' . "\n";
     }
 }
 

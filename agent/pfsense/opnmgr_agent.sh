@@ -13,7 +13,7 @@
 # Configuration: /usr/local/etc/opnmgr_agent.conf (shell KEY=value), written by
 # the installer. config.xml is never edited by this agent.
 
-AGENT_VERSION="1.0.0"
+AGENT_VERSION="1.0.1"
 AGENT_DIR="/usr/local/opnmgr"
 CONF_FILE="/usr/local/etc/opnmgr_agent.conf"
 LOG_FILE="/var/log/opnmgr_agent.log"
@@ -124,8 +124,9 @@ run_queued_commands() {
         log_message "Executing command $cmd_id ($(printf '%s' "$cmd" | wc -c | tr -d ' ') bytes)"
         out="/tmp/opnmgr_cmd_${cmd_id}.out"
         status="completed"
-        # timeout(1) bounds the run; output is capped before it is reported.
-        timeout 300 sh -c "$cmd" > "$out" 2>&1 || [ $? -ne 124 ] || status="failed"
+        # timeout(1) bounds the run; output is capped before it is reported. --foreground (1.0.1): otherwise
+        # timeout reaps and kills every descendant at the limit, including a policy apply's recovery timer.
+        timeout --foreground 300 sh -c "$cmd" > "$out" 2>&1 || [ $? -ne 124 ] || status="failed"
         result=$(head -c 200000 "$out" | openssl base64 -A)
         rm -f "$out"
         post_to_manager "/agent_checkin.php" \

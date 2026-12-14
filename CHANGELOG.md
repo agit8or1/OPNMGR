@@ -6,6 +6,21 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.108.0
+**Released**: December 14, 2026 | **Agent**: v1.9.1 (published, held) | **pfSense agent**: v1.0.1 (published, held)
+
+### Fixed
+- The on-device recovery timer of a policy apply was killed after 5 minutes. Agents ran commands under `timeout 300`,
+  which on FreeBSD waits for and then kills every process a command starts, including the 15-minute timer, so an
+  unconfirmed apply was never reverted by the firewall. Agent 1.9.1 (pfSense agent 1.0.1) uses `timeout --foreground`.
+
+### Changed
+- Policy apply needs OPNsense agent 1.9.1 or pfSense agent 1.0.1. Older agents may preview; their plans are blocked
+  with the reason, and dispatch refuses an approved target whose agent is too old.
+- The background reload after a configuration install no longer inherits the command's input.
+
+---
+
 ## Version 3.107.3
 **Released**: December 14, 2026 | **Agent**: v1.9.0 | **pfSense agent**: v1.0.0 (unchanged)
 
