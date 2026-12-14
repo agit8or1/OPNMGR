@@ -6,6 +6,34 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.106.0
+**Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+### Added
+- **DNS filtering** (*Security > More security tools > DNS filtering*): one OPNsense Unbound blocklist policy per
+  template with OPNsense's own threat lists (Hagezi Threat Intelligence Feeds, NetAPI compromised domains and
+  others; each firewall downloads them from the publisher, so OPNManager redistributes nothing), your domain feeds
+  (served from a tokenised URL like the IP reputation list), domains to block or allow, client networks and the
+  answer mode. One form plans it for firewalls or a customer. The OPNManager server's name is always allowed and
+  cannot be blocked. Needs OPNsense 25.7 or later with Unbound enabled; pfSense is refused with a reason.
+- Applying a plan that changes DNS filtering runs Unbound's template reload and blocklist update after the install
+  (OPNsense's full reload does not), and the recovery timer does the same after a rollback. A managed daily cron job
+  refreshes the lists.
+- **Security profile protections**: *DNS filtering of malicious domains* (Enhanced and Strict, Medium list),
+  *Turn off UPnP* (Enhanced and Strict; OPNsense os-upnp, stopped through the plugin's own configure) and *Send
+  logs to a remote server* (needs a log server per customer, so off in the built-in profiles).
+- Two-person approval counts DNS filtering as high impact.
+
+### Changed
+- The exposure findings for UPnP and missing remote logging point to the new profile protections.
+
+### Notes
+- abuse.ch URLhaus and ThreatFox host files are not offered as built-in feeds: since 21 October 2026 their exports
+  need a per-account Auth-Key, and their terms limit commercial use and do not cover re-serving to customers'
+  firewalls. Feodo Tracker (CC0, no key) is unaffected.
+
+---
+
 ## Version 3.105.0
 **Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 

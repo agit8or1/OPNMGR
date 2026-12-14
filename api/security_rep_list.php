@@ -1,7 +1,7 @@
 <?php
 /**
  * IP reputation list for one firewall (3.89.0): the URL-table alias rendered by an ip_reputation policy component
- * points here. Authenticated by a per-(firewall, template, component) HMAC token in the URL, because the firewall's
+ * points here. Geographic restriction lists (3.90.0) and DNS filtering domain lists (3.106.0) are served the same way. Authenticated by a per-(firewall, template, component) HMAC token in the URL, because the firewall's
  * table updater cannot sign requests; the token only discloses a block list the firewall is meant to enforce.
  *
  * Serves plain text, one canonical CIDR per line, composed at fetch time (inc/security/reputation.php). Answers 404
@@ -43,6 +43,10 @@ if (($dep['component']['type'] ?? '') === 'geo_restriction') {
     if ($comp['dataset'] === null) {
         $notFound();   // never serve an empty allow list (it would block every source)
     }
+} elseif (($dep['component']['type'] ?? '') === 'dns_blocklist') {
+    // 3.106.0: the domain list of a DNS filtering policy (one domain per line, read by Unbound's blocklist updater).
+    require_once __DIR__ . '/../inc/security/dns.php';
+    $comp = security_dns_compose($fw, $dep['component']);
 } else {
     $comp = security_rep_compose($fw, $dep['component']);
 }

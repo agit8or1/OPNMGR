@@ -262,7 +262,7 @@ if (!function_exists('security_rep_deployed_component')) {
         }
         $content = json_decode((string)$row['content'], true);
         foreach ((array)($content['components'] ?? []) as $c) {
-            if (in_array($c['type'] ?? '', ['ip_reputation', 'geo_restriction'], true) && ($c['key'] ?? '') === $key) {
+            if (in_array($c['type'] ?? '', ['ip_reputation', 'geo_restriction', 'dns_blocklist'], true) && ($c['key'] ?? '') === $key) {
                 return ['component' => $c, 'revision_id' => (int)$row['revision_id'], 'template_id' => $templateId,
                         'target_status' => $row['status'], 'template_name' => $row['name']];
             }

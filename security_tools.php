@@ -11,6 +11,7 @@ $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 $may = fn(?string $cap) => $cap === null || can($cap);
 $tools = [
     ['/security_reputation.php', 'fa-ban', 'IP reputation', 'Block known malicious addresses from threat feeds on chosen firewalls. Security profiles include it; use this page for a custom set-up.', 'security.view'],
+    ['/security_dns.php', 'fa-filter', 'DNS filtering', 'Stop devices reaching malware, phishing and scam sites: the firewall\'s DNS resolver refuses to look up domains on threat lists.', 'security.view'],
     ['/security_geo.php', 'fa-earth-americas', 'Geographic restrictions', 'Allow or block traffic by country, for example to keep a service reachable only from where your staff are.', 'security.view'],
     ['/security_feeds.php', 'fa-rss', 'Threat feeds', 'The lists of malicious addresses behind IP reputation: turn them on, see their terms, add your own lists or manual entries.', 'security.view'],
     ['/security_exposure.php', 'fa-gauge', 'Exposure and risk', 'Every firewall\'s score with all findings, weights, accepted risks and a printable customer report.', 'security.view'],

@@ -561,3 +561,42 @@ Every figure comes from a stored record. Blocked-connection counts are reported 
 report firewall log or pf table statistics yet. A report with no section selection is the service report it was
 before 3.105.0, so existing schedules are unchanged.
 
+## DNS filtering (3.106.0)
+
+*Security > More security tools > DNS filtering* stops devices reaching malware, phishing, command-and-control and
+scam sites: the firewall's DNS resolver (Unbound) refuses to look up domains on the chosen lists.
+
+| Source | How it reaches the firewall |
+|---|---|
+| OPNsense's own lists (Hagezi Threat Intelligence Feeds Mini/Medium/full, NetAPI compromised domains, badware hosters, scams, dynamic DNS, DoH/VPN bypass, gambling, ads) | each firewall downloads them from the publisher; OPNManager does not redistribute them (Hagezi: GPL-3.0) |
+| Your domain feeds (custom or customer feeds with domain data) | served by OPNManager from a tokenised URL, like the IP reputation list; built-in feeds whose terms do not allow re-serving are refused |
+| Domains to block or allow (at most 64 each) | written into the policy |
+
+On the firewall this is one blocklist policy under *Services > Unbound DNS > Blocklist* (OPNsense 25.7 or later),
+marked as managed, plus a daily cron job *Refresh DNS blocklists*. Other blocklist policies are not touched. The
+OPNManager server's own name is always on the allow list, and a plan that would block its domain is refused.
+
+Because OPNsense loads blocklists only when its "Update Unbound DNSBLs" action runs, applying a plan that changes
+DNS filtering runs `configctl template reload OPNsense/Unbound/*` and `configctl unbound dnsbl` after the install,
+and the recovery timer runs them again after a rollback. These are the only follow-up commands, from a fixed list.
+
+Limits:
+- Unbound must be enabled; the plan is blocked otherwise.
+- Only clients that use the firewall for DNS are filtered. Pair it with *Force DNS through the firewall*.
+- Large lists need memory; prefer the Mini or Medium threat list on small firewalls.
+- pfSense (pfBlockerNG) is not managed.
+- abuse.ch URLhaus and ThreatFox are not built-in feeds: since 21 October 2026 their exports need an Auth-Key and
+  their terms do not cover re-serving to customers' firewalls. Add one as a customer feed with that customer's key
+  if their terms allow it.
+
+## Network protections added in 3.106.0
+
+| Protection | What it does | Built-in profiles |
+|---|---|---|
+| DNS filtering of malicious domains | the DNS filtering policy above with the Hagezi threat list (size Mini, Medium or full) | Enhanced, Strict |
+| Turn off UPnP | removes os-upnp's *enable* setting and reconfigures the plugin so the service stops (OPNsense only); removing the protection does not switch UPnP back on | Enhanced, Strict |
+| Send logs to a remote server | a remote syslog destination (UDP 514) to the server in the `syslog_host` variable | none (needs a server per customer) |
+
+Broad port forwards and any-to-any internet rules stay detection-only (exposure scoring): narrowing a NAT rule
+automatically would break the service it publishes.
+

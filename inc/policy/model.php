@@ -243,6 +243,31 @@ if (!function_exists('policy_component_catalog')) {
                 ],
                 'sync' => ['aliases', 'rules'],
             ],
+            // Security Center (3.106.0): one Unbound DNS blocklist policy (OPNsense 25.7+ dnsbl/blocklist). Lists the firewall
+            // downloads directly from their publishers (OPNsense's own catalogue), OPNManager domain feeds served by URL,
+            // and domains to block or allow. Applies to the clients in source_nets, or to every client when empty.
+            'dns_blocklist' => [
+                'label'  => 'DNS filtering (Security Center)',
+                'fields' => [
+                    'lists'         => ['list:dnsbl_list', false, []],
+                    'feeds'         => ['list:feed', false, []],
+                    'block_domains' => ['list:domain', false, []],
+                    'allow_domains' => ['list:domain', false, []],
+                    'source_nets'   => ['list:network', false, []],
+                    'nxdomain'      => ['bool', false, false],
+                    'description'   => ['text', false, 'Security Center DNS filtering'],
+                ],
+                'sync' => ['dnsresolver'],
+            ],
+            // Security Center (3.106.0): switch off the UPnP plugin (os-upnp: installedpackages/miniupnpd/config/enable). Removing
+            // the component does not switch UPnP back on.
+            'upnp_disable' => [
+                'label'  => 'Turn off UPnP (Security Center)',
+                'fields' => [
+                    'description' => ['text', false, 'Turn off UPnP'],
+                ],
+                'sync' => [],
+            ],
             'remote_syslog' => [
                 'label'  => 'Remote syslog destination',
                 'fields' => [
@@ -599,6 +624,16 @@ if (!function_exists('policy_component_compat')) {
                         'target' => 'URL-table alias + ' . ($rules === 'mvc' ? 'MVC rule' : 'filter/rule')],
             'ip_reputation' => ['supported' => true, 'reason' => '',
                         'target' => 'URL-table alias + ' . ($rules === 'mvc' ? 'MVC rules' : 'filter/rule')],
+            'upnp_disable' => $family === 'opnsense'
+                ? ['supported' => true, 'reason' => '', 'target' => 'installedpackages/miniupnpd/config/enable (os-upnp)']
+                : $no('Turning off UPnP is implemented for OPNsense only'),
+            'dns_blocklist' => $family !== 'opnsense'
+                ? $no('DNS filtering is implemented for OPNsense Unbound only (pfSense uses the pfBlockerNG package)')
+                : match ($dialect['dnsbl'] ?? 'multi') {
+                    'multi'  => ['supported' => true, 'reason' => '', 'target' => 'OPNsense/unboundplus/dnsbl/blocklist'],
+                    'legacy' => $no('This OPNsense has the single DNS blocklist of releases before 25.7; update OPNsense to use DNS filtering'),
+                    default  => $no('Unbound DNS is not configured on this firewall'),
+                },
             'wireguard_remote_access' => $family === 'opnsense'
                 ? ['supported' => true, 'reason' => '', 'target' => 'OPNsense/wireguard (server, clients) + alias + MVC rules']
                 : $no('WireGuard remote access is implemented for OPNsense only (pfSense keeps WireGuard in a package with a different configuration)'),

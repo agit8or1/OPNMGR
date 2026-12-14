@@ -587,6 +587,14 @@ jobs:
       - name: Security reputation suite
         run: php tests/security_reputation_test.php
 
+      # Network protections: UPnP off, remote logging (security profile protections).
+      - name: Security network protections suite
+        run: php tests/security_network_protections_test.php
+
+      # DNS filtering: Unbound blocklist component on the fixtures, domain list endpoint, page.
+      - name: Security DNS filtering suite
+        run: php tests/security_dns_test.php
+
       # Security reports (Customer Reports security sections) and the Exceptions page.
       - name: Security reports suite
         run: php tests/security_reports_test.php

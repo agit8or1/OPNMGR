@@ -60,10 +60,48 @@ if (!function_exists('policy_device_paths')) {
     }
 }
 
+if (!function_exists('policy_post_install_shell')) {
+    /**
+     * Fixed follow-up actions after a configuration install (3.106.0). The platform's full reload does not load
+     * everything: OPNsense downloads and compiles Unbound DNS blocklists only when its "unbound dnsbl" action runs.
+     * Only names on this allowlist are accepted, and only for the platform that has them; the commands run in the
+     * background so a slow list download never holds up the apply or the recovery.
+     */
+    function policy_post_install_shell(OpnmgrPlatformAdapter $adapter, array $actions): string {
+        $known = [
+            'opnsense' => [
+                'unbound_dnsbl' => "( /usr/local/sbin/configctl template reload 'OPNsense/Unbound/*'; /usr/local/sbin/configctl unbound dnsbl ) >/dev/null 2>&1 &",
+                // os-upnp's own configure: stops miniupnpd and starts it again only if the configuration enables it.
+                'miniupnpd_configure' => "[ -f /usr/local/etc/inc/plugins.inc.d/miniupnpd.inc ] && /usr/local/bin/php -r 'require_once \"config.inc\"; require_once \"util.inc\"; require_once \"interfaces.inc\"; require_once \"plugins.inc.d/miniupnpd.inc\"; miniupnpd_configure_do();' >/dev/null 2>&1 &",
+            ],
+        ];
+        $lines = [];
+        foreach (array_values(array_unique($actions)) as $a) {
+            if (isset($known[$adapter->family()][$a])) { $lines[] = $known[$adapter->family()][$a]; }
+        }
+        return $lines ? implode("\n", $lines) . "\n" : ':';
+    }
+}
+
+if (!function_exists('policy_post_actions_for_plan')) {
+    /** Which follow-up actions a plan needs, from its changes. */
+    function policy_post_actions_for_plan(array $plan): array {
+        $out = [];
+        foreach ((array)($plan['changes'] ?? []) as $c) {
+            if (($c['kind'] ?? '') === 'dnsbl') { $out['unbound_dnsbl'] = true; }
+            if (($c['kind'] ?? '') === 'upnp') { $out['miniupnpd_configure'] = true; }
+        }
+        return array_keys($out);
+    }
+}
+
 if (!function_exists('policy_build_recover_script')) {
     /** The recovery timer. Static: it reads everything from the state file. */
     function policy_build_recover_script(OpnmgrPlatformAdapter $adapter, array $p): string {
         $install = $adapter->installConfigShell('SAVED', 'OPNManager policy recovery');
+        // After reinstalling the saved configuration, the same follow-up actions as the apply (so, for example, a
+        // reverted DNS filtering policy does not leave its blocklist loaded).
+        $install .= policy_post_install_shell($adapter, (array)($p['post_actions'] ?? [])) . "\n";
         return <<<SH
 #!/bin/sh
 # OPNManager policy recovery timer. Reinstalls the configuration saved before a
@@ -134,6 +172,8 @@ if (!function_exists('policy_build_apply_script')) {
             return "echo 'OPNMGR_POLICY_APPLY=unsupported'\nexit 5\n";
         }
         $p = policy_device_paths($adapter, $overrides);
+        $p['post_actions'] = (array)($o['post_actions'] ?? []);
+        $post = policy_post_install_shell($adapter, $p['post_actions']);
         $url = $p['url'] ?? (opnmgr_server_url() . '/api/policy_artifact.php');
         $recover = policy_build_recover_script($adapter, $p);
         $hookDir = dirname($p['hook']);
@@ -248,6 +288,8 @@ if [ \$RC -ne 0 ]; then
     /bin/sh "\$RECOVER" now
     say install_failed; exit 15
 fi
+# 6. Follow-up actions the platform's reload does not cover (allowlisted; none for most plans).
+{$post}
 say "ok deadline=\$DEADLINE"
 exit 0
 SH;

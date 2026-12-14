@@ -60,10 +60,10 @@ if (!function_exists('opnmgr_nav_model')) {
                 ['label' => 'Security profiles', 'href' => '/security_profiles.php', 'icon' => 'fa-layer-group', 'pages' => ['security_profiles.php', 'security_profile.php'], 'cap' => 'security.view'],
                 ['label' => 'Emergency blocking', 'href' => '/security_emergency.php', 'icon' => 'fa-hand', 'pages' => ['security_emergency.php'], 'cap' => 'security.view'],
                 ['label' => 'More security tools', 'href' => '/security_tools.php', 'icon' => 'fa-toolbox',
-                 'pages' => ['security_tools.php', 'security_reputation.php', 'security_geo.php', 'security_feeds.php', 'security_scan.php', 'security_lookup.php', 'security_exceptions.php'],
+                 'pages' => ['security_tools.php', 'security_reputation.php', 'security_geo.php', 'security_feeds.php', 'security_scan.php', 'security_lookup.php', 'security_exceptions.php', 'security_dns.php'],
                  'cap' => null,
                  'also' => ['/security_reputation.php' => 'security.view', '/security_geo.php' => 'security.view', '/security_feeds.php' => 'security.view',
-                            '/security_scan.php' => null, '/security_lookup.php' => 'security.view', '/security_exceptions.php' => 'security.view']],
+                            '/security_scan.php' => null, '/security_lookup.php' => 'security.view', '/security_exceptions.php' => 'security.view', '/security_dns.php' => 'security.view']],
             ]],
             ['id' => 'admin', 'label' => 'Administration', 'icon' => 'fa-screwdriver-wrench', 'items' => [
                 ['label' => 'Users and permissions', 'href' => '/users.php', 'icon' => 'fa-users', 'pages' => ['users.php'], 'cap' => 'user.manage'],

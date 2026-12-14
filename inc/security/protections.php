@@ -69,6 +69,29 @@ if (!function_exists('security_protection_catalog')) {
                 'depends' => 'lan_interface; the firewall\'s resolver must be serving the LAN.',
                 'compat' => 'OPNsense and pfSense',
             ],
+            // 3.106.0
+            'upnp_off' => [
+                'label' => 'Turn off UPnP', 'category' => 'Exposure', 'risk' => 'medium', 'modes' => ['off', 'enforce'],
+                'explanation' => 'UPnP lets any device on the network open ports to the internet without anyone approving it; malware uses it to expose itself.',
+                'impact' => 'Games consoles and some conferencing tools that relied on UPnP need a port forward instead. Removing the protection does not switch UPnP back on.',
+                'depends' => 'Nothing (no change when the UPnP plugin is not installed or already off).',
+                'compat' => 'OPNsense only',
+            ],
+            'remote_logging' => [
+                'label' => 'Send logs to a remote server', 'category' => 'Logging', 'risk' => 'low', 'modes' => ['off', 'enforce'],
+                'explanation' => 'Copies the firewall\'s logs to a log server or SIEM, so they survive a compromise or a failed disk and can be searched centrally.',
+                'impact' => 'None on traffic. Needs a reachable syslog server (UDP 514 by default).',
+                'depends' => 'syslog_host (required, per customer or firewall).',
+                'compat' => 'OPNsense and pfSense',
+            ],
+            'dns_filtering' => [
+                'label' => 'DNS filtering of malicious domains', 'category' => 'DNS', 'risk' => 'high', 'modes' => ['off', 'enforce'],
+                'options' => ['size' => ['medium', 'mini', 'full']],
+                'explanation' => 'The firewall\'s DNS resolver refuses to look up malware, phishing, command-and-control and scam domains (Hagezi Threat Intelligence Feeds, downloaded by the firewall from the publisher).',
+                'impact' => 'Low: a wrongly listed site stops resolving until it is allowed on the DNS filtering page. The full list needs more memory on the firewall.',
+                'depends' => 'Unbound DNS enabled on the firewall; clients using the firewall for DNS (pair with "Force DNS through the firewall"). OPNsense 25.7 or later.',
+                'compat' => 'OPNsense only (pfSense: pfBlockerNG, not managed)',
+            ],
         ];
     }
 
@@ -79,16 +102,20 @@ if (!function_exists('security_protection_catalog')) {
         return [
             'monitor' => ['name' => 'Monitor only', 'description' => 'Changes nothing that blocks traffic: keeps the reputation list on the firewall so matches can be seen.',
                 'settings' => ['reputation' => $p('monitor', false, ['direction' => 'both']), 'inbound_legacy' => $p('off'), 'management_access' => $p('off'),
-                               'outbound_smb' => $p('off'), 'outbound_smtp' => $p('off'), 'force_dns' => $p('off'), 'emergency_ready' => $p('off')]],
+                               'outbound_smb' => $p('off'), 'outbound_smtp' => $p('off'), 'force_dns' => $p('off'), 'emergency_ready' => $p('off'), 'dns_filtering' => $p('off'),
+                               'upnp_off' => $p('off'), 'remote_logging' => $p('off')]],
             'standard' => ['name' => 'Standard', 'description' => 'Low-impact essentials: reputation blocking inbound and no RDP, SMB or Telnet from the internet.',
                 'settings' => ['reputation' => $p('enforce', true, ['direction' => 'inbound']), 'inbound_legacy' => $p('enforce'), 'management_access' => $p('off'),
-                               'outbound_smb' => $p('off'), 'outbound_smtp' => $p('off'), 'force_dns' => $p('off'), 'emergency_ready' => $p('enforce', true)]],
-            'enhanced' => ['name' => 'Enhanced', 'description' => 'Recommended for typical MSP-managed businesses: Standard, plus outbound reputation blocking, restricted management and no SMB to the internet.',
+                               'outbound_smb' => $p('off'), 'outbound_smtp' => $p('off'), 'force_dns' => $p('off'), 'emergency_ready' => $p('enforce', true), 'dns_filtering' => $p('off'),
+                               'upnp_off' => $p('off'), 'remote_logging' => $p('off')]],
+            'enhanced' => ['name' => 'Enhanced', 'description' => 'Recommended for typical MSP-managed businesses: Standard, plus outbound reputation blocking, DNS filtering of malicious domains, UPnP off, restricted management and no SMB to the internet.',
                 'settings' => ['reputation' => $p('enforce', true, ['direction' => 'both']), 'inbound_legacy' => $p('enforce', true), 'management_access' => $p('enforce'),
-                               'outbound_smb' => $p('enforce'), 'outbound_smtp' => $p('off'), 'force_dns' => $p('off'), 'emergency_ready' => $p('enforce', true)]],
+                               'outbound_smb' => $p('enforce'), 'outbound_smtp' => $p('off'), 'force_dns' => $p('off'), 'emergency_ready' => $p('enforce', true),
+                               'dns_filtering' => $p('enforce', false, ['size' => 'medium']), 'upnp_off' => $p('enforce'), 'remote_logging' => $p('off')]],
             'strict' => ['name' => 'Strict', 'description' => 'Enhanced, plus outbound mail only to authorized servers and DNS only through the firewall. Validate each customer first.',
                 'settings' => ['reputation' => $p('enforce', true, ['direction' => 'both']), 'inbound_legacy' => $p('enforce', true), 'management_access' => $p('enforce', true),
-                               'outbound_smb' => $p('enforce', true), 'outbound_smtp' => $p('enforce'), 'force_dns' => $p('enforce'), 'emergency_ready' => $p('enforce', true)]],
+                               'outbound_smb' => $p('enforce', true), 'outbound_smtp' => $p('enforce'), 'force_dns' => $p('enforce'), 'emergency_ready' => $p('enforce', true),
+                               'dns_filtering' => $p('enforce', false, ['size' => 'medium']), 'upnp_off' => $p('enforce', true), 'remote_logging' => $p('off')]],
         ];
     }
 
@@ -207,6 +234,18 @@ if (!function_exists('security_protection_catalog')) {
             $add('force_dns', ['key' => 'sp_dns_block', 'type' => 'filter_rule', 'action' => 'block', 'interfaces' => $lan, 'direction' => 'in',
                 'protocol' => 'tcp/udp', 'source' => 'any', 'destination' => 'any', 'destination_port' => '53', 'log' => true,
                 'position' => 'top', 'description' => 'Security profile: block other DNS servers']);
+        }
+        if ($settings['upnp_off']['mode'] === 'enforce') {
+            $add('upnp_off', ['key' => 'sp_upnp_off', 'type' => 'upnp_disable', 'description' => 'Security profile: UPnP off']);
+        }
+        if ($settings['remote_logging']['mode'] === 'enforce') {
+            $declare('syslog_host', 'host', 'Log server the firewall sends its logs to');
+            $add('remote_logging', ['key' => 'sp_syslog', 'type' => 'remote_syslog', 'host' => '{{syslog_host}}', 'port' => '514', 'transport' => 'udp4']);
+        }
+        if ($settings['dns_filtering']['mode'] === 'enforce') {
+            $list = ['mini' => 'hgz013', 'medium' => 'hgz012', 'full' => 'hgz011'][$settings['dns_filtering']['options']['size']] ?? 'hgz012';
+            $add('dns_filtering', ['key' => 'sp_dns_filtering', 'type' => 'dns_blocklist', 'lists' => [$list], 'feeds' => [], 'block_domains' => [],
+                'allow_domains' => [], 'source_nets' => [], 'nxdomain' => false, 'description' => 'Security profile: DNS filtering']);
         }
         if ($settings['emergency_ready']['mode'] === 'enforce') {
             $declare('wan_interface', 'interface', 'Internet-facing interface');
