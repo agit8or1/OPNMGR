@@ -6,6 +6,15 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.109.1
+**Released**: December 14, 2026 | **Agent**: v1.9.1 | **pfSense agent**: v1.0.1
+
+### Documentation
+- All 50 documentation screenshots (light and dark) recaptured from the demo environment for 3.109: dashboard Details
+  and Launch buttons, OS version column, current Security Center and VPN pages.
+
+---
+
 ## Version 3.109.0
 **Released**: December 14, 2026 | **Agent**: v1.9.1 | **pfSense agent**: v1.0.1
 
