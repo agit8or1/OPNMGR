@@ -257,4 +257,39 @@ $api = file_get_contents(TEST_ROOT . '/api/speedtest_servers.php');
 T::ok(str_contains($api, "require_permission('firewall.manage')") && str_contains($api, 'require_firewall_scope(') && str_contains($api, 'csrf_verify(')
       && str_contains($api, 'speedtest_ookla_terms() === null'), 'the endpoint needs firewall.manage, scope, CSRF for queueing, and accepted Ookla terms');
 
+T::group('Test sites per firewall (3.109.0)');
+
+speedtest_ookla_accept_terms(true);
+$site = $mk(['agent_version' => '1.9.1', 'speedtest_engine' => 'ookla', 'speedtest_ookla_server_id' => 777]);
+$sid = (int)$site['id'];
+T::eq('run_speedtest engine=ookla ookla_server=777', speedtest_command_for($site), 'no site known: the pinned server, as before');
+$found = speedtest_parse_server_list(file_get_contents(TEST_ROOT . '/tests/fixtures/speedtest/ookla-server-list.json'))['servers'];
+T::eq(11, speedtest_sites_save_discovered($sid, $found), 'the nearby servers become the firewall\'s sites');
+T::eq(11, count(speedtest_sites($sid)), 'and are listed');
+T::eq('run_speedtest engine=ookla ookla_server=777', speedtest_command_for($site), 'known but unselected sites change nothing');
+T::eq(2, speedtest_sites_set_selected($sid, [1771, 51306, 424242, -5]), 'only known sites can be selected');
+T::eq([1771, 51306], array_column(array_filter(speedtest_sites($sid), fn($x) => $x['selected']), 'server_id'), 'selected sites are listed first');
+speedtest_sites_save_discovered($sid, [['id' => 1771, 'name' => 'Comcast (renamed)', 'location' => 'Jacksonville, FL']]);
+T::ok((bool)array_filter(speedtest_sites($sid), fn($x) => $x['server_id'] === 1771 && $x['selected'] && $x['name'] === 'Comcast (renamed)'), 'finding sites again keeps the selection');
+$c1 = speedtest_command_for($site); $c2 = speedtest_command_for($site); $c3 = speedtest_command_for($site);
+T::eq(['run_speedtest engine=ookla ookla_server=1771', 'run_speedtest engine=ookla ookla_server=51306'], [$c1, $c2], 'scheduled tests take turns through the selected sites');
+T::ok($c3 === $c1 || $c3 === $c2, 'and keep rotating among them');
+T::eq('run_speedtest engine=ookla ookla_server=69174', speedtest_command_for($site, 69174), 'a test can target any one site');
+T::eq(0, speedtest_sites_set_selected($sid, []), 'clearing the selection');
+T::eq('run_speedtest engine=ookla ookla_server=777', speedtest_command_for($site), 'falls back to the pinned server');
+db()->prepare("INSERT INTO bandwidth_tests (firewall_id, test_type, download_speed, upload_speed, latency, test_server, test_status, engine, tested_at)
+               VALUES (?, 'manual', 9450, 9310, 0.4, 'OOKLA-Comcast (Jacksonville, FL) #1771', 'completed', 'ookla', NOW())")->execute([$sid]);
+$last = array_values(array_filter(speedtest_sites($sid), fn($x) => $x['server_id'] === 1771))[0]['last'];
+T::ok($last !== null && (int)$last['down'] === 9450 && (int)$last['up'] === 9310, 'each site shows its latest result');
+$iperf = $mk(['agent_version' => '1.9.1']);
+speedtest_sites_save_discovered((int)$iperf['id'], [['id' => 1771, 'name' => 'Comcast']]);
+speedtest_sites_set_selected((int)$iperf['id'], [1771]);
+T::ok(!str_contains(speedtest_command_for($iperf), 'ookla'), 'a firewall on the iperf3 engine ignores its sites');
+$api = file_get_contents(TEST_ROOT . '/api/speedtest_servers.php');
+T::ok(str_contains($api, "can('command.diagnostic')") && str_contains($api, 'speedtest_site_known($fid, $sid)') && str_contains($api, "engine_effective'] !== 'ookla'"),
+      'running a site test needs the diagnostics permission, a known site and the Ookla engine');
+T::ok(str_contains($api, "audit_log('firewall.speedtest_sites'"), 'changing the selection is audited');
+db()->prepare('DELETE FROM firewall_speedtest_sites WHERE firewall_id IN (?, ?)')->execute([$sid, (int)$iperf['id']]);
+speedtest_ookla_accept_terms(false);
+
 exit(T::summary());

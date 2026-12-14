@@ -6,6 +6,19 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.109.0
+**Released**: December 14, 2026 | **Agent**: v1.9.1 | **pfSense agent**: v1.0.1
+
+### Added
+- Test sites on each firewall's page (Bandwidth Testing). **Find sites** lists the Ookla servers nearest the firewall;
+  tick the sites it should test against and scheduled tests take turns through them; **Run** tests one site now; each
+  site shows its latest result. Migration 0054 (`firewall_speedtest_sites`).
+
+### Changed
+- With no site selected, tests use the pinned server (firewall settings) or the nearest one, as before.
+
+---
+
 ## Version 3.108.4
 **Released**: December 14, 2026 | **Agent**: v1.9.1 | **pfSense agent**: v1.0.1
 
