@@ -2,7 +2,19 @@
 
 All notable changes to OPNManager are documented here.
 
-**Last Updated**: December 12, 2026
+**Last Updated**: December 14, 2026
+
+---
+
+## Version 3.107.1
+**Released**: December 14, 2026 | **Agent**: v1.9.0 (on the whole fleet) | **pfSense agent**: v1.0.0 (unchanged)
+
+### Verified
+- Scheduled backups work again on production: the 2026-12-14 nightly run stored and validated a backup for both
+  firewalls, the first since 2026-11-06. Roadmap readiness for scheduled backups is restored.
+
+### Notes
+- Agent 1.9.0 has been promoted to the whole fleet; agent auto-update stays off.
 
 ---
 

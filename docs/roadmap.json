@@ -183,8 +183,8 @@
     },
     {
       "id": "backup.scheduled", "category": "backup", "title": "Scheduled configuration backups",
-      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "not_ready",
-      "note": "Nightly backups of both production firewalls with integrity hashes and backup health checks. REGRESSION 2026-11-06 to 2026-12-13: from 3.79.0 the platform gate refused the nightly 'backup_upload' action (never mapped to a capability), so no scheduled backup reached disk for 37 days on either production firewall; the health check saw it but every job was recorded as ok. Fixed in 3.100.1 (action mapped to config.backup; job failures recorded) with tests/job_outcome_test.php. Readiness returns once a nightly backup after the fix is confirmed on production.",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
+      "note": "Nightly backups of both production firewalls with integrity hashes and backup health checks. REGRESSION 2026-11-06 to 2026-12-13: from 3.79.0 the platform gate refused the nightly 'backup_upload' action (never mapped to a capability), so no scheduled backup reached disk for 37 days on either production firewall; the health check saw it but every job was recorded as ok. Fixed in 3.100.1 (action mapped to config.backup; job failures recorded) with tests/job_outcome_test.php. Confirmed on production 2026-12-14: the 01:00 nightly run stored and validated a backup for both firewalls (file sizes and SHA-256 match the recorded values), so readiness is restored.",
       "implementation": ["cron/nightly_backups.php", "scripts/automated_backup.php", "inc/backup_storage.php", "inc/platform/platform.php"],
       "tests": ["tests/fleet_test.php", "tests/job_outcome_test.php"]
     },

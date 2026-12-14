@@ -11,8 +11,8 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
-if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-13'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Blocked-traffic telemetry'); }
+if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-14'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Backup readiness restored'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,16 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.107.1',
+            'date' => '2026-12-14',
+            'type' => 'patch',
+            'title' => 'Backup readiness restored',
+            'changes' => [
+                'VERIFIED: Scheduled backups work again on production: the 2026-12-14 nightly run stored and validated a backup for both firewalls, the first since 2026-11-06. Roadmap readiness for scheduled backups is restored',
+                'NOTE: Agent 1.9.0 has been promoted to the whole fleet; agent auto-update stays off',
+            ]
+        ],
         [
             'version' => '3.107.0',
             'date' => '2026-12-13',
