@@ -1067,7 +1067,7 @@ function connectViaOnDemandTunnel(firewallId) {
     const connectWindow = window.open(
         "/firewall_proxy_ondemand.php?id=" + firewallId,
         "_blank",
-        "width=1400,height=900,resizable=yes,scrollbars=yes"
+        'width=' + screen.availWidth + ',height=' + screen.availHeight + ',left=0,top=0,resizable=yes,scrollbars=yes'
     );
     
     if (!connectWindow) {

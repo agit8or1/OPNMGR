@@ -629,6 +629,10 @@ jobs:
       - name: Bandwidth test suite
         run: php tests/speedtest_test.php
 
+      # 3.108.1: the remote-access popup must not exhaust PHP-FPM (session lock held across endless event streams).
+      - name: Tunnel session suite
+        run: php tests/tunnel_session_test.php
+
       # Until 2026-11-30 these 34 suites existed but no workflow ran them, so
       # policy templates, VPN topology, customer reports, integrations and the
       # agent lifecycle had no CI coverage at all. docs/roadmap.json may only

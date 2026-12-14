@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-14'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Policy recovery timer'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Remote session and speed test servers'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,17 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.108.1',
+            'date' => '2026-12-14',
+            'type' => 'patch',
+            'title' => 'Remote session and speed test servers',
+            'changes' => [
+                'FIXED: A remote firewall session stopped responding about a minute in. The tunnel proxy kept the login session locked during the firewall dashboard\'s endless live streams, so other requests queued, were abandoned, and filled the PHP worker pool (which also stalled OPNManager). The lock is released after the access checks; streams end after 5 minutes (the browser reconnects) and stop when the browser leaves; other requests are limited to 2 minutes',
+                'CHANGED: The firewall session window opens at full screen size, and the connecting page uses the current design instead of the old purple one',
+                'NEW: Firewall settings can list the Ookla speed test servers nearest the firewall and pin one, for example a large carrier server to measure fast links',
+            ]
+        ],
         [
             'version' => '3.108.0',
             'date' => '2026-12-14',

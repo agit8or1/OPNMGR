@@ -117,6 +117,7 @@ $pinned = [
     'api/ssh_install_agent.php'                  => ['require_permission(\'agent.update\')'],
     'api/start_ssh_tunnel.php'                   => ['require_permission(\'tunnel.open\')'],
     'api/system_update_stream.php'               => ['requireAdmin()'],
+    'api/speedtest_servers.php'                  => ['require_permission(\'firewall.manage\')'],
     'api/test_email.php'                         => ['require_permission(\'settings.manage\')'],
     'api/test_nginx.php'                         => ['require_permission(\'system.maintenance\')'],
     'api/toggle_alerts.php'                      => ['require_permission(\'settings.manage\')'],

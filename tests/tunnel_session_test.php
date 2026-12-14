@@ -1,0 +1,44 @@
+<?php
+/**
+ * Remote firewall access (3.108.1): the session popup stays usable.
+ *
+ * On 2026-12-14 a tunnel session stopped responding about a minute in: tunnel_proxy.php held the PHP session lock for
+ * every request, including the firewall dashboard's never-ending event streams (30-minute curl limit), so the
+ * browser's other requests queued for the lock, were abandoned (nginx 499) and filled PHP-FPM's pool
+ * (pm.max_children 50 reached). This pins the fix, plus the popup's size and styling. A live tunnel is needed to
+ * exercise it end to end, which CI does not have.
+ *
+ *   php tests/tunnel_session_test.php
+ */
+require_once __DIR__ . '/bootstrap.php';
+
+$src = fn(string $f) => file_get_contents(TEST_ROOT . '/' . $f);
+$proxy = $src('tunnel_proxy.php');
+
+T::group('Proxy: no session lock, bounded streams');
+$auth = strpos($proxy, 'require_firewall_scope(');
+$close = strpos($proxy, 'session_write_close();');
+$curl = strpos($proxy, 'curl_init(');
+T::ok($auth !== false && $close !== false && $curl !== false && $auth < $close && $close < $curl,
+      'the session lock is released after the access checks and before any upstream request');
+T::ok(!preg_match('/\$_SESSION\s*\[[^\]]+\]\s*=/', substr($proxy, (int)$close)), 'nothing writes to the session after it is closed');
+T::ok(str_contains($proxy, 'CURLOPT_TIMEOUT => 120,') && !str_contains($proxy, 'CURLOPT_TIMEOUT => 1800'), 'ordinary requests are limited to 2 minutes, not 30');
+$stream = substr($proxy, (int)strpos($proxy, 'if ($is_streaming) {'), 2500);
+T::ok(str_contains($stream, 'curl_setopt($ch, CURLOPT_TIMEOUT, 300);'), 'an event stream ends after 5 minutes (EventSource reconnects by itself)');
+T::ok(str_contains($stream, 'CURLOPT_XFERINFOFUNCTION') && str_contains($stream, 'CURLOPT_NOPROGRESS, false') && str_contains($stream, 'connection_aborted() ? 1 : 0'),
+      'a stream whose browser has gone is stopped');
+T::ok(str_contains($stream, '": keepalive\n\n"'), 'quiet streams send an SSE comment so a departed browser is noticed');
+T::ok(str_contains($stream, 'connection_aborted() ? 0 : strlen($data)'), 'writing to a closed connection stops the transfer');
+
+T::group('Popup: full size, current design');
+foreach (['firewall_details.php', 'firewalls.php', 'firewall_connect.php', 'js/tunnel_health_check.js'] as $f) {
+    $code = $src($f);
+    T::ok(str_contains($code, "'width=' + screen.availWidth + ',height=' + screen.availHeight") && !preg_match('/width=(800|1400),height=(600|900)/', $code),
+          "{$f} opens the session window at the screen's full size");
+}
+$page = $src('firewall_proxy_ondemand.php');
+T::ok(str_contains($page, "require __DIR__ . '/inc/head_assets.php'") && !preg_match('/#667eea|#764ba2/i', $page),
+      'the connecting page uses the design system, not the old purple gradient');
+T::ok(str_contains($page, 'escapeHtml(data.error') && str_contains($page, 'escapeHtml(msg)'), 'error messages are inserted as text');
+
+exit(T::summary());

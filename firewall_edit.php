@@ -320,7 +320,7 @@ include __DIR__ . '/inc/header.php';
                                         <option value="ookla" <?php echo ($firewall['speedtest_engine'] ?? '') === 'ookla' ? 'selected' : ''; ?> <?php echo $ookla_terms ? '' : 'disabled'; ?>>Engine: Ookla Speedtest CLI<?php echo $ookla_terms ? '' : ' (terms not accepted)'; ?></option>
                                     </select>
                                 </div>
-                                <div class="col-md-3"><input class="form-control" name="speedtest_ookla_server_id" inputmode="numeric"
+                                <div class="col-md-3"><input class="form-control" name="speedtest_ookla_server_id" id="ookla-server-id" inputmode="numeric"
                                     placeholder="Ookla server id (blank = nearest)" value="<?php echo htmlspecialchars((string)($firewall['speedtest_ookla_server_id'] ?? '')); ?>"></div>
                                 <div class="col-md-5 small text-muted">
                                     <?php if ($ookla_terms): ?>
@@ -336,6 +336,59 @@ include __DIR__ . '/inc/header.php';
                                     <?php endif; ?>
                                 </div>
                             </div>
+                            <?php if ($ookla_terms): ?>
+                            <div class="row g-2 mt-1 align-items-start" id="ookla-picker">
+                                <div class="col-md-4">
+                                    <button type="button" class="btn btn-secondary btn-sm" id="ookla-find"><i class="fas fa-magnifying-glass me-1" aria-hidden="true"></i>Find nearby servers</button>
+                                    <div class="form-text">Asks the firewall for the Ookla servers nearest to it (takes up to one check-in, about 2 minutes). Pick a large carrier server to test faster links.</div>
+                                </div>
+                                <div class="col-md-8">
+                                    <label class="visually-hidden" for="ookla-list">Nearby Ookla servers</label>
+                                    <select class="form-select form-select-sm d-none" id="ookla-list"></select>
+                                    <div class="small text-muted" id="ookla-status" aria-live="polite"></div>
+                                </div>
+                            </div>
+                            <script>
+                            (function () {
+                                var btn = document.getElementById('ookla-find'), list = document.getElementById('ookla-list'),
+                                    status = document.getElementById('ookla-status'), input = document.getElementById('ookla-server-id');
+                                var fid = <?php echo (int)$firewall['id']; ?>, csrf = <?php echo json_encode(csrf_token()); ?>;
+                                function say(t) { status.textContent = t; }
+                                btn.addEventListener('click', function () {
+                                    btn.disabled = true; list.classList.add('d-none'); say('Asking the firewall...');
+                                    var body = new FormData(); body.append('firewall_id', fid); body.append('csrf', csrf);
+                                    fetch('/api/speedtest_servers.php', { method: 'POST', body: body, credentials: 'same-origin', headers: { Accept: 'application/json' } })
+                                        .then(function (r) { return r.json(); })
+                                        .then(function (d) {
+                                            if (!d.ok) { throw new Error(d.error || 'Could not ask the firewall'); }
+                                            var tries = 0;
+                                            (function poll() {
+                                                fetch('/api/speedtest_servers.php?firewall_id=' + fid + '&command_id=' + d.command_id, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+                                                    .then(function (r) { return r.json(); })
+                                                    .then(function (p) {
+                                                        if (!p.done) {
+                                                            if (++tries > 80) { throw new Error('The firewall has not answered yet; try again in a few minutes.'); }
+                                                            say('Waiting for the firewall\u2019s next check-in...'); setTimeout(poll, 3000); return;
+                                                        }
+                                                        if (!p.ok) { throw new Error(p.error || 'No servers returned'); }
+                                                        list.replaceChildren(new Option('Choose a server (' + p.servers.length + ' nearest)', ''));
+                                                        p.servers.forEach(function (sv) {
+                                                            var o = new Option('#' + sv.id + ' \u00b7 ' + sv.name + ' \u00b7 ' + sv.location + (sv.country ? ', ' + sv.country : ''), String(sv.id));
+                                                            if (String(sv.id) === input.value) { o.selected = true; }
+                                                            list.add(o);
+                                                        });
+                                                        list.classList.remove('d-none'); btn.disabled = false;
+                                                        say('Picking one fills the server id; save to pin it.');
+                                                    })
+                                                    .catch(function (e) { btn.disabled = false; say(e.message); });
+                                            })();
+                                        })
+                                        .catch(function (e) { btn.disabled = false; say(e.message); });
+                                });
+                                list.addEventListener('change', function () { if (list.value) { input.value = list.value; } });
+                            })();
+                            </script>
+                            <?php endif; ?>
                             <small class="text-muted">The Ookla engine downloads Ookla's own FreeBSD binary (checksum-pinned) onto this firewall only.
                                 Ookla picks a nearby server from its network, which includes multi-gigabit servers.</small><br>
                             <small class="text-muted">A test measures the path to that server, not only the circuit. For a 10 Gbps

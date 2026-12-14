@@ -121,10 +121,10 @@
     },
     {
       "id": "agent.tunnels", "category": "agent", "title": "On-demand SSH tunnels to a firewall's web UI",
-      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
-      "note": "Dynamic ports, loopback listeners and pinned host keys; used against both production firewalls. OPNsense only. The proxy still serves the firewall UI on the manager's origin (security.tunnel_origin).",
-      "implementation": ["firewall_proxy_ondemand.php", "start_tunnel_async.php", "scripts/manage_ssh_tunnel.php", "cron/tunnel_health_monitor.php"],
-      "tests": ["tests/tunnel_forward_test.php", "tests/tunnel_port_reconcile_test.php", "tests/ssh_host_key_test.php"]
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "not_ready",
+      "note": "Dynamic ports, loopback listeners and pinned host keys; used against both production firewalls. OPNsense only. The proxy still serves the firewall UI on the manager's origin (security.tunnel_origin). REGRESSION reported 2026-12-14: a session stopped responding about a minute in, because the proxy held the PHP session lock across the firewall dashboard's endless event streams (30-minute limit) and exhausted PHP-FPM (pm.max_children reached). Fixed in 3.108.1 (lock released after the access checks, streams bounded to 5 minutes and stopped when the browser leaves, ordinary requests 2 minutes); readiness returns once a production session is confirmed to stay usable.",
+      "implementation": ["firewall_proxy_ondemand.php", "start_tunnel_async.php", "tunnel_proxy.php", "scripts/manage_ssh_tunnel.php", "cron/tunnel_health_monitor.php"],
+      "tests": ["tests/tunnel_forward_test.php", "tests/tunnel_port_reconcile_test.php", "tests/ssh_host_key_test.php", "tests/tunnel_session_test.php"]
     },
     {
       "id": "agent.manifest_verify", "category": "agent", "title": "Agent verifies the signed release manifest itself",
@@ -163,8 +163,8 @@
     {
       "id": "health.speedtest", "category": "health", "title": "WAN bandwidth tests (iperf3 and Ookla)",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
-      "note": "iperf3 on both firewalls; Ookla first ran live on fw51 on 2026-11-07. Public iperf3 servers cannot measure a 10G link.",
-      "implementation": ["inc/speedtest.php", "api/schedule_speedtest.php", "api/agent_speedtest_result.php"],
+      "note": "iperf3 on both firewalls; Ookla first ran live on fw51 on 2026-11-07. Public iperf3 servers cannot measure a 10G link, and from 2026-11-15 stopped answering one production firewall at all (moved to Ookla 2026-12-14). 3.108.1: the firewall settings list the Ookla servers nearest the firewall (read-only agent action, checked live on fw51) so a faster server can be pinned.",
+      "implementation": ["inc/speedtest.php", "api/schedule_speedtest.php", "api/agent_speedtest_result.php", "api/speedtest_servers.php"],
       "tests": ["tests/speedtest_test.php"]
     },
     {

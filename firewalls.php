@@ -1233,7 +1233,7 @@ async function confirmDelete(id) {
 }
 
 function connectFirewall(id) {
-    window.open(`firewall_proxy_ondemand.php?id=${id}`, '_blank', 'width=800,height=600,resizable=yes,scrollbars=yes');
+    window.open(`firewall_proxy_ondemand.php?id=${id}`, '_blank', 'width=' + screen.availWidth + ',height=' + screen.availHeight + ',left=0,top=0,resizable=yes,scrollbars=yes');
 }
 
 function deleteFirewall(id) {
