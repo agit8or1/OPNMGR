@@ -6,6 +6,15 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.108.3
+**Released**: December 14, 2026 | **Agent**: v1.9.1 | **pfSense agent**: v1.0.1
+
+### Fixed
+- After a failed connection, retrying within a few minutes reused the failed session and showed a proxy error. A
+  session is now reused only if its tunnel is listening; otherwise it is closed and a new tunnel is started.
+
+---
+
 ## Version 3.108.2
 **Released**: December 14, 2026 | **Agent**: v1.9.1 | **pfSense agent**: v1.0.1
 
