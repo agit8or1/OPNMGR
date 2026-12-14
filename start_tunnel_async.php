@@ -57,6 +57,20 @@ try {
     $stmt->execute([$firewall_id]);
     $existing = $stmt->fetch(PDO::FETCH_ASSOC);
     
+    // Reuse only a session whose tunnel is actually listening (3.108.3). A failed start leaves its row 'active' with
+    // nothing on the port, and reusing it sent every retry to "Proxy Error" until the row timed out.
+    if ($existing) {
+        $probe = @fsockopen('127.0.0.1', (int)$existing['tunnel_port'], $errno, $errstr, 1.0);
+        if ($probe) {
+            fclose($probe);
+        } else {
+            $pdo->prepare("UPDATE ssh_access_sessions SET status = 'closed', closed_reason = 'Tunnel not running' WHERE id = ? AND status = 'active'")
+                ->execute([(int)$existing['id']]);
+            error_log("start_tunnel_async: session {$existing['id']} had no tunnel on port {$existing['tunnel_port']}; closed it and starting a new one");
+            $existing = false;
+        }
+    }
+
     if ($existing) {
         // Reuse existing session - use tunnel_proxy.php URL
         echo json_encode([

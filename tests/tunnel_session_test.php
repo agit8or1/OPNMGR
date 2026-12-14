@@ -57,4 +57,12 @@ foreach (['scripts/manage_ssh_tunnel.php', 'scripts/manage_ssh_keys.php', 'cron/
     T::ok(str_contains($code, 'firewall_ssh_host(') && !preg_match("/\\['wan_ip'\\]\\s*\\?:\\s*\\(?\\\$[a-z_]+\\['ip_address'\\]/", $code), "{$f} picks the SSH address with firewall_ssh_host()");
 }
 
+T::group('A dead session is not reused (3.108.3)');
+$starter = $src('start_tunnel_async.php');
+$reuse = strpos($starter, "'reused' => true");
+$check = strpos($starter, 'fsockopen(\'127.0.0.1\', (int)$existing[\'tunnel_port\']');
+T::ok($check !== false && $reuse !== false && $check < $reuse, 'an existing session is probed on its loopback port before it is reused');
+T::ok(str_contains($starter, "SET status = 'closed', closed_reason = 'Tunnel not running'") && str_contains($starter, '$existing = false;'),
+      'a session with nothing listening is closed and a new tunnel is started');
+
 exit(T::summary());
