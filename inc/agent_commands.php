@@ -185,6 +185,13 @@ if (!function_exists('agent_command_catalog')) {
                     escapeshellarg($p['type'] ?? 'A')
                 ),
             ],
+            'speedtest_servers' => [
+                'label'    => 'List nearby Ookla speed test servers',
+                'category' => 'network',
+                'risk'     => 'LOW',
+                'params'   => [],
+                'build'    => fn(array $p) => OpnmgrBaseAdapter::SPEEDTEST_SERVERS_SHELL,
+            ],
             'gateway_status' => [
                 'label'    => 'Gateway diagnostics',
                 'category' => 'network',

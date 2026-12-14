@@ -6,6 +6,23 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.108.1
+**Released**: December 14, 2026 | **Agent**: v1.9.1 | **pfSense agent**: v1.0.1
+
+### Fixed
+- A remote firewall session stopped responding about a minute in. The tunnel proxy kept the login session locked during
+  the firewall dashboard's endless live streams, so other requests queued, were abandoned, and filled the PHP worker
+  pool (which also stalled OPNManager). The lock is released after the access checks; streams end after 5 minutes (the
+  browser reconnects) and stop when the browser leaves; other requests are limited to 2 minutes.
+
+### Changed
+- The firewall session window opens at full screen size, and the connecting page uses the current design.
+
+### Added
+- Firewall settings can list the Ookla speed test servers nearest the firewall and pin one.
+
+---
+
 ## Version 3.108.0
 **Released**: December 14, 2026 | **Agent**: v1.9.1 (published, held) | **pfSense agent**: v1.0.1 (published, held)
 

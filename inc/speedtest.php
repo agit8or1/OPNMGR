@@ -207,3 +207,36 @@ if (!function_exists('speedtest_ingest')) {
         return (int)db()->lastInsertId();
     }
 }
+
+if (!function_exists('speedtest_parse_server_list')) {
+    /**
+     * Parse `speedtest -L -f json` (the speedtest_servers action, 3.108.1) into id, sponsor, location, host.
+     * Output is from the firewall, so only scalar fields are taken and every value is bounded.
+     *
+     * @return array{ok:bool, error:string, servers:array<int,array{id:int,name:string,location:string,country:string,host:string}>}
+     */
+    function speedtest_parse_server_list(?string $out): array {
+        $out = (string)$out;
+        $json = null;
+        if (($i = strpos($out, '{')) !== false) {
+            $json = json_decode(substr($out, $i, (int)strrpos($out, '}') - $i + 1), true);
+        }
+        if (!is_array($json)) {
+            return ['ok' => false, 'error' => 'The firewall did not return a server list.', 'servers' => []];
+        }
+        if (($json['error'] ?? '') === 'not_installed') {
+            return ['ok' => false, 'error' => 'The Ookla CLI is not on this firewall yet. Select the Ookla engine, save, and run one test; then list servers.', 'servers' => []];
+        }
+        $cut = fn($v, int $n) => mb_substr(trim((string)(is_scalar($v) ? $v : '')), 0, $n);
+        $servers = [];
+        foreach ((array)($json['servers'] ?? []) as $s) {
+            if (!is_array($s) || !isset($s['id']) || !ctype_digit((string)$s['id']) || (int)$s['id'] > 9999999) {
+                continue;
+            }
+            $servers[] = ['id' => (int)$s['id'], 'name' => $cut($s['name'] ?? '', 80), 'location' => $cut($s['location'] ?? '', 80),
+                          'country' => $cut($s['country'] ?? '', 40), 'host' => $cut($s['host'] ?? '', 120)];
+        }
+        return $servers ? ['ok' => true, 'error' => '', 'servers' => array_slice($servers, 0, 50)]
+                        : ['ok' => false, 'error' => 'The firewall returned no servers.', 'servers' => []];
+    }
+}

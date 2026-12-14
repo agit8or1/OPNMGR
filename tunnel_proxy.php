@@ -99,6 +99,12 @@ if ($session['expires_at'] && strtotime($session['expires_at']) < time()) {
 $upd = db()->prepare("UPDATE ssh_access_sessions SET last_activity = NOW() WHERE id = ?");
 $upd->execute([$session_id]);
 
+// Release the PHP session lock (3.108.1). Nothing below writes to $_SESSION, and holding the lock for the whole request
+// serialised every request from the operator's browser behind the firewall dashboard's never-ending event streams:
+// requests queued for the lock, the browser abandoned them (nginx 499), and the waiting workers filled PHP-FPM's pool
+// (pm.max_children) about a minute into a session, so the firewall UI - and OPNManager - stopped responding.
+session_write_close();
+
 // Get target URL
 $tunnel_port = $session['tunnel_port'];
 $web_port = $session['web_port'] ?: 80;
@@ -199,7 +205,7 @@ curl_setopt_array($ch, [
     CURLOPT_FOLLOWLOCATION => false,
     CURLOPT_MAXREDIRS => 5,  // Limit redirect hops
     CURLOPT_ENCODING => '',
-    CURLOPT_TIMEOUT => 1800,  // 30 minutes for streaming endpoints
+    CURLOPT_TIMEOUT => 120,   // ordinary requests; event streams set their own limit below
     CURLOPT_CONNECTTIMEOUT => 30,  // Increased from 10 to 30 seconds
     CURLOPT_BUFFERSIZE => 131072,  // 128KB buffer to prevent transfer interruptions
     CURLOPT_TCP_NODELAY => true,   // Disable Nagle's algorithm for faster small transfers
@@ -387,7 +393,24 @@ if ($is_streaming) {
         echo $data;
         if (ob_get_level()) ob_flush();
         flush();
-        return strlen($data);
+        // A closed browser tab is only noticed when output fails; stop then instead of holding a worker.
+        return connection_aborted() ? 0 : strlen($data);
+    });
+
+    // Bound each stream (3.108.1): EventSource reconnects by itself, so a 5-minute stream costs nothing, while the old
+    // 30-minute limit let abandoned streams pin PHP workers. A quiet stream gets an SSE comment every 15 s, which the
+    // browser ignores, so a departed client is detected even when the firewall sends nothing.
+    $lastBeat = time();
+    curl_setopt($ch, CURLOPT_TIMEOUT, 300);
+    curl_setopt($ch, CURLOPT_NOPROGRESS, false);
+    curl_setopt($ch, CURLOPT_XFERINFOFUNCTION, function () use (&$lastBeat) {
+        if (time() - $lastBeat >= 15) {
+            $lastBeat = time();
+            echo ": keepalive\n\n";
+            if (ob_get_level()) ob_flush();
+            flush();
+        }
+        return connection_aborted() ? 1 : 0;
     });
 
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, false);
@@ -450,7 +473,7 @@ while ($redirect_count < $max_redirects && in_array($http_code, [301, 302, 303, 
         CURLOPT_FOLLOWLOCATION => false,
         CURLOPT_MAXREDIRS => 5,
         CURLOPT_ENCODING => '',
-        CURLOPT_TIMEOUT => 1800,
+        CURLOPT_TIMEOUT => 120,
         CURLOPT_CONNECTTIMEOUT => 30,
         CURLOPT_BUFFERSIZE => 131072,
         CURLOPT_TCP_NODELAY => true,

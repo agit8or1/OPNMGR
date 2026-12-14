@@ -57,6 +57,14 @@ interface OpnmgrPlatformAdapter {
 }
 
 abstract class OpnmgrBaseAdapter implements OpnmgrPlatformAdapter {
+    /**
+     * Read-only: the Ookla servers nearest this firewall, from the checksum-pinned CLI the agent installs for its first
+     * Ookla test (3.108.1). Nothing is downloaded or installed here; without the CLI it says so.
+     */
+    public const SPEEDTEST_SERVERS_SHELL = 'B=/usr/local/opnmgr/bin/speedtest; H=/var/db/opnmgr-ookla; '
+        . 'if [ -x "$B" ]; then mkdir -p "$H" && chmod 700 "$H" && HOME="$H" timeout 60 "$B" --accept-license --accept-gdpr -L -f json; '
+        . 'else echo \'{"error":"not_installed"}\'; fi';
+
     public function unsupportedReason(string $action): string {
         return sprintf('"%s" is not implemented for %s', $action, $this->label());
     }
@@ -70,6 +78,7 @@ abstract class OpnmgrBaseAdapter implements OpnmgrPlatformAdapter {
             'dns_lookup' => sprintf('/usr/bin/drill %s %s', escapeshellarg($p['target']), escapeshellarg($p['type'] ?? 'A')),
             'interface_list' => '/sbin/ifconfig -a',
             'vpn_probe' => self::vpnProbeShell($p),
+            'speedtest_servers' => self::SPEEDTEST_SERVERS_SHELL,
             default => null,
         };
     }

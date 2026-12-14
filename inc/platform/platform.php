@@ -73,7 +73,7 @@ if (!function_exists('platform_action_capability')) {
             'check_updates'                     => 'firmware.check',
             'install_updates'                   => 'firmware.install',
             'ping', 'traceroute', 'dns_lookup',
-            'interface_list'                    => 'diagnostics.network',
+            'interface_list', 'speedtest_servers' => 'diagnostics.network',
             'vpn_status', 'vpn_probe'           => 'vpn.diagnostics',
             'retrieve_config', 'backup_upload'  => 'config.backup',
             'restore_config'                    => 'config.restore',

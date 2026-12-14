@@ -28,95 +28,36 @@ if (!$firewall) {
 }
 
 ?>
-<!DOCTYPE html>
-<html>
+<!doctype html>
+<html lang="en">
 <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Connecting to <?php echo htmlspecialchars($firewall['hostname']); ?></title>
+    <?php require __DIR__ . '/inc/head_assets.php'; /* 3.108.1: the design system, not the pre-3.91 purple page */ ?>
     <style>
-        body {
-            font-family: 'Segoe UI', Arial, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: #fff;
-            padding: 0;
-            margin: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            min-height: 100vh;
-        }
-        .connection-box {
-            max-width: 600px;
-            background: rgba(255, 255, 255, 0.95);
-            color: #333;
-            padding: 40px;
-            border-radius: 15px;
-            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
-            text-align: center;
-        }
-        h1 {
-            color: #667eea;
-            margin-bottom: 20px;
-            font-size: 28px;
-        }
-        .spinner {
-            border: 4px solid #f3f3f3;
-            border-top: 4px solid #667eea;
-            border-radius: 50%;
-            width: 60px;
-            height: 60px;
-            animation: spin 1s linear infinite;
-            margin: 30px auto;
-        }
-        .spinner.hidden { display: none; }
-        @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-        }
-        .status {
-            font-size: 18px;
-            margin: 20px 0;
-            line-height: 1.6;
-        }
-        .technical {
-            background: #f8f9fa;
-            padding: 15px;
-            border-radius: 8px;
-            margin-top: 25px;
-            font-size: 13px;
-            color: #666;
-            text-align: left;
-        }
-        .success {
-            color: #28a745;
-            font-weight: bold;
-        }
-        .error {
-            color: #dc3545;
-            font-weight: bold;
-        }
-        .dot { animation: blink 1.5s infinite; }
-        @keyframes blink {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0; }
-        }
+        body { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px;
+               background: var(--cs-color-bg, var(--bs-body-bg)); }
+        .connect-card { width: 100%; max-width: 520px; }
+        .connect-card .spinner-border { width: 2.5rem; height: 2.5rem; }
     </style>
 </head>
 <body>
-    <div class="connection-box">
-        <h1>&#x1f512; Establishing Secure Connection</h1>
-        <div class="spinner" id="spinner"></div>
-        <div class="status">
-            <div id="statusText">Creating SSH tunnel<span class="dot">.</span><span class="dot">.</span><span class="dot">.</span></div>
+    <main class="card connect-card shadow-sm" aria-live="polite">
+        <div class="card-body p-4 text-center vstack gap-3">
+            <h1 class="h4 mb-0"><i class="fas fa-lock me-2 text-primary" aria-hidden="true"></i>Connecting to <?php echo htmlspecialchars($firewall['hostname']); ?></h1>
+            <div class="spinner-border text-primary mx-auto" id="spinner" role="status"><span class="visually-hidden">Connecting</span></div>
+            <div id="statusText" class="fw-medium">Creating a secure SSH tunnel&hellip;</div>
+            <div class="small text-muted text-start border rounded p-3">
+                <div><span class="fw-semibold">Firewall:</span> <?php echo htmlspecialchars($firewall['hostname']); ?></div>
+                <div><span class="fw-semibold">Status:</span> <span id="tunnelStatus">Initializing</span></div>
+            </div>
         </div>
-        <div class="technical">
-            <strong>Connection Details:</strong><br>
-            Firewall: <?php echo htmlspecialchars($firewall['hostname']); ?><br>
-            Status: <span id="tunnelStatus">Initializing</span>
-        </div>
-    </div>
+    </main>
 
     <script>
         const firewallId = <?php echo $firewall_id; ?>;
+        function escapeHtml(t) { const d = document.createElement('div'); d.textContent = String(t); return d.innerHTML; }
 
         function startTunnel() {
             document.getElementById('tunnelStatus').textContent = 'Creating tunnel...';
@@ -143,18 +84,18 @@ if (!$firewall) {
             })
             .then(data => {
                 if (data.success && data.url) {
-                    document.getElementById('statusText').innerHTML = '<span class="success">&#x2713; Tunnel established! Connecting...</span>';
+                    document.getElementById('statusText').innerHTML = '<span class="text-success"><i class="fas fa-circle-check me-1" aria-hidden="true"></i>Tunnel established. Opening the firewall&hellip;</span>';
                     document.getElementById('tunnelStatus').textContent = 'Connected - Session ' + (data.session_id || 'active');
-                    document.getElementById('spinner').classList.add('hidden');
+                    document.getElementById('spinner').classList.add('d-none');
 
                     // Redirect to the tunnel proxy URL
                     setTimeout(() => {
                         window.location.href = data.url;
                     }, 1000);
                 } else {
-                    document.getElementById('statusText').innerHTML = '<span class="error">&#x2717; ' + (data.error || 'Connection failed') + '</span>';
+                    document.getElementById('statusText').innerHTML = '<span class="text-danger">' + escapeHtml(data.error || 'Connection failed') + '</span>';
                     document.getElementById('tunnelStatus').textContent = 'Failed';
-                    document.getElementById('spinner').classList.add('hidden');
+                    document.getElementById('spinner').classList.add('d-none');
 
                     // Return to firewall details after 5 seconds
                     setTimeout(() => {
@@ -169,9 +110,9 @@ if (!$firewall) {
                 // fatal alike, which is how a PHP error in the tunnel path looked
                 // like a connectivity problem.
                 const msg = (err && err.message) ? err.message : 'Network error - please try again';
-                document.getElementById('statusText').innerHTML = '<span class="error">&#x2717; ' + msg + '</span>';
+                document.getElementById('statusText').innerHTML = '<span class="text-danger">' + escapeHtml(msg) + '</span>';
                 document.getElementById('tunnelStatus').textContent = 'Error';
-                document.getElementById('spinner').classList.add('hidden');
+                document.getElementById('spinner').classList.add('d-none');
 
                 setTimeout(() => {
                     window.location.href = '/firewall_details.php?id=' + firewallId;

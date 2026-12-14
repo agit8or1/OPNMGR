@@ -269,7 +269,7 @@ async function removeProxy() {
 function connectToFirewallDirect() {
     // Use on-demand agent proxy (scales for many firewalls)
     const proxyUrl = '/firewall_proxy.php?fw_id=<?php echo $firewall_id; ?>';
-    const firewallWindow = window.open(proxyUrl, '_blank', 'width=1400,height=900');
+    const firewallWindow = window.open(proxyUrl, '_blank', 'width=' + screen.availWidth + ',height=' + screen.availHeight + ',left=0,top=0,resizable=yes,scrollbars=yes');
     
     if (!firewallWindow) {
         alert('❌ Popup blocked!\nPlease allow popups for this site and try again.\n\nOr manually visit: ' + proxyUrl);

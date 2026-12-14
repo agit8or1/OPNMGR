@@ -228,4 +228,33 @@ T::eq(1, $j['failed_tests'], 'failed tests are counted, not hidden');
 $now = db()->query('SELECT DATE_FORMAT(NOW(), "%Y-%m-%d %H")')->fetchColumn();
 T::ok(str_starts_with((string)end($j['labels']), (string)$now), 'labels are local time, not shifted 5 h (' . end($j['labels']) . ')');
 
+T::group('Nearby Ookla servers to pin (3.108.1)');
+
+require_once TEST_ROOT . '/inc/agent_commands.php';
+// Real `speedtest -L -f json` output captured from a production OPNsense firewall (public server directory data).
+$list = speedtest_parse_server_list(file_get_contents(TEST_ROOT . '/tests/fixtures/speedtest/ookla-server-list.json'));
+T::ok($list['ok'] && count($list['servers']) === 11, 'the real server list parses (11 servers)');
+T::eq(['id' => 1771, 'name' => 'Comcast', 'location' => 'Jacksonville, FL', 'country' => 'United States', 'host' => 'stosat-jkvl-01.sys.comcast.net'],
+      $list['servers'][3], 'each server keeps id, sponsor, location, country and host');
+T::ok(speedtest_parse_server_list("noise before\n" . '{"servers":[{"id":5,"name":"A"}]}' . "\ntrailer")['ok'], 'agent noise around the JSON is tolerated');
+$ni = speedtest_parse_server_list('{"error":"not_installed"}');
+T::ok(!$ni['ok'] && str_contains($ni['error'], 'run one test'), 'without the CLI the answer says how to get it');
+T::ok(!speedtest_parse_server_list('Command timed out or failed')['ok'], 'non-JSON output is an error, not an empty list');
+$hostile = speedtest_parse_server_list('{"servers":[{"id":"1; rm -rf /"},{"id":99999999},{"id":7,"name":' . json_encode(str_repeat('x', 500)) . ',"host":["a"]}]}');
+T::ok($hostile['ok'] && count($hostile['servers']) === 1 && $hostile['servers'][0]['id'] === 7 && mb_strlen($hostile['servers'][0]['name']) === 80
+      && $hostile['servers'][0]['host'] === '', 'non-numeric or huge ids are dropped; long or non-scalar fields are bounded');
+foreach (['opnsense', 'pfsense'] as $fam) {
+    $fwRow = ['id' => 0, 'platform_family' => $fam, 'platform_detection_confidence' => 'high', 'platform_os_version' => $fam === 'pfsense' ? '2.7.2-RELEASE' : '26.7.8',
+              'platform_probe' => json_encode(['opnsense_config_api' => true])];
+    $cmd = platform_adapter($fwRow)->buildAction('speedtest_servers', []);
+    T::ok(is_string($cmd) && str_contains($cmd, '-L -f json') && str_contains($cmd, 'not_installed') && !preg_match('/\b(fetch|curl|pkg|install)\b/', $cmd),
+          "{$fam}: the action only lists servers with the CLI already present; it downloads and installs nothing");
+}
+T::eq('diagnostics.network', platform_action_capability('speedtest_servers'), 'the action is a network diagnostic');
+$cat = agent_command_catalog();
+T::ok(isset($cat['speedtest_servers']) && $cat['speedtest_servers']['risk'] === 'LOW' && $cat['speedtest_servers']['params'] === [], 'catalogued as a LOW-risk action without parameters');
+$api = file_get_contents(TEST_ROOT . '/api/speedtest_servers.php');
+T::ok(str_contains($api, "require_permission('firewall.manage')") && str_contains($api, 'require_firewall_scope(') && str_contains($api, 'csrf_verify(')
+      && str_contains($api, 'speedtest_ookla_terms() === null'), 'the endpoint needs firewall.manage, scope, CSRF for queueing, and accepted Ookla terms');
+
 exit(T::summary());
