@@ -150,7 +150,7 @@
     customer: { label: 'Customer', sort: 'customer', cell: function (r) { return r.customer || h('span', { class: 'text-muted', text: 'Unassigned' }); } },
     site: { label: 'Site', sort: 'site', cell: function (r) { return r.site || '—'; } },
     platform: { label: 'Platform', sort: 'platform', cell: function (r) { return r.platform || '—'; } },
-    version: { label: 'Firmware', sort: 'version', cell: function (r) { return r.version || '—'; } },
+    version: { label: 'OS version', sort: 'version', cell: function (r) { return r.version || '—'; } },
     wan: { label: 'WAN', cell: function (r) { return h('span', { class: 'font-monospace', text: r.wan || '—' }); } },
     health: { label: 'Health', sort: 'health', cell: function (r) {
       var t = healthTone(r.health);
@@ -215,7 +215,7 @@
     return h('span', { class: 'd-inline-flex align-items-center gap-1' }, h('span', { class: 'meter', 'aria-hidden': 'true' }, h('span', { class: t, style: { width: Math.round(v) + '%' } })), h('span', { class: 'num', text: Math.round(v) + '%' }));
   }
   var COLS_NARROW = ['status', 'firewall', 'health', 'seen'];
-  var COLS_DEFAULT = ['status', 'firewall', 'customer', 'health', 'gateway', 'vpn', 'updates', 'seen'];
+  var COLS_DEFAULT = ['status', 'firewall', 'customer', 'version', 'health', 'gateway', 'vpn', 'updates', 'seen'];
   var COLS_WIDE = ['status', 'firewall', 'customer', 'site', 'platform', 'version', 'health', 'scan', 'memory', 'disk', 'gateway', 'vpn', 'updates', 'backup', 'drift', 'seen', 'alerts', 'agent', 'actions'];
   function invColumns(ctx) {
     var chosen = (ctx.item.config && ctx.item.config.columns) || [];

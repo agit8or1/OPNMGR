@@ -55,7 +55,7 @@ function ftypes(array $f): array { return array_values(array_unique(array_column
 
 $K_HQ = 'SFFQdWJLZXlGaXh0dXJlQUFBQUFBQUFBQUFBQUFBQUE=';       // pfSense fixture peer key (the HQ side)
 $K_BR = 'QnJhbmNoUHViS2V5Rml4dHVyZUFBQUFBQUFBQUFBQUE=';       // pfSense fixture tunnel key (the branch)
-$th = ['stale_s' => 1800, 'wg_up_s' => 180, 'wg_idle_s' => 900, 'probe_ttl_s' => 1800, 'traffic_recent_s' => 300];
+$th = vpn_thresholds(['stale_s' => 1800, 'wg_idle_s' => 900, 'probe_ttl_s' => 1800, 'traffic_recent_s' => 300]);   // the shipped wg_up_s
 
 // ===========================================================================
 T::group('State: idle vs stale vs unknown vs down');
@@ -81,6 +81,9 @@ T::eq('down', $st([], $wg(5 * $days, 9000, 4000)), 'site-to-site silent for days
 T::eq('up', $st([], $wg(30, 100, 100)), 'site-to-site with a fresh handshake is up');
 T::eq('degraded', $st(['details' => ['keepalive' => '25']], $wg(400, 100, 100)), 'keepalive peer with a 400s-old handshake is degraded');
 T::eq('idle', $st([], $wg(400, 100, 100)), 'no keepalive configured: 400s quiet is idle');
+T::eq('up', $st(['details' => ['keepalive' => '25']], $wg(240, 100, 100), ['telemetry_at' => $ago(120)]), 'a 4-minute-old handshake reported 2 minutes ago (2 minutes old when reported) is up, not degraded');
+T::eq('up', $st(['details' => ['keepalive' => '25']], $wg(250, 100, 100)), 'keepalive peer: a ~190 s handshake at report time is within the WireGuard rekey cycle');
+T::eq('degraded', $st(['details' => ['keepalive' => '25']], $wg(360, 100, 100)), 'keepalive peer: 300 s at report time is past the rekey cycle: degraded');
 T::eq('degraded', $st([], $wg(null, 500, 500)), 'counters moving with no handshake is degraded, not down');
 T::eq('degraded', $st([], $wg(30, 100, 100), ['probe' => ['outcome' => 'unreachable', 'at' => $ago(30)]]), 'fresh handshake but a failed probe through it: degraded');
 T::eq('stale', $st([], $wg(30, 100, 100), ['telemetry_at' => $ago(7200)]), 'telemetry older than the threshold is stale, whatever it says');

@@ -6,6 +6,19 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.107.3
+**Released**: December 14, 2026 | **Agent**: v1.9.0 | **pfSense agent**: v1.0.0 (unchanged)
+
+### Fixed
+- Healthy WireGuard site-to-site links with a keepalive were shown as Degraded. The handshake age was measured from now
+  instead of from when the firewall reported (adding up to a check-in interval), and the 3-minute limit was inside
+  WireGuard's own rekey cycle (up to ~190 s). It is now measured at report time against 4 minutes.
+
+### Changed
+- The dashboard firewall list shows the OS version by default (it was only in the widest layout), labelled "OS version".
+
+---
+
 ## Version 3.107.2
 **Released**: December 14, 2026 | **Agent**: v1.9.0 | **pfSense agent**: v1.0.0 (unchanged)
 
