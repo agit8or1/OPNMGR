@@ -19,6 +19,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $in = $_POST;
         if (isset($in['sections']) && !is_array($in['sections'])) { unset($in['sections']); }
+        // A named set (schedule form, Security report link) when no individual sections were ticked (3.105.0).
+        if (!isset($in['sections']) && isset($in['contents']) && ($preset = report_section_preset((string)$in['contents'])) !== null) { $in['sections'] = $preset; }
         foreach (['report_schedules_enabled', 'report_delivery_enabled', 'report_share_enabled', 'report_ai_enabled'] as $k) {
             if (($in['action'] ?? '') === 'save_settings' && !isset($in[$k])) { $in[$k] = ''; }
         }
@@ -49,6 +51,8 @@ $recips = db()->query('SELECT r.*, c.name cname FROM report_recipients r LEFT JO
 $recips = array_values(array_filter($recips, fn($r) => (int)$r['customer_id'] === 0 ? $unrestricted : scope_can_customer((int)$r['customer_id'])));
 
 $on = fn($k) => report_setting($k, '0') === '1';
+$presetNow = in_array($_GET['preset'] ?? '', ['security', 'all'], true) ? (string)$_GET['preset'] : 'service';
+$presetKeys = report_section_preset($presetNow);
 $csrf = csrf_token();
 $e = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 include __DIR__ . '/inc/header.php';
@@ -77,9 +81,14 @@ include __DIR__ . '/inc/header.php';
           <option value="last_7_days">Previous 7 days</option><option value="last_30_days">Previous 30 days</option><option value="custom">Custom dates</option></select></div>
       <div class="col-md-3"><label class="form-label">Custom from / to</label>
         <div class="input-group"><input type="date" name="from" class="form-control" aria-label="Period from"><input type="date" name="to" class="form-control" aria-label="Period to"></div></div>
-      <div class="col-12"><label class="form-label">Sections</label><div class="d-flex flex-wrap gap-3">
+      <div class="col-12"><label class="form-label">Sections</label>
+        <div class="btn-group btn-group-sm mb-2 ms-2" role="group" aria-label="Section sets">
+          <?php foreach (['service' => 'Service report', 'security' => 'Security report', 'all' => 'Everything'] as $pk => $pl): ?>
+          <button type="button" class="btn btn-outline-secondary<?= $presetNow === $pk ? ' active' : '' ?>" data-preset="<?= $e($pk) ?>" data-keys="<?= $e(implode(',', report_section_preset($pk))) ?>"><?= $e($pl) ?></button>
+          <?php endforeach; ?></div>
+        <div class="d-flex flex-wrap gap-3">
         <?php foreach (report_sections_catalog() as $k => $label): ?>
-          <div class="form-check"><input class="form-check-input" type="checkbox" name="sections[]" value="<?= $e($k) ?>" id="s_<?= $e($k) ?>" checked><label class="form-check-label" for="s_<?= $e($k) ?>"><?= $e($label) ?></label></div>
+          <div class="form-check"><input class="form-check-input" type="checkbox" name="sections[]" value="<?= $e($k) ?>" id="s_<?= $e($k) ?>" <?= in_array($k, $presetKeys, true) ? 'checked' : '' ?>><label class="form-check-label" for="s_<?= $e($k) ?>"><?= $e($label) ?></label></div>
         <?php endforeach; ?></div></div>
       <div class="col-12 d-flex gap-4 align-items-center">
         <div class="form-check"><input class="form-check-input" type="checkbox" name="pdf" value="1" id="pdf" <?= report_pdf_available() ? 'checked' : 'disabled' ?>><label class="form-check-label" for="pdf">PDF</label></div>
@@ -116,12 +125,13 @@ include __DIR__ . '/inc/header.php';
         <button name="action" value="delete_schedule" class="btn btn-sm btn-outline-danger" data-confirm="Delete schedule?">Delete</button></form></td></tr>
     <?php endforeach; ?></table>
     <form method="post" class="row g-2"><input type="hidden" name="csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="action" value="save_schedule">
-      <div class="col-md-2"><input name="name" class="form-control" placeholder="Name"></div>
+      <div class="col-md-2"><input name="name" class="form-control" placeholder="Name" aria-label="Schedule name"></div>
       <div class="col-md-2"><select name="report_type" class="form-select"><option value="customer">Customer</option><option value="site">Site</option><option value="firewall">Firewall</option><?php if ($unrestricted): ?><option value="fleet">Fleet</option><?php endif; ?></select></div>
-      <div class="col-md-2"><input name="scope_id" type="number" class="form-control" placeholder="Customer/site/firewall id"></div>
-      <div class="col-md-2"><select name="cadence" class="form-select"><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></div>
+      <div class="col-md-1"><input name="scope_id" type="number" class="form-control" placeholder="Id" title="Customer, site or firewall id" aria-label="Customer, site or firewall id"></div>
+      <div class="col-md-1"><select name="cadence" class="form-select" aria-label="Cadence"><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></div>
       <div class="col-md-1"><input name="run_day" type="number" min="1" max="28" value="1" class="form-control" title="weekly 1=Mon..7=Sun; monthly 1-28"></div>
       <div class="col-md-1"><input name="run_hour" type="number" min="0" max="23" value="6" class="form-control" title="local hour"></div>
+      <div class="col-md-2"><select name="contents" class="form-select" aria-label="Report contents"><option value="service">Service report</option><option value="security"<?= $presetNow === 'security' ? ' selected' : '' ?>>Security report</option><option value="all">Everything</option></select></div>
       <div class="col-md-1 form-check pt-2"><input class="form-check-input" type="checkbox" name="deliver" value="1" id="dl"><label class="form-check-label" for="dl">Email</label></div>
       <div class="col-md-1"><button class="btn btn-outline-primary">Add</button></div>
       <div class="form-text">New schedules are always created disabled.</div></form></div></div>
@@ -149,4 +159,13 @@ include __DIR__ . '/inc/header.php';
       <div class="col-12"><button class="btn btn-primary">Save</button></div></form></div></div>
   <?php endif; ?>
 </div>
+<script>
+document.querySelectorAll('[data-preset]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var keys = b.getAttribute('data-keys').split(',');
+    document.querySelectorAll('input[name="sections[]"]').forEach(function (c) { c.checked = keys.indexOf(c.value) !== -1; });
+    document.querySelectorAll('[data-preset]').forEach(function (o) { o.classList.toggle('active', o === b); });
+  });
+});
+</script>
 <?php include __DIR__ . '/inc/footer.php'; ?>

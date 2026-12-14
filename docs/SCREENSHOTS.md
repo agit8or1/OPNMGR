@@ -252,7 +252,7 @@ a customer or chosen firewalls through the policy pipeline.
 Choose feeds and direction, see where each feed may be delivered and why, and enable a permitted feed in place. Every
 change is planned against the firewall's backup and applied only after approval.
 
-[![IP reputation in dark theme with protection direction, feed choices with reasons for unavailable feeds, and a feed delivery table showing deliverable, not deliverable and permitted-but-off feeds with confirm and enable controls](images/github/ip-reputation-dark.png)](images/github/ip-reputation-dark.png)
+[![IP reputation in dark theme with one Protect firewalls form: feeds with recommended ones ticked and off ones that turn on when you plan, firewalls or a customer, what to block, a terms confirmation and a Plan protection button, beside the protected firewalls and what gets put on the firewall](images/github/ip-reputation-dark.png)](images/github/ip-reputation-dark.png)
 
 ### Emergency blocking
 
@@ -260,6 +260,13 @@ Block an address or network on one firewall, a customer or the whole fleet withi
 firewall enforces itself.
 
 [![Emergency blocking in light theme with a form for the address or network, duration, scope (these firewalls, this customer, these customers or all firewalls), reason and ticket, above an empty list of blocks](images/github/emergency-blocking-light.png)](images/github/emergency-blocking-light.png)
+
+### Exceptions
+
+Everything deliberately left out of protection in one list: protections turned off on a firewall, accepted exposure
+risks and allowed addresses, with owner, expiry and a Withdraw button per row.
+
+[![Exceptions in dark theme with counters for exceptions in force, expiring within 14 days, without an expiry date and ended, above a table of accepted risks, protections turned off and allowed addresses with reason, owner, expiry, state and Withdraw buttons](images/github/security-exceptions-dark.png)](images/github/security-exceptions-dark.png)
 
 ---
 

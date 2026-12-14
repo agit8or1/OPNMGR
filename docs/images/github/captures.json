@@ -208,14 +208,6 @@
     "bytes": 475466
   },
   {
-    "name": "ip-reputation-dark",
-    "url": "/security_reputation.php",
-    "theme": "dark",
-    "tab": null,
-    "viewport": "1440x1000@2x",
-    "bytes": 624554
-  },
-  {
     "name": "emergency-blocking-light",
     "url": "/security_emergency.php",
     "theme": "light",
@@ -320,14 +312,6 @@
     "bytes": 434990
   },
   {
-    "name": "security-tools-light",
-    "url": "/security_tools.php",
-    "theme": "light",
-    "tab": null,
-    "viewport": "1440x1000@2x",
-    "bytes": 329302
-  },
-  {
     "name": "security-center-dark",
     "url": "/security_center.php",
     "theme": "dark",
@@ -385,5 +369,29 @@
     ],
     "viewport": "1440x1000@2x",
     "bytes": 486987
+  },
+  {
+    "name": "security-tools-light",
+    "url": "/security_tools.php",
+    "theme": "light",
+    "tab": null,
+    "viewport": "1440x1000@2x",
+    "bytes": 381942
+  },
+  {
+    "name": "ip-reputation-dark",
+    "url": "/security_reputation.php",
+    "theme": "dark",
+    "tab": null,
+    "viewport": "1440x1000@2x",
+    "bytes": 561594
+  },
+  {
+    "name": "security-exceptions-dark",
+    "url": "/security_exceptions.php",
+    "theme": "dark",
+    "tab": null,
+    "viewport": "1440x1000@2x",
+    "bytes": 594066
   }
 ]

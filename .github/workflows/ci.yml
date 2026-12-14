@@ -587,6 +587,10 @@ jobs:
       - name: Security reputation suite
         run: php tests/security_reputation_test.php
 
+      # Security reports (Customer Reports security sections) and the Exceptions page.
+      - name: Security reports suite
+        run: php tests/security_reports_test.php
+
       # Geographic restrictions: arithmetic, dataset pipeline, composition, rendering.
       - name: Security GeoIP suite
         run: php tests/security_geo_test.php

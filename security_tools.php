@@ -16,6 +16,8 @@ $tools = [
     ['/security_exposure.php', 'fa-gauge', 'Exposure and risk', 'Every firewall\'s score with all findings, weights, accepted risks and a printable customer report.', 'security.view'],
     ['/security_scan.php', 'fa-shield-virus', 'Security scans', 'AI review of a firewall\'s configuration (opt-in; secrets are redacted before anything leaves the server).', null],
     ['/security_lookup.php', 'fa-magnifying-glass-location', 'IP lookup', 'Which feeds, manual entries and firewalls block or allow a given address.', 'security.view'],
+    ['/security_exceptions.php', 'fa-scale-unbalanced', 'Exceptions', 'Every exception in one list: protections turned off, accepted risks and allowed addresses, with owners and expiry dates.', 'security.view'],
+    ['/customer_reports.php?preset=security', 'fa-file-shield', 'Security reports', 'Exposure, protection coverage, changes and approvals, exceptions and feed health for a customer, site or firewall; schedule and email them.', 'report.view'],
 ];
 $health = null;
 if (can('security.view')) {

@@ -960,10 +960,10 @@
     },
     {
       "id": "seccenter.exceptions", "category": "seccenter", "title": "Security exceptions with expiry and precedence",
-      "scope": "current", "development": "partial", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "3.97.0: security profile overrides are policy exceptions per firewall and protection, with reason, owner and expiry; mandatory protections can only be overridden by administrators; a firewall-level profile excepts the customer's. A Security Center exceptions page across all features is not built.",
-      "implementation": ["inc/security/profiles.php", "inc/policy/assignment.php"],
-      "tests": ["tests/security_profiles_test.php"]
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.97.0: security profile overrides are policy exceptions per firewall and protection, with reason, owner and expiry; mandatory protections can only be overridden by administrators; a firewall-level profile excepts the customer's. A Security Center exceptions page across all features is not built. 3.105.0: Security > Exceptions lists protection overrides, accepted exposure risks and allowed addresses in one place with reason, owner, expiry and state (in force, expiring within 14 days, no expiry, ended), filters by state, type and customer, and withdraws each through its own feature, permission and customer scope.",
+      "implementation": ["inc/security/profiles.php", "inc/policy/assignment.php", "inc/security/exceptions.php", "security_exceptions.php"],
+      "tests": ["tests/security_profiles_test.php", "tests/security_reports_test.php"]
     },
     {
       "id": "seccenter.emergency_block", "category": "seccenter", "title": "Emergency blocking with expiry, including agent-side expiry",
@@ -983,10 +983,10 @@
     },
     {
       "id": "seccenter.reports", "category": "seccenter", "title": "Security reports and deployment history",
-      "scope": "current", "development": "early", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "3.99.0: a printable customer exposure report (scores, bands, confidence, recommended next steps with estimated improvement). Deployment history exists per policy deployment; a Security Center report set across features is not built.",
-      "implementation": ["security_exposure_report.php"],
-      "tests": ["tests/exposure_scoring_test.php"]
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.99.0: a printable customer exposure report (scores, bands, confidence, recommended next steps with estimated improvement). Deployment history exists per policy deployment; a Security Center report set across features is not built. 3.105.0: the Security Center report set is part of Customer Reports (same scopes, periods, schedules, email, PDF, CSV, share links): exposure scores with the change over the period, protection coverage, changes and approvals (planner, approver, two-person) and emergency blocks, exceptions in force, threat feed health, a security executive summary and security-only recommendations. Blocked-connection counts are stated as not measured (seccenter.block_telemetry). No production report has been generated yet.",
+      "implementation": ["security_exposure_report.php", "inc/reports/security.php", "customer_reports.php"],
+      "tests": ["tests/exposure_scoring_test.php", "tests/security_reports_test.php"]
     },
     {
       "id": "seccenter.two_person", "category": "seccenter", "title": "Optional two-person approval for high-impact changes",

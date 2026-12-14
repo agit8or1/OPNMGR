@@ -523,3 +523,41 @@ The menu has four entries: **Security overview**, **Security profiles**, **Emerg
 - **Certificates** count only when they are in use.
 - **Reverse proxy.** The caveat appears only when a proxy is enabled.
 
+## Exceptions (3.105.0)
+
+*Security > More security tools > Exceptions* lists everything that is deliberately left out of protection, across
+features:
+
+| Type | Recorded by | Effect |
+|---|---|---|
+| Protection turned off | a security profile override on one firewall | the protection is left out of that firewall's next plan |
+| Accepted risk | an exposure finding accepted on one firewall | the finding stays listed but does not count toward the score |
+| Allowed address | the manual allow list (global or one customer) | the address is subtracted from every IP reputation list; an emergency block still applies, with a warning when it is placed |
+
+Each row shows the reason, owner, who added it and when, and the expiry. The cards count exceptions in force, those
+expiring within 14 days, those with no expiry date, and those that ended (expired or withdrawn). *Withdraw* goes
+through the feature that recorded the exception, with its permission (security profiles, exposure, or manual lists)
+and the user's customer scope, and is audited there. New exceptions are added where the decision is made: the
+security profile, the exposure finding or the threat feeds page.
+
+## Security reports (3.105.0)
+
+Security reports are part of [Customer Reports](CUSTOMER_REPORTS.md), so they have the same scopes (firewall, site,
+customer, fleet), periods, schedules, email delivery, PDF, CSV and share links. *Security reports* on the tools page
+opens Customer Reports with the security sections ticked; schedules have a *Contents* choice (service report,
+security report, everything).
+
+| Section | What it shows |
+|---|---|
+| Executive summary | in a security report: average exposure score, firewalls High or Critical, IP reputation coverage, security changes, emergency blocks, exceptions in force, feeds not current |
+| Exposure scores | each firewall's newest assessment at the end of the period, the change since the period started, confidence, and the largest findings |
+| Protection coverage | IP reputation (blocking or monitor only, when the firewall last downloaded its list and how many entries), geographic restriction, security profiles applied |
+| Changes and approvals | policy deployments that touched the firewalls (planner, approver, whether a second person approved, status) and emergency blocks |
+| Exceptions | exceptions in force at the end of the period, and how many were added and ended during it |
+| Threat feed health | enabled feeds, their state and last successful download (as of generation) |
+| Recommendations | in a security report, security actions only: reduce High or Critical scores, turn on IP reputation, give exceptions an expiry date, fix failing feeds |
+
+Every figure comes from a stored record. Blocked-connection counts are reported as *not measured*: the agent does not
+report firewall log or pf table statistics yet. A report with no section selection is the service report it was
+before 3.105.0, so existing schedules are unchanged.
+
