@@ -25,7 +25,7 @@
 # POSSIBILITY OF SUCH DAMAGE.
 
 # OPNManager Agent - Centralized firewall management agent for OPNsense
-AGENT_VERSION="1.9.0"
+AGENT_VERSION="1.9.1"
 CONFIG_FILE="/conf/config.xml"
 LOG_FILE="/var/log/opnmanager_agent.log"
 # Update transcripts get their own file. The installer's output used to be
@@ -1073,8 +1073,12 @@ except:
                             > /dev/null 2>&1
                     else
                         # Execute regular shell command with timeout
-                        # Limit output and execution time to prevent hangs
-                        timeout 300 sh -c "$cmd_data" 2>&1 | head -1000 > /tmp/cmd_${cmd_id}_result.txt || echo "Command timed out or failed" >> /tmp/cmd_${cmd_id}_result.txt
+                        # Limit output and execution time to prevent hangs.
+                        # --foreground (1.9.1): without it FreeBSD timeout(1) becomes a reaper, waits for
+                        # every descendant and kills them all at the limit. A policy apply starts a 15-minute
+                        # recovery timer and a background reload on purpose; the reaper held the command for
+                        # the full 300 s and then killed the timer, so an unconfirmed apply was never reverted.
+                        timeout --foreground 300 sh -c "$cmd_data" 2>&1 | head -1000 > /tmp/cmd_${cmd_id}_result.txt || echo "Command timed out or failed" >> /tmp/cmd_${cmd_id}_result.txt
                     fi
                 ) &
 

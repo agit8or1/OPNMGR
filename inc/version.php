@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-14'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'WireGuard state and OS version'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Policy recovery timer'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -20,15 +20,15 @@ if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'WireGuard state 
 // source bump here tells every agent to fetch a package that does not exist.
 // inc/agent_version.php aliases LATEST_AGENT_VERSION to it; do not redefine it there.
 // scripts/check_versions.php enforces this against the released artifact.
-if (!defined('AGENT_VERSION')) { define('AGENT_VERSION', '1.9.0'); }
-if (!defined('AGENT_VERSION_DATE')) { define('AGENT_VERSION_DATE', '2026-12-13'); }
+if (!defined('AGENT_VERSION')) { define('AGENT_VERSION', '1.9.1'); }
+if (!defined('AGENT_VERSION_DATE')) { define('AGENT_VERSION_DATE', '2026-12-14'); }
 // Oldest manager that can serve AGENT_VERSION (1.8.2 sends Ookla results, which
 // 3.80.0 was the first to accept). Written into signed agent release records;
 // a manager older than this refuses to stage the package.
 if (!defined('AGENT_MIN_MANAGER_VERSION')) { define('AGENT_MIN_MANAGER_VERSION', '3.80.0'); }
 // The pfSense agent (agent/pfsense/) is a separate package with its own
 // version line: it shares the check-in protocol, not the OPNsense plugin.
-if (!defined('PFSENSE_AGENT_VERSION')) { define('PFSENSE_AGENT_VERSION', '1.0.0'); }
+if (!defined('PFSENSE_AGENT_VERSION')) { define('PFSENSE_AGENT_VERSION', '1.0.1'); }
 if (!defined('AGENT_MIN_VERSION')) { define('AGENT_MIN_VERSION', '1.3.0'); } // Minimum supported agent version
 
 // First agent release that collects OPNsense health telemetry (gateways, VPN,
@@ -50,6 +50,18 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.108.0',
+            'date' => '2026-12-14',
+            'type' => 'minor',
+            'title' => 'Policy recovery timer',
+            'changes' => [
+                'FIXED: The on-device recovery timer of a policy apply was killed after 5 minutes. Agents ran commands under timeout(1), which on FreeBSD waits for and then kills every process a command starts, including the 15-minute timer, so an unconfirmed apply was never reverted by the firewall. Agent 1.9.1 (pfSense agent 1.0.1) runs commands with timeout --foreground',
+                'CHANGED: Policy apply needs OPNsense agent 1.9.1 or pfSense agent 1.0.1. Older agents may preview; their plans are blocked with the reason, and dispatch refuses an approved target whose agent is too old',
+                'CHANGED: The background reload after a configuration install no longer inherits the command\'s input',
+                'NOTE: Agent 1.9.1 and pfSense agent 1.0.1 are published but held (agent auto-update is off)',
+            ]
+        ],
         [
             'version' => '3.107.3',
             'date' => '2026-12-14',

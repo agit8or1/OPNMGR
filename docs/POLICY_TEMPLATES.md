@@ -7,12 +7,25 @@ Code: `inc/policy/*.php`, pages `policy_templates.php`, `policy_template.php`,
 
 ## Status: preview everywhere, apply on lab firewalls only
 
-The platform capability `policy.apply` is still *untested* on every platform:
-nothing has been run on a live OPNsense or pfSense device. That means template
-application is only possible on firewalls listed in the setting
-`policy_apply_lab_firewall_ids`. Everywhere else, plans carry the blocker
-"Preview only: …" and the UI explains why. Previews, plans and compliance work
-on every firewall whose configuration parses.
+The platform capability `policy.apply` is still *untested* on every platform.
+Template application is only possible on firewalls listed in the setting
+`policy_apply_lab_firewall_ids` whose agent is OPNsense 1.9.1 / pfSense 1.0.1 or
+later. Everywhere else, plans carry the blocker "Preview only: …" and the UI
+explains why. Previews, plans and compliance work on every firewall whose
+configuration parses.
+
+The one live run so far (2026-12-14, a production OPNsense firewall with the
+owner's agreement) found two faults:
+
+- Older agents ran commands under `timeout 300`. On FreeBSD that waits for every
+  process the command starts and kills them all at the limit, so the 15-minute
+  on-device recovery timer died after 5 minutes and the firewall never reverted
+  on its own. Agents 1.9.1 / 1.0.1 use `timeout --foreground`; the apply is
+  gated on them (`policy_agent_apply_ready()`).
+- A legacy OPNManager start hook on that firewall (`99-opnmanager-ssh`, from
+  2026-02) loaded one SSH rule with `pfctl -f`, which replaces the whole
+  ruleset and NAT. The full reload after the install set it off. Nothing in
+  OPNManager installs it any more; never load rules with `pfctl -f`.
 
 ## Model
 

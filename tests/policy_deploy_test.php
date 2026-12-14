@@ -72,6 +72,7 @@ function mkfw(string $family, string $ring = 'production', array $extra = []): i
         'platform_detection_confidence' => 'high', 'platform_verified_at' => date('Y-m-d H:i:s'),
         'platform_probe' => json_encode(['opnsense_config_api' => true, 'pfsense_config_restore' => true]),
         'last_checkin' => date('Y-m-d H:i:s', time() - 60),
+        'agent_version' => $family === 'pfsense' ? '1.0.1' : '1.9.1',
     ], $extra);
     $ph = implode(',', array_fill(0, count($cols), '?'));
     db()->prepare('INSERT INTO firewalls (' . implode(',', array_keys($cols)) . ") VALUES ({$ph})")->execute(array_values($cols));
@@ -392,6 +393,35 @@ T::eq(0, count(commands($fwB, 'policy_apply')) + count(commands($fwB, 'policy_co
 T::eq('completed', policy_deployment_get($d['id'])['status'], 'deployment completed');
 
 // ===========================================================================
+T::group('Agent must keep the recovery timer alive (3.108.0)');
+
+// The first live apply (2026-12-14) ran on agent 1.9.0, whose timeout(1) reaped and killed the 15-minute recovery
+// timer at 300 s. Such agents may preview but never apply.
+T::eq(false, policy_agent_apply_ready(['platform_family' => 'opnsense', 'agent_version' => '1.9.0'])['ok'], 'OPNsense agent 1.9.0 may not apply');
+T::eq(true, policy_agent_apply_ready(['platform_family' => 'opnsense', 'agent_version' => '1.9.1'])['ok'], 'OPNsense agent 1.9.1 may apply');
+T::eq(false, policy_agent_apply_ready(['platform_family' => 'pfsense', 'agent_version' => '1.0.0'])['ok'], 'pfSense agent 1.0.0 may not apply');
+T::eq(true, policy_agent_apply_ready(['platform_family' => 'pfsense', 'agent_version' => '1.0.1'])['ok'], 'pfSense agent 1.0.1 may apply');
+T::eq(false, policy_agent_apply_ready(['platform_family' => 'opnsense', 'agent_version' => ''])['ok'], 'an unknown agent version may not apply');
+$fwAg = mkfw('opnsense', 'production', ['agent_version' => '1.9.0']);
+add_backup($fwAg, $homeXml);
+set_setting('policy_apply_lab_firewall_ids', (string)$fwAg);
+$pv = policy_preview_firewall(platform_firewall($fwAg), $rev);
+T::ok($pv['preview_only'] && (bool)array_filter($pv['blockers'], fn($b) => str_contains($b, 'recovery timer') && str_contains($b, '1.9.1')),
+      'an allowed lab firewall on agent 1.9.0 is preview only, and the plan says why');
+$d = policy_deployment_create($rev, [$fwAg]);
+T::eq('blocked', target($d['id'], $fwAg)['status'], 'its deployment target is blocked');
+// A target approved before the agent was downgraded (or before this check existed) is refused at dispatch too.
+$tid = (int)target($d['id'], $fwAg)['id'];
+db()->prepare('UPDATE policy_deployment_targets SET status = "approved" WHERE id = ?')->execute([$tid]);
+$st = policy_target_start($tid);
+T::ok(!$st['ok'] && str_contains((string)$st['error'], 'recovery timer'), 'dispatch refuses an approved target whose agent is too old');
+T::eq(0, (int)db()->query('SELECT COUNT(*) FROM firewall_commands WHERE firewall_id = ' . (int)$fwAg . ' AND action <> "retrieve_config"')->fetchColumn(), 'and queues nothing for that firewall');
+set_setting('policy_apply_lab_firewall_ids', '');
+$agentSrc = file_get_contents(TEST_ROOT . '/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh');
+$pfSrc = file_get_contents(TEST_ROOT . '/agent/pfsense/opnmgr_agent.sh');
+T::ok(str_contains($agentSrc, 'timeout --foreground 300 sh -c "$cmd_data"') && !preg_match('/timeout 300 sh -c/', $agentSrc), 'the OPNsense agent runs commands with timeout --foreground');
+T::ok(str_contains($pfSrc, 'timeout --foreground 300 sh -c "$cmd"') && !preg_match('/timeout 300 sh -c/', $pfSrc), 'the pfSense agent runs commands with timeout --foreground');
+
 T::group('Secrets never reach plans, commands or audit metadata');
 
 $ids = implode(',', array_map('intval', $FWS));
