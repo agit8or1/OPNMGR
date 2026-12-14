@@ -9,7 +9,8 @@
  * 1.6 Gbps on a 10 Gbps link, and a failed upload leg was stored as 0 Mbps.
  *
  *   speedtest_config($fw)        settings + per-firewall overrides
- *   speedtest_command_for($fw)   the queued command text, version-gated
+ *   speedtest_command_for($fw, ?site)   the queued command text, version-gated; Ookla: chosen site, else the next
+ *                                       selected site (rotation), else the pinned server
  *   speedtest_ingest(...)        store a result honestly (NULL = not measured)
  *
  * @since 3.79.2
@@ -103,7 +104,7 @@ if (!function_exists('speedtest_command_for')) {
      * word (anything else would be run as a shell command and fail), so they
      * get it unchanged until they update.
      */
-    function speedtest_command_for(array $fw): string {
+    function speedtest_command_for(array $fw, ?int $siteServerId = null): string {
         $v = preg_replace('/[^0-9.]/', '', (string)($fw['agent_version'] ?? ''));
         if ($v === '' || version_compare($v, SPEEDTEST_ARGS_MIN_AGENT, '<')
             || ($fw['agent_flavor'] ?? 'opnsense-plugin') === 'pfsense-agent') {
@@ -112,7 +113,16 @@ if (!function_exists('speedtest_command_for')) {
         $c = speedtest_config($fw);
         // Ookla only for agents that have the engine; older ones keep iperf3.
         if ($c['engine_effective'] === 'ookla' && version_compare($v, SPEEDTEST_OOKLA_MIN_AGENT, '>=')) {
-            return 'run_speedtest engine=ookla' . ($c['ookla_server_id'] ? ' ookla_server=' . $c['ookla_server_id'] : '');
+            // 3.109.0: an explicitly chosen site, else the next selected site (rotation), else the pinned server.
+            $server = $siteServerId;
+            if ($server === null && !empty($fw['id'])) {
+                try { $server = speedtest_next_site((int)$fw['id']); } catch (Throwable $e) { $server = null; }   // before migration 0054
+            }
+            if ($server !== null && !empty($fw['id'])) {
+                speedtest_mark_site_used((int)$fw['id'], $server);
+            }
+            $server ??= $c['ookla_server_id'];
+            return 'run_speedtest engine=ookla' . ($server ? ' ookla_server=' . (int)$server : '');
         }
         $parts = ['run_speedtest'];
         if ($c['servers']) {
@@ -238,5 +248,94 @@ if (!function_exists('speedtest_parse_server_list')) {
         }
         return $servers ? ['ok' => true, 'error' => '', 'servers' => array_slice($servers, 0, 50)]
                         : ['ok' => false, 'error' => 'The firewall returned no servers.', 'servers' => []];
+    }
+}
+
+// --- Test sites per firewall (3.109.0, migration 0054) ----------------------------------------------------------
+
+if (!function_exists('speedtest_sites_save_discovered')) {
+    /** Store the servers a firewall reported (speedtest_servers action); existing rows keep their selection. */
+    function speedtest_sites_save_discovered(int $firewallId, array $servers): int {
+        $q = db()->prepare('INSERT INTO firewall_speedtest_sites (firewall_id, engine, server_id, name, location, country, host, discovered_at)
+                            VALUES (?, "ookla", ?, ?, ?, ?, ?, NOW())
+                            ON DUPLICATE KEY UPDATE name = VALUES(name), location = VALUES(location), country = VALUES(country),
+                                                    host = VALUES(host), discovered_at = NOW()');
+        $n = 0;
+        foreach ($servers as $s) {
+            if (!isset($s['id']) || (int)$s['id'] <= 0 || (int)$s['id'] > 9999999) { continue; }
+            $q->execute([$firewallId, (int)$s['id'], mb_substr((string)($s['name'] ?? ''), 0, 80), mb_substr((string)($s['location'] ?? ''), 0, 80),
+                         mb_substr((string)($s['country'] ?? ''), 0, 40), mb_substr((string)($s['host'] ?? ''), 0, 120)]);
+            $n++;
+        }
+        return $n;
+    }
+}
+
+if (!function_exists('speedtest_sites')) {
+    /**
+     * A firewall's known test sites with the latest completed result measured against each (Ookla results record the
+     * server as "... #<id>"), selected first.
+     */
+    function speedtest_sites(int $firewallId): array {
+        $s = db()->prepare('SELECT server_id, name, location, country, host, selected, last_used_at, discovered_at
+                            FROM firewall_speedtest_sites WHERE firewall_id = ? AND engine = "ookla" ORDER BY selected DESC, name, server_id');
+        $s->execute([$firewallId]);
+        $sites = $s->fetchAll(PDO::FETCH_ASSOC);
+        $r = db()->prepare('SELECT test_server, download_speed, upload_speed, latency, tested_at FROM bandwidth_tests
+                            WHERE firewall_id = ? AND engine = "ookla" AND test_status = "completed" AND test_server LIKE "%#%"
+                            ORDER BY id DESC LIMIT 500');
+        $r->execute([$firewallId]);
+        $latest = [];
+        foreach ($r->fetchAll(PDO::FETCH_ASSOC) as $t) {
+            if (preg_match('/#(\d+)\s*$/', (string)$t['test_server'], $m) && !isset($latest[(int)$m[1]])) {
+                $latest[(int)$m[1]] = ['down' => (float)$t['download_speed'], 'up' => (float)$t['upload_speed'],
+                                       'latency' => $t['latency'] !== null ? (float)$t['latency'] : null, 'at' => $t['tested_at']];
+            }
+        }
+        foreach ($sites as &$site) {
+            $site['server_id'] = (int)$site['server_id'];
+            $site['selected'] = (bool)$site['selected'];
+            $site['last'] = $latest[$site['server_id']] ?? null;
+        }
+        return $sites;
+    }
+}
+
+if (!function_exists('speedtest_sites_set_selected')) {
+    /** Select exactly these known sites for a firewall. @return int how many are selected */
+    function speedtest_sites_set_selected(int $firewallId, array $serverIds): int {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $serverIds), fn($i) => $i > 0 && $i <= 9999999)));
+        db()->prepare('UPDATE firewall_speedtest_sites SET selected = 0 WHERE firewall_id = ?')->execute([$firewallId]);
+        if (!$ids) { return 0; }
+        $ph = implode(',', array_fill(0, count($ids), '?'));
+        $u = db()->prepare("UPDATE firewall_speedtest_sites SET selected = 1 WHERE firewall_id = ? AND server_id IN ({$ph})");
+        $u->execute(array_merge([$firewallId], $ids));
+        return $u->rowCount();
+    }
+}
+
+if (!function_exists('speedtest_site_known')) {
+    function speedtest_site_known(int $firewallId, int $serverId): bool {
+        $s = db()->prepare('SELECT 1 FROM firewall_speedtest_sites WHERE firewall_id = ? AND engine = "ookla" AND server_id = ?');
+        $s->execute([$firewallId, $serverId]);
+        return (bool)$s->fetchColumn();
+    }
+}
+
+if (!function_exists('speedtest_next_site')) {
+    /** The selected site to test next (least recently used, then lowest id), or null when none is selected. */
+    function speedtest_next_site(int $firewallId): ?int {
+        $s = db()->prepare('SELECT server_id FROM firewall_speedtest_sites WHERE firewall_id = ? AND engine = "ookla" AND selected = 1
+                            ORDER BY last_used_at IS NOT NULL, last_used_at, server_id LIMIT 1');
+        $s->execute([$firewallId]);
+        $v = $s->fetchColumn();
+        return $v === false ? null : (int)$v;
+    }
+}
+
+if (!function_exists('speedtest_mark_site_used')) {
+    function speedtest_mark_site_used(int $firewallId, int $serverId): void {
+        db()->prepare('UPDATE firewall_speedtest_sites SET last_used_at = NOW() WHERE firewall_id = ? AND engine = "ookla" AND server_id = ?')
+            ->execute([$firewallId, $serverId]);
     }
 }

@@ -1623,7 +1623,101 @@ function connectViaOnDemandTunnel(firewallId) {
 
                                     <div class="row">
                                         <div class="col-md-6 mb-3">
-                                            <!-- Speed Test button removed - use chart "Run Now" button instead -->
+                                            <?php require_once __DIR__ . '/inc/speedtest.php'; ?>
+                                            <?php if (can('firewall.manage') && speedtest_ookla_terms() !== null): ?>
+                                            <!-- 3.109.0: selectable speed test sites for this firewall -->
+                                            <div class="card border-secondary" id="st-sites-card" data-fw="<?php echo (int)$firewall['id']; ?>">
+                                                <div class="card-header d-flex align-items-center gap-2">
+                                                    <span><i class="fas fa-location-dot me-2" aria-hidden="true"></i>Test sites</span>
+                                                    <button type="button" class="btn btn-sm btn-secondary ms-auto" id="st-find"><i class="fas fa-magnifying-glass me-1" aria-hidden="true"></i>Find sites</button>
+                                                </div>
+                                                <div class="card-body">
+                                                    <p class="small text-muted mb-2">Tick the sites this firewall tests against; scheduled tests take turns through them. <strong>Run</strong> tests one site now. Choose large carrier sites for fast links.</p>
+                                                    <div id="st-sites" class="small" aria-live="polite">Loading&hellip;</div>
+                                                    <div id="st-status" class="small text-muted mt-2" aria-live="polite"></div>
+                                                </div>
+                                            </div>
+                                            <script>
+                                            (function () {
+                                                var card = document.getElementById('st-sites-card'), fid = card.dataset.fw, csrf = <?php echo json_encode(csrf_token()); ?>;
+                                                var list = document.getElementById('st-sites'), status = document.getElementById('st-status'), findBtn = document.getElementById('st-find');
+                                                var engine = 'ookla';
+                                                function say(t) { status.textContent = t || ''; }
+                                                function el(tag, attrs, kids) {
+                                                    var e = document.createElement(tag);
+                                                    Object.keys(attrs || {}).forEach(function (k) { if (k === 'text') { e.textContent = attrs[k]; } else if (k === 'on') { e.addEventListener('click', attrs[k]); } else { e.setAttribute(k, attrs[k]); } });
+                                                    (kids || []).forEach(function (c) { if (c) { e.appendChild(c); } });
+                                                    return e;
+                                                }
+                                                function post(data) {
+                                                    var b = new FormData(); b.append('firewall_id', fid); b.append('csrf', csrf);
+                                                    Object.keys(data).forEach(function (k) { [].concat(data[k]).forEach(function (v) { b.append(k, v); }); });
+                                                    return fetch('/api/speedtest_servers.php', { method: 'POST', body: b, credentials: 'same-origin', headers: { Accept: 'application/json' } }).then(function (r) { return r.json(); });
+                                                }
+                                                function fmt(n) { return n >= 1000 ? (n / 1000).toFixed(2) + ' Gbps' : Math.round(n) + ' Mbps'; }
+                                                function render(sites) {
+                                                    list.replaceChildren();
+                                                    if (!sites.length) { list.appendChild(el('p', { class: 'text-muted mb-0', text: 'No sites yet. Find sites lists the servers nearest this firewall (takes up to one check-in, about 2 minutes).' })); return; }
+                                                    var table = el('table', { class: 'table table-sm align-middle mb-0' });
+                                                    table.appendChild(el('thead', {}, [el('tr', {}, [el('th', { scope: 'col', text: 'Use' }), el('th', { scope: 'col', text: 'Site' }), el('th', { scope: 'col', text: 'Last result' }), el('th', { scope: 'col' })])]));
+                                                    var tb = el('tbody');
+                                                    sites.forEach(function (s) {
+                                                        var box = el('input', { type: 'checkbox', class: 'form-check-input', 'aria-label': 'Test against ' + s.name + ', ' + s.location });
+                                                        box.checked = !!s.selected; box.dataset.id = s.server_id;
+                                                        box.addEventListener('change', saveSelection);
+                                                        var last = s.last ? el('span', { text: '\u2193 ' + fmt(s.last.down) + ' \u2191 ' + fmt(s.last.up), title: 'Measured ' + s.last.at }) : el('span', { class: 'text-muted', text: 'not tested' });
+                                                        var run = el('button', { type: 'button', class: 'btn btn-sm btn-outline-primary py-0', text: 'Run', title: 'Test against this site now' });
+                                                        run.addEventListener('click', function () { runSite(s, run); });
+                                                        tb.appendChild(el('tr', {}, [el('td', {}, [box]),
+                                                            el('td', {}, [el('div', { class: 'fw-medium', text: s.name }), el('div', { class: 'text-muted', text: s.location + (s.country ? ', ' + s.country : '') + ' \u00b7 #' + s.server_id })]),
+                                                            el('td', {}, [last]), el('td', { class: 'text-end' }, [run])]));
+                                                    });
+                                                    table.appendChild(tb);
+                                                    list.appendChild(el('div', { class: 'table-responsive' }, [table]));
+                                                    if (engine !== 'ookla') { say('This firewall uses the iperf3 engine. Choose Ookla in its settings (Edit) to test against these sites.'); }
+                                                }
+                                                function load() {
+                                                    fetch('/api/speedtest_servers.php?firewall_id=' + fid, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+                                                        .then(function (r) { return r.json(); })
+                                                        .then(function (d) { if (!d.ok) { throw new Error(d.error || 'Could not load sites'); } engine = d.engine; render(d.sites); })
+                                                        .catch(function (e) { list.textContent = e.message; });
+                                                }
+                                                function saveSelection() {
+                                                    var ids = Array.prototype.map.call(list.querySelectorAll('input[type=checkbox]:checked'), function (b) { return b.dataset.id; });
+                                                    post({ action: 'select', 'server_ids[]': ids }).then(function (d) {
+                                                        if (!d.ok) { throw new Error(d.error || 'Not saved'); }
+                                                        say(d.selected ? d.selected + ' site' + (d.selected === 1 ? '' : 's') + ' selected; scheduled tests take turns through them.' : 'No site selected: tests use the pinned or nearest server.');
+                                                    }).catch(function (e) { say(e.message); });
+                                                }
+                                                function runSite(s, btn) {
+                                                    btn.disabled = true; say('Queued a test against ' + s.name + '. It runs at the next check-in and takes about a minute.');
+                                                    post({ action: 'run', server_id: s.server_id }).then(function (d) {
+                                                        if (!d.ok) { throw new Error(d.error || 'Not queued'); }
+                                                        var tries = 0;
+                                                        (function wait() { setTimeout(function () { load(); if (++tries < 30) { wait(); } else { btn.disabled = false; } }, 15000); })();
+                                                    }).catch(function (e) { btn.disabled = false; say(e.message); });
+                                                }
+                                                findBtn.addEventListener('click', function () {
+                                                    findBtn.disabled = true; say('Asking the firewall for the servers nearest to it...');
+                                                    post({ action: 'discover' }).then(function (d) {
+                                                        if (!d.ok) { throw new Error(d.error || 'Could not ask the firewall'); }
+                                                        var tries = 0;
+                                                        (function poll() {
+                                                            fetch('/api/speedtest_servers.php?firewall_id=' + fid + '&command_id=' + d.command_id, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+                                                                .then(function (r) { return r.json(); })
+                                                                .then(function (p) {
+                                                                    if (!p.done) { if (++tries > 80) { throw new Error('The firewall has not answered yet; try again in a few minutes.'); } setTimeout(poll, 3000); return; }
+                                                                    if (!p.ok) { throw new Error(p.error || 'No servers returned'); }
+                                                                    findBtn.disabled = false; say(p.servers.length + ' nearby sites found.'); render(p.sites);
+                                                                })
+                                                                .catch(function (e) { findBtn.disabled = false; say(e.message); });
+                                                        })();
+                                                    }).catch(function (e) { findBtn.disabled = false; say(e.message); });
+                                                });
+                                                load();
+                                            })();
+                                            </script>
+                                            <?php endif; ?>
                                         </div>
                                         
                                         <div class="col-md-6 mb-3">

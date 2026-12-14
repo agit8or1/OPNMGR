@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.107.0.
+-- Generated from the reference installation for OPNManager v3.109.0.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -1361,6 +1361,26 @@ CREATE TABLE IF NOT EXISTS `firewall_speedtest` (
   KEY `idx_firewall_time` (`firewall_id`,`test_date`),
   CONSTRAINT `firewall_speedtest_ibfk_1` FOREIGN KEY (`firewall_id`) REFERENCES `firewalls` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `firewall_speedtest_sites` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `firewall_id` int(11) NOT NULL,
+  `engine` varchar(16) NOT NULL DEFAULT 'ookla',
+  `server_id` int(11) NOT NULL,
+  `name` varchar(80) NOT NULL DEFAULT '',
+  `location` varchar(80) NOT NULL DEFAULT '',
+  `country` varchar(40) NOT NULL DEFAULT '',
+  `host` varchar(120) NOT NULL DEFAULT '',
+  `selected` tinyint(1) NOT NULL DEFAULT 0,
+  `discovered_at` datetime NOT NULL DEFAULT current_timestamp(),
+  `last_used_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_fw_site` (`firewall_id`,`engine`,`server_id`),
+  KEY `idx_fw_selected` (`firewall_id`,`selected`),
+  CONSTRAINT `fk_speedtest_sites_fw` FOREIGN KEY (`firewall_id`) REFERENCES `firewalls` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
@@ -3455,4 +3475,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0050_v
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0051_dashboard_layouts.sql', '379eff17c2d680e8680c4190535ab01e6537c7013acb8752bff46acb04417c9e');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0052_two_person_approval.sql', '8626c23085b602e403f300ee97362a62b96b7b677e7554b05fdc96c96738578f');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0053_block_telemetry.sql', '8d33b04b20e008203c0c2165a1dc6ffcfdefbbff2e4cc028b9c7eba034b09aa0');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0054_speedtest_sites.sql', '7b1894f366948ba16de63d9a18e7673e52b46710bea1b5f41810e0124aedf65e');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');
