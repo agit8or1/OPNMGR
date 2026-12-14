@@ -730,7 +730,13 @@ if (!function_exists('dashboard_data')) {
         $certs = dashboard_certs_due($ctx, $filters);
         $rows[] = ['key' => 'certs', 'label' => 'Certificate problems', 'value' => $certs, 'total' => null, 'tone' => $certs ? 'warning' : 'success', 'meta' => 'In use',
                    'href' => '/firewall_health.php', 'tip' => 'Certificates in use that are expired or inside the warning threshold.'];
-        $rows[] = ['key' => 'blocked', 'label' => 'Blocked connections', 'unavailable' => true, 'tip' => 'Not measured: agents do not report firewall-log statistics yet.'];
+        require_once __DIR__ . '/../security/telemetry.php';
+        $bt = security_block_dashboard($ids, 1);
+        $rows[] = $bt['reporting']
+            ? ['key' => 'blocked', 'label' => 'Blocked today', 'value' => number_format($bt['packets']), 'total' => null, 'tone' => 'neutral',
+               'meta' => $bt['reporting'] < $n ? "{$bt['reporting']} of {$n} firewalls report" : 'Packets on managed block rules', 'href' => '/security_center.php',
+               'tip' => 'Packets blocked today by the block rules OPNManager manages (IP reputation, geographic restrictions, emergency blocks), from agent 1.9.0 or later.']
+            : ['key' => 'blocked', 'label' => 'Blocked connections', 'unavailable' => true, 'tip' => 'Not measured: needs agent 1.9.0 or later on the firewalls.'];
         return ['rows' => $rows, 'total' => $n];
     }
 
@@ -1099,6 +1105,34 @@ if (!function_exists('dashboard_data')) {
                 'rows' => array_map(fn($f) => ['cells' => ['name' => dash_cell($f['name'], null, '/security_reputation.php'), 'state' => dash_cell($f['label'], $f['bad'] ? 'warning' : 'success'),
                     'last' => dash_cell($f['last'] ? strip_tags(timeAgo($f['last'])) : 'Never'), 'n' => dash_cell($f['entries'] !== null ? number_format($f['entries']) : '-')]], $feeds),
                 'empty' => 'No threat feeds enabled.'];
+    }
+
+    function dashboard_provider_sec_blocked_countries(DashCtx $ctx, array $cfg, array $params, array $filters): array
+    {
+        return dash_blocked_top($ctx, $cfg, $filters, 'countries');
+    }
+
+    function dashboard_provider_sec_blocked_services(DashCtx $ctx, array $cfg, array $params, array $filters): array
+    {
+        return dash_blocked_top($ctx, $cfg, $filters, 'ports');
+    }
+
+    /** Top blocked countries or ports over the last 7 days (agent 1.9.0 telemetry). */
+    function dash_blocked_top(DashCtx $ctx, array $cfg, array $filters, string $what): array
+    {
+        require_once __DIR__ . '/../security/telemetry.php';
+        $d = security_block_dashboard($ctx->ids($filters), 7, $what, (int)($cfg['rows'] ?? 8));
+        if (!$d['reporting']) {
+            return ['rows' => [], 'empty' => 'Not measured: no firewall in view runs agent 1.9.0 or later yet.'];
+        }
+        $max = $d['top'] ? max(array_column($d['top'], 'hits')) : 0;
+        $rows = array_map(function ($r) use ($what, $max) {
+            $label = $r['key'];
+            if ($what === 'ports') { $svc = security_block_service((int)explode('/', $r['key'])[1]); $label .= $svc !== '' ? " ({$svc})" : ''; }
+            return ['label' => $label, 'value' => $r['hits'], 'max' => $max, 'display' => number_format($r['hits']), 'tone' => 'danger'];
+        }, $d['top']);
+        return ['rows' => $rows, 'empty' => $what === 'countries' ? 'No countries yet (needs the DB-IP dataset under Geographic restrictions, and logged blocks).' : 'No blocked ports logged in the last 7 days.',
+                'note' => 'Last 7 days, logged blocks on OPNManager-managed rules.'];
     }
 
     function dashboard_provider_sec_blocks(DashCtx $ctx, array $cfg, array $params, array $filters): array

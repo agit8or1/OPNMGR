@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.104.0.
+-- Generated from the reference installation for OPNManager v3.107.0.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -1160,6 +1160,63 @@ CREATE TABLE IF NOT EXISTS `firewall_ai_settings` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `firewall_block_counters` (
+  `firewall_id` int(11) NOT NULL,
+  `template_id` int(11) NOT NULL,
+  `obj_key` varchar(64) NOT NULL,
+  `raw_packets` bigint(20) unsigned NOT NULL DEFAULT 0,
+  `raw_bytes` bigint(20) unsigned NOT NULL DEFAULT 0,
+  `updated_at` datetime NOT NULL,
+  PRIMARY KEY (`firewall_id`,`template_id`,`obj_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `firewall_block_daily` (
+  `firewall_id` int(11) NOT NULL,
+  `day` date NOT NULL,
+  `template_id` int(11) NOT NULL,
+  `obj_key` varchar(64) NOT NULL,
+  `packets` bigint(20) unsigned NOT NULL DEFAULT 0,
+  `bytes` bigint(20) unsigned NOT NULL DEFAULT 0,
+  `log_hits` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`firewall_id`,`day`,`template_id`,`obj_key`),
+  KEY `idx_block_daily_day` (`day`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `firewall_block_ports` (
+  `firewall_id` int(11) NOT NULL,
+  `day` date NOT NULL,
+  `proto` varchar(8) NOT NULL,
+  `port` smallint(5) unsigned NOT NULL,
+  `template_id` int(11) NOT NULL,
+  `obj_key` varchar(64) NOT NULL,
+  `hits` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`firewall_id`,`day`,`proto`,`port`,`template_id`,`obj_key`),
+  KEY `idx_block_ports_day` (`day`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `firewall_block_sources` (
+  `firewall_id` int(11) NOT NULL,
+  `day` date NOT NULL,
+  `address` varchar(45) NOT NULL,
+  `direction` enum('in','out') NOT NULL DEFAULT 'in',
+  `template_id` int(11) NOT NULL,
+  `obj_key` varchar(64) NOT NULL,
+  `hits` int(10) unsigned NOT NULL DEFAULT 0,
+  `last_seen_at` datetime NOT NULL,
+  `country` char(2) DEFAULT NULL,
+  PRIMARY KEY (`firewall_id`,`day`,`address`,`template_id`,`obj_key`),
+  KEY `idx_block_sources_country` (`country`),
+  KEY `idx_block_sources_day` (`day`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE IF NOT EXISTS `firewall_carp` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `firewall_id` int(11) NOT NULL,
@@ -1585,6 +1642,7 @@ CREATE TABLE IF NOT EXISTS `firewalls` (
   `agent_credentials_rotated_at` datetime DEFAULT NULL,
   `location_source` varchar(16) DEFAULT NULL COMMENT 'manual | site | customer | geoip',
   `location_label` varchar(255) DEFAULT NULL COMMENT 'Where the location came from (address found, or "set manually")',
+  `block_telemetry_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `hardware_id` (`hardware_id`),
   UNIQUE KEY `uuid` (`uuid`),
@@ -3396,4 +3454,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0049_v
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0050_vpn_ipsec.sql', '1170784ccf3ad649981d6cafcefc5804f4a088cfdb2a273110407d67e5ec565e');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0051_dashboard_layouts.sql', '379eff17c2d680e8680c4190535ab01e6537c7013acb8752bff46acb04417c9e');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0052_two_person_approval.sql', '8626c23085b602e403f300ee97362a62b96b7b677e7554b05fdc96c96738578f');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0053_block_telemetry.sql', '8d33b04b20e008203c0c2165a1dc6ffcfdefbbff2e4cc028b9c7eba034b09aa0');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

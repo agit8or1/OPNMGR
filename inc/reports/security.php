@@ -11,8 +11,8 @@
  *   security_exceptions  exceptions in force at the end of the period and those added or ended during it
  *   security_feeds       threat feed health at generation time (feeds are global, not per period)
  *
- * Every figure comes from a stored record; nothing is estimated. Data that OPNManager does not collect (blocked
- * connection counts: the agent reports none yet) is stated as not measured, never shown as zero.
+ * Every figure comes from a stored record; nothing is estimated. Blocked traffic comes from agent 1.9.0 telemetry
+ * (inc/security/telemetry.php); a firewall whose agent does not report it is stated as not measured, never zero.
  */
 
 require_once __DIR__ . '/../security/exceptions.php';
@@ -50,12 +50,14 @@ if (!function_exists('report_security_sections')) {
         $cell = fn($v) => $v === null ? '<span class="na">n/a</span>' : $h($v);
         $post = $sec['security_posture'] ?? null; $prot = $sec['security_protection'] ?? null; $chg = $sec['security_changes'] ?? null;
         $exc = $sec['security_exceptions'] ?? null; $feeds = $sec['security_feeds'] ?? null;
-        $o = '<table><tr><th>Firewalls</th><th>Average exposure score</th><th>High or Critical</th><th>With IP reputation</th><th>Security changes</th><th>Emergency blocks</th><th>Exceptions in force</th><th>Feeds not current</th></tr><tr>'
+        $o = '<table><tr><th>Firewalls</th><th>Average exposure score</th><th>High or Critical</th><th>With IP reputation</th><th>Blocked packets</th><th>Security changes</th><th>Emergency blocks</th><th>Exceptions in force</th><th>Feeds not current</th></tr><tr>'
            . '<td class="num">' . $h($n) . '</td><td class="num">' . ($post ? $cell($post['average']) : $cell(null)) . '</td><td class="num">' . ($post ? $h($post['high_or_worse']) : $cell(null))
-           . '</td><td class="num">' . ($prot ? $h($prot['with_reputation'] . ' of ' . $n) : $cell(null)) . '</td><td class="num">' . ($chg ? $h(count($chg['deployments'])) : $cell(null))
+           . '</td><td class="num">' . ($prot ? $h($prot['with_reputation'] . ' of ' . $n) : $cell(null))
+           . '</td><td class="num">' . ($prot && $prot['blocked_connections'] !== null ? $h(number_format($prot['blocked_connections'])) : '<span class="na">not measured</span>')
+           . '</td><td class="num">' . ($chg ? $h(count($chg['deployments'])) : $cell(null))
            . '</td><td class="num">' . ($chg ? $h(count($chg['emergency_blocks'])) : $cell(null)) . '</td><td class="num">' . ($exc ? $h($exc['in_force_count']) : $cell(null))
            . '</td><td class="num">' . ($feeds ? $h($feeds['problems']) : $cell(null)) . '</td></tr></table>';
-        $o .= '<p class="muted">Exposure scores run from 0 (nothing found) to 100; lower is better. Every figure comes from a stored record: exposure assessments, policy deployments, emergency blocks, exceptions and feed downloads. Blocked-connection counts are not measured yet.</p>';
+        $o .= '<p class="muted">Exposure scores run from 0 (nothing found) to 100; lower is better. Every figure comes from a stored record: exposure assessments, policy deployments, emergency blocks, exceptions and feed downloads. Blocked packets need agent 1.9.0 or later on the firewall.</p>';
         return $o;
     }
 
@@ -154,12 +156,24 @@ if (!function_exists('report_security_sections')) {
                                                        'applied_at' => $x['last_applied_at'] ? strtotime((string)$x['last_applied_at']) : null], $prof[$id] ?? []),
                 ];
             }
+            // Blocked traffic (agent 1.9.0 telemetry) over the report period, in the report's timezone-independent days.
+            require_once __DIR__ . '/../security/telemetry.php';
+            $bt = security_block_summary($ids, date('Y-m-d', $start), date('Y-m-d', max($start, $we - 1)), 10, true);
+            foreach ($ids as $id) {
+                $rows[$id]['blocked_reporting'] = in_array($id, $bt['reporting'], true);
+                $rows[$id]['blocked_packets'] = $rows[$id]['blocked_reporting'] ? (int)($bt['per_firewall'][$id]['packets'] ?? 0) : null;
+            }
             $out['security_protection'] = ['per_firewall' => $rows,
                 'with_reputation' => count(array_filter($rows, fn($r) => $r['reputation'])),
                 'with_profile' => count(array_filter($rows, fn($r) => (bool)$r['profiles'])),
                 'with_dns' => count(array_filter($rows, fn($r) => $r['dns'])),
-                'blocked_connections' => null,
-                'blocked_note' => 'Blocked-connection counts are not measured: the agent does not report firewall log or pf table statistics yet.'];
+                'blocked_connections' => $bt['reporting'] ? $bt['packets'] : null,
+                'blocked' => $bt['reporting'] ? ['packets' => $bt['packets'], 'by_kind' => $bt['by_kind'], 'remotes' => $bt['remotes'], 'ports' => $bt['ports'],
+                                                 'countries' => array_slice($bt['countries'], 0, 10, true), 'unique_remotes' => $bt['unique_remotes'],
+                                                 'reporting' => count($bt['reporting']), 'not_reporting' => count($bt['not_reporting'])] : null,
+                'blocked_note' => $bt['reporting']
+                    ? ($bt['not_reporting'] ? count($bt['not_reporting']) . ' firewall(s) do not report blocked traffic yet (agent 1.9.0 or later); their blocks are not counted.' : '')
+                    : 'Blocked-connection counts are not measured: no firewall in this report runs an agent that reports them (agent 1.9.0 or later).'];
         }
 
         if (isset($want['security_changes'])) {
@@ -293,14 +307,40 @@ if (!function_exists('report_security_sections')) {
                 $d = $sec['security_protection'] ?? ['per_firewall' => []];
                 $n = count($d['per_firewall']);
                 $o .= '<p>' . $h($d['with_reputation']) . ' of ' . $h($n) . ' firewall(s) have IP reputation blocking, ' . $h($d['with_dns'] ?? 0) . ' DNS filtering; ' . $h($d['with_profile']) . ' have a security profile applied.</p>';
-                $o .= '<table><tr><th>Firewall</th><th>IP reputation</th><th>List last downloaded by the firewall</th><th>DNS filtering</th><th>Geographic restriction</th><th>Security profiles</th></tr>';
+                $o .= '<table><tr><th>Firewall</th><th>IP reputation</th><th>List last downloaded by the firewall</th><th>DNS filtering</th><th>Geographic restriction</th><th>Security profiles</th><th class="num">Blocked packets</th></tr>';
                 foreach ($d['per_firewall'] as $id => $r) {
                     $p = $r['profiles'] ? implode('<br>', array_map(fn($x) => $h($x['name'] . ' (' . ($x['compliance'] ?: 'not evaluated') . ')'), $r['profiles'])) : '<span class="muted">none</span>';
                     $o .= '<tr><td>' . $nm($id) . '</td><td>' . ($r['reputation'] ? $h($r['reputation_mode'] === 'monitor' ? 'Monitor only' : 'Blocking') : '<strong>Not applied</strong>')
                         . '</td><td>' . ($r['reputation_last_fetch'] ? $h($ts($r['reputation_last_fetch'])) . ($r['reputation_entries'] !== null ? ' (' . $h(number_format($r['reputation_entries'])) . ' entries)' : '') : '<span class="na">n/a</span>')
-                        . '</td><td>' . (!empty($r['dns']) ? 'Applied' : '<span class="muted">none</span>') . '</td><td>' . ($r['geo'] ? 'Applied' : '<span class="muted">none</span>') . '</td><td>' . $p . '</td></tr>';
+                        . '</td><td>' . (!empty($r['dns']) ? 'Applied' : '<span class="muted">none</span>') . '</td><td>' . ($r['geo'] ? 'Applied' : '<span class="muted">none</span>') . '</td><td>' . $p
+                        . '</td><td class="num">' . (isset($r['blocked_packets']) && $r['blocked_packets'] !== null ? $h(number_format($r['blocked_packets'])) : '<span class="na">not measured</span>') . '</td></tr>';
                 }
-                $o .= '</table><div class="note">' . $h($d['blocked_note'] ?? '') . '</div>';
+                $o .= '</table>';
+                if (!empty($d['blocked'])) {
+                    $bk = $d['blocked'];
+                    $kl = security_block_kind_labels();
+                    $o .= '<h3>Blocked traffic</h3><p>' . $h(number_format($bk['packets'])) . ' packets blocked by OPNManager-managed rules'
+                        . ($bk['by_kind'] ? ' (' . $h(implode(', ', array_map(fn($k, $v) => ($kl[$k] ?? $k) . ' ' . number_format($v), array_keys($bk['by_kind']), $bk['by_kind']))) . ')' : '')
+                        . '; ' . $h(number_format($bk['unique_remotes'])) . ' distinct addresses seen in the logs.</p>';
+                    if ($bk['remotes']) {
+                        $o .= '<table><tr><th>Most-blocked addresses</th><th>Direction</th><th>Country</th><th class="num">Logged blocks</th><th class="num">Firewalls</th></tr>';
+                        foreach ($bk['remotes'] as $x) {
+                            $o .= '<tr><td>' . $h($x['address']) . '</td><td>' . ($x['direction'] === 'out' ? 'outbound (to)' : 'inbound (from)') . '</td><td>' . ($x['country'] ? $h($x['country']) : '<span class="na">n/a</span>')
+                                . '</td><td class="num">' . $h(number_format($x['hits'])) . '</td><td class="num">' . $h($x['firewalls']) . '</td></tr>';
+                        }
+                        $o .= '</table>';
+                    }
+                    if ($bk['ports']) {
+                        $o .= '<table><tr><th>Most-probed ports (inbound)</th><th>Service</th><th class="num">Logged blocks</th></tr>';
+                        foreach ($bk['ports'] as $x) { $o .= '<tr><td>' . $h($x['proto'] . '/' . $x['port']) . '</td><td>' . $h($x['service']) . '</td><td class="num">' . $h(number_format($x['hits'])) . '</td></tr>'; }
+                        $o .= '</table>';
+                    }
+                    if ($bk['countries']) {
+                        $o .= '<p class="muted">Top countries (DB-IP): ' . $h(implode(', ', array_map(fn($c, $v) => "{$c} " . number_format($v), array_keys($bk['countries']), $bk['countries']))) . '.</p>';
+                    }
+                    $o .= '<p class="muted">Packets come from pf\'s rule counters; addresses and ports from the firewall log (rules with logging on). Only rules OPNManager manages are counted.</p>';
+                }
+                if (!empty($d['blocked_note'])) { $o .= '<div class="note">' . $h($d['blocked_note']) . '</div>'; }
                 break;
             case 'security_changes':
                 $d = $sec['security_changes'] ?? ['deployments' => [], 'emergency_blocks' => []];
@@ -366,6 +406,12 @@ if (!function_exists('report_security_sections')) {
         foreach ((array)($sec['security_protection']['per_firewall'] ?? []) as $id => $r) {
             $put(['security_protection', $nm[$id] ?? $id, 'ip_reputation', '', $ts($r['reputation_last_fetch']), $r['reputation'] ? ($r['reputation_mode'] ?? 'enforce') : 'none', '', '']);
             $put(['security_protection', $nm[$id] ?? $id, 'profiles', '', '', count($r['profiles']), 'count', implode('; ', array_column($r['profiles'], 'name'))]);
+        }
+        foreach ((array)($sec['security_protection']['per_firewall'] ?? []) as $id => $r) {
+            $put(['security_blocked', $nm[$id] ?? $id, 'packets', '', '', array_key_exists('blocked_packets', $r) && $r['blocked_packets'] !== null ? $r['blocked_packets'] : 'n/a', 'packets', '']);
+        }
+        foreach ((array)($sec['security_protection']['blocked']['remotes'] ?? []) as $x) {
+            $put(['security_blocked_address', '', $x['address'], '', (string)$x['last_seen'], $x['hits'], 'logged_blocks', $x['direction'] . ($x['country'] ? '; ' . $x['country'] : '')]);
         }
         foreach ((array)($sec['security_changes']['deployments'] ?? []) as $d) {
             $put(['security_deployment', implode(' ', array_map(fn($f) => $nm[$f] ?? $f, array_keys($d['targets']))), '#' . $d['id'], $ts($d['created']), $ts($d['finished']), $d['status'], '', 'planned by ' . $d['planned_by'] . '; approved by ' . ($d['approved_by'] ?: '-') . '; ' . $d['what']]);

@@ -587,6 +587,10 @@ jobs:
       - name: Security reputation suite
         run: php tests/security_reputation_test.php
 
+      # Blocked-connection telemetry: agent collector (python3) and manager ingest, dashboard, report.
+      - name: Block telemetry suite
+        run: php tests/block_telemetry_test.php
+
       # Network protections: UPnP off, remote logging (security profile protections).
       - name: Security network protections suite
         run: php tests/security_network_protections_test.php

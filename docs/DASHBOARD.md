@@ -69,8 +69,9 @@ services, certificate expiry, update compliance), maintenance (updates, reboots,
 drift, maintenance windows, deployments, failed tasks), system (management server, agent versions and connectivity,
 command queue, storage, scheduled jobs, integrations) and customers (customer health, customers needing attention,
 lowest health, incidents per customer, site availability, favourites, one customer's overview). Widgets that need
-telemetry OPNManager does not collect yet are listed as unavailable with the reason: DNS health, top blocked
-countries, top blocked services and per-package updates.
+telemetry OPNManager does not collect yet are listed as unavailable with the reason: DNS health and per-package
+updates. Top blocked countries and top blocked services use agent 1.9.0 telemetry (3.107.0) and say *not measured*
+until a firewall in view reports.
 
 Every widget header has *Refresh*, *Full screen* (Escape closes it), *Collapse* and *Settings* (title, own refresh
 interval, its own customer or site filter instead of the dashboard's, and options of that widget). Removing a widget

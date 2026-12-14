@@ -2,7 +2,7 @@
 /**
  * Security Center > More security tools (3.101.3): one page for the specialist tools, so the Security Center menu
  * keeps to the everyday tasks (overview, profiles, emergency blocking). Each tool keeps its own permission.
- * Threat-feed health and what is not measured yet moved here from the overview.
+ * Threat-feed health moved here from the overview; the blocked-traffic note explains agent 1.9.0 telemetry (3.107.0).
  */
 require_once __DIR__ . '/inc/bootstrap.php';
 requireLogin();
@@ -69,12 +69,14 @@ include __DIR__ . '/inc/header.php';
 <?php endif; ?>
 
 <section class="card" aria-labelledby="nm-title">
-  <div class="card-header"><h2 class="section-title mb-0" id="nm-title">Not measured yet</h2></div>
+  <div class="card-header"><h2 class="section-title mb-0" id="nm-title">Blocked traffic</h2></div>
   <div class="card-body small">
-    <p class="text-muted">Shown as not measured, never as zero: OPNManager does not have this data.</p>
+    <p class="mb-2">Agent 1.9.0 and later report what the block rules OPNManager manages have blocked: packet counts from pf, and the addresses and ports from
+      the firewall log (rules with logging on). Firewalls with an older agent show <em>Not measured</em>, never zero.</p>
     <ul class="mb-0">
-      <li>Blocked connections, unique blocked IPs, inbound and outbound, top countries and categories: the agents do not report firewall-log or pf-table statistics yet.</li>
-      <li>Malicious outbound connections: needs outbound reputation enforcement with logging, and log telemetry.</li>
+      <li>Where it shows: the Security overview, the dashboard (blocked today, top countries and services) and security reports.</li>
+      <li>Countries need the DB-IP dataset (Geographic restrictions).</li>
+      <li>Rules you created yourself on the firewall, and passed traffic, are not reported.</li>
     </ul>
   </div>
 </section>

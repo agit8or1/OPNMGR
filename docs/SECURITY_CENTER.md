@@ -600,3 +600,25 @@ Limits:
 Broad port forwards and any-to-any internet rules stay detection-only (exposure scoring): narrowing a NAT rule
 automatically would break the service it publishes.
 
+## Blocked-traffic telemetry (3.107.0, agent 1.9.0)
+
+Agent 1.9.0 reports what the block rules OPNManager manages have blocked. Only rules whose description carries the
+`[opnmgr:tpl=N:obj=KEY]` marker are reported: IP reputation, geographic restriction, emergency blocking and the
+block rules of security profiles. Rules made by hand on the firewall, and passed traffic, are never reported.
+
+| Figure | Source on the firewall | Notes |
+|---|---|---|
+| Blocked packets and bytes per rule | pf rule counters (`pfctl -vvsr`), matched by the rule label found next to the marker in `/tmp/rules.debug` | cumulative since the rules were loaded; the manager stores increases, sets a baseline on the first report and detects resets |
+| Blocked addresses | new lines of `/var/log/filter/latest.log` for those labels (at most 4 MiB per check-in, top 100) | inbound rules: the source; outbound rules: the listed destination (never the internal client) |
+| Blocked ports | the same log lines, inbound rules (top 25) | shown with a service name where common |
+| Countries | the manager, from the DB-IP dataset | resolved by the feed job; needs Geographic restrictions' dataset |
+
+Addresses and ports need logging on the rule (the default for every managed block rule). Where it shows: the
+Security overview (*Blocked in the last 7 days*), the dashboard (*Blocked today*, *Top blocked countries*, *Top
+blocked services*) and security reports. A firewall whose agent does not report is *not measured*, never zero.
+
+Rollout: 1.9.0 is published held. Promote it to a pilot firewall first:
+
+    php scripts/agent_rollout.php --pilot <firewall id> --stage pilot --apply
+    php scripts/agent_rollout.php --stage fleet --apply
+
