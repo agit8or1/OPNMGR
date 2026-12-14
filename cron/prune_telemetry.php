@@ -79,6 +79,10 @@ $targets = [
     'firewall_latency'       => ['measured_at', $days],
     'firewall_traffic_stats' => ['recorded_at', $days],
     'system_logs'            => ['timestamp',   $logDays],
+    // Blocked-connection telemetry (3.107.0).
+    'firewall_block_daily'   => ['day', $days],
+    'firewall_block_sources' => ['day', $days],
+    'firewall_block_ports'   => ['day', $days],
     // Customer probe results (3.81.0): a row per check per minute per probe.
     'customer_probe_results' => ['observed_at', telemetry_setting('customer_check_result_retention_days', 14, 1)],
 ];

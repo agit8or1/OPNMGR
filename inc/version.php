@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-13'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'DNS filtering and network protections'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Blocked-traffic telemetry'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -20,8 +20,8 @@ if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'DNS filtering an
 // source bump here tells every agent to fetch a package that does not exist.
 // inc/agent_version.php aliases LATEST_AGENT_VERSION to it; do not redefine it there.
 // scripts/check_versions.php enforces this against the released artifact.
-if (!defined('AGENT_VERSION')) { define('AGENT_VERSION', '1.8.2'); }
-if (!defined('AGENT_VERSION_DATE')) { define('AGENT_VERSION_DATE', '2026-11-06'); }
+if (!defined('AGENT_VERSION')) { define('AGENT_VERSION', '1.9.0'); }
+if (!defined('AGENT_VERSION_DATE')) { define('AGENT_VERSION_DATE', '2026-12-13'); }
 // Oldest manager that can serve AGENT_VERSION (1.8.2 sends Ookla results, which
 // 3.80.0 was the first to accept). Written into signed agent release records;
 // a manager older than this refuses to stage the package.
@@ -50,6 +50,19 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.107.0',
+            'date' => '2026-12-13',
+            'type' => 'minor',
+            'title' => 'Blocked-traffic telemetry',
+            'changes' => [
+                'NEW: Agent 1.9.0 reports what the block rules OPNManager manages have blocked: pf packet counters per rule, and from new firewall-log lines the remote addresses and inbound ports. Other rules and passed traffic are never reported',
+                'NEW: Blocked traffic on the Security overview (last 7 days), the dashboard (blocked today; top blocked countries and services widgets) and security reports (per firewall, by protection, top addresses with countries, top ports)',
+                'NEW: Countries of blocked addresses are resolved from the DB-IP dataset by the feed job, in one pass',
+                'CHANGED: Firewalls whose agent does not report blocked traffic stay "not measured", never zero',
+                'NOTE: Agent 1.9.0 is published but held: agent auto-update was switched off first, so no firewall updates until it is promoted (pilot first)',
+            ],
+        ],
         [
             'version' => '3.106.0',
             'date' => '2026-12-13',

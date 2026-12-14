@@ -7,7 +7,7 @@ state, services and certificate metadata, for the agent to include in its
 check-in payload:
 
     {"gateways": [...], "vpn": [...], "carp": {...},
-     "services": [...], "certificates": [...]}
+     "services": [...], "certificates": [...], "blocks": {...}}
 
 Design rules:
 
@@ -19,9 +19,13 @@ Design rules:
   differently: absent means "unknown", empty means "none here".
 * Certificate PRIVATE KEYS ARE NEVER READ. Only the <crt> public certificate is
   parsed, for its dates, issuer and subject. The <prv> element is not touched.
+* Block telemetry (agent 1.9.0) covers only the block rules OPNManager manages:
+  rules whose description carries an "[opnmgr:tpl=N:obj=KEY]" marker. Other
+  rules and passed traffic are never reported.
 """
 
 import base64
+import ipaddress
 import json
 import os
 import re
@@ -489,6 +493,210 @@ def collect_certificates():
 
 
 # ---------------------------------------------------------------------------
+# --- block telemetry (agent 1.9.0) -------------------------------------------
+
+RULES_DEBUG = "/tmp/rules.debug"
+FILTER_LOG = "/var/log/filter/latest.log"
+BLOCK_STATE = "/var/db/opnmanager_agent/blocks_state.json"
+MARKER_RE = re.compile(r"\[opnmgr:tpl=(\d{1,10}):obj=([a-z0-9_]{1,64})(?::bottom)?\]")
+LABEL_RE = re.compile(r'label "([^"]{1,64})"')
+COUNTER_RE = re.compile(r"Packets:\s*(\d+)\s+Bytes:\s*(\d+)")
+LOG_READ_LIMIT = 4 * 1024 * 1024      # at most 4 MiB of new log per check-in
+FIRST_READ_BACK = 1 * 1024 * 1024     # on the first run, only the last 1 MiB
+MAX_TRACKED = 5000                    # distinct addresses kept while counting
+TOP_REMOTES = 100
+TOP_PORTS = 25
+
+
+def managed_block_rules():
+    """label -> {tpl, obj} for the OPNManager-managed block rules in the loaded rule set."""
+    try:
+        with open(RULES_DEBUG, "r", errors="replace") as f:
+            lines = f.readlines()
+    except OSError:
+        return None
+    out = {}
+    for line in lines:
+        text = line.strip()
+        if not (text.startswith("block") or text.startswith("reject")):
+            continue
+        m = MARKER_RE.search(text)
+        lab = LABEL_RE.search(text)
+        if m and lab:
+            out[lab.group(1)] = {"tpl": int(m.group(1)), "obj": m.group(2)}
+    return out
+
+
+def rule_counters(labels):
+    """Cumulative packets and bytes per label since the rules were last loaded."""
+    out = run(["/sbin/pfctl", "-vvsr"], timeout=20)
+    if out is None:
+        return None
+    totals = {}
+    current = None
+    for line in out.splitlines():
+        lab = LABEL_RE.search(line)
+        if line.startswith("@") or (lab and not line.startswith(" ")):
+            current = lab.group(1) if lab and lab.group(1) in labels else None
+            continue
+        if current is not None:
+            c = COUNTER_RE.search(line)
+            if c:
+                t = totals.setdefault(current, [0, 0])
+                t[0] += int(c.group(1))
+                t[1] += int(c.group(2))
+                current = None
+    return totals
+
+
+def load_state():
+    try:
+        with open(BLOCK_STATE, "r") as f:
+            st = json.load(f)
+            return st if isinstance(st, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_state(st):
+    try:
+        os.makedirs(os.path.dirname(BLOCK_STATE), mode=0o700, exist_ok=True)
+        tmp = BLOCK_STATE + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(st, f)
+        os.replace(tmp, BLOCK_STATE)
+    except OSError:
+        pass
+
+
+def _valid_ip(v):
+    try:
+        ipaddress.ip_address(v)
+        return True
+    except ValueError:
+        return False
+
+
+def parse_filterlog_line(line):
+    """(rid, action, src, dst, proto, dport) from one OPNsense filterlog line, or None."""
+    i = line.find("filterlog")
+    if i < 0:
+        return None
+    rest = line[i:]
+    if "] " in rest:
+        csv = rest.split("] ", 1)[1]
+    elif ": " in rest:
+        csv = rest.split(": ", 1)[1]
+    else:
+        return None
+    f = csv.strip().split(",")
+    if len(f) < 17:
+        return None
+    rid, action, ipver = f[3], f[6], f[8]
+    if ipver == "4" and len(f) >= 20:
+        proto, src, dst = f[16].lower(), f[18], f[19]
+        dport = f[21] if proto in ("tcp", "udp") and len(f) > 21 else ""
+    elif ipver == "6" and len(f) >= 17:
+        proto, src, dst = f[12].lower(), f[15], f[16]
+        dport = f[18] if proto in ("tcp", "udp") and len(f) > 18 else ""
+    else:
+        return None
+    return rid, action, src, dst, proto, dport
+
+
+def scan_filter_log(labels, state):
+    """Count blocked remote addresses and ports for managed rules in new log lines."""
+    try:
+        st = os.stat(FILTER_LOG)
+    except OSError:
+        return None
+    ident = "%d:%d" % (st.st_dev, st.st_ino)
+    offset = state.get("offset", None)
+    if state.get("log") != ident or offset is None or offset > st.st_size:
+        offset = 0 if state.get("log") not in (None, ident) else max(0, st.st_size - FIRST_READ_BACK)
+    end = min(st.st_size, offset + LOG_READ_LIMIT)
+    remotes, ports, hits = {}, {}, {}
+    scanned = 0
+    try:
+        with open(FILTER_LOG, "rb") as f:
+            if offset > 0:
+                # Resume at a line boundary: skip the rest of a line only when the
+                # stored position is inside one (the first run reads back mid-file).
+                f.seek(offset - 1)
+                if f.read(1) != b"\n":
+                    f.readline()
+            else:
+                f.seek(0)
+            while f.tell() < end:
+                raw = f.readline()
+                if not raw:
+                    break
+                scanned += 1
+                p = parse_filterlog_line(raw.decode("utf-8", "replace"))
+                if p is None:
+                    continue
+                rid, action, src, dst, proto, dport = p
+                if rid not in labels or action != "block":
+                    continue
+                rule = labels[rid]
+                outbound = rule["obj"].endswith("__out")
+                remote = dst if outbound else src
+                hits[rid] = hits.get(rid, 0) + 1
+                if _valid_ip(remote):
+                    k = (rid, remote)
+                    if k in remotes or len(remotes) < MAX_TRACKED:
+                        remotes[k] = remotes.get(k, 0) + 1
+                if dport.isdigit() and not outbound:
+                    pk = (rid, proto, int(dport))
+                    if pk in ports or len(ports) < MAX_TRACKED:
+                        ports[pk] = ports.get(pk, 0) + 1
+            pos = f.tell()
+    except OSError:
+        return None
+    state["log"] = ident
+    state["offset"] = pos
+    top = sorted(remotes.items(), key=lambda kv: -kv[1])[:TOP_REMOTES]
+    topp = sorted(ports.items(), key=lambda kv: -kv[1])[:TOP_PORTS]
+    return {
+        "scanned": scanned,
+        "complete": pos >= st.st_size,
+        "hits": [dict(labels[r], label=r, hits=n) for r, n in hits.items()],
+        "remotes": [dict(labels[r], address=a, hits=n, direction="out" if labels[r]["obj"].endswith("__out") else "in") for (r, a), n in top],
+        "ports": [dict(labels[r], proto=pr, port=po, hits=n) for (r, pr, po), n in topp],
+    }
+
+
+def collect_blocks():
+    """Counters and top sources for OPNManager-managed block rules; None when unknown."""
+    labels = managed_block_rules()
+    if labels is None:
+        return None
+    state = load_state()
+    result = {"rules": [], "remotes": [], "ports": [], "hits": [], "log_scanned": 0, "log_complete": True}
+    if labels:
+        counters = rule_counters(labels)
+        if counters is not None:
+            result["rules"] = [dict(labels[l], label=l, packets=v[0], bytes=v[1]) for l, v in counters.items()]
+        log = scan_filter_log(labels, state)
+        if log is not None:
+            result["remotes"] = log["remotes"]
+            result["ports"] = log["ports"]
+            result["hits"] = log["hits"]
+            result["log_scanned"] = log["scanned"]
+            result["log_complete"] = log["complete"]
+    else:
+        # Nothing managed to report; keep the log position current so a later
+        # rule does not count history from before it existed.
+        try:
+            st = os.stat(FILTER_LOG)
+            state["log"] = "%d:%d" % (st.st_dev, st.st_ino)
+            state["offset"] = st.st_size
+        except OSError:
+            pass
+    save_state(state)
+    return result
+
+
 def main():
     health = {}
 
@@ -498,6 +706,7 @@ def main():
         ("carp", collect_carp),
         ("services", collect_services),
         ("certificates", collect_certificates),
+        ("blocks", collect_blocks),
     ):
         try:
             value = collector()

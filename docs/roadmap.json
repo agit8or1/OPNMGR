@@ -925,8 +925,10 @@
     },
     {
       "id": "seccenter.block_telemetry", "category": "seccenter", "title": "Blocked-connection telemetry from agents",
-      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "Not started. The agents report no firewall-log or pf-table statistics, so blocked counts, unique IPs, countries and categories cannot be shown."
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.107.0 / agent 1.9.0: the agent reports pf counters for OPNManager-managed block rules (marker in rules.debug) and, from new filter-log lines, blocked remote addresses and inbound ports; the manager stores daily increases (baseline on first report, counter resets detected), resolves countries from DB-IP in the feed job, and shows blocked traffic on the Security overview, dashboard (blocked today, top countries, top services) and security reports; non-reporting firewalls are 'not measured'. The collector is tested against fake rules.debug, pfctl output and filter logs (the OPNsense filterlog field layout and rules.debug label/comment format are from OPNsense core source, not a live firewall). Agent 1.9.0 is published but held (auto-update off): no firewall runs it yet.",
+      "implementation": ["plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/health_collect.py", "inc/security/telemetry.php", "inc/firewall_health.php"],
+      "tests": ["tests/block_telemetry_test.php"]
     },
     {
       "id": "seccenter.geoip", "category": "seccenter", "title": "Geographic restrictions wizard (enforced)",

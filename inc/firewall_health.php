@@ -130,6 +130,15 @@ if (!function_exists('health_ingest')) {
         if (array_key_exists('certificates', $health) && is_array($health['certificates'])) {
             $stored['certificates'] = health_ingest_certificates($firewallId, $health['certificates']);
         }
+        // Agent 1.9.0: blocked-connection telemetry for OPNManager-managed block rules (inc/security/telemetry.php).
+        if (array_key_exists('blocks', $health) && is_array($health['blocks'])) {
+            require_once __DIR__ . '/security/telemetry.php';
+            try {
+                $stored['blocks'] = security_block_ingest($firewallId, $health['blocks']);
+            } catch (Throwable $e) {
+                error_log('OPNMGR: block telemetry for firewall #' . $firewallId . ' not stored: ' . $e->getMessage());
+            }
+        }
 
         return $stored;
     }

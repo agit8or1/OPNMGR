@@ -331,7 +331,7 @@ foreach (['security_center.php', 'security_feeds.php', 'security_lookup.php'] as
 $r = call_endpoint('security_lookup.php', ['method' => 'GET', 'session' => $users['admin'], 'get' => ['q' => '46.1.200.3']]);
 T::ok(str_contains($r['body'], 'Lookup feed') && str_contains($r['body'], '46.1.0.0/16'), 'lookup page explains the match');
 $r = call_endpoint('security_tools.php', ['method' => 'GET', 'session' => $users['admin']]);
-T::ok(str_contains($r['body'], 'Not measured yet') && !preg_match('/Blocked connections[^<]*<[^>]*>\s*0\b/', $r['body']), 'unmeasured data is labelled, never shown as zero');
+T::ok(str_contains($r['body'], '<em>Not measured</em>') && !preg_match('/Blocked connections[^<]*<[^>]*>\s*0\b/', $r['body']), 'unmeasured data is labelled, never shown as zero');
 $r = call_endpoint('security_feeds.php', ['method' => 'GET', 'session' => $users['readonly']]);
 T::ok($r['status'] === 200 && !str_contains($r['body'], 'name="action" value="refresh"') && !str_contains($r['body'], 'value="manual_add"'), 'read-only users see feeds but no actions');
 $denied = fn($r) => in_array($r['status'], [302, 403], true) && !str_contains($r['body'], 'alert-success');

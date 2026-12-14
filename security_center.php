@@ -54,6 +54,12 @@ try {
         $feedTrouble += in_array($st, ['failing', 'stale', 'failed', 'held'], true) ? 1 : 0;
     }
 } catch (Throwable $e) {}
+// Blocked traffic (agent 1.9.0 telemetry), last 7 days, firewalls in view.
+$blockedT = ['reporting' => 0, 'packets' => 0, 'top' => []];
+try {
+    require_once __DIR__ . '/inc/security/telemetry.php';
+    $blockedT = security_block_dashboard(array_map(fn($r) => (int)$r['id'], $secRows), 7);
+} catch (Throwable $e) {}
 $canProtect = can('security.profiles');
 // Worst first: at risk, then without a profile, then by score.
 usort($secRows, fn($a, $b) => [-(int)in_array($a['band'], ['high', 'critical'], true), $a['profile'] !== null, -(int)$a['score'], $a['hostname']]
@@ -74,12 +80,18 @@ include __DIR__ . '/inc/header.php';
   <a href="/security_tools.php">See feed health</a></div><?php endif; ?>
 
 <div class="row g-3 mb-3">
-  <div class="col-md-4"><div class="kpi-tile<?= $atRisk ? ' tone-danger' : ' tone-success' ?>"><div class="kpi-label">At high or critical risk</div>
+  <div class="col-md-6 col-xl-3"><div class="kpi-tile<?= $atRisk ? ' tone-danger' : ' tone-success' ?>"><div class="kpi-label">At high or critical risk</div>
     <div class="kpi-value"><?= $atRisk ?></div><div class="kpi-meta">of <?= $total ?> firewall<?= $total === 1 ? '' : 's' ?></div></div></div>
-  <div class="col-md-4"><div class="kpi-tile<?= $withProfile < $total ? ' tone-warning' : ' tone-success' ?>"><div class="kpi-label">Protected by a profile</div>
+  <div class="col-md-6 col-xl-3"><div class="kpi-tile<?= $withProfile < $total ? ' tone-warning' : ' tone-success' ?>"><div class="kpi-label">Protected by a profile</div>
     <div class="kpi-value"><?= $withProfile ?> / <?= $total ?></div><div class="kpi-meta"><?= $total - $withProfile ?> without one</div></div></div>
-  <div class="col-md-4"><a class="kpi-tile d-block text-reset text-decoration-none" href="/security_emergency.php"><div class="kpi-label">Emergency blocks in force</div>
+  <div class="col-md-6 col-xl-3"><a class="kpi-tile d-block text-reset text-decoration-none" href="/security_emergency.php"><div class="kpi-label">Emergency blocks in force</div>
     <div class="kpi-value"><?= $blocks ?></div><div class="kpi-meta">expire on the firewalls themselves</div></a></div>
+  <div class="col-md-6 col-xl-3"><div class="kpi-tile"><div class="kpi-label">Blocked in the last 7 days</div>
+    <?php if ($blockedT['reporting']): ?>
+    <div class="kpi-value"><?= number_format($blockedT['packets']) ?></div><div class="kpi-meta">packets on managed block rules<?= $blockedT['reporting'] < $total ? ' · ' . $blockedT['reporting'] . ' of ' . $total . ' firewalls report' : '' ?></div>
+    <?php else: ?>
+    <div class="kpi-value text-muted">Not measured</div><div class="kpi-meta">needs agent 1.9.0 on the firewalls</div>
+    <?php endif; ?></div></div>
 </div>
 
 <section class="card" aria-labelledby="fw-title">

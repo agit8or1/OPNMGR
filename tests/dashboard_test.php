@@ -94,7 +94,11 @@ foreach ($reg as $id => $d) {
 }
 T::ok(!$missing, 'every widget has a provider, a renderer, sane sizes, a known capability and category: ' . implode('; ', $missing));
 T::ok(count($reg) >= 40, 'the catalog offers ' . count($reg) . ' widgets');
-T::ok(count(array_filter($reg, fn($d) => !$d['available'])) >= 4, 'widgets without telemetry are registered as unavailable rather than drawn with zeros');
+T::ok(!$reg['dns_health']['available'] && !$reg['package_updates']['available'], 'widgets without telemetry are registered as unavailable rather than drawn with zeros');
+// 3.107.0: blocked countries and services have data from agent 1.9.0; with no reporting firewall they say "not measured", never zero.
+T::ok($reg['sec_blocked_countries']['available'] && $reg['sec_blocked_services']['available'], 'blocked countries and services are backed by agent telemetry');
+$bw = dashboard_provider_sec_blocked_services(new DashCtx([], 0), ['rows' => 5], [], []);
+T::ok($bw['rows'] === [] && str_contains($bw['empty'], 'Not measured'), 'with no firewall reporting, blocked services say not measured');
 $def = dashboard_default_layout();
 T::eq(['attention', 'inventory', 'activity', 'map', 'security', 'fleet'], array_column($def['lg'], 'type'), 'the default layout is the six widgets of the brief');
 T::ok(dashboard_validate_layout($def, true, null)['ok'], 'the default layout passes its own validation');

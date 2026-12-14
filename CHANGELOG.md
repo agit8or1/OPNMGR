@@ -6,6 +6,33 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.107.0
+**Released**: December 13, 2026 | **Agent**: v1.9.0 (published, held) | **pfSense agent**: v1.0.0 (unchanged)
+
+### Added
+- **Agent 1.9.0: blocked-traffic telemetry.** The health collector reads the loaded rule set (`/tmp/rules.debug`) for
+  block rules whose description carries OPNManager's marker, sums their pf packet and byte counters (`pfctl -vvsr`)
+  and reads new filter-log lines (at most 4 MiB per check-in, position kept in a state file) for the remote addresses
+  (source of inbound blocks, destination of outbound ones) and inbound destination ports. Other rules and passed
+  traffic are never reported. Without the rule set the section is omitted (unknown).
+- The manager turns cumulative counters into increases; the first report only sets the baseline, and a counter
+  reset (rules reloaded) is detected. Daily totals per rule, top addresses and ports are kept for
+  `telemetry_retention_days`.
+- **Where it shows**: a *Blocked in the last 7 days* tile on the Security overview; *Blocked today* in the
+  dashboard's security summary; the *Top blocked countries* and *Top blocked services* widgets (no longer
+  placeholders); and in security reports, blocked packets per firewall and by protection, the most-blocked
+  addresses with countries and the most-probed ports.
+- Countries come from the DB-IP dataset (Geographic restrictions): the feed job resolves new addresses in one pass.
+
+### Changed
+- A firewall whose agent does not report blocked traffic is shown as *not measured*, never as zero.
+
+### Rollout
+- Agent auto-update was switched off before this release (audited), so 1.9.0 is published but held: no firewall
+  updates until it is promoted, pilot first (`php scripts/agent_rollout.php`).
+
+---
+
 ## Version 3.106.0
 **Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 
