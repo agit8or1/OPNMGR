@@ -6,6 +6,21 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.107.2
+**Released**: December 14, 2026 | **Agent**: v1.9.0 | **pfSense agent**: v1.0.0 (unchanged)
+
+### Fixed
+- The dashboard's Needs attention box hid its only row when it shrank to fit one item: the footer was left out of the
+  height, so the row was clipped out of view.
+- "View all incidents" no longer shows when nothing in the box is an incident (for example, only an available update).
+
+### Known issues
+- Policy apply: on its first live run the full reload after installing the configuration cut the firewall off from the
+  manager, and recovery did not restore it. Live apply stays disabled (no firewall is allowed to receive changes) until
+  the install path is fixed and recovery is proven on a lab device.
+
+---
+
 ## Version 3.107.1
 **Released**: December 14, 2026 | **Agent**: v1.9.0 (on the whole fleet) | **pfSense agent**: v1.0.0 (unchanged)
 

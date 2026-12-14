@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-14'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Backup readiness restored'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Needs attention fix'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,17 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.107.2',
+            'date' => '2026-12-14',
+            'type' => 'patch',
+            'title' => 'Needs attention fix',
+            'changes' => [
+                'FIXED: The dashboard\'s Needs attention box hid its only row when it shrank to fit one item: the footer was left out of the height, so the row was clipped out of view',
+                'FIXED: "View all incidents" no longer shows when nothing in the box is an incident (for example, only an available update)',
+                'NOTE: Roadmap records a regression in policy apply found on its first live run: the full reload after installing the configuration cut a firewall off from the manager, and recovery did not restore it. Live apply stays disabled',
+            ]
+        ],
         [
             'version' => '3.107.1',
             'date' => '2026-12-14',
