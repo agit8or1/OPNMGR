@@ -312,7 +312,13 @@
     var w = S.w[item.id];
     if (!w || S.editing || item.user_sized || (item.config && item.config.auto_height === false) || S.grid.getColumn() !== 12) { return; }
     var head = 40, row = { compact: 32, standard: 36, comfortable: 40 }[density()];
-    var want = head + Math.max(1, rows) * row + (rows > 1 ? 30 : 6);
+    // The footer ("1 item · View all incidents") shows for a single row too; leaving it out squeezed that row out of view.
+    var foot = w.footSlot && w.footSlot.firstChild ? Math.max(28, w.footSlot.offsetHeight || 0) : 0;
+    var shown = Math.max(1, rows);
+    var content = w.body && w.body.firstChild ? w.body.firstChild.scrollHeight || 0 : 0;
+    var estimate = shown * row;
+    // Rows can wrap on a narrow widget: use the rendered height of the content when it is taller than the estimate.
+    var want = head + Math.max(estimate, rows <= 5 ? content : 0) + foot + 8;
     var def = REG[item.type];
     var target = Math.max(def.minH, Math.min(item.h, Math.ceil(want / (S.cell || 46))));
     var node = w.el.gridstackNode;

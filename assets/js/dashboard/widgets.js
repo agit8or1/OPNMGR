@@ -126,7 +126,7 @@
       keepScroll(ctx, null, function () { swap(ctx, list); });
       var more = d.total > d.rows.length ? d.total - d.rows.length : 0;
       ctx.setFoot(h('div', { class: 'dw-foot' }, h('span', { text: d.total + ' item' + (d.total === 1 ? '' : 's') + (d.critical ? ', ' + d.critical + ' critical' : '') + (more ? ' (' + more + ' more)' : '') }),
-        d.all_href ? link('View all incidents', d.all_href) : null));
+        d.all_href && d.rows.some(function (r) { return r.incident_id; }) ? link('View all incidents', d.all_href) : null));
       ctx.dash.autoHeight(ctx.item, Math.min(d.rows.length, 5));
     }
   };

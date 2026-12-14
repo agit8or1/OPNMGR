@@ -248,8 +248,8 @@
     },
     {
       "id": "policy.deploy", "category": "policy", "title": "Policy deploy, apply and rollback",
-      "scope": "current", "development": "complete", "testLevel": "unit", "validation": "none", "readiness": "not_ready",
-      "note": "Apply runs only on firewalls listed in policy_apply_lab_firewall_ids, which is empty. Device-side scripts run against a stubbed shell.",
+      "scope": "current", "development": "partial", "testLevel": "unit", "validation": "none", "readiness": "not_ready",
+      "note": "Apply runs only on firewalls listed in policy_apply_lab_firewall_ids, which is empty again. Device-side scripts run against a stubbed shell. REGRESSION found 2026-12-14 on the first live apply (IP reputation on a production OPNsense 26.7.4_1 firewall, with the owner's agreement): the configuration installed exactly as planned, but the full reload after it (rc.reload_all, about 5 minutes) left the firewall dropping all TCP and UDP to itself, including the agent and SSH, and the 15-minute recovery timer did not restore contact; the queued rollback, which reinstalls the previous configuration with the same reload, cut it off again. A power cycle recovered it. Development is graded partial until the install path no longer uses rc.reload_all and recovery is proven on a lab device.",
       "implementation": ["policy_deploy.php", "api/policy_artifact.php", "cron/policy_reconcile.php"],
       "tests": ["tests/policy_deploy_test.php", "tests/policy_device_test.php"],
       "docs": "docs/POLICY_TEMPLATES.md"
