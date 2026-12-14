@@ -15,6 +15,7 @@
 
 require_once __DIR__ . '/period.php';
 require_once __DIR__ . '/metrics.php';
+require_once __DIR__ . '/security.php';
 
 if (!function_exists('report_sections_catalog')) {
     /** key => label, in report order. */
@@ -31,6 +32,7 @@ if (!function_exists('report_sections_catalog')) {
             'templates'         => 'Template compliance and exceptions',
             'config_changes'    => 'Configuration changes',
             'findings'          => 'Unresolved findings',
+        ] + report_security_sections() + [
             'recommendations'   => 'Recommended follow-up actions',
         ];
     }
@@ -39,7 +41,9 @@ if (!function_exists('report_sections_normalize')) {
     /** Known keys only, catalog order, so the same selection always hashes the same. */
     function report_sections_normalize($sections): array {
         $cat = array_keys(report_sections_catalog());
-        if (!is_array($sections) || !$sections) { return $cat; }
+        // With no selection: the service sections only (as before 3.105.0). Security sections are chosen explicitly
+        // (or with the Security preset), so existing schedules keep producing the same report.
+        if (!is_array($sections) || !$sections) { return array_values(array_diff($cat, array_keys(report_security_sections()))); }
         return array_values(array_intersect($cat, array_map('strval', $sections)));
     }
 }
@@ -533,7 +537,16 @@ if (!function_exists('report_collect')) {
             'scans' => $scans,
             'templates' => $templates,
         ];
+        $secKeys = array_values(array_intersect($sections, array_keys(report_security_sections())));
+        if ($secKeys) {
+            $snap['security'] = report_security_collect($secKeys, $fws, $scope['customer_id'] !== null ? (int)$scope['customer_id'] : null, $start, $we, $now);
+        }
         $snap['recommendations'] = report_recommendations($snap, $byId, $now);
+        if (!empty($snap['security']) && in_array('recommendations', $sections, true)) {
+            // A security report recommends security actions only; a combined report gets both.
+            $snap['recommendations'] = array_merge(report_security_only($sections) ? [] : $snap['recommendations'],
+                report_security_recommendations($snap['security'], fn($id) => (string)($byId[$id]['hostname'] ?? ('#' . $id))));
+        }
         $snap['summary'] = report_summarize($snap);
         return $snap;
     }

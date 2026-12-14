@@ -6,6 +6,25 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.105.0
+**Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
+
+### Added
+- **Security reports** in Customer Reports (same scopes, periods, schedules, email, PDF, CSV and share links):
+  exposure scores at the end of the period with the change over it, protection coverage (IP reputation, geographic
+  restriction, security profiles), changes and approvals (planner, approver, two-person) and emergency blocks,
+  exceptions in force, and threat feed health. A security report has its own executive summary and recommends
+  security actions only. Blocked-connection counts are stated as not measured (the agent does not report them yet).
+- **Security > Exceptions**: protections turned off on a firewall, accepted exposure risks and allowed addresses in
+  one list, with reason, owner, expiry and state (in force, expiring within 14 days, no expiry, ended). Each is
+  withdrawn through its own feature, permission and customer scope.
+
+### Changed
+- Customer Reports: *Service report / Security report / Everything* section sets on the generate form and a
+  *Contents* choice on schedules. A report without a section selection is the service report it was before.
+
+---
+
 ## Version 3.104.3
 **Released**: December 13, 2026 | **Agent**: v1.8.2 (unchanged) | **pfSense agent**: v1.0.0 (unchanged)
 

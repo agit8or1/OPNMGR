@@ -109,6 +109,7 @@ const TARGETS = [
   { file: 'security-profiles',   url: '/security_profiles.php',              theme: 'light' },
   { file: 'ip-reputation',       url: '/security_reputation.php',            theme: 'dark'  },
   { file: 'emergency-blocking',  url: '/security_emergency.php',             theme: 'light' },
+  { file: 'security-exceptions', url: '/security_exceptions.php',            theme: 'dark'  },
 
   // --- VPN Manager (3.95.0 onwards) ------------------------------------------
   { file: 'vpn-firewall',        url: '/firewall_details.php?id=4',          theme: 'dark', tab: 'VPN' },

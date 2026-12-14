@@ -57,7 +57,8 @@ if (!function_exists('report_render_html')) {
         $sections = $s['sections'];
         $cat = report_sections_catalog();
         $a = $s['availability']; $agg = $a['aggregate'];
-        $title = ucfirst($s['scope']['type']) . ' report: ' . $s['scope']['name'];
+        $secOnly = report_security_only($sections);
+        $title = ($secOnly ? 'Security report' : ucfirst($s['scope']['type']) . ' report') . ': ' . $s['scope']['name'];
 
         $o = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>' . $h($title) . '</title><style>'
            . 'body{font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#1b1f23;margin:24px}'
@@ -83,6 +84,7 @@ if (!function_exists('report_render_html')) {
             $o .= '<h2>' . $h($cat[$key]) . '</h2>';
             switch ($key) {
             case 'executive_summary':
+                if ($secOnly) { $o .= report_security_summary_html($s); break; }
                 $sm = $s['summary'];
                 $o .= '<table><tr><th>Firewalls</th><th>Observed availability</th><th>Monitoring coverage</th><th>Confirmed outage</th><th>Open incidents at period end</th><th>Backups stale or missing</th></tr><tr>'
                     . '<td class="num">' . $h($sm['firewalls']) . '</td><td class="num">' . $pct($sm['availability']) . '</td><td class="num">' . $pct($sm['coverage'], 1)
@@ -226,6 +228,9 @@ if (!function_exists('report_render_html')) {
                 foreach ($s['recommendations'] as $r) { $o .= '<tr><td class="sev-' . $h($r['severity']) . '">' . $h($r['severity']) . '</td><td>' . $h($r['text']) . '</td><td>' . $h($r['evidence']) . '</td></tr>'; }
                 $o .= '</table><p class="muted">Rules are deterministic and fire only on the evidence shown.</p>';
                 break;
+            default:
+                if (isset(report_security_sections()[$key])) { $o .= report_security_html($key, $s, $nm, $ts); }
+                break;
             }
         }
 
@@ -303,6 +308,7 @@ if (!function_exists('report_render_csv')) {
             $put(['backup', $nm[$id] ?? $id, 'valid_in_period', '', '', $b['valid_in_period'], 'count', '']);
         }
         foreach ($s['config_changes']['events'] as $e) { $put(['config_change', $nm[$e['firewall_id']] ?? $e['firewall_id'], $e['action'], $ts($e['at']), '', $e['success'] ? 'ok' : 'failed', '', '']); }
+        if (!empty($s['security'])) { report_security_csv($s, $put, $nm, $ts); }
         rewind($fh);
         return (string)stream_get_contents($fh);
     }
