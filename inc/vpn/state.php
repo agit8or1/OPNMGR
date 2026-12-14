@@ -36,7 +36,11 @@ if (!function_exists('vpn_thresholds')) {
         }
         return array_merge([
             'stale_s'    => max(60, (int)vpn_setting('vpn_stale_minutes', '30') * 60),
-            'wg_up_s'    => 180,
+            // WireGuard renews a session's keys about every 2 minutes while packets flow (REKEY_AFTER_TIME 120 s); the
+            // responder side only after REJECT_AFTER_TIME - KEEPALIVE - REKEY_TIMEOUT (165 s), so with a 25 s keepalive a
+            // healthy link's handshake can be ~190 s old. 240 s leaves margin. It is compared with the handshake age when
+            // the agent reported, not now, so the check-in interval does not add to it.
+            'wg_up_s'    => 240,
             'wg_idle_s'  => $wgIdle,
             'probe_ttl_s' => 1800,
             'traffic_recent_s' => 300,
@@ -103,7 +107,9 @@ if (!function_exists('vpn_endpoint_state')) {
 
         // ---- WireGuard: connectionless, so role decides what silence means.
         if ($ep['protocol'] === 'wireguard') {
-            $hsAge = $hs ? max(0, $now - $hs) : null;
+            // Age when the agent reported. Telemetry staleness is judged separately above; measuring from now added up
+            // to a check-in interval (or more, while a firewall reboots) and turned healthy links "degraded".
+            $hsAge = $hs ? max(0, $tAt - $hs) : null;   // $tAt is set: a missing report returned 'stale' above
             $zero = ($rx ?? 0) + ($tx ?? 0) === 0;
             $moving = $chg !== null && ($now - $chg) <= $th['traffic_recent_s'];
 

@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-14'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Needs attention fix'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'WireGuard state and OS version'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,16 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.107.3',
+            'date' => '2026-12-14',
+            'type' => 'patch',
+            'title' => 'WireGuard state and OS version',
+            'changes' => [
+                'FIXED: Healthy WireGuard site-to-site links with a keepalive were shown as Degraded. The handshake age was measured from now instead of from when the firewall reported (adding up to a check-in interval), and the 3-minute limit was inside WireGuard\'s own rekey cycle (up to ~190 s). It is now measured at report time against 4 minutes',
+                'CHANGED: The dashboard firewall list shows the OS version by default (it was only in the widest layout), and the column is labelled "OS version"',
+            ]
+        ],
         [
             'version' => '3.107.2',
             'date' => '2026-12-14',
