@@ -109,7 +109,7 @@ if (!function_exists('vpn_endpoint_state')) {
         if ($ep['protocol'] === 'wireguard') {
             // Age when the agent reported. Telemetry staleness is judged separately above; measuring from now added up
             // to a check-in interval (or more, while a firewall reboots) and turned healthy links "degraded".
-            $hsAge = $hs ? max(0, ($tAt ?? $now) - $hs) : null;
+            $hsAge = $hs ? max(0, $tAt - $hs) : null;   // $tAt is set: a missing report returned 'stale' above
             $zero = ($rx ?? 0) + ($tx ?? 0) === 0;
             $moving = $chg !== null && ($now - $chg) <= $th['traffic_recent_s'];
 

@@ -17,6 +17,12 @@ All notable changes to OPNManager are documented here.
 ### Changed
 - The dashboard firewall list shows the OS version by default (it was only in the widest layout), labelled "OS version".
 
+### Notes
+- The 2026-12-14 outage after the first live policy apply was caused by a legacy OPNManager start hook on that firewall
+  (`99-opnmanager-ssh`, from February), which loaded one SSH rule with `pfctl -f` and so replaced the whole ruleset and
+  NAT whenever it ran. It has been removed from the firewall. The policy recovery timer defect is still open; live apply
+  stays disabled.
+
 ---
 
 ## Version 3.107.2

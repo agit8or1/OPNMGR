@@ -6,8 +6,8 @@
     "roadmap": "ROADMAP.md",
     "indicators": {
         "development": {
-            "percent": 91,
-            "credit": 12050,
+            "percent": 92,
+            "credit": 12075,
             "max": 13100
         },
         "testing": {
@@ -38,8 +38,8 @@
     },
     "development": {
         "complete": 113,
-        "substantial": 7,
-        "partial": 4,
+        "substantial": 8,
+        "partial": 3,
         "early": 1,
         "none": 6
     },
@@ -165,7 +165,7 @@
             "title": "Firewall rules and policy management",
             "current": 4,
             "future": 1,
-            "development": 68,
+            "development": 75,
             "testing": 25,
             "readiness": 0,
             "stages": {
@@ -780,7 +780,7 @@
             "category": "policy",
             "title": "Policy deploy, apply and rollback",
             "scope": "current",
-            "development": "partial",
+            "development": "substantial",
             "testLevel": "unit",
             "validation": "none",
             "readiness": "not_ready",
