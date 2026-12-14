@@ -261,6 +261,13 @@ firewall enforces itself.
 
 [![Emergency blocking in light theme with a form for the address or network, duration, scope (these firewalls, this customer, these customers or all firewalls), reason and ticket, above an empty list of blocks](images/github/emergency-blocking-light.png)](images/github/emergency-blocking-light.png)
 
+### DNS filtering
+
+Block look-ups of malware, phishing and scam domains with OPNsense's own threat lists (downloaded by each firewall
+from the publisher), your domain feeds and your own domains, planned and approved like any change.
+
+[![DNS filtering in light theme with threat blocklists (Hagezi Threat Intelligence Feeds Mini, Medium recommended and full, NetAPI compromised domains, badware hosters, scams), policy lists and ads, a firewall or customer choice and a Plan protection button, beside filtered firewalls and what gets put on the firewall](images/github/dns-filtering-light.png)](images/github/dns-filtering-light.png)
+
 ### Exceptions
 
 Everything deliberately left out of protection in one list: protections turned off on a firewall, accepted exposure

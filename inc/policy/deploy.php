@@ -690,6 +690,7 @@ if (!function_exists('policy_target_start')) {
         $script = policy_build_apply_script(platform_adapter($fw), [
             'target_id' => $targetId, 'firewall_id' => $fid, 'token' => $token,
             'base_sha' => $plan['base_fingerprint'], 'artifact_sha' => $plan['artifact_sha256'], 'window' => $window,
+            'post_actions' => policy_post_actions_for_plan($plan),
         ]);
         policy_target_update($targetId, ['fetch_token' => $token, 'pre_backup_id' => $pre['backup_id']]);
         $q = queue_firewall_command($fid, $script, sprintf('Apply template revision (deployment #%d)', $t['deployment_id']),

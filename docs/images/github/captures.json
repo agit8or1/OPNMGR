@@ -371,14 +371,6 @@
     "bytes": 486987
   },
   {
-    "name": "security-tools-light",
-    "url": "/security_tools.php",
-    "theme": "light",
-    "tab": null,
-    "viewport": "1440x1000@2x",
-    "bytes": 381942
-  },
-  {
     "name": "ip-reputation-dark",
     "url": "/security_reputation.php",
     "theme": "dark",
@@ -393,5 +385,21 @@
     "tab": null,
     "viewport": "1440x1000@2x",
     "bytes": 594066
+  },
+  {
+    "name": "security-tools-light",
+    "url": "/security_tools.php",
+    "theme": "light",
+    "tab": null,
+    "viewport": "1440x1000@2x",
+    "bytes": 396787
+  },
+  {
+    "name": "dns-filtering-light",
+    "url": "/security_dns.php",
+    "theme": "light",
+    "tab": null,
+    "viewport": "1440x1000@2x",
+    "bytes": 580453
   }
 ]

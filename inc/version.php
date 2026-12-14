@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-13'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Security reports and exceptions'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'DNS filtering and network protections'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,19 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.106.0',
+            'date' => '2026-12-13',
+            'type' => 'minor',
+            'title' => 'DNS filtering and network protections',
+            'changes' => [
+                'NEW: Security > DNS filtering: block look-ups of malware, phishing, command-and-control and scam domains with an OPNsense Unbound blocklist policy (OPNsense\'s own threat lists, downloaded by each firewall from the publisher, plus your domain feeds and domains to block or allow); planned, approved and applied like any template',
+                'NEW: Applying DNS filtering runs Unbound\'s blocklist update and adds a daily refresh job; a rollback runs it again so a reverted policy does not stay loaded. The OPNManager server\'s name is always allowed',
+                'NEW: Security profile protections: DNS filtering (Enhanced, Strict), Turn off UPnP (Enhanced, Strict), Send logs to a remote server',
+                'CHANGED: The UPnP and remote logging exposure findings point to their profile protections',
+                'NOTE: abuse.ch URLhaus and ThreatFox host files are not built-in feeds: since 21 October 2026 they need an Auth-Key and their terms do not cover re-serving to customers\' firewalls',
+            ],
+        ],
         [
             'version' => '3.105.0',
             'date' => '2026-12-13',

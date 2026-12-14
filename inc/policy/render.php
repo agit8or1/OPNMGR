@@ -399,7 +399,28 @@ if (!function_exists('policy_config_dialect')) {
             'aliases' => $isOpn && policy_dom_path($root, 'OPNsense/Firewall/Alias/aliases') ? 'mvc' : 'legacy',
             'rules'   => $isOpn && policy_dom_path($root, 'OPNsense/Firewall/Filter/rules') ? 'mvc' : 'legacy',
             'syslog'  => $isOpn ? (policy_dom_path($root, 'OPNsense/Syslog') ? 'mvc' : 'none') : 'legacy',
+            // 3.106.0: OPNsense 25.7+ keeps DNS blocklist policies as dnsbl/blocklist items; earlier releases had one
+            // policy with its fields directly under dnsbl.
+            'dnsbl'   => $isOpn ? policy_config_dnsbl_dialect($root) : 'none',
         ];
+    }
+}
+
+if (!function_exists('policy_config_dnsbl_dialect')) {
+    function policy_config_dnsbl_dialect(DOMElement $root): string {
+        $u = policy_dom_path($root, 'OPNsense/unboundplus');
+        if (!$u) {
+            return 'none';
+        }
+        $d = policy_dom_child($u, 'dnsbl');
+        if ($d) {
+            foreach (policy_dom_children($d) as $c) {
+                if (in_array($c->nodeName, ['enabled', 'type', 'lists', 'whitelists', 'blocklists', 'wildcards', 'address', 'nxdomain'], true)) {
+                    return 'legacy';
+                }
+            }
+        }
+        return 'multi';
     }
 }
 
@@ -644,6 +665,14 @@ if (!function_exists('policy_concrete_objects')) {
 
                 case 'geo_restriction':
                     $objects = array_merge($objects, policy_geo_objects($c, $s, $ctx, $checkIface, $errors, $where));
+                    break;
+
+                case 'dns_blocklist':
+                    $objects = array_merge($objects, policy_dns_objects($c, $s, $ctx, $errors, $where));
+                    break;
+
+                case 'upnp_disable':
+                    $objects[] = ['kind' => 'upnp_off', 'key' => $c['key'], 'origin' => $c['key']];
                     break;
 
                 case 'wireguard_remote_access':
@@ -926,7 +955,8 @@ if (!function_exists('policy_plan')) {
                          'wg_server' => 'wireguard_remote_access', 'wg_peer' => 'wireguard_remote_access',
                          'wg_remove' => 'wireguard_site_to_site',
                          'ovpn_server' => 'openvpn_remote_access', 'ovpn_remove' => 'openvpn_remote_access',
-                         'ipsec_conn' => 'ipsec_site_to_site', 'ipsec_remove' => 'ipsec_site_to_site'][$o['kind']];
+                         'ipsec_conn' => 'ipsec_site_to_site', 'ipsec_remove' => 'ipsec_site_to_site',
+                         'dnsbl' => 'dns_blocklist', 'dnsbl_cron' => 'dns_blocklist', 'upnp_off' => 'upnp_disable'][$o['kind']];
             if (($o['alias_type'] ?? '') === 'external') { $kindType = 'emergency_table'; }
             $compat = policy_component_compat($kindType, $family, $dialect);
             if (!$compat['supported']) {
@@ -976,6 +1006,20 @@ if (!function_exists('policy_plan')) {
         }
         if ($family === 'opnsense' && $dialect['syslog'] === 'mvc') {
             policy_plan_remove_orphans($root, 'syslog', $dialect, $tpl, $keep, $excepted, $plan);
+        }
+        // --- DNS filtering (Unbound blocklist policies) ------------------------------
+        foreach ($objects as $o) {
+            if ($o['kind'] === 'dnsbl') { policy_plan_dnsbl($doc, $root, $tpl, $o, $mappings, $plan); }
+            if ($o['kind'] === 'dnsbl_cron') { policy_plan_dnsbl_cron($doc, $root, $tpl, $o, $plan); }
+        }
+        if ($family === 'opnsense' && $dialect['dnsbl'] === 'multi') {
+            policy_plan_remove_orphans($root, 'dnsbl', $dialect, $tpl, $keep, $excepted, $plan);
+        }
+        if ($family === 'opnsense') {
+            policy_plan_remove_orphans($root, 'cron', $dialect, $tpl, $keep, $excepted, $plan);
+        }
+        foreach ($objects as $o) {
+            if ($o['kind'] === 'upnp_off') { policy_plan_upnp_off($root, $o, $plan); }
         }
         // --- WireGuard (VPN Manager) -------------------------------------------
         if ($family === 'opnsense') {
@@ -1371,6 +1415,12 @@ if (!function_exists('policy_plan_remove_orphans')) {
         if ($kind === 'syslog') {
             $c = policy_dom_path($root, 'OPNsense/Syslog/destinations');
             $info = ['nodes' => $c ? policy_dom_children($c, 'destination') : [], 'descr' => 'description'];
+        } elseif ($kind === 'dnsbl') {
+            $c = policy_dom_path($root, 'OPNsense/unboundplus/dnsbl');
+            $info = ['nodes' => $c ? policy_dom_children($c, 'blocklist') : [], 'descr' => 'description'];
+        } elseif ($kind === 'cron') {
+            $c = policy_dom_path($root, 'OPNsense/cron/jobs');
+            $info = ['nodes' => $c ? policy_dom_children($c, 'job') : [], 'descr' => 'description'];
         } else {
             $info = $kind === 'rule' ? policy_rule_nodes($root, $dialect['rules']) : policy_alias_nodes($root, $dialect['aliases']);
         }
@@ -1519,6 +1569,158 @@ if (!function_exists('policy_plan_syslog')) {
         policy_dom_insert($dest, $new);
         $plan['changes'][] = ['op' => 'create', 'kind' => 'syslog', 'key' => $o['key'], 'identity' => $o['host'],
                               'fields' => [], 'object' => $summary];
+    }
+}
+
+// --- DNS filtering --------------------------------------------------------------
+
+if (!function_exists('policy_dns_objects')) {
+    /**
+     * Concrete object for a dns_blocklist component (3.106.0): one Unbound blocklist policy. OPNsense's own lists are
+     * downloaded by the firewall from their publishers; OPNManager domain feeds are served from a tokenised URL like
+     * the IP reputation list.
+     */
+    function policy_dns_objects(array $c, array $s, array $ctx, array &$errors, string $where): array {
+        require_once __DIR__ . '/../security/dns.php';
+        $fw = (int)($ctx['firewall_id'] ?? 0);
+        $tpl = (int)($ctx['template_id'] ?? 0);
+        if ($fw <= 0 || $tpl <= 0) {
+            $errors[] = "{$where}: DNS filtering needs a concrete firewall and template";
+            return [];
+        }
+        $catalog = security_dns_list_catalog();
+        $lists = array_values(array_unique(array_map('strval', (array)$s['lists'])));
+        foreach ($lists as $l) {
+            if (!isset($catalog[$l])) { $errors[] = "{$where}: '{$l}' is not a DNS blocklist OPNsense provides"; }
+        }
+        $feeds = array_values(array_unique(array_map('strval', (array)$s['feeds'])));
+        foreach ($feeds as $slug) {
+            $p = security_rep_feed_by_slug($slug);
+            $d = $p ? security_dns_feed_delivery($p) : ['ok' => false, 'reason' => 'unknown feed'];
+            if (!$d['ok']) { $errors[] = "{$where}: feed " . ($p['name'] ?? $slug) . " cannot be used: {$d['reason']}"; }
+        }
+        $dom = function (array $v, string $what) use (&$errors, $where): array {
+            $out = [];
+            foreach ($v as $d) {
+                $n = security_feed_normalize_domain((string)$d);
+                if (!$n['ok']) { $errors[] = "{$where}: {$what} '{$d}' is not usable: {$n['reason']}"; continue; }
+                $out[] = $n['value'];
+            }
+            return array_values(array_unique($out));
+        };
+        $block = $dom((array)$s['block_domains'], 'blocked domain');
+        $allow = $dom((array)$s['allow_domains'], 'allowed domain');
+        // The manager's own name always resolves, whatever the lists contain (the agent checks in by that name).
+        $allow = array_values(array_unique(array_merge($allow, security_dns_protected_domains())));
+        foreach (security_dns_protected_domains() as $ph) {
+            foreach ($block as $b) {
+                if ($b === $ph || str_ends_with($ph, '.' . $b)) { $errors[] = "{$where}: blocking '{$b}' would block the OPNManager server ({$ph}) the firewall checks in to"; }
+            }
+        }
+        $nets = [];
+        foreach ((array)$s['source_nets'] as $n) {
+            $n = strtolower(trim((string)$n));
+            if (!policy_valid_ip($n) && !policy_valid_cidr($n)) { $errors[] = "{$where}: client network '{$n}' is not an address or network-aligned CIDR"; continue; }
+            $nets[] = $n;
+        }
+        if (!$lists && !$feeds && !$block) {
+            $errors[] = "{$where}: choose at least one blocklist, feed or blocked domain";
+        }
+        $urls = $feeds ? [security_rep_url($fw, $tpl, (string)$c['key'])] : [];
+        return [['kind' => 'dnsbl', 'key' => $c['key'] . '__dnsbl', 'origin' => $c['key'], 'lists' => $lists, 'urls' => $urls,
+                 'block_domains' => $block, 'allow_domains' => $allow, 'source_nets' => $nets, 'nxdomain' => (bool)$s['nxdomain'],
+                 'description' => mb_substr((string)$s['description'], 0, 200)],
+                // OPNsense refreshes blocklists only when its "unbound dnsbl" action runs: a daily job, at a minute spread
+                // by firewall so a fleet does not download at once (deterministic, so re-planning converges).
+                ['kind' => 'dnsbl_cron', 'key' => $c['key'] . '__refresh', 'origin' => $c['key'], 'minute' => (string)(($fw * 7) % 60),
+                 'hour' => (string)(3 + $fw % 3), 'description' => 'Refresh DNS blocklists']];
+    }
+}
+
+if (!function_exists('policy_plan_dnsbl')) {
+    /** Create, adopt or update this template's Unbound blocklist policy (OPNsense/unboundplus/dnsbl/blocklist). */
+    function policy_plan_dnsbl(DOMDocument $doc, DOMElement $root, int $tpl, array $o, array $mappings, array &$plan): void {
+        $gen = policy_dom_path($root, 'OPNsense/unboundplus/general');
+        if (!$gen || trim((string)policy_dom_text($gen, 'enabled')) !== '1') {
+            $plan['blockers'][] = 'Unbound DNS is not enabled on this firewall, so a DNS blocklist would have no effect. Turn on Unbound (Services > Unbound DNS) or remove DNS filtering from the template.';
+            return;
+        }
+        $parent = policy_dom_ensure($root, 'OPNsense/unboundplus/dnsbl');
+        $nodes = policy_dom_children($parent, 'blocklist');
+        $descr = policy_with_marker($o['description'] !== '' ? $o['description'] : 'DNS filtering', $tpl, $o['key']);
+        $fields = ['enabled' => '1', 'type' => implode(',', $o['lists']), 'lists' => implode(',', $o['urls']),
+                   'allowlists' => implode(',', $o['allow_domains']), 'blocklists' => implode(',', $o['block_domains']), 'wildcards' => '',
+                   'source_nets' => implode(',', $o['source_nets']), 'address' => '', 'nxdomain' => $o['nxdomain'] ? '1' : '0',
+                   'cache_ttl' => '72000', 'description' => $descr];
+        $summary = ['lists' => $o['lists'], 'feeds_url' => (bool)$o['urls'], 'blocked_domains' => count($o['block_domains']),
+                    'allowed_domains' => count($o['allow_domains']), 'clients' => $o['source_nets'] ?: ['all'], 'nxdomain' => $o['nxdomain']];
+        $plan['managed'][] = ['kind' => 'dnsbl', 'key' => $o['key'], 'value' => implode(',', $o['lists'])];
+        $plan['warnings'][] = 'DNS filtering only affects clients that use this firewall for DNS. Add the "Force DNS through the firewall" protection so clients cannot bypass it.';
+        $node = policy_find_managed($nodes, 'description', $tpl, $o['key']);
+        $op = 'modify';
+        if ($node === null && isset($mappings[$o['key']])) {
+            foreach ($nodes as $n) { if ($n->getAttribute('uuid') === $mappings[$o['key']]) { $node = $n; } }
+            if ($node === null || policy_parse_marker((string)policy_dom_text($node, 'description'))) {
+                $plan['blockers'][] = "DNS filtering {$o['key']}: the mapped blocklist policy is missing or already managed";
+                return;
+            }
+            $op = 'adopt';
+        }
+        if ($node !== null) {
+            $diff = policy_apply_fields($node, $fields);
+            $plan['changes'][] = ['op' => $diff ? $op : 'unchanged', 'kind' => 'dnsbl', 'key' => $o['key'],
+                                  'identity' => 'DNS blocklist: ' . ($o['description'] ?: 'DNS filtering'), 'fields' => $diff, 'object' => $summary];
+            return;
+        }
+        [$indent, $unit] = policy_dom_child_indent($parent);
+        $new = policy_dom_build($doc, 'blocklist', $fields, ['uuid' => policy_uuid($tpl, $o['key'])], $indent, $unit);
+        policy_dom_insert($parent, $new);
+        $plan['changes'][] = ['op' => 'create', 'kind' => 'dnsbl', 'key' => $o['key'], 'identity' => 'DNS blocklist: ' . ($o['description'] ?: 'DNS filtering'),
+                              'fields' => [], 'object' => $summary];
+    }
+}
+
+if (!function_exists('policy_plan_dnsbl_cron')) {
+    /** The managed daily cron job that refreshes the firewall's Unbound blocklists (OPNsense/cron/jobs/job). */
+    function policy_plan_dnsbl_cron(DOMDocument $doc, DOMElement $root, int $tpl, array $o, array &$plan): void {
+        $gen = policy_dom_path($root, 'OPNsense/unboundplus/general');
+        if (!$gen || trim((string)policy_dom_text($gen, 'enabled')) !== '1') {
+            return;   // policy_plan_dnsbl() has already blocked the plan
+        }
+        $parent = policy_dom_ensure($root, 'OPNsense/cron/jobs');
+        $fields = ['origin' => 'cron', 'enabled' => '1', 'minutes' => $o['minute'], 'hours' => $o['hour'], 'days' => '*', 'months' => '*',
+                   'weekdays' => '*', 'who' => 'root', 'command' => 'unbound dnsbl', 'parameters' => '',
+                   'description' => policy_with_marker($o['description'], $tpl, $o['key'])];
+        $summary = ['schedule' => sprintf('daily at %02d:%02d', (int)$o['hour'], (int)$o['minute']), 'command' => 'unbound dnsbl'];
+        $plan['managed'][] = ['kind' => 'cron', 'key' => $o['key'], 'value' => $summary['schedule']];
+        $node = policy_find_managed(policy_dom_children($parent, 'job'), 'description', $tpl, $o['key']);
+        if ($node !== null) {
+            $diff = policy_apply_fields($node, $fields);
+            $plan['changes'][] = ['op' => $diff ? 'modify' : 'unchanged', 'kind' => 'cron', 'key' => $o['key'], 'identity' => 'Cron: refresh DNS blocklists',
+                                  'fields' => $diff, 'object' => $summary];
+            return;
+        }
+        [$indent, $unit] = policy_dom_child_indent($parent);
+        policy_dom_insert($parent, policy_dom_build($doc, 'job', $fields, ['uuid' => policy_uuid($tpl, $o['key'])], $indent, $unit));
+        $plan['changes'][] = ['op' => 'create', 'kind' => 'cron', 'key' => $o['key'], 'identity' => 'Cron: refresh DNS blocklists', 'fields' => [], 'object' => $summary];
+    }
+}
+
+if (!function_exists('policy_plan_upnp_off')) {
+    /** Switch the UPnP plugin off: os-upnp treats the presence of <enable> as "on". Nothing to do when it is absent. */
+    function policy_plan_upnp_off(DOMElement $root, array $o, array &$plan): void {
+        $plan['managed'][] = ['kind' => 'upnp', 'key' => $o['key'], 'value' => 'off'];
+        $cfg = policy_dom_path($root, 'installedpackages/miniupnpd/config');
+        $en = $cfg ? policy_dom_child($cfg, 'enable') : null;
+        if ($en === null) {
+            $plan['changes'][] = ['op' => 'unchanged', 'kind' => 'upnp', 'key' => $o['key'], 'identity' => 'UPnP', 'fields' => [], 'object' => ['upnp' => 'off']];
+            return;
+        }
+        $before = trim($en->textContent);
+        policy_dom_remove($en);
+        $plan['warnings'][] = 'Turning off UPnP stops devices on the network opening ports on their own; games consoles and some conferencing tools may need a port forward instead.';
+        $plan['changes'][] = ['op' => 'modify', 'kind' => 'upnp', 'key' => $o['key'], 'identity' => 'UPnP', 'fields' => ['enable' => [$before !== '' ? $before : 'set', 'unset']],
+                              'object' => ['upnp' => 'off']];
     }
 }
 

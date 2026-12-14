@@ -125,10 +125,11 @@ if (!function_exists('report_security_sections')) {
         }
 
         if (isset($want['security_protection'])) {
-            $rep = []; $geo = [];
+            $rep = []; $geo = []; $dns = [];
             if (function_exists('security_rep_deployments')) {
                 foreach (security_rep_deployments('ip_reputation') as $d) { if (in_array($d['firewall_id'], $ids, true)) { $rep[$d['firewall_id']][] = $d; } }
                 foreach (security_rep_deployments('geo_restriction') as $d) { if (in_array($d['firewall_id'], $ids, true)) { $geo[$d['firewall_id']][] = $d; } }
+                foreach (security_rep_deployments('dns_blocklist') as $d) { if (in_array($d['firewall_id'], $ids, true)) { $dns[$d['firewall_id']][] = $d; } }
             }
             $prof = [];
             if ($ids) {
@@ -148,6 +149,7 @@ if (!function_exists('report_security_sections')) {
                     'reputation_last_fetch' => $r && $r[0]['fetched_at'] ? strtotime((string)$r[0]['fetched_at']) : null,
                     'reputation_entries' => $r ? $r[0]['entry_count'] : null,
                     'geo' => !empty($geo[$id]),
+                    'dns' => !empty($dns[$id]),
                     'profiles' => array_map(fn($x) => ['name' => (string)$x['name'], 'compliance' => (string)$x['compliance'],
                                                        'applied_at' => $x['last_applied_at'] ? strtotime((string)$x['last_applied_at']) : null], $prof[$id] ?? []),
                 ];
@@ -155,6 +157,7 @@ if (!function_exists('report_security_sections')) {
             $out['security_protection'] = ['per_firewall' => $rows,
                 'with_reputation' => count(array_filter($rows, fn($r) => $r['reputation'])),
                 'with_profile' => count(array_filter($rows, fn($r) => (bool)$r['profiles'])),
+                'with_dns' => count(array_filter($rows, fn($r) => $r['dns'])),
                 'blocked_connections' => null,
                 'blocked_note' => 'Blocked-connection counts are not measured: the agent does not report firewall log or pf table statistics yet.'];
         }
@@ -289,13 +292,13 @@ if (!function_exists('report_security_sections')) {
             case 'security_protection':
                 $d = $sec['security_protection'] ?? ['per_firewall' => []];
                 $n = count($d['per_firewall']);
-                $o .= '<p>' . $h($d['with_reputation']) . ' of ' . $h($n) . ' firewall(s) have IP reputation blocking; ' . $h($d['with_profile']) . ' have a security profile applied.</p>';
-                $o .= '<table><tr><th>Firewall</th><th>IP reputation</th><th>List last downloaded by the firewall</th><th>Geographic restriction</th><th>Security profiles</th></tr>';
+                $o .= '<p>' . $h($d['with_reputation']) . ' of ' . $h($n) . ' firewall(s) have IP reputation blocking, ' . $h($d['with_dns'] ?? 0) . ' DNS filtering; ' . $h($d['with_profile']) . ' have a security profile applied.</p>';
+                $o .= '<table><tr><th>Firewall</th><th>IP reputation</th><th>List last downloaded by the firewall</th><th>DNS filtering</th><th>Geographic restriction</th><th>Security profiles</th></tr>';
                 foreach ($d['per_firewall'] as $id => $r) {
                     $p = $r['profiles'] ? implode('<br>', array_map(fn($x) => $h($x['name'] . ' (' . ($x['compliance'] ?: 'not evaluated') . ')'), $r['profiles'])) : '<span class="muted">none</span>';
                     $o .= '<tr><td>' . $nm($id) . '</td><td>' . ($r['reputation'] ? $h($r['reputation_mode'] === 'monitor' ? 'Monitor only' : 'Blocking') : '<strong>Not applied</strong>')
                         . '</td><td>' . ($r['reputation_last_fetch'] ? $h($ts($r['reputation_last_fetch'])) . ($r['reputation_entries'] !== null ? ' (' . $h(number_format($r['reputation_entries'])) . ' entries)' : '') : '<span class="na">n/a</span>')
-                        . '</td><td>' . ($r['geo'] ? 'Applied' : '<span class="muted">none</span>') . '</td><td>' . $p . '</td></tr>';
+                        . '</td><td>' . (!empty($r['dns']) ? 'Applied' : '<span class="muted">none</span>') . '</td><td>' . ($r['geo'] ? 'Applied' : '<span class="muted">none</span>') . '</td><td>' . $p . '</td></tr>';
                 }
                 $o .= '</table><div class="note">' . $h($d['blocked_note'] ?? '') . '</div>';
                 break;

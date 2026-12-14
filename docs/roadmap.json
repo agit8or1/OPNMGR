@@ -938,17 +938,17 @@
     },
     {
       "id": "seccenter.network_protections", "category": "seccenter", "title": "One-click network protections (management, RDP/SMB exposure, outbound SMTP/DNS, UPnP, broad port forwards)",
-      "scope": "current", "development": "partial", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "3.97.0 protection catalog (inc/security/protections.php), deployed through security profiles: restrict management from the internet (refuses to lock the manager out), block RDP/SMB/RPC/Telnet from the internet, block SMB to the internet, outbound mail only to authorized servers, force DNS through the firewall, IP reputation. Each documents risk, explanation, impact, dependencies and compatibility. Not built: UPnP detection, broad port-forward and unrestricted-inbound detection, insecure-protocol and logging checks (those belong with exposure scoring).",
-      "implementation": ["inc/security/protections.php"],
-      "tests": ["tests/security_profiles_test.php"]
+      "scope": "current", "development": "substantial", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.97.0 protection catalog (inc/security/protections.php), deployed through security profiles: restrict management from the internet (refuses to lock the manager out), block RDP/SMB/RPC/Telnet from the internet, block SMB to the internet, outbound mail only to authorized servers, force DNS through the firewall, IP reputation. Each documents risk, explanation, impact, dependencies and compatibility. Not built: UPnP detection, broad port-forward and unrestricted-inbound detection, insecure-protocol and logging checks (those belong with exposure scoring). 3.106.0: Turn off UPnP (OPNsense os-upnp, stopped through the plugin's own configure after apply and rollback) and Send logs to a remote server are profile protections; UPnP, broad port forwards, any-to-any WAN rules, plain-HTTP GUI and missing remote logging are detected by exposure scoring (3.99.0). Broad port forwards are detection-only by design: narrowing a NAT rule automatically would break the published service.",
+      "implementation": ["inc/security/protections.php", "inc/policy/render.php", "inc/policy/device.php"],
+      "tests": ["tests/security_profiles_test.php", "tests/security_network_protections_test.php"]
     },
     {
       "id": "seccenter.dns_protection", "category": "seccenter", "title": "DNS protection (malicious domain filtering, unauthorised DNS)",
-      "scope": "current", "development": "early", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "3.97.0: unauthorised DNS (force DNS through the firewall) is a profile protection. Malicious domain filtering is not built; domain feeds are already kept as domains for it.",
-      "implementation": ["inc/security/protections.php"],
-      "tests": ["tests/security_profiles_test.php"]
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.97.0: unauthorised DNS (force DNS through the firewall) is a profile protection. Malicious domain filtering is not built; domain feeds are already kept as domains for it. 3.106.0: malicious domain filtering is built: the dns_blocklist component writes one OPNsense Unbound blocklist policy (25.7+ dnsbl/blocklist; older single-blocklist releases and pfSense are refused with a reason) with OPNsense catalogue lists the firewall downloads from their publishers, OPNManager domain feeds served from a tokenised URL, domains to block or allow, client networks and the answer mode; the manager hostname is always allowed; Unbound off blocks the plan; applying (and rolling back) runs the Unbound blocklist update, and a managed daily cron job refreshes the lists. Security > DNS filtering plans it in one step; profiles include it (Enhanced, Strict). Never applied to a real firewall (apply stays lab-only).",
+      "implementation": ["inc/security/protections.php", "inc/security/dns.php", "inc/policy/render.php", "security_dns.php"],
+      "tests": ["tests/security_profiles_test.php", "tests/security_dns_test.php"]
     },
     {
       "id": "seccenter.profiles", "category": "seccenter", "title": "Security profiles (Monitor only, Standard, Enhanced, Strict, Custom) with deployment wizard",
