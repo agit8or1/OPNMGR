@@ -56,7 +56,8 @@ function s2s_fw(string $wan, string $family = 'opnsense'): int {
     $cols = ['hostname' => 's2s-' . bin2hex(random_bytes(3)) . '.example', 'ip_address' => $wan, 'wan_ip' => $wan, 'hardware_id' => bin2hex(random_bytes(16)),
              'status' => 'online', 'update_ring' => 'production', 'platform_family' => $family, 'platform_os_version' => '26.7.8',
              'platform_detection_confidence' => 'high', 'platform_verified_at' => date('Y-m-d H:i:s'),
-             'platform_probe' => json_encode(['opnsense_config_api' => true]), 'last_checkin' => date('Y-m-d H:i:s', time() - 60)];
+             'platform_probe' => json_encode(['opnsense_config_api' => true]), 'last_checkin' => date('Y-m-d H:i:s', time() - 60),
+             'agent_version' => $family === 'pfsense' ? '1.0.1' : '1.9.1'];
     db()->prepare('INSERT INTO firewalls (' . implode(',', array_keys($cols)) . ') VALUES (' . implode(',', array_fill(0, count($cols), '?')) . ')')
         ->execute(array_values($cols));
     return $FWS[] = (int)db()->lastInsertId();

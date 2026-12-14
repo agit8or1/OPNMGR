@@ -402,7 +402,8 @@ T::eq(true, policy_agent_apply_ready(['platform_family' => 'opnsense', 'agent_ve
 T::eq(false, policy_agent_apply_ready(['platform_family' => 'pfsense', 'agent_version' => '1.0.0'])['ok'], 'pfSense agent 1.0.0 may not apply');
 T::eq(true, policy_agent_apply_ready(['platform_family' => 'pfsense', 'agent_version' => '1.0.1'])['ok'], 'pfSense agent 1.0.1 may apply');
 T::eq(false, policy_agent_apply_ready(['platform_family' => 'opnsense', 'agent_version' => ''])['ok'], 'an unknown agent version may not apply');
-$fwAg = mkfw('opnsense', 'production', ['agent_version' => '1.9.0']);
+$fwAg = mkfw('opnsense');
+db()->prepare("UPDATE firewalls SET agent_version = '1.9.0' WHERE id = ?")->execute([$fwAg]);
 add_backup($fwAg, $homeXml);
 set_setting('policy_apply_lab_firewall_ids', (string)$fwAg);
 $pv = policy_preview_firewall(platform_firewall($fwAg), $rev);

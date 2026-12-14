@@ -68,7 +68,7 @@ $as = function (string $who) use (&$U) { $_SESSION = $U[$who]; };
 $home = file_get_contents("{$FIX}/opnsense-26.7-home-sanitized.xml");
 $mkfw = function () use (&$FWS, $home, $TMP) {
     db()->prepare("INSERT INTO firewalls (hostname, ip_address, hardware_id, status, update_ring, platform_family, platform_os_version, platform_detection_confidence,
-                   platform_verified_at, platform_probe, last_checkin) VALUES (?, '198.51.100.60', ?, 'online', 'production', 'opnsense', '26.7.8', 'high', NOW(), ?, NOW())")
+                   platform_verified_at, platform_probe, last_checkin, agent_version) VALUES (?, '198.51.100.60', ?, 'online', 'production', 'opnsense', '26.7.8', 'high', NOW(), ?, NOW(), '1.9.1')")
         ->execute(['2p-' . bin2hex(random_bytes(3)), bin2hex(random_bytes(16)), json_encode(['opnsense_config_api' => true])]);
     $id = (int)db()->lastInsertId();
     $FWS[] = $id;
