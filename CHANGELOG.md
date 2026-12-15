@@ -6,6 +6,15 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.118.1
+**Released**: December 14, 2026 | **Agent**: v1.9.3 (published, held) | **pfSense agent**: v1.0.2 (published, held)
+
+### Fixed
+- Firewall details: the tab list is closed and the VPN, Security and Alerts panes sit inside the tab content (they
+  followed the page scripts, and the open list nested every pane inside it). Guarded in `tests/design_system_test.php`.
+
+---
+
 ## Version 3.118.0
 **Released**: December 14, 2026 | **Agent**: v1.9.3 (published, held) | **pfSense agent**: v1.0.2 (published, held)
 

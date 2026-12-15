@@ -384,4 +384,18 @@ $hdrCode = (string)preg_replace('~^\s*//.*$~m', '', (string)file_get_contents(TE
 preg_match_all('/\$(rows|row|data|items|list|result|results|sources|stmt|out|r)\s*=[^=]/', $hdrCode, $m);
 T::eq([], array_values(array_unique($m[1])), 'the header assigns none of the common page variable names');
 
+T::group('Firewall details: tab markup (3.118.1)');
+$fd = (string)file_get_contents(TEST_ROOT . '/firewall_details.php');
+$ulOpen = strpos($fd, 'id="firewallTabs"');
+$tcOpen = strpos($fd, 'id="firewallTabsContent"');
+$tcEnd = strpos($fd, '<!-- End Tab Content -->');
+T::ok($ulOpen !== false && $tcOpen !== false && $tcEnd !== false && $ulOpen < $tcOpen && $tcOpen < $tcEnd, 'the tab list, the tab content and its end marker are present, in order');
+T::ok(substr_count(substr($fd, (int)$ulOpen, (int)$tcOpen - (int)$ulOpen), '</ul>') === 1, 'the tab list is closed before the tab content starts (an open <ul> nested every pane inside it)');
+preg_match_all('/class="tab-pane[^"]*" id="([a-z]+)"/', $fd, $pm, PREG_OFFSET_CAPTURE);
+$outside = [];
+foreach ($pm[1] as [$id, $off]) { if ($off < $tcOpen || $off > $tcEnd) { $outside[] = $id; } }
+T::eq([], $outside, 'every tab pane is inside #firewallTabsContent (VPN, Security and Alerts used to follow the scripts)');
+preg_match_all('/data-bs-target="#([a-z]+)"/', substr($fd, (int)$ulOpen, (int)$tcOpen - (int)$ulOpen), $tm);
+T::eq([], array_values(array_diff($tm[1], array_column($pm[1], 0))), 'every tab button targets a pane that exists');
+
 exit(T::summary());

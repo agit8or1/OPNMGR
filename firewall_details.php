@@ -469,7 +469,8 @@ include __DIR__ . '/inc/header.php';
                                 <i class="fas fa-bell me-2"></i>Alerts
                             </button>
                         </li>
-                    
+                    </ul>
+
                     <!-- Tab Content -->
                     <div class="tab-content" id="firewallTabsContent">
                         <!-- Overview Tab -->
@@ -1754,6 +1755,268 @@ function connectViaOnDemandTunnel(firewallId) {
                         
                     </div><!-- End Network Tools Tab -->
                         
+                    <!-- VPN, Security and Alerts tabs -->
+                    <?php if (can('vpn.view')): ?>
+                    <div class="tab-pane fade" id="vpn" role="tabpanel" aria-labelledby="vpn-tab">
+                        <div class="p-3">
+                        <?php require_once __DIR__ . '/inc/vpn/firewall_panel.php'; vpn_firewall_panel($firewall); ?>
+                        </div>
+                    </div>
+                    <?php endif; ?>
+                    <div class="tab-pane fade" id="security" role="tabpanel" aria-labelledby="security-tab">
+                    
+                        <!-- SSH Key Management Section -->
+                        <div class="card p-3 border border-success mb-3">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <h6 class="fw-bold mb-0 text-lg">
+                                    <i class="fas fa-key me-2 text-success"></i>SSH Keys
+                                </h6>
+                                <button type="button" class="btn btn-success btn-sm" onclick="regenerateSSHKeys()" title="Generate new SSH key pair">
+                                    <i class="fas fa-sync me-1"></i>Regenerate
+                                </button>
+                            </div>
+                            
+                            <!-- SSH Keys List -->
+                            <div id="sshKeysList" class="mt-2">
+                                <p class="text-muted small">Loading SSH keys...</p>
+                            </div>
+                        </div>
+                        
+                        <!-- Security Status -->
+                        <?php
+                        // Computed from this firewall's own configuration and recorded
+                        // agent state. This panel was previously hardcoded: every
+                        // firewall showed "SSH Access - Enabled - Port 22" with a green
+                        // tick regardless of whether SSH was exposed, disabled, or open
+                        // to the internet.
+                        $posture   = firewall_security_posture((int)$firewall['id']);
+                        $sshP      = $posture['ssh'];
+                        $apiP      = $posture['api'];
+                        $freshP    = $posture['freshness'];
+                        $sshIcon   = ['ok' => 'check-circle', 'warning' => 'triangle-exclamation',
+                                      'critical' => 'circle-exclamation'][$sshP['severity']] ?? 'circle-question';
+                        $apiIcon   = ['ok' => 'check-circle', 'warning' => 'triangle-exclamation',
+                                      'critical' => 'circle-exclamation'][$apiP['severity']] ?? 'circle-question';
+                        ?>
+                        <div class="card p-3 border border-warning mb-3">
+                            <h6 class="fw-bold mb-2 text-lg">
+                                <i class="fas fa-shield-alt me-2 text-warning"></i>Security Status
+                            </h6>
+
+                            <?php if (!$freshP['ok'] || $freshP['stale']): ?>
+                            <div class="alert alert-<?php echo $freshP['ok'] ? 'warning' : 'secondary'; ?> py-2 px-3 small mb-2">
+                                <i class="fas fa-clock me-1"></i><?php echo htmlspecialchars($freshP['message']); ?>
+                            </div>
+                            <?php endif; ?>
+
+                            <div class="row g-2">
+                                <div class="col-md-6">
+                                    <div class="card border-<?php echo posture_badge_class($sshP['severity']); ?>">
+                                        <div class="card-body p-2">
+                                            <small class="d-block">SSH Access</small>
+                                            <span class="text-<?php echo posture_badge_class($sshP['severity']); ?> small">
+                                                <i class="fas fa-<?php echo $sshIcon; ?> me-1"></i>
+                                                <?php
+                                                echo htmlspecialchars(match ($sshP['exposure']) {
+                                                    'wan_open'       => 'Exposed to the internet',
+                                                    'wan_restricted' => 'WAN, source-restricted',
+                                                    'lan_only'       => 'Not reachable from WAN',
+                                                    'none'           => 'Service disabled',
+                                                    default          => 'Unknown',
+                                                });
+                                                ?>
+                                            </span>
+                                            <small class="text-muted d-block text-xs">
+                                                <?php echo htmlspecialchars($sshP['summary']); ?>
+                                            </small>
+                                            <?php if (!empty($sshP['sources'])): ?>
+                                                <small class="text-muted d-block text-xs">
+                                                    Permitted: <?php echo htmlspecialchars(implode(', ', $sshP['sources'])); ?>
+                                                </small>
+                                            <?php endif; ?>
+                                            <?php if ($sshP['service'] === 'enabled'): ?>
+                                                <small class="d-block mt-1 text-xs">
+                                                    <span class="text-muted">root login</span>
+                                                    <span class="text-<?php echo $sshP['root_login'] ? 'warning' : 'muted'; ?>">
+                                                        <?php echo $sshP['root_login'] ? 'permitted' : 'denied'; ?></span>
+                                                    <span class="text-muted ms-2">password auth</span>
+                                                    <span class="text-<?php echo $sshP['password_auth'] ? 'warning' : 'muted'; ?>">
+                                                        <?php echo $sshP['password_auth'] ? 'permitted' : 'keys only'; ?></span>
+                                                </small>
+                                            <?php endif; ?>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="card border-<?php echo posture_badge_class($apiP['severity']); ?>">
+                                        <div class="card-body p-2">
+                                            <small class="d-block">Agent Authentication</small>
+                                            <span class="text-<?php echo posture_badge_class($apiP['severity']); ?> small">
+                                                <i class="fas fa-<?php echo $apiIcon; ?> me-1"></i>
+                                                <?php echo htmlspecialchars($apiP['summary']); ?>
+                                            </span>
+                                            <small class="text-muted d-block text-xs">
+                                                <?php echo htmlspecialchars($apiP['detail']); ?>
+                                            </small>
+                                            <?php if (!empty($apiP['skew']) && abs((int)$apiP['skew']) > 60): ?>
+                                                <small class="text-warning d-block text-xs">
+                                                    Clock skew <?php echo (int)$apiP['skew']; ?>s
+                                                </small>
+                                            <?php endif; ?>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <?php if (!empty($sshP['rules'])): ?>
+                            <div class="mt-2">
+                                <small class="text-muted d-block mb-1">WAN rules permitting SSH</small>
+                                <table class="table table-sm mb-0 text-xs">
+                                    <tbody>
+                                    <?php foreach ($sshP['rules'] as $r): ?>
+                                        <tr>
+                                            <td class="text-muted"><?php echo htmlspecialchars($r['interface']); ?></td>
+                                            <td>port <?php echo htmlspecialchars($r['port']); ?></td>
+                                            <td class="<?php echo $r['source'] === 'any' ? 'text-danger fw-bold' : ''; ?>">
+                                                from <?php echo htmlspecialchars($r['source']); ?>
+                                            </td>
+                                            <td class="text-muted"><?php echo htmlspecialchars($r['description']); ?></td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <?php endif; ?>
+                        </div>
+                    </div><!-- End Security Tab -->
+                    
+                        <!-- Alerts Tab -->
+                        <?php
+                        // Which conditions this firewall may raise, and for which
+                        // objects. Below firewalls.alerts_enabled there was nothing
+                        // between "every alert" and "none", so a single tunnel that
+                        // is down by design could only be silenced by muting the
+                        // firewall - taking everything that mattered with it.
+                        $ap_catalogue = alert_policy_catalogue();
+                        $ap_rows = [];
+                        foreach (alert_policy_for_firewall($id) as $r) {
+                            $ap_rows[$r['alert_type'] . '|' . (int)$r['firewall_id'] . '|' . $r['object_key']] = $r;
+                        }
+                        $ap_state = function (string $type, string $obj = '') use ($ap_rows, $id): array {
+                            foreach ([
+                                [$id, $obj],
+                                [$id, ''],
+                                [0, ''],
+                            ] as [$fw, $o]) {
+                                if ($obj === '' && $o !== '') { continue; }
+                                $k = "{$type}|{$fw}|{$o}";
+                                if (isset($ap_rows[$k])) {
+                                    return [
+                                        'set'     => ((int)$ap_rows[$k]['firewall_id'] === $id && $ap_rows[$k]['object_key'] === $obj),
+                                        'enabled' => (int)$ap_rows[$k]['enabled'] === 1,
+                                        'threshold' => $ap_rows[$k]['threshold'],
+                                        'note'    => $ap_rows[$k]['note'],
+                                        'from'    => (int)$ap_rows[$k]['firewall_id'] === 0 ? 'all firewalls' : 'this firewall',
+                                    ];
+                                }
+                            }
+                            return ['set' => false, 'enabled' => true, 'threshold' => null, 'note' => null, 'from' => 'default'];
+                        };
+                        ?>
+                        <div class="tab-pane fade" id="alertpolicy" role="tabpanel">
+                          <div class="card mb-3">
+                            <div class="card-body">
+                              <h5 class="card-title mb-1"><i class="fas fa-bell me-2"></i>Alert policy</h5>
+                              <p class="text-muted small mb-3">
+                                Conditions this firewall may raise. Unset means inherited &mdash; nothing here
+                                turns an alert on that was not already on, it only takes alerting away.
+                                <?php if ((int)($firewall['alerts_enabled'] ?? 1) !== 1): ?>
+                                  <br><span class="text-warning"><i class="fas fa-exclamation-triangle me-1"></i>
+                                  Alerts are switched off for this firewall entirely, so none of the below applies.</span>
+                                <?php endif ?>
+                              </p>
+
+                              <form method="POST" id="alertPolicyForm">
+                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
+                                <input type="hidden" name="save_alert_policy" value="1">
+                                <table class="table table-sm align-middle">
+                                  <thead>
+                                    <tr>
+                                      <th class="fd-col-34">Condition</th>
+                                      <th class="fd-col-16">State</th>
+                                      <th class="fd-col-16">Threshold</th>
+                                      <th>Applies to</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                  <?php foreach ($ap_catalogue as $type => $meta):
+                                      $st = $ap_state($type);
+                                      $optIn = alert_policy_is_opt_in($type);
+                                  ?>
+                                    <tr>
+                                      <td>
+                                        <strong><?= htmlspecialchars($meta['label']) ?></strong>
+                                        <div class="text-muted small"><code><?= htmlspecialchars($type) ?></code>
+                                          <?php if ($optIn): ?>
+                                            <span class="badge bg-secondary ms-1" title="Silent until you set a threshold: there is no defensible global default">opt-in</span>
+                                          <?php endif ?>
+                                        </div>
+                                      </td>
+                                      <td>
+                                        <select name="policy[<?= htmlspecialchars($type) ?>][state]" class="form-select form-select-sm">
+                                          <option value="inherit" <?= $st['set'] ? '' : 'selected' ?>>Inherit<?= $st['set'] ? '' : ' (' . ($st['enabled'] ? 'alerting' : 'muted') . ', ' . htmlspecialchars($st['from']) . ')' ?></option>
+                                          <option value="on"  <?= ($st['set'] && $st['enabled']) ? 'selected' : '' ?>>Alert</option>
+                                          <option value="off" <?= ($st['set'] && !$st['enabled']) ? 'selected' : '' ?>>Muted</option>
+                                        </select>
+                                      </td>
+                                      <td>
+                                        <?php if ($meta['threshold']): ?>
+                                          <div class="input-group input-group-sm">
+                                            <input type="text" class="form-control"
+                                                   name="policy[<?= htmlspecialchars($type) ?>][threshold]"
+                                                   value="<?= htmlspecialchars((string)($st['set'] ? $st['threshold'] : '')) ?>"
+                                                   placeholder="<?= $optIn ? 'required' : 'inherit' ?>">
+                                            <span class="input-group-text"><?= htmlspecialchars($meta['threshold']) ?></span>
+                                          </div>
+                                        <?php else: ?>
+                                          <span class="text-muted small">&mdash;</span>
+                                        <?php endif ?>
+                                      </td>
+                                      <td>
+                                        <?php $objs = $meta['scope'] === 'object' ? alert_policy_objects($type, $id) : []; ?>
+                                        <?php if ($meta['scope'] !== 'object'): ?>
+                                          <span class="text-muted small">the firewall</span>
+                                        <?php elseif (!$objs): ?>
+                                          <span class="text-muted small">no objects reported yet</span>
+                                        <?php else: ?>
+                                          <div class="d-flex flex-wrap gap-2">
+                                          <?php foreach ($objs as $o):
+                                              $ost = $ap_state($type, $o['k']); ?>
+                                            <label class="border rounded px-2 py-1 small d-inline-flex align-items-center gap-1"
+                                                   title="Mute this one only">
+                                              <input type="checkbox"
+                                                     name="policy[<?= htmlspecialchars($type) ?>][mute][]"
+                                                     value="<?= htmlspecialchars($o['k']) ?>"
+                                                     <?= ($ost['set'] && !$ost['enabled']) ? 'checked' : '' ?>>
+                                              <span><?= htmlspecialchars($o['label']) ?></span>
+                                            </label>
+                                          <?php endforeach ?>
+                                          </div>
+                                          <div class="text-muted small mt-1">Ticked = muted for that object only.</div>
+                                        <?php endif ?>
+                                      </td>
+                                    </tr>
+                                  <?php endforeach ?>
+                                  </tbody>
+                                </table>
+                                <button type="submit" class="btn btn-primary btn-sm">
+                                  <i class="fas fa-save me-2"></i>Save alert policy
+                                </button>
+                              </form>
+                            </div>
+                          </div>
+                        </div>
+
                     </div><!-- End Tab Content -->
 
 <script>
@@ -3967,269 +4230,7 @@ initializeSSHKeys();
 
 </script>
 
-                    <!-- Security Tab -->
-                    <!-- Security Tab -->
-                    <?php if (can('vpn.view')): ?>
-                    <div class="tab-pane fade" id="vpn" role="tabpanel" aria-labelledby="vpn-tab">
-                        <div class="p-3">
-                        <?php require_once __DIR__ . '/inc/vpn/firewall_panel.php'; vpn_firewall_panel($firewall); ?>
-                        </div>
-                    </div>
-                    <?php endif; ?>
-                    <div class="tab-pane fade" id="security" role="tabpanel" aria-labelledby="security-tab">
-                    
-                        <!-- SSH Key Management Section -->
-                        <div class="card p-3 border border-success mb-3">
-                            <div class="d-flex justify-content-between align-items-center mb-2">
-                                <h6 class="fw-bold mb-0 text-lg">
-                                    <i class="fas fa-key me-2 text-success"></i>SSH Keys
-                                </h6>
-                                <button type="button" class="btn btn-success btn-sm" onclick="regenerateSSHKeys()" title="Generate new SSH key pair">
-                                    <i class="fas fa-sync me-1"></i>Regenerate
-                                </button>
-                            </div>
-                            
-                            <!-- SSH Keys List -->
-                            <div id="sshKeysList" class="mt-2">
-                                <p class="text-muted small">Loading SSH keys...</p>
-                            </div>
-                        </div>
-                        
-                        <!-- Security Status -->
-                        <?php
-                        // Computed from this firewall's own configuration and recorded
-                        // agent state. This panel was previously hardcoded: every
-                        // firewall showed "SSH Access - Enabled - Port 22" with a green
-                        // tick regardless of whether SSH was exposed, disabled, or open
-                        // to the internet.
-                        $posture   = firewall_security_posture((int)$firewall['id']);
-                        $sshP      = $posture['ssh'];
-                        $apiP      = $posture['api'];
-                        $freshP    = $posture['freshness'];
-                        $sshIcon   = ['ok' => 'check-circle', 'warning' => 'triangle-exclamation',
-                                      'critical' => 'circle-exclamation'][$sshP['severity']] ?? 'circle-question';
-                        $apiIcon   = ['ok' => 'check-circle', 'warning' => 'triangle-exclamation',
-                                      'critical' => 'circle-exclamation'][$apiP['severity']] ?? 'circle-question';
-                        ?>
-                        <div class="card p-3 border border-warning mb-3">
-                            <h6 class="fw-bold mb-2 text-lg">
-                                <i class="fas fa-shield-alt me-2 text-warning"></i>Security Status
-                            </h6>
 
-                            <?php if (!$freshP['ok'] || $freshP['stale']): ?>
-                            <div class="alert alert-<?php echo $freshP['ok'] ? 'warning' : 'secondary'; ?> py-2 px-3 small mb-2">
-                                <i class="fas fa-clock me-1"></i><?php echo htmlspecialchars($freshP['message']); ?>
-                            </div>
-                            <?php endif; ?>
-
-                            <div class="row g-2">
-                                <div class="col-md-6">
-                                    <div class="card border-<?php echo posture_badge_class($sshP['severity']); ?>">
-                                        <div class="card-body p-2">
-                                            <small class="d-block">SSH Access</small>
-                                            <span class="text-<?php echo posture_badge_class($sshP['severity']); ?> small">
-                                                <i class="fas fa-<?php echo $sshIcon; ?> me-1"></i>
-                                                <?php
-                                                echo htmlspecialchars(match ($sshP['exposure']) {
-                                                    'wan_open'       => 'Exposed to the internet',
-                                                    'wan_restricted' => 'WAN, source-restricted',
-                                                    'lan_only'       => 'Not reachable from WAN',
-                                                    'none'           => 'Service disabled',
-                                                    default          => 'Unknown',
-                                                });
-                                                ?>
-                                            </span>
-                                            <small class="text-muted d-block text-xs">
-                                                <?php echo htmlspecialchars($sshP['summary']); ?>
-                                            </small>
-                                            <?php if (!empty($sshP['sources'])): ?>
-                                                <small class="text-muted d-block text-xs">
-                                                    Permitted: <?php echo htmlspecialchars(implode(', ', $sshP['sources'])); ?>
-                                                </small>
-                                            <?php endif; ?>
-                                            <?php if ($sshP['service'] === 'enabled'): ?>
-                                                <small class="d-block mt-1 text-xs">
-                                                    <span class="text-muted">root login</span>
-                                                    <span class="text-<?php echo $sshP['root_login'] ? 'warning' : 'muted'; ?>">
-                                                        <?php echo $sshP['root_login'] ? 'permitted' : 'denied'; ?></span>
-                                                    <span class="text-muted ms-2">password auth</span>
-                                                    <span class="text-<?php echo $sshP['password_auth'] ? 'warning' : 'muted'; ?>">
-                                                        <?php echo $sshP['password_auth'] ? 'permitted' : 'keys only'; ?></span>
-                                                </small>
-                                            <?php endif; ?>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="col-md-6">
-                                    <div class="card border-<?php echo posture_badge_class($apiP['severity']); ?>">
-                                        <div class="card-body p-2">
-                                            <small class="d-block">Agent Authentication</small>
-                                            <span class="text-<?php echo posture_badge_class($apiP['severity']); ?> small">
-                                                <i class="fas fa-<?php echo $apiIcon; ?> me-1"></i>
-                                                <?php echo htmlspecialchars($apiP['summary']); ?>
-                                            </span>
-                                            <small class="text-muted d-block text-xs">
-                                                <?php echo htmlspecialchars($apiP['detail']); ?>
-                                            </small>
-                                            <?php if (!empty($apiP['skew']) && abs((int)$apiP['skew']) > 60): ?>
-                                                <small class="text-warning d-block text-xs">
-                                                    Clock skew <?php echo (int)$apiP['skew']; ?>s
-                                                </small>
-                                            <?php endif; ?>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <?php if (!empty($sshP['rules'])): ?>
-                            <div class="mt-2">
-                                <small class="text-muted d-block mb-1">WAN rules permitting SSH</small>
-                                <table class="table table-sm mb-0 text-xs">
-                                    <tbody>
-                                    <?php foreach ($sshP['rules'] as $r): ?>
-                                        <tr>
-                                            <td class="text-muted"><?php echo htmlspecialchars($r['interface']); ?></td>
-                                            <td>port <?php echo htmlspecialchars($r['port']); ?></td>
-                                            <td class="<?php echo $r['source'] === 'any' ? 'text-danger fw-bold' : ''; ?>">
-                                                from <?php echo htmlspecialchars($r['source']); ?>
-                                            </td>
-                                            <td class="text-muted"><?php echo htmlspecialchars($r['description']); ?></td>
-                                        </tr>
-                                    <?php endforeach; ?>
-                                    </tbody>
-                                </table>
-                            </div>
-                            <?php endif; ?>
-                        </div>
-                    </div><!-- End Security Tab -->
-                    
-                        <!-- Alerts Tab -->
-                        <?php
-                        // Which conditions this firewall may raise, and for which
-                        // objects. Below firewalls.alerts_enabled there was nothing
-                        // between "every alert" and "none", so a single tunnel that
-                        // is down by design could only be silenced by muting the
-                        // firewall - taking everything that mattered with it.
-                        $ap_catalogue = alert_policy_catalogue();
-                        $ap_rows = [];
-                        foreach (alert_policy_for_firewall($id) as $r) {
-                            $ap_rows[$r['alert_type'] . '|' . (int)$r['firewall_id'] . '|' . $r['object_key']] = $r;
-                        }
-                        $ap_state = function (string $type, string $obj = '') use ($ap_rows, $id): array {
-                            foreach ([
-                                [$id, $obj],
-                                [$id, ''],
-                                [0, ''],
-                            ] as [$fw, $o]) {
-                                if ($obj === '' && $o !== '') { continue; }
-                                $k = "{$type}|{$fw}|{$o}";
-                                if (isset($ap_rows[$k])) {
-                                    return [
-                                        'set'     => ((int)$ap_rows[$k]['firewall_id'] === $id && $ap_rows[$k]['object_key'] === $obj),
-                                        'enabled' => (int)$ap_rows[$k]['enabled'] === 1,
-                                        'threshold' => $ap_rows[$k]['threshold'],
-                                        'note'    => $ap_rows[$k]['note'],
-                                        'from'    => (int)$ap_rows[$k]['firewall_id'] === 0 ? 'all firewalls' : 'this firewall',
-                                    ];
-                                }
-                            }
-                            return ['set' => false, 'enabled' => true, 'threshold' => null, 'note' => null, 'from' => 'default'];
-                        };
-                        ?>
-                        <div class="tab-pane fade" id="alertpolicy" role="tabpanel">
-                          <div class="card mb-3">
-                            <div class="card-body">
-                              <h5 class="card-title mb-1"><i class="fas fa-bell me-2"></i>Alert policy</h5>
-                              <p class="text-muted small mb-3">
-                                Conditions this firewall may raise. Unset means inherited &mdash; nothing here
-                                turns an alert on that was not already on, it only takes alerting away.
-                                <?php if ((int)($firewall['alerts_enabled'] ?? 1) !== 1): ?>
-                                  <br><span class="text-warning"><i class="fas fa-exclamation-triangle me-1"></i>
-                                  Alerts are switched off for this firewall entirely, so none of the below applies.</span>
-                                <?php endif ?>
-                              </p>
-
-                              <form method="POST" id="alertPolicyForm">
-                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
-                                <input type="hidden" name="save_alert_policy" value="1">
-                                <table class="table table-sm align-middle">
-                                  <thead>
-                                    <tr>
-                                      <th class="fd-col-34">Condition</th>
-                                      <th class="fd-col-16">State</th>
-                                      <th class="fd-col-16">Threshold</th>
-                                      <th>Applies to</th>
-                                    </tr>
-                                  </thead>
-                                  <tbody>
-                                  <?php foreach ($ap_catalogue as $type => $meta):
-                                      $st = $ap_state($type);
-                                      $optIn = alert_policy_is_opt_in($type);
-                                  ?>
-                                    <tr>
-                                      <td>
-                                        <strong><?= htmlspecialchars($meta['label']) ?></strong>
-                                        <div class="text-muted small"><code><?= htmlspecialchars($type) ?></code>
-                                          <?php if ($optIn): ?>
-                                            <span class="badge bg-secondary ms-1" title="Silent until you set a threshold: there is no defensible global default">opt-in</span>
-                                          <?php endif ?>
-                                        </div>
-                                      </td>
-                                      <td>
-                                        <select name="policy[<?= htmlspecialchars($type) ?>][state]" class="form-select form-select-sm">
-                                          <option value="inherit" <?= $st['set'] ? '' : 'selected' ?>>Inherit<?= $st['set'] ? '' : ' (' . ($st['enabled'] ? 'alerting' : 'muted') . ', ' . htmlspecialchars($st['from']) . ')' ?></option>
-                                          <option value="on"  <?= ($st['set'] && $st['enabled']) ? 'selected' : '' ?>>Alert</option>
-                                          <option value="off" <?= ($st['set'] && !$st['enabled']) ? 'selected' : '' ?>>Muted</option>
-                                        </select>
-                                      </td>
-                                      <td>
-                                        <?php if ($meta['threshold']): ?>
-                                          <div class="input-group input-group-sm">
-                                            <input type="text" class="form-control"
-                                                   name="policy[<?= htmlspecialchars($type) ?>][threshold]"
-                                                   value="<?= htmlspecialchars((string)($st['set'] ? $st['threshold'] : '')) ?>"
-                                                   placeholder="<?= $optIn ? 'required' : 'inherit' ?>">
-                                            <span class="input-group-text"><?= htmlspecialchars($meta['threshold']) ?></span>
-                                          </div>
-                                        <?php else: ?>
-                                          <span class="text-muted small">&mdash;</span>
-                                        <?php endif ?>
-                                      </td>
-                                      <td>
-                                        <?php $objs = $meta['scope'] === 'object' ? alert_policy_objects($type, $id) : []; ?>
-                                        <?php if ($meta['scope'] !== 'object'): ?>
-                                          <span class="text-muted small">the firewall</span>
-                                        <?php elseif (!$objs): ?>
-                                          <span class="text-muted small">no objects reported yet</span>
-                                        <?php else: ?>
-                                          <div class="d-flex flex-wrap gap-2">
-                                          <?php foreach ($objs as $o):
-                                              $ost = $ap_state($type, $o['k']); ?>
-                                            <label class="border rounded px-2 py-1 small d-inline-flex align-items-center gap-1"
-                                                   title="Mute this one only">
-                                              <input type="checkbox"
-                                                     name="policy[<?= htmlspecialchars($type) ?>][mute][]"
-                                                     value="<?= htmlspecialchars($o['k']) ?>"
-                                                     <?= ($ost['set'] && !$ost['enabled']) ? 'checked' : '' ?>>
-                                              <span><?= htmlspecialchars($o['label']) ?></span>
-                                            </label>
-                                          <?php endforeach ?>
-                                          </div>
-                                          <div class="text-muted small mt-1">Ticked = muted for that object only.</div>
-                                        <?php endif ?>
-                                      </td>
-                                    </tr>
-                                  <?php endforeach ?>
-                                  </tbody>
-                                </table>
-                                <button type="submit" class="btn btn-primary btn-sm">
-                                  <i class="fas fa-save me-2"></i>Save alert policy
-                                </button>
-                              </form>
-                            </div>
-                          </div>
-                        </div>
-
-                    </div><!-- End tab-content -->
+                    </div><!-- End page container -->
 
 <?php include __DIR__ . '/inc/footer.php'; ?>

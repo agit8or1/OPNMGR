@@ -1121,8 +1121,10 @@
     },
     {
       "id": "ui.firewall_details_tabs", "category": "ui", "title": "Firewall details: tab markup",
-      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "Found in the 3.118.0 sweep: the tab list ul on firewall_details.php is never closed, and the VPN, Security and Alerts panes sit outside the tab container, after the scripts. It renders and works, but the page CSS (forced widths and display rules) depends on that structure, so fixing it is a separate change that needs a browser check of every tab. Not started."
+      "scope": "current", "development": "complete", "testLevel": "unit", "validation": "none", "readiness": "not_ready",
+      "note": "Found in the 3.118.0 sweep: the tab list ul on firewall_details.php is never closed, and the VPN, Security and Alerts panes sit outside the tab container, after the scripts. It renders and works, but the page CSS (forced widths and display rules) depends on that structure, so fixing it is a separate change that needs a browser check of every tab. 3.118.1: fixed. The tab list is closed and the VPN, Security and Alerts panes moved into #firewallTabsContent (a balanced 23-div block, unchanged). Checked in the demo browser: every pane now sits in the tab content, all eight tabs switch and show with the same width and height (the tab bar gains its normal underline and spacing), no JavaScript errors. design_system_test guards the structure (verified to fail on the old markup).",
+      "implementation": ["firewall_details.php"],
+      "tests": ["tests/design_system_test.php"]
     }
   ]
 }
