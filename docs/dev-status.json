@@ -7,51 +7,51 @@
     "indicators": {
         "development": {
             "percent": 99,
-            "credit": 14250,
-            "max": 14300
+            "credit": 14350,
+            "max": 14400
         },
         "testing": {
             "percent": 59,
-            "credit": 8575,
-            "max": 14300
+            "credit": 8625,
+            "max": 14400
         },
         "readiness": {
             "percent": 27,
             "credit": 3900,
-            "max": 14300
+            "max": 14400
         },
         "rounding": "down"
     },
     "scope": {
-        "current": 143,
-        "future": 8,
+        "current": 144,
+        "future": 7,
         "validation": 3,
         "tracked": 154
     },
     "stages": {
         "ready": 39,
         "validated": 4,
-        "tested": 98,
+        "tested": 99,
         "untested": 0,
         "in_development": 2,
         "not_started": 0
     },
     "development": {
-        "complete": 141,
+        "complete": 142,
         "substantial": 2,
         "partial": 0,
         "early": 0,
         "none": 0
     },
     "testLevels": {
-        "integration": 114,
+        "integration": 115,
         "unit": 29,
         "none": 0
     },
     "validations": {
         "production": 43,
         "lab": 0,
-        "none": 100
+        "none": 101
     },
     "method": {
         "development": {
@@ -163,15 +163,15 @@
         {
             "id": "policy",
             "title": "Firewall rules and policy management",
-            "current": 4,
-            "future": 2,
-            "development": 93,
-            "testing": 37,
+            "current": 5,
+            "future": 1,
+            "development": 95,
+            "testing": 40,
             "readiness": 0,
             "stages": {
                 "ready": 0,
                 "validated": 0,
-                "tested": 3,
+                "tested": 4,
                 "untested": 0,
                 "in_development": 1,
                 "not_started": 0
@@ -812,12 +812,12 @@
             "id": "policy.rules_editor",
             "category": "policy",
             "title": "Firewall rule editor",
-            "scope": "future",
-            "development": "none",
-            "testLevel": "none",
+            "scope": "current",
+            "development": "complete",
+            "testLevel": "integration",
             "validation": "none",
             "readiness": "not_ready",
-            "stage": "future"
+            "stage": "tested"
         },
         {
             "id": "policy.geoip",

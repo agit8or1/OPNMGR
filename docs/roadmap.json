@@ -274,9 +274,11 @@
     },
     {
       "id": "policy.rules_editor", "category": "policy", "title": "Firewall rule editor",
-      "scope": "future", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "Editing rules from OPNManager; the viewer (policy.rules_ui) is read-only.",
-      "reason": "Editing firewall rules needs the policy pipeline and lab validation; planned after the read-only viewer."
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "Add, edit, enable/disable, delete and move OPNsense filter rules (MVC section by uuid, legacy section by uuid or tracker) from the rule viewer, as policy plans: a before/after preview against the newest backup, then one internal filter_rule_edit revision of the firewall's own template (managed_by rules_editor) and a deployment for that firewall only. Approval and apply are the unchanged pipeline: high impact for two-person approval, approvable only on policy_apply_lab_firewall_ids with an agent that keeps the recovery timer alive, backup first, read-back verification (planning again on the result changes nothing), automatic rollback. Every field validated server-side against the stored configuration (interfaces, groups, aliases, addresses via filter_var/inet_pton, network-aligned CIDRs, IP versions, protocols, ports and ranges); template-managed rules refused; a rule changed since the form or since planning refused. Anti-lockout: the manager's path (policy_manager_source_ips to the firewall on 22/80/443 and the configured GUI and SSH ports, and the check-in to the manager on 443) is evaluated before and after the change with pf order, quick/last match, both section orders, the implicit anti-lockout rule and default deny; a change that could newly block it is a blocker, and without manager addresses only description/log edits pass. template.manage, CSRF, customer scope (404), audit log policy.rules_edit. pfSense not supported (read-only). NAT rules not edited. Never applied to a real firewall; MVC field names follow the 26.x model and a synthetic fixture, not a live device.",
+      "implementation": ["rules_edit.php", "inc/rules_editor.php", "inc/policy/render_rules_edit.php"],
+      "tests": ["tests/rules_editor_test.php"],
+      "docs": "docs/RULES_VIEWER.md"
     },
     {
       "id": "policy.geoip", "category": "policy", "title": "GeoIP blocking",

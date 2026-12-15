@@ -307,6 +307,25 @@ if (!function_exists('policy_component_catalog')) {
                 ],
                 'sync' => ['openvpn'],
             ],
+            // Firewall rule editor (policy.rules_editor): ONE operation (add, edit, toggle, delete, move) on ONE filter rule of
+            // the MVC or legacy section, by uuid (or tracker:N). The rule values and placement are nested objects. Internal:
+            // written only by inc/rules_editor.php and rendered only on the firewall it names.
+            'filter_rule_edit' => [
+                'label'    => 'Change to a firewall filter rule (rule editor)',
+                'internal' => true,
+                'fields'   => [
+                    'firewall_id'          => ['int', true, null],
+                    'operation'            => ['enum:add|edit|toggle|delete|move', true, null],
+                    'section'              => ['enum:mvc|legacy', true, null],
+                    'rule_ref'             => ['text', true, null],
+                    'fingerprint'          => ['text', false, ''],
+                    'previous_description' => ['text', false, ''],
+                    'enabled'              => ['bool', false, true],
+                    'rule'                 => ['json', false, []],
+                    'placement'            => ['json', false, []],
+                ],
+                'sync' => ['rules'],
+            ],
             // VPN Manager: one OpenVPN site-to-site link (TLS with a per-link CA, tls-crypt, tun/p2p over a /30). Side A runs
             // the server instance, side B (a managed firewall, or a device outside OPNManager) the client. The same content
             // is deployed to both managed sides and each renders its role; keys are read, encrypted, at plan time. Internal.
@@ -780,6 +799,9 @@ if (!function_exists('policy_component_compat')) {
             'openvpn_instance_edit' => $family === 'opnsense'
                 ? ['supported' => true, 'reason' => '', 'target' => 'OPNsense/OpenVPN/Instances (one existing instance) or openvpn/openvpn-server|openvpn-client']
                 : $no('Editing hand-made OpenVPN instances is implemented for OPNsense only'),
+            'filter_rule_edit' => $family === 'opnsense'
+                ? ['supported' => true, 'reason' => '', 'target' => 'one rule of OPNsense/Firewall/Filter/rules or filter/rule']
+                : $no('The firewall rule editor is implemented for OPNsense only; pfSense rules are shown read-only'),
             'openvpn_site_to_site' => $family === 'opnsense'
                 ? ['supported' => true, 'reason' => '', 'target' => 'ca + cert + OPNsense/OpenVPN (instance, tls-crypt key, override) + aliases + MVC rules']
                 : $no('OpenVPN links are implemented for OPNsense only (pfSense keeps OpenVPN in a different configuration layout)'),

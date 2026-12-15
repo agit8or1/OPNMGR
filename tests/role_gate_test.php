@@ -214,6 +214,13 @@ $pinnedIndirect = [
         'writes' => ['sysupdate_run('],
         'csrf'   => 'sysupdate_run(',
     ],
+    // Firewall rule editor (policy.rules_editor): planning a rule change creates a revision and a deployment in
+    // inc/rules_editor.php; the page needs template.manage for GET and POST, and verifies CSRF before planning.
+    'rules_edit.php' => [
+        'gates'  => ['require_permission(\'template.manage\')'],
+        'writes' => ['rules_editor_plan('],
+        'csrf'   => 'rules_editor_plan(',
+    ],
 ];
 foreach ($pinnedIndirect as $rel => $want) {
     $src = (string) @file_get_contents("$root/$rel");
