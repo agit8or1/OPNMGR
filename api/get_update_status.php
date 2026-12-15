@@ -6,8 +6,10 @@ requireLogin();
 
 try {
     // Get all firewalls with their update status
-    $stmt = db()->query("
-        SELECT 
+    // Only firewalls in the user's customer scope (inc/scope.php).
+    [$sw, $sp] = scope_sql('f.customer_id');
+    $stmt = db()->prepare("
+        SELECT
             f.id,
             f.hostname,
             f.ip_address,
@@ -23,14 +25,16 @@ try {
             COUNT(uc.id) as pending_updater_commands
         FROM firewalls f
         LEFT JOIN updater_commands uc ON f.id = uc.firewall_id AND uc.status = 'pending'
+        WHERE {$sw}
         GROUP BY f.id
         ORDER BY f.hostname
     ");
+    $stmt->execute($sp);
     $firewalls = $stmt->fetchAll(PDO::FETCH_ASSOC);
     
     // Get recent updater command history
-    $history_stmt = db()->query("
-        SELECT 
+    $history_stmt = db()->prepare("
+        SELECT
             uc.id,
             uc.firewall_id,
             f.hostname,
@@ -42,9 +46,11 @@ try {
             uc.result
         FROM updater_commands uc
         JOIN firewalls f ON uc.firewall_id = f.id
+        WHERE {$sw}
         ORDER BY uc.created_at DESC
         LIMIT 50
     ");
+    $history_stmt->execute($sp);
     $command_history = $history_stmt->fetchAll(PDO::FETCH_ASSOC);
     
     echo json_encode([

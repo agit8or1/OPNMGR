@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../inc/bootstrap.php';
+require_once __DIR__ . '/../inc/request_queue.php';
 
 requireLogin();
 
@@ -36,10 +37,12 @@ switch ($action) {
         queueRequest();
         break;
     case 'poll_requests':
-        pollRequests();
-        break;
     case 'submit_response':
-        submitResponse();
+        // Taking a queued request and answering it are the agent's side of the proxy; agents receive requests at
+        // check-in. From a browser session they let one user read another's queued request (its headers) and answer
+        // it with their own HTML and headers on the manager's origin, so they are refused for every role.
+        http_response_code(403);
+        echo json_encode(['success' => false, 'error' => 'This action is not available to signed-in users']);
         break;
     case 'get_response':
         getResponse();
@@ -53,7 +56,8 @@ function queueRequest() {
     $firewall_id = (int)($_POST['firewall_id'] ?? 0);
     $request_method = $_POST['method'] ?? 'GET';
     $request_path = $_POST['path'] ?? '/';
-    $request_headers = $_POST['headers'] ?? '{}';
+    // Never the operator's manager session cookie, CSRF token or other credentials (inc/request_queue.php).
+    $request_headers = request_queue_forwardable_headers_json(is_string($_POST['headers'] ?? null) ? $_POST['headers'] : '{}');
     $request_body = $_POST['body'] ?? '';
     $client_id = $_POST['client_id'] ?? uniqid();
     
@@ -86,91 +90,6 @@ function queueRequest() {
         error_log("request_queue.php queueRequest error: " . $e->getMessage());
         http_response_code(500);
         echo json_encode(['error' => 'Failed to queue request']);
-    }
-}
-
-function pollRequests() {
-    $firewall_id = (int)($_GET['firewall_id'] ?? 0);
-    
-    if (!$firewall_id) {
-        http_response_code(400);
-        echo json_encode(['error' => 'Missing firewall_id']);
-        return;
-    }
-    
-    require_firewall_scope($firewall_id);
-
-    try {
-        $stmt = db()->prepare("SELECT id, client_id, method, path, headers, body 
-            FROM request_queue 
-            WHERE firewall_id = ? AND status = 'pending' 
-            ORDER BY created_at ASC LIMIT 10");
-        
-        $stmt->execute([$firewall_id]);
-        $requests = $stmt->fetchAll(PDO::FETCH_ASSOC);
-        
-        // Mark requests as processing
-        if (!empty($requests)) {
-            $request_ids = array_column($requests, 'id');
-            $placeholders = str_repeat('?,', count($request_ids) - 1) . '?';
-            $update_stmt = db()->prepare("UPDATE request_queue SET status = 'processing' WHERE id IN ($placeholders)");
-            $update_stmt->execute($request_ids);
-        }
-        
-        echo json_encode([
-            'success' => true,
-            'requests' => $requests
-        ]);
-
-    } catch (Exception $e) {
-        error_log("request_queue.php pollRequests error: " . $e->getMessage());
-        http_response_code(500);
-        echo json_encode(['error' => 'Failed to poll requests']);
-    }
-}
-
-function submitResponse() {
-    $input = json_decode(file_get_contents('php://input'), true);
-    
-    $request_id = (int)($input['request_id'] ?? 0);
-    $response_status = (int)($input['status'] ?? 200);
-    $response_headers = $input['headers'] ?? '{}';
-    $response_body = $input['body'] ?? '';
-    
-    if (!$request_id) {
-        http_response_code(400);
-        echo json_encode(['error' => 'Missing request_id']);
-        return;
-    }
-
-    // Only someone whose scope covers the request's firewall may answer it.
-    $owner = db()->prepare('SELECT firewall_id FROM request_queue WHERE id = ?');
-    $owner->execute([$request_id]);
-    $fwId = $owner->fetchColumn();
-    if ($fwId === false) {
-        http_response_code(404);
-        echo json_encode(['error' => 'Request not found']);
-        return;
-    }
-    require_firewall_scope((int)$fwId);
-    
-    try {
-        $stmt = db()->prepare("UPDATE request_queue SET 
-            status = 'completed',
-            response_status = ?,
-            response_headers = ?,
-            response_body = ?,
-            completed_at = NOW()
-            WHERE id = ?");
-        
-        $stmt->execute([$response_status, $response_headers, $response_body, $request_id]);
-        
-        echo json_encode(['success' => true]);
-
-    } catch (Exception $e) {
-        error_log("request_queue.php submitResponse error: " . $e->getMessage());
-        http_response_code(500);
-        echo json_encode(['error' => 'Failed to submit response']);
     }
 }
 

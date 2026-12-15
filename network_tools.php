@@ -276,11 +276,16 @@ function selectFirewall(id) {
     }
 }
 
+function escapeHtml(s) {
+    return s.replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+}
+
+// Firewall output (DNS answers, log lines, tcpdump) is attacker-chosen text: it is always escaped.
 function addOutput(text, type = 'info') {
     const terminal = document.getElementById('outputTerminal');
     const timestamp = new Date().toLocaleTimeString();
     const tone = type === 'error' ? 'term-error' : type === 'success' ? 'term-success' : 'term-info';
-    terminal.innerHTML += `<span class="term-time">[${timestamp}]</span> <span class="${tone}">${text}</span>\n`;
+    terminal.innerHTML += `<span class="term-time">[${timestamp}]</span> <span class="${tone}">${escapeHtml(String(text))}</span>\n`;
     terminal.scrollTop = terminal.scrollHeight;
 }
 

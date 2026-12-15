@@ -8,6 +8,8 @@
  */
 require_once __DIR__ . '/inc/bootstrap.php';
 require_once __DIR__ . '/inc/connect/pairing.php';
+require_once __DIR__ . '/inc/connect/server.php';    // connect_grants(): the page failed as soon as a connection existed
+require_once __DIR__ . '/inc/connect/inbound.php';   // connect_destination_for()
 
 $action = (string)($_POST['action'] ?? '');
 $need = match ($action) {
@@ -214,7 +216,11 @@ try {
 } catch (Throwable $e) {
     $notice ??= 'Run scripts/migrate.php: the Connect tables are missing.';
 }
-$customers = db()->query('SELECT id, name FROM customers WHERE is_active = 1 ORDER BY name')->fetchAll(PDO::FETCH_KEY_PAIR);
+// Customers (offer lists, mapping tables) only within the user's customer scope (inc/scope.php).
+[$custScope, $custScopeParams] = scope_sql('id');
+$customers = db()->prepare("SELECT id, name FROM customers WHERE is_active = 1 AND {$custScope} ORDER BY name");
+$customers->execute($custScopeParams);
+$customers = $customers->fetchAll(PDO::FETCH_KEY_PAIR);
 $stateBadge = ['active' => 'success', 'suspended' => 'warning', 'revoked' => 'secondary', 'rejected' => 'secondary', 'expired' => 'secondary',
                'awaiting_local_approval' => 'info', 'awaiting_peer_approval' => 'info', 'pending_pairing' => 'secondary'];
 $statusBadge = ['available' => 'success', 'preview' => 'info', 'planned' => 'secondary', 'deprecated' => 'warning', 'unsupported' => 'dark'];

@@ -551,6 +551,11 @@ if (!function_exists('policy_scheduled_step')) {
 
 if (!function_exists('policy_deployment_cancel')) {
     function policy_deployment_cancel(int $deploymentId): array {
+        // A user limited to some customers may cancel only a deployment whose every target is theirs; any other
+        // answers like a missing one (inc/scope.php). Administrators and cron are unrestricted.
+        if (!policy_deployment_in_scope($deploymentId)) {
+            return ['ok' => false, 'error' => 'Deployment not found'];
+        }
         $active = db()->prepare('SELECT COUNT(*) FROM policy_deployment_targets WHERE deployment_id = ?
                                     AND status IN ("pre_backup","applying","verifying","confirming")');
         $active->execute([$deploymentId]);
@@ -570,6 +575,28 @@ if (!function_exists('policy_deployment_cancel')) {
 // ---------------------------------------------------------------------------
 // Locks
 // ---------------------------------------------------------------------------
+
+if (!function_exists('policy_deployment_in_scope')) {
+    /** Whether every target firewall of a deployment is inside the signed-in user's customer scope. */
+    function policy_deployment_in_scope(int $deploymentId): bool {
+        require_once __DIR__ . '/../scope.php';
+        if (scope_customer_ids() === null) {
+            return true;
+        }
+        $s = db()->prepare('SELECT firewall_id FROM policy_deployment_targets WHERE deployment_id = ?');
+        $s->execute([$deploymentId]);
+        $ids = array_map('intval', $s->fetchAll(PDO::FETCH_COLUMN));
+        if (!$ids) {
+            return false;
+        }
+        foreach ($ids as $fw) {
+            if (!scope_can_firewall($fw)) {
+                return false;
+            }
+        }
+        return true;
+    }
+}
 
 if (!function_exists('policy_lock_acquire')) {
     /** One in-flight policy application per firewall. Expired locks are reclaimed. */

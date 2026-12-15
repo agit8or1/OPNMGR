@@ -16,7 +16,8 @@ if (!$user) {
 }
 
 header('Content-Type: application/json');
-// Remove sensitive fields before sending
-unset($user['password']);
-echo json_encode($user);
+// The edit form's fields only: never the password hash, the second-factor secret or counter, recovery codes or the
+// session version (the whole row used to be returned minus the password).
+echo json_encode(array_intersect_key($user, array_flip(['id', 'username', 'first_name', 'last_name', 'email', 'role',
+    'is_active', 'created_at', 'last_login'])));
 ?>

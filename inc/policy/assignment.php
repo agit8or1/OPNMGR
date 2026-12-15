@@ -113,6 +113,30 @@ if (!function_exists('policy_assignment_list')) {
     }
 }
 
+if (!function_exists('policy_assignment_target_visible')) {
+    /**
+     * Whether the signed-in user's customer scope covers an assignment target (inc/scope.php). Global assignments
+     * belong to administrators. Used to filter policy_assignment_list() on every page that shows it.
+     */
+    function policy_assignment_target_visible(string $scopeType, int $scopeId): bool {
+        require_once __DIR__ . '/../scope.php';
+        switch ($scopeType) {
+            case 'global':
+                return scope_customer_ids() === null;
+            case 'customer':
+                return $scopeId > 0 && scope_can_customer($scopeId);
+            case 'site':
+                $q = db()->prepare('SELECT customer_id FROM sites WHERE id = ?');
+                $q->execute([$scopeId]);
+                $c = $q->fetchColumn();
+                return $c !== false && $c !== null && scope_can_customer((int)$c);
+            case 'firewall':
+                return $scopeId > 0 && scope_can_firewall($scopeId);
+        }
+        return false;
+    }
+}
+
 if (!function_exists('policy_owned_objects')) {
     /**
      * The identities a revision would own on a firewall, for cross-template
