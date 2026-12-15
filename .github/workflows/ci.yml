@@ -115,6 +115,20 @@ jobs:
       - name: Check shell scripts and the agent
         run: php scripts/ci/shellcheck_gate.php --shellcheck="$RUNNER_TEMP/shellcheck-v0.10.0/shellcheck"
 
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: sodium, openssl, posix
+          coverage: none
+
+      # One-command installer (install.installer): ShellCheck at style level, --dry-run, a full run and a second run
+      # in a sandbox with recording stand-ins for apt, systemctl, mysql, nginx and the rest. No database, no root.
+      # Not validation: the installer has not been run on a real fresh Ubuntu host.
+      - name: Installer suite
+        env:
+          OPNMGR_SHELLCHECK: ${{ runner.temp }}/shellcheck-v0.10.0/shellcheck
+        run: php tests/installer_test.php
+
   php-compat:
     name: PHP compatibility (${{ matrix.php }})
     runs-on: ubuntu-latest

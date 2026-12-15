@@ -4,7 +4,7 @@
 
 Version 3.122.0, roadmap as of 2026-12-12. **Development 99%** · **Testing & validation 59%** · **Production readiness 26%**.
 
-The current release has 146 items; 5 future items and 3 validation prerequisites are listed below but not counted. The three figures are independent: a feature that is built but untested is fully developed and scores nothing for testing; only real use on a firewall or the real installation counts as validation. Method: [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md).
+The current release has 147 items; 4 future items and 3 validation prerequisites are listed below but not counted. The three figures are independent: a feature that is built but untested is fully developed and scores nothing for testing; only real use on a firewall or the real installation counts as validation. Method: [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg">
@@ -17,9 +17,9 @@ Machine-readable: [docs/dev-status.json](docs/dev-status.json). Source of truth:
 
 | Indicator | Value | Credit | How it is calculated |
 |---|---|---|---|
-| Development | 99% | 14525 / 14600 | Per current item: complete 100, substantial 75, partial 50, early 25, not started 0. Testing is not a factor. |
-| Testing & validation | 59% | 8725 / 14600 | Per current item: CI integration tests 50 or unit/fixture tests 25, plus 50 for validation on a real firewall or installation. |
-| Production readiness | 26% | 3900 / 14600 | Share of current items that are complete, tested in CI, validated for real and not blocked. |
+| Development | 99% | 14625 / 14700 | Per current item: complete 100, substantial 75, partial 50, early 25, not started 0. Testing is not a factor. |
+| Testing & validation | 59% | 8750 / 14700 | Per current item: CI integration tests 50 or unit/fixture tests 25, plus 50 for validation on a real firewall or installation. |
+| Production readiness | 26% | 3900 / 14700 | Share of current items that are complete, tested in CI, validated for real and not blocked. |
 
 Every figure is rounded down.
 
@@ -29,12 +29,12 @@ Every figure is rounded down.
 |---|---|---|
 | Production ready | 39 | Complete, tested in CI and validated on a real firewall or installation. |
 | Validated, no CI test | 4 | Complete and proven in real use, but no automated test guards it (or a known issue holds it back). |
-| Tested, not validated | 100 | Complete and tested in CI; never proven on a real firewall. |
+| Tested, not validated | 101 | Complete and tested in CI; never proven on a real firewall. |
 | Implemented, untested | 0 | Complete; no automated test and no real validation. |
 | In development | 3 | Substantially, partially or early implemented. |
 | Not started | 0 | In the current release scope, no working code yet. |
 
-Development levels: Complete 143, Substantially implemented 3, Partially implemented 0, Early implementation 0, Not started 0. Tests: CI integration 117, Unit or fixture 29, No automated test 0. Validation: Production 43, Lab device 0, Not validated 103.
+Development levels: Complete 144, Substantially implemented 3, Partially implemented 0, Early implementation 0, Not started 0. Tests: CI integration 117, Unit or fixture 30, No automated test 0. Validation: Production 43, Lab device 0, Not validated 104.
 
 **What "validated" means here.** Two OPNsense 26.7 firewalls in the maintainer's own production, both running agent 1.8.2. No pfSense device, no CARP pair and no separate lab firewall has been available, so nothing that needs one of those has real validation.
 
@@ -61,7 +61,7 @@ Development levels: Complete 143, Substantially implemented 3, Partially impleme
 | [API and automation](#cat-api) | 4 | 100% | 62% | 25% | 0 |
 | [Security and access control](#cat-security) | 14 | 98% | 67% | 42% | 0 |
 | [User interface and experience](#cat-ui) | 10 | 100% | 62% | 20% | 1 |
-| [Installation and upgrades](#cat-install) | 4 | 100% | 68% | 25% | 1 |
+| [Installation and upgrades](#cat-install) | 5 | 100% | 60% | 20% | 0 |
 | [Testing and production readiness](#cat-testing) | 7 | 100% | 57% | 42% | 0 |
 
 <a id="cat-fleet"></a>
@@ -359,7 +359,7 @@ Development levels: Complete 143, Substantially implemented 3, Partially impleme
 <a id="cat-install"></a>
 ## Installation and upgrades
 
-4 current items: development 100%, testing & validation 68%, production ready 25%.
+5 current items: development 100%, testing & validation 60%, production ready 20%.
 
 | Item | Development | Tests | Validation | Ready | Notes | Test suites |
 |---|---|---|---|---|---|---|
@@ -367,7 +367,7 @@ Development levels: Complete 143, Substantially implemented 3, Partially impleme
 | Versioned, idempotent migrations and upgrade path <sub>`install.migrations`</sub> | Complete | Unit or fixture | Production | Yes | The maintainer's installation is migrated through 0035; CI migrates the previous release's schema forward on every change. ([docs](docs/UPGRADING.md)) | [migration_idempotence_test](tests/migration_idempotence_test.php) |
 | In-app manager update <sub>`install.self_update`</sub> | Complete | CI integration | Production | No | system_update.php (git pull plus migrations through a validated wrapper) is used in production. 3.119.0: tests/system_update_test.php runs the real wrapper against a sandbox git repository and production folder (update, refusals, fetch, sync and migrate failures, permission and CSRF gates); a failed sync no longer reports success. The wrapper fix reaches a host when deploy/opnmgr-update-wrapper is reinstalled. | [system_update_test](tests/system_update_test.php) |
 | Ship the cron schedule <sub>`install.cron`</sub> | Complete | CI integration | Not validated | No | Since 3.82.0 deploy/opnmanager.cron schedules every registered job as the scheduled_tasks registry records it. Not yet installed anywhere: the maintainer's installation still uses its own crontab. 3.94.0 compared the two: every job in this file runs on the maintainer's installation except cron/prune_telemetry.php, so telemetry had never been pruned there (about 1.4 million rows past the 90-day retention on 2026-12-12). It was added to the installation's www-data crontab on 2026-12-12 (03:45). | [cron_schedule_test](tests/cron_schedule_test.php) |
-| One-command manager installer <sub>`install.installer`</sub> | Future (not counted) | No automated test | Not validated | No | Installation is the manual Quick Start in README.md. **Future:** A one-command installer is an enhancement; the documented manual install is the current method. | — |
+| One-command manager installer <sub>`install.installer`</sub> | Complete | Unit or fixture | Not validated | No | scripts/install.sh installs or upgrades the manager on Ubuntu 22.04/24.04: apt packages (nginx, PHP-FPM and extensions, MariaDB or an existing MySQL), the code in /var/www/opnsense owned by a non-web account, .env (0640 owner:www-data) with a random database password and the master and release signing keys from the project's own scripts, a database user with rights on its database only, schema.sql on a fresh database then migrate.php, the deploy/ wrappers, sudoers (visudo-checked) and cron jobs, a templated in-app update wrapper, an nginx site with self-signed, existing or (with --certbot) Let's Encrypt TLS, the first administrator (password on stdin, printed once if generated) and a staged, signed agent package built from the checkout. Re-runs keep secrets, data and the administrator; --dry-run and --non-interactive are supported; network access is apt only unless --certbot, --composer or --agent-source release is given. sign_release.php no longer connects to the database (it never used it), so keys can be made before the database exists. tests/installer_test.php (CI, ShellCheck job) runs it against a simulated host: real bash, rsync, openssl and the project's PHP key, build and signing scripts, recording stand-ins for apt, systemctl, mysql, nginx and the accounts; migrate.php and create_admin.php are recorded, not run. Never run on a real fresh host, so no validation; a real end-to-end CI job on a disposable runner is not set up. Known gap: the in-app update's sync (deploy/opnmgr-update-wrapper, unchanged) neither keeps staged agent packages nor the installer's writable-directory modes, so re-run the installer after an in-app update. | [installer_test](tests/installer_test.php) |
 
 <a id="cat-testing"></a>
 ## Testing and production readiness

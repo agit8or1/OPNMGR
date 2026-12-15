@@ -829,9 +829,10 @@
     },
     {
       "id": "install.installer", "category": "install", "title": "One-command manager installer",
-      "scope": "future", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "Installation is the manual Quick Start in README.md.",
-      "reason": "A one-command installer is an enhancement; the documented manual install is the current method."
+      "scope": "current", "development": "complete", "testLevel": "unit", "validation": "none", "readiness": "not_ready",
+      "note": "scripts/install.sh installs or upgrades the manager on Ubuntu 22.04/24.04: apt packages (nginx, PHP-FPM and extensions, MariaDB or an existing MySQL), the code in /var/www/opnsense owned by a non-web account, .env (0640 owner:www-data) with a random database password and the master and release signing keys from the project's own scripts, a database user with rights on its database only, schema.sql on a fresh database then migrate.php, the deploy/ wrappers, sudoers (visudo-checked) and cron jobs, a templated in-app update wrapper, an nginx site with self-signed, existing or (with --certbot) Let's Encrypt TLS, the first administrator (password on stdin, printed once if generated) and a staged, signed agent package built from the checkout. Re-runs keep secrets, data and the administrator; --dry-run and --non-interactive are supported; network access is apt only unless --certbot, --composer or --agent-source release is given. sign_release.php no longer connects to the database (it never used it), so keys can be made before the database exists. tests/installer_test.php (CI, ShellCheck job) runs it against a simulated host: real bash, rsync, openssl and the project's PHP key, build and signing scripts, recording stand-ins for apt, systemctl, mysql, nginx and the accounts; migrate.php and create_admin.php are recorded, not run. Never run on a real fresh host, so no validation; a real end-to-end CI job on a disposable runner is not set up. Known gap: the in-app update's sync (deploy/opnmgr-update-wrapper, unchanged) neither keeps staged agent packages nor the installer's writable-directory modes, so re-run the installer after an in-app update.",
+      "implementation": ["scripts/install.sh", "scripts/sign_release.php", "README.md"],
+      "tests": ["tests/installer_test.php"]
     },
     {
       "id": "testing.ci", "category": "testing", "title": "Every test suite runs in CI",
