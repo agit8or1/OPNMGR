@@ -6,6 +6,16 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.112.1
+**Released**: December 14, 2026 | **Agent**: v1.9.3 (published, held) | **pfSense agent**: v1.0.2 (published, held)
+
+### Fixed
+- The Template Compliance page failed to load, and the Settings page could show settings as stored rather than
+  decrypted: the shared page header assigned a variable named `$rows`, replacing the data of pages that had set their
+  own. The header now uses its own name, and a test guards against it.
+
+---
+
 ## Version 3.112.0
 **Released**: December 14, 2026 | **Agent**: v1.9.3 (published, held) | **pfSense agent**: v1.0.2 (published, held)
 
