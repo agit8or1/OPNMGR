@@ -68,7 +68,8 @@ if (!function_exists('policy_two_person_mode')) {
                    'geo_restriction' => 'geographic restrictions', 'wireguard_site_to_site' => 'a site-to-site tunnel',
                    'ipsec_site_to_site' => 'a site-to-site tunnel', 'openvpn_site_to_site' => 'a site-to-site tunnel',
                    'emergency_table' => 'the emergency block table',
-                   'dns_blocklist' => 'DNS filtering', 'wireguard_peer_edit' => 'a change to a hand-made VPN tunnel'];
+                   'dns_blocklist' => 'DNS filtering', 'wireguard_peer_edit' => 'a change to a hand-made VPN tunnel',
+                   'ipsec_tunnel_edit' => 'a change to a hand-made VPN tunnel', 'openvpn_instance_edit' => 'a change to a hand-made VPN tunnel'];
         foreach ((array)($content['components'] ?? []) as $c) {
             $type = (string)($c['type'] ?? '');
             if (isset($labels[$type])) { $why[$labels[$type]] = $labels[$type]; }
