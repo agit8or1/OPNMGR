@@ -139,8 +139,74 @@ if (!function_exists('health_ingest')) {
                 error_log('OPNMGR: block telemetry for firewall #' . $firewallId . ' not stored: ' . $e->getMessage());
             }
         }
+        // Agent 1.9.3: CPU utilisation, resolver health, package updates (roadmap ui.dashboard_telemetry, migration 0056).
+        foreach (['cpu' => 'health_ingest_cpu', 'dns' => 'health_ingest_dns', 'packages' => 'health_ingest_packages'] as $k => $fn) {
+            if (array_key_exists($k, $health) && is_array($health[$k])) {
+                try {
+                    $stored[$k] = $fn($firewallId, $health[$k]);
+                } catch (Throwable $e) {
+                    error_log("OPNMGR: {$k} telemetry for firewall #{$firewallId} not stored: " . $e->getMessage());
+                }
+            }
+        }
 
         return $stored;
+    }
+}
+
+if (!function_exists('health_ingest_cpu')) {
+    /** CPU utilisation since the previous check-in; also written to the newest system-stats row of the last 5 minutes. */
+    function health_ingest_cpu(int $firewallId, array $cpu): int {
+        $pct = health_clamp_float($cpu['percent'] ?? null, 0, 100);
+        if ($pct === null) {
+            return 0;
+        }
+        $cores = isset($cpu['cores']) && is_numeric($cpu['cores']) ? max(1, min(4096, (int)$cpu['cores'])) : null;
+        db()->prepare('UPDATE firewalls SET cpu_percent = ?, cpu_cores = ?, cpu_at = NOW() WHERE id = ?')->execute([$pct, $cores, $firewallId]);
+        db()->prepare('UPDATE firewall_system_stats SET cpu_percent = ? WHERE firewall_id = ? AND recorded_at > NOW() - INTERVAL 5 MINUTE
+                       ORDER BY recorded_at DESC LIMIT 1')->execute([$pct, $firewallId]);
+        return 1;
+    }
+}
+
+if (!function_exists('health_ingest_dns')) {
+    /** Whether the firewall's own resolver answered; failing_since marks when it started failing. */
+    function health_ingest_dns(int $firewallId, array $dns): int {
+        $ok = !empty($dns['ok']);
+        $ms = health_clamp_float($dns['ms'] ?? null, 0, 600000);
+        $checks = [];
+        foreach (array_slice((array)($dns['checks'] ?? []), 0, 5) as $c) {
+            if (!is_array($c)) { continue; }
+            $checks[] = ['name' => health_clean_string($c['name'] ?? null, 120) ?? '', 'rcode' => health_clean_string($c['rcode'] ?? null, 16),
+                         'ms' => health_clamp_float($c['ms'] ?? null, 0, 600000), 'ok' => !empty($c['ok'])];
+        }
+        db()->prepare('INSERT INTO firewall_dns_health (firewall_id, ok, response_ms, checks, failing_since, checked_at)
+                       VALUES (?, ?, ?, ?, IF(? = 1, NULL, NOW()), NOW())
+                       ON DUPLICATE KEY UPDATE failing_since = IF(VALUES(ok) = 1, NULL, COALESCE(failing_since, NOW())),
+                           ok = VALUES(ok), response_ms = VALUES(response_ms), checks = VALUES(checks), checked_at = NOW()')
+            ->execute([$firewallId, $ok ? 1 : 0, $ms !== null ? (int)round($ms) : null, json_encode($checks), $ok ? 1 : 0]);
+        return 1;
+    }
+}
+
+if (!function_exists('health_ingest_packages')) {
+    /** The packages with updates, replacing the previous list (the agent refreshes it at most every six hours). */
+    function health_ingest_packages(int $firewallId, array $pkg): int {
+        $rows = [];
+        foreach (array_slice((array)($pkg['packages'] ?? []), 0, 300) as $p) {
+            $name = is_array($p) ? health_clean_string($p['name'] ?? null, 80) : null;
+            if ($name === null || !preg_match('/^[A-Za-z0-9_.+@-]+$/', $name)) { continue; }
+            $rows[$name] = [health_clean_string($p['from'] ?? null, 40) ?? '', health_clean_string($p['to'] ?? null, 40) ?? ''];
+        }
+        $checked = isset($pkg['checked_at']) && is_numeric($pkg['checked_at']) ? date('Y-m-d H:i:s', (int)$pkg['checked_at']) : date('Y-m-d H:i:s');
+        $pdo = db();
+        $pdo->prepare('DELETE FROM firewall_package_updates WHERE firewall_id = ?')->execute([$firewallId]);
+        $ins = $pdo->prepare('INSERT INTO firewall_package_updates (firewall_id, name, current_version, new_version, checked_at) VALUES (?, ?, ?, ?, ?)');
+        foreach ($rows as $name => [$from, $to]) {
+            $ins->execute([$firewallId, $name, $from, $to, $checked]);
+        }
+        $pdo->prepare('UPDATE firewalls SET packages_checked_at = ? WHERE id = ?')->execute([$checked, $firewallId]);
+        return count($rows);
     }
 }
 

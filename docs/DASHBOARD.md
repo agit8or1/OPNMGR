@@ -68,10 +68,17 @@ security (findings, risk distribution, reputation and Geo-IP coverage, feed heal
 services, certificate expiry, update compliance), maintenance (updates, reboots, backup compliance and failures,
 drift, maintenance windows, deployments, failed tasks), system (management server, agent versions and connectivity,
 command queue, storage, scheduled jobs, integrations) and customers (customer health, customers needing attention,
-lowest health, incidents per customer, site availability, favourites, one customer's overview). Widgets that need
-telemetry OPNManager does not collect yet are listed as unavailable with the reason: DNS health and per-package
-updates. Top blocked countries and top blocked services use agent 1.9.0 telemetry (3.107.0) and say *not measured*
-until a firewall in view reports.
+lowest health, incidents per customer, site availability, favourites, one customer's overview). A widget whose
+data OPNManager does not collect is listed as unavailable with the reason instead of drawing zeros. Top blocked
+countries and top blocked services use agent 1.9.0 telemetry (3.107.0) and say *not measured* until a firewall in view
+reports. Agent 1.9.3 (3.111.0) adds:
+
+- **CPU** in the firewall list: utilisation since the previous check-in (from `kern.cp_time`, not the load average);
+  *n/a* for older agents or a reading older than 15 minutes.
+- **DNS health**: whether each firewall's own resolver (Unbound on 127.0.0.1) answers two well-known names, and how
+  fast; failing resolvers first, with when they started failing; *Not reported* for older agents.
+- **Package updates**: packages with an update per firewall, from `pkg upgrade -n` (not the GUI's possibly stale
+  `/tmp/pkg_upgrade.json`), refreshed at most every six hours by a detached process so a check-in never waits.
 
 Every widget header has *Refresh*, *Full screen* (Escape closes it), *Collapse* and *Settings* (title, own refresh
 interval, its own customer or site filter instead of the dashboard's, and options of that widget). Removing a widget

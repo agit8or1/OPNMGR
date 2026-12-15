@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-14'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'One command queue'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'CPU, DNS and package telemetry'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -20,7 +20,7 @@ if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'One command queu
 // source bump here tells every agent to fetch a package that does not exist.
 // inc/agent_version.php aliases LATEST_AGENT_VERSION to it; do not redefine it there.
 // scripts/check_versions.php enforces this against the released artifact.
-if (!defined('AGENT_VERSION')) { define('AGENT_VERSION', '1.9.2'); }
+if (!defined('AGENT_VERSION')) { define('AGENT_VERSION', '1.9.3'); }
 if (!defined('AGENT_VERSION_DATE')) { define('AGENT_VERSION_DATE', '2026-12-14'); }
 // Oldest manager that can serve AGENT_VERSION (1.8.2 sends Ookla results, which
 // 3.80.0 was the first to accept). Written into signed agent release records;
@@ -50,6 +50,17 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.111.0',
+            'date' => '2026-12-14',
+            'type' => 'minor',
+            'title' => 'CPU, DNS and package telemetry',
+            'changes' => [
+                'NEW: Agent 1.9.3 reports CPU utilisation (since the previous check-in, not the load average), whether the firewall\'s own resolver answers and how fast, and the packages with an update (pkg upgrade -n, at most every six hours, in the background so a check-in never waits)',
+                'NEW: Dashboard: the firewall list\'s CPU column shows utilisation; the DNS health and Package updates widgets are available (failing resolvers first, with since when; packages per firewall). Firewalls on older agents say not reported. Migration 0056',
+                'NOTE: Agent 1.9.3 includes 1.9.2 (secrets off the command line, ShellCheck clean); published but held',
+            ]
+        ],
         [
             'version' => '3.110.2',
             'date' => '2026-12-14',

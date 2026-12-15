@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.109.2.
+-- Generated from the reference installation for OPNManager v3.111.0.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -1284,6 +1284,19 @@ CREATE TABLE IF NOT EXISTS `firewall_commands` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `firewall_dns_health` (
+  `firewall_id` int(11) NOT NULL,
+  `ok` tinyint(1) NOT NULL DEFAULT 0,
+  `response_ms` int(11) DEFAULT NULL,
+  `checks` text DEFAULT NULL,
+  `failing_since` datetime DEFAULT NULL,
+  `checked_at` datetime NOT NULL,
+  PRIMARY KEY (`firewall_id`),
+  CONSTRAINT `fk_dns_health_fw` FOREIGN KEY (`firewall_id`) REFERENCES `firewalls` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE IF NOT EXISTS `firewall_gateway_events` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `firewall_id` int(11) NOT NULL,
@@ -1331,6 +1344,18 @@ CREATE TABLE IF NOT EXISTS `firewall_latency` (
   KEY `idx_firewall_time` (`firewall_id`,`measured_at`),
   CONSTRAINT `firewall_latency_ibfk_1` FOREIGN KEY (`firewall_id`) REFERENCES `firewalls` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `firewall_package_updates` (
+  `firewall_id` int(11) NOT NULL,
+  `name` varchar(80) NOT NULL,
+  `current_version` varchar(40) NOT NULL DEFAULT '',
+  `new_version` varchar(40) NOT NULL DEFAULT '',
+  `checked_at` datetime NOT NULL,
+  PRIMARY KEY (`firewall_id`,`name`),
+  CONSTRAINT `fk_pkg_updates_fw` FOREIGN KEY (`firewall_id`) REFERENCES `firewalls` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
@@ -1416,6 +1441,7 @@ CREATE TABLE IF NOT EXISTS `firewall_system_stats` (
   `disk_total_gb` int(11) DEFAULT NULL,
   `disk_used_gb` int(11) DEFAULT NULL,
   `disk_percent` decimal(5,2) DEFAULT NULL,
+  `cpu_percent` decimal(5,1) DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_firewall_time` (`firewall_id`,`recorded_at`),
   CONSTRAINT `firewall_system_stats_ibfk_1` FOREIGN KEY (`firewall_id`) REFERENCES `firewalls` (`id`) ON DELETE CASCADE
@@ -1663,6 +1689,10 @@ CREATE TABLE IF NOT EXISTS `firewalls` (
   `location_source` varchar(16) DEFAULT NULL COMMENT 'manual | site | customer | geoip',
   `location_label` varchar(255) DEFAULT NULL COMMENT 'Where the location came from (address found, or "set manually")',
   `block_telemetry_at` datetime DEFAULT NULL,
+  `cpu_percent` decimal(5,1) DEFAULT NULL,
+  `cpu_cores` smallint(6) DEFAULT NULL,
+  `cpu_at` datetime DEFAULT NULL,
+  `packages_checked_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `hardware_id` (`hardware_id`),
   UNIQUE KEY `uuid` (`uuid`),
@@ -3478,4 +3508,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0052_t
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0053_block_telemetry.sql', '8d33b04b20e008203c0c2165a1dc6ffcfdefbbff2e4cc028b9c7eba034b09aa0');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0054_speedtest_sites.sql', '7b1894f366948ba16de63d9a18e7673e52b46710bea1b5f41810e0124aedf65e');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0055_totp_replay.sql', 'b1b706f1ab04402b07e4d1ddfb2a69c86c288037b8a0f8ce3f144c35c3834bbc');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0056_dashboard_telemetry.sql', '82368a9e85b86ce1eeeb545ba65701542108146f94fc26abd876e938957bf580');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

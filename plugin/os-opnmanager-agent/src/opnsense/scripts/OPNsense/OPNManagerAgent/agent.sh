@@ -25,7 +25,7 @@
 # POSSIBILITY OF SUCH DAMAGE.
 
 # OPNManager Agent - Centralized firewall management agent for OPNsense
-AGENT_VERSION="1.9.2"
+AGENT_VERSION="1.9.3"
 
 # Private state and scratch directory (1.9.2). Everything the agent writes lives here, root-only, instead of under
 # /tmp with fixed names: the agent runs as root, so a predictable /tmp path is one another local user can pre-create

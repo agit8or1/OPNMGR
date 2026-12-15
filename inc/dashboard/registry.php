@@ -113,9 +113,8 @@ if (!function_exists('dashboard_widget_registry')) {
             'net_history' => $w(['name' => 'Gateway outages', 'category' => 'network', 'icon' => 'chart-column', 'cap' => 'health.view',
                 'description' => 'Gateways going down per day, from recorded state changes.', 'w' => 4, 'h' => 3, 'renderer' => 'timeline',
                 'options' => ['days' => ['type' => 'enum', 'values' => [7, 14, 30], 'label' => 'Days', 'default' => 14]]]),
-            'dns_health' => $w(['name' => 'DNS health', 'category' => 'network', 'icon' => 'globe', 'w' => 4, 'h' => 3,
-                'description' => 'Resolver availability and response time.', 'available' => false,
-                'needs' => 'The agent does not report DNS resolver checks yet.']),
+            'dns_health' => $w(['name' => 'DNS health', 'category' => 'network', 'icon' => 'globe', 'cap' => 'health.view', 'w' => 6, 'h' => 4,
+                'description' => 'Whether each firewall\'s own resolver answers, and how fast (agent 1.9.3).', 'renderer' => 'table', 'options' => ['rows' => $limit]]),
 
             // --- VPN -------------------------------------------------------------------------------------------------
             'vpn_summary' => $w(['name' => 'Active VPN tunnels', 'category' => 'vpn', 'icon' => 'lock', 'cap' => 'vpn.view',
@@ -159,9 +158,8 @@ if (!function_exists('dashboard_widget_registry')) {
             // --- maintenance -----------------------------------------------------------------------------------------
             'updates' => $w(['name' => 'Firmware updates available', 'category' => 'maintenance', 'icon' => 'download',
                 'description' => 'Firewalls with an update waiting: running and available version.', 'w' => 6, 'h' => 4, 'renderer' => 'table', 'options' => ['rows' => $limit]]),
-            'package_updates' => $w(['name' => 'Package updates', 'category' => 'maintenance', 'icon' => 'box', 'w' => 4, 'h' => 3,
-                'description' => 'Plugins and packages with updates.', 'available' => false,
-                'needs' => 'Agents report one update flag per firewall, not per package.']),
+            'package_updates' => $w(['name' => 'Package updates', 'category' => 'maintenance', 'icon' => 'box', 'w' => 6, 'h' => 4,
+                'description' => 'Plugins and packages with updates, per firewall (agent 1.9.3).', 'renderer' => 'table', 'options' => ['rows' => $limit]]),
             'reboots' => $w(['name' => 'Pending reboots', 'category' => 'maintenance', 'icon' => 'power-off',
                 'description' => 'Firewalls that need a reboot to finish an update.', 'w' => 4, 'h' => 3, 'renderer' => 'table', 'options' => ['rows' => $limit]]),
             'backup_compliance' => $w(['name' => 'Backup compliance', 'category' => 'compliance', 'icon' => 'box-archive', 'cap' => 'backup.view',

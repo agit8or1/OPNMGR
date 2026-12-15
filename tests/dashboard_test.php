@@ -94,7 +94,9 @@ foreach ($reg as $id => $d) {
 }
 T::ok(!$missing, 'every widget has a provider, a renderer, sane sizes, a known capability and category: ' . implode('; ', $missing));
 T::ok(count($reg) >= 40, 'the catalog offers ' . count($reg) . ' widgets');
-T::ok(!$reg['dns_health']['available'] && !$reg['package_updates']['available'], 'widgets without telemetry are registered as unavailable rather than drawn with zeros');
+// 3.111.0: DNS health and package updates are backed by agent 1.9.3 telemetry; anything still unavailable says why.
+T::ok($reg['dns_health']['available'] && $reg['package_updates']['available'], 'DNS health and package updates are available (agent 1.9.3 telemetry)');
+T::ok(!array_filter($reg, fn($d) => !$d['available'] && trim((string)$d['needs']) === ''), 'any widget still waiting for data says what it needs');
 // 3.107.0: blocked countries and services have data from agent 1.9.0; with no reporting firewall they say "not measured", never zero.
 T::ok($reg['sec_blocked_countries']['available'] && $reg['sec_blocked_services']['available'], 'blocked countries and services are backed by agent telemetry');
 $bw = dashboard_provider_sec_blocked_services(new DashCtx([], 0), ['rows' => 5], [], []);
@@ -245,8 +247,29 @@ $ids = array_column($out['widgets']['inventory']['rows'], 'id');
 T::ok(in_array($F['a1'], $ids, true) && in_array($F['b1'], $ids, true), 'an administrator\'s inventory includes both customers');
 T::ok(collect_contains($out['widgets']['attention']['rows'], 'Gateway WAN_GW is down'), 'needs attention lists the open incident');
 T::ok(($out['widgets']['security']['rows'][count($out['widgets']['security']['rows']) - 1]['unavailable'] ?? false) === true, 'blocked connections are "not measured", not zero');
-$un = dashboard_data($req(['dns_health']), [], false);
-T::ok(!empty($un['widgets']['dns_health']['unavailable']) && $un['widgets']['dns_health']['needs'] !== '', 'a widget without telemetry returns why, not numbers');
+// 3.111.0: telemetry from agent 1.9.3 - ingested, then shown; firewalls that do not report say so instead of zeros.
+require_once TEST_ROOT . '/inc/firewall_health.php';
+health_ingest($F['a1'], ['cpu' => ['percent' => 37.5, 'cores' => 4],
+                         'dns' => ['ok' => true, 'ms' => 12, 'checks' => [['name' => 'opnsense.org', 'rcode' => 'NOERROR', 'ms' => 12, 'ok' => true]]],
+                         'packages' => ['checked_at' => time(), 'packages' => [['name' => 'unbound', 'from' => '1.26.2_1', 'to' => '1.26.3'], ['name' => 'bad;name', 'from' => '1', 'to' => '2']]]]);
+health_ingest($F['b1'], ['dns' => ['ok' => false, 'ms' => null, 'checks' => [['name' => 'opnsense.org', 'rcode' => 'SERVFAIL', 'ms' => null, 'ok' => false]]]]);
+$tele = dashboard_data($req(['dns_health', 'package_updates', 'inventory']), [], false)['widgets'];
+$dnsBy = []; foreach ($tele['dns_health']['rows'] as $r) { $dnsBy[$r['cells']['fw']['text']] = $r['cells']['state']['text']; }
+$hn = db()->prepare('SELECT hostname FROM firewalls WHERE id = ?');
+$hn->execute([$F['a1']]); $a1 = (string)$hn->fetchColumn(); $hn->execute([$F['b1']]); $b1 = (string)$hn->fetchColumn();
+T::eq('Answering', $dnsBy[$a1] ?? null, 'DNS health: a firewall whose resolver answers');
+T::ok(str_starts_with((string)($dnsBy[$b1] ?? ''), 'Failing since'), 'DNS health: a failing resolver, with since when');
+T::ok(in_array('Not reported', $dnsBy, true), 'DNS health: firewalls without agent 1.9.3 say not reported, not failing');
+T::eq('Failing since', substr((string)$tele['dns_health']['rows'][0]['cells']['state']['text'], 0, 13), 'failing resolvers are listed first');
+$pk = $tele['package_updates']['rows'];
+T::ok(count($pk) === 1 && $pk[0]['cells']['fw']['text'] === $a1 && $pk[0]['cells']['n']['text'] === '1' && str_contains($pk[0]['cells']['pk']['text'], 'unbound 1.26.3'),
+      'package updates: listed per firewall; a malformed package name is dropped');
+$cpuBy = array_column($tele['inventory']['rows'], 'cpu', 'id');
+$others = array_diff_key($cpuBy, [$F['a1'] => 1]);
+T::ok(($cpuBy[$F['a1']] ?? null) === 37.5 && $others && !array_filter($others, fn($v) => $v !== null), 'inventory CPU: utilisation where reported, null (n/a) elsewhere');
+db()->prepare('UPDATE firewalls SET cpu_at = NOW() - INTERVAL 1 HOUR WHERE id = ?')->execute([$F['a1']]);
+$cpuBy = array_column(dashboard_data($req(['inventory']), [], false)['widgets']['inventory']['rows'], 'cpu', 'id');
+T::ok(array_key_exists($F['a1'], $cpuBy) && $cpuBy[$F['a1']] === null, 'a CPU reading older than 15 minutes is not shown as current');
 // 3.108.2: each inventory row carries whether its Launch (remote session) button can work.
 $invRows = array_column($out['widgets']['inventory']['rows'], null, 'id');
 $launchPf = db()->prepare('SELECT platform_family FROM firewalls WHERE id = ?');

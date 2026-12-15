@@ -1,0 +1,7 @@
+Updating OPNsense repository catalogue...
+OPNsense repository is up to date.
+All repositories are up to date.
+Checking for upgrades (56 candidates): .......... done
+Processing candidates (56 candidates): . done
+Checking integrity... done (0 conflicting)
+Your packages are up to date.
