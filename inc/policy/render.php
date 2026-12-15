@@ -61,6 +61,7 @@ require_once __DIR__ . '/model.php';
 require_once __DIR__ . '/assignment.php';
 require_once __DIR__ . '/render_openvpn.php';
 require_once __DIR__ . '/render_ipsec.php';
+require_once __DIR__ . '/render_openvpn_s2s.php';
 
 const POLICY_MARKER_RE = '/\s*\[opnmgr:tpl=(\d+):obj=([a-z0-9_]+)(:bottom)?\]\s*$/';
 
@@ -534,6 +535,9 @@ if (!function_exists('policy_concrete_objects')) {
             if ($c['type'] === 'ipsec_site_to_site') {
                 foreach (['LOCAL', 'REMOTE'] as $sfx) { $tplAliases[strtolower('OPNMGR_IPSEC_' . (int)($c['link_id'] ?? 0) . '_' . $sfx)] = 'network'; }
             }
+            if ($c['type'] === 'openvpn_site_to_site') {
+                foreach (['LOCAL', 'REMOTE'] as $sfx) { $tplAliases[strtolower(policy_ovpns2s_alias((int)($c['link_id'] ?? 0), $sfx))] = 'network'; }
+            }
             if ($c['type'] === 'openvpn_remote_access' && ($c['access_mode'] ?? 'split') === 'split') {
                 $tplAliases[strtolower(policy_ovpn_alias_name((int)($c['server_id'] ?? 0)))] = 'network';
             }
@@ -706,6 +710,10 @@ if (!function_exists('policy_concrete_objects')) {
 
                 case 'ipsec_site_to_site':
                     $objects = array_merge($objects, policy_ipsec_objects($c, $ctx, $checkIface, $errors, $where));
+                    break;
+
+                case 'openvpn_site_to_site':
+                    $objects = array_merge($objects, policy_ovpns2s_objects($c, $ctx, $checkIface, $errors, $where));
                     break;
 
                 case 'dns_servers':
@@ -1025,6 +1033,7 @@ if (!function_exists('policy_plan')) {
                          'wg_remove' => 'wireguard_site_to_site',
                          'ovpn_server' => 'openvpn_remote_access', 'ovpn_remove' => 'openvpn_remote_access',
                          'ipsec_conn' => 'ipsec_site_to_site', 'ipsec_remove' => 'ipsec_site_to_site',
+                         'ovpns2s_instance' => 'openvpn_site_to_site', 'ovpns2s_remove' => 'openvpn_site_to_site',
                          'dnsbl' => 'dns_blocklist', 'dnsbl_cron' => 'dns_blocklist', 'upnp_off' => 'upnp_disable'][$o['kind']];
             if (($o['alias_type'] ?? '') === 'external') { $kindType = 'emergency_table'; }
             $compat = policy_component_compat($kindType, $family, $dialect);
@@ -1095,6 +1104,7 @@ if (!function_exists('policy_plan')) {
             policy_plan_wireguard($doc, $root, $tpl, $objects, $plan, $ctx);
             policy_plan_openvpn($doc, $root, $tpl, $objects, $plan);
             policy_plan_ipsec($doc, $root, $tpl, $objects, $plan);
+            policy_plan_ovpn_s2s($doc, $root, $tpl, $objects, $plan);
         }
         policy_plan_management_path($objects, $configAliases, $ctx['manager_ips'] ?? [], $plan);
 
