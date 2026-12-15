@@ -243,6 +243,26 @@ if (!function_exists('policy_component_catalog')) {
                 ],
                 'sync' => ['ipsec', 'aliases', 'rules'],
             ],
+            // VPN Manager: an edit of ONE WireGuard peer that was made by hand on the firewall (not by OPNManager), named by
+            // its uuid. Sets enabled, name, allowed IPs, endpoint and keepalive; never the keys. Internal: written only
+            // by the hand-made VPN service (inc/vpn/hand_made.php) and rendered only on the firewall it names.
+            'wireguard_peer_edit' => [
+                'label'    => 'Edit of a hand-made WireGuard peer (VPN Manager)',
+                'internal' => true,
+                'fields'   => [
+                    'firewall_id'   => ['int', true, null],
+                    'peer_uuid'     => ['text', true, null],
+                    'pubkey_sha256' => ['text', true, null],
+                    'previous_name' => ['text', false, ''],
+                    'enabled'       => ['bool', false, true],
+                    'name'          => ['text', true, null],
+                    'tunneladdress' => ['list:network', true, null],
+                    'serveraddress' => ['text', false, ''],
+                    'serverport'    => ['text', false, ''],
+                    'keepalive'     => ['int', false, 0],
+                ],
+                'sync' => ['wireguard'],
+            ],
             // Security Center (3.98.0): the pf table emergency blocks are added to at runtime (an OPNsense "external"
             // alias), and the rules that block it in both directions. Entries are never part of the configuration.
             'emergency_table' => [
@@ -657,6 +677,9 @@ if (!function_exists('policy_component_compat')) {
             'ipsec_site_to_site' => $family === 'opnsense'
                 ? ['supported' => true, 'reason' => '', 'target' => 'OPNsense/Swanctl (connection, local, remote, child) + IPsec pre-shared key + aliases + MVC rule']
                 : $no('IPsec links are implemented for OPNsense only (pfSense keeps IPsec in a different configuration layout)'),
+            'wireguard_peer_edit' => $family === 'opnsense'
+                ? ['supported' => true, 'reason' => '', 'target' => 'OPNsense/wireguard/client (one existing peer, by uuid)']
+                : $no('Editing hand-made WireGuard peers is implemented for OPNsense only'),
             'emergency_table' => $family === 'opnsense' && $aliases === 'mvc'
                 ? ['supported' => true, 'reason' => '', 'target' => 'external alias OPNMGR_EMERGENCY + MVC rules']
                 : $no('Emergency blocking uses an OPNsense "External (advanced)" alias; it is not implemented for this platform'),
