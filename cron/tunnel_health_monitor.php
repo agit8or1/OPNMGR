@@ -27,6 +27,7 @@ cron_run_begin('tunnel_health_monitor');
 
 require_once __DIR__ . '/../inc/logging.php';
 require_once __DIR__ . '/../inc/ssh_host.php';
+require_once __DIR__ . '/../inc/agent_commands.php';
 
 require_once __DIR__ . '/../inc/secrets.php';
 // Prevent overlapping runs
@@ -154,17 +155,25 @@ foreach ($sessions as $session) {
             // Key rejected — queue re-deployment via agent and skip this cycle
             echo "[{$now}]   SSH key rejected for fw#{$fw_id} ({$fw_ip}), queuing key re-deploy\n";
 
-            // Queue the public key deployment command
+            // Re-deploy the public key through the catalogue's ssh_key_deploy action (3.110.2): validated and quoted by
+            // opnmgr_authorized_key_command(), with action, risk and audit. It used to insert raw shell with the key in
+            // double quotes after addslashes() (which does not neutralise $ or backticks), and to do so every two
+            // minutes while the key kept failing; one deploy is now queued at a time, at most every 30 minutes.
             if (!empty($session['ssh_public_key'])) {
-                $pub_key = $session['ssh_public_key'];
-                $deploy_cmd = sprintf(
-                    'mkdir -p /root/.ssh && chmod 700 /root/.ssh && grep -qF "%s" /root/.ssh/authorized_keys 2>/dev/null || echo "%s" >> /root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys && echo SSH_KEY_DEPLOYED',
-                    addslashes($pub_key),
-                    addslashes($pub_key)
-                );
-                $pdo->prepare("INSERT INTO firewall_commands (firewall_id, command, description, status) VALUES (?, ?, ?, 'pending')")
-                    ->execute([$fw_id, $deploy_cmd, 'Auto-heal: re-deploy SSH public key']);
-                echo "[{$now}]   Queued key re-deploy command for fw#{$fw_id}\n";
+                $recent = $pdo->prepare("SELECT COUNT(*) FROM firewall_commands WHERE firewall_id = ? AND action = 'ssh_key_deploy'
+                                         AND (status IN ('pending','sent') OR created_at > NOW() - INTERVAL 30 MINUTE)");
+                $recent->execute([$fw_id]);
+                if ((int)$recent->fetchColumn() > 0) {
+                    echo "[{$now}]   Key re-deploy already queued or recent for fw#{$fw_id}; not queuing another\n";
+                } else {
+                    $built = build_structured_command('ssh_key_deploy', ['public_key' => (string)$session['ssh_public_key']], platform_firewall((int)$fw_id));
+                    $queued = $built['ok']
+                        ? queue_firewall_command((int)$fw_id, $built['command'], 'Auto-heal: re-deploy SSH public key',
+                            ['is_raw' => false, 'action' => 'ssh_key_deploy', 'parameters' => [], 'risk' => $built['risk']])
+                        : ['ok' => false, 'error' => $built['error']];
+                    echo $queued['ok'] ? "[{$now}]   Queued key re-deploy command for fw#{$fw_id}\n"
+                                       : "[{$now}]   Key re-deploy refused for fw#{$fw_id}: {$queued['error']}\n";
+                }
             }
 
             log_warning('TUNNEL', "Auto-heal: SSH key rejected for session #{$sid}, queued re-deploy", null, $fw_id);

@@ -346,6 +346,10 @@ jobs:
       # The enrolment secret must stay Base32 and the QR must stay local. Both
       # halves failed silently before: a wrong encoding just means the code
       # never matches, and a third-party QR still renders a picture.
+      # 3.110.2: every firewall command goes through queue_firewall_command(); a direct insert fails this suite.
+      - name: Command queue routing suite
+        run: php tests/command_queue_routing_test.php
+
       - name: Two-factor enrolment suite
         run: php tests/twofactor_test.php
 

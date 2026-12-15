@@ -44,24 +44,22 @@ try {
     }
     
     // Queue command to restart agent
-    $restart_cmd = "#!/bin/sh
-# Kill and restart agent
-pkill -9 -f opnsense_agent.sh
-sleep 2
-/usr/local/bin/opnsense_agent.sh &
-echo 'Agent restarted'";
-    
-    $stmt = db()->prepare("
-        INSERT INTO firewall_commands (firewall_id, command, description, command_type, status)
-        VALUES (?, ?, ?, 'shell', 'pending')
-    ");
-    $stmt->execute([
-        $firewall_id,
-        $restart_cmd,
-        'Agent restart - manual reset'
-    ]);
-    
-    // Also force immediate checkin by touching flag file (would need agent to check, but let's queue it)
+    // The catalogue's agent_restart action (3.110.2, roadmap security.direct_queue_writes). This used to insert a
+    // raw script that killed "opnsense_agent.sh" and started /usr/local/bin/opnsense_agent.sh - neither of which is
+    // the agent's name or path, so the reset never restarted anything.
+    require_once __DIR__ . '/../inc/agent_commands.php';
+    $built = build_structured_command('agent_restart', [], platform_firewall((int)$firewall_id));
+    if (!$built['ok']) {
+        echo json_encode(['success' => false, 'error' => $built['error']]);
+        exit;
+    }
+    $queued = queue_firewall_command((int)$firewall_id, $built['command'], 'Agent restart - manual reset',
+        ['is_raw' => false, 'action' => 'agent_restart', 'parameters' => [], 'risk' => $built['risk']]);
+    if (!$queued['ok']) {
+        echo json_encode(['success' => false, 'error' => $queued['error']]);
+        exit;
+    }
+
     log_event('info', 'AGENT', "Queued agent restart for firewall #{$firewall_id} ({$firewall['hostname']})");
     
     echo json_encode([

@@ -48,23 +48,29 @@ try {
     }
 
     // Check if a reboot command is already queued
-    $stmt = db()->prepare("SELECT id FROM firewall_commands WHERE firewall_id = ? AND (command LIKE '%shutdown -r%' OR command LIKE '%/sbin/reboot%') AND status IN ('pending', 'sent') LIMIT 1");
+    $stmt = db()->prepare("SELECT id FROM firewall_commands WHERE firewall_id = ? AND (action = 'reboot' OR command LIKE '%shutdown -r%' OR command LIKE '%/sbin/reboot%') AND status IN ('pending', 'sent') LIMIT 1");
     $stmt->execute([$firewall_id]);
     if ($stmt->fetch()) {
         echo json_encode(['success' => false, 'message' => 'Reboot already queued for this firewall']);
         exit;
     }
 
-    // Queue reboot command - use /sbin/reboot (works reliably on FreeBSD/OPNsense)
-    $reboot_command = '/sbin/reboot';
-
-    $stmt = db()->prepare("
-        INSERT INTO firewall_commands (firewall_id, command, description, status, created_at)
-        VALUES (?, ?, 'Reboot firewall', 'pending', NOW())
-    ");
-    $stmt->execute([$firewall_id, $reboot_command]);
-
-    $command_id = db()->lastInsertId();
+    // The catalogue's reboot action (3.110.2, roadmap security.direct_queue_writes): platform gate, risk
+    // classification and audit, and a one-minute delay so the agent can report the command before the reboot.
+    // This used to insert a raw "/sbin/reboot" directly into the queue.
+    require_once __DIR__ . '/../inc/agent_commands.php';
+    $built = build_structured_command('reboot', ['delay_minutes' => 1], platform_firewall($firewall_id));
+    if (!$built['ok']) {
+        echo json_encode(['success' => false, 'message' => $built['error']]);
+        exit;
+    }
+    $queued = queue_firewall_command($firewall_id, $built['command'], 'Reboot firewall',
+        ['is_raw' => false, 'action' => 'reboot', 'parameters' => ['delay_minutes' => 1], 'risk' => $built['risk']]);
+    if (!$queued['ok']) {
+        echo json_encode(['success' => false, 'message' => $queued['error']]);
+        exit;
+    }
+    $command_id = $queued['command_id'];
 
     // Clear reboot_required flag since we're rebooting
     $stmt = db()->prepare("UPDATE firewalls SET reboot_required = 0 WHERE id = ?");

@@ -90,8 +90,9 @@ check('a well-formed key yields a command', is_string(opnmgr_authorized_key_comm
 check('a key with a newline is refused', opnmgr_authorized_key_command("ssh-rsa AAAA\nssh-rsa BBBB") === null);
 check('a key with shell syntax is refused', opnmgr_authorized_key_command('ssh-rsa AAAA $(id)') === null);
 check('a key with options is refused', opnmgr_authorized_key_command('command="sh" ssh-rsa AAAA') === null);
-check('onboarding no longer ships a built-in key',
-    !str_contains($src('api/auto_onboard_firewall.php'), 'AAAAC3NzaC1lZDI1NTE5AAAAIBiN17ZRfM'));
+// 3.110.2: the onboarding script (which once shipped a built-in key) was removed; nothing ships the old key.
+check('no source file ships the former built-in onboarding key',
+    trim((string)shell_exec('cd ' . escapeshellarg($root) . ' && git grep -l AAAAC3NzaC1lZDI1NTE5AAAAIBiN17ZRfM -- . ":!tests" 2>/dev/null')) === '');
 
 // --- auth ---------------------------------------------------------------------
 $bfp = $src('inc/brute_force_protection.php');

@@ -47,17 +47,19 @@ $timeout = (int)($opts['timeout'] ?? 300);
 /** Ask the firewall for its own host key fingerprints, over the agent channel. */
 function agent_host_key_fingerprints(int $firewallId, int $timeout): array
 {
-    // OPNsense keeps host keys in /conf/sshd; the base and package paths are
-    // checked too, because which one is in use depends on the sshd build.
-    $cmd = "for f in /conf/sshd/ssh_host_*_key.pub /usr/local/etc/ssh/ssh_host_*_key.pub "
-         . "/etc/ssh/ssh_host_*_key.pub; do [ -f \"\$f\" ] && ssh-keygen -lf \"\$f\"; done";
-
-    $stmt = db()->prepare(
-        "INSERT INTO firewall_commands (firewall_id, command, description, status)
-         VALUES (?, ?, 'Report SSH host key fingerprints for pinning', 'pending')"
-    );
-    $stmt->execute([$firewallId, $cmd]);
-    $id = (int) db()->lastInsertId();
+    // The catalogue's read-only ssh_host_keys action (3.110.2, roadmap security.direct_queue_writes); it checks
+    // /conf/sshd and the base and package paths, because which one is in use depends on the sshd build.
+    require_once __DIR__ . '/../inc/agent_commands.php';
+    $built = build_structured_command('ssh_host_keys', [], platform_firewall($firewallId));
+    if (!$built['ok']) {
+        return [];
+    }
+    $q = queue_firewall_command($firewallId, $built['command'], 'Report SSH host key fingerprints for pinning',
+        ['is_raw' => false, 'action' => 'ssh_host_keys', 'parameters' => [], 'risk' => $built['risk']]);
+    if (!$q['ok']) {
+        return [];
+    }
+    $id = (int) $q['command_id'];
 
     $deadline = time() + $timeout;
     while (time() < $deadline) {

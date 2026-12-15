@@ -87,21 +87,13 @@ try {
             continue;
         }
 
-        // Queue the speedtest
-        $insert_stmt = db()->prepare('
-            INSERT INTO firewall_commands
-            (firewall_id, command_type, command, description, status, created_at)
-            VALUES (?, ?, ?, ?, ?, NOW())
-        ');
+        // Queue the speedtest through the shared queue (3.110.2).
         require_once __DIR__ . '/../inc/speedtest.php';
-        require_once __DIR__ . '/../inc/platform/platform.php';
-        $insert_stmt->execute([
-            $fw_id,
-            'speedtest',
-            speedtest_command_for(platform_firewall((int)$fw_id) ?? []),
-            'Automatic scheduled speedtest (every ' . $interval . 'h) - ' . date('Y-m-d H:i:s'),
-            'pending'
-        ]);
+        $queued = speedtest_queue((int)$fw_id, 'Automatic scheduled speedtest (every ' . $interval . 'h) - ' . date('Y-m-d H:i:s'));
+        if (!$queued['ok']) {
+            error_log("[SpeedTest Scheduler] FW$fw_id: not queued: {$queued['error']}");
+            continue;
+        }
 
         error_log("[SpeedTest Scheduler] FW$fw_id: Speedtest command queued (interval: {$interval}h)");
     }

@@ -69,15 +69,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             echo json_encode(['ok' => false, 'error' => 'A speed test is already queued for this firewall; wait for it to finish']);
             exit;
         }
-        $cmd = speedtest_command_for($fw, $sid);
-        if (!str_contains($cmd, 'ookla_server=' . $sid)) {
+        if (!str_contains(speedtest_command_for(['id' => 0] + $fw, $sid), 'ookla_server=' . $sid)) {
             echo json_encode(['ok' => false, 'error' => "This firewall's agent cannot test against a chosen site; update the agent"]);
             exit;
         }
-        db()->prepare("INSERT INTO firewall_commands (firewall_id, command, description, command_type, status, queued_by_user_id, queued_by_username)
-                       VALUES (?, ?, ?, 'speedtest', 'pending', ?, ?)")
-            ->execute([$fid, $cmd, "Speed test against Ookla site #{$sid}", $_SESSION['user_id'] ?? null, $_SESSION['username'] ?? null]);
-        echo json_encode(['ok' => true, 'command_id' => (int)db()->lastInsertId()]);
+        $queued = speedtest_queue($fid, "Speed test against Ookla site #{$sid}", $sid);   // shared queue (3.110.2)
+        echo json_encode($queued['ok'] ? ['ok' => true, 'command_id' => $queued['command_id']] : ['ok' => false, 'error' => $queued['error']]);
         exit;
     }
     if ($action !== 'discover') {

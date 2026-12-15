@@ -73,9 +73,11 @@ try {
     // reach only agents that understand them.
     require_once __DIR__ . '/../inc/speedtest.php';
     require_once __DIR__ . '/../inc/platform/platform.php';
-    $stmt = db()->prepare("INSERT INTO firewall_commands (firewall_id, command, description, command_type, status, queued_by_user_id, queued_by_username) VALUES (?, ?, 'On-demand bandwidth test via iperf3', 'speedtest', 'pending', ?, ?)");
-    $stmt->execute([$firewall_id, speedtest_command_for(platform_firewall((int)$firewall_id) ?? []),
-                    $_SESSION['user_id'] ?? null, $_SESSION['username'] ?? null]);
+    $queued = speedtest_queue((int)$firewall_id, 'On-demand bandwidth test');   // shared queue (3.110.2)
+    if (!$queued['ok']) {
+        echo json_encode(['success' => false, 'error' => $queued['error']]);
+        exit;
+    }
 
     echo json_encode([
         'success' => true,

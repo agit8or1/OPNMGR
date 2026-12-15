@@ -68,21 +68,15 @@ try {
     // The agent's run_speedtest function will use iperf3 to test to this manager
     // Results are returned via agent check-in and recorded in bandwidth_tests table
 
-    // Queue command for agent to run built-in speedtest (uses iperf3)
-    $stmt = db()->prepare("
-        INSERT INTO firewall_commands (firewall_id, command, description, command_type, status, queued_by_user_id, queued_by_username)
-        VALUES (?, ?, ?, 'speedtest', 'pending', ?, ?)
-    ");
+    // Through the shared queue (3.110.2).
     require_once __DIR__ . '/../inc/speedtest.php';
-    require_once __DIR__ . '/../inc/platform/platform.php';
-    $stmt->execute([
-        $firewall_id,
-        speedtest_command_for(platform_firewall((int)$firewall_id) ?? []),
-        'Bandwidth test via iperf3 (ID: ' . $test_id . ')',
-        $_SESSION['user_id'] ?? null,
-        $_SESSION['username'] ?? null,
-    ]);
-    
+    $queued = speedtest_queue((int)$firewall_id, 'Bandwidth test (ID: ' . $test_id . ')');
+    if (!$queued['ok']) {
+        db()->prepare("UPDATE bandwidth_tests SET test_status = 'failed', error_message = ? WHERE id = ?")->execute([substr($queued['error'], 0, 250), $test_id]);
+        echo json_encode(['success' => false, 'error' => $queued['error']]);
+        exit;
+    }
+
     echo json_encode([
         'success' => true,
         'test_id' => $test_id,

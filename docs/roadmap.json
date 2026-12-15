@@ -872,8 +872,10 @@
     },
     {
       "id": "security.direct_queue_writes", "category": "security", "title": "Route every firewall command through the shared queue",
-      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "Found 2026-12-14 while fixing security.ssh_rule_queue: about fifteen older files insert shell commands into firewall_commands directly (for example the tunnel monitor's SSH key re-deploy, api/tunnel_close.php, api/reboot_firewall.php, api/queue_os_update.php, scripts/manage_ssh_keys.php), so those commands carry no catalogue action, risk classification or audit entry and are delivered as raw commands. Each needs a catalogue action and queue_firewall_command(). Not started."
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.110.2: only queue_firewall_command() inserts into firewall_commands; a CI suite scans every tracked PHP file. New catalogue actions ssh_key_deploy (validated public key, quoted by opnmgr_authorized_key_command) and ssh_host_keys (read-only); speed tests are structured speedtest_run commands. Converted: reboot, agent reset (whose old script restarted nothing), the hourly stale-agent reset (was: kill every process named *agent*, delete /usr/local/bin/*agent*), the tunnel monitor key re-deploy (was: addslashes in double quotes, every two minutes; now one per 30 minutes), key deployment, host-key pinning, four speed-test paths. Removed as unused: api/check_firewall_health.php, api/auto_onboard_firewall.php, api/queue_os_update.php, api/tunnel_close.php, cleanup_agents.php and six CLI debug scripts. Not yet exercised on production.",
+      "implementation": ["inc/agent_commands.php", "inc/speedtest.php", "api/reboot_firewall.php", "api/reset_agent.php", "cron/tunnel_health_monitor.php", "scripts/auto_reset_stale_agents.php", "scripts/manage_ssh_keys.php", "scripts/pin_host_keys.php"],
+      "tests": ["tests/command_queue_routing_test.php"]
     },
     {
       "id": "agent.shell_quality", "category": "agent", "title": "Agent shell script: clear the ShellCheck baseline",

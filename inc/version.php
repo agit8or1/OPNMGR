@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-14'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'SSH rule bypass removed'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'One command queue'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,18 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.110.2',
+            'date' => '2026-12-14',
+            'type' => 'patch',
+            'title' => 'One command queue',
+            'changes' => [
+                'SECURITY: Every firewall command now goes through the shared command queue, with a catalogue action, platform gate, risk and audit entry. Converted: reboot, agent reset, SSH key deployment and re-deployment, host-key pinning and speed tests',
+                'FIXED: The hourly reset for stale agents no longer kills every process with "agent" in its name and deletes /usr/local/bin/*agent*; it queues a narrow agent restart. The manual agent reset restarts the agent (its old script targeted a process and path that do not exist)',
+                'FIXED: The tunnel monitor re-deploys an SSH key at most once every 30 minutes (it queued one every two minutes while a key failed), with the key validated and quoted safely',
+                'REMOVED: Unused legacy writers: the onboarding script, the old OS-update and tunnel-close endpoints, the firewall health auto-restart, cleanup_agents.php and six CLI debug scripts',
+            ]
+        ],
         [
             'version' => '3.110.1',
             'date' => '2026-12-14',

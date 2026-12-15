@@ -339,3 +339,24 @@ if (!function_exists('speedtest_mark_site_used')) {
             ->execute([$firewallId, $serverId]);
     }
 }
+
+if (!function_exists('speedtest_queue')) {
+    /**
+     * Queue a speed test through the shared command queue (3.110.2, roadmap security.direct_queue_writes): action
+     * speedtest_run, platform gate and audit, instead of a direct insert. "run_speedtest ..." is a word the agent handles
+     * itself, not shell. $site: an Ookla server id (test sites); null for the rotation or pinned server.
+     *
+     * @return array{ok:bool, error:string, command_id:int}
+     */
+    function speedtest_queue(int $firewallId, string $description, ?int $site = null): array {
+        require_once __DIR__ . '/agent_commands.php';
+        $fw = platform_firewall($firewallId);
+        if (!$fw) {
+            return ['ok' => false, 'error' => 'Firewall not found', 'command_id' => 0];
+        }
+        $q = queue_firewall_command($firewallId, speedtest_command_for($fw, $site), $description,
+            ['is_raw' => false, 'action' => 'speedtest_run', 'risk' => 'LOW', 'command_type' => 'speedtest',
+             'parameters' => $site !== null ? ['ookla_server' => $site] : []]);
+        return ['ok' => $q['ok'], 'error' => $q['error'], 'command_id' => (int)$q['command_id']];
+    }
+}
