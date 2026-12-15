@@ -1,12 +1,12 @@
 /* VPN topology. Colours come from Bootstrap's theme variables so the page
    follows the dark/light switch; nothing here hardcodes a colour. */
-.vpn-st-up       { --vpn-c: var(--bs-success); }
-.vpn-st-degraded { --vpn-c: var(--bs-warning); }
-.vpn-st-idle     { --vpn-c: var(--bs-info); }
-.vpn-st-down     { --vpn-c: var(--bs-danger); }
-.vpn-st-stale    { --vpn-c: var(--bs-orange, var(--bs-warning)); }
+.vpn-st-up       { --vpn-c: var(--bs-success); --vpn-t: var(--cs-color-status-success-text); }
+.vpn-st-degraded { --vpn-c: var(--bs-warning); --vpn-t: var(--cs-color-status-warning-text); }
+.vpn-st-idle     { --vpn-c: var(--bs-info); --vpn-t: var(--cs-color-status-info-text); }
+.vpn-st-down     { --vpn-c: var(--bs-danger); --vpn-t: var(--cs-color-status-danger-text); }
+.vpn-st-stale    { --vpn-c: var(--bs-orange, var(--bs-warning)); --vpn-t: var(--cs-color-status-warning-text); }
 .vpn-st-unknown,
-.vpn-st-disabled { --vpn-c: var(--bs-secondary); }
+.vpn-st-disabled { --vpn-c: var(--bs-secondary); --vpn-t: var(--cs-color-text-muted); }
 
 .vpn-badge { background: var(--vpn-c, var(--bs-secondary)); color: var(--bs-body-bg); font-weight: 500; }
 .vpn-st-stale.vpn-badge { background: transparent; color: var(--vpn-c); border: 1px dashed var(--vpn-c); }
@@ -27,7 +27,7 @@
 
 .vpn-tile { cursor: pointer; border: 1px solid var(--bs-border-color); border-left: 4px solid var(--vpn-c); border-radius: .375rem;
             padding: .35rem .75rem; min-width: 5.5rem; background: var(--bs-body-bg); }
-.vpn-tile-n { font-size: 1.4rem; line-height: 1.1; color: var(--vpn-c); }
+.vpn-tile-n { font-size: 1.4rem; line-height: 1.1; color: var(--vpn-t, var(--vpn-c)); }   /* text colour: 4.5:1 (ui.accessibility) */
 .vpn-tile-l { font-size: .75rem; color: var(--bs-secondary-color); }
 
 .vpn-svg { width: 100%; height: auto; min-height: 420px; background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-radius: .375rem; touch-action: none; }

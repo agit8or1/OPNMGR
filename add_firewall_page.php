@@ -32,7 +32,7 @@ $customer_names = db()->query('SELECT name FROM customers ORDER BY name')->fetch
                 <div class="col-lg-8">
                     <div class="card card mb-4">
                         <div class="card-header">
-                            <h5 class="mb-0"><i class="fas fa-key me-2"></i>Enroll with the OPNManager Agent Plugin (Recommended)</h5>
+                            <h2 class="h5 mb-0"><i class="fas fa-key me-2"></i>Enroll with the OPNManager Agent Plugin (Recommended)</h2>
                         </div>
                         <div class="card-body">
                             <p>Create the firewall here, then paste the enrollment key into the agent plugin. Nothing has to be run over SSH.</p>
@@ -124,7 +124,7 @@ $customer_names = db()->query('SELECT name FROM customers ORDER BY name')->fetch
 
                     <div class="card card">
                         <div class="card-header">
-                            <h5 class="mb-0"><i class="fas fa-terminal me-2"></i>Legacy Enrollment Script (retired)</h5>
+                            <h2 class="h5 mb-0"><i class="fas fa-terminal me-2"></i>Legacy Enrollment Script (retired)</h2>
                         </div>
                         <div class="card-body">
                             <p class="text-muted mb-0">The one-command shell enrollment script has been retired: it never installed a working agent.
@@ -136,11 +136,11 @@ $customer_names = db()->query('SELECT name FROM customers ORDER BY name')->fetch
                 <div class="col-lg-4">
                     <div class="card card">
                         <div class="card-header">
-                            <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>Quick Info</h5>
+                            <h2 class="h5 mb-0"><i class="fas fa-info-circle me-2"></i>Quick Info</h2>
                         </div>
                         <div class="card-body">
                             <div class="alert alert-info">
-                                <h6><i class="fas fa-clock me-2"></i>Process Overview</h6>
+                                <h3 class="h6"><i class="fas fa-clock me-2"></i>Process Overview</h3>
                                 <ul class="mb-0">
                                     <li>Create the firewall, then paste its key into the agent plugin</li>
                                     <li>The firewall checks in on its own</li>
@@ -150,14 +150,17 @@ $customer_names = db()->query('SELECT name FROM customers ORDER BY name')->fetch
                             </div>
 
                             <div class="alert alert-warning">
-                                <h6><i class="fas fa-shield-alt me-2"></i>Security Notes</h6>
+                                <h3 class="h6"><i class="fas fa-shield-alt me-2"></i>Security Notes</h3>
                                 <ul class="mb-0">
                                     <li>Each enrollment key is single-use</li>
                                     <li>Keys expire after 24 hours</li>
                                     <li>All communication is encrypted</li>
                                     <li>No sensitive data is stored</li>
+                                </ul>
+                            </div>
+
                             <div class="alert alert-danger">
-                                <h6><i class="fas fa-trash-alt me-2"></i>Agent Uninstall</h6>
+                                <h3 class="h6"><i class="fas fa-trash-alt me-2"></i>Agent Uninstall</h3>
                                 <p class="mb-1">To uninstall the agent from a firewall, run these commands on the firewall:</p>
                                 <code class="d-block p-2 border rounded mb-2 text-mono">
                                     service opnagent stop<br>
@@ -166,8 +169,6 @@ $customer_names = db()->query('SELECT name FROM customers ORDER BY name')->fetch
                                     rm -f /usr/local/etc/rc.d/opnagent<br>
                                 </code>
                                 <small class="text-muted">Note: This will completely remove the agent and all associated files.</small>
-                            </div>
-                                </ul>
                             </div>
                         </div>
                     </div>

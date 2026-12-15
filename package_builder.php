@@ -200,7 +200,7 @@ if (is_dir($packages_dir)) {
         <?php endif; ?>
         
         <div class="info-box">
-            <h4><i class="fa fa-info-circle me-2"></i> About Deployment Packages</h4>
+            <h2 class="h4"><i class="fa fa-info-circle me-2"></i> About Deployment Packages</h2>
             <p>
                 Create a clean deployment package for replicating this system to other servers.
                 The package automatically excludes:
@@ -217,8 +217,8 @@ if (is_dir($packages_dir)) {
             </p>
         </div>
         
-        <h3>Excluded Files & Patterns</h3>
-        <div class="exclude-list">
+        <h2 class="h3">Excluded Files & Patterns</h2>
+        <div class="exclude-list" tabindex="0" role="region" aria-label="Excluded files and patterns">
             <ul>
                 <?php foreach ($exclude_patterns as $pattern): ?>
                     <li><?= htmlspecialchars($pattern) ?></li>
@@ -235,7 +235,7 @@ if (is_dir($packages_dir)) {
         
         <?php if ($package_generated): ?>
             <div class="package-info">
-                <h4><i class="fa fa-check-circle me-2"></i> Package Generated Successfully!</h4>
+                <h3 class="h4"><i class="fa fa-check-circle me-2"></i> Package Generated Successfully!</h3>
                 <p><strong>Filename:</strong> <?= htmlspecialchars($package_filename) ?></p>
                 <p><strong>Download URL:</strong></p>
                 <div class="package-url" id="packageUrl"><?= htmlspecialchars($package_url) ?></div>
@@ -247,7 +247,7 @@ if (is_dir($packages_dir)) {
                 </a>
                 
                 <div class="mt-3 pt-3 border-top-subtle">
-                    <h5>Installation Instructions</h5>
+                    <h4 class="h5">Installation Instructions</h4>
                     <pre class="overflow-x-auto">
 # Download the package above (it needs your signed-in session), then copy it over:
 scp <?= htmlspecialchars($package_filename) ?> target-server:/var/www/
@@ -275,14 +275,14 @@ nano inc/db.php
     
     <?php if (!empty($existing_packages)): ?>
         <div class="builder-card card card-body mb-4">
-            <h2 class="section-title"><i class="fa fa-archive me-2"></i> Previous Packages</h2>
+            <h2 class="h2 section-title"><i class="fa fa-archive me-2"></i> Previous Packages</h2>
             <table class="table packages-table">
                 <thead>
                     <tr>
-                        <th>Filename</th>
-                        <th>Size</th>
-                        <th>Created</th>
-                        <th>Actions</th>
+                        <th scope="col">Filename</th>
+                        <th scope="col">Size</th>
+                        <th scope="col">Created</th>
+                        <th scope="col">Actions</th>
                     </tr>
                 </thead>
                 <tbody>

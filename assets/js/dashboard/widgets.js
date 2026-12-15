@@ -392,9 +392,9 @@
   // --- Security overview --------------------------------------------------------------------------------------------
   R.security = {
     render: function (ctx) {
-      var root = h('div', { role: 'list' });
+      var root = h('div');   // links, not list items: role="listitem" is not allowed on <a> (axe aria-allowed-role)
       ctx.data.rows.forEach(function (r) {
-        var row = safeHref(r.href) ? h('a', { class: 'sec-row', href: r.href, role: 'listitem', title: r.tip || null }) : h('div', { class: 'sec-row', role: 'listitem' });
+        var row = safeHref(r.href) ? h('a', { class: 'sec-row', href: r.href, title: r.tip || null }) : h('div', { class: 'sec-row' });
         row.appendChild(h('span', { class: 'lbl', text: r.label }));
         if (r.unavailable) {
           row.appendChild(h('span'));

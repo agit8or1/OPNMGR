@@ -29,10 +29,10 @@ requireLogin();
             
             <table class="table">
                 <tr>
-                    <th>Variable Name</th>
-                    <th>Type</th>
-                    <th>Source</th>
-                    <th>Critical Notes</th>
+                    <th scope="col">Variable Name</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Source</th>
+                    <th scope="col">Critical Notes</th>
                 </tr>
                 <tr>
                     <td>$firewall_id</td>
@@ -187,10 +187,10 @@ Browser
 
             <table class="table">
                 <tr>
-                    <th>Endpoint</th>
-                    <th>Method</th>
-                    <th>Purpose</th>
-                    <th>Returns</th>
+                    <th scope="col">Endpoint</th>
+                    <th scope="col">Method</th>
+                    <th scope="col">Purpose</th>
+                    <th scope="col">Returns</th>
                 </tr>
                 <tr>
                     <td>/agent_checkin.php</td>

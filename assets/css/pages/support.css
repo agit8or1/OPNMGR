@@ -68,8 +68,8 @@
     border-bottom: 2px solid var(--border);
 }
 
-.support-card .card-header h5,
-.support-card .card-header h6 {
+.support-card .card-header .h5,
+.support-card .card-header .h6 {
     color: var(--text-primary);
 }
 
@@ -77,7 +77,7 @@
     color: var(--text-muted);
 }
 
-.support-card h6 {
+.support-card .h6 {
     color: var(--text-primary);
 }
 
@@ -94,7 +94,7 @@
     color: var(--text-primary);
 }
 
-.help-section h6 {
+.help-section .h6 {
     color: var(--accent);
 }
 
@@ -107,7 +107,7 @@
     color: var(--text-muted);
 }
 
-.issue-item h6 {
+.issue-item .h6 {
     color: var(--text-primary);
 }
 
@@ -115,6 +115,6 @@
     text-decoration: none;
 }
 
-.issue-item a:hover h6 {
+.issue-item a:hover .h6 {
     color: var(--cs-color-status-info-text);
 }

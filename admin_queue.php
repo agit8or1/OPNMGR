@@ -47,7 +47,7 @@ include __DIR__ . '/inc/header.php';
                 <div class="tab-pane fade show active" id="command-queue" role="tabpanel">
                     <div class="card">
                         <div class="card-header d-flex justify-content-between align-items-center">
-                            <h5 class="mb-0"><i class="bi bi-terminal"></i> Command Queue</h5>
+                            <h2 class="h5 mb-0"><i class="bi bi-terminal"></i> Command Queue</h2>
                             <button class="btn btn-sm btn-outline-danger" onclick="clearAllCommands()">
                                 <i class="bi bi-trash"></i> Clear All
                             </button>
@@ -69,7 +69,7 @@ include __DIR__ . '/inc/header.php';
                 <div class="tab-pane fade" id="http-queue" role="tabpanel">
                     <div class="card">
                         <div class="card-header d-flex justify-content-between align-items-center">
-                            <h5 class="mb-0"><i class="bi bi-globe"></i> HTTP Request Queue</h5>
+                            <h2 class="h5 mb-0"><i class="bi bi-globe"></i> HTTP Request Queue</h2>
                             <button class="btn btn-sm btn-outline-danger" onclick="clearAllRequests()">
                                 <i class="bi bi-trash"></i> Clear All
                             </button>
@@ -93,48 +93,48 @@ include __DIR__ . '/inc/header.php';
                 <div class="col-md-2">
                     <div class="card text-center">
                         <div class="card-body py-3">
-                            <h6 class="card-title text-warning mb-1">Pending</h6>
-                            <h3 class="mb-0" id="pendingCount">-</h3>
+                            <h3 class="h6 card-title text-warning mb-1">Pending</h3>
+                            <div class="h3 mb-0" id="pendingCount">-</div>
                         </div>
                     </div>
                 </div>
                 <div class="col-md-2">
                     <div class="card text-center">
                         <div class="card-body py-3">
-                            <h6 class="card-title text-primary mb-1">Sent</h6>
-                            <h3 class="mb-0" id="sentCount">-</h3>
+                            <h3 class="h6 card-title text-primary mb-1">Sent</h3>
+                            <div class="h3 mb-0" id="sentCount">-</div>
                         </div>
                     </div>
                 </div>
                 <div class="col-md-2">
                     <div class="card text-center">
                         <div class="card-body py-3">
-                            <h6 class="card-title text-success mb-1">Completed</h6>
-                            <h3 class="mb-0" id="completedCount">-</h3>
+                            <h3 class="h6 card-title text-success mb-1">Completed</h3>
+                            <div class="h3 mb-0" id="completedCount">-</div>
                         </div>
                     </div>
                 </div>
                 <div class="col-md-2">
                     <div class="card text-center">
                         <div class="card-body py-3">
-                            <h6 class="card-title text-danger mb-1">Failed</h6>
-                            <h3 class="mb-0" id="failedCount">-</h3>
+                            <h3 class="h6 card-title text-danger mb-1">Failed</h3>
+                            <div class="h3 mb-0" id="failedCount">-</div>
                         </div>
                     </div>
                 </div>
                 <div class="col-md-2">
                     <div class="card text-center">
                         <div class="card-body py-3">
-                            <h6 class="card-title text-secondary mb-1">Cancelled</h6>
-                            <h3 class="mb-0" id="cancelledCount">-</h3>
+                            <h3 class="h6 card-title text-secondary mb-1">Cancelled</h3>
+                            <div class="h3 mb-0" id="cancelledCount">-</div>
                         </div>
                     </div>
                 </div>
                 <div class="col-md-2">
                     <div class="card text-center">
                         <div class="card-body py-3">
-                            <h6 class="card-title text-info mb-1">Total</h6>
-                            <h3 class="mb-0" id="totalCount">-</h3>
+                            <h3 class="h6 card-title text-info mb-1">Total</h3>
+                            <div class="h3 mb-0" id="totalCount">-</div>
                         </div>
                     </div>
                 </div>
@@ -145,7 +145,7 @@ include __DIR__ . '/inc/header.php';
                 <div class="col-12">
                     <div class="card">
                         <div class="card-header d-flex justify-content-between align-items-center py-2">
-                            <h6 class="mb-0"><i class="bi bi-clock-history"></i> Data Retention</h6>
+                            <h3 class="h6 mb-0"><i class="bi bi-clock-history"></i> Data Retention</h3>
                             <div class="d-flex align-items-center gap-2">
                                 <span id="purgeableInfo" class="text-muted small"></span>
                                 <span id="stuckInfo" class="small"></span>
@@ -278,7 +278,7 @@ function updateCommandQueue(data) {
     }
     
     let html = '<div class="table-responsive"><table class="table table-striped">';
-    html += '<thead><tr><th>ID</th><th>Command</th><th>Status</th><th>Created</th><th>Updated</th><th>Actions</th></tr></thead>';
+    html += '<thead><tr><th scope="col">ID</th><th scope="col">Command</th><th scope="col">Status</th><th scope="col">Created</th><th scope="col">Updated</th><th scope="col">Actions</th></tr></thead>';
     html += '<tbody>';
     
     data.commands.forEach(cmd => {
@@ -321,7 +321,7 @@ function updateHttpQueue(data) {
     }
     
     let html = '<div class="table-responsive"><table class="table table-striped">';
-    html += '<thead><tr><th>ID</th><th>URL</th><th>Method</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead>';
+    html += '<thead><tr><th scope="col">ID</th><th scope="col">URL</th><th scope="col">Method</th><th scope="col">Status</th><th scope="col">Created</th><th scope="col">Actions</th></tr></thead>';
     html += '<tbody>';
     
     data.requests.forEach(req => {

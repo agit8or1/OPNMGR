@@ -21,7 +21,7 @@ include __DIR__ . '/inc/header.php';
   <div class="page-actions"><a class="btn btn-secondary" href="/security_feeds.php">Threat feeds</a></div>
   <p class="page-description">Check an address or network against the threat feeds, manual entries and what the firewalls enforce.</p></div>
 <?php require __DIR__ . '/inc/security_subnav.php'; ?>
-<form method="get" class="d-flex gap-2 mb-3" role="search">
+<form method="get" class="d-flex gap-2 mb-3" role="search" aria-label="IP lookup">
   <input class="form-control" name="q" value="<?= $h($q) ?>" placeholder="IP address or CIDR, e.g. 198.51.100.7 or 2001:db8::/48" aria-label="IP address or CIDR" autofocus>
   <button class="btn btn-primary">Explain</button>
 </form>
@@ -62,7 +62,7 @@ include __DIR__ . '/inc/header.php';
         <h2 class="section-title">Feeds</h2>
         <?php if (!$res['feeds']): ?><p class="small text-muted mb-0">No stored feed version contains this address or network.</p><?php else: ?>
         <table class="table table-sm table-compact small mb-0">
-          <thead><tr><th>Feed</th><th>Matching entries</th><th>Confidence</th><th>First seen</th><th>Last seen</th><th>In use</th></tr></thead>
+          <thead><tr><th scope="col">Feed</th><th scope="col">Matching entries</th><th scope="col">Confidence</th><th scope="col">First seen</th><th scope="col">Last seen</th><th scope="col">In use</th></tr></thead>
           <tbody>
           <?php foreach ($res['feeds'] as $f): ?>
             <tr><td><a href="/security_feeds.php?feed=<?= (int)$f['provider_id'] ?>#feed-<?= (int)$f['provider_id'] ?>"><?= $h($f['name']) ?></a>

@@ -86,7 +86,7 @@ if (!function_exists('report_render_html')) {
             case 'executive_summary':
                 if ($secOnly) { $o .= report_security_summary_html($s); break; }
                 $sm = $s['summary'];
-                $o .= '<table><tr><th>Firewalls</th><th>Observed availability</th><th>Monitoring coverage</th><th>Confirmed outage</th><th>Open incidents at period end</th><th>Backups stale or missing</th></tr><tr>'
+                $o .= '<table><tr><th scope="col">Firewalls</th><th scope="col">Observed availability</th><th scope="col">Monitoring coverage</th><th scope="col">Confirmed outage</th><th scope="col">Open incidents at period end</th><th scope="col">Backups stale or missing</th></tr><tr>'
                     . '<td class="num">' . $h($sm['firewalls']) . '</td><td class="num">' . $pct($sm['availability']) . '</td><td class="num">' . $pct($sm['coverage'], 1)
                     . '</td><td class="num">' . $h($secs($sm['confirmed_outage_seconds'])) . '</td><td class="num">' . $h($sm['incidents_open_at_end'])
                     . '</td><td class="num">' . $h($sm['backups_stale_or_missing']) . '</td></tr></table>';
@@ -101,7 +101,7 @@ if (!function_exists('report_render_html')) {
                 foreach ($s['provenance']['exclusions'] as $ex) { $o .= '<div class="note">' . $h($ex) . '</div>'; }
                 break;
             case 'inventory':
-                $o .= '<table><tr><th>Firewall</th><th>Platform</th><th>Edition</th><th>OS version</th><th>Agent</th><th>Last check-in</th><th>Updates</th></tr>';
+                $o .= '<table><tr><th scope="col">Firewall</th><th scope="col">Platform</th><th scope="col">Edition</th><th scope="col">OS version</th><th scope="col">Agent</th><th scope="col">Last check-in</th><th scope="col">Updates</th></tr>';
                 foreach ($s['inventory'] as $f) {
                     $o .= '<tr><td>' . $h($f['hostname']) . '</td><td>' . $h($f['platform']) . '</td><td>' . $h($f['edition'] ?? '') . '</td><td>' . $h($f['os_version'] ?? '')
                         . '</td><td>' . $h($f['agent_version'] ?? '') . '</td><td>' . $h($ts($f['last_checkin'])) . '</td><td>'
@@ -110,45 +110,45 @@ if (!function_exists('report_render_html')) {
                 $o .= '</table>';
                 break;
             case 'coverage':
-                $o .= '<table><tr><th>Firewall</th><th>Check-in interval</th><th>Heartbeats in period</th><th>Monitoring gap</th><th>Unknown</th><th>Coverage</th></tr>';
+                $o .= '<table><tr><th scope="col">Firewall</th><th scope="col">Check-in interval</th><th scope="col">Heartbeats in period</th><th scope="col">Monitoring gap</th><th scope="col">Unknown</th><th scope="col">Coverage</th></tr>';
                 foreach ($a['per_firewall'] as $id => $r) {
                     $o .= '<tr><td>' . $nm($id) . '</td><td class="num">' . $h($r['thresholds']['interval']) . 's</td><td class="num">' . $h($r['heartbeats']) . '</td><td class="num">'
                         . $h($secs($r['monitoring_gap'])) . '</td><td class="num">' . $h($secs($r['unknown'])) . '</td><td class="num">' . $pct($r['coverage'], 1) . '</td></tr>';
                 }
-                $o .= '<tr><th>Total</th><td></td><td></td><td class="num">' . $h($secs($agg['monitoring_gap'])) . '</td><td class="num">' . $h($secs($agg['unknown'])) . '</td><td class="num">' . $pct($agg['coverage'], 1) . '</td></tr></table>';
+                $o .= '<tr><th scope="row">Total</th><td></td><td></td><td class="num">' . $h($secs($agg['monitoring_gap'])) . '</td><td class="num">' . $h($secs($agg['unknown'])) . '</td><td class="num">' . $pct($agg['coverage'], 1) . '</td></tr></table>';
                 if ($a['manager_gaps']) {
-                    $o .= '<h3>Monitoring gaps (manager recorded no check-ins from any firewall)</h3><table><tr><th>From</th><th>To</th><th>Duration</th></tr>';
+                    $o .= '<h3>Monitoring gaps (manager recorded no check-ins from any firewall)</h3><table><tr><th scope="col">From</th><th scope="col">To</th><th scope="col">Duration</th></tr>';
                     foreach ($a['manager_gaps'] as $g) { $o .= '<tr><td>' . $h($ts($g['start'])) . '</td><td>' . $h($ts($g['end'])) . '</td><td>' . $h($secs($g['seconds'])) . '</td></tr>'; }
                     $o .= '</table>';
                 }
                 break;
             case 'availability':
-                $o .= '<table><tr><th>Firewall</th><th>Up</th><th>Missed check-in</th><th>Confirmed outage</th><th>Planned maint.</th><th>Monitoring gap</th><th>Unknown</th><th>Not enrolled / future</th><th>Availability</th><th>Continuity</th></tr>';
+                $o .= '<table><tr><th scope="col">Firewall</th><th scope="col">Up</th><th scope="col">Missed check-in</th><th scope="col">Confirmed outage</th><th scope="col">Planned maint.</th><th scope="col">Monitoring gap</th><th scope="col">Unknown</th><th scope="col">Not enrolled / future</th><th scope="col">Availability</th><th scope="col">Continuity</th></tr>';
                 foreach ($a['per_firewall'] as $id => $r) {
                     $o .= '<tr><td>' . $nm($id) . '</td><td class="num">' . $h($secs($r['up'])) . '</td><td class="num">' . $h($secs($r['missed_checkin'])) . '</td><td class="num">' . $h($secs($r['confirmed_outage']))
                         . '</td><td class="num">' . $h($secs($r['planned_maintenance'])) . '</td><td class="num">' . $h($secs($r['monitoring_gap'])) . '</td><td class="num">' . $h($secs($r['unknown']))
                         . '</td><td class="num">' . $h($secs($r['not_enrolled'] + $r['future'])) . '</td><td class="num">' . $pct($r['availability']) . '</td><td class="num">' . $pct($r['continuity']) . '</td></tr>';
                 }
-                $o .= '<tr><th>Fleet (device-time-weighted)</th><td class="num">' . $h($secs($agg['up'])) . '</td><td class="num">' . $h($secs($agg['missed_checkin'])) . '</td><td class="num">' . $h($secs($agg['confirmed_outage']))
+                $o .= '<tr><th scope="row">Fleet (device-time-weighted)</th><td class="num">' . $h($secs($agg['up'])) . '</td><td class="num">' . $h($secs($agg['missed_checkin'])) . '</td><td class="num">' . $h($secs($agg['confirmed_outage']))
                     . '</td><td class="num">' . $h($secs($agg['planned_maintenance'])) . '</td><td class="num">' . $h($secs($agg['monitoring_gap'])) . '</td><td class="num">' . $h($secs($agg['unknown']))
                     . '</td><td class="num">' . $h($secs($agg['not_enrolled'] + $agg['future'])) . '</td><td class="num">' . $pct($agg['availability']) . '</td><td class="num">' . $pct($agg['continuity']) . '</td></tr></table>';
                 $rows = [];
                 foreach ($a['per_firewall'] as $id => $r) { foreach ($r['events'] as $e) { if (in_array($e['class'], ['confirmed_outage', 'missed_checkin'], true)) { $rows[] = [$id] + $e; } } }
                 if ($rows) {
-                    $o .= '<h3>Outage and missed check-in periods</h3><table><tr><th>Firewall</th><th>Class</th><th>From</th><th>To</th><th>Duration</th></tr>';
+                    $o .= '<h3>Outage and missed check-in periods</h3><table><tr><th scope="col">Firewall</th><th scope="col">Class</th><th scope="col">From</th><th scope="col">To</th><th scope="col">Duration</th></tr>';
                     foreach (array_slice($rows, 0, 100) as $e) { $o .= '<tr><td>' . $nm($e[0]) . '</td><td>' . $h(str_replace('_', ' ', $e['class'])) . '</td><td>' . $h($ts($e['start'])) . '</td><td>' . $h($ts($e['end'])) . '</td><td>' . $h($secs($e['end'] - $e['start'])) . '</td></tr>'; }
                     $o .= '</table>' . (count($rows) > 100 ? '<p class="muted">First 100 of ' . count($rows) . ' shown; all are in the CSV.</p>' : '');
                 }
                 break;
             case 'latency':
-                $o .= '<table><tr><th>Firewall</th><th>Samples</th><th>Avg ms</th><th>p95 ms</th><th>Max ms</th></tr>';
+                $o .= '<table><tr><th scope="col">Firewall</th><th scope="col">Samples</th><th scope="col">Avg ms</th><th scope="col">p95 ms</th><th scope="col">Max ms</th></tr>';
                 foreach ($s['latency']['per_firewall'] as $id => $l) {
                     $o .= '<tr><td>' . $nm($id) . '</td><td class="num">' . $h($l['count']) . '</td><td class="num">' . $na($l['avg'], fn($x) => $h(round($x, 1))) . '</td><td class="num">'
                         . $na($l['p95'], fn($x) => $h(round($x, 1))) . '</td><td class="num">' . $na($l['max'], fn($x) => $h(round($x, 1))) . '</td></tr>';
                 }
                 $o .= '</table>';
                 if ($s['latency']['gateways']) {
-                    $o .= '<h3>Gateways</h3><table><tr><th>Firewall</th><th>Gateway</th><th>Transitions</th><th>Down time</th><th>Down episodes</th><th>Max loss % at events</th></tr>';
+                    $o .= '<h3>Gateways</h3><table><tr><th scope="col">Firewall</th><th scope="col">Gateway</th><th scope="col">Transitions</th><th scope="col">Down time</th><th scope="col">Down episodes</th><th scope="col">Max loss % at events</th></tr>';
                     foreach ($s['latency']['gateways'] as $g) {
                         $o .= '<tr><td>' . $nm($g['firewall_id']) . '</td><td>' . $h($g['name']) . '</td><td class="num">' . $h($g['transitions']) . '</td><td class="num">'
                             . ($g['observed'] ? $h($secs($g['down'])) . ($g['ongoing'] ? ' (ongoing)' : '') : '<span class="na">not observed</span>') . '</td><td class="num">'
@@ -161,7 +161,7 @@ if (!function_exists('report_render_html')) {
                 break;
             case 'vpn':
                 if (!$s['vpn']['tunnels']) { $o .= '<p class="na">No VPN tunnels are recorded for these firewalls.</p>'; break; }
-                $o .= '<table><tr><th>Firewall</th><th>Tunnel</th><th>Type</th><th>Current</th><th>Transitions</th><th>Down time</th></tr>';
+                $o .= '<table><tr><th scope="col">Firewall</th><th scope="col">Tunnel</th><th scope="col">Type</th><th scope="col">Current</th><th scope="col">Transitions</th><th scope="col">Down time</th></tr>';
                 foreach ($s['vpn']['tunnels'] as $t) {
                     $o .= '<tr><td>' . $nm($t['firewall_id']) . '</td><td>' . $h($t['name']) . '</td><td>' . $h($t['type']) . '</td><td>' . $h($t['current_status'] ?? 'unknown') . '</td><td class="num">' . $h($t['transitions'])
                         . '</td><td class="num">' . ($t['observed'] ? $h($secs($t['down'])) : '<span class="na">not observed</span>') . '</td></tr>';
@@ -173,19 +173,19 @@ if (!function_exists('report_render_html')) {
             case 'maintenance':
                 $o .= '<h3>Maintenance windows overlapping the period</h3>';
                 if ($s['maintenance']['windows']) {
-                    $o .= '<table><tr><th>Scope</th><th>From</th><th>To</th><th>Status</th><th>Reason</th></tr>';
+                    $o .= '<table><tr><th scope="col">Scope</th><th scope="col">From</th><th scope="col">To</th><th scope="col">Status</th><th scope="col">Reason</th></tr>';
                     foreach ($s['maintenance']['windows'] as $w) { $o .= '<tr><td>' . $h($w['scope']) . '</td><td>' . $h($ts($w['start'])) . '</td><td>' . $h($ts($w['end'])) . '</td><td>' . $h($w['status']) . '</td><td>' . $h($w['reason']) . '</td></tr>'; }
                     $o .= '</table>';
                 } else { $o .= '<p class="muted">None.</p>'; }
                 $o .= '<h3>Update activity</h3>';
                 if ($s['maintenance']['updates']) {
-                    $o .= '<table><tr><th>Firewall</th><th>Campaign</th><th>Status</th><th>Before</th><th>After</th></tr>';
+                    $o .= '<table><tr><th scope="col">Firewall</th><th scope="col">Campaign</th><th scope="col">Status</th><th scope="col">Before</th><th scope="col">After</th></tr>';
                     foreach ($s['maintenance']['updates'] as $u) { $o .= '<tr><td>' . $nm((int)$u['firewall_id']) . '</td><td>' . $h($u['campaign']) . '</td><td>' . $h($u['status']) . '</td><td>' . $h($u['version_before']) . '</td><td>' . $h($u['version_after']) . '</td></tr>'; }
                     $o .= '</table>';
                 } else { $o .= '<p class="muted">No update campaign activity in the period.</p>'; }
                 break;
             case 'backups':
-                $o .= '<table><tr><th>Firewall</th><th>Latest validated backup</th><th>Age</th><th>Fresh (&le; ' . $h($s['provenance']['backup_stale_hours']) . 'h)</th><th>Valid in period</th><th>Failed / unvalidated</th><th>Longest gap</th></tr>';
+                $o .= '<table><tr><th scope="col">Firewall</th><th scope="col">Latest validated backup</th><th scope="col">Age</th><th scope="col">Fresh (&le; ' . $h($s['provenance']['backup_stale_hours']) . 'h)</th><th scope="col">Valid in period</th><th scope="col">Failed / unvalidated</th><th scope="col">Longest gap</th></tr>';
                 foreach ($s['backups'] as $id => $b) {
                     $o .= '<tr><td>' . $nm($id) . '</td><td>' . $h($ts($b['latest_valid'])) . '</td><td>' . ($b['age_seconds'] === null ? '<span class="na">none</span>' : $h($secs($b['age_seconds']))) . '</td><td>'
                         . ($b['fresh'] === null ? '<span class="na">n/a</span>' : ($b['fresh'] ? 'Yes' : 'No')) . '</td><td class="num">' . $h($b['valid_in_period']) . '</td><td class="num">' . $h($b['invalid_in_period'] + $b['failure_incidents'])
@@ -195,12 +195,12 @@ if (!function_exists('report_render_html')) {
                 break;
             case 'templates':
                 if (!$s['templates']['available']) { $o .= '<p class="na">Not available. ' . $h($s['templates']['note']) . '</p>'; break; }
-                $o .= '<table><tr><th>Firewall</th><th>Template</th><th>Status</th><th>Exceptions</th></tr>';
+                $o .= '<table><tr><th scope="col">Firewall</th><th scope="col">Template</th><th scope="col">Status</th><th scope="col">Exceptions</th></tr>';
                 foreach ($s['templates']['rows'] as $r) { $o .= '<tr><td>' . $nm((int)($r['firewall_id'] ?? 0)) . '</td><td>' . $h($r['template'] ?? '') . '</td><td>' . $h($r['status'] ?? 'unknown') . '</td><td class="num">' . $h($r['exceptions'] ?? 0) . '</td></tr>'; }
                 $o .= '</table>';
                 break;
             case 'config_changes':
-                $o .= '<table><tr><th>Firewall</th><th>Drift vs baseline</th><th>Changed items</th><th>Baseline set</th></tr>';
+                $o .= '<table><tr><th scope="col">Firewall</th><th scope="col">Drift vs baseline</th><th scope="col">Changed items</th><th scope="col">Baseline set</th></tr>';
                 foreach ($s['inventory'] as $f) {
                     $d = $s['config_changes']['drift'][$f['id']] ?? null;
                     $o .= '<tr><td>' . $h($f['hostname']) . '</td><td>' . ($d ? $h($d['status'] . ($d['ack'] ? ' (acknowledged)' : '')) : '<span class="na">no baseline</span>') . '</td><td class="num">' . ($d ? $h($d['change_count']) : '<span class="na">n/a</span>')
@@ -208,7 +208,7 @@ if (!function_exists('report_render_html')) {
                 }
                 $o .= '</table><h3>Recorded change events</h3>';
                 if ($s['config_changes']['events']) {
-                    $o .= '<table><tr><th>When</th><th>Firewall</th><th>Event</th><th>Result</th></tr>';
+                    $o .= '<table><tr><th scope="col">When</th><th scope="col">Firewall</th><th scope="col">Event</th><th scope="col">Result</th></tr>';
                     foreach (array_slice($s['config_changes']['events'], 0, 100) as $e) { $o .= '<tr><td>' . $h($ts($e['at'])) . '</td><td>' . $nm($e['firewall_id']) . '</td><td>' . $h($e['action']) . '</td><td>' . ($e['success'] ? 'ok' : 'failed') . '</td></tr>'; }
                     $o .= '</table>';
                 } else { $o .= '<p class="muted">No change events recorded in the audit log for this period.</p>'; }
@@ -217,14 +217,14 @@ if (!function_exists('report_render_html')) {
                 $open = array_filter($s['incidents'], fn($i) => $i['open_at_end']);
                 $o .= $open ? report_html_incidents($open, $nm, $ts) : '<p class="muted">No incidents were open at the end of the period.</p>';
                 if ($s['scans']) {
-                    $o .= '<h3>Latest security scan (informational; findings are not tracked as resolved)</h3><table><tr><th>Firewall</th><th>Scan date</th><th>Grade</th><th>Critical</th><th>High</th></tr>';
+                    $o .= '<h3>Latest security scan (informational; findings are not tracked as resolved)</h3><table><tr><th scope="col">Firewall</th><th scope="col">Scan date</th><th scope="col">Grade</th><th scope="col">Critical</th><th scope="col">High</th></tr>';
                     foreach ($s['scans'] as $id => $c) { $o .= '<tr><td>' . $nm($id) . '</td><td>' . $h($ts((int)$c['t'])) . '</td><td>' . $h($c['overall_grade']) . '</td><td class="num">' . $h($c['crit']) . '</td><td class="num">' . $h($c['high']) . '</td></tr>'; }
                     $o .= '</table>';
                 }
                 break;
             case 'recommendations':
                 if (!$s['recommendations']) { $o .= '<p class="muted">No follow-up actions were triggered by the evidence in this report.</p>'; break; }
-                $o .= '<table><tr><th>Priority</th><th>Action</th><th>Evidence</th></tr>';
+                $o .= '<table><tr><th scope="col">Priority</th><th scope="col">Action</th><th scope="col">Evidence</th></tr>';
                 foreach ($s['recommendations'] as $r) { $o .= '<tr><td class="sev-' . $h($r['severity']) . '">' . $h($r['severity']) . '</td><td>' . $h($r['text']) . '</td><td>' . $h($r['evidence']) . '</td></tr>'; }
                 $o .= '</table><p class="muted">Rules are deterministic and fire only on the evidence shown.</p>';
                 break;
@@ -234,10 +234,10 @@ if (!function_exists('report_render_html')) {
             }
         }
 
-        $o .= '<h2>Appendix: method, definitions and data coverage</h2><table><tr><th>Item</th><th>Definition</th></tr>';
+        $o .= '<h2>Appendix: method, definitions and data coverage</h2><table><tr><th scope="col">Item</th><th scope="col">Definition</th></tr>';
         foreach (report_formula_text() as $k => $v) { $o .= '<tr><td>' . $h($k) . '</td><td>' . $h($v) . '</td></tr>'; }
         $p = $s['provenance'];
-        $o .= '</table><table><tr><th>Provenance</th><th>Value</th></tr>'
+        $o .= '</table><table><tr><th scope="col">Provenance</th><th scope="col">Value</th></tr>'
             . '<tr><td>Time range</td><td>' . $h($ts($s['period']['start'])) . ' to ' . $h($ts($s['period']['end'])) . ', timezone ' . $h($tz) . '</td></tr>'
             . '<tr><td>Data used up to</td><td>' . $h($ts($s['period']['effective_end'])) . '</td></tr>'
             . '<tr><td>Earliest telemetry held</td><td>' . $h($ts($p['data_horizon'])) . ' (retention ' . $h($p['telemetry_retention_days']) . ' days)</td></tr>'
@@ -252,7 +252,7 @@ if (!function_exists('report_render_html')) {
 
 if (!function_exists('report_html_incidents')) {
     function report_html_incidents(array $inc, callable $nm, callable $ts): string {
-        $o = '<table><tr><th>Firewall</th><th>Type</th><th>Severity</th><th>Title</th><th>Opened</th><th>Resolved</th></tr>';
+        $o = '<table><tr><th scope="col">Firewall</th><th scope="col">Type</th><th scope="col">Severity</th><th scope="col">Title</th><th scope="col">Opened</th><th scope="col">Resolved</th></tr>';
         foreach ($inc as $i) {
             $o .= '<tr><td>' . $nm($i['firewall_id']) . '</td><td>' . report_h($i['type']) . '</td><td>' . report_h($i['severity']) . '</td><td>' . report_h($i['title'])
                 . '</td><td>' . report_h($ts($i['first_seen'])) . '</td><td>' . ($i['resolved_at'] && !$i['open_at_end'] ? report_h($ts($i['resolved_at'])) : 'open') . '</td></tr>';

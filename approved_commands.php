@@ -119,7 +119,7 @@ include __DIR__ . '/inc/header.php';
         </div>
 
         <div class="card p-3 border border-secondary mb-4">
-            <h6 class="fw-bold mb-2">How commands are matched</h6>
+            <h2 class="h6 fw-bold mb-2">How commands are matched</h2>
             <ul class="small mb-2">
                 <li>A command must match a pattern exactly, character for character, apart from the wildcards.</li>
                 <li>Each <code>%</code> stands for one plain argument: letters, digits and <code>. _ : / @ = + , -</code> only.
@@ -151,7 +151,7 @@ include __DIR__ . '/inc/header.php';
         <div class="row mb-4">
             <div class="col-md-12">
                 <div class="card p-3 border border-secondary">
-                    <h6 class="fw-bold mb-3">Command Statistics</h6>
+                    <h2 class="h6 fw-bold mb-3">Command Statistics</h2>
                     <div class="row">
                         <?php
                         $category_counts = [];
@@ -183,25 +183,25 @@ include __DIR__ . '/inc/header.php';
         <div class="row mb-4">
             <div class="col-md-12">
                 <div class="card p-3 border border-secondary">
-                    <h6 class="fw-bold mb-3">Add New Approved Command</h6>
+                    <h2 class="h6 fw-bold mb-3">Add New Approved Command</h2>
                     <form method="post">
                         <input type="hidden" name="csrf" value="<?php echo csrf_token(); ?>">
                         <div class="row">
                             <div class="col-md-6">
                                 <div class="mb-3">
                                     <label class="form-label">Command Pattern</label>
-                                    <input type="text" name="command_pattern" class="form-control" placeholder="e.g., ping -c 4 %" required>
+                                    <input aria-label="Command Pattern" type="text" name="command_pattern" class="form-control" placeholder="e.g., ping -c 4 %" required>
                                     <small class="text-muted">Use % for one plain argument (see the matching rules above)</small>
                                 </div>
                                 <div class="mb-3">
                                     <label class="form-label">Description</label>
-                                    <input type="text" name="description" class="form-control" placeholder="e.g., Network connectivity test" required>
+                                    <input aria-label="Description" type="text" name="description" class="form-control" placeholder="e.g., Network connectivity test" required>
                                 </div>
                             </div>
                             <div class="col-md-6">
                                 <div class="mb-3">
                                     <label class="form-label">Category</label>
-                                    <select name="category" class="form-control">
+                                    <select aria-label="Category" name="category" class="form-control">
                                         <option value="system">System</option>
                                         <option value="network">Network</option>
                                         <option value="packages">Packages</option>
@@ -215,7 +215,7 @@ include __DIR__ . '/inc/header.php';
                                 </div>
                                 <div class="mb-3">
                                     <label class="form-label">Risk Level</label>
-                                    <select name="risk_level" class="form-control">
+                                    <select aria-label="Risk Level" name="risk_level" class="form-control">
                                         <option value="LOW">LOW</option>
                                         <option value="MEDIUM">MEDIUM</option>
                                         <option value="HIGH">HIGH</option>
@@ -246,18 +246,18 @@ include __DIR__ . '/inc/header.php';
         <div class="row">
             <div class="col-md-12">
                 <div class="card p-3 border border-secondary">
-                    <h6 class="fw-bold mb-3">Approved Commands (<?php echo count($commands); ?>)</h6>
+                    <h2 class="h6 fw-bold mb-3">Approved Commands (<?php echo count($commands); ?>)</h2>
                     <div class="table-responsive">
                         <table class="table table-hover table-sm">
                             <thead>
                                 <tr>
-                                    <th>Pattern</th>
-                                    <th>Description</th>
-                                    <th>Category</th>
-                                    <th>Risk</th>
-                                    <th>Timeout</th>
-                                    <th>Confirm</th>
-                                    <th class="text-end">Actions</th>
+                                    <th scope="col">Pattern</th>
+                                    <th scope="col">Description</th>
+                                    <th scope="col">Category</th>
+                                    <th scope="col">Risk</th>
+                                    <th scope="col">Timeout</th>
+                                    <th scope="col">Confirm</th>
+                                    <th scope="col" class="text-end">Actions</th>
                                 </tr>
                             </thead>
                             <tbody>

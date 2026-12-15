@@ -29,13 +29,13 @@ include __DIR__ . '/inc/header.php';
 <?php if ($msg): ?><div class="alert alert-danger"><?php echo htmlspecialchars($msg); ?></div><?php endif; ?>
 <form method="post" class="content-narrow">
   <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
-  <div class="mb-3"><label class="form-label">Username</label><input name="username" class="form-control"></div>
-  <div class="mb-3"><label class="form-label">Password</label><input name="password" type="password" class="form-control"></div>
-  <div class="mb-3"><label class="form-label">First name</label><input name="first_name" class="form-control"></div>
-  <div class="mb-3"><label class="form-label">Last name</label><input name="last_name" class="form-control"></div>
-  <div class="mb-3"><label class="form-label">Email</label><input name="email" class="form-control"></div>
+  <div class="mb-3"><label class="form-label">Username</label><input aria-label="Username" name="username" class="form-control"></div>
+  <div class="mb-3"><label class="form-label">Password</label><input aria-label="Password" name="password" type="password" class="form-control"></div>
+  <div class="mb-3"><label class="form-label">First name</label><input aria-label="First name" name="first_name" class="form-control"></div>
+  <div class="mb-3"><label class="form-label">Last name</label><input aria-label="Last name" name="last_name" class="form-control"></div>
+  <div class="mb-3"><label class="form-label">Email</label><input aria-label="Email" name="email" class="form-control"></div>
   <div class="mb-3"><label class="form-label">Role</label>
-    <select name="role" class="form-select"><?php echo render_role_options('technician'); ?></select>
+    <select aria-label="Role" name="role" class="form-select"><?php echo render_role_options('technician'); ?></select>
   </div>
   <button class="btn btn-primary">Create</button>
   <a href="/users.php" class="btn btn-link ms-2">Cancel</a>

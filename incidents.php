@@ -155,7 +155,7 @@ include __DIR__ . '/inc/header.php';
         <form method="get" class="row g-2 align-items-end">
             <div class="col-md-2">
                 <label class="form-label small mb-1">Status</label>
-                <select name="status" class="form-select form-select-sm">
+                <select aria-label="Status" name="status" class="form-select form-select-sm">
                     <option value="">Open &amp; acknowledged</option>
                     <?php foreach (['open','acknowledged','resolved'] as $s): ?>
                         <option value="<?php echo $s; ?>" <?php echo ($_GET['status'] ?? '') === $s ? 'selected' : ''; ?>>
@@ -166,7 +166,7 @@ include __DIR__ . '/inc/header.php';
             </div>
             <div class="col-md-2">
                 <label class="form-label small mb-1">Severity</label>
-                <select name="severity" class="form-select form-select-sm">
+                <select aria-label="Severity" name="severity" class="form-select form-select-sm">
                     <option value="">Any</option>
                     <?php foreach (['critical','warning','info'] as $s): ?>
                         <option value="<?php echo $s; ?>" <?php echo ($_GET['severity'] ?? '') === $s ? 'selected' : ''; ?>>
@@ -177,7 +177,7 @@ include __DIR__ . '/inc/header.php';
             </div>
             <div class="col-md-3">
                 <label class="form-label small mb-1">Type</label>
-                <select name="type" class="form-select form-select-sm">
+                <select aria-label="Type" name="type" class="form-select form-select-sm">
                     <option value="">Any</option>
                     <?php foreach (ALERT_TYPES as $key => $meta): ?>
                         <option value="<?php echo htmlspecialchars($key); ?>"
@@ -189,7 +189,7 @@ include __DIR__ . '/inc/header.php';
             </div>
             <div class="col-md-3">
                 <label class="form-label small mb-1">Customer</label>
-                <select name="customer" class="form-select form-select-sm">
+                <select aria-label="Customer" name="customer" class="form-select form-select-sm">
                     <option value="">All</option>
                     <?php foreach ($customers as $c): ?>
                         <option value="<?php echo (int)$c['id']; ?>"
@@ -210,8 +210,8 @@ include __DIR__ . '/inc/header.php';
         <div class="table-responsive">
             <table class="table table-sm table-hover align-middle mb-0">
                 <thead><tr>
-                    <th>Severity</th><th>Problem</th><th>Firewall</th><th>Customer</th>
-                    <th>Open for</th><th>Seen</th><th>Notified</th><th>Status</th><th></th>
+                    <th scope="col">Severity</th><th scope="col">Problem</th><th scope="col">Firewall</th><th scope="col">Customer</th>
+                    <th scope="col">Open for</th><th scope="col">Seen</th><th scope="col">Notified</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th>
                 </tr></thead>
                 <tbody>
                 <?php if (!$incidents): ?>
@@ -325,12 +325,12 @@ include __DIR__ . '/inc/header.php';
                 <div class="col-md-6">
                     <table class="table table-sm mb-0">
                         <tbody>
-                        <tr><th class="col-label">Condition</th>
+                        <tr><th scope="row" class="col-label">Condition</th>
                             <td><code><?php echo htmlspecialchars($incident['alert_type']); ?></code></td></tr>
-                        <tr><th>Object</th>
+                        <tr><th scope="row">Object</th>
                             <td><?php if ($objectKey !== ''): ?><code><?php echo htmlspecialchars($objectKey); ?></code>
                                 <?php else: ?><span class="text-muted">the firewall itself</span><?php endif; ?></td></tr>
-                        <tr><th>Firewall</th>
+                        <tr><th scope="row">Firewall</th>
                             <td>
                                 <?php if ($incident['hostname']): ?>
                                     <a href="firewall_details.php?id=<?php echo (int) $incident['firewall_id']; ?>">
@@ -340,15 +340,15 @@ include __DIR__ . '/inc/header.php';
                                     <span class="text-muted">no longer exists</span>
                                 <?php endif; ?>
                             </td></tr>
-                        <tr><th>WAN address</th>
+                        <tr><th scope="row">WAN address</th>
                             <td><?php if ($wanAddr !== ''): ?><code><?php echo htmlspecialchars($wanAddr); ?></code>
                                 <?php else: ?><span class="text-muted">&mdash;</span><?php endif; ?></td></tr>
-                        <tr><th>LAN address</th>
+                        <tr><th scope="row">LAN address</th>
                             <td><?php if ($lanAddr !== ''): ?><code><?php echo htmlspecialchars($lanAddr); ?></code>
                                 <?php else: ?><span class="text-muted">&mdash;</span><?php endif; ?></td></tr>
-                        <tr><th>Customer</th>
+                        <tr><th scope="row">Customer</th>
                             <td><?php echo htmlspecialchars($incident['customer_name'] ?: '—'); ?></td></tr>
-                        <tr><th>Status</th>
+                        <tr><th scope="row">Status</th>
                             <td><?php echo htmlspecialchars($incident['status']); ?>
                                 <?php if ((int) $incident['suppressed'] === 1): ?>
                                     <span class="badge bg-secondary ms-1">notifications held</span>
@@ -361,29 +361,29 @@ include __DIR__ . '/inc/header.php';
                 <div class="col-md-6">
                     <table class="table table-sm mb-0">
                         <tbody>
-                        <tr><th class="col-label">First seen</th><td><?php echo inc_when($incident['first_seen_at']); ?></td></tr>
-                        <tr><th>Last seen</th><td><?php echo inc_when($incident['last_seen_at']); ?></td></tr>
-                        <tr><th>Resolved</th>
+                        <tr><th scope="row" class="col-label">First seen</th><td><?php echo inc_when($incident['first_seen_at']); ?></td></tr>
+                        <tr><th scope="row">Last seen</th><td><?php echo inc_when($incident['last_seen_at']); ?></td></tr>
+                        <tr><th scope="row">Resolved</th>
                             <td><?php echo $incident['resolved_at']
                                     ? inc_when($incident['resolved_at'])
                                     : '<span class="text-warning">still open</span>'; ?></td></tr>
-                        <tr><th>Lasted</th>
+                        <tr><th scope="row">Lasted</th>
                             <td><?php echo htmlspecialchars(inc_duration(
                                     $incident['first_seen_at'],
                                     $incident['resolved_at'] ?: $incident['last_seen_at'])); ?>
                                 <?php if (!$incident['resolved_at']): ?>
                                     <span class="text-muted">so far</span>
                                 <?php endif; ?></td></tr>
-                        <tr><th>Seen</th>
+                        <tr><th scope="row">Seen</th>
                             <td><?php echo (int) $incident['occurrence_count']; ?> time(s)
                                 <span class="text-muted">— each evaluation that found it still true</span></td></tr>
-                        <tr><th>Notified</th>
+                        <tr><th scope="row">Notified</th>
                             <td><?php echo (int) $incident['notify_count']; ?> time(s)<?php
                                 if ($incident['last_notified_at']) {
                                     echo ', last ' . inc_when($incident['last_notified_at']);
                                 } ?></td></tr>
                         <?php if ($incident['acknowledged_at']): ?>
-                        <tr><th>Acknowledged</th>
+                        <tr><th scope="row">Acknowledged</th>
                             <td><?php echo inc_when($incident['acknowledged_at']); ?>
                                 <?php if ($incident['acknowledged_by']): ?>
                                     <div class="small">by <?php echo htmlspecialchars($incident['acknowledged_by']); ?></div>
@@ -410,7 +410,7 @@ include __DIR__ . '/inc/header.php';
                     ?>
                     <?php foreach ($meta as $k => $v): ?>
                         <tr>
-                            <th class="col-label"><?php echo htmlspecialchars(ucfirst(str_replace('_', ' ', (string) $k))); ?></th>
+                            <th scope="row" class="col-label"><?php echo htmlspecialchars(ucfirst(str_replace('_', ' ', (string) $k))); ?></th>
                             <td><code><?php echo htmlspecialchars(is_scalar($v) ? (string) $v : json_encode($v)); ?></code>
                                 <?php if ((string) $k === 'seconds_since_checkin' && is_numeric($v)): ?>
                                     <span class="text-muted">(<?php echo round($v / 60); ?> minutes)</span>

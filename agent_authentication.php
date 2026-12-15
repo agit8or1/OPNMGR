@@ -96,7 +96,7 @@ include __DIR__ . '/inc/header.php';
 <div class="row g-3">
   <div class="col-lg-5">
     <div class="card p-3 h-100">
-      <h6 class="mb-2">Mode in force</h6>
+      <h2 class="h6 mb-2">Mode in force</h2>
       <div class="mb-2">
         <span class="badge bg-<?= $policy['secure'] ? 'success' : 'danger' ?> fs-6"><?= $h($policy['mode']) ?></span>
         <?php if ($policy['status'] !== 'ok'): ?>
@@ -131,7 +131,7 @@ include __DIR__ . '/inc/header.php';
   </div>
   <div class="col-lg-7">
     <div class="card p-3 h-100">
-      <h6 class="mb-2">Fleet</h6>
+      <h2 class="h6 mb-2">Fleet</h2>
       <div class="d-flex flex-wrap gap-3 small">
         <div><span class="fw-bold text-success"><?= (int)$sum['signed'] ?></span> signed</div>
         <div><span class="fw-bold text-warning"><?= (int)$sum['legacy'] ?></span> legacy</div>
@@ -144,10 +144,10 @@ include __DIR__ . '/inc/header.php';
 </div>
 
 <div class="card p-3 mt-3">
-  <h6 class="mb-2">Inventory</h6>
+  <h2 class="h6 mb-2">Inventory</h2>
   <div class="table-responsive">
   <table class="table table-sm table-dark align-middle mb-0">
-    <thead><tr><th>Firewall</th><th>Agent</th><th>Authenticates with</th><th>Last signed</th><th>Failures</th><th>Exemption</th><th>Credentials</th></tr></thead>
+    <thead><tr><th scope="col">Firewall</th><th scope="col">Agent</th><th scope="col">Authenticates with</th><th scope="col">Last signed</th><th scope="col">Failures</th><th scope="col">Exemption</th><th scope="col">Credentials</th></tr></thead>
     <tbody>
     <?php foreach ($inventory as $r): [$lbl, $cls] = $methodLabel[$r['method']]; ?>
       <tr>

@@ -109,37 +109,37 @@ include __DIR__ . '/inc/header.php';
                                         <h5 class="card-title text-primary"><i class="fas fa-code-branch me-2"></i>Application Versions</h5>
                                         <table class="table table-sm table-dark mb-0">
                                             <tr>
-                                                <th width="40%">Application</th>
+                                                <th scope="row" width="40%">Application</th>
                                                 <td>
                                                     <span class="badge bg-success"><?= $versionInfo['app']['version'] ?></span>
                                                     <small class="text-secondary ms-2"><?= $versionInfo['app']['codename'] ?></small>
                                                 </td>
                                             </tr>
                                             <tr>
-                                                <th>Release Date</th>
+                                                <th scope="row">Release Date</th>
                                                 <td><?= $versionInfo['app']['date'] ?></td>
                                             </tr>
                                             <tr>
-                                                <th>Agent Version</th>
+                                                <th scope="row">Agent Version</th>
                                                 <td>
                                                     <span class="badge bg-info"><?= $versionInfo['agent']['version'] ?? 'N/A' ?></span>
                                                     <small class="text-secondary ms-2">(Released: <?= $versionInfo['agent']['date'] ?? 'N/A' ?>)</small>
                                                 </td>
                                             </tr>
                                             <tr>
-                                                <th>Agent Min Supported</th>
+                                                <th scope="row">Agent Min Supported</th>
                                                 <td><?= $versionInfo['agent']['min_supported'] ?? 'N/A' ?></td>
                                             </tr>
                                             <tr>
-                                                <th>Tunnel Proxy</th>
+                                                <th scope="row">Tunnel Proxy</th>
                                                 <td><span class="badge bg-info"><?= $versionInfo['tunnel_proxy']['version'] ?? 'N/A' ?></span></td>
                                             </tr>
                                             <tr>
-                                                <th>Database Schema</th>
+                                                <th scope="row">Database Schema</th>
                                                 <td><span class="badge bg-secondary"><?= $versionInfo['database']['version'] ?? 'N/A' ?></span></td>
                                             </tr>
                                             <tr>
-                                                <th>API Version</th>
+                                                <th scope="row">API Version</th>
                                                 <td><span class="badge bg-secondary"><?= $versionInfo['api']['version'] ?? 'N/A' ?></span></td>
                                             </tr>
                                         </table>
@@ -147,18 +147,18 @@ include __DIR__ . '/inc/header.php';
                                         <h6 class="card-subtitle mt-3 mb-2 text-primary"><i class="fas fa-code me-2"></i>Dependencies</h6>
                                         <table class="table table-sm table-dark mb-0">
                                             <tr>
-                                                <th width="40%">PHP Version</th>
+                                                <th scope="row" width="40%">PHP Version</th>
                                                 <td>
                                                     <span class="badge bg-primary"><?= $versionInfo['dependencies']['php_current'] ?? PHP_VERSION ?></span>
                                                     <small class="text-secondary ms-2">(Min: <?= $versionInfo['dependencies']['php_min'] ?? '8.0' ?>)</small>
                                                 </td>
                                             </tr>
                                             <tr>
-                                                <th>Bootstrap</th>
+                                                <th scope="row">Bootstrap</th>
                                                 <td><?= $versionInfo['dependencies']['bootstrap'] ?? '5.3.3' ?></td>
                                             </tr>
                                             <tr>
-                                                <th>jQuery</th>
+                                                <th scope="row">jQuery</th>
                                                 <td><?= $versionInfo['dependencies']['jquery'] ?? '3.7.0' ?></td>
                                             </tr>
                                         </table>
@@ -171,15 +171,15 @@ include __DIR__ . '/inc/header.php';
                                         <h5 class="card-title text-success"><i class="fas fa-chart-line me-2"></i>System Status</h5>
                                         <table class="table table-sm table-dark mb-0">
                                             <tr>
-                                                <th width="40%">Total Firewalls</th>
+                                                <th scope="row" width="40%">Total Firewalls</th>
                                                 <td><span class="badge bg-primary"><?= $firewall_count ?></span></td>
                                             </tr>
                                             <tr>
-                                                <th>Active Agents</th>
+                                                <th scope="row">Active Agents</th>
                                                 <td><span class="badge bg-success"><?= $active_agents ?></span></td>
                                             </tr>
                                             <tr>
-                                                <th>Health Score</th>
+                                                <th scope="row">Health Score</th>
                                                 <td>
                                                     <span class="badge bg-<?= $systemHealth['color'] ?>">
                                                         <?= number_format($systemHealth['score'], 1) ?>%

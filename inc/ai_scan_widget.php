@@ -45,11 +45,11 @@
 </div>
 
 <!-- AI Scan Modal (display is switched by the script below) -->
-<div id="aiScanModal" class="modal asw-modal" style="display: none;">
+<div id="aiScanModal" class="modal asw-modal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="aiScanModal-title">
     <div class="modal-content asw-modal-content">
         <div class="asw-modal-head">
-            <h3 class="m-0 text-info"><i class="fa fa-brain me-2"></i> AI Security Scan</h3>
-            <span onclick="closeAIScanModal()" class="asw-close cursor-pointer">&times;</span>
+            <h3 class="m-0 text-info" id="aiScanModal-title"><i class="fa fa-brain me-2" aria-hidden="true"></i> AI Security Scan</h3>
+            <button type="button" onclick="closeAIScanModal()" class="asw-close cursor-pointer" aria-label="Close">&times;</button>
         </div>
         
         <div id="scanForm">
@@ -93,7 +93,7 @@
                 <i class="fa fa-spinner fa-spin icon-xl text-info mb-3"></i>
                 <h4 class="text-info mb-2">Analyzing Configuration...</h4>
                 <p class="text-muted m-0">This may take 30-60 seconds</p>
-                <div id="scanStatus" class="mt-3 text-success"></div>
+                <div id="scanStatus" class="mt-3 text-success" role="status"></div>
             </div>
         </div>
         
@@ -104,17 +104,27 @@
 <script>
 let currentFirewallId = null;
 
+let aiScanOpener = null;
 function showAIScanModal(firewallId) {
     currentFirewallId = firewallId;
+    aiScanOpener = document.activeElement;
     document.getElementById('aiScanModal').style.display = 'block';
     document.getElementById('scanForm').style.display = 'block';
     document.getElementById('scanProgress').style.display = 'none';
     document.getElementById('scanResult').style.display = 'none';
+    const first = document.querySelector('#scanForm select, #scanForm input, #scanForm button');
+    if (first) { first.focus(); }
 }
 
 function closeAIScanModal() {
     document.getElementById('aiScanModal').style.display = 'none';
+    if (aiScanOpener && document.contains(aiScanOpener)) { aiScanOpener.focus(); }
+    aiScanOpener = null;
 }
+
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && document.getElementById('aiScanModal').style.display === 'block') { closeAIScanModal(); }
+});
 
 function startAIScan() {
     const provider = document.getElementById('aiProvider').value;

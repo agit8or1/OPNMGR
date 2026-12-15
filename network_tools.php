@@ -51,8 +51,8 @@ require_once __DIR__ . '/inc/header.php';
         <div class="col-md-6">
             <div class="card">
                 <div class="card-body">
-                    <h5 class="card-title"><i class="fas fa-server me-2"></i>Select Firewall</h5>
-                    <select class="form-select" id="firewallSelect" onchange="selectFirewall(this.value)">
+                    <h2 class="h5 card-title" id="firewallSelectLabel"><i class="fas fa-server me-2" aria-hidden="true"></i>Select Firewall</h2>
+                    <select class="form-select" id="firewallSelect" aria-labelledby="firewallSelectLabel" onchange="selectFirewall(this.value)">
                         <option value="">-- Select a firewall --</option>
                         <?php foreach ($firewalls as $fw): ?>
                             <option value="<?= $fw['id'] ?>" <?= $fw['id'] == $firewall_id ? 'selected' : '' ?>>
@@ -68,7 +68,7 @@ require_once __DIR__ . '/inc/header.php';
         <div class="col-md-6">
             <div class="card border-primary">
                 <div class="card-body">
-                    <h5 class="card-title text-primary"><i class="fas fa-check-circle me-2"></i>Selected Firewall</h5>
+                    <h2 class="h5 card-title text-primary"><i class="fas fa-check-circle me-2"></i>Selected Firewall</h2>
                     <p class="mb-1"><strong><?= htmlspecialchars($firewall['hostname']) ?></strong></p>
                     <p class="mb-0 text-muted">WAN IP: <?= htmlspecialchars(firewall_wan_address($firewall)) ?></p>
                 </div>
@@ -88,11 +88,11 @@ require_once __DIR__ . '/inc/header.php';
                 </div>
                 <div class="card-body">
                     <div class="mb-3">
-                        <label class="form-label">Target Host/IP</label>
+                        <label for="pingTarget" class="form-label">Target Host/IP</label>
                         <input type="text" class="form-control" id="pingTarget" placeholder="8.8.8.8" value="8.8.8.8">
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">Count</label>
+                        <label for="pingCount" class="form-label">Count</label>
                         <input type="number" class="form-control" id="pingCount" value="4" min="1" max="20">
                     </div>
                     <button class="btn btn-primary w-100" onclick="runPing()">
@@ -110,11 +110,11 @@ require_once __DIR__ . '/inc/header.php';
                 </div>
                 <div class="card-body">
                     <div class="mb-3">
-                        <label class="form-label">Target Host/IP</label>
+                        <label for="tracerouteTarget" class="form-label">Target Host/IP</label>
                         <input type="text" class="form-control" id="tracerouteTarget" placeholder="8.8.8.8" value="8.8.8.8">
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">Max Hops</label>
+                        <label for="tracerouteHops" class="form-label">Max Hops</label>
                         <input type="number" class="form-control" id="tracerouteHops" value="30" min="1" max="50">
                     </div>
                     <button class="btn btn-success w-100" onclick="runTraceroute()">
@@ -132,11 +132,11 @@ require_once __DIR__ . '/inc/header.php';
                 </div>
                 <div class="card-body">
                     <div class="mb-3">
-                        <label class="form-label">Domain Name</label>
+                        <label for="dnsTarget" class="form-label">Domain Name</label>
                         <input type="text" class="form-control" id="dnsTarget" placeholder="google.com" value="google.com">
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">Record Type</label>
+                        <label for="dnsType" class="form-label">Record Type</label>
                         <select class="form-select" id="dnsType">
                             <option value="A">A (IPv4)</option>
                             <option value="AAAA">AAAA (IPv6)</option>
@@ -161,11 +161,11 @@ require_once __DIR__ . '/inc/header.php';
                 </div>
                 <div class="card-body">
                     <div class="mb-3">
-                        <label class="form-label">Target Host/IP</label>
+                        <label for="portTestHost" class="form-label">Target Host/IP</label>
                         <input type="text" class="form-control" id="portTestHost" placeholder="google.com" value="google.com">
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">Port</label>
+                        <label for="portTestPort" class="form-label">Port</label>
                         <input type="number" class="form-control" id="portTestPort" placeholder="80" value="80" min="1" max="65535">
                     </div>
                     <button class="btn btn-warning w-100" onclick="runPortTest()">
@@ -183,7 +183,7 @@ require_once __DIR__ . '/inc/header.php';
                 </div>
                 <div class="card-body">
                     <div class="mb-3">
-                        <label class="form-label">Log File</label>
+                        <label for="logFile" class="form-label">Log File</label>
                         <select class="form-select" id="logFile">
                             <option value="/var/log/filter.log">Firewall Filter Log</option>
                             <option value="/var/log/system.log">System Log</option>
@@ -192,7 +192,7 @@ require_once __DIR__ . '/inc/header.php';
                         </select>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">Lines to Display</label>
+                        <label for="logLines" class="form-label">Lines to Display</label>
                         <input type="number" class="form-control" id="logLines" value="50" min="10" max="500">
                     </div>
                     <button class="btn btn-danger w-100 mb-2" onclick="viewLog()">
@@ -211,7 +211,7 @@ require_once __DIR__ . '/inc/header.php';
                 <div class="card-body">
                     <div class="row">
                         <div class="col-md-6 mb-3">
-                            <label class="form-label">Interface</label>
+                            <label for="captureInterface" class="form-label">Interface</label>
                             <select class="form-select" id="captureInterface">
                                 <option value="any">Any Interface</option>
                                 <option value="igc0">igc0 (WAN)</option>
@@ -221,12 +221,12 @@ require_once __DIR__ . '/inc/header.php';
                             </select>
                         </div>
                         <div class="col-md-6 mb-3">
-                            <label class="form-label">Packet Count</label>
+                            <label for="captureCount" class="form-label">Packet Count</label>
                             <input type="number" class="form-control" id="captureCount" value="20" min="1" max="100">
                         </div>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">Filter (optional)</label>
+                        <label for="captureFilter" class="form-label">Filter (optional)</label>
                         <input type="text" class="form-control" id="captureFilter" placeholder="host 8.8.8.8" value="">
                         <small class="text-muted">Examples: "port 80", "host 8.8.8.8", "icmp"</small>
                     </div>
@@ -249,7 +249,7 @@ require_once __DIR__ . '/inc/header.php';
                     </button>
                 </div>
                 <div class="card-body p-0">
-                    <div id="outputTerminal" class="output-terminal"></div>
+                    <div id="outputTerminal" class="output-terminal" role="log" aria-label="Tool output"></div>
                 </div>
             </div>
         </div>

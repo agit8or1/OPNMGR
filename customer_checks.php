@@ -157,7 +157,7 @@ include __DIR__ . '/inc/header.php';
         </div>
         <div class="table-responsive">
             <table class="table table-sm mb-0 align-middle">
-                <thead><tr><th>Path</th><th>Check</th><th>Target</th><th>Gates rollout</th><th>Now</th><th>Last result</th><th></th></tr></thead>
+                <thead><tr><th scope="col">Path</th><th scope="col">Check</th><th scope="col">Target</th><th scope="col">Gates rollout</th><th scope="col">Now</th><th scope="col">Last result</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
                 <tbody>
                 <?php if (!$p['checks']): ?>
                     <tr><td colspan="7" class="text-muted small">No checks approved yet.</td></tr>
@@ -198,20 +198,20 @@ include __DIR__ . '/inc/header.php';
                 <input type="hidden" name="probe_id" value="<?php echo (int)$p['id']; ?>">
                 <input type="hidden" name="action" value="add_check">
                 <div class="col-md-2"><label class="form-label small mb-0">Path</label>
-                    <select name="check_type" class="form-select form-select-sm">
+                    <select aria-label="Path" name="check_type" class="form-select form-select-sm">
                         <option value="dns">Internal DNS</option>
                         <option value="vpn_service">Service across VPN</option>
                         <option value="internet_service">Internet service</option>
                     </select></div>
                 <div class="col-md-2"><label class="form-label small mb-0">Label</label>
-                    <input name="label" class="form-control form-control-sm" placeholder="e.g. File server"></div>
+                    <input aria-label="Label" name="label" class="form-control form-control-sm" placeholder="e.g. File server"></div>
                 <div class="col-md-3"><label class="form-label small mb-0">Target</label>
-                    <input name="target" class="form-control form-control-sm" required
+                    <input aria-label="Target" name="target" class="form-control form-control-sm" required
                            placeholder="fs.corp.lan / 10.20.0.5:445 / https://example.com/"></div>
                 <div class="col-md-2"><label class="form-label small mb-0">Resolver (DNS)</label>
-                    <input name="resolver" class="form-control form-control-sm" placeholder="10.0.0.53"></div>
+                    <input aria-label="Resolver (DNS)" name="resolver" class="form-control form-control-sm" placeholder="10.0.0.53"></div>
                 <div class="col-md-1"><label class="form-label small mb-0">Expect</label>
-                    <input name="expect" class="form-control form-control-sm" placeholder="IP/CIDR or 200"></div>
+                    <input aria-label="Expect" name="expect" class="form-control form-control-sm" placeholder="IP/CIDR or 200"></div>
                 <div class="col-md-1"><div class="form-check">
                     <input class="form-check-input" type="checkbox" name="required" value="1" id="req<?php echo (int)$p['id']; ?>" checked>
                     <label class="form-check-label small" for="req<?php echo (int)$p['id']; ?>">Required</label></div></div>
@@ -233,19 +233,19 @@ include __DIR__ . '/inc/header.php';
             <form method="post" class="row g-2 align-items-end">
                 <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
                 <input type="hidden" name="action" value="create_probe">
-                <div class="col-md-3"><label class="form-label small mb-0">Customer</label>
+                <div class="col-md-3"><label for="ccCustomer" class="form-label small mb-0">Customer</label>
                     <select name="customer_id" class="form-select form-select-sm" id="ccCustomer">
                         <?php foreach ($customers as $c): ?><option value="<?php echo (int)$c['id']; ?>"><?php echo htmlspecialchars($c['name']); ?></option><?php endforeach; ?>
                     </select></div>
-                <div class="col-md-3"><label class="form-label small mb-0">Behind firewall</label>
+                <div class="col-md-3"><label for="ccFirewall" class="form-label small mb-0">Behind firewall</label>
                     <select name="firewall_id" class="form-select form-select-sm" id="ccFirewall">
                         <?php foreach ($firewalls as $f): ?><option value="<?php echo (int)$f['id']; ?>" data-customer="<?php echo (int)$f['customer_id']; ?>">
                             <?php echo htmlspecialchars($f['customer_name'] . ' / ' . $f['hostname']); ?></option><?php endforeach; ?>
                     </select></div>
                 <div class="col-md-3"><label class="form-label small mb-0">Name</label>
-                    <input name="name" class="form-control form-control-sm" required maxlength="100" placeholder="e.g. Front office PC"></div>
+                    <input aria-label="Name" name="name" class="form-control form-control-sm" required maxlength="100" placeholder="e.g. Front office PC"></div>
                 <div class="col-md-2"><label class="form-label small mb-0">Runs as</label>
-                    <select name="kind" class="form-select form-select-sm">
+                    <select aria-label="Runs as" name="kind" class="form-select form-select-sm">
                         <option value="standalone">Standalone probe</option>
                         <option value="rem0te">Rem0te script</option>
                     </select></div>

@@ -240,7 +240,7 @@ include __DIR__ . '/inc/header.php';
 <div class="row g-3">
   <div class="col-lg-4">
     <div class="card p-3 h-100">
-      <h6>This installation</h6>
+      <h2 class="h6">This installation</h2>
       <?php if (!$enabled): ?>
         <p class="small text-muted">Connect is off: the endpoints answer 404 and nothing is sent. Turning it on generates this installation's identity.</p>
         <?php if (can('connect.manage')): ?>
@@ -272,7 +272,7 @@ include __DIR__ . '/inc/header.php';
   </div>
   <div class="col-lg-8">
     <div class="card p-3 h-100">
-      <h6>Applications</h6>
+      <h2 class="h6">Applications</h2>
       <?php if ($catalogError): ?>
         <div class="alert alert-danger small mb-0">The bundled application catalog failed verification and is not used: <?= $h($catalogError) ?></div>
       <?php elseif ($catalog): ?>
@@ -340,7 +340,7 @@ include __DIR__ . '/inc/header.php';
 </div>
 
 <div class="card p-3 mt-3">
-  <h6>Connections</h6>
+  <h2 class="h6">Connections</h2>
   <?php if (!$connections): ?><div class="text-muted small">No connections.</div><?php endif; ?>
   <?php foreach ($connections as $c): $cid = (int)$c['id'];
         $grants = connect_grants($cid, 'local');
@@ -398,7 +398,7 @@ include __DIR__ . '/inc/header.php';
     <?php endif; ?>
     <?php if ($c['state'] === 'active'): ?>
       <details class="mt-2 small"><summary>Customer mapping (<?= count($grants) ?> mapped here, <?= count($peerGrants) ?> granted by the peer)</summary>
-        <table class="table table-sm table-dark mb-1"><thead><tr><th>Customer</th><th>Peer's id</th><th>Peer granted us</th><th></th></tr></thead><tbody>
+        <table class="table table-sm table-dark mb-1"><thead><tr><th scope="col">Customer</th><th scope="col">Peer's id</th><th scope="col">Peer granted us</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead><tbody>
         <?php foreach ($customers as $cuid => $cname):
               $g = array_values(array_filter($grants, fn($x) => (int)$x['customer_id'] === (int)$cuid))[0] ?? null;
               $pg = array_values(array_filter($peerGrants, fn($x) => (int)$x['customer_id'] === (int)$cuid))[0] ?? null;
@@ -424,7 +424,7 @@ include __DIR__ . '/inc/header.php';
         <?php if (!$profileOk): ?><div class="text-warning">The <?= CONNECT_PROFILE ?> profile was not negotiated with this peer: nothing beyond alerts can be sent.</div><?php endif; ?>
         <form method="post" class="mt-1">
           <input type="hidden" name="csrf" value="<?= $h(csrf_token()) ?>"><input type="hidden" name="id" value="<?= $cid ?>">
-          <table class="table table-sm table-dark mb-1"><thead><tr><th>Send</th><th>Peer accepts</th><th>Firewalls</th><th>Last sent</th><th>Errors</th></tr></thead><tbody>
+          <table class="table table-sm table-dark mb-1"><thead><tr><th scope="col">Send</th><th scope="col">Peer accepts</th><th scope="col">Firewalls</th><th scope="col">Last sent</th><th scope="col">Errors</th></tr></thead><tbody>
           <?php foreach (CONNECT_SYNC_KINDS as $k => $type): $acc = in_array($type, $accepts, true); $sr = $syncRows[$k] ?? null; ?>
             <tr><td><label><input type="checkbox" name="sync_<?= $k ?>" value="1" <?= !empty($c["sync_{$k}"]) ? 'checked' : '' ?> <?= can('connect.manage') ? '' : 'disabled' ?>> <?= $h(ucfirst($k)) ?></label></td>
               <td><?= $acc ? 'yes' : '<span class="text-muted">no</span>' ?></td><td><?= (int)($sr['n'] ?? 0) ?></td><td><?= $h($sr['last'] ?? '—') ?></td><td><?= (int)($sr['errs'] ?? 0) ?></td></tr>

@@ -139,7 +139,7 @@ include __DIR__ . '/inc/header.php';
                     <div class="row g-2">
                         <div class="col-md-6">
                             <label class="form-label fw-bold text-sm">SMTP Host</label>
-                            <input type="text" name="smtp_host" class="form-control form-control-sm" value="<?php echo htmlspecialchars($smtp_host); ?>" placeholder="mail.example.com" required>
+                            <input aria-label="SMTP Host" type="text" name="smtp_host" class="form-control form-control-sm" value="<?php echo htmlspecialchars($smtp_host); ?>" placeholder="mail.example.com" required>
                         </div>
                         <div class="col-md-3">
                             <label class="form-label fw-bold text-sm">Port</label>
@@ -147,7 +147,7 @@ include __DIR__ . '/inc/header.php';
                         </div>
                         <div class="col-md-3">
                             <label class="form-label fw-bold text-sm">Encryption</label>
-                            <select name="smtp_encryption" class="form-select form-select-sm">
+                            <select aria-label="Encryption" name="smtp_encryption" class="form-select form-select-sm">
                                 <option value="tls" <?php echo ($smtp_encryption === 'tls') ? 'selected' : ''; ?>>TLS</option>
                                 <option value="ssl" <?php echo ($smtp_encryption === 'ssl') ? 'selected' : ''; ?>>SSL</option>
                                 <option value="none" <?php echo ($smtp_encryption === 'none') ? 'selected' : ''; ?>>None</option>
@@ -158,11 +158,11 @@ include __DIR__ . '/inc/header.php';
                     <div class="row g-2 mt-1">
                         <div class="col-md-6">
                             <label class="form-label fw-bold text-sm">Username</label>
-                            <input type="text" name="smtp_username" class="form-control form-control-sm" value="<?php echo htmlspecialchars($smtp_username); ?>" placeholder="the mailbox OPNManager authenticates as">
+                            <input aria-label="Username" type="text" name="smtp_username" class="form-control form-control-sm" value="<?php echo htmlspecialchars($smtp_username); ?>" placeholder="the mailbox OPNManager authenticates as">
                         </div>
                         <div class="col-md-6">
                             <label class="form-label fw-bold text-sm">Password</label>
-                            <input type="password" name="smtp_password" class="form-control form-control-sm" value="" autocomplete="new-password"
+                            <input aria-label="Password" type="password" name="smtp_password" class="form-control form-control-sm" value="" autocomplete="new-password"
                                    placeholder="<?php echo $smtp_password !== '' ? '\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022} (unchanged)' : 'Your SMTP password'; ?>">
                             <div class="form-text">Leave blank to keep the stored password.</div>
                         </div>
@@ -171,11 +171,11 @@ include __DIR__ . '/inc/header.php';
                     <div class="row g-2 mt-1">
                         <div class="col-md-6">
                             <label class="form-label fw-bold text-sm">From Email</label>
-                            <input type="email" name="smtp_from_email" class="form-control form-control-sm" value="<?php echo htmlspecialchars($smtp_from_email); ?>" placeholder="noreply@example.com">
+                            <input aria-label="From Email" type="email" name="smtp_from_email" class="form-control form-control-sm" value="<?php echo htmlspecialchars($smtp_from_email); ?>" placeholder="noreply@example.com">
                         </div>
                         <div class="col-md-6">
                             <label class="form-label fw-bold text-sm">From Name</label>
-                            <input type="text" name="smtp_from_name" class="form-control form-control-sm" value="<?php echo htmlspecialchars($smtp_from_name); ?>" placeholder="OPNsense Manager">
+                            <input aria-label="From Name" type="text" name="smtp_from_name" class="form-control form-control-sm" value="<?php echo htmlspecialchars($smtp_from_name); ?>" placeholder="OPNsense Manager">
                         </div>
                     </div>
 
@@ -190,9 +190,9 @@ include __DIR__ . '/inc/header.php';
                 </form>
 
                 <div class="mt-4">
-                    <h6 class="form-label-text fw-bold text-md">
+                    <h2 class="h6 form-label-text fw-bold text-md">
                         <i class="fas fa-info-circle me-2"></i>SMTP Configuration Guide
-                    </h6>
+                    </h2>
                     <div class="alert alert-dark text-sm">
                         <strong>Gmail:</strong> smtp.gmail.com:587 (TLS) - Enable 2FA and use App Password<br>
                         <strong>Outlook:</strong> smtp-mail.outlook.com:587 (TLS)<br>

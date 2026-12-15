@@ -271,7 +271,7 @@ $plainTerms = function (array $p): array {
             <div class="fw-semibold mb-1">Versions</div>
             <?php if (!$p['versions']): ?><p class="text-muted">None yet.</p><?php else: ?>
             <table class="table table-sm table-compact mb-2">
-              <thead><tr><th>#</th><th>Status</th><th class="text-end">Entries</th><th>Change</th><th></th></tr></thead>
+              <thead><tr><th scope="col">#</th><th scope="col">Status</th><th scope="col" class="text-end">Entries</th><th scope="col">Change</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
               <tbody>
               <?php foreach ($p['versions'] as $v): ?>
                 <tr><td><?= $h($v['version']) ?></td>
@@ -327,7 +327,7 @@ $plainTerms = function (array $p): array {
       <?php endif; ?>
       <?php if (!$manual): ?><p class="small text-muted mb-0">No manual entries.</p><?php else: ?>
       <table class="table table-sm table-compact small mb-0">
-        <thead><tr><th>List</th><th>Network</th><th>Customer</th><th>Reason</th><th>Expires</th><th>By</th><th></th></tr></thead>
+        <thead><tr><th scope="col">List</th><th scope="col">Network</th><th scope="col">Customer</th><th scope="col">Reason</th><th scope="col">Expires</th><th scope="col">By</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
         <tbody>
         <?php foreach ($manual as $m): ?>
           <tr><td><span class="badge bg-<?= $m['list_kind'] === 'allow' ? 'success' : 'danger' ?>"><?= $h($m['list_kind']) ?></span></td>

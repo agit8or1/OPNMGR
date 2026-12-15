@@ -75,7 +75,7 @@ include __DIR__ . '/inc/header.php';
             <form method="GET" class="row g-3">
                 <div class="col-md-4">
                     <label class="form-label">Alert Level</label>
-                    <select name="level" class="form-select">
+                    <select aria-label="Alert Level" name="level" class="form-select">
                         <option value="">All Levels</option>
                         <option value="info" <?php echo $level_filter === 'info' ? 'selected' : ''; ?>>Info</option>
                         <option value="warning" <?php echo $level_filter === 'warning' ? 'selected' : ''; ?>>Warning</option>
@@ -84,7 +84,7 @@ include __DIR__ . '/inc/header.php';
                 </div>
                 <div class="col-md-4">
                     <label class="form-label">Firewall</label>
-                    <select name="firewall" class="form-select">
+                    <select aria-label="Firewall" name="firewall" class="form-select">
                         <option value="">All Firewalls</option>
                         <?php foreach ($firewalls as $fw): ?>
                             <option value="<?php echo $fw['id']; ?>" <?php echo $firewall_filter == $fw['id'] ? 'selected' : ''; ?>>
@@ -112,7 +112,7 @@ include __DIR__ . '/inc/header.php';
                 <div class="card-body">
                     <div class="d-flex justify-content-around text-center">
                         <div>
-                            <h4 class="mb-0"><?php echo number_format($total_alerts); ?></h4>
+                            <h2 class="h4 mb-0"><?php echo number_format($total_alerts); ?></h2>
                             <small class="text-muted">Total Alerts</small>
                         </div>
                         <div class="vr"></div>
@@ -124,17 +124,17 @@ include __DIR__ . '/inc/header.php';
                         ")->fetchAll(PDO::FETCH_KEY_PAIR);
                         ?>
                         <div>
-                            <h4 class="text-info mb-0"><?php echo number_format($level_counts['info'] ?? 0); ?></h4>
+                            <h2 class="h4 text-info mb-0"><?php echo number_format($level_counts['info'] ?? 0); ?></h2>
                             <small class="text-muted">Info</small>
                         </div>
                         <div class="vr"></div>
                         <div>
-                            <h4 class="text-warning mb-0"><?php echo number_format($level_counts['warning'] ?? 0); ?></h4>
+                            <h2 class="h4 text-warning mb-0"><?php echo number_format($level_counts['warning'] ?? 0); ?></h2>
                             <small class="text-muted">Warnings</small>
                         </div>
                         <div class="vr"></div>
                         <div>
-                            <h4 class="text-danger mb-0"><?php echo number_format($level_counts['critical'] ?? 0); ?></h4>
+                            <h2 class="h4 text-danger mb-0"><?php echo number_format($level_counts['critical'] ?? 0); ?></h2>
                             <small class="text-muted">Critical</small>
                         </div>
                     </div>
@@ -156,12 +156,12 @@ include __DIR__ . '/inc/header.php';
                     <table class="table table-hover">
                         <thead>
                             <tr>
-                                <th>Time</th>
-                                <th>Level</th>
-                                <th>Firewall</th>
-                                <th>Message</th>
-                                <th>Recipients</th>
-                                <th>Status</th>
+                                <th scope="col">Time</th>
+                                <th scope="col">Level</th>
+                                <th scope="col">Firewall</th>
+                                <th scope="col">Message</th>
+                                <th scope="col">Recipients</th>
+                                <th scope="col">Status</th>
                             </tr>
                         </thead>
                         <tbody>

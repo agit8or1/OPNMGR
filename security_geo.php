@@ -173,7 +173,7 @@ include __DIR__ . '/inc/header.php';
         <?php endif; ?>
       <?php endif; ?>
       <?php if ($datasets): ?>
-      <table class="table table-sm table-compact small mt-2 mb-0"><thead><tr><th>#</th><th>Month</th><th>Status</th><th class="text-end">Ranges</th><th></th></tr></thead><tbody>
+      <table class="table table-sm table-compact small mt-2 mb-0"><thead><tr><th scope="col">#</th><th scope="col">Month</th><th scope="col">Status</th><th scope="col" class="text-end">Ranges</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead><tbody>
         <?php foreach ($datasets as $d): ?>
         <tr><td><?= $h($d['version']) ?></td><td><?= $h($d['source_month']) ?></td><td><?= $h($d['status']) ?><?= $d['reason'] ? '<div class="text-muted">' . $h($d['reason']) . '</div>' : '' ?></td>
             <td class="text-end"><?= number_format((int)$d['ranges']) ?></td>
@@ -187,7 +187,7 @@ include __DIR__ . '/inc/header.php';
     <div class="card p-3">
       <h2 class="section-title">Deployed restrictions</h2>
       <?php if (!$deployments): ?><p class="small text-muted mb-0">None.</p><?php else: ?>
-      <table class="table table-sm table-compact small mb-0"><thead><tr><th>Firewall</th><th>Restriction</th><th>List fetched</th></tr></thead><tbody>
+      <table class="table table-sm table-compact small mb-0"><thead><tr><th scope="col">Firewall</th><th scope="col">Restriction</th><th scope="col">List fetched</th></tr></thead><tbody>
         <?php foreach ($deployments as $d): $c = $d['component']; ?>
         <tr><td><?= $h($d['hostname']) ?><div class="text-muted"><?= $h($d['template_name']) ?></div></td>
             <td><?= ($c['mode'] ?? 'allow') === 'allow' ? 'Only ' : 'Block ' ?><?= $h(implode(', ', (array)($c['countries'] ?? []))) ?><?= !empty($c['ports']) ? ' on ' . $h(implode(', ', $c['ports'])) : '' ?><?= !empty($c['monitor']) ? ' (monitor)' : '' ?>

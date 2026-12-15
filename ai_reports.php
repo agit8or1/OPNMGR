@@ -173,15 +173,15 @@ $stats = $stats->fetch();
             <table class="reports-table">
                 <thead>
                     <tr>
-                        <th>Firewall</th>
-                        <th>Scan Date</th>
-                        <th>Grade</th>
-                        <th>Score</th>
-                        <th>Risk Level</th>
-                        <th>Findings</th>
-                        <th>Provider</th>
-                        <th>Duration</th>
-                        <th>Actions</th>
+                        <th scope="col">Firewall</th>
+                        <th scope="col">Scan Date</th>
+                        <th scope="col">Grade</th>
+                        <th scope="col">Score</th>
+                        <th scope="col">Risk Level</th>
+                        <th scope="col">Findings</th>
+                        <th scope="col">Provider</th>
+                        <th scope="col">Duration</th>
+                        <th scope="col">Actions</th>
                     </tr>
                 </thead>
                 <tbody>

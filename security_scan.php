@@ -386,7 +386,7 @@ include __DIR__ . '/inc/header.php';
         <div class="alert alert-<?php echo $config_status; ?> alert-dismissible fade show">
             <i class="fas fa-<?php echo $config_status === 'success' ? 'check-circle' : ($config_status === 'warning' ? 'exclamation-triangle' : 'exclamation-triangle'); ?> me-2"></i>
             <?php echo $config_message; ?>
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
     <?php endif; ?>
 
@@ -645,7 +645,7 @@ include __DIR__ . '/inc/header.php';
                         <div id="scan-steps" class="mb-3"></div>
 
                         <!-- Status message -->
-                        <div id="progress-message" class="text-center mb-3 text-ink">
+                        <div id="progress-message" class="text-center mb-3 text-ink" role="status">
                             Initializing scan...
                         </div>
 

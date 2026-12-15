@@ -30,7 +30,7 @@ include __DIR__ . '/inc/header.php';
         <div class="alert alert-<?php echo $message_type; ?> alert-dismissible fade show">
             <i class="fas fa-<?php echo $message_type === 'success' ? 'check-circle' : 'exclamation-triangle'; ?> me-2"></i>
             <?php echo $message; ?>
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
     <?php endif; ?>
 
@@ -43,10 +43,10 @@ include __DIR__ . '/inc/header.php';
         <!-- Create Issue on GitHub -->
         <div class="col-lg-6 mb-4">
             <div class="support-card">
-                <h5 class="mb-3"><i class="fas fa-plus-circle me-2"></i>Create Support Issue</h5>
+                <h2 class="h5 mb-3"><i class="fas fa-plus-circle me-2"></i>Create Support Issue</h2>
 
                 <div class="help-section">
-                    <h6 class="text-primary mb-2"><i class="fas fa-info-circle me-2"></i>Create an Issue on GitHub</h6>
+                    <h3 class="h6 text-primary mb-2"><i class="fas fa-info-circle me-2"></i>Create an Issue on GitHub</h3>
                     <p class="mb-3">Report bugs, request features, or ask questions using your GitHub account:</p>
                     <ol class="mb-3">
                         <li>Click the button below to open GitHub Issues</li>
@@ -72,12 +72,12 @@ include __DIR__ . '/inc/header.php';
         <!-- Browse Issues (no longer needs PAT) -->
         <div class="col-lg-6 mb-4 d-none">
             <div class="support-card">
-                <h5 class="mb-3"><i class="fas fa-plus-circle me-2"></i>REMOVED - No longer shown</h5>
+                <h2 class="h5 mb-3"><i class="fas fa-plus-circle me-2"></i>REMOVED - No longer shown</h2>
 
                 <form method="post" class="d-none">
                         <div class="mb-3">
                             <label class="form-label"><strong>Category</strong></label>
-                            <select name="issue_category" class="form-select form-control-custom" required>
+                            <select aria-label="Category" name="issue_category" class="form-select form-control-custom" required>
                                 <option value="bug" <?php echo ($_POST['issue_category'] ?? '') === 'bug' ? 'selected' : ''; ?>>
                                     🐛 Bug Report
                                 </option>
@@ -98,7 +98,7 @@ include __DIR__ . '/inc/header.php';
 
                         <div class="mb-3">
                             <label class="form-label"><strong>Title</strong></label>
-                            <input type="text" name="issue_title" class="form-control form-control-custom"
+                            <input aria-label="Title" type="text" name="issue_title" class="form-control form-control-custom"
                                    placeholder="Brief description of the issue"
                                    value="<?php echo htmlspecialchars($_POST['issue_title'] ?? ''); ?>"
                                    required>
@@ -106,7 +106,7 @@ include __DIR__ . '/inc/header.php';
 
                         <div class="mb-3">
                             <label class="form-label"><strong>Description</strong></label>
-                            <textarea name="issue_description" class="form-control form-control-custom" rows="8"
+                            <textarea aria-label="Description" name="issue_description" class="form-control form-control-custom" rows="8"
                                       placeholder="Detailed description of the issue. Include steps to reproduce if reporting a bug."
                                       required><?php echo htmlspecialchars($_POST['issue_description'] ?? ''); ?></textarea>
                             <small class="text-muted">System information will be automatically added to your issue.</small>
@@ -119,10 +119,10 @@ include __DIR__ . '/inc/header.php';
         <!-- Help & Resources -->
         <div class="col-lg-6 mb-4">
             <div class="support-card">
-                <h5 class="mb-3"><i class="fas fa-book me-2"></i>Help & Resources</h5>
+                <h2 class="h5 mb-3"><i class="fas fa-book me-2"></i>Help & Resources</h2>
 
                 <div class="mb-3">
-                    <h6><i class="fas fa-file-alt me-2 text-primary"></i>Documentation</h6>
+                    <h3 class="h6"><i class="fas fa-file-alt me-2 text-primary"></i>Documentation</h3>
                     <ul>
                         <li><a href="README_INSTALL.md" target="_blank">Installation Guide</a></li>
                         <li><a href="SECURITY.md" target="_blank">Security Policy</a></li>
@@ -131,7 +131,7 @@ include __DIR__ . '/inc/header.php';
                 </div>
 
                 <div class="mb-3">
-                    <h6><i class="fas fa-comments me-2 text-success"></i>Community</h6>
+                    <h3 class="h6"><i class="fas fa-comments me-2 text-success"></i>Community</h3>
                     <ul>
                         <li><a href="https://github.com/<?php echo htmlspecialchars($github_username . '/' . $github_repo); ?>/discussions" target="_blank">GitHub Discussions</a></li>
                         <li><a href="https://github.com/<?php echo htmlspecialchars($github_username . '/' . $github_repo); ?>/issues" target="_blank">Browse Issues</a></li>
@@ -139,7 +139,7 @@ include __DIR__ . '/inc/header.php';
                 </div>
 
                 <div class="mb-3">
-                    <h6><i class="fas fa-tools me-2 text-warning"></i>Quick Links</h6>
+                    <h3 class="h6"><i class="fas fa-tools me-2 text-warning"></i>Quick Links</h3>
                     <div class="d-grid gap-2">
                         <a href="system_update.php" class="btn btn-outline-primary btn-sm">
                             <i class="fas fa-sync-alt me-2"></i>Check for Updates
@@ -154,7 +154,7 @@ include __DIR__ . '/inc/header.php';
                 </div>
 
                 <div class="help-section">
-                    <h6 class="text-primary mb-2"><i class="fas fa-info-circle me-2"></i>System Information</h6>
+                    <h3 class="h6 text-primary mb-2"><i class="fas fa-info-circle me-2"></i>System Information</h3>
                     <dl class="row mb-0 small">
                         <dt class="col-sm-5">Version:</dt>
                         <dd class="col-sm-7">

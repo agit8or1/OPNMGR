@@ -294,7 +294,7 @@ include __DIR__ . '/inc/header.php';
                             <input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>">
                             <input type="hidden" name="action" value="save_draft">
                             <input type="hidden" name="revision_id" value="<?php echo (int)$rev['id']; ?>">
-                            <textarea class="form-control font-monospace small mb-2" name="content" rows="18" spellcheck="false"><?php
+                            <textarea class="form-control font-monospace small mb-2" name="content" rows="18" spellcheck="false" aria-label="Template content (JSON)"><?php
                                 echo $h($editorText ?? json_encode($content ?: ['variables' => policy_well_known_variables(), 'components' => []],
                                     JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)); ?></textarea>
                             <div class="d-flex gap-2">
@@ -328,8 +328,8 @@ include __DIR__ . '/inc/header.php';
                 <div class="card-header"><strong>Compatibility</strong> <small class="text-muted">per component and target (dialect from each firewall's newest backup)</small></div>
                 <div class="table-responsive">
                     <table class="table table-sm align-middle mb-0 small">
-                        <thead><tr><th>Component</th><th>OPNsense</th><th>pfSense</th>
-                            <?php foreach ($compatTargets as $ct): ?><th class="text-nowrap"><?php echo $h($ct['fw']['hostname']); ?></th><?php endforeach; ?></tr></thead>
+                        <thead><tr><th scope="col">Component</th><th scope="col">OPNsense</th><th scope="col">pfSense</th>
+                            <?php foreach ($compatTargets as $ct): ?><th scope="col" class="text-nowrap"><?php echo $h($ct['fw']['hostname']); ?></th><?php endforeach; ?></tr></thead>
                         <tbody>
                         <?php if (!$content['components']): ?><tr><td colspan="99" class="text-muted">No components.</td></tr><?php endif; ?>
                         <?php foreach ($content['components'] as $c): ?>
@@ -360,7 +360,7 @@ include __DIR__ . '/inc/header.php';
                 <div class="card-header"><strong>Assignments</strong></div>
                 <div class="card-body">
                     <table class="table table-sm small mb-2">
-                        <thead><tr><th>Scope</th><th>Target</th><th>Revision</th><th></th></tr></thead>
+                        <thead><tr><th scope="col">Scope</th><th scope="col">Target</th><th scope="col">Revision</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
                         <tbody>
                         <?php foreach ($assignments as $a): ?>
                         <tr>
@@ -380,19 +380,19 @@ include __DIR__ . '/inc/header.php';
                         <input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>">
                         <input type="hidden" name="action" value="assign">
                         <div class="col-md-2"><label class="form-label small">Revision</label>
-                            <select name="revision_id" class="form-select form-select-sm"><?php foreach ($published as $p): ?>
+                            <select aria-label="Revision" name="revision_id" class="form-select form-select-sm"><?php foreach ($published as $p): ?>
                                 <option value="<?php echo (int)$p['id']; ?>">rev <?php echo (int)$p['revision']; ?></option><?php endforeach; ?></select></div>
                         <div class="col-md-2"><label class="form-label small">Scope</label>
-                            <select name="scope_type" class="form-select form-select-sm">
+                            <select aria-label="Scope" name="scope_type" class="form-select form-select-sm">
                                 <option value="global">global</option><option value="customer">customer</option>
                                 <option value="site">site</option><option value="firewall">firewall</option></select></div>
                         <div class="col-md-6"><label class="form-label small">Customer / site / firewall (for the chosen scope)</label>
                             <div class="d-flex gap-1">
-                                <select name="scope_id_customer" class="form-select form-select-sm"><option value="">customer…</option>
+                                <select name="scope_id_customer" class="form-select form-select-sm" aria-label="Customer"><option value="">customer…</option>
                                     <?php foreach ($customers as $c): ?><option value="<?php echo (int)$c['id']; ?>"><?php echo $h($c['name']); ?></option><?php endforeach; ?></select>
-                                <select name="scope_id_site" class="form-select form-select-sm"><option value="">site…</option>
+                                <select name="scope_id_site" class="form-select form-select-sm" aria-label="Site"><option value="">site…</option>
                                     <?php foreach ($sites as $s): ?><option value="<?php echo (int)$s['id']; ?>"><?php echo $h(($s['customer_name'] ?? '') . ' / ' . $s['name']); ?></option><?php endforeach; ?></select>
-                                <select name="scope_id_firewall" class="form-select form-select-sm"><option value="">firewall…</option>
+                                <select name="scope_id_firewall" class="form-select form-select-sm" aria-label="Firewall"><option value="">firewall…</option>
                                     <?php foreach ($firewalls as $f): ?><option value="<?php echo (int)$f['id']; ?>"><?php echo $h($f['hostname']); ?></option><?php endforeach; ?></select>
                             </div></div>
                         <div class="col-md-2"><button class="btn btn-sm btn-primary w-100">Assign</button></div>
@@ -406,7 +406,7 @@ include __DIR__ . '/inc/header.php';
                     <small class="text-muted ms-2">Inherited global &lt; customer &lt; site &lt; firewall; a value for this template beats a value for all templates at the same scope.</small></div>
                 <div class="card-body">
                     <table class="table table-sm small mb-2">
-                        <thead><tr><th>Name</th><th>Scope</th><th>Applies to</th><th>Value</th><th></th></tr></thead>
+                        <thead><tr><th scope="col">Name</th><th scope="col">Scope</th><th scope="col">Applies to</th><th scope="col">Value</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
                         <tbody>
                         <?php foreach ($varRows as $v): if ($v['scope_type'] === 'firewall' && !scope_can_firewall((int)$v['scope_id'])) { continue; } ?>
                         <tr>
@@ -428,22 +428,22 @@ include __DIR__ . '/inc/header.php';
                         <input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>">
                         <input type="hidden" name="action" value="set_var">
                         <div class="col-md-2"><label class="form-label small">Variable</label>
-                            <select name="name" class="form-select form-select-sm" onchange="this.form.var_type.value=this.selectedOptions[0].dataset.type">
+                            <select aria-label="Variable" name="name" class="form-select form-select-sm" onchange="this.form.var_type.value=this.selectedOptions[0].dataset.type">
                                 <?php foreach ($content['variables'] as $v): ?><option value="<?php echo $h($v['name']); ?>" data-type="<?php echo $h($v['type']); ?>"><?php echo $h($v['name'] . ' (' . $v['type'] . ')'); ?></option><?php endforeach; ?></select>
                             <input type="hidden" name="var_type" value="<?php echo $h($content['variables'][0]['type']); ?>"></div>
                         <div class="col-md-2"><label class="form-label small">Scope</label>
-                            <select name="scope_type" class="form-select form-select-sm"><option>global</option><option>customer</option><option>site</option><option>firewall</option></select></div>
+                            <select aria-label="Scope" name="scope_type" class="form-select form-select-sm"><option>global</option><option>customer</option><option>site</option><option>firewall</option></select></div>
                         <div class="col-md-3"><label class="form-label small">Which</label>
                             <div class="d-flex gap-1">
-                                <select name="scope_id_customer" class="form-select form-select-sm"><option value="0">customer…</option>
+                                <select name="scope_id_customer" class="form-select form-select-sm" aria-label="Customer"><option value="0">customer…</option>
                                     <?php foreach ($customers as $c): ?><option value="<?php echo (int)$c['id']; ?>"><?php echo $h($c['name']); ?></option><?php endforeach; ?></select>
-                                <select name="scope_id_site" class="form-select form-select-sm"><option value="0">site…</option>
+                                <select name="scope_id_site" class="form-select form-select-sm" aria-label="Site"><option value="0">site…</option>
                                     <?php foreach ($sites as $s): ?><option value="<?php echo (int)$s['id']; ?>"><?php echo $h($s['name']); ?></option><?php endforeach; ?></select>
-                                <select name="scope_id_firewall" class="form-select form-select-sm"><option value="0">fw…</option>
+                                <select name="scope_id_firewall" class="form-select form-select-sm" aria-label="Firewall"><option value="0">fw…</option>
                                     <?php foreach ($firewalls as $f): ?><option value="<?php echo (int)$f['id']; ?>"><?php echo $h($f['hostname']); ?></option><?php endforeach; ?></select>
                             </div></div>
                         <div class="col-md-3"><label class="form-label small">Value (lists: comma separated)</label>
-                            <input name="value" class="form-control form-control-sm" required></div>
+                            <input aria-label="Value (lists: comma separated)" name="value" class="form-control form-control-sm" required></div>
                         <div class="col-md-1"><div class="form-check small"><input class="form-check-input" type="checkbox" name="this_template" id="tt" checked>
                             <label class="form-check-label" for="tt">this tpl</label></div></div>
                         <div class="col-md-1"><button class="btn btn-sm btn-primary w-100">Set</button></div>
@@ -458,7 +458,7 @@ include __DIR__ . '/inc/header.php';
                         <div class="card-header"><strong>Exceptions</strong> <small class="text-muted">waive one object (or * for all) on one firewall</small></div>
                         <div class="card-body">
                             <table class="table table-sm small mb-2">
-                                <thead><tr><th>Firewall</th><th>Object</th><th>Reason / owner</th><th>Expires</th><th>State</th><th></th></tr></thead>
+                                <thead><tr><th scope="col">Firewall</th><th scope="col">Object</th><th scope="col">Reason / owner</th><th scope="col">Expires</th><th scope="col">State</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
                                 <tbody>
                                 <?php foreach ($exceptions as $e): ?>
                                 <tr>
@@ -478,13 +478,13 @@ include __DIR__ . '/inc/header.php';
                             <form method="post" class="row g-1">
                                 <input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>">
                                 <input type="hidden" name="action" value="add_exception">
-                                <div class="col-md-4"><select name="firewall_id" class="form-select form-select-sm">
+                                <div class="col-md-4"><select name="firewall_id" class="form-select form-select-sm" aria-label="Firewall">
                                     <?php foreach ($firewalls as $f): ?><option value="<?php echo (int)$f['id']; ?>"><?php echo $h($f['hostname']); ?></option><?php endforeach; ?></select></div>
-                                <div class="col-md-3"><select name="object_key" class="form-select form-select-sm"><option value="*">* (whole template)</option>
+                                <div class="col-md-3"><select name="object_key" class="form-select form-select-sm" aria-label="Object"><option value="*">* (whole template)</option>
                                     <?php foreach ($content['components'] as $c): ?><option><?php echo $h($c['key']); ?></option><?php endforeach; ?></select></div>
                                 <div class="col-md-5"><input name="owner" class="form-control form-control-sm" placeholder="Owner" required></div>
                                 <div class="col-md-8"><input name="reason" class="form-control form-control-sm" placeholder="Reason" required></div>
-                                <div class="col-md-4"><input name="expires_at" type="datetime-local" class="form-control form-control-sm" title="Optional expiry"></div>
+                                <div class="col-md-4"><input name="expires_at" type="datetime-local" class="form-control form-control-sm" aria-label="Expires (optional)" title="Optional expiry"></div>
                                 <div class="col-12"><button class="btn btn-sm btn-warning">Record exception</button></div>
                             </form>
                             <?php endif; ?>
@@ -504,7 +504,7 @@ include __DIR__ . '/inc/header.php';
                             <form method="post" class="row g-1 mt-2">
                                 <input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>">
                                 <input type="hidden" name="action" value="map">
-                                <div class="col-12"><select name="firewall_id" class="form-select form-select-sm">
+                                <div class="col-12"><select name="firewall_id" class="form-select form-select-sm" aria-label="Firewall">
                                     <?php foreach ($firewalls as $f): ?><option value="<?php echo (int)$f['id']; ?>"><?php echo $h($f['hostname']); ?></option><?php endforeach; ?></select></div>
                                 <div class="col-6"><input name="object_key" class="form-control form-control-sm" placeholder="object key"></div>
                                 <div class="col-6"><input name="target_ref" class="form-control form-control-sm" placeholder="existing name / uuid"></div>

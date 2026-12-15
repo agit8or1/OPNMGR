@@ -72,7 +72,7 @@ include __DIR__ . '/inc/header.php';
 <?php if ($notice): ?>
 <div class="alert alert-<?php echo strpos($notice, 'success') !== false ? 'success' : 'danger'; ?> alert-dismissible fade show">
     <?php echo htmlspecialchars($notice); ?>
-    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
 </div>
 <?php endif; ?>
 
@@ -81,9 +81,9 @@ include __DIR__ . '/inc/header.php';
     <div class="col-md-6">
         <div class="card">
             <div class="card-header">
-                <h5 class="card-title mb-0">
+                <h2 class="h5 card-title mb-0">
                     <i class="fas fa-cogs me-2"></i>Port Range Configuration
-                </h5>
+                </h2>
             </div>
             <div class="card-body">
                 <form method="post">
@@ -132,27 +132,27 @@ include __DIR__ . '/inc/header.php';
     <div class="col-md-6">
         <div class="card">
             <div class="card-header">
-                <h5 class="card-title mb-0">
+                <h2 class="h5 card-title mb-0">
                     <i class="fas fa-chart-bar me-2"></i>Port Usage Statistics
-                </h5>
+                </h2>
             </div>
             <div class="card-body">
                 <div class="row text-center">
                     <div class="col-4">
                         <div class="border rounded p-3">
-                            <h3 class="text-primary mb-1"><?php echo $total_ports; ?></h3>
+                            <h2 class="h3 text-primary mb-1"><?php echo $total_ports; ?></h2>
                             <small class="text-muted">Total Ports</small>
                         </div>
                     </div>
                     <div class="col-4">
                         <div class="border rounded p-3">
-                            <h3 class="text-danger mb-1"><?php echo $used_ports; ?></h3>
+                            <h2 class="h3 text-danger mb-1"><?php echo $used_ports; ?></h2>
                             <small class="text-muted">Used Ports</small>
                         </div>
                     </div>
                     <div class="col-4">
                         <div class="border rounded p-3">
-                            <h3 class="text-success mb-1"><?php echo $available_ports; ?></h3>
+                            <h2 class="h3 text-success mb-1"><?php echo $available_ports; ?></h2>
                             <small class="text-muted">Available</small>
                         </div>
                     </div>
@@ -164,7 +164,8 @@ include __DIR__ . '/inc/header.php';
                         <span><?php echo $used_ports; ?>/<?php echo $total_ports; ?></span>
                     </div>
                     <div class="progress">
-                        <div class="progress-bar" role="progressbar" 
+                        <div class="progress-bar" role="progressbar" aria-label="Port range usage"
+                             aria-valuenow="<?php echo (int)$used_ports; ?>" aria-valuemin="0" aria-valuemax="<?php echo (int)$total_ports; ?>"
                              style="width: <?php echo $total_ports > 0 ? ($used_ports / $total_ports) * 100 : 0; ?>%">
                         </div>
                     </div>
@@ -184,20 +185,20 @@ include __DIR__ . '/inc/header.php';
 <?php if (!empty($proxy_assignments)): ?>
 <div class="card mt-4">
     <div class="card-header">
-        <h5 class="card-title mb-0">
+        <h3 class="h5 card-title mb-0">
             <i class="fas fa-list me-2"></i>Current Port Assignments
-        </h5>
+        </h3>
     </div>
     <div class="card-body">
         <div class="table-responsive">
             <table class="table table-striped">
                 <thead>
                     <tr>
-                        <th>Firewall ID</th>
-                        <th>Hostname</th>
-                        <th>Proxy Port</th>
-                        <th>Status</th>
-                        <th>Actions</th>
+                        <th scope="col">Firewall ID</th>
+                        <th scope="col">Hostname</th>
+                        <th scope="col">Proxy Port</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Actions</th>
                     </tr>
                 </thead>
                 <tbody>

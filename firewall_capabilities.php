@@ -107,21 +107,21 @@ include __DIR__ . '/inc/header.php';
     <div class="row g-3">
         <div class="col-lg-5">
             <div class="card h-100"><div class="card-body">
-                <h6 class="text-uppercase text-muted small">Platform</h6>
+                <h2 class="h6 text-uppercase text-muted small">Platform</h2>
                 <table class="table table-sm mb-0">
-                    <tr><th>Product</th><td><?php echo htmlspecialchars(platform_summary($fw)); ?></td></tr>
-                    <tr><th>Edition</th><td><?php echo htmlspecialchars($fw['platform_edition'] ?? ($adapter->family() === 'opnsense' ? 'n/a' : 'unknown')); ?></td></tr>
-                    <tr><th>FreeBSD</th><td><?php echo htmlspecialchars($fw['platform_base_version'] ?? '—'); ?>
+                    <tr><th scope="row">Product</th><td><?php echo htmlspecialchars(platform_summary($fw)); ?></td></tr>
+                    <tr><th scope="row">Edition</th><td><?php echo htmlspecialchars($fw['platform_edition'] ?? ($adapter->family() === 'opnsense' ? 'n/a' : 'unknown')); ?></td></tr>
+                    <tr><th scope="row">FreeBSD</th><td><?php echo htmlspecialchars($fw['platform_base_version'] ?? '—'); ?>
                         <span class="text-muted small">(recorded, never used to identify the product)</span></td></tr>
-                    <tr><th>Config schema</th><td><?php echo htmlspecialchars($fw['platform_config_version'] ?? '—'); ?></td></tr>
-                    <tr><th>Agent</th><td><?php echo htmlspecialchars(($fw['agent_flavor'] ?? 'unknown') . ' ' . ($fw['agent_version'] ?? '')); ?></td></tr>
-                    <tr><th>Detection</th><td><?php echo htmlspecialchars(($fw['platform_detection_source'] ?? 'none')
+                    <tr><th scope="row">Config schema</th><td><?php echo htmlspecialchars($fw['platform_config_version'] ?? '—'); ?></td></tr>
+                    <tr><th scope="row">Agent</th><td><?php echo htmlspecialchars(($fw['agent_flavor'] ?? 'unknown') . ' ' . ($fw['agent_version'] ?? '')); ?></td></tr>
+                    <tr><th scope="row">Detection</th><td><?php echo htmlspecialchars(($fw['platform_detection_source'] ?? 'none')
                         . ' (' . ($fw['platform_detection_confidence'] ?? 'low') . ')'); ?></td></tr>
-                    <tr><th>Last verified</th><td><?php echo htmlspecialchars($fw['platform_verified_at'] ?? 'never'); ?></td></tr>
+                    <tr><th scope="row">Last verified</th><td><?php echo htmlspecialchars($fw['platform_verified_at'] ?? 'never'); ?></td></tr>
                     <?php if (!empty($fw['platform_detection_conflict'])): ?>
-                    <tr><th>Conflict</th><td class="text-danger"><?php echo htmlspecialchars($fw['platform_detection_conflict']); ?></td></tr>
+                    <tr><th scope="row">Conflict</th><td class="text-danger"><?php echo htmlspecialchars($fw['platform_detection_conflict']); ?></td></tr>
                     <?php endif; ?>
-                    <tr><th>Lab device</th><td><?php echo $isLab ? '<span class="badge bg-info text-dark">yes</span> untested writes allowed' : 'no'; ?></td></tr>
+                    <tr><th scope="row">Lab device</th><td><?php echo $isLab ? '<span class="badge bg-info text-dark">yes</span> untested writes allowed' : 'no'; ?></td></tr>
                 </table>
                 <?php if (can('settings.manage')): ?>
                 <form method="post" class="mt-2">
@@ -136,7 +136,7 @@ include __DIR__ . '/inc/header.php';
         </div>
         <div class="col-lg-7">
             <div class="card h-100"><div class="card-body">
-                <h6 class="text-uppercase text-muted small">Agent probe</h6>
+                <h2 class="h6 text-uppercase text-muted small">Agent probe</h2>
                 <?php if (!$probe): ?>
                     <p class="text-muted small mb-0">No probe received. OPNsense agents before 1.8.0 do not send one;
                     capabilities that depend on a probed mechanism show as unavailable until they do.</p>
@@ -148,7 +148,7 @@ include __DIR__ . '/inc/header.php';
                     </div>
                 <?php endif; ?>
                 <?php if ($pkgs): ?>
-                    <h6 class="text-uppercase text-muted small mt-2">Relevant packages</h6>
+                    <h2 class="h6 text-uppercase text-muted small mt-2">Relevant packages</h2>
                     <div class="small text-muted"><?php echo htmlspecialchars(implode(', ', $pkgs)); ?></div>
                 <?php endif; ?>
             </div></div>
@@ -156,10 +156,10 @@ include __DIR__ . '/inc/header.php';
     </div>
 
     <div class="card mt-3"><div class="card-body">
-        <h6 class="text-uppercase text-muted small">Capabilities</h6>
+        <h2 class="h6 text-uppercase text-muted small">Capabilities</h2>
         <div class="table-responsive">
         <table class="table table-sm align-middle">
-            <thead><tr><th>Capability</th><th>Kind</th><th>State</th><th>Why</th><th>Evidence</th></tr></thead>
+            <thead><tr><th scope="col">Capability</th><th scope="col">Kind</th><th scope="col">State</th><th scope="col">Why</th><th scope="col">Evidence</th></tr></thead>
             <tbody>
             <?php foreach ($caps as $key => $c): ?>
                 <tr>
@@ -177,7 +177,7 @@ include __DIR__ . '/inc/header.php';
 
     <?php if (can('platform.validate') && !empty($fw['platform_family'])): ?>
     <div class="card mt-3"><div class="card-body">
-        <h6 class="text-uppercase text-muted small">Record a lab validation</h6>
+        <h2 class="h6 text-uppercase text-muted small">Record a lab validation</h2>
         <p class="small text-muted">Only after actually exercising the operation on this device and checking the result
             on the firewall itself. A validation applies to <?php echo htmlspecialchars($adapter->label($fw['platform_edition'] ?? null)); ?>
             versions starting with the prefix below.</p>
@@ -185,14 +185,14 @@ include __DIR__ . '/inc/header.php';
             <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
             <input type="hidden" name="id" value="<?php echo $id; ?>">
             <div class="col-md-3">
-                <select name="capability" class="form-select form-select-sm">
+                <select name="capability" class="form-select form-select-sm" aria-label="Capability">
                 <?php foreach ($caps as $key => $c): if ($c['state'] !== 'untested') continue; ?>
                     <option value="<?php echo htmlspecialchars($key); ?>"><?php echo htmlspecialchars($c['label']); ?></option>
                 <?php endforeach; ?>
                 </select>
             </div>
-            <div class="col-md-2"><input name="version_prefix" class="form-control form-control-sm" value="<?php echo htmlspecialchars($versionPrefix); ?>" placeholder="e.g. 2.7"></div>
-            <div class="col-md-5"><input name="evidence" class="form-control form-control-sm" placeholder="What was run, and what was observed on the firewall"></div>
+            <div class="col-md-2"><input name="version_prefix" class="form-control form-control-sm" aria-label="Version prefix" value="<?php echo htmlspecialchars($versionPrefix); ?>" placeholder="e.g. 2.7"></div>
+            <div class="col-md-5"><input name="evidence" class="form-control form-control-sm" aria-label="Evidence" placeholder="What was run, and what was observed on the firewall"></div>
             <div class="col-md-2"><button class="btn btn-sm btn-primary w-100" name="record_validation" value="1">Record</button></div>
         </form>
     </div></div>

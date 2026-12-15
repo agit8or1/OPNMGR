@@ -116,7 +116,7 @@ include __DIR__ . '/inc/header.php';
         <div class="card-body">
             <div class="row g-2 align-items-end">
                 <div class="col-md-4">
-                    <label class="form-label small mb-1">What to do</label>
+                    <label for="bulkOp" class="form-label small mb-1">What to do</label>
                     <select name="operation" id="bulkOp" class="form-select form-select-sm" required>
                         <?php foreach ($catalog as $key => $entry):
                             if (!can($entry['capability'])) continue; ?>
@@ -131,7 +131,7 @@ include __DIR__ . '/inc/header.php';
 
                 <div class="col-md-3 bulk-param" data-param="customer_id" style="display:none">
                     <label class="form-label small mb-1">Customer</label>
-                    <select name="customer_id" class="form-select form-select-sm">
+                    <select aria-label="Customer" name="customer_id" class="form-select form-select-sm">
                         <?php foreach ($customers as $c): ?>
                             <option value="<?php echo (int)$c['id']; ?>"><?php echo htmlspecialchars($c['name']); ?></option>
                         <?php endforeach; ?>
@@ -139,7 +139,7 @@ include __DIR__ . '/inc/header.php';
                 </div>
                 <div class="col-md-3 bulk-param" data-param="site_id" style="display:none">
                     <label class="form-label small mb-1">Site</label>
-                    <select name="site_id" class="form-select form-select-sm">
+                    <select aria-label="Site" name="site_id" class="form-select form-select-sm">
                         <?php foreach ($sites as $s): ?>
                             <option value="<?php echo (int)$s['id']; ?>">
                                 <?php echo htmlspecialchars($s['customer_name'] . ' / ' . $s['name']); ?></option>
@@ -148,7 +148,7 @@ include __DIR__ . '/inc/header.php';
                 </div>
                 <div class="col-md-2 bulk-param" data-param="ring" style="display:none">
                     <label class="form-label small mb-1">Ring</label>
-                    <select name="ring" class="form-select form-select-sm">
+                    <select aria-label="Ring" name="ring" class="form-select form-select-sm">
                         <option value="canary">Canary</option>
                         <option value="pilot">Pilot</option>
                         <option value="production">Production</option>
@@ -156,11 +156,11 @@ include __DIR__ . '/inc/header.php';
                 </div>
                 <div class="col-md-3 bulk-param" data-param="tag" style="display:none">
                     <label class="form-label small mb-1">Tag</label>
-                    <input type="text" name="tag" class="form-control form-control-sm" placeholder="tag name">
+                    <input aria-label="Tag" type="text" name="tag" class="form-control form-control-sm" placeholder="tag name">
                 </div>
                 <div class="col-md-3 bulk-param" data-param="service" style="display:none">
                     <label class="form-label small mb-1">Service</label>
-                    <select name="service" class="form-select form-select-sm">
+                    <select aria-label="Service" name="service" class="form-select form-select-sm">
                         <?php foreach (agent_service_allowlist() as $svc): ?>
                             <option value="<?php echo htmlspecialchars($svc); ?>"><?php echo htmlspecialchars($svc); ?></option>
                         <?php endforeach; ?>
@@ -202,8 +202,8 @@ include __DIR__ . '/inc/header.php';
         <div class="table-responsive scroll-y-400">
             <table class="table table-sm table-hover align-middle mb-0">
                 <thead><tr>
-                    <th class="col-w-xs"><input type="checkbox" id="selAll" class="form-check-input" aria-label="Select all firewalls"></th>
-                    <th>Firewall</th><th>Customer / Site</th><th>Ring</th><th>Status</th>
+                    <th scope="col" class="col-w-xs"><input type="checkbox" id="selAll" class="form-check-input" aria-label="Select all firewalls"></th>
+                    <th scope="col">Firewall</th><th scope="col">Customer / Site</th><th scope="col">Ring</th><th scope="col">Status</th>
                 </tr></thead>
                 <tbody>
                 <?php foreach ($firewalls as $f): ?>
@@ -230,7 +230,7 @@ include __DIR__ . '/inc/header.php';
         <div class="card-header py-2"><strong class="small">Recent bulk operations</strong></div>
         <div class="table-responsive">
             <table class="table table-sm mb-0">
-                <thead><tr><th>When</th><th>Operation</th><th>Risk</th><th>Targets</th><th>Result</th><th>By</th></tr></thead>
+                <thead><tr><th scope="col">When</th><th scope="col">Operation</th><th scope="col">Risk</th><th scope="col">Targets</th><th scope="col">Result</th><th scope="col">By</th></tr></thead>
                 <tbody>
                 <?php foreach ($history as $h): ?>
                     <tr>

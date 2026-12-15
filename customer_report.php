@@ -56,14 +56,14 @@ include __DIR__ . '/inc/header.php';
   <div class="card mt-3"><div class="card-header">Share links</div><div class="card-body">
     <?php if (report_setting('report_share_enabled', '0') !== '1'): ?><p class="text-muted">Share links are disabled. Enable them on the Reports page.</p><?php else: ?>
     <form method="post" class="row g-2 mb-3"><input type="hidden" name="csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="action" value="create_share">
-      <div class="col-auto"><input type="number" name="hours" value="72" min="1" class="form-control input-w-hours" title="hours until expiry"></div><div class="col-auto"><button class="btn btn-outline-primary">Create link</button></div></form>
+      <div class="col-auto"><input type="number" name="hours" value="72" min="1" class="form-control input-w-hours" aria-label="Hours until the link expires" title="hours until expiry"></div><div class="col-auto"><button class="btn btn-outline-primary">Create link</button></div></form>
     <?php endif; ?>
-    <table class="table table-sm"><tr><th>#</th><th>Expires</th><th>Status</th><th>Uses</th><th></th></tr>
+    <table class="table table-sm"><tr><th scope="col">#</th><th scope="col">Expires</th><th scope="col">Status</th><th scope="col">Uses</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
     <?php foreach ($shares as $s): $live = !$s['revoked_at'] && strtotime($s['expires_at']) > time(); ?>
       <tr><td><?= (int)$s['id'] ?></td><td><?= $e($s['expires_at']) ?></td><td><?= $s['revoked_at'] ? 'revoked' : ($live ? 'active' : 'expired') ?></td><td><?= (int)$s['access_count'] ?></td>
       <td><?php if ($live): ?><form method="post"><input type="hidden" name="csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="share_id" value="<?= (int)$s['id'] ?>"><button name="action" value="revoke_share" class="btn btn-sm btn-outline-danger">Revoke</button></form><?php endif; ?></td></tr>
     <?php endforeach; ?></table>
-    <?php if ($dels): ?><h6>Deliveries</h6><table class="table table-sm"><tr><th>Recipient</th><th>Status</th><th>Attempts</th><th>Error</th></tr>
+    <?php if ($dels): ?><h6>Deliveries</h6><table class="table table-sm"><tr><th scope="col">Recipient</th><th scope="col">Status</th><th scope="col">Attempts</th><th scope="col">Error</th></tr>
       <?php foreach ($dels as $d): ?><tr><td><?= $e($d['recipient_address']) ?></td><td><?= $e($d['status']) ?></td><td><?= (int)$d['attempts'] ?></td><td><?= $e($d['last_error']) ?></td></tr><?php endforeach; ?></table><?php endif; ?>
   </div></div>
   <?php endif; ?>

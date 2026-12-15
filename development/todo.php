@@ -66,16 +66,16 @@ requireAdmin();
             <h3>➕ Add New Todo</h3>
             <form onsubmit="addTodo(event)">
                 <div class="form-group">
-                    <label>Title *</label>
+                    <label for="title">Title *</label>
                     <input type="text" id="title" placeholder="Feature name or bug description" required>
                 </div>
                 <div class="form-group">
-                    <label>Description</label>
+                    <label for="description">Description</label>
                     <textarea id="description" placeholder="Detailed notes..."></textarea>
                 </div>
                 <div class="form-row-2">
                     <div class="form-group">
-                        <label>Priority</label>
+                        <label for="priority">Priority</label>
                         <select id="priority">
                             <option value="low">Low</option>
                             <option value="medium" selected>Medium</option>
@@ -83,7 +83,7 @@ requireAdmin();
                         </select>
                     </div>
                     <div class="form-group">
-                        <label>Status</label>
+                        <label for="status">Status</label>
                         <select id="status">
                             <option value="not-started" selected>Not Started</option>
                             <option value="in-progress">In Progress</option>
@@ -174,7 +174,7 @@ requireAdmin();
                 item.className = `todo-item ${todo.status}-priority ${todo.status}`;
                 
                 item.innerHTML = `
-                    <input type="checkbox" class="checkbox" ${todo.status === 'completed' ? 'checked' : ''} onchange="toggleTodo(${todo.id})">
+                    <input type="checkbox" class="checkbox" aria-label="Done: ${escapeHtml(todo.title)}" ${todo.status === 'completed' ? 'checked' : ''} onchange="toggleTodo(${todo.id})">
                     <div class="todo-content">
                         <div class="todo-title">${escapeHtml(todo.title)}</div>
                         <div class="todo-desc">${escapeHtml(todo.description)}</div>

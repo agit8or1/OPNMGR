@@ -101,48 +101,48 @@ $firewalls = $fwList->fetchAll();
         <div class="col-md-2">
             <div class="card border-primary">
                 <div class="card-body text-center">
-                    <h5 class="text-muted">Total Analyses</h5>
-                    <h2 class="text-primary"><?php echo number_format($stats['total_analyses'] ?? 0); ?></h2>
+                    <h2 class="h5 text-muted">Total Analyses</h2>
+                    <div class="h2 text-primary"><?php echo number_format($stats['total_analyses'] ?? 0); ?></div>
                 </div>
             </div>
         </div>
         <div class="col-md-2">
             <div class="card border-info">
                 <div class="card-body text-center">
-                    <h5 class="text-muted">Firewalls</h5>
-                    <h2 class="text-info"><?php echo number_format($stats['firewalls_analyzed'] ?? 0); ?></h2>
+                    <h2 class="h5 text-muted">Firewalls</h2>
+                    <div class="h2 text-info"><?php echo number_format($stats['firewalls_analyzed'] ?? 0); ?></div>
                 </div>
             </div>
         </div>
         <div class="col-md-2">
             <div class="card border-danger">
                 <div class="card-body text-center">
-                    <h5 class="text-muted">Active Threats</h5>
-                    <h2 class="text-danger"><?php echo number_format($stats['total_threats'] ?? 0); ?></h2>
+                    <h2 class="h5 text-muted">Active Threats</h2>
+                    <div class="h2 text-danger"><?php echo number_format($stats['total_threats'] ?? 0); ?></div>
                 </div>
             </div>
         </div>
         <div class="col-md-2">
             <div class="card border-warning">
                 <div class="card-body text-center">
-                    <h5 class="text-muted">Blocked Attempts</h5>
-                    <h2 class="text-warning"><?php echo number_format($stats['total_blocks'] ?? 0); ?></h2>
+                    <h2 class="h5 text-muted">Blocked Attempts</h2>
+                    <div class="h2 text-warning"><?php echo number_format($stats['total_blocks'] ?? 0); ?></div>
                 </div>
             </div>
         </div>
         <div class="col-md-2">
             <div class="card border-secondary">
                 <div class="card-body text-center">
-                    <h5 class="text-muted">Failed Auth</h5>
-                    <h2 class="text-secondary"><?php echo number_format($stats['total_failed_auth'] ?? 0); ?></h2>
+                    <h2 class="h5 text-muted">Failed Auth</h2>
+                    <div class="h2 text-secondary"><?php echo number_format($stats['total_failed_auth'] ?? 0); ?></div>
                 </div>
             </div>
         </div>
         <div class="col-md-2">
             <div class="card border-dark">
                 <div class="card-body text-center">
-                    <h5 class="text-muted">Anomaly Score</h5>
-                    <h2><?php echo number_format($stats['avg_anomaly_score'] ?? 0); ?></h2>
+                    <h2 class="h5 text-muted">Anomaly Score</h2>
+                    <div class="h2"><?php echo number_format($stats['avg_anomaly_score'] ?? 0); ?></div>
                 </div>
             </div>
         </div>
@@ -194,7 +194,7 @@ $firewalls = $fwList->fetchAll();
                 <div class="card-body">
                     <form method="GET" class="form-inline">
                         <label class="mr-2">Filter:</label>
-                        <select name="firewall_id" class="form-control mr-2">
+                        <select aria-label="Filter" name="firewall_id" class="form-control mr-2">
                             <option value="">All Firewalls</option>
                             <?php foreach ($firewalls as $fw): ?>
                                 <option value="<?php echo $fw['id']; ?>" <?php echo $firewall_filter == $fw['id'] ? 'selected' : ''; ?>>
@@ -203,7 +203,7 @@ $firewalls = $fwList->fetchAll();
                             <?php endforeach; ?>
                         </select>
                         
-                        <select name="threat_level" class="form-control mr-2">
+                        <select name="threat_level" class="form-control mr-2" aria-label="Threat level">
                             <option value="">All Threat Levels</option>
                             <option value="critical" <?php echo $threat_level == 'critical' ? 'selected' : ''; ?>>Critical</option>
                             <option value="high" <?php echo $threat_level == 'high' ? 'selected' : ''; ?>>High</option>
@@ -212,7 +212,7 @@ $firewalls = $fwList->fetchAll();
                             <option value="none" <?php echo $threat_level == 'none' ? 'selected' : ''; ?>>None</option>
                         </select>
                         
-                        <select name="date_range" class="form-control mr-2">
+                        <select name="date_range" class="form-control mr-2" aria-label="Date range">
                             <option value="1" <?php echo $date_range == '1' ? 'selected' : ''; ?>>Last 24 Hours</option>
                             <option value="7" <?php echo $date_range == '7' ? 'selected' : ''; ?>>Last 7 Days</option>
                             <option value="30" <?php echo $date_range == '30' ? 'selected' : ''; ?>>Last 30 Days</option>
@@ -246,17 +246,17 @@ $firewalls = $fwList->fetchAll();
                             <table class="table table-hover mb-0">
                                 <thead class="thead-light">
                                     <tr>
-                                        <th>Firewall</th>
-                                        <th>Log Type</th>
-                                        <th>Scan Date</th>
-                                        <th>Lines Analyzed</th>
-                                        <th>Threat Level</th>
-                                        <th>Threats</th>
-                                        <th>Blocked</th>
-                                        <th>Failed Auth</th>
-                                        <th>Anomaly Score</th>
-                                        <th>Grade</th>
-                                        <th>Actions</th>
+                                        <th scope="col">Firewall</th>
+                                        <th scope="col">Log Type</th>
+                                        <th scope="col">Scan Date</th>
+                                        <th scope="col">Lines Analyzed</th>
+                                        <th scope="col">Threat Level</th>
+                                        <th scope="col">Threats</th>
+                                        <th scope="col">Blocked</th>
+                                        <th scope="col">Failed Auth</th>
+                                        <th scope="col">Anomaly Score</th>
+                                        <th scope="col">Grade</th>
+                                        <th scope="col">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>

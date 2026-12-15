@@ -125,7 +125,7 @@ include __DIR__ . '/inc/header.php';
               <button class="icon-button" aria-label="Delete site <?= $h($s['name']) ?>" title="Delete"><i class="fas fa-trash" aria-hidden="true"></i></button>
             </form>
             <?php else: ?>
-            <span class="icon-button text-muted" title="<?= $fwc ?> firewall(s) are assigned: move them before deleting" aria-label="Cannot delete: firewalls assigned"><i class="fas fa-lock" aria-hidden="true"></i></span>
+            <span class="icon-button text-muted" title="<?= $fwc ?> firewall(s) are assigned: move them before deleting"><i class="fas fa-lock" aria-hidden="true"></i><span class="visually-hidden">Cannot delete: <?= $fwc ?> firewall(s) assigned</span></span>
             <?php endif; ?>
             <?php endif; ?>
           </td>

@@ -102,12 +102,13 @@ function isActive($page) {
       <span class="brand-name"><?php echo htmlentities($brandName) ?></span>
     </a>
   </div>
-  <form class="header-search" action="/search.php" method="get" autocomplete="off" role="search">
+  <form class="header-search" action="/search.php" method="get" autocomplete="off" role="search" aria-label="Fleet">
     <i class="fas fa-magnifying-glass header-search-icon" aria-hidden="true"></i>
     <input type="search" name="q" id="globalSearch" class="form-control form-control-sm"
            placeholder="Search firewalls, customers, sites, IPs  ( / )"
            aria-label="Search firewalls, customers, sites and addresses">
-    <div id="globalSearchResults" class="search-results d-none" role="listbox" aria-label="Search results"></div>
+    <div id="globalSearchResults" class="search-results d-none" role="region" aria-label="Search results"></div>
+    <span id="globalSearchStatus" class="visually-hidden" role="status" aria-live="polite"></span>
   </form>
   <div class="header-right">
     <?php if ($opnmgr_open_incidents !== null): ?>
@@ -129,9 +130,9 @@ function isActive($page) {
       </ul>
     </div>
     <div class="dropdown">
-      <button type="button" class="user-menu-button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu for <?php echo htmlspecialchars($opnmgr_user); ?>">
-        <span class="user-avatar" aria-hidden="true"><?php echo htmlspecialchars(strtoupper(substr($opnmgr_user ?: 'U', 0, 1))); ?></span>
-        <span class="user-name"><?php echo htmlentities($opnmgr_user) ?></span>
+      <button type="button" class="user-menu-button" data-bs-toggle="dropdown" aria-expanded="false">
+        <span class="visually-hidden">Account menu for <?php echo htmlentities($opnmgr_user) ?></span><span class="user-avatar" aria-hidden="true"><?php echo htmlspecialchars(strtoupper(substr($opnmgr_user ?: 'U', 0, 1))); ?></span>
+        <span class="user-name" aria-hidden="true"><?php echo htmlentities($opnmgr_user) ?></span>
         <i class="fas fa-chevron-down user-chevron" aria-hidden="true"></i>
       </button>
       <ul class="dropdown-menu dropdown-menu-end account-menu">
@@ -228,7 +229,7 @@ if (function_exists('can') && can('settings.manage')) {
                     'no_sodium'     => 'Secrets cannot be encrypted.',
                 ][$opnmgr_crypto['reason']] ?? 'Secrets cannot be encrypted.';
                 echo '<div class="container-fluid pt-3"><div class="alert alert-danger mb-0">'
-                   . '<i class="fas fa-key me-2"></i><strong>' . htmlspecialchars($opnmgr_crypto_title, ENT_QUOTES) . '</strong> '
+                   . '<i class="fas fa-key me-2" aria-hidden="true"></i><strong>' . htmlspecialchars($opnmgr_crypto_title, ENT_QUOTES) . '</strong> '
                    . htmlspecialchars($opnmgr_crypto['message'], ENT_QUOTES) . ' '
                    . 'Until then OPNManager refuses to store new firewall API keys, SSH keys, TOTP secrets and mail/AI credentials. '
                    . 'Once it is fixed, back up <code>.env</code> and run <code>php scripts/encrypt_secrets.php</code> '
@@ -261,6 +262,7 @@ if (function_exists('can') && can('settings.manage')) {
     });
   }
 
+  var status = document.getElementById('globalSearchStatus');
   function hide() { panel.classList.add('d-none'); panel.innerHTML = ''; }
 
   function render(data) {
@@ -268,14 +270,14 @@ if (function_exists('can') && can('settings.manage')) {
     if (data.customers && data.customers.length) {
       html += '<div class="sr-group">Customers</div>';
       data.customers.forEach(function (c) {
-        html += '<a href="' + esc(c.url) + '"><span><i class="fas fa-building me-2"></i>' +
+        html += '<a href="' + esc(c.url) + '"><span><i class="fas fa-building me-2" aria-hidden="true"></i>' +
                 esc(c.name) + '</span><span class="sr-meta">' + c.count + ' firewalls</span></a>';
       });
     }
     if (data.sites && data.sites.length) {
       html += '<div class="sr-group">Sites</div>';
       data.sites.forEach(function (s) {
-        html += '<a href="' + esc(s.url) + '"><span><i class="fas fa-location-dot me-2"></i>' +
+        html += '<a href="' + esc(s.url) + '"><span><i class="fas fa-location-dot me-2" aria-hidden="true"></i>' +
                 esc(s.customer) + ' / ' + esc(s.name) + '</span><span class="sr-meta">' +
                 s.count + ' firewalls</span></a>';
       });
@@ -287,7 +289,7 @@ if (function_exists('can') && can('settings.manage')) {
       data.firewalls.forEach(function (f) {
         var tone = f.status === 'online' ? 'success' : 'danger';
         var where = [f.customer, f.site].filter(Boolean).join(' / ');
-        html += '<a href="' + esc(f.url) + '"><span><span class="status-dot status-dot-' + tone + '" aria-label="' + esc(f.status) + '"></span>' +
+        html += '<a href="' + esc(f.url) + '"><span><span class="status-dot status-dot-' + tone + '" aria-hidden="true"></span><span class="visually-hidden">' + esc(f.status) + ': </span>' +
                 esc(f.hostname) + (where ? ' <span class="sr-meta">' + esc(where) + '</span>' : '') +
                 '</span><span class="sr-meta">' + esc(f.wan_ip || '') + '</span></a>';
       });
@@ -296,10 +298,15 @@ if (function_exists('can') && can('settings.manage')) {
       html = '<div class="sr-group">No matches</div>';
     } else if (data.total > (data.firewalls || []).length) {
       html += '<a href="/search.php?q=' + encodeURIComponent(input.value) +
-              '"><span><i class="fas fa-arrow-right me-2"></i>See all ' + data.total + ' results</span></a>';
+              '"><span><i class="fas fa-arrow-right me-2" aria-hidden="true"></i>See all ' + data.total + ' results</span></a>';
     }
     panel.innerHTML = html;
     panel.classList.remove('d-none');
+    // Announced to screen readers: the panel appears without moving focus.
+    if (status) {
+      var n = (data.customers || []).length + (data.sites || []).length + (data.total || 0);
+      status.textContent = n ? n + ' search results. Press Tab to reach them.' : 'No matches';
+    }
   }
 
   input.addEventListener('input', function () {

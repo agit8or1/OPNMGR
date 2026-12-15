@@ -50,7 +50,7 @@ if (!function_exists('report_security_sections')) {
         $cell = fn($v) => $v === null ? '<span class="na">n/a</span>' : $h($v);
         $post = $sec['security_posture'] ?? null; $prot = $sec['security_protection'] ?? null; $chg = $sec['security_changes'] ?? null;
         $exc = $sec['security_exceptions'] ?? null; $feeds = $sec['security_feeds'] ?? null;
-        $o = '<table><tr><th>Firewalls</th><th>Average exposure score</th><th>High or Critical</th><th>With IP reputation</th><th>Blocked packets</th><th>Security changes</th><th>Emergency blocks</th><th>Exceptions in force</th><th>Feeds not current</th></tr><tr>'
+        $o = '<table><tr><th scope="col">Firewalls</th><th scope="col">Average exposure score</th><th scope="col">High or Critical</th><th scope="col">With IP reputation</th><th scope="col">Blocked packets</th><th scope="col">Security changes</th><th scope="col">Emergency blocks</th><th scope="col">Exceptions in force</th><th scope="col">Feeds not current</th></tr><tr>'
            . '<td class="num">' . $h($n) . '</td><td class="num">' . ($post ? $cell($post['average']) : $cell(null)) . '</td><td class="num">' . ($post ? $h($post['high_or_worse']) : $cell(null))
            . '</td><td class="num">' . ($prot ? $h($prot['with_reputation'] . ' of ' . $n) : $cell(null))
            . '</td><td class="num">' . ($prot && $prot['blocked_connections'] !== null ? $h(number_format($prot['blocked_connections'])) : '<span class="na">not measured</span>')
@@ -292,7 +292,7 @@ if (!function_exists('report_security_sections')) {
                 $d = $sec['security_posture'] ?? ['per_firewall' => []];
                 $o .= '<p>Average exposure score ' . ($d['average'] === null ? '<span class="na">n/a</span>' : $h($d['average'])) . ' of 100 (lower is better); '
                     . $h($d['high_or_worse']) . ' firewall(s) High or Critical' . ($d['not_assessed'] ? ', ' . $h($d['not_assessed']) . ' not assessed' : '') . '.</p>';
-                $o .= '<table><tr><th>Firewall</th><th class="num">Score</th><th>Band</th><th>Change in period</th><th>Confidence</th><th>Largest findings</th><th>Assessed</th></tr>';
+                $o .= '<table><tr><th scope="col">Firewall</th><th scope="col" class="num">Score</th><th scope="col">Band</th><th scope="col">Change in period</th><th scope="col">Confidence</th><th scope="col">Largest findings</th><th scope="col">Assessed</th></tr>';
                 foreach ($d['per_firewall'] as $id => $r) {
                     if (empty($r['assessed'])) { $o .= '<tr><td>' . $nm($id) . '</td><td colspan="6" class="na">Not assessed by the end of the period</td></tr>'; continue; }
                     $chg = $r['score_at_start'] === null ? '<span class="muted">first assessment</span>' : (($r['score'] - $r['score_at_start']) === 0 ? 'no change'
@@ -307,7 +307,7 @@ if (!function_exists('report_security_sections')) {
                 $d = $sec['security_protection'] ?? ['per_firewall' => []];
                 $n = count($d['per_firewall']);
                 $o .= '<p>' . $h($d['with_reputation']) . ' of ' . $h($n) . ' firewall(s) have IP reputation blocking, ' . $h($d['with_dns'] ?? 0) . ' DNS filtering; ' . $h($d['with_profile']) . ' have a security profile applied.</p>';
-                $o .= '<table><tr><th>Firewall</th><th>IP reputation</th><th>List last downloaded by the firewall</th><th>DNS filtering</th><th>Geographic restriction</th><th>Security profiles</th><th class="num">Blocked packets</th></tr>';
+                $o .= '<table><tr><th scope="col">Firewall</th><th scope="col">IP reputation</th><th scope="col">List last downloaded by the firewall</th><th scope="col">DNS filtering</th><th scope="col">Geographic restriction</th><th scope="col">Security profiles</th><th scope="col" class="num">Blocked packets</th></tr>';
                 foreach ($d['per_firewall'] as $id => $r) {
                     $p = $r['profiles'] ? implode('<br>', array_map(fn($x) => $h($x['name'] . ' (' . ($x['compliance'] ?: 'not evaluated') . ')'), $r['profiles'])) : '<span class="muted">none</span>';
                     $o .= '<tr><td>' . $nm($id) . '</td><td>' . ($r['reputation'] ? $h($r['reputation_mode'] === 'monitor' ? 'Monitor only' : 'Blocking') : '<strong>Not applied</strong>')
@@ -323,7 +323,7 @@ if (!function_exists('report_security_sections')) {
                         . ($bk['by_kind'] ? ' (' . $h(implode(', ', array_map(fn($k, $v) => ($kl[$k] ?? $k) . ' ' . number_format($v), array_keys($bk['by_kind']), $bk['by_kind']))) . ')' : '')
                         . '; ' . $h(number_format($bk['unique_remotes'])) . ' distinct addresses seen in the logs.</p>';
                     if ($bk['remotes']) {
-                        $o .= '<table><tr><th>Most-blocked addresses</th><th>Direction</th><th>Country</th><th class="num">Logged blocks</th><th class="num">Firewalls</th></tr>';
+                        $o .= '<table><tr><th scope="col">Most-blocked addresses</th><th scope="col">Direction</th><th scope="col">Country</th><th scope="col" class="num">Logged blocks</th><th scope="col" class="num">Firewalls</th></tr>';
                         foreach ($bk['remotes'] as $x) {
                             $o .= '<tr><td>' . $h($x['address']) . '</td><td>' . ($x['direction'] === 'out' ? 'outbound (to)' : 'inbound (from)') . '</td><td>' . ($x['country'] ? $h($x['country']) : '<span class="na">n/a</span>')
                                 . '</td><td class="num">' . $h(number_format($x['hits'])) . '</td><td class="num">' . $h($x['firewalls']) . '</td></tr>';
@@ -331,7 +331,7 @@ if (!function_exists('report_security_sections')) {
                         $o .= '</table>';
                     }
                     if ($bk['ports']) {
-                        $o .= '<table><tr><th>Most-probed ports (inbound)</th><th>Service</th><th class="num">Logged blocks</th></tr>';
+                        $o .= '<table><tr><th scope="col">Most-probed ports (inbound)</th><th scope="col">Service</th><th scope="col" class="num">Logged blocks</th></tr>';
                         foreach ($bk['ports'] as $x) { $o .= '<tr><td>' . $h($x['proto'] . '/' . $x['port']) . '</td><td>' . $h($x['service']) . '</td><td class="num">' . $h(number_format($x['hits'])) . '</td></tr>'; }
                         $o .= '</table>';
                     }
@@ -346,7 +346,7 @@ if (!function_exists('report_security_sections')) {
                 $d = $sec['security_changes'] ?? ['deployments' => [], 'emergency_blocks' => []];
                 $o .= '<h3>Policy deployments</h3>';
                 if ($d['deployments']) {
-                    $o .= '<table><tr><th>#</th><th>Change</th><th>Firewalls</th><th>Planned by</th><th>Approved by</th><th>Status</th><th>Planned</th><th>Finished</th></tr>';
+                    $o .= '<table><tr><th scope="col">#</th><th scope="col">Change</th><th scope="col">Firewalls</th><th scope="col">Planned by</th><th scope="col">Approved by</th><th scope="col">Status</th><th scope="col">Planned</th><th scope="col">Finished</th></tr>';
                     foreach ($d['deployments'] as $x) {
                         $fws = implode('<br>', array_map(fn($f, $st) => $nm($f) . ' <span class="muted">' . $h($st) . '</span>', array_keys($x['targets']), $x['targets']));
                         $o .= '<tr><td>' . $h($x['id']) . '</td><td>' . $h($x['what']) . ($x['impact'] ? '<br><span class="muted">high impact: ' . $h($x['impact']) . '</span>' : '') . '</td><td>' . $fws
@@ -358,7 +358,7 @@ if (!function_exists('report_security_sections')) {
                 } else { $o .= '<p class="muted">No policy deployments touched these firewalls in the period.</p>'; }
                 $o .= '<h3>Emergency blocks</h3>';
                 if ($d['emergency_blocks']) {
-                    $o .= '<table><tr><th>Address</th><th>Reason</th><th>Firewalls</th><th>By</th><th>Placed</th><th>Ended</th></tr>';
+                    $o .= '<table><tr><th scope="col">Address</th><th scope="col">Reason</th><th scope="col">Firewalls</th><th scope="col">By</th><th scope="col">Placed</th><th scope="col">Ended</th></tr>';
                     foreach ($d['emergency_blocks'] as $b) {
                         $o .= '<tr><td>' . $h($b['value']) . '</td><td>' . $h($b['reason']) . ($b['ticket'] ? ' <span class="muted">(' . $h($b['ticket']) . ')</span>' : '') . '</td><td>'
                             . implode(', ', array_map($nm, $b['firewall_ids'])) . '</td><td>' . $h($b['created_by']) . '</td><td>' . $h($ts($b['created'])) . '</td><td>'
@@ -373,7 +373,7 @@ if (!function_exists('report_security_sections')) {
                     . $h($d['added_count']) . ' added and ' . $h($d['ended_count']) . ' ended during it.</p>';
                 if ($d['in_force']) {
                     $src = security_exception_sources();
-                    $o .= '<table><tr><th>Type</th><th>Applies to</th><th>What</th><th>Reason</th><th>Owner</th><th>Expires</th></tr>';
+                    $o .= '<table><tr><th scope="col">Type</th><th scope="col">Applies to</th><th scope="col">What</th><th scope="col">Reason</th><th scope="col">Owner</th><th scope="col">Expires</th></tr>';
                     foreach ($d['in_force'] as $e) {
                         $o .= '<tr><td>' . $h($src[$e['source']] ?? $e['source']) . '</td><td>' . ($e['firewall_id'] ? $nm($e['firewall_id']) : $h($e['customer'] ?: 'All customers'))
                             . '</td><td>' . $h($e['what']) . '<br><span class="muted">' . $h($e['detail']) . '</span></td><td>' . $h($e['reason']) . '</td><td>' . $h($e['owner'])
@@ -385,7 +385,7 @@ if (!function_exists('report_security_sections')) {
             case 'security_feeds':
                 $d = $sec['security_feeds'] ?? ['feeds' => []];
                 if (!$d['feeds']) { $o .= '<p class="muted">No threat feeds are turned on.</p>'; break; }
-                $o .= '<table><tr><th>Feed</th><th>Category</th><th>State</th><th>Last successful download</th><th class="num">Entries</th></tr>';
+                $o .= '<table><tr><th scope="col">Feed</th><th scope="col">Category</th><th scope="col">State</th><th scope="col">Last successful download</th><th scope="col" class="num">Entries</th></tr>';
                 foreach ($d['feeds'] as $f) {
                     $o .= '<tr><td>' . $h($f['name']) . '</td><td>' . $h($f['category']) . '</td><td>' . $h($f['state']) . ($f['state'] === 'failing' && $f['error'] ? '<br><span class="muted">' . $h($f['error']) . '</span>' : '')
                         . '</td><td>' . ($f['last_success'] ? $h($ts($f['last_success'])) : '<span class="na">never</span>') . '</td><td class="num">' . ($f['entries'] !== null ? $h(number_format($f['entries'])) : '') . '</td></tr>';

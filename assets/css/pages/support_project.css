@@ -16,7 +16,7 @@
     transform: translateY(-5px);
 }
 
-.support-option h4 {
+.support-option .h4 {
     color: var(--cs-color-text-primary) !important;
     margin-bottom: 1rem;
 }

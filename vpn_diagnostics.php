@@ -107,7 +107,7 @@ include __DIR__ . '/inc/header.php';
                         <?php foreach ($incidents as $i): ?><option value="<?php echo (int)$i['id']; ?>" data-fw="<?php echo (int)$i['firewall_id']; ?>" <?php echo $pre['incident'] === (int)$i['id'] ? 'selected' : ''; ?>>#<?php echo (int)$i['id']; ?> — <?php echo $h(mb_substr($i['title'], 0, 70)); ?></option><?php endforeach; ?>
                         </select></div>
                     <div id="p-preview" class="small border rounded p-2 mb-2 d-none"></div>
-                    <div id="p-msg" class="small mb-2"></div>
+                    <div id="p-msg" class="small mb-2" role="status"></div>
                     <div class="d-flex gap-2">
                         <button class="btn btn-outline-secondary btn-sm" type="button" id="p-preview-btn">Show source address</button>
                         <button class="btn btn-primary btn-sm" type="submit" id="p-run">Run probe</button>
@@ -155,7 +155,7 @@ include __DIR__ . '/inc/header.php';
 
             <div class="card"><div class="card-header">Recent probes</div>
             <div class="table-responsive"><table class="table table-sm mb-0 small">
-                <thead><tr><th>When</th><th>Firewall</th><th>Probe</th><th>Source</th><th>Outcome</th><th>By</th><th></th></tr></thead>
+                <thead><tr><th scope="col">When</th><th scope="col">Firewall</th><th scope="col">Probe</th><th scope="col">Source</th><th scope="col">Outcome</th><th scope="col">By</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
                 <tbody>
                 <?php foreach ($recent as $r): ?>
                     <tr>

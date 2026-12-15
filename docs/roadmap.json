@@ -787,11 +787,12 @@
     },
     {
       "id": "ui.accessibility", "category": "ui", "title": "Accessibility review (keyboard, contrast, screen readers)",
-      "scope": "future", "development": "partial", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "3.91.0: skip link, named navigation landmark, aria-current, keyboard-operable groups, rail flyouts and phone drawer with focus management, visible focus everywhere, reduced motion, 250 contrast pairs computed in CI, unnamed controls fixed on nine pages, and a Puppeteer check of every page (overflow, names, h1, errors). 3.92.0: one accessible confirmation dialog replaces all 75 browser confirm() calls (focus managed, destructive questions start on Cancel); sub-12px text down to 2. Not done: axe-core scanning, a screen-reader pass.",
-      "reason": "A formal accessibility audit is scheduled for a later release.",
-      "implementation": ["inc/header.php", "assets/js/sidebar.js", "scripts/ui_check.js"],
-      "tests": ["tests/design_system_test.php"]
+      "scope": "future", "development": "substantial", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.91.0: skip link, named navigation landmark, aria-current, keyboard-operable groups, rail flyouts and phone drawer with focus management, visible focus everywhere, reduced motion, 250 contrast pairs computed in CI, unnamed controls fixed on nine pages, and a Puppeteer check of every page (overflow, names, h1, errors). 3.92.0: one accessible confirmation dialog replaces all 75 browser confirm() calls (focus managed, destructive questions start on Cancel); sub-12px text down to 2. 3.122: axe-core 4.14.1 (pinned dev dependency) runs from scripts/ui_check.js (UI_AXE=1) on 91 pages plus sign-in, both themes, every tab pane and every modal, no rule disabled and no exception: 324 critical / 369 serious / 174 moderate / 66 minor nodes before, 0 / 0 / 6 / 0 after on the demo data (the 6 are heading-order in profile.php and inc/vpn/firewall_panel.php, left to the branches changing them). Fixed: control names (316 nodes), the account button name, contrast (tag colours by WCAG contrast, solid cards, success text token, 12 new token pairs), underlined in-text links, named dialogs and three hand-made dialogs given dialog semantics and focus handling, heading levels on 40 pages without visual change, th scope on 771 cells, landmarks on sign-in, live regions for search results and eleven async status areas, named charts. Structured screen-reader review of the markup (landmarks, headings, labels, live regions, tables, dialogs, icon-only buttons) recorded in docs/ACCESSIBILITY.md; tests/accessibility_test.php pins the fixed patterns in CI. The axe run needs a browser and is not in CI. No screen reader was used and no test with assistive-technology users was run. Open: form errors are not tied to their fields, chart data is not available as text, pages without demo data were not scanned.",
+      "reason": "No screen-reader session or test with assistive-technology users has been run; a formal audit is scheduled for a later release.",
+      "implementation": ["inc/header.php", "assets/js/sidebar.js", "scripts/ui_check.js", "inc/tag_colour.php", "assets/css/design-system.css"],
+      "tests": ["tests/design_system_test.php", "tests/accessibility_test.php"],
+      "docs": "docs/ACCESSIBILITY.md"
     },
     {
       "id": "install.clean", "category": "install", "title": "Clean install with secure defaults",

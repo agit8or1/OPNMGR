@@ -42,7 +42,7 @@ if (!$firewall) {
         <div class="card-body p-4 text-center vstack gap-3">
             <h1 class="h4 mb-0"><i class="fas fa-lock me-2 text-primary" aria-hidden="true"></i>Connecting to <?php echo htmlspecialchars($firewall['hostname']); ?></h1>
             <div class="spinner-border text-primary mx-auto" id="spinner" role="status"><span class="visually-hidden">Connecting</span></div>
-            <div id="statusText" class="fw-medium">Creating a secure SSH tunnel&hellip;</div>
+            <div id="statusText" class="fw-medium" role="status">Creating a secure SSH tunnel&hellip;</div>
             <div class="small text-muted text-start border rounded p-3">
                 <div><span class="fw-semibold">Firewall:</span> <?php echo htmlspecialchars($firewall['hostname']); ?></div>
                 <div><span class="fw-semibold">Status:</span> <span id="tunnelStatus">Initializing</span></div>

@@ -54,9 +54,9 @@ include __DIR__ . '/inc/header.php';
   <?php if ($msg): ?><div class="alert alert-<?php echo str_contains($msg, 'not changed') ? 'warning' : 'success'; ?>"><?php echo htmlspecialchars($msg); ?></div><?php endif; ?>
   <form method="post">
     <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
-    <div class="mb-3"><label class="form-label">First name</label><input name="first_name" class="form-control" value="<?php echo htmlspecialchars($user['first_name']); ?>"></div>
-    <div class="mb-3"><label class="form-label">Last name</label><input name="last_name" class="form-control" value="<?php echo htmlspecialchars($user['last_name']); ?>"></div>
-    <div class="mb-3"><label class="form-label">Email</label><input name="email" class="form-control" value="<?php echo htmlspecialchars($user['email']); ?>"></div>
+    <div class="mb-3"><label class="form-label">First name</label><input aria-label="First name" name="first_name" class="form-control" value="<?php echo htmlspecialchars($user['first_name']); ?>"></div>
+    <div class="mb-3"><label class="form-label">Last name</label><input aria-label="Last name" name="last_name" class="form-control" value="<?php echo htmlspecialchars($user['last_name']); ?>"></div>
+    <div class="mb-3"><label class="form-label">Email</label><input aria-label="Email" name="email" class="form-control" value="<?php echo htmlspecialchars($user['email']); ?>"></div>
     
     <!-- Alert Preferences Card -->
     <div class="mb-3">
@@ -98,7 +98,7 @@ include __DIR__ . '/inc/header.php';
     </div>
     
     <div class="mb-3"><label class="form-label">Role</label>
-      <select name="role" class="form-select"><?php echo render_role_options($user['role']); ?></select>
+      <select aria-label="Role" name="role" class="form-select"><?php echo render_role_options($user['role']); ?></select>
     </div>
     <div class="mb-3">
       <div class="card">

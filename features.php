@@ -38,7 +38,7 @@ include __DIR__ . '/inc/header.php';
                             <div class="card bg-primary">
                                 <div class="card-body text-center">
                                     <i class="fas fa-network-wired fa-2x mb-2"></i>
-                                    <h5>Firewall Management</h5>
+                                    <h2 class="h5">Firewall Management</h2>
                                     <p class="small">Centralized monitoring and control</p>
                                 </div>
                             </div>
@@ -47,7 +47,7 @@ include __DIR__ . '/inc/header.php';
                             <div class="card bg-info">
                                 <div class="card-body text-center">
                                     <i class="fas fa-robot fa-2x mb-2"></i>
-                                    <h5>Agent System</h5>
+                                    <h2 class="h5">Agent System</h2>
                                     <p class="small">Automated monitoring and updates</p>
                                 </div>
                             </div>
@@ -56,7 +56,7 @@ include __DIR__ . '/inc/header.php';
                             <div class="card bg-success">
                                 <div class="card-body text-center">
                                     <i class="fas fa-code-branch fa-2x mb-2"></i>
-                                    <h5>Version Control</h5>
+                                    <h2 class="h5">Version Control</h2>
                                     <p class="small">Release and change management</p>
                                 </div>
                             </div>
@@ -65,14 +65,14 @@ include __DIR__ . '/inc/header.php';
 
                     <!-- Core Features -->
                     <div class="feature-section">
-                        <h4><i class="fas fa-fire me-2"></i>Core Features</h4>
+                        <h2 class="h4"><i class="fas fa-fire me-2"></i>Core Features</h2>
                         
                         <div class="feature-grid">
                             <!-- Firewall Management -->
                             <div class="feature-card">
                                 <div class="feature-header">
                                     <i class="fas fa-network-wired feature-icon"></i>
-                                    <h5>Centralized Firewall Management</h5>
+                                    <h3 class="h5">Centralized Firewall Management</h3>
                                     <span class="badge bg-success">Production Ready</span>
                                 </div>
                                 <div class="feature-content">
@@ -93,7 +93,7 @@ include __DIR__ . '/inc/header.php';
                             <div class="feature-card">
                                 <div class="feature-header">
                                     <i class="fas fa-robot feature-icon"></i>
-                                    <h5>Intelligent Agent System</h5>
+                                    <h3 class="h5">Intelligent Agent System</h3>
                                     <span class="badge bg-success">Production Ready</span>
                                 </div>
                                 <div class="feature-content">
@@ -114,7 +114,7 @@ include __DIR__ . '/inc/header.php';
                             <div class="feature-card">
                                 <div class="feature-header">
                                     <i class="fas fa-sync feature-icon"></i>
-                                    <h5>Update Management</h5>
+                                    <h3 class="h5">Update Management</h3>
                                     <span class="badge bg-success">Production Ready</span>
                                 </div>
                                 <div class="feature-content">
@@ -132,7 +132,7 @@ include __DIR__ . '/inc/header.php';
                             <div class="feature-card">
                                 <div class="feature-header">
                                     <i class="fas fa-shield-alt feature-icon"></i>
-                                    <h5>Security & Access Control</h5>
+                                    <h3 class="h5">Security & Access Control</h3>
                                     <span class="badge bg-success">Production Ready</span>
                                 </div>
                                 <div class="feature-content">
@@ -150,7 +150,7 @@ include __DIR__ . '/inc/header.php';
                             <div class="feature-card">
                                 <div class="feature-header">
                                     <i class="fas fa-network-wired feature-icon"></i>
-                                    <h5>SSH Tunnel Management</h5>
+                                    <h3 class="h5">SSH Tunnel Management</h3>
                                     <span class="badge bg-success">Production Ready</span>
                                 </div>
                                 <div class="feature-content">
@@ -168,7 +168,7 @@ include __DIR__ . '/inc/header.php';
                             <div class="feature-card">
                                 <div class="feature-header">
                                     <i class="fas fa-code-branch feature-icon"></i>
-                                    <h5>Version & Release Management</h5>
+                                    <h3 class="h5">Version & Release Management</h3>
                                     <span class="badge bg-success">Production Ready</span>
                                 </div>
                                 <div class="feature-content">
@@ -186,7 +186,7 @@ include __DIR__ . '/inc/header.php';
                             <div class="feature-card">
                                 <div class="feature-header">
                                     <i class="fas fa-plug feature-icon"></i>
-                                    <h5>API & Integration</h5>
+                                    <h3 class="h5">API & Integration</h3>
                                     <span class="badge bg-info">Available</span>
                                 </div>
                                 <div class="feature-content">
@@ -204,12 +204,12 @@ include __DIR__ . '/inc/header.php';
 
                     <!-- Advanced Features -->
                     <div class="feature-section mt-5">
-                        <h4><i class="fas fa-star me-2"></i>Advanced Features</h4>
+                        <h2 class="h4"><i class="fas fa-star me-2"></i>Advanced Features</h2>
                         
                         <div class="row">
                             <div class="col-md-6">
                                 <div class="feature-list">
-                                    <h6><i class="fas fa-chart-line me-2"></i>Monitoring & Analytics</h6>
+                                    <h3 class="h6"><i class="fas fa-chart-line me-2"></i>Monitoring & Analytics</h3>
                                     <ul>
                                         <li>Real-time connectivity monitoring</li>
                                         <li>Agent heartbeat tracking</li>
@@ -221,7 +221,7 @@ include __DIR__ . '/inc/header.php';
                             </div>
                             <div class="col-md-6">
                                 <div class="feature-list">
-                                    <h6><i class="fas fa-cogs me-2"></i>System Administration</h6>
+                                    <h3 class="h6"><i class="fas fa-cogs me-2"></i>System Administration</h3>
                                     <ul>
                                         <li>Database management tools</li>
                                         <li>Log file management</li>
@@ -236,26 +236,26 @@ include __DIR__ . '/inc/header.php';
 
                     <!-- Coming Soon -->
                     <div class="feature-section mt-5">
-                        <h4><i class="fas fa-rocket me-2"></i>Coming Soon</h4>
+                        <h2 class="h4"><i class="fas fa-rocket me-2"></i>Coming Soon</h2>
                         
                         <div class="row">
                             <div class="col-md-4">
                                 <div class="coming-soon-card">
-                                    <h6><i class="fas fa-bell me-2"></i>Enhanced Notifications</h6>
+                                    <h3 class="h6"><i class="fas fa-bell me-2"></i>Enhanced Notifications</h3>
                                     <p class="small text-muted">Email and SMS notifications for system events, alerts, and status changes.</p>
                                     <span class="badge bg-warning">Planned</span>
                                 </div>
                             </div>
                             <div class="col-md-4">
                                 <div class="coming-soon-card">
-                                    <h6><i class="fas fa-chart-pie me-2"></i>Advanced Analytics</h6>
+                                    <h3 class="h6"><i class="fas fa-chart-pie me-2"></i>Advanced Analytics</h3>
                                     <p class="small text-muted">Detailed analytics dashboard with charts, graphs, and trend analysis.</p>
                                     <span class="badge bg-warning">Planned</span>
                                 </div>
                             </div>
                             <div class="col-md-4">
                                 <div class="coming-soon-card">
-                                    <h6><i class="fas fa-mobile-alt me-2"></i>Mobile Interface</h6>
+                                    <h3 class="h6"><i class="fas fa-mobile-alt me-2"></i>Mobile Interface</h3>
                                     <p class="small text-muted">Mobile-responsive interface for firewall management on the go.</p>
                                     <span class="badge bg-info">In Development</span>
                                 </div>
@@ -265,29 +265,29 @@ include __DIR__ . '/inc/header.php';
 
                     <!-- Technical Specifications -->
                     <div class="feature-section mt-5">
-                        <h4><i class="fas fa-microchip me-2"></i>Technical Specifications</h4>
+                        <h2 class="h4"><i class="fas fa-microchip me-2"></i>Technical Specifications</h2>
                         
                         <div class="row">
                             <div class="col-md-6">
                                 <table class="table table table-sm">
                                     <tr>
-                                        <th>Platform:</th>
+                                        <th scope="row">Platform:</th>
                                         <td>PHP 8.3 + MySQL + nginx</td>
                                     </tr>
                                     <tr>
-                                        <th>Supported OS:</th>
+                                        <th scope="row">Supported OS:</th>
                                         <td>Ubuntu 20.04+, FreeBSD 13+</td>
                                     </tr>
                                     <tr>
-                                        <th>Database:</th>
+                                        <th scope="row">Database:</th>
                                         <td>MySQL 8.0+ / MariaDB 10.5+</td>
                                     </tr>
                                     <tr>
-                                        <th>Web Server:</th>
+                                        <th scope="row">Web Server:</th>
                                         <td>nginx 1.18+ (recommended)</td>
                                     </tr>
                                     <tr>
-                                        <th>Agent Support:</th>
+                                        <th scope="row">Agent Support:</th>
                                         <td>FreeBSD 13+ (OPNsense)</td>
                                     </tr>
                                 </table>
@@ -295,23 +295,23 @@ include __DIR__ . '/inc/header.php';
                             <div class="col-md-6">
                                 <table class="table table table-sm">
                                     <tr>
-                                        <th>Concurrent Firewalls:</th>
+                                        <th scope="row">Concurrent Firewalls:</th>
                                         <td>Unlimited (tested with 50+)</td>
                                     </tr>
                                     <tr>
-                                        <th>Agent Protocol:</th>
+                                        <th scope="row">Agent Protocol:</th>
                                         <td>HTTPS/JSON with SSH tunnels</td>
                                     </tr>
                                     <tr>
-                                        <th>Update Frequency:</th>
+                                        <th scope="row">Update Frequency:</th>
                                         <td>Real-time (2-minute intervals)</td>
                                     </tr>
                                     <tr>
-                                        <th>Data Retention:</th>
+                                        <th scope="row">Data Retention:</th>
                                         <td>Configurable (default: 90 days)</td>
                                     </tr>
                                     <tr>
-                                        <th>Backup Support:</th>
+                                        <th scope="row">Backup Support:</th>
                                         <td>MySQL dumps + file backups</td>
                                     </tr>
                                 </table>
