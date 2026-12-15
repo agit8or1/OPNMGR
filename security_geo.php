@@ -114,12 +114,21 @@ include __DIR__ . '/inc/header.php';
         </select>
         <div class="row g-2">
           <div class="col-md-6"><label class="form-label mb-0" for="ports">Limit to services (ports, optional)</label>
-            <input class="form-control form-control-sm" id="ports" name="ports" placeholder="e.g. 443, 3389, 1194">
+            <input class="form-control form-control-sm" id="ports" name="ports" placeholder="e.g. 443, 3389, 1194" value="<?= $h((string)($_GET['ports'] ?? '')) ?>">
             <div class="text-muted">Empty = every inbound connection on the interfaces below.</div></div>
           <div class="col-md-6"><label class="form-label mb-0" for="ifs">Interfaces</label>
             <input class="form-control form-control-sm" id="ifs" name="interfaces" value="wan"></div>
+          <div class="col-md-6"><label class="form-label mb-0" for="dests">Protected address or system</label>
+            <input class="form-control form-control-sm" id="dests" name="destinations" placeholder="everything on the interface" value="<?= $h((string)($_GET['destinations'] ?? '')) ?>">
+            <div class="text-muted">The public address or internal server the restriction protects (for example 10.0.0.20). Empty: all.</div></div>
+          <div class="col-md-6"><label class="form-label mb-0" for="trusted">Always allow these networks</label>
+            <input class="form-control form-control-sm" id="trusted" name="trusted_networks" placeholder="none">
+            <div class="text-muted">Sources never blocked by this restriction, for example a partner's office (203.0.113.0/24).</div></div>
+          <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" name="vpn_only" value="1" id="vpnonly" <?= !empty($_GET['vpn_only']) ? 'checked' : '' ?>>
+            <label class="form-check-label" for="vpnonly">Reachable over VPN only: block this service from every internet source (any country), except the networks allowed above</label></div>
+            <div class="form-text">Needs the service's port. Countries are not used in this mode.</div></div>
           <div class="col-md-6"><label class="form-label mb-0" for="svc">Service name (one restriction per service)</label>
-            <input class="form-control form-control-sm" id="svc" name="service_key" value="main" maxlength="40"></div>
+            <input class="form-control form-control-sm" id="svc" name="service_key" value="<?= $h(preg_replace('/[^a-z0-9_]/', '', strtolower((string)($_GET['service_key'] ?? 'main'))) ?: 'main') ?>" maxlength="40"></div>
           <div class="col-md-6"><label class="form-label mb-0" for="dir">Direction (custom block lists only)</label>
             <select class="form-select form-select-sm" id="dir" name="direction"><option value="inbound">Inbound</option><option value="outbound">Outbound</option></select></div>
           <div class="col-md-12"><label class="form-label mb-0" for="purpose">Business purpose (required)</label>

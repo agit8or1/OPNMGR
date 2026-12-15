@@ -272,6 +272,20 @@ and access control, never a replacement.
    and approve on *Policy Deploy*. Writing is limited to lab-listed firewalls.
 6. Check an address with *IP Lookup*: it shows the country and whether each restriction blocks it.
 
+### Destinations, trusted networks and VPN-only (3.113.0)
+
+- **Protected address or system**: the restriction applies only to traffic towards these addresses (a network alias when
+  several). Empty: everything on the interface.
+- **Always allow these networks**: sources never blocked by this restriction, for example a partner's office. They are
+  left out of the list the firewall downloads.
+- **Reachable over VPN only**: every internet source is blocked for the service (no country list), except the networks
+  allowed above; users reach it over a VPN. It needs the service's port: blocking every port would cut off the VPN
+  endpoint and OPNManager itself.
+
+The exposure page of each firewall lists its **published services** with what restricts each one on the firewall
+(country-restricted, VPN only, or open to the internet) and offers *Restrict by country* and *VPN only*, which open this
+form prefilled with the service's port and target.
+
 ## Manual block and allow entries
 
 Operators (`security.lists`) can add an address or CIDR with a mandatory reason, an optional ticket reference and an

@@ -123,10 +123,15 @@ if (!function_exists('policy_component_catalog')) {
                 'fields' => [
                     'name'        => ['alias_name', true, null],
                     'mode'        => ['enum:allow|block', false, 'allow'],
-                    'countries'   => ['list:country', true, null],
+                    'countries'   => ['list:country', false, []],   // required unless vpn_only (checked when planning)
                     'direction'   => ['enum:inbound|outbound', false, 'inbound'],
                     'interfaces'  => ['iface_list', true, null],
                     'ports'       => ['list:port', false, []],
+                    // 3.113.0: the protected public address or internal system, sources always allowed, and "reachable
+                    // over VPN only" (every internet source blocked for the service, trusted networks excepted).
+                    'destinations'     => ['list:network', false, []],
+                    'trusted_networks' => ['list:network', false, []],
+                    'vpn_only'         => ['bool', false, false],
                     'protocol'    => ['enum:any|tcp|udp|tcp/udp', false, 'any'],
                     'monitor'     => ['bool', false, false],
                     'log'         => ['bool', false, true],

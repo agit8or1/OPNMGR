@@ -216,4 +216,33 @@ db()->prepare("INSERT INTO firewall_certificates (firewall_id, refid, name, in_u
 T::ok(isset($keys(exposure_assess($fwC))['cert_expiring']), 'a certificate in use that expires soon is');
 db()->prepare('DELETE FROM firewall_certificates WHERE firewall_id = ?')->execute([$fwC]);
 
+T::group('Published services inventory (3.113.0)');
+$homeX = file_get_contents(TEST_ROOT . '/tests/fixtures/configs/opnsense-26.7-home-sanitized.xml');
+$svc = fn(string $xml) => array_values(array_filter(exposure_config_checks($xml)['services'] ?? [], fn($sv) => $sv['port'] === '32400'))[0] ?? null;
+$open = $svc($homeX);
+T::ok($open !== null && $open['target'] === '10.0.0.3' && $open['restriction'] === null, 'the forwarded service is listed, open to the internet');
+// An OPNManager restriction as the renderer writes it (MVC rule with the [opnmgr:] marker).
+$withRule = function (string $src, string $descr) use ($homeX): string {
+    $rule = '<rule uuid="00000000-0000-4000-8000-000000000001"><enabled>1</enabled><action>block</action><interface>wan</interface><direction>in</direction>'
+          . '<ipprotocol>inet46</ipprotocol><protocol>tcp</protocol><source_net>' . $src . '</source_net><destination_net>10.0.0.3</destination_net>'
+          . '<destination_port>32400</destination_port><description>' . $descr . '</description></rule>';
+    $d = new DOMDocument();
+    $d->loadXML($homeX);
+    $rules = (new DOMXPath($d))->query('/*/OPNsense/Firewall/Filter/rules')->item(0);
+    if (!$rules) { throw new RuntimeException('fixture has no MVC filter rules element'); }
+    $frag = $d->createDocumentFragment();
+    $frag->appendXML($rule);
+    $rules->appendChild($frag);
+    return $d->saveXML();
+};
+T::eq('country', $svc($withRule('OPNMGR_GEO_SVC32400', 'Security Center GeoIP: Plex: block sources outside the allowed countries [opnmgr:tpl=7:obj=geo_svc32400__rule]'))['restriction'] ?? null,
+      'a country restriction for that service is recognised');
+T::eq('vpn_only', $svc($withRule('any', 'Security Center GeoIP: Plex: reachable over VPN only [opnmgr:tpl=7:obj=geo_svc32400__rule]'))['restriction'] ?? null,
+      'a VPN-only restriction is recognised');
+$foreign = $svc($withRule('any', 'someone else\'s block rule'));
+T::ok($foreign !== null && array_key_exists('restriction', $foreign) && $foreign['restriction'] === null, 'a block rule OPNManager did not write is not counted as a restriction');
+$page = (string)file_get_contents(TEST_ROOT . '/security_exposure.php');
+T::ok(str_contains($page, 'Published services') && str_contains($page, '/security_geo.php?') && str_contains($page, "can('template.manage')"),
+      'the exposure page lists the services and offers prefilled country or VPN-only restrictions to those who may save them');
+
 exit(T::summary());

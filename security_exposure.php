@@ -123,6 +123,33 @@ elseif ($fid):
             <button class="btn btn-sm btn-secondary">Accept</button></form></details><?php endif; ?></td>
     </tr><?php endforeach; ?></tbody></table></div><?php endif; ?></section>
 <?php if ($a['unknown']): ?>
+<?php // 3.113.0: published services inventory - where each one is hosted, and what restricts it on the firewall.
+  $svcList = (array)($a['services'] ?? []);
+  $siteName = '';
+  if (!empty($fw['site_id'])) { $sq = db()->prepare('SELECT name FROM sites WHERE id = ?'); $sq->execute([(int)$fw['site_id']]); $siteName = (string)$sq->fetchColumn(); }
+  $hosted = trim(implode(' · ', array_filter([$siteName, (string)($fw['location_label'] ?? '')])));
+  $canGeo = can('template.manage');   // what saving a restriction needs (security_geo.php save_template)
+  if ($svcList): ?>
+<section class="card mb-3" aria-labelledby="svc-title"><div class="card-header d-flex align-items-center"><h2 class="section-title mb-0" id="svc-title">Published services</h2>
+  <span class="small text-muted ms-auto">Hosted at <?= $h($hosted !== '' ? $hosted : 'an unrecorded location') ?></span></div>
+  <div class="table-responsive" role="region" aria-label="Published services" tabindex="0"><table class="table table-sm mb-0">
+    <thead><tr><th scope="col">Service</th><th scope="col">Forwarded to</th><th scope="col">Restriction</th><th scope="col"><span class="visually-hidden">Fix</span></th></tr></thead><tbody>
+    <?php foreach ($svcList as $sv): $label = ($sv['port'] !== '' ? $sv['port'] : 'any port') . '/' . $sv['protocol'];
+      $geoQ = http_build_query(['firewall' => $fid, 'ports' => $sv['port'], 'destinations' => $sv['target'], 'service_key' => 'svc' . preg_replace('/[^0-9]/', '', (string)$sv['port'])]); ?>
+      <tr><td><span class="fw-medium"><?= $h($label) ?></span><?= $sv['sensitive'] ? ' <span class="status-badge tone-danger">' . $h(implode(', ', (array)$sv['sensitive'])) . '</span>' : '' ?>
+            <?= $sv['description'] !== '' ? '<div class="small text-muted">' . $h($sv['description']) . '</div>' : '' ?></td>
+          <td class="font-monospace small"><?= $h($sv['target'] ?: '?') ?></td>
+          <td><?= match ($sv['restriction'] ?? null) {
+                'country' => '<span class="status-badge tone-success">Country-restricted</span>',
+                'vpn_only' => '<span class="status-badge tone-success">VPN only</span>',
+                default => '<span class="status-badge tone-warning">Open to the internet</span>' } ?></td>
+          <td class="text-end text-nowrap"><?php if (($sv['restriction'] ?? null) === null && $canGeo && $sv['port'] !== ''): ?>
+            <a class="btn btn-sm btn-secondary" href="/security_geo.php?<?= $h($geoQ) ?>" title="Open a country restriction for this service, prefilled">Restrict by country</a>
+            <a class="btn btn-sm btn-secondary" href="/security_geo.php?<?= $h($geoQ . '&vpn_only=1') ?>" title="Open a VPN-only restriction for this service, prefilled">VPN only</a>
+          <?php endif; ?></td></tr>
+    <?php endforeach; ?>
+  </tbody></table></div></section>
+<?php endif; ?>
 <section class="card mb-3" aria-labelledby="u-title"><div class="card-header"><h2 class="section-title mb-0" id="u-title">Not assessed (counted as risk, not as safe)</h2></div>
   <ul class="list-group list-group-flush"><?php foreach ($a['unknown'] as $u): ?><li class="list-group-item small"><?= $h($u['title']) ?>: <?= $h($u['why']) ?> <span class="text-muted">(+<?= $h($u['points']) ?>)</span></li><?php endforeach; ?></ul></section>
 <?php endif; ?>
