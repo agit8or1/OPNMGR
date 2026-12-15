@@ -93,8 +93,10 @@ exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(TEST_ROOT . '/scripts/aut
 $text = implode("\n", $out);
 T::ok(!str_contains($text, 'TypeError') && !str_contains($text, 'Fatal'), 'no TypeError from the command builder');
 T::eq(0, $rc, 'the CLI exits 0');
-$queued = db()->query("SELECT command FROM firewall_commands WHERE firewall_id = $fwId AND command_type = 'emergency_reset'")->fetchColumn();
-T::ok(is_string($queued) && str_contains($queued, 'https://127.0.0.1/reinstall_agent.php'), 'an emergency reset is queued against the configured manager');
+// 3.110.2: the stale-agent reset queues the catalogue's narrow agent_restart (it used to queue a raw script that killed
+// every process named *agent* and reinstalled from the network).
+$queued = db()->query("SELECT command, is_raw FROM firewall_commands WHERE firewall_id = $fwId AND action = 'agent_restart'")->fetch(PDO::FETCH_ASSOC);
+T::ok(is_array($queued) && (int)$queued['is_raw'] === 0 && str_contains((string)$queued['command'], 'opnmanager_agent restart'), 'a structured agent restart is queued');
 T::ok(str_contains($text, 'Cannot attempt SSH reset') || str_contains($text, 'Skipping SSH target'), 'and no SSH was attempted in the test');
 
 // ===========================================================================

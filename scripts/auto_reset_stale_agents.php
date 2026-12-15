@@ -130,7 +130,7 @@ function queue_emergency_reset($firewall_id, string $reinstall_host) {
     }
     $built = build_structured_command('agent_restart', [], platform_firewall((int)$firewall_id));
     if (!$built['ok']) {
-        log_message('WARN', "Agent restart not queued for firewall $firewall_id: {$built['error']}", (int)$firewall_id);
+        error_log("auto_reset_stale_agents: agent restart not queued for firewall $firewall_id: {$built['error']}");
         return false;
     }
     $q = queue_firewall_command((int)$firewall_id, $built['command'], 'Auto-restart for stale agent',
