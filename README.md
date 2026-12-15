@@ -439,13 +439,13 @@ requires an engagement, and everything documented here works without one.
 
 ## MSP Zero ecosystem
 
-OPNManager is one of six independent tools in [MSP Zero](https://mspzero.com/), a collection of free, self-hosted tools built from 24 years of MSP operations. Each product can be adopted independently; there is no required suite, shared database or central server.
-
-This project is part of [MSP Zero](https://mspzero.com/), an independent collection of six free, self-hosted tools built from 24 years of MSP operations. Each product stands on its own; connections between products are optional. See [all products, current status and installation guides](https://mspzero.com/).
+OPNManager is one of six free, self-hosted tools built from 24 years of MSP operations.
+Each tool runs independently. Integrations are optional.
+Visit [MSP Zero](https://mspzero.com/) for project status and installation guides.
 
 | Project | What it does |
 |---|---|
-| [Clientst0r](https://github.com/agit8or1/clientst0r) | MSP operations, PSA, service desk and customer documentation |
+| [ClientSt0r](https://github.com/agit8or1/clientst0r) | MSP operations, PSA, service desk and customer documentation |
 | [Rem0te](https://github.com/agit8or1/rem0te) | Self-hosted RMM and remote support |
 | [OPNMGR](https://github.com/agit8or1/OPNMGR) | OPNsense firewall fleet management |
 | [Depl0y](https://github.com/agit8or1/Depl0y) | Proxmox infrastructure and hardware management |
