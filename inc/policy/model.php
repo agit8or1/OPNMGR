@@ -263,6 +263,50 @@ if (!function_exists('policy_component_catalog')) {
                 ],
                 'sync' => ['wireguard'],
             ],
+            // VPN Manager: an edit of ONE IPsec tunnel that was made by hand on the firewall (a Swanctl connection by uuid, or a
+            // legacy phase 1 by ikeid). Sets enabled, description, remote gateway, the children's networks and optionally a
+            // new pre-shared key, which is not in the content: it is read, encrypted, from vpn_hand_made_secrets at plan time.
+            // Internal: written only by inc/vpn/hand_made_other.php and rendered only on the firewall it names.
+            'ipsec_tunnel_edit' => [
+                'label'    => 'Edit of a hand-made IPsec tunnel (VPN Manager)',
+                'internal' => true,
+                'fields'   => [
+                    'firewall_id'   => ['int', true, null],
+                    'tunnel_ref'    => ['text', true, null],
+                    'layout'        => ['enum:mvc|legacy', true, null],
+                    'fingerprint'   => ['text', true, null],
+                    'previous_name' => ['text', false, ''],
+                    'enabled'       => ['bool', false, true],
+                    'description'   => ['text', false, ''],
+                    'remote_host'   => ['text', false, ''],
+                    'children'      => ['json', false, []],
+                    'psk_secret_id' => ['int', false, 0],
+                    'psk_sha256'    => ['text', false, ''],
+                    'psk_ref'       => ['text', false, ''],
+                ],
+                'sync' => ['ipsec'],
+            ],
+            // VPN Manager: an edit of ONE OpenVPN instance that was made by hand on the firewall (an MVC instance by uuid, or a
+            // legacy openvpn-server/openvpn-client by vpnid). Sets enabled, description, remote host and port, tunnel network and
+            // remote networks; never certificates, keys, the listen port or the protocol. Internal, like ipsec_tunnel_edit.
+            'openvpn_instance_edit' => [
+                'label'    => 'Edit of a hand-made OpenVPN instance (VPN Manager)',
+                'internal' => true,
+                'fields'   => [
+                    'firewall_id'     => ['int', true, null],
+                    'instance_ref'    => ['text', true, null],
+                    'layout'          => ['enum:mvc|legacy', true, null],
+                    'fingerprint'     => ['text', true, null],
+                    'previous_name'   => ['text', false, ''],
+                    'enabled'         => ['bool', false, true],
+                    'description'     => ['text', false, ''],
+                    'remote_host'     => ['text', false, ''],
+                    'remote_port'     => ['text', false, ''],
+                    'tunnel_network'  => ['text', false, ''],
+                    'remote_networks' => ['list:network', false, []],
+                ],
+                'sync' => ['openvpn'],
+            ],
             // VPN Manager: one OpenVPN site-to-site link (TLS with a per-link CA, tls-crypt, tun/p2p over a /30). Side A runs
             // the server instance, side B (a managed firewall, or a device outside OPNManager) the client. The same content
             // is deployed to both managed sides and each renders its role; keys are read, encrypted, at plan time. Internal.
@@ -730,6 +774,12 @@ if (!function_exists('policy_component_compat')) {
             'wireguard_peer_edit' => $family === 'opnsense'
                 ? ['supported' => true, 'reason' => '', 'target' => 'OPNsense/wireguard/client (one existing peer, by uuid)']
                 : $no('Editing hand-made WireGuard peers is implemented for OPNsense only'),
+            'ipsec_tunnel_edit' => $family === 'opnsense'
+                ? ['supported' => true, 'reason' => '', 'target' => 'OPNsense/Swanctl (one existing connection, its children and pre-shared key) or ipsec/phase1+phase2']
+                : $no('Editing hand-made IPsec tunnels is implemented for OPNsense only'),
+            'openvpn_instance_edit' => $family === 'opnsense'
+                ? ['supported' => true, 'reason' => '', 'target' => 'OPNsense/OpenVPN/Instances (one existing instance) or openvpn/openvpn-server|openvpn-client']
+                : $no('Editing hand-made OpenVPN instances is implemented for OPNsense only'),
             'openvpn_site_to_site' => $family === 'opnsense'
                 ? ['supported' => true, 'reason' => '', 'target' => 'ca + cert + OPNsense/OpenVPN (instance, tls-crypt key, override) + aliases + MVC rules']
                 : $no('OpenVPN links are implemented for OPNsense only (pfSense keeps OpenVPN in a different configuration layout)'),
