@@ -699,8 +699,10 @@
     },
     {
       "id": "security.agent_secrets", "category": "security", "title": "Agent secrets out of argv; private temporary files in agent.sh",
-      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "Found in the 2026-11-11 review: agent secrets on argv and predictable temporary files. Not started."
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.110.0 (agent 1.9.2, pfSense agent 1.0.2): the request HMAC is computed with the key read from its file (Python on OPNsense, PHP on pfSense) instead of openssl -hmac <secret>; the API key and signature reach curl in a private 0600 header file (-H @file) and bodies, including the one-time enrolment token, on stdin; command output, headers and counters live in a root-only state directory instead of fixed /tmp names. Tests run the shipped functions with a recording curl stub and recompute the signature as the server does. Both firewalls checked for curl -H @file support and python3; released held, not yet running on a device.",
+      "implementation": ["plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh", "agent/pfsense/opnmgr_agent.sh"],
+      "tests": ["tests/agent_request_signing_test.php", "tests/pfsense_agent_test.php", "tests/agent_auth_policy_test.php"]
     },
     {
       "id": "security.tunnel_origin", "category": "security", "title": "Serve tunnelled firewall UIs from a separate origin",
@@ -868,8 +870,10 @@
     },
     {
       "id": "agent.shell_quality", "category": "agent", "title": "Agent shell script: clear the ShellCheck baseline",
-      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "3.94.0 baselined 172 findings in agent.sh (87 unquoted command substitutions SC2046, 85 declare-and-assign SC2155) once ShellCheck could analyse the whole file. Fixing them changes the shipped agent, so it belongs to an agent release with its own validation. Not started."
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.110.0 (agent 1.9.2): all 172 baselined findings fixed - 89 local declarations split from their command substitutions (SC2155, and the SC2046 splitting of local's arguments under sh); two intentional set -- splits annotated. This also makes local tmp=$(mktemp ...) || return 1 actually catch a mktemp failure. The ShellCheck baseline is now empty, so any new finding fails CI. Agent suites pass unchanged; released held, not yet running on a device.",
+      "implementation": ["plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh", "scripts/ci/shellcheck-baseline.json"],
+      "tests": ["tests/agent_package_test.php", "tests/agent_supervision_test.php"]
     },
     {
       "id": "testing.coverage", "category": "testing", "title": "Code coverage reporting",

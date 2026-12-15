@@ -146,8 +146,34 @@ if (count($headers) === 3) {
         'a repeated nonce is rejected as a replay, refusing the agent');
 }
 
-foreach (glob($dir . '/*') ?: [] as $f) { @unlink($f); }
-@rmdir($dir);
+// 3. (1.9.2) No secret on any command line, and no fixed names in /tmp.
+//    post_to_manager runs with a stub curl that records its argv, the header file it is given and its stdin.
+shell_exec(sprintf("sed -n '/^agent_tmp()/p;/^post_to_manager()/,/^}/p' %s > %s", escapeshellarg($agent), escapeshellarg($dir . '/post.sh')));
+$stub = $dir . '/curl';
+file_put_contents($stub, "#!/bin/sh\nprintf '%s\\n' \"\$@\" > {$dir}/argv\ncat > {$dir}/stdin\n"
+    . "for a in \"\$@\"; do case \"\$a\" in @*) cp \"\${a#@}\" {$dir}/hdrcopy ;; esac; done\necho '{\"success\":true}'\n");
+chmod($stub, 0700);
+@mkdir($dir . '/state', 0700);
+$postBody = '{"hardware_id":"HW-TEST","private":"report-body-' . bin2hex(random_bytes(4)) . '"}';
+file_put_contents($dir . '/postrun.sh', "log_message() { :; }\nAPI_KEY_FILE={$dir}/key\nAPI_SECRET_FILE={$dir}/secret\n"
+    . "AGENT_STATE_DIR={$dir}/state\nSERVER_URL=https://manager.example\nCURL_CMD={$stub}\n. {$helpers}\n. {$dir}/post.sh\n"
+    . "post_to_manager /agent_checkin.php " . escapeshellarg($postBody) . "\n");
+$out = (string) shell_exec('sh ' . escapeshellarg($dir . '/postrun.sh') . ' 2>&1');
+$argv = (string) @file_get_contents($dir . '/argv');
+$hdrs = (string) @file_get_contents($dir . '/hdrcopy');
+$key = trim((string) @file_get_contents($dir . '/key'));
+check('the request is sent', str_contains($out, '"success":true'), $out);
+check('the api_key, signature and body are not on curl\'s command line',
+    $argv !== '' && !str_contains($argv, $key) && !str_contains($argv, $secret) && !str_contains($argv, 'X-OPNMGR-Signature') && !str_contains($argv, 'report-body-'), $argv);
+check('they travel in a header file and on stdin instead',
+    str_contains($hdrs, 'X-OPNMGR-API-Key: ' . $key) && preg_match('/^X-OPNMGR-Signature: [a-f0-9]{64}$/m', $hdrs) === 1
+    && (string) @file_get_contents($dir . '/stdin') === $postBody, $hdrs);
+check('the header file is removed afterwards', (glob($dir . '/state/tmp.*') ?: []) === []);
+$src = (string) preg_replace('/^\s*#.*$/m', '', (string) file_get_contents($agent));   // code only, not comments
+check('the HMAC key is not passed to openssl on the command line', !preg_match('/-hmac\s/', $src));
+check('nothing is written to a fixed name in /tmp', !preg_match('~/tmp/(cmd_|opnmanager|\.opnmanager)~', $src));
+
+exec('rm -rf ' . escapeshellarg($dir));
 
 echo "\n{$passed} passed, {$failed} failed\n";
 exit($failed === 0 ? 0 : 1);
