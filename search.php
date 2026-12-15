@@ -37,9 +37,8 @@ include __DIR__ . '/inc/header.php';
 ?>
 
 <div class="container-fluid">
-    <div class="mb-3">
-        <h4 class="mb-0"><i class="fas fa-magnifying-glass me-2"></i>Fleet Search</h4>
-        <small class="text-muted">Search every managed firewall, customer and site.</small>
+    <div class="page-header"><h1>Fleet Search</h1>
+        <p class="page-description">Search every managed firewall, customer and site.</p>
     </div>
 
     <div class="card mb-3">

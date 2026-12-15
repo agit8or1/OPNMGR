@@ -1,0 +1,28 @@
+/* Firewall list (firewalls.php); formerly inline styles and script-written styles (ui.page_sweep). Tokens only. */
+.fw-toolbar { margin-bottom: var(--cs-space-3); }
+.fw-addr { font-family: var(--cs-font-family-mono); }
+.fw-awaiting { animation: pulse 2s infinite; }
+.fw-dim { opacity: 0.6; }
+.fw-meta { font-size: var(--cs-font-size-xs); line-height: 1.1; }
+.fw-health-badge { color: var(--cs-color-text-primary) !important; }
+.fw-health-score { font-size: var(--cs-font-size-xs); color: var(--cs-color-status-info-text); }
+.fw-progress { height: 4px; max-width: 120px; }
+.fw-progress-thin { height: 3px; max-width: 120px; }
+.fw-page-size-label { font-size: var(--cs-font-size-xs); }
+
+/* Toast written by showToast() */
+.toast-notification {
+  position: fixed; top: 20px; right: 20px; z-index: var(--cs-z-toast); padding: 12px 20px; border-radius: var(--cs-radius-lg);
+  color: var(--cs-color-status-info-on-solid); background: var(--cs-color-status-info-solid); box-shadow: var(--cs-shadow-2);
+  font-size: var(--cs-font-size-md); max-width: 400px;
+}
+.toast-notification.tone-success { color: var(--cs-color-status-success-on-solid); background: var(--cs-color-status-success-solid); }
+.toast-notification.tone-danger { color: var(--cs-color-status-danger-on-solid); background: var(--cs-color-status-danger-solid); }
+
+/* Tooltip written for .hover-tooltip cells; JS sets position and opacity */
+.custom-tooltip {
+  position: fixed; background: var(--cs-color-text-primary); color: var(--cs-color-text-inverse); padding: 0.75rem;
+  border-radius: var(--cs-radius-lg); font-size: var(--cs-font-size-xs); line-height: 1.4; z-index: var(--cs-z-tooltip);
+  box-shadow: var(--cs-shadow-3); max-width: 350px; min-width: 200px; word-wrap: break-word; white-space: pre-line;
+  pointer-events: none; opacity: 0; transition: opacity 0.3s ease;
+}

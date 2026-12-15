@@ -10,6 +10,8 @@
  *   window.opnmgrTheme.set('system')
  *   window.opnmgrDensity.set('comfortable' | 'compact')
  *   window.toggleTheme()              (kept for older pages: flips light/dark)
+ *   window.opnmgrToken('color-chart-1') -> the current value of --cs-color-chart-1 (scripts read colours from the
+ *                                        tokens instead of writing hex; re-read on "themechange")
  *
  * A "themechange" event (detail.theme = resolved, detail.choice = stored) fires on every change, including OS changes
  * while on System, so charts can recolour.
@@ -63,6 +65,12 @@
       try { localStorage.setItem(KEY, choice); } catch (e) {}
       apply(choice);
     }
+  };
+
+  window.opnmgrToken = function (name, fallback) {
+    var n = String(name).replace(/^--(cs-)?/, '');
+    var v = getComputedStyle(document.documentElement).getPropertyValue('--cs-' + n).trim();
+    return v || (fallback === undefined ? '' : fallback);
   };
 
   window.toggleTheme = function () {

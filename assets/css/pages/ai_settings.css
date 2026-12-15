@@ -1,0 +1,43 @@
+/* AI settings (ai_settings.php). Tokens only; moved from the page's <style> block in ui.page_sweep. */
+.ai-card { background: var(--cs-color-bg-surface); border-radius: var(--cs-radius-lg); padding: var(--cs-space-6); margin-bottom: var(--cs-space-6); box-shadow: var(--cs-shadow-1); border: 1px solid var(--cs-color-border-subtle); }
+.ai-card h3 { margin-top: var(--cs-space-5); margin-bottom: 15px; }
+.ai-disclosure { border: 1px solid var(--cs-color-border-subtle); }
+.ai-disclosure.is-on { border-color: var(--cs-color-status-warning-graphic); }
+.providers-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: var(--cs-space-5); margin-top: var(--cs-space-5); }
+.providers-empty { grid-column: 1 / -1; text-align: center; padding: 40px; color: var(--cs-color-text-muted); }
+.provider-card { background: var(--cs-color-bg-sunken); border: 2px solid var(--cs-color-border-subtle); border-radius: var(--cs-radius-lg); padding: var(--cs-space-5); position: relative; }
+.provider-card:hover { border-color: var(--cs-color-border-strong); }
+.provider-card.active { border-color: var(--cs-color-status-success-graphic); }
+.provider-card.inactive { opacity: 0.75; }
+.provider-header { display: flex; align-items: center; margin-bottom: 15px; }
+.provider-icon { font-size: 32px; color: var(--cs-color-text-link); margin-right: 15px; }
+.provider-name { font-size: var(--cs-font-size-xl); font-weight: 600; color: var(--cs-color-text-primary); }
+.provider-model { color: var(--cs-color-text-muted); font-size: var(--cs-font-size-md); margin-bottom: 10px; }
+.provider-status { display: inline-block; padding: 4px 12px; border-radius: 12px; font-size: var(--cs-font-size-xs); font-weight: 600; margin-top: 10px; }
+.status-active { background: var(--cs-color-status-success-subtle); color: var(--cs-color-status-success-text); }
+.status-inactive { background: var(--cs-color-status-neutral-subtle); color: var(--cs-color-status-neutral-text); }
+.provider-actions { margin-top: 15px; display: flex; flex-wrap: wrap; gap: 10px; }
+.provider-docs { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px; }
+.provider-doc { background: var(--cs-color-bg-sunken); padding: 15px; border-radius: var(--cs-radius-md); }
+.provider-doc h3 { font-size: var(--cs-font-size-lg); margin-top: 0; }
+.ai-card .form-group, .ai-modal .form-group { margin-bottom: var(--cs-space-5); }
+.ai-modal { background: var(--cs-color-bg-backdrop); }
+.ai-modal .modal-content { margin: 50px auto; padding: 30px; max-width: 600px; }
+.ai-modal .modal-header { display: block; padding: 0 0 10px; margin-bottom: var(--cs-space-5); }
+.ai-modal .modal-header h3 { margin: 0; font-size: var(--cs-font-size-xl); }
+.close-modal { float: right; font-size: 28px; line-height: 1; cursor: pointer; color: var(--cs-color-text-muted); }
+.close-modal:hover { color: var(--cs-color-status-danger-text); }
+.info-box { background: var(--cs-color-status-info-subtle); border-left: 4px solid var(--cs-color-status-info-graphic); padding: 15px; margin: 0 0 var(--cs-space-5); border-radius: var(--cs-radius-sm); }
+.api-key-display { font-family: var(--cs-font-family-mono); background: var(--cs-color-bg-surface); padding: 10px; border-radius: var(--cs-radius-sm); border: 1px solid var(--cs-color-border-subtle); word-break: break-all; }
+.llm-picker { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--cs-color-border-subtle); }
+.llm-select { max-width: 520px; width: auto; }
+.llm-table { margin: 12px 0 0; font-size: var(--cs-font-size-sm); }
+.llm-table tr.is-current > * { background: var(--cs-color-status-success-subtle); }
+.llm-table .w-4 { width: 4%; }
+.llm-table .w-8 { width: 8%; }
+.llm-table .w-12 { width: 12%; }
+.llm-table .w-14 { width: 14%; }
+.llm-table .w-20 { width: 20%; }
+.llm-table .w-22 { width: 22%; }
+.llm-stars { color: var(--cs-color-status-warning-text); letter-spacing: 1px; }
+.ai-modal .form-group label { display: block; margin-bottom: 8px; font-weight: 600; color: var(--cs-color-text-secondary); }

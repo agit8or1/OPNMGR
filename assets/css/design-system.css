@@ -551,3 +551,43 @@ details > summary { cursor: pointer; }
 /* Width-limited inputs (3.99.0). */
 .input-w-narrow { max-width: 6rem; }
 .input-w-medium { max-width: 12rem; }
+
+/* 17. Page sweep utilities (ui.page_sweep): named classes for what pages used to write inline. Tokens only. ------ */
+.text-xs { font-size: var(--cs-font-size-xs); }
+.text-sm { font-size: var(--cs-font-size-sm); }
+.text-md { font-size: var(--cs-font-size-md); }
+.text-lg { font-size: var(--cs-font-size-lg); }
+.text-xl { font-size: var(--cs-font-size-xl); }
+.text-ink { color: var(--cs-color-text-primary); }
+.text-ink-secondary { color: var(--cs-color-text-secondary); }
+.text-pre-wrap { white-space: pre-wrap; }
+.text-mono { font-family: var(--cs-font-family-mono); }
+.code-pre { font-family: var(--cs-font-family-mono); white-space: pre-wrap; font-size: var(--cs-font-size-sm); word-break: break-word; }
+.lh-relaxed { line-height: 1.6; }
+.surface-sunken { background: var(--cs-color-bg-sunken); border: 1px solid var(--cs-color-border-subtle); border-radius: var(--cs-radius-md); padding: var(--cs-space-3); color: var(--cs-color-text-primary); }
+.callout-danger, .callout-warning, .callout-info, .callout-success { background: var(--cs-color-bg-sunken); border-left: var(--cs-border-width-indicator) solid; border-radius: var(--cs-radius-sm); padding: 10px 12px; }
+.callout-danger { border-left-color: var(--cs-color-status-danger-graphic); }
+.callout-warning { border-left-color: var(--cs-color-status-warning-graphic); }
+.callout-info { border-left-color: var(--cs-color-status-info-graphic); }
+.callout-success { border-left-color: var(--cs-color-status-success-graphic); }
+.border-top-subtle { border-top: 1px solid var(--cs-color-border-subtle); }
+.border-bottom-subtle { border-bottom: 1px solid var(--cs-color-border-subtle); }
+.border-subtle { border-color: var(--cs-color-border-subtle) !important; }
+.chart-box { position: relative; height: 200px; }
+.chart-box-lg { position: relative; height: 300px; }
+.scroll-y-300 { max-height: 300px; overflow-y: auto; }
+.scroll-y-400 { max-height: 400px; overflow-y: auto; }
+.scroll-y-600 { max-height: 600px; overflow-y: auto; }
+.icon-lg { font-size: 24px; }
+.icon-xl { font-size: 48px; }
+.icon-hero { font-size: 64px; }
+.spinner-lg { width: 3rem; height: 3rem; }
+.progress-thin { height: 4px; }
+.progress-sm { height: 8px; }
+.mw-120 { max-width: 120px; }
+.mw-200 { max-width: 200px; }
+.w-200 { width: 200px; }
+.col-w-xs { width: 30px; }
+.cursor-pointer { cursor: pointer; }
+/* Security Center sub-navigation (inc/security_subnav.php): one row of tabs under every Security Center page header. */
+.subnav { margin-bottom: var(--cs-section-gap); }

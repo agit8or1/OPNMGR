@@ -63,14 +63,14 @@ $matrixPlatforms = [
 
 include __DIR__ . '/inc/header.php';
 ?>
+<link rel="stylesheet" href="/assets/css/pages/platform_compatibility.css?v=<?= rawurlencode(APP_VERSION) ?>">
 <div class="container-fluid">
-    <div class="mb-3">
-        <h4 class="mb-0"><i class="fas fa-puzzle-piece me-2"></i>Fleet compatibility</h4>
-        <small class="text-muted">
+    <div class="page-header"><h1>Fleet compatibility</h1>
+        <p class="page-description">
             ✓ supported &nbsp; U untested (implemented, not yet live-tested on that platform/version — lab devices only for writes)
             &nbsp; S stale verification &nbsp; ! unavailable (dependency or probe missing) &nbsp; — unsupported.
             Hover a cell for the reason.
-        </small>
+        </p>
     </div>
 
     <div class="mb-3 d-flex flex-wrap gap-2">
@@ -88,7 +88,7 @@ include __DIR__ . '/inc/header.php';
             <thead><tr>
                 <th>Firewall</th><th>Customer</th><th>Platform</th><th>Verified</th>
                 <?php foreach ($catalog as $k => $meta): ?>
-                    <th class="text-center" title="<?php echo htmlspecialchars($meta['label']); ?>" style="writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap">
+                    <th class="text-center th-vertical" title="<?php echo htmlspecialchars($meta['label']); ?>">
                         <?php echo htmlspecialchars($meta['label']); ?></th>
                 <?php endforeach; ?>
             </tr></thead>

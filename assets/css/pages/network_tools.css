@@ -1,0 +1,19 @@
+/* network_tools.php: the diagnostic output terminal (ui.page_sweep). Tokens only. */
+.output-terminal {
+  background: var(--cs-color-bg-sunken);
+  color: var(--cs-color-status-success-text);
+  font-family: var(--cs-font-family-mono);
+  font-size: var(--cs-font-size-sm);
+  padding: var(--cs-space-5);
+  min-height: 400px;
+  max-height: 600px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  border-radius: var(--cs-radius-md);
+  scrollbar-width: thin;
+  scrollbar-color: var(--cs-color-border-strong) var(--cs-color-bg-sunken);
+}
+.output-terminal .term-time { color: var(--cs-color-status-info-text); }
+.output-terminal .term-error { color: var(--cs-color-status-danger-text); }
+.output-terminal .term-success { color: var(--cs-color-status-success-text); }
+.output-terminal .term-info { color: var(--cs-color-text-primary); }

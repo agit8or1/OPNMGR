@@ -57,6 +57,7 @@ include __DIR__ . '/inc/header.php';
   <div class="page-actions"><a class="btn btn-secondary" href="/security_feeds.php">Manage feeds</a></div>
   <p class="page-description">Stop devices from reaching malware, phishing and scam sites by refusing to look up their names. The firewall's DNS resolver
     (Unbound) checks every look-up against the lists you choose. OPNManager prepares a plan that you review and approve before anything changes.</p></div>
+<?php require __DIR__ . '/inc/security_subnav.php'; ?>
 <?php if ($notice !== null): ?><div class="alert alert-<?= $h($noticeType) ?>" role="alert"><?= $h($notice) ?></div><?php endif; ?>
 
 <div class="row g-3">

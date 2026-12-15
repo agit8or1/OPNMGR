@@ -4,28 +4,12 @@ requireLogin();
 include __DIR__ . '/inc/header.php';
 ?>
 
-<style>
-.card {
-    background-color: var(--card) !important;
-    border: 1px solid var(--border, var(--cs-color-border-subtle)) !important;
-    color: var(--text, var(--cs-color-text-primary)) !important;
-}
-.card-header {
-    background: var(--header, linear-gradient(135deg, var(--cs-color-status-info-subtle) 0%, var(--cs-color-status-info-subtle) 100%)) !important;
-    color: var(--cs-color-status-info-text) !important;
-    border-bottom: 1px solid var(--border, var(--cs-color-border-subtle)) !important;
-}
-.card-body {
-    background-color: var(--card) !important;
-}
-</style>
 
 <div class="container-fluid mt-4">
     <div class="row">
         <div class="col-12">
-            <div class="d-flex justify-content-between align-items-center mb-4">
-                <h2><i class="bi bi-activity text-primary"></i> System Health Monitor</h2>
-                <div>
+            <div class="page-header"><h1>System Health Monitor</h1>
+                <div class="page-actions align-items-center">
                     <span id="lastUpdate" class="text-muted me-3"></span>
                     <button class="btn btn-outline-primary btn-sm" onclick="loadHealthData()">
                         <i class="bi bi-arrow-clockwise" id="refreshIcon"></i> Refresh
@@ -133,7 +117,7 @@ include __DIR__ . '/inc/header.php';
 
 <script>
 function escHtml(v) {
-    return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+    return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
         function loadHealthData() {

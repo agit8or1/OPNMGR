@@ -7,72 +7,11 @@ $page_title = "Support This Project";
 require_once __DIR__ . '/inc/header.php';
 ?>
 
-<style>
-.support-card {
-    background: linear-gradient(135deg, var(--cs-color-status-info-subtle) 0%, var(--cs-color-status-pending-subtle) 100%);
-    color: var(--cs-color-status-info-text);
-    border-radius: 15px;
-    padding: 2rem;
-    margin-bottom: 2rem;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.2);
-}
 
-.support-option {
-    background: var(--cs-color-bg-hover);
-    backdrop-filter: blur(10px);
-    border: 2px solid var(--cs-color-border-subtle);
-    border-radius: 10px;
-    padding: 2rem;
-    transition: all 0.3s ease;
-    height: 100%;
-}
-
-.support-option:hover {
-    background: var(--cs-color-bg-hover);
-    border-color: var(--cs-color-border-subtle);
-    transform: translateY(-5px);
-}
-
-.support-option h4 {
-    color: var(--cs-color-text-primary) !important;
-    margin-bottom: 1rem;
-}
-
-.support-option p {
-    color: var(--cs-color-text-primary) !important;
-    margin-bottom: 1.5rem;
-}
-
-.btn-support {
-    background: var(--cs-color-bg-surface);
-    color: var(--cs-color-status-info-text);
-    font-weight: bold;
-    border: none;
-    padding: 0.75rem 2rem;
-    border-radius: 50px;
-    transition: all 0.3s ease;
-}
-
-.btn-support:hover {
-    background: var(--cs-color-bg-surface);
-    transform: scale(1.05);
-    color: var(--cs-color-status-info-text);
-}
-</style>
-
-<div class="container-fluid mt-4">
-    <!-- Hero Section -->
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="support-card text-center">
-                <h1 class="display-4 mb-3">
-                    <i class="fas fa-heart me-3"></i>Support OPNsense Manager
-                </h1>
-                <p class="lead mb-0">
-                    Help keep this project free and open-source for everyone
-                </p>
-            </div>
-        </div>
+<link rel="stylesheet" href="/assets/css/pages/support_project.css?v=<?= rawurlencode(APP_VERSION) ?>">
+<div class="container-fluid">
+    <div class="page-header"><h1>Support OPNsense Manager</h1>
+        <p class="page-description">Help keep this project free and open-source for everyone</p>
     </div>
 
     <!-- Support Options -->
@@ -80,7 +19,7 @@ require_once __DIR__ . '/inc/header.php';
         <div class="col-md-4 mb-3">
             <div class="support-option">
                 <div class="text-center mb-3">
-                    <i class="fas fa-heart fa-3x" style="color: var(--cs-color-status-pending-text);"></i>
+                    <i class="fas fa-heart fa-3x support-icon-pending"></i>
                 </div>
                 <h4 class="text-center">GitHub Sponsors</h4>
                 <p class="text-center">
@@ -97,7 +36,7 @@ require_once __DIR__ . '/inc/header.php';
         <div class="col-md-4 mb-3">
             <div class="support-option">
                 <div class="text-center mb-3">
-                    <i class="fas fa-star fa-3x" style="color: var(--cs-color-status-warning-text);"></i>
+                    <i class="fas fa-star fa-3x text-warning"></i>
                 </div>
                 <h4 class="text-center">Star on GitHub</h4>
                 <p class="text-center">
@@ -114,7 +53,7 @@ require_once __DIR__ . '/inc/header.php';
         <div class="col-md-4 mb-3">
             <div class="support-option">
                 <div class="text-center mb-3">
-                    <i class="fas fa-briefcase fa-3x" style="color: var(--cs-color-status-info-text);"></i>
+                    <i class="fas fa-briefcase fa-3x text-info"></i>
                 </div>
                 <h4 class="text-center">Support My Business</h4>
                 <p class="text-center">

@@ -13,15 +13,7 @@ requireLogin();
 $page_title = "Log Analysis";
 include 'inc/header.php';
 
-// Add custom CSS for dark mode contrast
-echo '<style>
-.text-primary { color: var(--cs-color-status-info-text) !important; }
-.text-info { color: var(--cs-color-status-info-text) !important; }
-.text-warning { color: var(--cs-color-status-warning-text) !important; }
-.text-danger { color: var(--cs-color-status-danger-text) !important; }
-.text-success { color: var(--cs-color-status-success-text) !important; }
-.text-secondary { color: var(--cs-color-text-primary) !important; }
-</style>';
+// The status text colours come from the design system (design-system.css section 3) in both themes.
 
 // Get filter parameters
 $firewall_filter = $_GET['firewall_id'] ?? null;
@@ -99,11 +91,9 @@ $firewalls = $fwList->fetchAll();
 ?>
 
 <div class="container-fluid mt-4">
-    <div class="row mb-4">
-        <div class="col-md-12">
-            <h2><i class="fas fa-chart-line"></i> Log Analysis Dashboard</h2>
-            <p class="text-muted">Real-time threat detection and log monitoring</p>
-        </div>
+    <div class="page-header">
+        <h1>Log analysis</h1>
+        <p class="page-description">Threat detection and log monitoring from the AI log analysis of each firewall.</p>
     </div>
 
     <!-- Statistics Cards -->
@@ -185,9 +175,9 @@ $firewalls = $fwList->fetchAll();
                             $color = $threat_colors[$level];
                         ?>
                         <div class="col">
-                            <div class="badge badge-<?php echo $color; ?> p-3" style="font-size: 1.2em; width: 100%;">
+                            <div class="badge badge-<?php echo $color; ?> p-3 w-100 text-md">
                                 <div><?php echo strtoupper($level); ?></div>
-                                <div style="font-size: 1.5em; font-weight: bold;"><?php echo $count; ?></div>
+                                <div class="text-xl fw-bold"><?php echo $count; ?></div>
                             </div>
                         </div>
                         <?php endforeach; ?>

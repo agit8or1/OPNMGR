@@ -35,14 +35,9 @@ if (!$firewall) {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Connecting to <?php echo htmlspecialchars($firewall['hostname']); ?></title>
     <?php require __DIR__ . '/inc/head_assets.php'; /* 3.108.1: the design system, not the pre-3.91 purple page */ ?>
-    <style>
-        body { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px;
-               background: var(--cs-color-bg, var(--bs-body-bg)); }
-        .connect-card { width: 100%; max-width: 520px; }
-        .connect-card .spinner-border { width: 2.5rem; height: 2.5rem; }
-    </style>
+    <link rel="stylesheet" href="/assets/css/pages/firewall_proxy_ondemand.css?v=<?= rawurlencode(APP_VERSION) ?>">
 </head>
-<body>
+<body class="connect-page">
     <main class="card connect-card shadow-sm" aria-live="polite">
         <div class="card-body p-4 text-center vstack gap-3">
             <h1 class="h4 mb-0"><i class="fas fa-lock me-2 text-primary" aria-hidden="true"></i>Connecting to <?php echo htmlspecialchars($firewall['hostname']); ?></h1>

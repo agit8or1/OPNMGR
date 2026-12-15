@@ -18,53 +18,13 @@ $total_backups = $stmt->fetchColumn();
 include __DIR__ . '/inc/header.php';
 ?>
 
-<style>
-/* Dark theme text colors */
-h4, h3, h1, h2, h5, h6 {
-    color: var(--cs-color-text-primary) !important;
-}
-
-p, td, th, span, strong, small, li {
-    color: var(--cs-color-text-primary) !important;
-}
-
-.text-muted {
-    color: var(--cs-color-status-info-text) !important;
-}
-
-.card-body p {
-    color: var(--cs-color-text-primary) !important;
-}
-
-.card {
-    color: var(--cs-color-text-primary) !important;
-}
-
-.card-header {
-    color: var(--cs-color-text-primary) !important;
-}
-
-.card.bg-primary h1, .card.bg-primary p,
-.card.bg-success h1, .card.bg-success p,
-.card.bg-info h1, .card.bg-info p,
-.card.bg-secondary h1, .card.bg-secondary p {
-    color: var(--cs-color-text-primary) !important;
-}
-</style>
+<div class="page-header"><h1>About <?= APP_NAME ?></h1>
+  <p class="page-description">Version, system health, statistics and the change history of this installation.</p></div>
 
 <div class="container-fluid">
     <div class="row">
-        <div class="col-md-3">
-            <?php include __DIR__ . '/inc/sidebar.php'; ?>
-        </div>
-
-        <div class="col-md-9">
+        <div class="col-12">
             <div class="card about-card">
-                <div class="card-header">
-                    <h3 class="card-title">
-                        <i class="fas fa-info-circle me-2"></i>About <?= APP_NAME ?>
-                    </h3>
-                </div>
                 <div class="card-body">
                     <!-- Version Information -->
                     <div class="row mb-4">

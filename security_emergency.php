@@ -75,6 +75,7 @@ include __DIR__ . '/inc/header.php';
   <p class="page-description">Block an address or network right away, on one firewall or many. It is enforced through a table on each firewall within a
     check-in (no configuration change), expires on the firewall itself, and can be undone at once. A firewall counts as blocking only after it confirms.</p>
 </div>
+<?php require __DIR__ . '/inc/security_subnav.php'; ?>
 <?php if ($notice !== null): ?><div class="alert alert-<?= $h($noticeType) ?>" role="alert"><?= $h($notice) ?></div><?php endif; ?>
 
 <?php if ($can): ?>

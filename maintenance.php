@@ -59,12 +59,11 @@ include __DIR__ . '/inc/header.php';
 ?>
 
 <div class="container-fluid">
-    <div class="mb-3">
-        <h4 class="mb-0"><i class="fas fa-screwdriver-wrench me-2"></i>Maintenance Windows</h4>
-        <small class="text-muted">
+    <div class="page-header"><h1>Maintenance Windows</h1>
+        <p class="page-description">
             Suppresses alert notifications during planned work. Monitoring, health collection and
             incident recording all continue &mdash; nothing is discarded.
-        </small>
+        </p>
     </div>
 
     <?php echo $message; ?>

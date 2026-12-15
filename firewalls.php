@@ -174,24 +174,27 @@ if ($pageIds) {
 
 include __DIR__ . '/inc/header.php';
 ?>
+<link rel="stylesheet" href="/assets/css/pages/firewalls.css?v=<?= rawurlencode(APP_VERSION) ?>">
 
-            <div class="card">
+<div class="page-header"><h1>Firewalls</h1>
+    <div class="page-actions">
+        <button class="btn btn-warning btn-sm" onclick="updateAllFirewalls()" title="Update All Firewalls">
+            <i class="fas fa-sync-alt me-1"></i>Update All
+        </button>
+    </div>
+    <p class="page-description">Every managed firewall with its addresses, version, check-in, health and pending updates. Search, filter and sort, then open a firewall for details.</p>
+</div>
+
+    <div class="card">
         <div class="card-body">
-            <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
-                <small class="fw-bold mb-0">
-                    <i class="fas fa-network-wired me-1"></i>Firewall Management
-                </small>
-            </div>
-
-            <!-- Search and Filters -->
-                        <!-- Search and Filters -->
-            <div class="row mb-3">
-                <div class="col-md-2">
-                    <input type="text" class="form-control form-control-sm" id="searchInput" 
+            <!-- Search and filters: one toolbar row -->
+            <div class="row g-2 align-items-center fw-toolbar" role="search" aria-label="Filter firewalls">
+                <div class="col-md">
+                    <input type="text" class="form-control form-control-sm" id="searchInput" aria-label="Search firewalls"
                            placeholder="Search firewalls..." value="<?php echo htmlspecialchars($search); ?>">
                 </div>
                 <div class="col-md-2">
-                    <select class="form-select form-select-sm" id="tagFilter" onchange="applyFilters()">
+                    <select class="form-select form-select-sm" id="tagFilter" onchange="applyFilters()" aria-label="Tag">
                         <option value="">All Tags</option>
                         <?php foreach ($tags as $tag): ?>
                             <option value="<?php echo htmlspecialchars($tag); ?>" <?php echo ($tag_filter === $tag) ? 'selected' : ''; ?>>
@@ -201,21 +204,21 @@ include __DIR__ . '/inc/header.php';
                     </select>
                 </div>
                 <div class="col-md-2">
-                    <select class="form-select form-select-sm" id="statusFilter" onchange="applyFilters()">
+                    <select class="form-select form-select-sm" id="statusFilter" onchange="applyFilters()" aria-label="Status">
                         <option value="all" <?php echo ($status_filter === 'all' || $status_filter === '') ? 'selected' : ''; ?>>All Status</option>
                         <option value="online" <?php echo ($status_filter === 'online') ? 'selected' : ''; ?>>Online</option>
                         <option value="offline" <?php echo ($status_filter === 'offline') ? 'selected' : ''; ?>>Offline</option>
                     </select>
                 </div>
                 <div class="col-md-2">
-                    <select class="form-control form-control-sm" id="sortBy" onchange="applyFilters()">
+                    <select class="form-select form-select-sm" id="sortBy" onchange="applyFilters()" aria-label="Sort by">
                         <option value="hostname" <?php echo ($sort_by === 'hostname') ? 'selected' : ''; ?>>Sort by Name</option>
                         <option value="ip_address" <?php echo ($sort_by === 'ip_address') ? 'selected' : ''; ?>>Sort by IP</option>
                         <option value="customer_name" <?php echo ($sort_by === 'customer_name') ? 'selected' : ''; ?>>Sort by Customer</option>
                     </select>
                 </div>
                 <div class="col-md-2">
-                    <select class="form-select form-select-sm" id="autoRefreshSelect" onchange="setAutoRefresh()">
+                    <select class="form-select form-select-sm" id="autoRefreshSelect" onchange="setAutoRefresh()" aria-label="Auto refresh">
                         <option value="0">No Auto Refresh</option>
                         <option value="60">Refresh 1 min</option>
                         <option value="120">Refresh 2 min</option>
@@ -227,11 +230,6 @@ include __DIR__ . '/inc/header.php';
                 <div class="col-md-auto">
                     <button class="btn btn-primary btn-sm w-100" onclick="applyFilters()">
                         <i class="fas fa-search me-1"></i>Search
-                    </button>
-                </div>
-                <div class="col-md-auto text-center">
-                    <button class="btn btn-warning btn-sm px-2" onclick="updateAllFirewalls()" title="Update All Firewalls" style="font-size: 0.75rem;">
-                        <i class="fas fa-sync-alt me-1" style="font-size: 12px;"></i>Update All
                     </button>
                 </div>
             </div>
@@ -368,9 +366,9 @@ include __DIR__ . '/inc/header.php';
                                             $wan_tooltip .= "\n⚠️ ESTIMATED DATA - waiting for real config from agent";
                                         }
                                         ?>
-                                        <span class="hover-tooltip" data-tooltip="<?php echo htmlspecialchars($wan_tooltip, ENT_QUOTES); ?>" style="font-family: 'Courier New', monospace;"><?php echo htmlspecialchars($firewall["wan_ip"]); ?></span>
+                                        <span class="hover-tooltip" data-tooltip="<?php echo htmlspecialchars($wan_tooltip, ENT_QUOTES); ?>" class="fw-addr"><?php echo htmlspecialchars($firewall["wan_ip"]); ?></span>
                                     <?php else: ?>
-                                        <span class="text-danger" style="animation: pulse 2s infinite;">Awaiting Agent Data</span>
+                                        <span class="text-danger fw-awaiting">Awaiting Agent Data</span>
                                     <?php endif; ?>
                                 </td>                                <!-- IPv6 WAN Column -->
                                 <!-- IPv6 WAN Column -->
@@ -421,7 +419,7 @@ include __DIR__ . '/inc/header.php';
                                         $ipv6_tooltip .= "• Format: 8 groups of 4 hexadecimal digits\n";
                                         $ipv6_tooltip .= "• Network: " . (strlen($ipv6_full) > 20 ? "Likely /64 subnet" : "Standard allocation");
                                         ?>
-                                        <small class="hover-tooltip" data-tooltip="<?php echo $ipv6_tooltip; ?>" style="font-family: 'Courier New', monospace; font-size: 12px;"><?php echo htmlspecialchars($ipv6_display); ?></small>
+                                        <small class="hover-tooltip" data-tooltip="<?php echo $ipv6_tooltip; ?>" class="fw-addr text-xs"><?php echo htmlspecialchars($ipv6_display); ?></small>
                                     <?php elseif (!empty($firewall["wan_ip"]) && filter_var($firewall["wan_ip"], FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)): ?>
                                         <?php
                                         $ipv6_full = $firewall["wan_ip"];
@@ -451,9 +449,9 @@ include __DIR__ . '/inc/header.php';
                                         $ipv6_tooltip .= "\n💼 INTERFACE: Wide Area Network (WAN)\n";
                                         $ipv6_tooltip .= "🔄 Role: External internet connectivity";
                                         ?>
-                                        <small class="hover-tooltip" data-tooltip="<?php echo $ipv6_tooltip; ?>" style="font-family: 'Courier New', monospace; font-size: 12px;"><?php echo htmlspecialchars($ipv6_display); ?></small>
+                                        <small class="hover-tooltip" data-tooltip="<?php echo $ipv6_tooltip; ?>" class="fw-addr text-xs"><?php echo htmlspecialchars($ipv6_display); ?></small>
                                     <?php else: ?>
-                                        <span class="text-secondary" style="opacity: 0.6;">-</span>
+                                        <span class="text-secondary fw-dim">-</span>
                                     <?php endif; ?>
                                 </td>                                <!-- LAN IP Column -->
                                                                 <!-- LAN IP Column -->
@@ -488,7 +486,7 @@ include __DIR__ . '/inc/header.php';
                                         }
 
                                         ?>
-                                        <span class="hover-tooltip" data-tooltip="<?php echo htmlspecialchars($lan_tooltip, ENT_QUOTES); ?>" style="font-family: 'Courier New', monospace;"><?php echo htmlspecialchars($firewall["lan_ip"]); ?></span>
+                                        <span class="hover-tooltip" data-tooltip="<?php echo htmlspecialchars($lan_tooltip, ENT_QUOTES); ?>" class="fw-addr"><?php echo htmlspecialchars($firewall["lan_ip"]); ?></span>
                                     <?php elseif (!empty($firewall["ip_address"])): ?>
                                         <?php
                                         $ip_tooltip = "🔗 NETWORK ADDRESS\n";
@@ -496,9 +494,9 @@ include __DIR__ . '/inc/header.php';
                                         $ip_tooltip .= "📍 Address: " . htmlspecialchars($firewall['ip_address']) . "\n";
                                         $ip_tooltip .= "💡 Note: This is the configured management IP";
                                         ?>
-                                        <span class="hover-tooltip" data-tooltip="<?php echo $ip_tooltip; ?>" style="font-family: 'Courier New', monospace;"><?php echo htmlspecialchars($firewall["ip_address"]); ?></span>
+                                        <span class="hover-tooltip" data-tooltip="<?php echo $ip_tooltip; ?>" class="fw-addr"><?php echo htmlspecialchars($firewall["ip_address"]); ?></span>
                                     <?php else: ?>
-                                        <span class="text-danger" style="animation: pulse 2s infinite;">Awaiting Agent Data</span>
+                                        <span class="text-danger fw-awaiting">Awaiting Agent Data</span>
                                     <?php endif; ?>
                                 </td>
                                 
@@ -596,9 +594,9 @@ include __DIR__ . '/inc/header.php';
                                                 // Calculate perceived brightness (0-255)
                                                 $brightness = (($r * 299) + ($g * 587) + ($b * 114)) / 1000;
                                                 // Use white text for dark backgrounds, black for light
-                                                $text_color = $brightness < 128 ? '#ffffff' : '#000000';
+                                                $text_class = $brightness < 128 ? 'text-white' : 'text-black';
                                     ?>
-                                        <span class="badge me-1" style="background-color: <?php echo htmlspecialchars($tag["color"]); ?>; color: <?php echo $text_color; ?>;">
+                                        <span class="badge me-1 <?php echo $text_class; ?>" style="background-color: <?php echo htmlspecialchars($tag["color"]); ?>;">
                                             <?php echo htmlspecialchars($tag["name"]); ?>
                                         </span>
                                     <?php
@@ -705,9 +703,9 @@ include __DIR__ . '/inc/header.php';
                                         
                                         $uptime_tooltip = "System Uptime: " . htmlspecialchars($uptime_raw);
                                         ?>
-                                        <small class="hover-tooltip" data-tooltip="<?php echo $uptime_tooltip; ?>" style="font-size: 12px; line-height: 1.1;"><?php echo htmlspecialchars($formatted_uptime); ?></small>
+                                        <small class="hover-tooltip" data-tooltip="<?php echo $uptime_tooltip; ?>" class="fw-meta"><?php echo htmlspecialchars($formatted_uptime); ?></small>
                                     <?php else: ?>
-                                        <span class="text-muted" style="font-size: 12px;">Unknown</span>
+                                        <span class="text-muted text-xs">Unknown</span>
                                     <?php endif; ?>
                                 </td>
 
@@ -741,10 +739,10 @@ include __DIR__ . '/inc/header.php';
                                     $health_icon    = $health_report['icon'];
                                     $health_tooltip = buildHealthTooltip($health_report);
                                     ?>
-                                    <span class="badge <?php echo $health_color; ?> hover-tooltip" style="color: var(--cs-color-text-primary) !important;" data-tooltip="<?php echo htmlspecialchars(trim($health_tooltip)); ?>">
+                                    <span class="badge <?php echo $health_color; ?> hover-tooltip fw-health-badge" data-tooltip="<?php echo htmlspecialchars(trim($health_tooltip)); ?>">
                                         <i class="<?php echo $health_icon; ?> me-1"></i><?php echo $health_grade; ?>
                                     </span>
-                                    <br><small style="font-size: 12px; color: var(--cs-color-status-info-text);"><?php echo $health_score; ?>/100</small>
+                                    <br><small class="fw-health-score"><?php echo $health_score; ?>/100</small>
                                 </td>
                                 <!-- Updates Column -->
                                 <td>
@@ -753,10 +751,10 @@ include __DIR__ . '/inc/header.php';
                                             <span class="badge bg-primary text-white">
                                                 <i class="fas fa-sync-alt fa-spin me-1"></i>Updating...
                                             </span>
-                                            <div class="progress mt-1" style="height: 4px; max-width: 120px;">
-                                                <div class="progress-bar progress-bar-striped progress-bar-animated bg-primary" style="width: 100%"></div>
+                                            <div class="progress mt-1 fw-progress">
+                                                <div class="progress-bar progress-bar-striped progress-bar-animated bg-primary w-100"></div>
                                             </div>
-                                            <small class="text-muted d-block mt-1" style="font-size: 12px;">
+                                            <small class="text-muted d-block mt-1 text-xs">
                                                 <?php if ($firewall["status"] === 'update_pending'): ?>
                                                     Waiting for agent...
                                                 <?php else: ?>
@@ -908,7 +906,7 @@ include __DIR__ . '/inc/header.php';
                                     <?php if (isset($firewall["reboot_required"]) && $firewall["reboot_required"] == 1
                                         && !in_array($firewall["status"], ['updating', 'update_pending'])): ?>
                                         <div class="reboot-badge-wrapper mt-1">
-                                            <span class="badge bg-danger text-white hover-tooltip" style="cursor:pointer;" role="button" data-hostname="<?php echo htmlspecialchars($firewall['hostname'], ENT_QUOTES); ?>" onclick="rebootFirewall(<?php echo (int)$firewall['id']; ?>, this.dataset.hostname)" data-tooltip="Click to reboot this firewall">
+                                            <span class="badge bg-danger text-white hover-tooltip cursor-pointer" role="button" data-hostname="<?php echo htmlspecialchars($firewall['hostname'], ENT_QUOTES); ?>" onclick="rebootFirewall(<?php echo (int)$firewall['id']; ?>, this.dataset.hostname)" data-tooltip="Click to reboot this firewall">
                                                 <i class="fas fa-power-off me-1"></i>Reboot Required
                                             </span>
                                         </div>
@@ -1011,7 +1009,7 @@ include __DIR__ . '/inc/header.php';
                 
                 <div class="d-flex align-items-center gap-3">
                     <div class="page-size-selector">
-                        <label for="per_page" class="form-label text-muted me-2" style="font-size: 0.8rem;">Items per page:</label>
+                        <label for="per_page" class="form-label text-muted me-2 fw-page-size-label">Items per page:</label>
                         <select id="per_page" name="per_page" onchange="changePageSize(this.value)">
                             <option value="10" <?php echo $per_page == 10 ? 'selected' : ''; ?>>10</option>
                             <option value="25" <?php echo $per_page == 25 ? 'selected' : ''; ?>>25</option>
@@ -1056,7 +1054,6 @@ include __DIR__ . '/inc/header.php';
             <?php endif; ?>
         </div>
     </div>
-</div>
 
 <script>
 // Toast notification helper
@@ -1064,10 +1061,9 @@ function showToast(message, type = 'info') {
     // Remove existing toasts
     document.querySelectorAll('.toast-notification').forEach(t => t.remove());
     const toast = document.createElement('div');
-    toast.className = 'toast-notification';
-    const bgColor = type === 'success' ? '#198754' : type === 'danger' ? '#dc3545' : '#0d6efd';
+    toast.className = 'toast-notification' + (type === 'success' ? ' tone-success' : type === 'danger' ? ' tone-danger' : '');
+    toast.setAttribute('role', 'status');
     const icon = type === 'success' ? 'fa-check-circle' : type === 'danger' ? 'fa-exclamation-circle' : 'fa-info-circle';
-    toast.style.cssText = `position:fixed;top:20px;right:20px;z-index:9999;padding:12px 20px;border-radius:8px;color:#fff;background:${bgColor};box-shadow:0 4px 12px rgba(0,0,0,0.3);font-size:0.9rem;max-width:400px;animation:slideIn 0.3s ease;`;
     toast.innerHTML = `<i class="fas ${icon} me-2"></i>${message}`;
     document.body.appendChild(toast);
     setTimeout(() => { toast.style.opacity = '0'; toast.style.transition = 'opacity 0.5s'; setTimeout(() => toast.remove(), 500); }, 5000);
@@ -1083,8 +1079,8 @@ function checkUpdates(firewallId) {
         <span class="badge bg-info text-white">
             <i class="fas fa-search fa-pulse me-1"></i>Checking...
         </span>
-        <div class="progress mt-1" style="height: 3px; max-width: 120px;">
-            <div class="progress-bar progress-bar-striped progress-bar-animated bg-info" style="width: 100%"></div>
+        <div class="progress mt-1 fw-progress-thin">
+            <div class="progress-bar progress-bar-striped progress-bar-animated bg-info w-100"></div>
         </div>`;
 
     fetch('/api/check_updates.php', {
@@ -1316,10 +1312,10 @@ async function updateFirewall(firewallId) {
             <span class="badge bg-primary text-white">
                 <i class="fas fa-sync-alt fa-spin me-1"></i>Updating...
             </span>
-            <div class="progress mt-1" style="height: 4px; max-width: 120px;">
-                <div class="progress-bar progress-bar-striped progress-bar-animated bg-primary" style="width: 100%"></div>
+            <div class="progress mt-1 fw-progress">
+                <div class="progress-bar progress-bar-striped progress-bar-animated bg-primary w-100"></div>
             </div>
-            <small class="text-muted d-block mt-1" style="font-size: 12px;">Sending update request...</small>
+            <small class="text-muted d-block mt-1 text-xs">Sending update request...</small>
         </div>`;
 
     fetch('/api/update_firewall.php', {
@@ -1414,27 +1410,6 @@ document.addEventListener('DOMContentLoaded', function() {
             const tooltipEl = document.createElement('div');
             tooltipEl.className = 'custom-tooltip';
             tooltipEl.textContent = tooltipText;
-            tooltipEl.style.cssText = `
-                position: fixed;
-                background: linear-gradient(135deg, rgba(0,0,0,0.95) 0%, rgba(20,20,20,0.95) 100%);
-                color: #ffffff;
-                padding: 0.75rem;
-                border-radius: 8px;
-                font-size: 0.75rem;
-                font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-                line-height: 1.4;
-                z-index: 10000;
-                box-shadow: 0 8px 24px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.1);
-                max-width: 350px;
-                min-width: 200px;
-                word-wrap: break-word;
-                white-space: pre-line;
-                pointer-events: none;
-                opacity: 0;
-                transition: opacity 0.3s ease;
-                border: 1px solid rgba(255,255,255,0.1);
-                backdrop-filter: blur(10px);
-            `;
             
             document.body.appendChild(tooltipEl);
             

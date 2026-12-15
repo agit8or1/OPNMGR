@@ -116,9 +116,9 @@ $backups = sysbackup_list();
 require_once 'inc/header.php';
 ?>
 
-<div class="card">
-    <h2><i class="fa fa-archive me-2"></i> System Backup & Restore</h2>
-    <p class="text-muted">
+<div class="page-header">
+    <h1>System backup and restore</h1>
+    <p class="page-description">
         Back up OPNManager itself: the database, <code>.env</code> (database credentials and the master key) and the firewall SSH keys.
         Restore replaces the database only; files are restored by hand with the steps shown after a restore.
     </p>
@@ -168,13 +168,13 @@ require_once 'inc/header.php';
             
             <div class="row text-center mt-3">
                 <div class="col-6 mb-3">
-                    <div class="p-3" style="background: var(--cs-color-status-success-subtle); border-radius: 8px;">
+                    <div class="kpi-tile tone-success">
                         <h2 class="text-success mb-0"><?php echo count($backups); ?></h2>
                         <small class="text-muted">Total Backups</small>
                     </div>
                 </div>
                 <div class="col-6 mb-3">
-                    <div class="p-3" style="background: var(--cs-color-status-info-subtle); border-radius: 8px;">
+                    <div class="kpi-tile">
                         <h2 class="text-info mb-0">
                             <?php 
                             $totalSize = array_sum(array_column($backups, 'size'));
@@ -307,13 +307,13 @@ require_once 'inc/header.php';
 </div>
 
 <!-- Hidden forms for restore and delete -->
-<form id="restoreForm" method="POST" action="" style="display: none;">
+<form id="restoreForm" method="POST" action="" class="d-none">
     <input type="hidden" name="csrf" value="<?php echo csrf_token(); ?>">
     <input type="hidden" name="restore_backup" value="1">
     <input type="hidden" name="backup_file" id="restoreBackupFile">
 </form>
 
-<form id="deleteForm" method="POST" action="" style="display: none;">
+<form id="deleteForm" method="POST" action="" class="d-none">
     <input type="hidden" name="csrf" value="<?php echo csrf_token(); ?>">
     <input type="hidden" name="delete_backup" value="1">
     <input type="hidden" name="backup_file" id="deleteBackupFile">

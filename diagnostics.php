@@ -5,12 +5,10 @@ requireAdmin();
 
 include __DIR__ . '/inc/header.php';
 ?>
+<link rel="stylesheet" href="/assets/css/pages/diagnostics.css?v=<?= rawurlencode(APP_VERSION) ?>">
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h4 class="mb-0">
-        <i class="fas fa-stethoscope me-2"></i>System Diagnostics
-    </h4>
-</div>
+<div class="page-header"><h1>System Diagnostics</h1>
+    <p class="page-description">Agent, database and connectivity checks for this installation.</p></div>
 
 <div class="row g-4">
     <!-- Agent Status -->
@@ -162,7 +160,7 @@ include __DIR__ . '/inc/header.php';
         
         <div class="mt-3">
             <h6>Test Results:</h6>
-            <div id="test-results" class="border rounded p-3" style="min-height: 200px; font-family: monospace; white-space: pre-wrap;"></div>
+            <div id="test-results" class="border rounded p-3 diag-results text-mono text-pre-wrap"></div>
         </div>
     </div>
 </div>

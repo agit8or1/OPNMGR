@@ -32,11 +32,11 @@ $customer_names = db()->query('SELECT name FROM customers ORDER BY name')->fetch
 <div class="container-fluid">
     <div class="row">
         <div class="col-12">
-            <div class="d-flex justify-content-between align-items-center mb-4">
-                <h1><i class="fas fa-plus-circle me-2"></i>Add New Firewall</h1>
-                <a href="/firewalls.php" class="btn btn-secondary">
+            <div class="page-header"><h1><i class="fas fa-plus-circle me-2" aria-hidden="true"></i>Add New Firewall</h1>
+                <div class="page-actions"><a href="/firewalls.php" class="btn btn-secondary">
                     <i class="fas fa-arrow-left me-1"></i>Back to Firewalls
-                </a>
+                </a></div>
+                <p class="page-description">Enrol a firewall with the agent plugin; it then checks in to this installation on its own.</p>
             </div>
 
             <div class="row">
@@ -155,7 +155,7 @@ $customer_names = db()->query('SELECT name FROM customers ORDER BY name')->fetch
 
                                             <p><strong>Copy this single command</strong> and paste it into your SSH session:</p>
                                             <div class="border p-3 rounded mb-3">
-                                                <input type="text" class="form-control" id="wgetCommand" aria-label="Enrolment command" value="<?php echo htmlspecialchars($wget_command); ?>" readonly style="font-family: monospace; font-size: 0.9rem;">
+                                                <input type="text" class="form-control text-mono text-sm" id="wgetCommand" aria-label="Enrolment command" value="<?php echo htmlspecialchars($wget_command); ?>" readonly>
                                             </div>
 
                                             <div class="d-flex gap-2 mb-3">
@@ -239,7 +239,7 @@ $customer_names = db()->query('SELECT name FROM customers ORDER BY name')->fetch
                             <div class="alert alert-danger">
                                 <h6><i class="fas fa-trash-alt me-2"></i>Agent Uninstall</h6>
                                 <p class="mb-1">To uninstall the agent from a firewall, run these commands on the firewall:</p>
-                                <code class="d-block p-2 border rounded mb-2" style="font-family: monospace;">
+                                <code class="d-block p-2 border rounded mb-2 text-mono">
                                     service opnagent stop<br>
                                     pkg remove opnagent<br>
                                     rm -rf /usr/local/opnsense/scripts/opnagent<br>

@@ -236,7 +236,9 @@ if (!empty($fbin)) {
 
 include __DIR__ . '/inc/header.php';
 ?>
-<h4>Settings</h4>
+<link rel="stylesheet" href="/assets/css/pages/settings.css?v=<?= rawurlencode(APP_VERSION) ?>">
+<div class="page-header"><h1>Settings</h1>
+  <p class="page-description">Configure the manager: AI analysis, health, notifications, backups, access and security.</p></div>
 <?php if ($notice !== ''):
   // 3.103.2: every save sets $notice, but nothing displayed it, so a refused change looked like a successful one.
   $noticeBad = (bool)preg_match('/not saved|bad csrf|must|unknown|permission|invalid|failed|error/i', $notice); ?>
@@ -521,7 +523,7 @@ include __DIR__ . '/inc/header.php';
           </div>
           <p class="text-muted small mb-2">Administrators without a second factor are sent to enrol at their next request, not locked out.</p>
           <label class="form-label small mb-1" for="raw_command_mode">Raw shell commands (administrators only)</label>
-          <select class="form-select form-select-sm mb-1" style="max-width:22rem" id="raw_command_mode" name="raw_command_mode">
+          <select class="form-select form-select-sm mb-1 input-w-22" id="raw_command_mode" name="raw_command_mode">
             <option value="off" <?= $sp_raw === 'off' ? 'selected' : '' ?>>Off</option>
             <option value="approved" <?= $sp_raw === 'approved' ? 'selected' : '' ?>>Approved commands only</option>
             <option value="any" <?= $sp_raw === 'any' ? 'selected' : '' ?>>Any command (unrestricted root shell)</option>
@@ -529,7 +531,7 @@ include __DIR__ . '/inc/header.php';
           <p class="text-muted small mb-2">Raw commands run as root on firewalls. <em>Approved commands only</em> accepts just the
             patterns in the <a href="/approved_commands.php">approved command catalogue</a>. Structured operations work in every mode.</p>
           <label class="form-label small mb-1" for="agent_claim_window_hours">Enrolment claim window (hours)</label>
-          <input type="number" class="form-control form-control-sm mb-1" style="max-width:8rem" min="0" max="720"
+          <input type="number" class="form-control form-control-sm mb-1 input-w-8" min="0" max="720"
                  id="agent_claim_window_hours" name="agent_claim_window_hours" value="<?= $sp_claim ?>">
           <p class="text-muted small mb-2">An agent may bind itself to an unclaimed firewall only this long after an enrolment token was redeemed for it. 0 restores trust-on-first-use.</p>
           <button type="submit" class="btn btn-danger btn-sm"><i class="fas fa-save me-1"></i>Save</button>
@@ -777,46 +779,6 @@ include __DIR__ . '/inc/header.php';
 </div>
 </div>
 
-<style>
-.card-dark {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border);
-  transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
-}
-
-.card-dark:hover {
-  transform: translateY(-5px);
-  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
-}
-
-.card-title {
-  color: var(--text-primary);
-  margin-bottom: 0.5rem;
-  font-size: 0.95rem;
-}
-
-.card-text {
-  color: var(--text-muted);
-  font-size: 0.85rem;
-}
-
-.card-dark .btn {
-  padding: 0.4rem 0.8rem;
-  font-size: 0.9rem;
-  border-radius: 0.25rem;
-  transition: all 0.2s ease;
-}
-
-.card-dark .btn-sm {
-  padding: 0.3rem 0.6rem;
-  font-size: 0.85rem;
-}
-
-.card-dark .btn:hover {
-  transform: scale(1.1);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
-}
-</style>
 
 <!-- General Settings Modal -->
 <div class="modal fade" id="generalSettings" tabindex="-1">
@@ -937,27 +899,6 @@ const csrfToken = '<?php echo csrf_token(); ?>';
 // Debug: Test Bootstrap modal functionality
 </script>
 
-<style>
-/* Fix modal z-index and display issues */
-.modal-backdrop {
-    z-index: 1040 !important;
-}
-.modal {
-    z-index: 1050 !important;
-}
-.modal-dialog {
-    z-index: 1060 !important;
-}
-/* Force modal to display when shown */
-.modal.show {
-    display: block !important;
-    opacity: 1 !important;
-}
-.modal-content {
-    position: relative;
-    z-index: 1061 !important;
-}
-</style>
 
 <!-- Tunnel Management Modal -->
 <div class="modal fade" id="tunnelManagementModal" tabindex="-1" aria-labelledby="tunnelManagementModalLabel" aria-hidden="true">

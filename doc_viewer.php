@@ -31,6 +31,7 @@ if (!$page) {
 $page_title = $page['title'];
 include __DIR__ . '/inc/header.php';
 ?>
+<link rel="stylesheet" href="/assets/css/pages/doc_viewer.css?v=<?= rawurlencode(APP_VERSION) ?>">
 
 <?php
 // The layout reserved a col-md-3 for inc/sidebar.php, which has been disabled
@@ -43,26 +44,20 @@ include __DIR__ . '/inc/header.php';
 ?>
 <div class="container-fluid">
     <div class="row justify-content-center">
-        <div class="col-12" style="max-width: 1140px;">
-            <?php // Theme variables rather than the fixed slate palette this carried: on
-     // the light theme it rendered a dark card on a pale page, and the muted
-     // intro line came out near-black on near-black. ?>
-            <div class="card" style="background: var(--bg-surface); border: 1px solid var(--border);">
-                <div class="card-header" style="background: var(--bg-surface-2, var(--bg-surface)); border-bottom: 2px solid var(--accent);">
-                    <h3 class="card-title">
-                        <?php
-                        // Icon based on category
-                        $icon = match($page['category']) {
-                            'general' => 'fa-info-circle',
-                            'user' => 'fa-book',
-                            'development' => 'fa-code',
-                            default => 'fa-file-alt'
-                        };
-                        ?>
-                        <i class="fas <?= $icon ?> me-2"></i><?= htmlspecialchars($page['title']) ?>
-                    </h3>
-                </div>
-                <div class="card-body" style="background: var(--bg-surface); color: var(--text-primary);">
+        <div class="col-12 doc-measure">
+            <?php
+            // Icon based on category
+            $icon = match($page['category']) {
+                'general' => 'fa-info-circle',
+                'user' => 'fa-book',
+                'development' => 'fa-code',
+                default => 'fa-file-alt'
+            };
+            ?>
+            <div class="page-header"><h1><i class="fas <?= $icon ?> me-2" aria-hidden="true"></i><?= htmlspecialchars($page['title']) ?></h1></div>
+            <?php // Theme tokens rather than a fixed palette: the card follows the light and dark themes. ?>
+            <div class="card">
+                <div class="card-body">
                     <?php
                     // Additional data for specific pages
                     if ($pageKey === 'about') {
@@ -229,64 +224,5 @@ include __DIR__ . '/inc/header.php';
     </div>
 </div>
 
-<style>
-.documentation-content h2 {
-    color: var(--accent);
-    border-bottom: 2px solid var(--accent);
-    padding-bottom: 10px;
-    margin-top: 30px;
-    margin-bottom: 20px;
-}
-.documentation-content h3 {
-    color: var(--cs-color-status-success-text);
-    margin-top: 25px;
-    margin-bottom: 15px;
-}
-.documentation-content h4 {
-    color: var(--cs-color-status-warning-text);
-    margin-top: 20px;
-    margin-bottom: 10px;
-}
-.documentation-content ul, .documentation-content ol {
-    margin-left: 20px;
-    margin-bottom: 15px;
-}
-.documentation-content li {
-    margin-bottom: 8px;
-}
-.documentation-content p {
-    margin-bottom: 15px;
-    line-height: 1.6;
-    color: var(--text-primary);
-}
-.documentation-content .lead {
-    font-size: 1.15rem;
-    font-weight: 300;
-    color: var(--text-primary);
-}
-.documentation-content code {
-    background: var(--bg-surface);
-    padding: 2px 6px;
-    border-radius: 3px;
-    color: var(--accent);
-    font-weight: 500;
-}
-.documentation-content table {
-    width: 100%;
-    margin: 20px 0;
-}
-.documentation-content strong, .documentation-content b {
-    color: var(--text-primary);
-}
-.documentation-content a {
-    color: var(--accent);
-    text-decoration: none;
-    border-bottom: 1px dotted var(--accent);
-}
-.documentation-content a:hover {
-    color: var(--cs-color-status-success-text);
-    border-bottom-color: var(--cs-color-status-success-graphic);
-}
-</style>
 
 <?php include __DIR__ . '/inc/footer.php'; ?>

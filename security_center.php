@@ -91,6 +91,7 @@ include __DIR__ . '/inc/header.php';
   </div>
   <p class="page-description">Is each firewall protected, and what should be fixed first. Protection comes from a <a href="/security_profiles.php">security profile</a>;
     every change is reviewed and approved before it reaches a firewall.</p></div>
+<?php require __DIR__ . '/inc/security_subnav.php'; ?>
 
 <?php if ($feedTrouble): ?><div class="alert alert-warning py-2" role="alert"><?= $feedTrouble ?> threat feed<?= $feedTrouble === 1 ? ' needs' : 's need' ?> attention.
   <a href="/security_tools.php">See feed health</a></div><?php endif; ?>

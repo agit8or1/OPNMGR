@@ -49,8 +49,8 @@ $scoped->execute([$id]);
 $scopedIds = array_map('intval', $scoped->fetchAll(PDO::FETCH_COLUMN));
 include __DIR__ . '/inc/header.php';
 ?>
-<div class="container mt-4" style="max-width:720px">
-  <h3>Edit user: <?php echo htmlspecialchars($user['username']); ?></h3>
+<div class="container content-narrow">
+  <div class="page-header"><h1>Edit user: <?php echo htmlspecialchars($user['username']); ?></h1></div>
   <?php if ($msg): ?><div class="alert alert-<?php echo str_contains($msg, 'not changed') ? 'warning' : 'success'; ?>"><?php echo htmlspecialchars($msg); ?></div><?php endif; ?>
   <form method="post">
     <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">

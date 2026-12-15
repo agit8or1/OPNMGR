@@ -68,14 +68,15 @@ function job_age(?int $seconds): string
     return round($seconds / 86400) . 'd ago';
 }
 ?>
+<link rel="stylesheet" href="/assets/css/pages/settings_tasks.css?v=<?= rawurlencode(APP_VERSION) ?>">
 
-<div class="container-fluid mt-4" style="max-width:1100px;">
-    <h2 class="mb-1"><i class="fas fa-clock me-2"></i>Scheduled Jobs</h2>
-    <p class="text-muted">
+<div class="container-fluid content-max-1100">
+    <div class="page-header"><h1>Scheduled Jobs</h1>
+    <p class="page-description">
         These run from the system crontab. Each job records its own outcome, so this
         page reports what happened rather than what was configured. Changing the
         schedule means editing the crontab on the server.
-    </p>
+    </p></div>
 
     <?php if ($error !== ''): ?>
         <div class="alert alert-danger"><?php echo htmlspecialchars($error); ?></div>

@@ -137,17 +137,14 @@ $highlight = (int)($_GET['highlight'] ?? 0);
 require_once __DIR__ . '/inc/header.php';
 ?>
 
-<div class="container-fluid mt-4">
+<div class="page-header"><h1>Customer Management</h1>
+    <p class="page-description">Customers group firewalls and sites; each customer links to its sites.</p></div>
+
+<div class="container-fluid">
     <div class="row">
         <div class="col-12">
             <div class="card">
                 <div class="card-body">
-                    <div class="d-flex align-items-center gap-2 mb-4">
-                        <small class="fw-bold mb-0">
-                            <i class="fas fa-building me-1"></i>Customer Management
-                        </small>
-                    </div>
-                    
                     <?php echo $message; ?>
                     
                     <!-- Add Customer Section -->

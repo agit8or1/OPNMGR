@@ -86,9 +86,11 @@ $logoUrl = branding_logo_url();
 
 require_once __DIR__ . '/inc/header.php';
 ?>
+<link rel="stylesheet" href="/assets/css/pages/branding.css?v=<?= rawurlencode(APP_VERSION) ?>">
 
 <div class="container">
-    <h1>Branding</h1>
+    <div class="page-header"><h1>Branding</h1>
+        <p class="page-description">The name and logo shown in the top bar, on the sign-in page and in reports.</p></div>
 
     <?php if ($notice): ?>
         <div class="alert alert-success" id="branding-notice"><?php echo htmlspecialchars($notice); ?></div>
@@ -149,7 +151,7 @@ require_once __DIR__ . '/inc/header.php';
                 <div class="card-header"><h5 class="mb-0">Current logo</h5></div>
                 <div class="card-body text-center">
                     <?php if ($logoUrl !== null): ?>
-                        <img src="<?php echo htmlspecialchars($logoUrl); ?>" alt="Current logo" id="branding-current-logo" style="max-height: 100px; max-width: 100%;">
+                        <img src="<?php echo htmlspecialchars($logoUrl); ?>" alt="Current logo" id="branding-current-logo" class="branding-logo-preview mw-100">
                     <?php else: ?>
                         <p class="text-muted mb-0">No logo; the header shows the default icon.</p>
                     <?php endif; ?>

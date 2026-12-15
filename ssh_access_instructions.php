@@ -18,11 +18,10 @@ include __DIR__ . '/inc/header.php';
 <div class="container-fluid">
     <div class="row">
         <div class="col-12">
-            <div class="d-flex justify-content-between align-items-center mb-4">
-                <h1><i class="fas fa-key me-2"></i>SSH Access Setup</h1>
-                <a href="/firewalls.php" class="btn btn-secondary">
+            <div class="page-header"><h1>SSH Access Setup</h1>
+                <div class="page-actions"><a href="/firewalls.php" class="btn btn-secondary">
                     <i class="fas fa-arrow-left me-1"></i>Back to Firewalls
-                </a>
+                </a></div>
             </div>
 
             <div class="alert alert-info">
@@ -55,7 +54,7 @@ include __DIR__ . '/inc/header.php';
                                 <strong>SSH Public Key:</strong>
                             </div>
                             <div class="col-md-8">
-                                <code class="text-info" style="word-break: break-all;"><?php echo htmlspecialchars($manager_ssh_key ?: 'No enrollment key yet - enroll a firewall to generate one'); ?></code>
+                                <code class="text-info text-break"><?php echo htmlspecialchars($manager_ssh_key ?: 'No enrollment key yet - enroll a firewall to generate one'); ?></code>
                             </div>
                         </div>
                     </div>

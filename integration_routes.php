@@ -70,8 +70,8 @@ if (($_POST['action'] ?? '') === 'preview' && csrf_verify($_POST['csrf'] ?? ''))
 include __DIR__ . '/inc/header.php';
 ?>
 <div class="container-fluid">
-    <h4 class="mb-1"><i class="fas fa-random me-2"></i>Routing rules</h4>
-    <p class="text-muted small">A rule sends matching events to one destination. Empty filters match everything. Maintenance windows, acknowledgement and suppression still apply after routing.</p>
+    <div class="page-header"><h1>Routing rules</h1>
+        <p class="page-description">A rule sends matching events to one destination. Empty filters match everything. Maintenance windows, acknowledgement and suppression still apply after routing.</p></div>
     <?php integration_nav('integration_routes.php'); echo $message; ?>
 
     <div class="card mb-3"><div class="card-body">

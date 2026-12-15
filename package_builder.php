@@ -178,195 +178,23 @@ if (is_dir($packages_dir)) {
 }
 ?>
 
-<style>
-.package-builder-container {
-    max-width: 1200px;
-    margin: 30px auto;
-    padding: 0 20px;
-}
-.builder-card {
-    background: var(--bg-elevated);
-    border-radius: 8px;
-    padding: 30px;
-    margin-bottom: 25px;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
-    border: 1px solid var(--border);
-}
-.builder-card h2 {
-    color: var(--accent);
-    border-bottom: 3px solid var(--accent);
-    padding-bottom: 10px;
-    margin-bottom: 20px;
-}
-.builder-card h3 {
-    color: var(--cs-color-status-success-text);
-    margin-top: 20px;
-    margin-bottom: 15px;
-}
-.exclude-list {
-    background: var(--bg-surface);
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    padding: 15px;
-    max-height: 300px;
-    overflow-y: auto;
-}
-.exclude-list ul {
-    list-style: none;
-    padding-left: 0;
-    margin: 0;
-}
-.exclude-list li {
-    padding: 5px 0;
-    color: var(--text-muted);
-    font-family: 'Courier New', monospace;
-    font-size: 14px;
-}
-.exclude-list li:before {
-    content: "✗ ";
-    color: var(--cs-color-status-danger-text);
-    font-weight: bold;
-    margin-right: 8px;
-}
-.generate-btn {
-    background: linear-gradient(135deg, var(--cs-color-status-info-subtle) 0%, var(--cs-color-status-pending-subtle) 100%);
-    border: none;
-    padding: 12px 30px;
-    font-size: 16px;
-    font-weight: 600;
-    border-radius: 6px;
-    color: var(--cs-color-status-info-text);
-    transition: all 0.3s;
-}
-.generate-btn:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
-}
-.package-info {
-    background: var(--bg-surface);
-    border: 2px solid var(--cs-color-status-success-graphic);
-    border-radius: 8px;
-    padding: 20px;
-    margin-top: 20px;
-}
-.package-info h4 {
-    color: var(--cs-color-status-success-text);
-    margin-bottom: 15px;
-}
-.copy-btn {
-    background: var(--cs-color-status-success-subtle);
-    border: none;
-    padding: 8px 20px;
-    border-radius: 4px;
-    color: var(--cs-color-status-success-text);
-    font-weight: 600;
-    margin-left: 10px;
-    cursor: pointer;
-    transition: all 0.3s;
-}
-.copy-btn:hover {
-    background: var(--cs-color-status-success-subtle);
-    transform: translateY(-1px);
-}
-.delete-btn {
-    background: var(--cs-color-status-danger-subtle);
-    border: none;
-    padding: 8px 20px;
-    border-radius: 4px;
-    color: var(--cs-color-status-danger-text);
-    font-weight: 600;
-    margin-left: 10px;
-    cursor: pointer;
-    transition: all 0.3s;
-}
-.delete-btn:hover {
-    background: var(--cs-color-status-danger-subtle);
-    transform: translateY(-1px);
-}
-.package-url {
-    background: var(--bg-elevated);
-    padding: 12px;
-    border-radius: 4px;
-    font-family: 'Courier New', monospace;
-    color: var(--accent);
-    border: 1px solid var(--border);
-    margin: 10px 0;
-    word-break: break-all;
-}
-.packages-table {
-    width: 100%;
-    margin-top: 15px;
-}
-.packages-table th {
-    background: var(--bg-surface);
-    color: var(--accent);
-    padding: 12px;
-    text-align: left;
-    border-bottom: 2px solid var(--cs-color-status-info-graphic);
-}
-.packages-table td {
-    padding: 12px;
-    border-bottom: 1px solid var(--border);
-}
-.packages-table tr:hover {
-    background: var(--bg-elevated);
-}
-.download-btn {
-    background: var(--cs-color-status-info-subtle);
-    color: var(--cs-color-status-info-text);
-    padding: 6px 15px;
-    border-radius: 4px;
-    text-decoration: none;
-    font-size: 14px;
-    transition: all 0.3s;
-    display: inline-block;
-}
-.download-btn:hover {
-    background: var(--cs-color-status-info-subtle);
-    text-decoration: none;
-    color: var(--cs-color-status-info-text);
-}
-.alert-success {
-    background: var(--cs-color-status-success-subtle);
-    border: 1px solid var(--cs-color-status-success-graphic);
-    color: var(--cs-color-status-success-text);
-    padding: 15px;
-    border-radius: 6px;
-    margin-bottom: 20px;
-}
-.alert-danger {
-    background: var(--cs-color-status-danger-subtle);
-    border: 1px solid var(--cs-color-status-danger-graphic);
-    color: var(--cs-color-status-danger-text);
-    padding: 15px;
-    border-radius: 6px;
-    margin-bottom: 20px;
-}
-.info-box {
-    background: var(--cs-color-status-info-subtle);
-    border-left: 4px solid var(--cs-color-status-info-graphic);
-    padding: 15px;
-    margin: 20px 0;
-    border-radius: 4px;
-}
-.info-box h4 {
-    color: var(--accent);
-    margin-top: 0;
-}
-</style>
+<link rel="stylesheet" href="/assets/css/pages/package_builder.css?v=<?= rawurlencode(APP_VERSION) ?>">
 
 <div class="package-builder-container">
-    <div class="builder-card">
-        <h2><i class="fa fa-box me-2"></i> Deployment Package Builder</h2>
+    <div class="page-header">
+        <h1>Deployment package builder</h1>
+        <p class="page-description">Create a clean package of this installation for replicating it to another server.</p>
+    </div>
+    <div class="builder-card card card-body mb-4">
         
         <?php if (isset($success_message)): ?>
-            <div class="alert-success">
+            <div class="alert alert-success">
                 <i class="fa fa-check-circle me-2"></i> <?= htmlspecialchars($success_message) ?>
             </div>
         <?php endif; ?>
         
         <?php if (isset($error_message)): ?>
-            <div class="alert-danger">
+            <div class="alert alert-danger">
                 <i class="fa fa-exclamation-triangle me-2"></i> <?= htmlspecialchars($error_message) ?>
             </div>
         <?php endif; ?>
@@ -398,8 +226,8 @@ if (is_dir($packages_dir)) {
             </ul>
         </div>
         
-        <form method="POST" style="margin-top: 30px;">
-            <button type="submit" name="generate_package" class="generate-btn">
+        <form method="POST" class="mt-4">
+            <button type="submit" name="generate_package" class="btn btn-primary generate-btn">
                 <i class="fa fa-cogs me-2"></i> Generate Deployment Package
             </button>
         </form>
@@ -410,16 +238,16 @@ if (is_dir($packages_dir)) {
                 <p><strong>Filename:</strong> <?= htmlspecialchars($package_filename) ?></p>
                 <p><strong>Download URL:</strong></p>
                 <div class="package-url" id="packageUrl"><?= htmlspecialchars($package_url) ?></div>
-                <button class="copy-btn" onclick="copyToClipboard()">
+                <button class="btn btn-secondary copy-btn" onclick="copyToClipboard()">
                     <i class="fa fa-copy me-2"></i> Copy URL
                 </button>
-                <a href="/package_builder.php?download=<?= htmlspecialchars(rawurlencode($package_filename)) ?>" class="download-btn" style="margin-left: 10px;">
+                <a href="/package_builder.php?download=<?= htmlspecialchars(rawurlencode($package_filename)) ?>" class="btn btn-secondary download-btn ms-2">
                     <i class="fa fa-download me-2"></i> Download
                 </a>
                 
-                <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--cs-color-border-subtle);">
-                    <h5 style="color: var(--cs-color-status-success-text);">Installation Instructions</h5>
-                    <pre style="background: var(--cs-color-bg-sunken); padding: 15px; border-radius: 4px; overflow-x: auto; color: var(--cs-color-text-primary);">
+                <div class="mt-3 pt-3 border-top-subtle">
+                    <h5>Installation Instructions</h5>
+                    <pre class="overflow-x-auto">
 # Download the package above (it needs your signed-in session), then copy it over:
 scp <?= htmlspecialchars($package_filename) ?> target-server:/var/www/
 # On the target server:
@@ -445,9 +273,9 @@ nano inc/db.php
     <input type="hidden" id="csrf_token" name="csrf" value="<?= csrf_token(); ?>">
     
     <?php if (!empty($existing_packages)): ?>
-        <div class="builder-card">
-            <h2><i class="fa fa-archive me-2"></i> Previous Packages</h2>
-            <table class="packages-table">
+        <div class="builder-card card card-body mb-4">
+            <h2 class="section-title"><i class="fa fa-archive me-2"></i> Previous Packages</h2>
+            <table class="table packages-table">
                 <thead>
                     <tr>
                         <th>Filename</th>
@@ -463,13 +291,13 @@ nano inc/db.php
                             <td><?= number_format($pkg['size'] / 1024 / 1024, 2) ?> MB</td>
                             <td><?= date('Y-m-d H:i:s', $pkg['created']) ?></td>
                             <td>
-                                <a href="<?= htmlspecialchars($pkg['url']) ?>" class="download-btn">
+                                <a href="<?= htmlspecialchars($pkg['url']) ?>" class="btn btn-sm btn-secondary download-btn">
                                     <i class="fa fa-download me-1"></i> Download
                                 </a>
-                                <button class="copy-btn" onclick="copyUrl(<?php echo htmlspecialchars(json_encode($pkg['url']), ENT_QUOTES); ?>)">
+                                <button class="btn btn-sm btn-secondary copy-btn" onclick="copyUrl(<?php echo htmlspecialchars(json_encode($pkg['url']), ENT_QUOTES); ?>)">
                                     <i class="fa fa-copy me-1"></i> Copy URL
                                 </button>
-                                <button class="delete-btn" onclick="deletePackage(<?php echo htmlspecialchars(json_encode($pkg['filename']), ENT_QUOTES); ?>)">
+                                <button class="btn btn-sm btn-outline-danger delete-btn" onclick="deletePackage(<?php echo htmlspecialchars(json_encode($pkg['filename']), ENT_QUOTES); ?>)">
                                     <i class="fa fa-trash me-1"></i> Delete
                                 </button>
                             </td>
