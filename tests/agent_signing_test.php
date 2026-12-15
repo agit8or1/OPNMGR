@@ -56,7 +56,7 @@ check('the agent source was found', $agentSrc !== '');
 // must now sign, and the banner's wording had to be corrected at the same time.
 check('the agent computes a signature',
     preg_match('/X-OPNMGR-Signature/i', $agentSrc) === 1
-    && preg_match('/openssl dgst -sha256 -hmac/i', $agentSrc) === 1,
+    && preg_match('/hmac\.new\(k,sys\.stdin\.buffer\.read\(\),hashlib\.sha256\)/', $agentSrc) === 1,   // 1.9.2: HMAC with the key read from its file, not argv
     'signing landed in agent 1.6.4; if it is removed, agent_signing_status() needs revisiting');
 
 // ---------------------------------------------------------------------------

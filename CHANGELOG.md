@@ -6,6 +6,24 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.110.0
+**Released**: December 14, 2026 | **Agent**: v1.9.2 (published, held) | **pfSense agent**: v1.0.2 (published, held)
+
+### Security
+- Agent 1.9.2 and pfSense agent 1.0.2 no longer put secrets on command lines, where any local user could read them in
+  the process list: the request signature is computed with the key read from its file (Python on OPNsense, PHP on
+  pfSense) instead of `openssl -hmac <secret>`; the API key and signature go to curl in a private header file and
+  request bodies (including the one-time enrolment token) on stdin.
+- The agents keep command output, request headers and their counters in a private root-only directory instead of
+  fixed names under `/tmp`, which another local user could pre-create as symlinks.
+
+### Changed
+- Agent 1.9.2 clears all 172 ShellCheck findings that were baselined in 3.94.0 (declarations split from command
+  substitutions; two intentional word splits annotated). A failing `mktemp` in the Ookla installer is now caught. The
+  ShellCheck baseline is empty, so any new finding fails CI.
+
+---
+
 ## Version 3.109.2
 **Released**: December 14, 2026 | **Agent**: v1.9.1 | **pfSense agent**: v1.0.1
 

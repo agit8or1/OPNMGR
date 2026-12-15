@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-14'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Two-factor replay protection'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Agent secrets off the command line'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -20,7 +20,7 @@ if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Two-factor repla
 // source bump here tells every agent to fetch a package that does not exist.
 // inc/agent_version.php aliases LATEST_AGENT_VERSION to it; do not redefine it there.
 // scripts/check_versions.php enforces this against the released artifact.
-if (!defined('AGENT_VERSION')) { define('AGENT_VERSION', '1.9.1'); }
+if (!defined('AGENT_VERSION')) { define('AGENT_VERSION', '1.9.2'); }
 if (!defined('AGENT_VERSION_DATE')) { define('AGENT_VERSION_DATE', '2026-12-14'); }
 // Oldest manager that can serve AGENT_VERSION (1.8.2 sends Ookla results, which
 // 3.80.0 was the first to accept). Written into signed agent release records;
@@ -28,7 +28,7 @@ if (!defined('AGENT_VERSION_DATE')) { define('AGENT_VERSION_DATE', '2026-12-14')
 if (!defined('AGENT_MIN_MANAGER_VERSION')) { define('AGENT_MIN_MANAGER_VERSION', '3.80.0'); }
 // The pfSense agent (agent/pfsense/) is a separate package with its own
 // version line: it shares the check-in protocol, not the OPNsense plugin.
-if (!defined('PFSENSE_AGENT_VERSION')) { define('PFSENSE_AGENT_VERSION', '1.0.1'); }
+if (!defined('PFSENSE_AGENT_VERSION')) { define('PFSENSE_AGENT_VERSION', '1.0.2'); }
 if (!defined('AGENT_MIN_VERSION')) { define('AGENT_MIN_VERSION', '1.3.0'); } // Minimum supported agent version
 
 // First agent release that collects OPNsense health telemetry (gateways, VPN,
@@ -50,6 +50,18 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.110.0',
+            'date' => '2026-12-14',
+            'type' => 'minor',
+            'title' => 'Agent secrets off the command line',
+            'changes' => [
+                'SECURITY: Agent 1.9.2 and pfSense agent 1.0.2 no longer put secrets on command lines, where any local user could read them in the process list: the request signature is computed with the key read from its file (Python on OPNsense, PHP on pfSense) instead of "openssl -hmac <secret>"; the API key and signature go to curl in a private header file and request bodies (including the one-time enrolment token) on stdin',
+                'SECURITY: The agents keep command output, request headers and their counters in a private root-only directory instead of fixed names under /tmp, which another local user could pre-create as symlinks',
+                'CHANGED: Agent 1.9.2 clears all 172 ShellCheck findings baselined in 3.94.0; a failing mktemp in the Ookla installer is now caught. The ShellCheck baseline is empty, so any new finding fails CI',
+                'NOTE: Both agents are published but held (agent auto-update is off)',
+            ]
+        ],
         [
             'version' => '3.109.2',
             'date' => '2026-12-14',

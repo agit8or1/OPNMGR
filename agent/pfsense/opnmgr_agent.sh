@@ -13,7 +13,13 @@
 # Configuration: /usr/local/etc/opnmgr_agent.conf (shell KEY=value), written by
 # the installer. config.xml is never edited by this agent.
 
-AGENT_VERSION="1.0.1"
+AGENT_VERSION="1.0.2"
+
+# Private scratch directory (1.0.2): command output and request headers live here, root-only, not under /tmp with
+# fixed names (a local user could pre-create those as symlinks and have root overwrite a file of their choosing).
+AGENT_STATE_DIR="/var/db/opnmgr_agent"
+mkdir -p "$AGENT_STATE_DIR" 2>/dev/null && chmod 700 "$AGENT_STATE_DIR" 2>/dev/null
+agent_tmp() { mktemp "$AGENT_STATE_DIR/tmp.XXXXXXXX"; }
 AGENT_DIR="/usr/local/opnmgr"
 CONF_FILE="/usr/local/etc/opnmgr_agent.conf"
 LOG_FILE="/var/log/opnmgr_agent.log"
@@ -68,13 +74,13 @@ store_credential() {
 # Signature: METHOD\nPATH\nTIMESTAMP\nNONCE\nSHA256HEX(BODY), HMAC-SHA256 with
 # api_secret - byte-for-byte the canonical string inc/agent_auth.php verifies.
 signing_headers() {
-    _secret=$(cat "$API_SECRET_FILE" 2>/dev/null)
-    [ -z "$_secret" ] && return 0
+    [ -s "$API_SECRET_FILE" ] || return 0
     _ts=$(date +%s)
     _nonce=$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')
     _bh=$(printf '%s' "$3" | openssl dgst -sha256 -r | cut -d' ' -f1)
+    # The key is read from its file by PHP (1.0.2), never passed on a command line where ps would show it.
     _sig=$(printf '%s\n%s\n%s\n%s\n%s' "$1" "$2" "$_ts" "$_nonce" "$_bh" \
-           | openssl dgst -sha256 -hmac "$_secret" -r | cut -d' ' -f1)
+           | "$PHP" -r 'echo hash_hmac("sha256", stream_get_contents(STDIN), trim((string)file_get_contents($argv[1])));' "$API_SECRET_FILE" 2>/dev/null)
     [ -z "$_sig" ] && return 0
     printf -- '-H\nX-OPNMGR-Timestamp: %s\n-H\nX-OPNMGR-Nonce: %s\n-H\nX-OPNMGR-Signature: %s\n' "$_ts" "$_nonce" "$_sig"
 }
@@ -83,12 +89,17 @@ post_to_manager() {
     _path="$1"; _body="$2"; _timeout="${3:-15}"
     _key=$(cat "$API_KEY_FILE" 2>/dev/null)
     _sig=$(signing_headers POST "$_path" "$_body")
-    _ifs="$IFS"; IFS='
-'
-    set -- $_sig
-    IFS="$_ifs"
-    $CURL -m "$_timeout" -X POST -H "Content-Type: application/json" \
-        ${_key:+-H "X-OPNMGR-API-Key: $_key"} "$@" -d "$_body" "${SERVER_URL}${_path}"
+    # Headers from a private file, body on stdin (1.0.2): not on the command line, where any local user could read them.
+    _hdr=$(agent_tmp) || return 1
+    {
+        printf 'Content-Type: application/json\n'
+        [ -n "$_key" ] && printf 'X-OPNMGR-API-Key: %s\n' "$_key"
+        printf '%s\n' "$_sig" | sed -n 's/^\(X-OPNMGR-[A-Za-z]*: .*\)$/\1/p'
+    } > "$_hdr"
+    printf '%s' "$_body" | $CURL -m "$_timeout" -X POST -H "@$_hdr" --data-binary @- "${SERVER_URL}${_path}"
+    _rc=$?
+    rm -f "$_hdr"
+    return $_rc
 }
 
 # JSON helpers run in pfSense's PHP: there is no jq or Python in base.
@@ -103,7 +114,8 @@ enroll_if_needed() {
     [ -z "$ENROLL_TOKEN" ] && return 0
     body=$(printf '{"token":"%s","hardware_id":"%s","hostname":"%s","agent_version":"%s","agent_flavor":"pfsense-agent"}' \
         "$ENROLL_TOKEN" "$HARDWARE_ID" "$(hostname)" "$AGENT_VERSION")
-    resp=$($CURL -m 20 -X POST -H "Content-Type: application/json" -d "$body" "${SERVER_URL}/agent_enroll.php")
+    # The single-use token travels on stdin, not the command line (1.0.2).
+    resp=$(printf '%s' "$body" | $CURL -m 20 -X POST -H "Content-Type: application/json" --data-binary @- "${SERVER_URL}/agent_enroll.php")
     if [ "$(json_get "$resp" success)" = "true" ]; then
         log_message "Enrolled with manager (firewall $(json_get "$resp" firewall_id))"
         # The token is single use; forget it so it is not replayed.
@@ -122,7 +134,7 @@ run_queued_commands() {
         cmd=$(printf '%s' "$cmd_b64" | openssl base64 -d -A 2>/dev/null)
         [ -z "$cmd" ] && continue
         log_message "Executing command $cmd_id ($(printf '%s' "$cmd" | wc -c | tr -d ' ') bytes)"
-        out="/tmp/opnmgr_cmd_${cmd_id}.out"
+        out=$(agent_tmp) || continue
         status="completed"
         # timeout(1) bounds the run; output is capped before it is reported. --foreground (1.0.1): otherwise
         # timeout reaps and kills every descendant at the limit, including a policy apply's recovery timer.

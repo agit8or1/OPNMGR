@@ -25,7 +25,14 @@
 # POSSIBILITY OF SUCH DAMAGE.
 
 # OPNManager Agent - Centralized firewall management agent for OPNsense
-AGENT_VERSION="1.9.1"
+AGENT_VERSION="1.9.2"
+
+# Private state and scratch directory (1.9.2). Everything the agent writes lives here, root-only, instead of under
+# /tmp with fixed names: the agent runs as root, so a predictable /tmp path is one another local user can pre-create
+# as a symlink to make the agent overwrite a file of their choosing.
+AGENT_STATE_DIR="/var/db/opnmanager_agent"
+mkdir -p "$AGENT_STATE_DIR" 2>/dev/null && chmod 700 "$AGENT_STATE_DIR" 2>/dev/null
+agent_tmp() { mktemp "$AGENT_STATE_DIR/tmp.XXXXXXXX"; }
 CONFIG_FILE="/conf/config.xml"
 LOG_FILE="/var/log/opnmanager_agent.log"
 # Update transcripts get their own file. The installer's output used to be
@@ -43,7 +50,7 @@ export PATH
 # Log rotation
 rotate_one_log() {
     if [ -f "$1" ]; then
-        local size=$(stat -f%z "$1" 2>/dev/null || echo 0)
+        local size; size=$(stat -f%z "$1" 2>/dev/null || echo 0)
         if [ "$size" -gt "$MAX_LOG_SIZE" ]; then
             mv "$1" "$1.old" 2>/dev/null
             touch "$1"
@@ -76,9 +83,9 @@ log_message() {
 # and the result is reported to the manager anyway, which is where it belongs.
 command_summary() {
     local body="$1"
-    local bytes=$(printf '%s' "$body" | wc -c | tr -d ' ')
-    local lines=$(printf '%s\n' "$body" | wc -l | tr -d ' ')
-    local excerpt=$(printf '%s' "$body" | tr '\n\r\t' '   ' | cut -c1-100)
+    local bytes; bytes=$(printf '%s' "$body" | wc -c | tr -d ' ')
+    local lines; lines=$(printf '%s\n' "$body" | wc -l | tr -d ' ')
+    local excerpt; excerpt=$(printf '%s' "$body" | tr '\n\r\t' '   ' | cut -c1-100)
     if [ "$bytes" -gt 100 ]; then
         excerpt="${excerpt}..."
     fi
@@ -122,7 +129,7 @@ get_hardware_id() {
     fi
 
     # Check config.xml
-    local config_hw_id=$(get_config "//OPNsense/opnmanageragent/general/hardwareId")
+    local config_hw_id; config_hw_id=$(get_config "//OPNsense/opnmanageragent/general/hardwareId")
     if [ -n "$config_hw_id" ]; then
         echo "$config_hw_id" > "$HARDWARE_ID_FILE"
         echo "$config_hw_id"
@@ -130,7 +137,7 @@ get_hardware_id() {
     fi
 
     # Generate new hardware ID
-    local new_id=$(generate_hardware_id)
+    local new_id; new_id=$(generate_hardware_id)
     echo "$new_id" > "$HARDWARE_ID_FILE"
     chmod 600 "$HARDWARE_ID_FILE"
 
@@ -212,7 +219,7 @@ get_config() {
         value=$(xmllint --xpath "string($xpath)" "$CONFIG_FILE" 2>/dev/null)
     # Last resort: grep-based extraction
     else
-        local tag=$(echo "$xpath" | sed 's|.*/||')
+        local tag; tag=$(echo "$xpath" | sed 's|.*/||')
         value=$(grep -o "<$tag>[^<]*</$tag>" "$CONFIG_FILE" 2>/dev/null | sed "s/<$tag>//;s/<\/$tag>//" | head -1)
     fi
 
@@ -248,29 +255,29 @@ get_opnsense_version() {
 # Get system statistics (CPU, memory, disk) for dashboard graphs
 get_system_stats() {
     # CPU load averages
-    local load_avg=$(sysctl -n vm.loadavg 2>/dev/null)
-    local cpu_1min=$(echo "$load_avg" | awk '{print $2}')
-    local cpu_5min=$(echo "$load_avg" | awk '{print $3}')
-    local cpu_15min=$(echo "$load_avg" | awk '{print $4}')
+    local load_avg; load_avg=$(sysctl -n vm.loadavg 2>/dev/null)
+    local cpu_1min; cpu_1min=$(echo "$load_avg" | awk '{print $2}')
+    local cpu_5min; cpu_5min=$(echo "$load_avg" | awk '{print $3}')
+    local cpu_15min; cpu_15min=$(echo "$load_avg" | awk '{print $4}')
 
     # Memory stats - use sysctl for accurate FreeBSD memory info
-    local mem_total=$(sysctl -n hw.physmem 2>/dev/null)
-    local mem_total_mb=$((mem_total / 1024 / 1024))
+    local mem_total; mem_total=$(sysctl -n hw.physmem 2>/dev/null)
+    local mem_total_mb; mem_total_mb=$((mem_total / 1024 / 1024))
 
     # Get memory page counts from sysctl
     # Try: Active + Inactive + Laundry (user-space memory, excluding kernel wired and buffers/cache)
-    local mem_active=$(sysctl -n vm.stats.vm.v_active_count 2>/dev/null)
-    local mem_inactive=$(sysctl -n vm.stats.vm.v_inactive_count 2>/dev/null)
-    local mem_laundry=$(sysctl -n vm.stats.vm.v_laundry_count 2>/dev/null)
-    local page_size=$(sysctl -n hw.pagesize 2>/dev/null)
+    local mem_active; mem_active=$(sysctl -n vm.stats.vm.v_active_count 2>/dev/null)
+    local mem_inactive; mem_inactive=$(sysctl -n vm.stats.vm.v_inactive_count 2>/dev/null)
+    local mem_laundry; mem_laundry=$(sysctl -n vm.stats.vm.v_laundry_count 2>/dev/null)
+    local page_size; page_size=$(sysctl -n hw.pagesize 2>/dev/null)
     [ -z "$page_size" ] && page_size=4096
     [ -z "$mem_active" ] && mem_active=0
     [ -z "$mem_inactive" ] && mem_inactive=0
     [ -z "$mem_laundry" ] && mem_laundry=0
 
     # Calculate used memory: active + inactive + laundry
-    local mem_used_pages=$((mem_active + mem_inactive + mem_laundry))
-    local mem_used_mb=$(( (mem_used_pages * page_size) / 1024 / 1024 ))
+    local mem_used_pages; mem_used_pages=$((mem_active + mem_inactive + mem_laundry))
+    local mem_used_mb; mem_used_mb=$(( (mem_used_pages * page_size) / 1024 / 1024 ))
     [ -z "$mem_used_mb" ] && mem_used_mb=0
     [ $mem_used_mb -lt 0 ] && mem_used_mb=0
 
@@ -278,10 +285,10 @@ get_system_stats() {
     [ "$mem_total_mb" -gt 0 ] && mem_percent=$((mem_used_mb * 100 / mem_total_mb))
 
     # Disk stats (root filesystem)
-    local disk_info=$(df -k / 2>/dev/null | tail -1)
-    local disk_total_gb=$(echo "$disk_info" | awk '{print int($2/1024/1024)}')
-    local disk_used_gb=$(echo "$disk_info" | awk '{print int($3/1024/1024)}')
-    local disk_percent=$(echo "$disk_info" | awk '{gsub(/%/,""); print int($5)}')
+    local disk_info; disk_info=$(df -k / 2>/dev/null | tail -1)
+    local disk_total_gb; disk_total_gb=$(echo "$disk_info" | awk '{print int($2/1024/1024)}')
+    local disk_used_gb; disk_used_gb=$(echo "$disk_info" | awk '{print int($3/1024/1024)}')
+    local disk_percent; disk_percent=$(echo "$disk_info" | awk '{gsub(/%/,""); print int($5)}')
 
     cat <<EOF
 {"cpu_load_1min":$cpu_1min,"cpu_load_5min":$cpu_5min,"cpu_load_15min":$cpu_15min,"memory_total_mb":$mem_total_mb,"memory_used_mb":$mem_used_mb,"memory_percent":$mem_percent,"disk_total_gb":$disk_total_gb,"disk_used_gb":$disk_used_gb,"disk_percent":$disk_percent}
@@ -291,14 +298,14 @@ EOF
 # Get traffic statistics for WAN interface
 get_traffic_stats() {
     # Find WAN interface (usually first non-loopback with gateway)
-    local wan_iface=$(netstat -rn 2>/dev/null | grep default | head -1 | awk '{print $NF}')
+    local wan_iface; wan_iface=$(netstat -rn 2>/dev/null | grep default | head -1 | awk '{print $NF}')
     [ -z "$wan_iface" ] && wan_iface="em0"
 
-    local link_counter_file="/tmp/opnmanager_link_counter_${wan_iface}"
+    local link_counter_file="$AGENT_STATE_DIR/link_counter_${wan_iface}"
 
     # Get Link layer and IP layer counters
-    local link_line=$(netstat -ibn 2>/dev/null | grep "^${wan_iface}" | grep '<Link' | head -1)
-    local ip_line=$(netstat -ibn 2>/dev/null | grep "^${wan_iface}" | grep -v '<Link' | grep -v '^\s' | head -1)
+    local link_line; link_line=$(netstat -ibn 2>/dev/null | grep "^${wan_iface}" | grep '<Link' | head -1)
+    local ip_line; ip_line=$(netstat -ibn 2>/dev/null | grep "^${wan_iface}" | grep -v '<Link' | grep -v '^\s' | head -1)
 
     local link_bytes_in=0 link_bytes_out=0
     local ip_bytes_in=0 ip_bytes_out=0
@@ -321,12 +328,12 @@ get_traffic_stats() {
     # Compare current Link counter with previous reading
     local link_broken=0
     if [ -f "$link_counter_file" ]; then
-        local prev_link=$(cat "$link_counter_file" 2>/dev/null)
+        local prev_link; prev_link=$(cat "$link_counter_file" 2>/dev/null)
         if [ "$link_bytes_in" = "$prev_link" ] && [ "$ip_bytes_in" -gt "$link_bytes_in" ] 2>/dev/null; then
             link_broken=1
-            if [ ! -f "/tmp/opnmanager_link_broken_${wan_iface}" ]; then
+            if [ ! -f "$AGENT_STATE_DIR/link_broken_${wan_iface}" ]; then
                 log_message "Link layer counter frozen on $wan_iface (stuck at $link_bytes_in), using pf counters"
-                touch "/tmp/opnmanager_link_broken_${wan_iface}"
+                touch "$AGENT_STATE_DIR/link_broken_${wan_iface}"
             fi
         fi
     fi
@@ -337,11 +344,11 @@ get_traffic_stats() {
     if [ "$link_broken" -eq 1 ]; then
         # Link counters frozen (virtio_net bug) - use pf interface counters
         # pfctl -vvsI tracks all traffic through the packet filter (including forwarded/NAT)
-        local pf_stats=$(pfctl -vvsI -i "$wan_iface" 2>/dev/null)
-        local pf_in4_pass=$(echo "$pf_stats" | grep 'In4/Pass' | awk -F'Bytes:' '{print $2}' | awk '{print $1}')
-        local pf_out4_pass=$(echo "$pf_stats" | grep 'Out4/Pass' | awk -F'Bytes:' '{print $2}' | awk '{print $1}')
-        local pf_in4_block=$(echo "$pf_stats" | grep 'In4/Block' | awk -F'Bytes:' '{print $2}' | awk '{print $1}')
-        local pf_out4_block=$(echo "$pf_stats" | grep 'Out4/Block' | awk -F'Bytes:' '{print $2}' | awk '{print $1}')
+        local pf_stats; pf_stats=$(pfctl -vvsI -i "$wan_iface" 2>/dev/null)
+        local pf_in4_pass; pf_in4_pass=$(echo "$pf_stats" | grep 'In4/Pass' | awk -F'Bytes:' '{print $2}' | awk '{print $1}')
+        local pf_out4_pass; pf_out4_pass=$(echo "$pf_stats" | grep 'Out4/Pass' | awk -F'Bytes:' '{print $2}' | awk '{print $1}')
+        local pf_in4_block; pf_in4_block=$(echo "$pf_stats" | grep 'In4/Block' | awk -F'Bytes:' '{print $2}' | awk '{print $1}')
+        local pf_out4_block; pf_out4_block=$(echo "$pf_stats" | grep 'Out4/Block' | awk -F'Bytes:' '{print $2}' | awk '{print $1}')
 
         # Ensure numeric
         case "$pf_in4_pass" in ''|*[!0-9]*) pf_in4_pass=0 ;; esac
@@ -354,8 +361,8 @@ get_traffic_stats() {
         bytes_out=$((pf_out4_pass + pf_out4_block))
 
         # Get packet counts too
-        local pf_pkts_in=$(echo "$pf_stats" | grep 'In4/Pass' | awk -F'Packets:' '{print $2}' | awk '{print $1}')
-        local pf_pkts_out=$(echo "$pf_stats" | grep 'Out4/Pass' | awk -F'Packets:' '{print $2}' | awk '{print $1}')
+        local pf_pkts_in; pf_pkts_in=$(echo "$pf_stats" | grep 'In4/Pass' | awk -F'Packets:' '{print $2}' | awk '{print $1}')
+        local pf_pkts_out; pf_pkts_out=$(echo "$pf_stats" | grep 'Out4/Pass' | awk -F'Packets:' '{print $2}' | awk '{print $1}')
         case "$pf_pkts_in" in ''|*[!0-9]*) pf_pkts_in=0 ;; esac
         case "$pf_pkts_out" in ''|*[!0-9]*) pf_pkts_out=0 ;; esac
         packets_in=$pf_pkts_in
@@ -375,16 +382,16 @@ get_traffic_stats() {
             # Use Link layer (includes forwarded/NAT traffic)
             bytes_in=$link_bytes_in
             bytes_out=$link_bytes_out
-            local link_pkts_in=$(echo "$link_line" | awk '{print $5}')
-            local link_pkts_out=$(echo "$link_line" | awk '{print $9}')
+            local link_pkts_in; link_pkts_in=$(echo "$link_line" | awk '{print $5}')
+            local link_pkts_out; link_pkts_out=$(echo "$link_line" | awk '{print $9}')
             packets_in=${link_pkts_in:-0}
             packets_out=${link_pkts_out:-0}
         else
             # Link layer seems low - use IP layer
             bytes_in=$ip_bytes_in
             bytes_out=$ip_bytes_out
-            local ip_pkts_in=$(echo "$ip_line" | awk '{print $5}')
-            local ip_pkts_out=$(echo "$ip_line" | awk '{print $9}')
+            local ip_pkts_in; ip_pkts_in=$(echo "$ip_line" | awk '{print $5}')
+            local ip_pkts_out; ip_pkts_out=$(echo "$ip_line" | awk '{print $9}')
             packets_in=${ip_pkts_in:-0}
             packets_out=${ip_pkts_out:-0}
         fi
@@ -409,13 +416,13 @@ get_latency_stats() {
     local target3="${SERVER_URL}" # OPNManager server
 
     # Extract hostname from SERVER_URL
-    local server_host=$(echo "$SERVER_URL" | sed 's|https\?://||' | sed 's|/.*||' | sed 's|:.*||')
+    local server_host; server_host=$(echo "$SERVER_URL" | sed 's|https\?://||' | sed 's|/.*||' | sed 's|:.*||')
     [ -n "$server_host" ] && target3="$server_host"
 
     # Ping each target (3 packets, 2 second timeout)
-    local ping1=$(ping -c 3 -W 2000 "$target1" 2>/dev/null | grep 'round-trip' | awk -F'/' '{print $5}')
-    local ping2=$(ping -c 3 -W 2000 "$target2" 2>/dev/null | grep 'round-trip' | awk -F'/' '{print $5}')
-    local ping3=$(ping -c 3 -W 2000 "$target3" 2>/dev/null | grep 'round-trip' | awk -F'/' '{print $5}')
+    local ping1; ping1=$(ping -c 3 -W 2000 "$target1" 2>/dev/null | grep 'round-trip' | awk -F'/' '{print $5}')
+    local ping2; ping2=$(ping -c 3 -W 2000 "$target2" 2>/dev/null | grep 'round-trip' | awk -F'/' '{print $5}')
+    local ping3; ping3=$(ping -c 3 -W 2000 "$target3" 2>/dev/null | grep 'round-trip' | awk -F'/' '{print $5}')
 
     # Default to 0 if ping failed
     [ -z "$ping1" ] && ping1="0"
@@ -468,7 +475,7 @@ run_iperf3_test() {
     case "$duration" in ''|*[!0-9]*) duration=10 ;; esac
     [ "$streams" -lt 1 ] && streams=1;   [ "$streams" -gt 128 ] && streams=128
     [ "$duration" -lt 5 ] && duration=5; [ "$duration" -gt 60 ] && duration=60
-    local tmo=$((duration + 20))
+    local tmo; tmo=$((duration + 20))
 
     log_message "Running iperf3 WAN bandwidth test (${streams} streams, ${duration}s)..."
 
@@ -480,7 +487,7 @@ run_iperf3_test() {
         echo '{"error":"iperf3 not available"}'
         return 1
     fi
-    local iperf_version=$(iperf3 --version 2>/dev/null | head -1 | awk '{print $2}' | tr -cd '0-9.')
+    local iperf_version; iperf_version=$(iperf3 --version 2>/dev/null | head -1 | awk '{print $2}' | tr -cd '0-9.')
 
     # Receiver-side throughput for both directions (sum_received), which is
     # what actually crossed the link; plus CPU use on both ends so a result
@@ -503,10 +510,11 @@ print("%s %s %s" % (int(r/1e6) if r else "x", int(c.get("host_total",0)) if c el
         case "$port" in ''|*[!0-9]*) continue ;; esac
 
         log_message "Trying iperf3 server: $host:$port"
-        local dl_json=$(timeout $tmo iperf3 -c "$host" -p "$port" -R -P "$streams" -t "$duration" -O 2 -J --connect-timeout 3000 2>&1)
+        local dl_json; dl_json=$(timeout $tmo iperf3 -c "$host" -p "$port" -R -P "$streams" -t "$duration" -O 2 -J --connect-timeout 3000 2>&1)
         if echo "$dl_json" | grep -q "server is busy"; then
             log_message "Server $host is busy, trying next..."; sleep 1; continue
         fi
+        # shellcheck disable=SC2046  # the parser prints space-separated numbers; splitting them into $1..$n is the point
         set -- $(echo "$dl_json" | /usr/local/bin/python3 -c "$parse" 2>/dev/null)
         local download="${1:-x}" dl_cpu="${2:-x}" dl_rcpu="${3:-x}"
         if [ "$download" = "x" ] || [ "$download" -le 0 ] 2>/dev/null; then
@@ -514,11 +522,12 @@ print("%s %s %s" % (int(r/1e6) if r else "x", int(c.get("host_total",0)) if c el
         fi
 
         sleep 2
-        local ul_json=$(timeout $tmo iperf3 -c "$host" -p "$port" -P "$streams" -t "$duration" -O 2 -J --connect-timeout 3000 2>&1)
+        local ul_json; ul_json=$(timeout $tmo iperf3 -c "$host" -p "$port" -P "$streams" -t "$duration" -O 2 -J --connect-timeout 3000 2>&1)
+        # shellcheck disable=SC2046  # the parser prints space-separated numbers; splitting them into $1..$n is the point
         set -- $(echo "$ul_json" | /usr/local/bin/python3 -c "$parse" 2>/dev/null)
         local upload="${1:-x}" ul_cpu="${2:-x}"
 
-        local ping_ms=$(ping -c 3 -t 5 "$host" 2>/dev/null | awk -F'/' '/round-trip/ {print $5}')
+        local ping_ms; ping_ms=$(ping -c 3 -t 5 "$host" 2>/dev/null | awk -F'/' '/round-trip/ {print $5}')
         case "$ping_ms" in ''|*[!0-9.]*) ping_ms="null" ;; esac
 
         # null, never 0, for a leg that did not produce a measurement.
@@ -562,7 +571,7 @@ ensure_ookla() {
         return 0
     fi
     log_message "Fetching Ookla Speedtest CLI (checksum-pinned)"
-    local tmp=$(mktemp -d /tmp/opnmgr-ookla.XXXXXX) || return 1
+    local tmp; tmp=$(mktemp -d /tmp/opnmgr-ookla.XXXXXX) || return 1
     if ! fetch -q -o "$tmp/ookla.pkg" "$OOKLA_PKG_URL" 2>/dev/null \
         && ! curl -sSf -o "$tmp/ookla.pkg" "$OOKLA_PKG_URL" 2>/dev/null; then
         rm -rf "$tmp"; echo "download failed"; return 1
@@ -646,7 +655,7 @@ run_speedtest() {
         run_ookla_test "$ookla_server"
         return $?
     fi
-    local iperf_result=$(run_iperf3_test "$servers" "$streams" "$duration")
+    local iperf_result; iperf_result=$(run_iperf3_test "$servers" "$streams" "$duration")
     if echo "$iperf_result" | grep -q '"download_mbps"'; then
         echo "$iperf_result"
         return 0
@@ -671,7 +680,7 @@ detect_wan_interfaces() {
         # Get interfaces configured as WAN (type='wan' or descr contains 'WAN')
         wan_interfaces=$(xml sel -t -m "//interfaces/*[enable='1']" -v "if" -n "$CONFIG_FILE" 2>/dev/null | while read iface; do
             # Check if interface has a real physical device assigned
-            local ifname=$(xml sel -t -v "//interfaces/$iface/if" "$CONFIG_FILE" 2>/dev/null)
+            local ifname; ifname=$(xml sel -t -v "//interfaces/$iface/if" "$CONFIG_FILE" 2>/dev/null)
             [ -n "$ifname" ] && echo "$ifname"
         done | head -5 | tr '\n' ',' | sed 's/,$//')
     elif command -v xmllint >/dev/null 2>&1; then
@@ -729,7 +738,7 @@ get_wan_interface_stats() {
         echo "$iface" | grep -qE '^(lo[0-9]|wg[0-9]|wireguard)' && continue
 
         # Get interface status from ifconfig
-        local iface_info=$(ifconfig "$iface" 2>/dev/null)
+        local iface_info; iface_info=$(ifconfig "$iface" 2>/dev/null)
         if [ -z "$iface_info" ]; then
             continue
         fi
@@ -740,18 +749,18 @@ get_wan_interface_stats() {
         echo "$iface_info" | grep -q "status: no carrier" && status="no carrier"
 
         # Parse IP address and netmask
-        local ip_line=$(echo "$iface_info" | grep 'inet ' | head -1)
-        local ip_address=$(echo "$ip_line" | awk '{print $2}')
-        local netmask=$(echo "$ip_line" | awk '{print $4}')
+        local ip_line; ip_line=$(echo "$iface_info" | grep 'inet ' | head -1)
+        local ip_address; ip_address=$(echo "$ip_line" | awk '{print $2}')
+        local netmask; netmask=$(echo "$ip_line" | awk '{print $4}')
 
         # Get gateway from routing table
-        local gateway=$(netstat -rn 2>/dev/null | grep "^default" | grep "$iface" | head -1 | awk '{print $2}')
+        local gateway; gateway=$(netstat -rn 2>/dev/null | grep "^default" | grep "$iface" | head -1 | awk '{print $2}')
 
         # Get media information
-        local media=$(echo "$iface_info" | grep "media:" | sed 's/.*media: //' | sed 's/ .*//')
+        local media; media=$(echo "$iface_info" | grep "media:" | sed 's/.*media: //' | sed 's/ .*//')
 
         # Get statistics from netstat (Link layer)
-        local stats=$(netstat -ibn 2>/dev/null | grep "^${iface}" | grep '<Link' | head -1)
+        local stats; stats=$(netstat -ibn 2>/dev/null | grep "^${iface}" | grep '<Link' | head -1)
         local rx_packets=0
         local rx_bytes=0
         local rx_errors=0
@@ -769,21 +778,21 @@ get_wan_interface_stats() {
         fi
 
         # Check if Link counters are frozen (virtio_net bug) - use pf counters instead
-        local link_check_file="/tmp/opnmanager_link_counter_${iface}"
+        local link_check_file="$AGENT_STATE_DIR/link_counter_${iface}"
         if [ -f "$link_check_file" ]; then
-            local prev_link_val=$(cat "$link_check_file" 2>/dev/null)
-            local ip_stats_line=$(netstat -ibn 2>/dev/null | grep "^${iface}" | grep -v '<Link' | grep -v '^\s' | head -1)
-            local ip_rx=$(echo "$ip_stats_line" | awk '{print $8}')
+            local prev_link_val; prev_link_val=$(cat "$link_check_file" 2>/dev/null)
+            local ip_stats_line; ip_stats_line=$(netstat -ibn 2>/dev/null | grep "^${iface}" | grep -v '<Link' | grep -v '^\s' | head -1)
+            local ip_rx; ip_rx=$(echo "$ip_stats_line" | awk '{print $8}')
             case "$ip_rx" in ''|*[!0-9]*) ip_rx=0 ;; esac
             if [ "$rx_bytes" = "$prev_link_val" ] && [ "$ip_rx" -gt "$rx_bytes" ] 2>/dev/null; then
                 # Link frozen - use pf interface counters
-                local pf_data=$(pfctl -vvsI -i "$iface" 2>/dev/null)
-                local pf_rx=$(echo "$pf_data" | grep 'In4/Pass' | awk -F'Bytes:' '{print $2}' | awk '{print $1}')
-                local pf_tx=$(echo "$pf_data" | grep 'Out4/Pass' | awk -F'Bytes:' '{print $2}' | awk '{print $1}')
-                local pf_rx_blk=$(echo "$pf_data" | grep 'In4/Block' | awk -F'Bytes:' '{print $2}' | awk '{print $1}')
-                local pf_tx_blk=$(echo "$pf_data" | grep 'Out4/Block' | awk -F'Bytes:' '{print $2}' | awk '{print $1}')
-                local pf_rx_pkts=$(echo "$pf_data" | grep 'In4/Pass' | awk -F'Packets:' '{print $2}' | awk '{print $1}')
-                local pf_tx_pkts=$(echo "$pf_data" | grep 'Out4/Pass' | awk -F'Packets:' '{print $2}' | awk '{print $1}')
+                local pf_data; pf_data=$(pfctl -vvsI -i "$iface" 2>/dev/null)
+                local pf_rx; pf_rx=$(echo "$pf_data" | grep 'In4/Pass' | awk -F'Bytes:' '{print $2}' | awk '{print $1}')
+                local pf_tx; pf_tx=$(echo "$pf_data" | grep 'Out4/Pass' | awk -F'Bytes:' '{print $2}' | awk '{print $1}')
+                local pf_rx_blk; pf_rx_blk=$(echo "$pf_data" | grep 'In4/Block' | awk -F'Bytes:' '{print $2}' | awk '{print $1}')
+                local pf_tx_blk; pf_tx_blk=$(echo "$pf_data" | grep 'Out4/Block' | awk -F'Bytes:' '{print $2}' | awk '{print $1}')
+                local pf_rx_pkts; pf_rx_pkts=$(echo "$pf_data" | grep 'In4/Pass' | awk -F'Packets:' '{print $2}' | awk '{print $1}')
+                local pf_tx_pkts; pf_tx_pkts=$(echo "$pf_data" | grep 'Out4/Pass' | awk -F'Packets:' '{print $2}' | awk '{print $1}')
                 case "$pf_rx" in ''|*[!0-9]*) pf_rx=0 ;; esac
                 case "$pf_tx" in ''|*[!0-9]*) pf_tx=0 ;; esac
                 case "$pf_rx_blk" in ''|*[!0-9]*) pf_rx_blk=0 ;; esac
@@ -817,7 +826,7 @@ get_system_info() {
     # kernel order, so on a box whose LAN interface sorts ahead of its WAN one
     # this reported the LAN address and the fleet view showed an RFC1918 address
     # in a column headed WAN IP.
-    local wan_if=$(route -n get default 2>/dev/null | awk '/interface:/ {print $2}')
+    local wan_if; wan_if=$(route -n get default 2>/dev/null | awk '/interface:/ {print $2}')
     local wan_ip=""
     if [ -n "$wan_if" ]; then
         wan_ip=$(ifconfig "$wan_if" 2>/dev/null | awk '/inet /{print $2; exit}')
@@ -828,9 +837,9 @@ get_system_info() {
         wan_ip=$(ifconfig | grep 'inet ' | grep -v '127.0.0.1' | head -1 | awk '{print $2}')
     fi
     local lan_ip=""
-    local version=$(get_opnsense_version)
-    local uptime_info=$(uptime | sed 's/.*up //' | sed 's/,.*//')
-    local hostname=$(hostname)
+    local version; version=$(get_opnsense_version)
+    local uptime_info; uptime_info=$(uptime | sed 's/.*up //' | sed 's/,.*//')
+    local hostname; hostname=$(hostname)
 
     # Get IPv6 address (prefer global unicast over link-local)
     local ipv6_address=""
@@ -845,14 +854,14 @@ get_system_info() {
     lan_ip=$(ifconfig | grep 'inet ' | awk '{print $2}' | grep -E '^(10\.|172\.(1[6-9]|2[0-9]|3[01])\.|192\.168\.)' | head -1)
 
     # Detect WAN interfaces and groups (v1.5.0 feature)
-    local wan_interfaces=$(detect_wan_interfaces)
-    local wan_groups=$(detect_wan_groups)
+    local wan_interfaces; wan_interfaces=$(detect_wan_interfaces)
+    local wan_groups; wan_groups=$(detect_wan_groups)
 
     # Network config details (v1.5.4 feature)
-    local wan_iface=$(netstat -rn 2>/dev/null | grep '^default' | head -1 | awk '{print $NF}')
+    local wan_iface; wan_iface=$(netstat -rn 2>/dev/null | grep '^default' | head -1 | awk '{print $NF}')
     [ -z "$wan_iface" ] && wan_iface="em0"
 
-    local wan_netmask=$(ifconfig "$wan_iface" 2>/dev/null | grep 'inet ' | head -1 | awk '{print $4}')
+    local wan_netmask; wan_netmask=$(ifconfig "$wan_iface" 2>/dev/null | grep 'inet ' | head -1 | awk '{print $4}')
     # Convert hex netmask to dotted decimal
     if echo "$wan_netmask" | grep -q '^0x'; then
         wan_netmask=$(printf "%d.%d.%d.%d" \
@@ -862,15 +871,15 @@ get_system_info() {
             $(( $(printf '%d' "$wan_netmask") & 255 )))
     fi
 
-    local wan_gateway=$(netstat -rn 2>/dev/null | grep '^default' | head -1 | awk '{print $2}')
-    local wan_dns_primary=$(awk '/^nameserver/{print $2; exit}' /etc/resolv.conf 2>/dev/null)
-    local wan_dns_secondary=$(awk '/^nameserver/{n++; if(n==2) print $2}' /etc/resolv.conf 2>/dev/null)
+    local wan_gateway; wan_gateway=$(netstat -rn 2>/dev/null | grep '^default' | head -1 | awk '{print $2}')
+    local wan_dns_primary; wan_dns_primary=$(awk '/^nameserver/{print $2; exit}' /etc/resolv.conf 2>/dev/null)
+    local wan_dns_secondary; wan_dns_secondary=$(awk '/^nameserver/{n++; if(n==2) print $2}' /etc/resolv.conf 2>/dev/null)
 
     # LAN network config
     local lan_netmask=""
     local lan_network=""
     if [ -n "$lan_ip" ]; then
-        local lan_iface=$(ifconfig | grep -B5 "inet $lan_ip " | grep '^[a-z]' | awk -F: '{print $1}' | tail -1)
+        local lan_iface; lan_iface=$(ifconfig | grep -B5 "inet $lan_ip " | grep '^[a-z]' | awk -F: '{print $1}' | tail -1)
         if [ -n "$lan_iface" ]; then
             lan_netmask=$(ifconfig "$lan_iface" 2>/dev/null | grep "inet $lan_ip " | awk '{print $4}')
             if echo "$lan_netmask" | grep -q '^0x'; then
@@ -903,7 +912,7 @@ check_updates() {
 
     # Method 1: opnsense-update -c (most reliable for OPNsense updates)
     if command -v opnsense-update >/dev/null 2>&1; then
-        local update_output=$(opnsense-update -c 2>&1)
+        local update_output; update_output=$(opnsense-update -c 2>&1)
         local update_exit=$?
         # Exit code 0 means updates available
         if [ $update_exit -eq 0 ] && [ -n "$update_output" ]; then
@@ -914,7 +923,7 @@ check_updates() {
 
     # Method 2: Fallback to pkg upgrade check
     if [ "$updates_available" = "false" ] && command -v pkg >/dev/null 2>&1; then
-        local pkg_output=$(pkg upgrade -n 2>&1)
+        local pkg_output; pkg_output=$(pkg upgrade -n 2>&1)
         if echo "$pkg_output" | grep -q "opnsense.*->"; then
             updates_available="true"
             new_version=$(echo "$pkg_output" | grep "opnsense:" | sed -n 's/.*-> \([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*[_0-9]*\).*/\1/p' | head -1)
@@ -929,7 +938,7 @@ process_response() {
     local response="$1"
 
     # Check for OPNsense update request
-    local update_requested=$(echo "$response" | /usr/local/bin/python3 -c "
+    local update_requested; update_requested=$(echo "$response" | /usr/local/bin/python3 -c "
 import json, sys
 try:
     data = json.load(sys.stdin)
@@ -940,7 +949,7 @@ except:
 
     if [ "$update_requested" = "true" ]; then
         log_message "Update requested by server"
-        local update_cmd=$(echo "$response" | /usr/local/bin/python3 -c "
+        local update_cmd; update_cmd=$(echo "$response" | /usr/local/bin/python3 -c "
 import json, sys
 try:
     data = json.load(sys.stdin)
@@ -955,7 +964,7 @@ except:
     fi
 
     # Check for agent update notification
-    local agent_update_available=$(echo "$response" | /usr/local/bin/python3 -c "
+    local agent_update_available; agent_update_available=$(echo "$response" | /usr/local/bin/python3 -c "
 import json, sys
 try:
     data = json.load(sys.stdin)
@@ -965,7 +974,7 @@ except:
 " 2>/dev/null)
 
     if [ "$agent_update_available" = "true" ]; then
-        local new_version=$(echo "$response" | /usr/local/bin/python3 -c "
+        local new_version; new_version=$(echo "$response" | /usr/local/bin/python3 -c "
 import json, sys
 try:
     data = json.load(sys.stdin)
@@ -974,7 +983,7 @@ except:
     print('')
 " 2>/dev/null)
 
-        local update_cmd=$(echo "$response" | /usr/local/bin/python3 -c "
+        local update_cmd; update_cmd=$(echo "$response" | /usr/local/bin/python3 -c "
 import json, sys
 try:
     data = json.load(sys.stdin)
@@ -997,7 +1006,7 @@ except:
 
     # Check for SSH key deployment
     if [ "$SSH_KEY_MGMT" = "1" ]; then
-        local ssh_key=$(echo "$response" | /usr/local/bin/python3 -c "
+        local ssh_key; ssh_key=$(echo "$response" | /usr/local/bin/python3 -c "
 import json, sys
 try:
     data = json.load(sys.stdin)
@@ -1022,7 +1031,7 @@ except:
     fi
 
     # Check for agent restart/update command
-    local restart_agent=$(echo "$response" | /usr/local/bin/python3 -c "
+    local restart_agent; restart_agent=$(echo "$response" | /usr/local/bin/python3 -c "
 import json, sys
 try:
     data = json.load(sys.stdin)
@@ -1059,13 +1068,15 @@ except:
                 result=""
                 cmd_status="completed"
 
+                # A private, unpredictable result file (1.9.2) instead of a fixed name in /tmp.
+                result_file=$(agent_tmp) || result_file=""
                 # Use a subshell with timeout to prevent agent crashes
                 (
                     if [ "$cmd_data" = "run_speedtest" ] || [ "${cmd_data#run_speedtest }" != "$cmd_data" ]; then
                         log_message "Running speedtest as requested"
                         # shellcheck disable=SC2086 # word splitting the key=value list is intended
                         result=$(set -f; run_speedtest ${cmd_data#run_speedtest} 2>&1)
-                        echo "$result" > /tmp/cmd_${cmd_id}_result.txt
+                        echo "$result" > "$result_file"
 
                         # Send speedtest results to server
                         post_to_manager "/agent_checkin.php" \
@@ -1078,7 +1089,7 @@ except:
                         # every descendant and kills them all at the limit. A policy apply starts a 15-minute
                         # recovery timer and a background reload on purpose; the reaper held the command for
                         # the full 300 s and then killed the timer, so an unconfirmed apply was never reverted.
-                        timeout --foreground 300 sh -c "$cmd_data" 2>&1 | head -1000 > /tmp/cmd_${cmd_id}_result.txt || echo "Command timed out or failed" >> /tmp/cmd_${cmd_id}_result.txt
+                        timeout --foreground 300 sh -c "$cmd_data" 2>&1 | head -1000 > "$result_file" || echo "Command timed out or failed" >> "$result_file"
                     fi
                 ) &
 
@@ -1099,9 +1110,9 @@ except:
                     cmd_status="failed"
                 else
                     # Read result from temp file
-                    if [ -f /tmp/cmd_${cmd_id}_result.txt ]; then
-                        result=$(cat /tmp/cmd_${cmd_id}_result.txt)
-                        rm -f /tmp/cmd_${cmd_id}_result.txt
+                    if [ -n "$result_file" ] && [ -f "$result_file" ]; then
+                        result=$(cat "$result_file")
+                        rm -f "$result_file"
                     fi
                 fi
 
@@ -1121,7 +1132,7 @@ except:
 
 # Configure alternate hostname for HTTP_REFERER check (one-time configuration)
 configure_alternate_hostnames() {
-    local config_marker="/tmp/.opnmanager_althostnames_configured"
+    local config_marker="$AGENT_STATE_DIR/althostnames_configured"
 
     # Skip if already configured
     if [ -f "$config_marker" ]; then
@@ -1129,7 +1140,7 @@ configure_alternate_hostnames() {
     fi
 
     # Extract server hostname from SERVER_URL
-    local server_hostname=$(echo "$SERVER_URL" | sed 's|https\?://||' | sed 's|/.*||')
+    local server_hostname; server_hostname=$(echo "$SERVER_URL" | sed 's|https\?://||' | sed 's|/.*||')
 
     if [ -z "$server_hostname" ]; then
         log_message "WARNING: Could not extract server hostname from $SERVER_URL"
@@ -1268,8 +1279,10 @@ signing_headers() {
     _path="$2"
     _body="$3"
 
-    _secret=$(cat "$API_SECRET_FILE" 2>/dev/null)
-    [ -z "$_secret" ] && return 0
+    [ -s "$API_SECRET_FILE" ] || return 0
+    _py=/usr/local/bin/python3
+    [ -x "$_py" ] || _py=$(command -v python3 2>/dev/null)
+    [ -n "$_py" ] || return 0
     command -v openssl >/dev/null 2>&1 || return 0
 
     _ts=$(date +%s)
@@ -1279,8 +1292,12 @@ signing_headers() {
     _bodyhash=$(printf '%s' "$_body" | openssl dgst -sha256 -r 2>/dev/null | cut -d' ' -f1)
     [ -z "$_bodyhash" ] && return 0
 
+    # The key is read from its file by Python (1.9.2): "openssl dgst -hmac <secret>" put the api_secret on the command
+    # line, where any local user could read it with ps while a request was being signed.
     _sig=$(printf '%s\n%s\n%s\n%s\n%s' "$_method" "$_path" "$_ts" "$_nonce" "$_bodyhash" \
-           | openssl dgst -sha256 -hmac "$_secret" -r 2>/dev/null | cut -d' ' -f1)
+           | "$_py" -I -c 'import hmac,hashlib,sys
+k=open(sys.argv[1],"rb").read().strip()
+print(hmac.new(k,sys.stdin.buffer.read(),hashlib.sha256).hexdigest())' "$API_SECRET_FILE" 2>/dev/null)
     [ -z "$_sig" ] && return 0
 
     printf -- '-H\nX-OPNMGR-Timestamp: %s\n-H\nX-OPNMGR-Nonce: %s\n-H\nX-OPNMGR-Signature: %s\n' \
@@ -1304,18 +1321,20 @@ post_to_manager() {
     _key=$(cat "$API_KEY_FILE" 2>/dev/null)
 
     _sig=$(signing_headers "POST" "$_path" "$_body")
-    _old_ifs="$IFS"
-    IFS='
-'
-    set -- $_sig
-    IFS="$_old_ifs"
 
-    $CURL_CMD -s -m "$_timeout" -X POST \
-        -H "Content-Type: application/json" \
-        ${_key:+-H "X-OPNMGR-API-Key: $_key"} \
-        "$@" \
-        -d "$_body" \
-        "$_url" 2>&1
+    # Headers come from a private file and the body from stdin (1.9.2): on the command line the api_key, the
+    # signature and every report body were visible to any local user in the process list.
+    _hdr=$(agent_tmp) || return 1
+    {
+        printf 'Content-Type: application/json\n'
+        [ -n "$_key" ] && printf 'X-OPNMGR-API-Key: %s\n' "$_key"
+        printf '%s\n' "$_sig" | sed -n 's/^\(X-OPNMGR-[A-Za-z]*: .*\)$/\1/p'
+    } > "$_hdr"
+
+    printf '%s' "$_body" | $CURL_CMD -s -m "$_timeout" -X POST -H "@$_hdr" --data-binary @- "$_url" 2>&1
+    _rc=$?
+    rm -f "$_hdr"
+    return $_rc
 }
 
 

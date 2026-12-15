@@ -39,18 +39,20 @@ $dir = sys_get_temp_dir() . '/opnmgr-pfagent-test-' . getmypid();
 @mkdir($dir . '/bin', 0700, true);
 $helpers = $dir . '/helpers.sh';
 shell_exec(sprintf(
-    "sed -n '/^store_credential()/,/^}/p;/^signing_headers()/,/^}/p;/^post_to_manager()/,/^}/p;/^json_get()/,/^}/p;/^run_queued_commands()/,/^}/p' %s > %s",
+    "sed -n '/^agent_tmp()/p;/^store_credential()/,/^}/p;/^signing_headers()/,/^}/p;/^post_to_manager()/,/^}/p;/^json_get()/,/^}/p;/^run_queued_commands()/,/^}/p' %s > %s",
     escapeshellarg($agent), escapeshellarg($helpers)));
 check('helpers extracted', filesize($helpers) > 1000);
 
-// curl stub: record the body and headers it was given, answer with $RESP.
+// curl stub (1.0.2): record its arguments, the header file it is given (-H @file) and the body on stdin, answer success.
 file_put_contents($dir . '/bin/curl', "#!/bin/sh\nprintf '%s\\n' \"\$@\" > {$dir}/curl.args\n"
-    . "while [ \$# -gt 0 ]; do [ \"\$1\" = \"-d\" ] && { shift; printf '%s' \"\$1\" >> {$dir}/curl.bodies; printf '\\n' >> {$dir}/curl.bodies; }; shift; done\n"
+    . "for a in \"\$@\"; do case \"\$a\" in @-) ;; @*) cp \"\${a#@}\" {$dir}/curl.headers ;; esac; done\n"
+    . "cat >> {$dir}/curl.bodies; printf '\\n' >> {$dir}/curl.bodies\n"
     . "printf '%s' '{\"success\":true}'\n");
 chmod($dir . '/bin/curl', 0700);
 
 $secret = 'pf-suite-' . bin2hex(random_bytes(6));
-$prelude = "log_message() { :; }\nPHP=" . escapeshellarg($php) . "\n"
+@mkdir($dir . '/state', 0700);
+$prelude = "log_message() { :; }\nPHP=" . escapeshellarg($php) . "\nAGENT_STATE_DIR={$dir}/state\n"
     . "API_KEY_FILE={$dir}/key\nAPI_SECRET_FILE={$dir}/secret\nHARDWARE_ID=hw-pf-test\n"
     . "SERVER_URL=https://manager.test\nCURL=\"{$dir}/bin/curl -s\"\n. {$helpers}\n";
 $run = function (string $body) use ($dir, $prelude): string {
@@ -89,8 +91,12 @@ if (count($h) === 3) {
 @unlink($dir . '/curl.args');
 $run('post_to_manager /agent_checkin.php ' . escapeshellarg($body) . ' >/dev/null');
 $args = (string)@file_get_contents($dir . '/curl.args');
-check('post_to_manager sends the API key header', strpos($args, 'X-OPNMGR-API-Key: KEY-PF') !== false);
-check('post_to_manager sends the signature header', strpos($args, 'X-OPNMGR-Signature:') !== false);
+$hdrs = (string)@file_get_contents($dir . '/curl.headers');
+check('post_to_manager sends the API key header', strpos($hdrs, 'X-OPNMGR-API-Key: KEY-PF') !== false, $hdrs);
+check('post_to_manager sends the signature header', strpos($hdrs, 'X-OPNMGR-Signature:') !== false, $hdrs);
+check('neither the key, the signature nor the body is on curl\'s command line (1.0.2)',
+      $args !== '' && strpos($args, 'KEY-PF') === false && strpos($args, 'X-OPNMGR-Signature') === false && strpos($args, 'hw-pf-test') === false, $args);
+check('the header file is removed afterwards', (glob($dir . '/state/tmp.*') ?: []) === []);
 check('post_to_manager targets the configured server path', strpos($args, 'https://manager.test/agent_checkin.php') !== false);
 
 // --- queued command round trip ---------------------------------------------

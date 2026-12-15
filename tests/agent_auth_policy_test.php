@@ -392,7 +392,10 @@ $opn = file_get_contents(TEST_ROOT . '/plugin/os-opnmanager-agent/src/opnsense/s
 $pf  = file_get_contents(TEST_ROOT . '/agent/pfsense/opnmgr_agent.sh');
 foreach (['OPNsense' => $opn, 'pfSense' => $pf] as $name => $src) {
     T::ok(str_contains($src, '/usr/local/etc/opnmanager_api_secret'), "{$name} agent keeps the secret where the queued helpers read it");
-    T::ok(str_contains($src, 'openssl dgst -sha256 -hmac'), "{$name} agent signs with the same HMAC");
+    // 1.9.2 / 1.0.2: HMAC-SHA256 computed with the key read from its file (Python on OPNsense, PHP on pfSense), so
+    // the secret is never on a command line; the request-signing suite recomputes the value as the server does.
+    T::ok(str_contains($src, 'hashlib.sha256') || str_contains($src, 'hash_hmac("sha256", stream_get_contents(STDIN)'), "{$name} agent signs with the same HMAC");
+    T::ok(!preg_match('/^[^#]*-hmac\s/m', $src), "{$name} agent never passes the HMAC key on a command line");
     T::ok(preg_match('/agent_credentials.*store_credential|store_credential.*agent_credentials|adopt_credentials/s', $src) === 1, "{$name} agent adopts credentials from any check-in (enrolment and rotation)");
 }
 
