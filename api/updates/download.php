@@ -30,7 +30,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $input = json_decode(file_get_contents('php://input'), true);
 
-if (!$input || !isset($input['instance_id']) || !isset($input['update_id'])) {
+if (!$input || !isset($input['instance_id']) || !isset($input['update_id']) || !is_scalar($input['instance_id'])
+    || !is_string($input['update_id']) || !preg_match('/^update(_\d{1,5}){1,4}$/', $input['update_id'])) {
     http_response_code(400);
     echo json_encode(['success' => false, 'error' => 'Missing required parameters']);
     exit;
@@ -83,7 +84,10 @@ try {
         ],
         'sql' => [
             // Mark this update as applied in the database
-            "INSERT INTO change_log (version, change_type, component, title, description, author, created_at) VALUES ('{$update_info['version']}', 'update_applied', 'system', 'Platform Update', '{$update_info['description']}', 'system', NOW()) ON DUPLICATE KEY UPDATE description = VALUES(description)"
+            // Quoted: the description is free text, and a quote in it broke (or rewrote) the statement the instance runs.
+            'INSERT INTO change_log (version, change_type, component, title, description, author, created_at) VALUES ('
+                . db()->quote((string)$update_info['version']) . ", 'update_applied', 'system', 'Platform Update', "
+                . db()->quote((string)$update_info['description']) . ", 'system', NOW()) ON DUPLICATE KEY UPDATE description = VALUES(description)"
         ],
         'requires_restart' => false
     ];

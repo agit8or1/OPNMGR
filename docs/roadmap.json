@@ -573,18 +573,18 @@
     },
     {
       "id": "integ.framework", "category": "integ", "title": "Connector framework for MSPReboot products",
-      "scope": "current", "development": "complete", "testLevel": "unit", "validation": "none", "readiness": "not_ready",
-      "note": "Event routing, outbox and connector base class exist; no MSPReboot product has a connector yet.",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "Event routing, outbox and connector base class exist; no MSPReboot product has a connector yet. Integration level since tests/integrations_pages_test.php: the operator pages (integrations.php, integration_routes.php, integration_deliveries.php), api/integration_test.php and cron/integration_dispatch.php run against the test database with a local endpoint (role, CSRF and customer scope per action, secret masking, validation, retries and dead letters). It found that accepting a changed endpoint address under the hold-until-accepted policy never released deliveries, because the old address stayed the known one; fixed. No real chat or helpdesk system has been used.",
       "implementation": ["inc/integrations/connector_base.php", "inc/integrations/routing.php"],
-      "tests": ["tests/integration_pipeline_test.php"],
+      "tests": ["tests/integration_pipeline_test.php", "tests/integrations_pages_test.php"],
       "docs": "docs/INTEGRATIONS.md"
     },
     {
       "id": "integ.tickets", "category": "integ", "title": "Two-way ticket sync over a signed webhook",
-      "scope": "current", "development": "complete", "testLevel": "unit", "validation": "none", "readiness": "not_ready",
-      "note": "Generic ticketing webhook with HMAC, nonce and a 300-second window; tested against a mock server.",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "Generic ticketing webhook with HMAC, nonce and a 300-second window; tested against a mock server. Integration level since tests/integrations_pages_test.php runs integration_tickets.php, the inbound endpoint and cron/integration_poll.php against the test database. The poll cron died with a fatal error on its first ticket destination (connector classes not loaded); fixed. Not used against a real helpdesk.",
       "implementation": ["integration_tickets.php", "api/integration_inbound.php", "cron/integration_poll.php"],
-      "tests": ["tests/integration_tickets_test.php"],
+      "tests": ["tests/integration_tickets_test.php", "tests/integrations_pages_test.php"],
       "docs": "docs/INTEGRATIONS.md"
     },
     {

@@ -764,6 +764,11 @@ jobs:
           php tests/integration_pipeline_test.php
           php tests/integration_tickets_test.php
 
+      # Integration screens and cron jobs end to end: role, CSRF and customer scope on every page and action, secret
+      # masking, validation, delivery retries and dead letters, endpoint-address acceptance, the status poller.
+      - name: Integration pages and cron suite
+        run: php tests/integrations_pages_test.php
+
       - name: AI scan suites
         run: |
           php tests/ai_scan_findings_test.php
@@ -833,6 +838,16 @@ jobs:
       # request, no session authority, no secrets in output, rate limits, pagination bounds, spec = routes.
       - name: Public API suite
         run: php tests/public_api_test.php
+
+      # Connect outbound address policy, Connect front controller and Quick Connect callback, the legacy update
+      # endpoints (version order, SQL quoting, input validation) and public API library edges.
+      - name: Connect and update endpoint suite
+        run: php tests/inc_connect_public_api_test.php
+
+      # inc/ files no other suite loads: enrollment key, SSH host key options, firmware API client, agent scheduler,
+      # documentation change records, AI scan widget, retired includes.
+      - name: Library files without other coverage
+        run: php tests/inc_unloaded_files_test.php
 
       - name: Branding logo is re-encoded and stored, never written to the web root (3.84.0)
         run: php tests/branding_logo_test.php

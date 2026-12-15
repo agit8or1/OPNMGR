@@ -69,6 +69,36 @@ Every file in `inc/security/` is loaded by at least one test. The weakest areas 
 - `cron/`: 13 of 14 files are never loaded. The suites mostly call the `inc/` functions the cron jobs use, not the
   jobs themselves.
 
+### Integrations, public API and library gaps closed
+
+Three suites target the integrations, public API and other inc/ rows of the table above:
+`tests/integrations_pages_test.php`, `tests/inc_connect_public_api_test.php` and `tests/inc_unloaded_files_test.php`.
+Both runs below used the fixed runner on the same tree, with and without the three suites. Both left out
+`clean_install_enrollment_test.php`, because its isolated database was in use by a concurrent run on the same host,
+so the totals are not directly comparable with the table above.
+
+| Area | Before: loaded / not loaded / coverage | After: loaded / not loaded / coverage |
+|---|---|---|
+| integrations | 16 / 8 / 90.8% | 24 / 0 / 94.3% |
+| public API | 32 / 11 / 77.3% | 37 / 6 / 77.9% |
+| other inc/ | 100 / 7 / 83.6% | 107 / 0 / 83.7% |
+| enrolment | 13 / 6 / 63.7% | 14 / 5 / 64.7% |
+| **Total** | 379 / 167 / 76.5% | 400 / 146 / 76.9% |
+
+These suites found five defects, each fixed with a regression test:
+
+- Accepting a changed endpoint address under the "hold until accepted" policy never released deliveries.
+- `cron/integration_poll.php` died on its first ticket destination.
+- `inc/doc_auto_update.php` could never record anything, because of a `change_type` that the enum does not have.
+- `api/updates/check.php` compared versions as strings.
+- `api/updates/download.php` built its SQL from an unquoted description.
+
+The six `lib/agit8or-connect` files still listed under public API (Audit, Extensions, NonceIssuer, Rotation,
+Destinations, DpopNonceRequired) are not called by OPNManager. They can only be loaded by tests of the library
+itself.
+
+The file lists below are from the earlier measurement.
+
 ## Files no test loads
 
 The lists below follow the area order of the table above, largest file first within each area. Size is the number

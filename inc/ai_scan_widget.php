@@ -8,7 +8,7 @@
                 <p class="mb-0 text-md">Analyze this firewall's configuration with AI</p>
             </div>
             <div>
-                <button class="btn btn-light fw-semibold" onclick="showAIScanModal(<?= $firewall_id ?>)">
+                <button class="btn btn-light fw-semibold" onclick="showAIScanModal(<?= (int)$firewall_id ?>)">
                     <i class="fa fa-play me-2"></i> Run AI Scan
                 </button>
             </div>
@@ -17,7 +17,7 @@
         <?php
         // Get last scan info
         $last_scan = db()->prepare("SELECT * FROM ai_scan_reports WHERE firewall_id = ? ORDER BY created_at DESC LIMIT 1");
-        $last_scan->execute([$firewall_id]);
+        $last_scan->execute([(int)$firewall_id]);
         $last_scan_data = $last_scan->fetch();
         ?>
         
@@ -31,10 +31,10 @@
                         <strong>Grade:</strong> <?= htmlspecialchars($last_scan_data['overall_grade']) ?>
                     </div>
                     <div>
-                        <strong>Score:</strong> <?= $last_scan_data['security_score'] ?>/100
+                        <strong>Score:</strong> <?= (int)$last_scan_data['security_score'] ?>/100
                     </div>
                     <div>
-                        <a href="/ai_reports.php?report_id=<?= $last_scan_data['id'] ?>" class="text-ink text-decoration-underline">
+                        <a href="/ai_reports.php?report_id=<?= (int)$last_scan_data['id'] ?>" class="text-ink text-decoration-underline">
                             View Report <i class="fa fa-arrow-right ms-1"></i>
                         </a>
                     </div>

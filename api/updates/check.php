@@ -25,7 +25,9 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $input = json_decode(file_get_contents('php://input'), true);
 
-if (!$input || !isset($input['instance_id']) || !isset($input['current_version'])) {
+if (!$input || !isset($input['instance_id']) || !isset($input['current_version'])
+    || !is_scalar($input['instance_id']) || !is_string($input['current_version'])
+    || !preg_match('/^\d{1,5}(\.\d{1,5}){0,3}$/', $input['current_version'])) {
     http_response_code(400);
     echo json_encode(['success' => false, 'error' => 'Missing required parameters']);
     exit;
@@ -38,16 +40,16 @@ try {
     // Log the update check
     error_log("Update check from instance: $instance_id, current version: $current_version");
     
-    // Get available updates from database
+    // Versions compare as versions, not as strings: in SQL '3.10.0' > '3.9.0' is false, so a newer release was
+    // never offered, and '8.0' > '10.0' is true, so an older one was.
     $stmt = db()->prepare("
-        SELECT version, description, created_at as release_date 
-        FROM platform_versions 
-        WHERE status = 'released' 
-        AND version > ? 
-        ORDER BY created_at ASC
+        SELECT version, description, created_at as release_date
+        FROM platform_versions
+        WHERE status = 'released'
     ");
-    $stmt->execute([$current_version]);
-    $updates = $stmt->fetchAll();
+    $stmt->execute();
+    $updates = array_values(array_filter($stmt->fetchAll(), fn($u) => version_compare((string)$u['version'], $current_version, '>')));
+    usort($updates, fn($a, $b) => version_compare((string)$a['version'], (string)$b['version']));
     
     // Format updates for response
     $available_updates = [];

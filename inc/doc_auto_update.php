@@ -13,9 +13,11 @@ require_once __DIR__ . '/db.php';
 function log_documentation_update($type, $description, $user = null) {
         
     try {
+        // change_log.change_type has no 'documentation' value: under strict SQL mode that insert always failed and
+        // nothing was ever recorded. The component says it is documentation.
         $stmt = db()->prepare("
-            INSERT INTO change_log (version, change_type, component, title, description, author, created_at) 
-            VALUES (?, 'documentation', 'documentation', ?, ?, ?, NOW())
+            INSERT INTO change_log (version, change_type, component, title, description, author, created_at)
+            VALUES (?, 'improvement', 'documentation', ?, ?, ?, NOW())
         ");
         
         // Get current development version

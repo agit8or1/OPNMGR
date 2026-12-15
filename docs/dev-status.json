@@ -12,7 +12,7 @@
         },
         "testing": {
             "percent": 60,
-            "credit": 8600,
+            "credit": 8650,
             "max": 14300
         },
         "readiness": {
@@ -44,8 +44,8 @@
         "none": 0
     },
     "testLevels": {
-        "integration": 115,
-        "unit": 28,
+        "integration": 117,
+        "unit": 26,
         "none": 0
     },
     "validations": {
@@ -336,7 +336,7 @@
             "current": 7,
             "future": 1,
             "development": 100,
-            "testing": 42,
+            "testing": 50,
             "readiness": 0,
             "stages": {
                 "ready": 0,
@@ -1276,7 +1276,7 @@
             "title": "Connector framework for MSPReboot products",
             "scope": "current",
             "development": "complete",
-            "testLevel": "unit",
+            "testLevel": "integration",
             "validation": "none",
             "readiness": "not_ready",
             "stage": "tested"
@@ -1287,7 +1287,7 @@
             "title": "Two-way ticket sync over a signed webhook",
             "scope": "current",
             "development": "complete",
-            "testLevel": "unit",
+            "testLevel": "integration",
             "validation": "none",
             "readiness": "not_ready",
             "stage": "tested"
