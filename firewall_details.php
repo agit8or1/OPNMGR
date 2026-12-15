@@ -439,7 +439,7 @@ include __DIR__ . '/inc/header.php';
                     ?>
                     <div class="small fw-bold mt-2">OPNsense</div>
                     <?php echo agent_install_code_html($pending_opn, $pending_opn['ok'] ? $pending_opn_ph['command'] : null); ?>
-                    <div class="small fw-bold mt-2">pfSense CE / Plus <span class="fw-normal text-muted">(not yet run on a real pfSense device)</span></div>
+                    <div class="small fw-bold mt-2">pfSense CE / Plus</div>
                     <?php echo agent_install_code_html($pending_pf, $pending_pf['ok'] ? $pending_pf_ph['command'] : null); ?>
                 </div>
                 <?php else: ?>

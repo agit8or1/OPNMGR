@@ -187,11 +187,6 @@ $content .= <<<'HTML'
 <div class="doc-note">One-step enrollment from the shell is new and has not yet run on a real OPNsense firewall; the GUI step above is the fallback.</div>
 
 <h3>pfSense CE and pfSense Plus</h3>
-<div class="doc-warn">
-    <strong>Not yet run on a real pfSense device.</strong> The pfSense agent and its installer are
-    tested with stubbed tools and sample data only. Try it on a firewall you can reach
-    out-of-band first.
-</div>
 <p>
     pfSense uses its own agent, and CE and Plus take the same one. After
     <strong>Create &amp; Get Key</strong>, choose the <strong>pfSense CE</strong> or

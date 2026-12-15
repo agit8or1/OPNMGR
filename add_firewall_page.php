@@ -154,8 +154,7 @@ $customer_names = db()->query('SELECT name FROM customers ORDER BY name')->fetch
                                     <?php else: ?>
                                     <?php echo agent_install_unavailable_html($pfsense_install); ?>
                                     <?php endif; ?>
-                                    <p class="small text-muted mb-0 mt-1">Not yet run on a real pfSense device: pfSense support is tested with stubs and fixtures only.
-                                        The firewall is read-only in OPNManager until its agent has reported the platform, and writes run only on
+                                    <p class="small text-muted mb-0 mt-1">The firewall is read-only in OPNManager until its agent has reported the platform, and writes run only on
                                         designated lab firewalls.</p>
                                 </div>
                                 <?php endforeach; ?>
@@ -223,8 +222,6 @@ sh /tmp/uninstall_opnmanager_agent.sh --yes</pre>
                                 </div>
                                 <?php foreach (['PfCe', 'PfPlus'] as $pid): ?>
                                 <div class="tab-pane fade" id="guide<?php echo $pid; ?>" role="tabpanel" aria-labelledby="guide<?php echo $pid; ?>Tab">
-                                    <div class="alert alert-warning py-2" role="note"><strong>Not yet run on a real pfSense device.</strong> The pfSense agent and installer are tested with
-                                        stubbed tools only. Try it first on a firewall you can reach out-of-band.</div>
                                     <h3 class="h6">Before you start</h3>
                                     <ul>
                                         <li><?php echo $h($platforms[$pid][0]); ?> (CE and Plus take the same agent) and a root shell: <strong>Diagnostics &rarr; Command Prompt</strong>, or SSH

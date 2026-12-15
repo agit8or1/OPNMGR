@@ -863,8 +863,7 @@ include __DIR__ . '/inc/header.php';
                 <div class="form-text">Installs the plugin. Add Firewall shows this command with the firewall's enrollment key added, which also enrolls it; without one, paste the key into Services &rarr; OPNManager Agent. <a href="/add_firewall_page.php#install">Install guide</a>.</div>
                 <?php else: ?>
                 <div class="form-text">pfSense agent <?php echo htmlspecialchars($inst['readiness']['version']); ?>, verified (<?php echo htmlspecialchars($inst['readiness']['source']); ?>).
-                  Replace the placeholder with the firewall's enrollment key; Add Firewall shows the command with it filled in. CE and Plus use the same agent.
-                  Not yet run on a real pfSense device.</div>
+                  Replace the placeholder with the firewall's enrollment key; Add Firewall shows the command with it filled in. CE and Plus use the same agent.</div>
                 <?php endif; ?>
                 <?php else: ?>
                 <?php echo agent_install_unavailable_html($inst); ?>
