@@ -602,6 +602,13 @@ jobs:
       - name: pfSense agent suite
         run: php tests/pfsense_agent_test.php
 
+      # pfSense install at parity with OPNsense: build, staging, readiness, the
+      # signed manifest, the installer under a fake root with stubbed tools
+      # (install, upgrade, checksum refusal, OPNsense refused, uninstall) and the
+      # per-platform commands on Add Firewall, Settings and a firewall's page.
+      - name: pfSense install suite
+        run: php tests/pfsense_install_test.php
+
       - name: Enrollment installer suite
         run: php tests/enrollment_script_test.php
 

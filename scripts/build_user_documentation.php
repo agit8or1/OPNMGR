@@ -162,6 +162,34 @@ $content .= <<<'HTML'
     settings and history. Use that one to repair an agent &mdash; a fresh enrollment on a
     firewall that already exists creates a <em>second</em> record and abandons the first.
 </div>
+
+<h3>pfSense CE and pfSense Plus</h3>
+<div class="doc-warn">
+    <strong>Not yet run on a real pfSense device.</strong> The pfSense agent and its installer are
+    tested with stubbed tools and sample data only. Try it on a firewall you can reach
+    out-of-band first.
+</div>
+<p>
+    pfSense uses its own agent, and CE and Plus take the same one. After
+    <strong>Create &amp; Get Key</strong>, choose the <strong>pfSense CE</strong> or
+    <strong>pfSense Plus</strong> tab and copy the command. Run it as root from
+    <strong>Diagnostics &rarr; Command Prompt</strong> or an SSH shell. It looks like this:
+</p>
+<div class="doc-cmd">fetch -o - https://your-manager.example/downloads/pfsense/install_opnmgr_agent_pfsense.sh \
+  | env OPNMGR_BASE_URL=https://your-manager.example OPNMGR_AGENT_SHA256=&lt;shown&gt; \
+        OPNMGR_ENROLL_KEY='&lt;the key&gt;' sh</div>
+<ul>
+    <li>It refuses to run on OPNsense, and checks the package against the checksum in the command before it changes anything.</li>
+    <li>It installs the agent under <code>/usr/local/opnmgr</code>, starts it at boot, and never edits <code>config.xml</code> or firewall rules.</li>
+    <li>There is no GUI step: the agent enrolls itself with the key. The firewall appears within about two minutes; on the firewall, <code>/var/log/opnmgr_agent.log</code> says <em>Enrolled with manager</em>.</li>
+    <li>Running the command again upgrades the agent and keeps its identity and credentials.</li>
+    <li>To remove it: the same download piped to <code>sh -s -- --uninstall</code>. Everything the agent installed or wrote is removed; <code>config.xml</code> is left alone.</li>
+</ul>
+<p>
+    If the pfSense tab says there is no install command yet, the pfSense package has not been staged on
+    this manager. An administrator runs <code>php scripts/stage_agent_package.php --platform pfsense --build-local</code>
+    on the manager.
+</p>
 HTML;
 
 $content .= '<h2 class="doc-h">Working with the fleet</h2>';

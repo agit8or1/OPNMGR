@@ -9,6 +9,8 @@
 #   .git    the repository itself
 #   keys/   per-firewall SSH private keys, www-data:www-data 0600
 #   .env    credentials
+#   downloads/manifest.json, downloads/{plugins,pfsense}/*.local.json   this manager's own
+#           signed manifest and the records of packages it staged (OPNsense and pfSense).
 #   logs/   runtime output. This one was learned the hard way: without it,
 #           every deploy overwrote production's logs with whatever stale copies
 #           happened to sit in the working tree.
@@ -38,6 +40,7 @@ sudo rsync -a --delete \
     --exclude='.claude/' \
     --exclude='/downloads/manifest.json' \
     --exclude='/downloads/plugins/*.local.json' \
+    --exclude='/downloads/pfsense/*.local.json' \
     "$SRC" "$DEST"
 
 echo "deployed $(cat "${SRC}VERSION" 2>/dev/null || echo '?') to ${DEST}"

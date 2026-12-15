@@ -101,7 +101,7 @@ including whether `Config::restoreBackup()` exists). It is published held:
 the rollout gate (`scripts/agent_rollout.php`) must promote it before any
 firewall is offered it.
 
-### pfSense: `agent/pfsense/` (1.0.0)
+### pfSense: `agent/pfsense/` (1.0.2)
 
 | File on the firewall | Purpose |
 |---|---|
@@ -111,13 +111,50 @@ firewall is offered it.
 | `/usr/local/etc/opnmgr_agent.conf` | `SERVER_URL`, `VERIFY_SSL`, one-time `ENROLL_TOKEN` (0600) |
 | `/usr/local/etc/opnmanager_{hardware_id,api_key,api_secret}` | identity and credentials — same names as the OPNsense agent, so manager-side commands are shared |
 
-Build: `scripts/build_pfsense_agent_package.sh` (deterministic tarball +
-`.sha256`, verified by the installer). The installer refuses OPNsense and
-anything without pfSense's `globals.inc`, and never edits `config.xml`,
-installs packages or touches rules. It does not need Python, configctl or
-any package.
+Build, stage, serve — the same path as the OPNsense package
+(`inc/pfsense_agent_package.php`, beside `inc/agent_package.php`):
 
-Persistence across pfSense upgrades has not been verified on a device.
+- **Build**: `scripts/build_pfsense_agent_package.sh` (`OUT_DIR` to build
+  elsewhere) makes a reproducible `opnmgr-agent-pfsense-<version>.tar.gz` of
+  exactly the three agent files and refuses a tree whose agent, installer and
+  `PFSENSE_AGENT_VERSION` disagree. `scripts/check_versions.php` (CI) checks
+  those three plus the README and this page.
+- **Release**: `.github/workflows/release.yml` builds it twice, requires
+  identical bytes, signs a release record (same project key, `platform:
+  pfsense`) and attaches both to the GitHub release.
+- **Stage**: `php scripts/stage_agent_package.php --platform pfsense`
+  (`--build-local`, `--import <dir>`, `--status`; plain `--status` reports
+  both platforms). It verifies the package (signed record, or a local build
+  of the tracked source; a package already on disk with no record is adopted
+  only if its contents match that build), copies it into
+  `downloads/pfsense/` with its record and a `.sha256` file, never replaces
+  different bytes, and re-signs `downloads/manifest.json`, which now lists
+  the pfSense package and installer. `scripts/deploy.sh` keeps production's
+  `downloads/pfsense/*.local.json` like the OPNsense records.
+- **Serve**: the installer, `downloads/pfsense/install_opnmgr_agent_pfsense.sh`,
+  is tracked in git (like `downloads/plugins/install_opnmanager_agent.sh`).
+  Settings and Add Firewall show a pfSense command only while
+  `pfsense_package_readiness()` verifies the staged package, and the command
+  pins its SHA-256 (`OPNMGR_AGENT_SHA256`); otherwise they show why and the
+  command that fixes it. Update offers at check-in (lab firewalls only) pin it
+  too.
+
+The installer refuses OPNsense and anything without pfSense's `globals.inc`,
+refuses a package that does not match the pinned checksum (without one it
+falls back to the `.sha256` file and warns), and never edits `config.xml`,
+installs packages or touches rules. It does not need Python, configctl or
+any package. Re-running it upgrades and keeps identity, credentials and
+operator settings; `OPNMGR_HARDWARE_ID` only seeds a firewall that has no
+identity. `--uninstall` (`fetch -o - <manager>/downloads/pfsense/install_opnmgr_agent_pfsense.sh | sh -s -- --uninstall`)
+stops the agent and removes everything it installed or wrote, including
+identity, credentials, state and logs, and leaves `config.xml` untouched.
+`OPNMGR_VERIFY_ONLY=1` downloads and verifies without changing anything.
+`tests/pfsense_install_test.php` runs it under a fake root with stubbed
+`fetch`, `sha256`, `id`, PHP and rc.d script.
+
+**Not run on a real pfSense device.** Installation, upgrade, uninstall,
+check-in and persistence across pfSense upgrades have not been verified on a
+device (roadmap `testing.pfsense_lab`).
 
 ### Protocol and request signing (both agents)
 
@@ -136,10 +173,15 @@ later" remain accurate for OPNsense; nothing there applies to pfSense.
 
 **Add Firewall** creates the record and an enrollment key (base64 JSON with
 the server URL and a single-use token, 24 h). OPNsense: install the plugin,
-paste the key under *Services → OPNManager Agent*. pfSense: run, as root,
+paste the key under *Services → OPNManager Agent*. pfSense CE or Plus: copy
+the command from the pfSense tab (same agent for both) and run it as root,
 
     fetch -o - https://<manager>/downloads/pfsense/install_opnmgr_agent_pfsense.sh \
-      | env OPNMGR_BASE_URL=https://<manager> OPNMGR_ENROLL_KEY='<key>' sh
+      | env OPNMGR_BASE_URL=https://<manager> OPNMGR_AGENT_SHA256=<pinned> \
+            OPNMGR_ENROLL_KEY='<key>' sh
+
+The agent enrolls itself with the key on its first run; there is no GUI step.
+README "Install the agent on pfSense" covers verification, upgrade and uninstall.
 
 The firewall is read-only until its first check-in has reported the platform.
 

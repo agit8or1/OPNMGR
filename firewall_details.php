@@ -9,6 +9,7 @@ require_once __DIR__ . '/inc/bootstrap.php';
 require_once __DIR__ . '/inc/security_posture.php';
 require_once __DIR__ . '/inc/agent_version.php';
 require_once __DIR__ . '/inc/agent_package.php';
+require_once __DIR__ . '/inc/pfsense_agent_package.php';
 require_once __DIR__ . '/inc/alert_policy.php';
 requireLogin();
 
@@ -863,10 +864,14 @@ include __DIR__ . '/inc/header.php';
                                         // Built by agent_install_command(), which shows it only when the
                                         // agent package is verified and staged, and adds its checksum.
                                         $reinstall_hwid = (string)($firewall['hardware_id'] ?? '');
-                                        $reinstall = agent_install_command([
+                                        // A pfSense firewall gets the pfSense installer (the OPNsense one refuses pfSense).
+                                        $reinstall_opts = [
                                             'hardware_id' => (string)($firewall['hardware_id'] ?? ''),
                                             'multiline'   => true,
-                                        ]);
+                                        ];
+                                        $reinstall = (($firewall['agent_flavor'] ?? '') === 'pfsense-agent' || ($firewall['platform_family'] ?? '') === 'pfsense')
+                                            ? pfsense_install_command($reinstall_opts)
+                                            : agent_install_command($reinstall_opts);
                                         if (!$reinstall['ok'] && $reinstall['code'] !== 'manager_url'):
                                             echo agent_install_unavailable_html($reinstall);
                                         endif;

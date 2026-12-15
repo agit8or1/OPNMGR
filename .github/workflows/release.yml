@@ -1,8 +1,9 @@
 name: Release agent package
 
-# Builds the OPNsense agent from tracked source when a release is published and
-# attaches the package and its signed release record to that release. Managers
-# download and verify exactly these two files (scripts/stage_agent_package.php).
+# Builds the OPNsense agent and the pfSense agent from tracked source when a
+# release is published and attaches each package and its signed release record
+# to that release. Managers
+# download and verify exactly these pairs (scripts/stage_agent_package.php).
 #
 # Needs the repository secret OPNMGR_AGENT_RELEASE_KEY: the base64 Ed25519
 # secret whose public half is pinned in config/agent_release_keys.pub. Without
@@ -26,7 +27,7 @@ concurrency:
 
 jobs:
   agent-package:
-    name: Build, sign and attach the OPNsense agent
+    name: Build, sign and attach the OPNsense and pfSense agents
     runs-on: ubuntu-latest
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
@@ -49,7 +50,7 @@ jobs:
       - name: Version references agree
         run: php scripts/check_versions.php
 
-      # The OPNsense plugin, not the pfSense agent (agent/pfsense/) or the
+      # The OPNsense plugin (the pfSense agent is the next step), not the
       # legacy downloads/agent.sh. build_agent_package.sh refuses a tree whose
       # agent.sh disagrees with AGENT_VERSION and inspects what it built.
       - name: Build the OPNsense agent twice and require identical bytes
@@ -61,6 +62,18 @@ jobs:
           [ "$a" = "$b" ] || { echo "::error::agent build is not reproducible ($a vs $b)"; exit 1; }
           rm -rf rebuild
 
+      # The pfSense agent (agent/pfsense/), same rules: reproducible, signed with
+      # the same key, platform "pfsense" in its record. Its installer is tracked
+      # source (downloads/pfsense/), so it is not attached.
+      - name: Build the pfSense agent twice and require identical bytes
+        run: |
+          OUT_DIR=dist sh scripts/build_pfsense_agent_package.sh
+          OUT_DIR=rebuild sh scripts/build_pfsense_agent_package.sh >/dev/null
+          a="$(sha256sum dist/opnmgr-agent-pfsense-*.tar.gz | cut -d' ' -f1)"
+          b="$(sha256sum rebuild/opnmgr-agent-pfsense-*.tar.gz | cut -d' ' -f1)"
+          [ "$a" = "$b" ] || { echo "::error::pfSense agent build is not reproducible ($a vs $b)"; exit 1; }
+          rm -rf rebuild
+
       - name: Sign the release record
         env:
           OPNMGR_AGENT_RELEASE_KEY: ${{ secrets.OPNMGR_AGENT_RELEASE_KEY }}
@@ -70,9 +83,12 @@ jobs:
             exit 1
           fi
           php scripts/sign_agent_release.php --sign dist/os-opnmanager-agent-*.tar.gz
+          php scripts/sign_agent_release.php --sign dist/opnmgr-agent-pfsense-*.tar.gz --platform pfsense
 
       - name: Verify as a manager would
-        run: php scripts/sign_agent_release.php --verify dist/os-opnmanager-agent-*.tar.gz
+        run: |
+          php scripts/sign_agent_release.php --verify dist/os-opnmanager-agent-*.tar.gz
+          php scripts/sign_agent_release.php --verify dist/opnmgr-agent-pfsense-*.tar.gz --platform pfsense
 
       # Stage into a scratch directory exactly as a clean manager's
       # --import would, so a release that a manager would refuse never ships.
@@ -81,6 +97,10 @@ jobs:
           mkdir -p /tmp/stage-check
           OPNMGR_AGENT_PACKAGE_DIR=/tmp/stage-check php scripts/stage_agent_package.php --import dist
           OPNMGR_AGENT_PACKAGE_DIR=/tmp/stage-check php scripts/stage_agent_package.php --status
+          mkdir -p /tmp/stage-check-pf
+          cp downloads/pfsense/install_opnmgr_agent_pfsense.sh /tmp/stage-check-pf/
+          OPNMGR_PFSENSE_PACKAGE_DIR=/tmp/stage-check-pf php scripts/stage_agent_package.php --platform pfsense --import dist
+          OPNMGR_PFSENSE_PACKAGE_DIR=/tmp/stage-check-pf php scripts/stage_agent_package.php --platform pfsense --status
 
       - name: Attach to the release (never replace different bytes)
         env:

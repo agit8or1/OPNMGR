@@ -221,8 +221,22 @@ if (!function_exists('agent_release_verify')) {
      */
     function agent_release_verify($envelope, ?string $expectedVersion = null): array {
         $expectedVersion = $expectedVersion ?? agent_expected_version();
-        $rem = agent_package_remediation($expectedVersion);
+        $sig = agent_release_verify_envelope($envelope, agent_package_remediation($expectedVersion));
+        return $sig['ok'] ? agent_release_check_compat($sig['body'], $expectedVersion) : $sig;
+    }
+}
 
+if (!function_exists('agent_release_verify_envelope')) {
+    /**
+     * The signature half of agent_release_verify(), shared with the pfSense
+     * package (inc/pfsense_agent_package.php): format, a pinned key, a valid
+     * Ed25519 signature and a body with a version, package and checksum.
+     *
+     * @param mixed    $envelope Decoded JSON
+     * @param string[] $rem      Remediation for the platform being verified
+     * @return array ok + body, or an agent_package_error()
+     */
+    function agent_release_verify_envelope($envelope, array $rem): array {
         if (!is_array($envelope) || ($envelope['format'] ?? '') !== AGENT_RELEASE_FORMAT) {
             return agent_package_error('release_invalid',
                 'The release record is not an OPNManager agent release (wrong or missing format field)', $rem);
@@ -258,7 +272,7 @@ if (!function_exists('agent_release_verify')) {
         if (!is_array($body) || !isset($body['agent_version'], $body['sha256'], $body['package'])) {
             return agent_package_error('release_invalid', 'The signed release body is incomplete', $rem);
         }
-        return agent_release_check_compat($body, $expectedVersion);
+        return ['ok' => true, 'code' => '', 'error' => '', 'remediation' => [], 'body' => $body];
     }
 }
 

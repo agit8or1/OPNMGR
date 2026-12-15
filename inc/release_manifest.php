@@ -87,6 +87,9 @@ if (!function_exists('build_release_manifest')) {
             $downloadsDir . '/agent.sh',
             $downloadsDir . '/plugins/install_opnmanager_agent.sh',
             $downloadsDir . '/plugins/os-opnmanager-agent-*.tar.gz',
+            // The pfSense agent and its installer (staged by stage_agent_package.php --platform pfsense).
+            $downloadsDir . '/pfsense/install_opnmgr_agent_pfsense.sh',
+            $downloadsDir . '/pfsense/opnmgr-agent-pfsense-*.tar.gz',
         ];
 
         foreach ($patterns as $pattern) {
@@ -125,7 +128,7 @@ if (!function_exists('release_artifact_version')) {
             return $m[1];
         }
         $head = @file_get_contents($path, false, null, 0, 4096);
-        if ($head !== false && preg_match('/AGENT_VERSION="?([0-9]+\.[0-9]+\.[0-9]+)"?/', $head, $m)) {
+        if ($head !== false && preg_match('/AGENT(?:_PKG)?_VERSION="?([0-9]+\.[0-9]+\.[0-9]+)"?/', $head, $m)) {
             return $m[1];
         }
         return null;

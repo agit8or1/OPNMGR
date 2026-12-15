@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/inc/bootstrap.php';
 require_once __DIR__ . '/inc/agent_package.php';
+require_once __DIR__ . '/inc/pfsense_agent_package.php';
 // ai_enabled() lives here; without it the AI card's status guard is always false
 // and the card would report "Disabled" on an installation where AI is on.
 require_once __DIR__ . '/inc/ai_redaction.php';
@@ -816,14 +817,53 @@ include __DIR__ . '/inc/header.php';
                    value="<?php echo htmlspecialchars($manager_fqdn); ?>"
                    placeholder="opnmanager.example.com">
             <small class="form-text text-muted d-block mt-2">
-              Fully Qualified Domain Name for this manager. Used in agent install commands:<br>
-              <?php $agent_install = agent_install_command(); ?>
-              <?php if ($agent_install['ok']): ?>
-              <code class="px-2 py-1 rounded"><?php echo htmlspecialchars($agent_install['command']); ?></code>
-              <?php else: ?>
-              <?php echo agent_install_unavailable_html($agent_install); ?>
-              <?php endif; ?>
+              Fully Qualified Domain Name for this manager. Used in agent install commands:
             </small>
+            <?php
+            $agent_install = agent_install_command();
+            // pfSense: the key is per firewall, so Add Firewall shows the complete command. The placeholder
+            // is single-quoted text the installer rejects as a key, never shell syntax.
+            $pfsense_install = pfsense_install_command(['enroll_key_placeholder' => true]);
+            $install_tabs = [
+                'Opn'  => ['OPNsense', $agent_install],
+                'PfCe' => ['pfSense CE', $pfsense_install],
+                'PfPlus' => ['pfSense Plus', $pfsense_install],
+            ];
+            ?>
+            <ul class="nav nav-tabs small mt-2 mb-2" role="tablist" aria-label="Firewall platform">
+              <?php $first = true; foreach ($install_tabs as $tid => [$tname]): ?>
+              <li class="nav-item" role="presentation"><button type="button" class="nav-link<?php echo $first ? ' active' : ''; ?>" id="setInst<?php echo $tid; ?>Tab" data-bs-toggle="tab" data-bs-target="#setInst<?php echo $tid; ?>" role="tab" aria-controls="setInst<?php echo $tid; ?>" aria-selected="<?php echo $first ? 'true' : 'false'; ?>"><?php echo htmlspecialchars($tname); ?></button></li>
+              <?php $first = false; endforeach; ?>
+            </ul>
+            <div class="tab-content small">
+              <?php $first = true; foreach ($install_tabs as $tid => [$tname, $inst]): ?>
+              <div class="tab-pane fade<?php echo $first ? ' show active' : ''; ?>" id="setInst<?php echo $tid; ?>" role="tabpanel" aria-labelledby="setInst<?php echo $tid; ?>Tab">
+                <?php if ($inst['ok']): ?>
+                <div class="d-flex align-items-start gap-2">
+                  <code class="d-block px-2 py-1 border rounded flex-grow-1" id="setInst<?php echo $tid; ?>Cmd"><?php echo htmlspecialchars($inst['command']); ?></code>
+                  <button class="btn btn-sm btn-outline-secondary flex-shrink-0" type="button" onclick="copySettingsInstallCmd(this, 'setInst<?php echo $tid; ?>Cmd')"><i class="fas fa-copy me-1" aria-hidden="true"></i>Copy</button>
+                </div>
+                <?php if ($tid === 'Opn'): ?>
+                <div class="form-text">Then paste the firewall's enrollment key (Add Firewall) into Services &rarr; OPNManager Agent.</div>
+                <?php else: ?>
+                <div class="form-text">pfSense agent <?php echo htmlspecialchars($inst['readiness']['version']); ?>, verified (<?php echo htmlspecialchars($inst['readiness']['source']); ?>).
+                  Replace the placeholder with the firewall's enrollment key; Add Firewall shows the command with it filled in. CE and Plus use the same agent.
+                  Not yet run on a real pfSense device.</div>
+                <?php endif; ?>
+                <?php else: ?>
+                <?php echo agent_install_unavailable_html($inst); ?>
+                <?php endif; ?>
+              </div>
+              <?php $first = false; endforeach; ?>
+            </div>
+            <script>
+            function copySettingsInstallCmd(btn, id) {
+              navigator.clipboard.writeText(document.getElementById(id).textContent).catch(() => {});
+              const html = btn.innerHTML;
+              btn.innerHTML = '<i class="fas fa-check me-1" aria-hidden="true"></i>Copied!';
+              setTimeout(() => { btn.innerHTML = html; }, 2000);
+            }
+            </script>
           </div>
         </div>
         <div class="modal-footer border-secondary">

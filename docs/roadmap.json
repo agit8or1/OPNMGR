@@ -136,10 +136,10 @@
     },
     {
       "id": "agent.pfsense", "category": "agent", "title": "pfSense agent package",
-      "scope": "current", "development": "complete", "testLevel": "unit", "validation": "none", "readiness": "not_ready",
-      "note": "Builds from agent/pfsense/ and shares the check-in protocol and request signing. Never installed on a pfSense device.",
-      "implementation": ["agent/pfsense", "scripts/build_pfsense_agent_package.sh"],
-      "tests": ["tests/pfsense_agent_test.php"],
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "Builds from agent/pfsense/ and shares the check-in protocol and request signing. Install at parity with OPNsense: reproducible build, release workflow signs it (platform pfsense), stage_agent_package.php --platform pfsense stages it (signed release, local build or adoption of a matching package) with readiness re-verified before any command is shown; downloads/manifest.json covers the package and the tracked installer; Add Firewall, Settings and a pfSense firewall's page show the per-platform command with the pinned SHA-256, which the installer enforces; the installer upgrades in place keeping identity and credentials and has --uninstall. tests/pfsense_install_test.php runs the staging CLI, the pages against a test database and the installer under a fake root with stubbed fetch/sha256/PHP/rc.d. Never installed on a pfSense device (testing.pfsense_lab); the release workflow's pfSense steps have not run on a published release yet.",
+      "implementation": ["agent/pfsense", "scripts/build_pfsense_agent_package.sh", "inc/pfsense_agent_package.php", "downloads/pfsense/install_opnmgr_agent_pfsense.sh", "scripts/stage_agent_package.php"],
+      "tests": ["tests/pfsense_agent_test.php", "tests/pfsense_install_test.php"],
       "docs": "docs/PLATFORMS.md"
     },
     {

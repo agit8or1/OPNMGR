@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/inc/bootstrap.php';
 require_once __DIR__ . '/inc/agent_package.php';
+require_once __DIR__ . '/inc/pfsense_agent_package.php';
 requireLogin();
 requireAdmin();
 
@@ -12,7 +13,12 @@ $server_url = opnmgr_server_url();
 $agent_install = agent_install_command();
 $agent_import_flash = $_SESSION['agent_import_flash'] ?? null;
 unset($_SESSION['agent_import_flash']);
-$pfsense_install_prefix = 'fetch -o - ' . $server_url . '/downloads/pfsense/install_opnmgr_agent_pfsense.sh | env OPNMGR_BASE_URL=' . $server_url;
+// The pfSense agent: same readiness rule, its own package (inc/pfsense_agent_package.php).
+// The enrollment key is appended in the browser once it has been issued.
+$pfsense_install = pfsense_install_command();
+// Shown until the key is issued; the placeholder is single-quoted text the installer refuses as a key.
+$pfsense_install_shown = pfsense_install_command(['enroll_key_placeholder' => true]);
+$pfsense_editions = ['Ce' => 'pfSense CE', 'Plus' => 'pfSense Plus'];
 
 // Suggestions for the customer field of the agent enrollment form.
 $customer_names = db()->query('SELECT name FROM customers ORDER BY name')->fetchAll(PDO::FETCH_COLUMN);
@@ -25,7 +31,7 @@ $customer_names = db()->query('SELECT name FROM customers ORDER BY name')->fetch
                 <div class="page-actions"><a href="/firewalls.php" class="btn btn-secondary">
                     <i class="fas fa-arrow-left me-1"></i>Back to Firewalls
                 </a></div>
-                <p class="page-description">Enrol a firewall with the agent plugin; it then checks in to this installation on its own.</p>
+                <p class="page-description">Enrol an OPNsense, pfSense CE or pfSense Plus firewall with the agent; it then checks in to this installation on its own.</p>
             </div>
 
             <div class="row">
@@ -35,7 +41,7 @@ $customer_names = db()->query('SELECT name FROM customers ORDER BY name')->fetch
                             <h2 class="h5 mb-0"><i class="fas fa-key me-2"></i>Enroll with the OPNManager Agent Plugin (Recommended)</h2>
                         </div>
                         <div class="card-body">
-                            <p>Create the firewall here, then paste the enrollment key into the agent plugin. Nothing has to be run over SSH.</p>
+                            <p>Create the firewall here, then choose its platform. OPNsense: install the agent plugin and paste the enrollment key into it. pfSense CE or Plus: run the one command shown, which installs the agent and enrolls it with the key.</p>
                             <form id="agentEnrollForm" class="row g-2 mb-3" onsubmit="createAgentEnrollment(event)">
                                 <div class="col-md-5">
                                     <label class="form-label" for="enrollHostname">Firewall name</label>
@@ -66,12 +72,14 @@ $customer_names = db()->query('SELECT name FROM customers ORDER BY name')->fetch
                                     </button>
                                 </div>
                                 <p class="small text-muted mb-2">Expires <span id="agentEnrollExpires"></span>. It can be used once; a new key can be generated from the firewall's details page.</p>
-                                <ul class="nav nav-tabs small mb-2" role="tablist">
-                                    <li class="nav-item"><button type="button" class="nav-link active" data-bs-toggle="tab" data-bs-target="#enrollOpn">OPNsense</button></li>
-                                    <li class="nav-item"><button type="button" class="nav-link" data-bs-toggle="tab" data-bs-target="#enrollPf">pfSense CE / Plus</button></li>
+                                <ul class="nav nav-tabs small mb-2" role="tablist" aria-label="Firewall platform">
+                                    <li class="nav-item" role="presentation"><button type="button" class="nav-link active" id="enrollOpnTab" data-bs-toggle="tab" data-bs-target="#enrollOpn" role="tab" aria-controls="enrollOpn" aria-selected="true">OPNsense</button></li>
+                                    <?php foreach ($pfsense_editions as $ed => $edName): ?>
+                                    <li class="nav-item" role="presentation"><button type="button" class="nav-link" id="enrollPf<?php echo $ed; ?>Tab" data-bs-toggle="tab" data-bs-target="#enrollPf<?php echo $ed; ?>" role="tab" aria-controls="enrollPf<?php echo $ed; ?>" aria-selected="false"><?php echo htmlspecialchars($edName); ?></button></li>
+                                    <?php endforeach; ?>
                                 </ul>
                                 <div class="tab-content">
-                                <div class="tab-pane fade show active" id="enrollOpn">
+                                <div class="tab-pane fade show active" id="enrollOpn" role="tabpanel" aria-labelledby="enrollOpnTab">
                                 <ol class="mb-0">
                                     <li>Install the agent plugin from a shell on the firewall:
                                         <?php if ($agent_import_flash): ?>
@@ -81,6 +89,7 @@ $customer_names = db()->query('SELECT name FROM customers ORDER BY name')->fetch
                                         <?php endif; ?>
                                         <?php if ($agent_install['ok']): ?>
                                         <code class="d-block p-2 my-1 border rounded"><?php echo htmlspecialchars($agent_install['command']); ?></code>
+                                        <button class="btn btn-sm btn-outline-secondary" type="button" onclick="copyInstallCmd(this)"><i class="fas fa-copy me-1" aria-hidden="true"></i>Copy</button>
                                         <div class="form-text">Agent <?php echo htmlspecialchars($agent_install['readiness']['version']); ?>,
                                             verified (<?php echo htmlspecialchars($agent_install['readiness']['source']); ?>). The installer checks this checksum before it changes anything.</div>
                                         <?php else: ?>
@@ -107,14 +116,24 @@ $customer_names = db()->query('SELECT name FROM customers ORDER BY name')->fetch
                                     <li>Paste the key into <strong>Quick Enrollment</strong> and click <strong>Enroll</strong>.</li>
                                 </ol>
                                 </div>
-                                <div class="tab-pane fade" id="enrollPf">
-                                <p class="small mb-1">pfSense uses a separate agent (no OPNsense plugin, configd or Python). Run as root from
-                                    <strong>Diagnostics &rarr; Command Prompt</strong> or an SSH shell (option 8):</p>
-                                <code class="d-block p-2 my-1 border rounded" id="pfsenseInstallCmd"></code>
-                                <p class="small text-muted mb-0">The firewall is read-only in OPNManager until its agent has reported the platform.
-                                    pfSense operations are implemented but not yet live-validated; see
-                                    <a href="/platform_compatibility.php">Compatibility</a>.</p>
+                                <?php foreach ($pfsense_editions as $ed => $edName): ?>
+                                <div class="tab-pane fade" id="enrollPf<?php echo $ed; ?>" role="tabpanel" aria-labelledby="enrollPf<?php echo $ed; ?>Tab">
+                                <p class="small mb-1"><?php echo htmlspecialchars($edName); ?> uses a separate agent (no OPNsense plugin, configd or Python);
+                                    CE and Plus take the same command. Run it as root from <strong>Diagnostics &rarr; Command Prompt</strong>
+                                    or an SSH shell (console option 8). It enrolls the firewall with the key above; there is no GUI step.</p>
+                                <?php if ($pfsense_install['ok']): ?>
+                                <code class="d-block p-2 my-1 border rounded" data-pfsense-install-cmd="<?php echo $ed; ?>"><?php echo htmlspecialchars($pfsense_install_shown['command']); ?></code>
+                                <button class="btn btn-sm btn-outline-secondary" type="button" onclick="copyInstallCmd(this)"><i class="fas fa-copy me-1" aria-hidden="true"></i>Copy</button>
+                                <div class="form-text">pfSense agent <?php echo htmlspecialchars($pfsense_install['readiness']['version']); ?>,
+                                    verified (<?php echo htmlspecialchars($pfsense_install['readiness']['source']); ?>). The installer checks this checksum before it changes anything.</div>
+                                <?php else: ?>
+                                <?php echo agent_install_unavailable_html($pfsense_install); ?>
+                                <?php endif; ?>
+                                <p class="small text-muted mb-0 mt-1">Not yet run on a real pfSense device: pfSense support is tested with stubs and fixtures only.
+                                    The firewall is read-only in OPNManager until its agent has reported the platform, and writes run only on
+                                    designated lab firewalls; see <a href="/platform_compatibility.php">Compatibility</a>.</p>
                                 </div>
+                                <?php endforeach; ?>
                                 </div>
                                 <p class="mt-2 mb-0"><a id="agentEnrollLink" href="#">Open the firewall's page</a> &mdash; it shows as pending until the agent enrolls.</p>
                             </div>
@@ -212,8 +231,13 @@ async function createAgentEnrollment(event) {
 
         document.getElementById('agentEnrollName').textContent = created.hostname;
         document.getElementById('agentEnrollKey').value = key.enrollment_key;
-        document.getElementById('pfsenseInstallCmd').textContent = <?php echo json_encode($pfsense_install_prefix); ?>
-            + " OPNMGR_ENROLL_KEY='" + key.enrollment_key.replace(/[^A-Za-z0-9+\/=]/g, '') + "' sh";
+        // Base64 characters only, single-quoted: nothing in a key can reach the shell as syntax.
+        const pfEnv = <?php echo json_encode($pfsense_install['env'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+        const pfFetch = <?php echo json_encode($pfsense_install['fetch'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+        document.querySelectorAll('[data-pfsense-install-cmd]').forEach(function (el) {
+            el.textContent = pfFetch + ' | env ' + pfEnv.join(' ')
+                + " OPNMGR_ENROLL_KEY='" + key.enrollment_key.replace(/[^A-Za-z0-9+\/=]/g, '') + "' sh";
+        });
         document.getElementById('agentEnrollExpires').textContent = new Date(key.expires_at.replace(' ', 'T')).toLocaleString();
         document.getElementById('agentEnrollLink').href = '/firewall_details.php?id=' + encodeURIComponent(created.firewall_id);
         document.getElementById('agentEnrollResult').classList.remove('d-none');
@@ -224,6 +248,14 @@ async function createAgentEnrollment(event) {
         btn.disabled = false;
         btn.innerHTML = originalHtml;
     }
+}
+
+function copyInstallCmd(btn) {
+    const text = btn.previousElementSibling.textContent;
+    navigator.clipboard.writeText(text).catch(() => {});
+    const originalHtml = btn.innerHTML;
+    btn.innerHTML = '<i class="fas fa-check me-1" aria-hidden="true"></i>Copied!';
+    setTimeout(() => { btn.innerHTML = originalHtml; }, 2000);
 }
 
 function copyAgentEnrollKey(btn) {
