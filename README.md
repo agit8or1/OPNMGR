@@ -437,19 +437,24 @@ requires an engagement, and everything documented here works without one.
 
 ---
 
-## More tools from MSPReboot
+## MSP Zero ecosystem
 
-OPNManager is one of six free, self-hosted tools published at
-**[mspreboot.com/free-projects](https://mspreboot.com/free-projects)** — alongside
-Client St0r (IT documentation and asset management), Depl0y, St0r, Rem0te and
-Net Agit8or. They are free to use and self-hosted, with no per-seat billing and no
-licence server.
+OPNManager is one of six independent tools in [MSP Zero](https://mspzero.com/), a collection of free, self-hosted tools built from 24 years of MSP operations. Each product can be adopted independently; there is no required suite, shared database or central server.
 
-[mspreboot.com](https://mspreboot.com) is the MSP consulting practice of the same
-author, who ran an MSP for 24 years. If you would rather not run OPNManager yourself,
-**hosting and support for it are offered there**, as is consulting on the operation
-around it. Use of the software never depends on any of that — the project is free and
-self-hosted either way.
+This project is part of [MSP Zero](https://mspzero.com/), an independent collection of six free, self-hosted tools built from 24 years of MSP operations. Each product stands on its own; connections between products are optional. See [all products, current status and installation guides](https://mspzero.com/).
+
+| Project | What it does |
+|---|---|
+| [Clientst0r](https://github.com/agit8or1/clientst0r) | MSP operations, PSA, service desk and customer documentation |
+| [Rem0te](https://github.com/agit8or1/rem0te) | Self-hosted RMM and remote support |
+| [OPNMGR](https://github.com/agit8or1/OPNMGR) | OPNsense firewall fleet management |
+| [Depl0y](https://github.com/agit8or1/Depl0y) | Proxmox infrastructure and hardware management |
+| [St0r](https://github.com/agit8or1/St0r) | UrBackup administration and recovery verification |
+| [m0nitor](https://github.com/agit8or1/m0nitor) | Network traffic visibility and security monitoring |
+
+Directory: [Open Source Alternative](https://opensourcealternative.dev/).
+
+For optional managed hosting, commercial support or MSP consulting, see [MSP Reboot](https://mspreboot.com). None of those services is required to use OPNManager; it remains free, self-hosted and MIT licensed.
 
 ## License
 
