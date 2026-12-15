@@ -146,10 +146,55 @@ if (!function_exists('vpn_firewall_panel')) {
         <?php endif; ?>
         <p class="small text-muted mt-2 mb-0">From the latest configuration backup<?= !empty($d['device']['config_time']) ? ' (' . $h($d['device']['config_time']) . ')' : '' ?> and the agent's telemetry<?= !empty($d['device']['telemetry_at']) ? ' (' . $h($d['device']['telemetry_at']) . ')' : '' ?>. No secrets are read or shown.</p>
         <?php endif; ?>
+        <?php vpn_hand_made_panel($fw); ?>
         <?php vpn_remote_access_panel($fw); ?>
         <?php require_once __DIR__ . '/openvpn_panel.php'; vpn_openvpn_panel($fw); ?>
         <?php vpn_site_to_site_panel($fw); ?>
         <?php require_once __DIR__ . '/ipsec_panel.php'; vpn_ipsec_panel($fw); ?>
+        <?php
+    }
+
+    /** WireGuard peers set up by hand on the firewall, with an Edit action (VPN Manager). */
+    function vpn_hand_made_panel(array $fw): void
+    {
+        if (platform_adapter($fw)->family() !== 'opnsense') {
+            return;
+        }
+        require_once __DIR__ . '/hand_made.php';
+        $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+        $id = (int)$fw['id'];
+        $list = vpn_hm_peers($fw);
+        if (!$list['ok'] || !$list['peers']) {
+            return;
+        }
+        $can = function_exists('can') && can('vpn.configure');
+        $dep = vpn_hm_last_deployment($fw);
+        ?>
+        <section class="mt-4" aria-labelledby="hm-title">
+          <h3 class="section-title" id="hm-title">WireGuard peers set up on the firewall</h3>
+          <p class="small text-muted">Made by hand on the firewall, not by OPNManager. Their allowed IPs, endpoint, keepalive, name and state can be edited here;
+            keys are never changed.<?php if ($dep): ?> Last edit: <a href="/policy_deploy.php?id=<?= (int)$dep['id'] ?>">deployment #<?= (int)$dep['id'] ?></a>
+            (<?= $h(str_replace('_', ' ', (string)$dep['status'])) ?>).<?php endif; ?></p>
+          <div class="table-responsive" role="region" aria-label="WireGuard peers set up on the firewall" tabindex="0">
+            <table class="table mb-0">
+              <thead><tr><th scope="col">Peer</th><th scope="col">Instance</th><th scope="col">Allowed IPs</th><th scope="col">Endpoint</th>
+                <th scope="col">Keepalive</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+              <tbody>
+              <?php foreach ($list['peers'] as $p): ?>
+                <tr class="<?= $p['enabled'] ? '' : 'text-muted' ?>">
+                  <td class="fw-medium"><?= $h($p['name']) ?><?= $p['enabled'] ? '' : ' <span class="status-badge tone-neutral">Disabled</span>' ?></td>
+                  <td class="small"><?= $p['instances'] ? $h(implode(', ', $p['instances'])) : '<span class="text-muted">-</span>' ?></td>
+                  <td class="small font-monospace"><?= $h(implode(', ', $p['tunneladdress'])) ?></td>
+                  <td class="small font-monospace"><?= $p['serveraddress'] !== '' ? $h($p['serveraddress'] . ($p['serverport'] !== '' ? ':' . $p['serverport'] : '')) : '<span class="text-muted">-</span>' ?></td>
+                  <td class="small"><?= $p['keepalive'] !== '' ? $h($p['keepalive']) . ' s' : '<span class="text-muted">off</span>' ?></td>
+                  <td class="text-end"><?php if ($can): ?><a class="btn btn-sm btn-secondary" href="/vpn_hand_made.php?firewall_id=<?= $id ?>&amp;uuid=<?= $h(rawurlencode($p['uuid'])) ?>"
+                    aria-label="Edit <?= $h($p['name']) ?>"><i class="fas fa-pen" aria-hidden="true"></i>Edit</a><?php endif; ?></td>
+                </tr>
+              <?php endforeach; ?>
+              </tbody>
+            </table>
+          </div>
+        </section>
         <?php
     }
 

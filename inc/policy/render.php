@@ -61,6 +61,7 @@ require_once __DIR__ . '/model.php';
 require_once __DIR__ . '/assignment.php';
 require_once __DIR__ . '/render_openvpn.php';
 require_once __DIR__ . '/render_ipsec.php';
+require_once __DIR__ . '/render_wg_edit.php';
 
 const POLICY_MARKER_RE = '/\s*\[opnmgr:tpl=(\d+):obj=([a-z0-9_]+)(:bottom)?\]\s*$/';
 
@@ -708,6 +709,10 @@ if (!function_exists('policy_concrete_objects')) {
                     $objects = array_merge($objects, policy_ipsec_objects($c, $ctx, $checkIface, $errors, $where));
                     break;
 
+                case 'wireguard_peer_edit':
+                    $objects = array_merge($objects, policy_wg_peer_edit_objects($c, $s, $ctx, $errors, $where));
+                    break;
+
                 case 'dns_servers':
                     $list = array_values(array_map('strval', (array)$s['servers']));
                     foreach ($list as $v) { if (!policy_valid_ip($v)) { $errors[] = "{$where}: '{$v}' is not an IP address"; } }
@@ -1025,6 +1030,7 @@ if (!function_exists('policy_plan')) {
                          'wg_remove' => 'wireguard_site_to_site',
                          'ovpn_server' => 'openvpn_remote_access', 'ovpn_remove' => 'openvpn_remote_access',
                          'ipsec_conn' => 'ipsec_site_to_site', 'ipsec_remove' => 'ipsec_site_to_site',
+                         'wg_peer_edit' => 'wireguard_peer_edit',
                          'dnsbl' => 'dns_blocklist', 'dnsbl_cron' => 'dns_blocklist', 'upnp_off' => 'upnp_disable'][$o['kind']];
             if (($o['alias_type'] ?? '') === 'external') { $kindType = 'emergency_table'; }
             $compat = policy_component_compat($kindType, $family, $dialect);
@@ -1095,6 +1101,7 @@ if (!function_exists('policy_plan')) {
             policy_plan_wireguard($doc, $root, $tpl, $objects, $plan, $ctx);
             policy_plan_openvpn($doc, $root, $tpl, $objects, $plan);
             policy_plan_ipsec($doc, $root, $tpl, $objects, $plan);
+            policy_plan_wg_peer_edit($root, $objects, $plan, $ctx);
         }
         policy_plan_management_path($objects, $configAliases, $ctx['manager_ips'] ?? [], $plan);
 

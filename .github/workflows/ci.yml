@@ -474,6 +474,11 @@ jobs:
       - name: VPN IPsec site-to-site suite
         run: php tests/vpn_ipsec_test.php
 
+      # Editing WireGuard peers made by hand on the firewall: hand-made listing (OPNManager's own excluded), validation,
+      # the plan changes exactly the target peer (DOM comparison), keys untouched, refusals at plan time, permissions.
+      - name: VPN hand-made peers suite
+        run: php tests/vpn_hand_made_test.php
+
       # Per-tunnel "tunnel down" alerts: defaults by role (site-to-site on, clients off), switches, precedence, the
       # evaluator (dry run), the VPN tab and the endpoint's permission, scope and CSRF checks.
       - name: VPN tunnel alerts suite
