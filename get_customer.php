@@ -8,6 +8,11 @@ if (!isset($_GET['id'])) {
 }
 
 $customerId = (int)$_GET['id'];
+// Another customer's record answers like a missing one (403 would confirm it exists).
+if (!scope_can_customer($customerId)) {
+    http_response_code(404);
+    exit;
+}
 
 try {
     $stmt = db()->prepare("SELECT * FROM customers WHERE id = ?");

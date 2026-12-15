@@ -17,6 +17,10 @@ require_permission('drift.view');
 $message   = '';
 $can_manage = can('drift.acknowledge');
 $detail_id  = (int)($_GET['firewall'] ?? 0);
+if ($detail_id > 0) {
+    // Another customer's firewall is "not found", like every other per-firewall page.
+    require_firewall_scope($detail_id);
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!csrf_verify($_POST['csrf'] ?? '')) {
@@ -26,7 +30,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $fwId = (int)($_POST['firewall_id'] ?? 0);
 
-        if (isset($_POST['acknowledge'])) {
+        if ($fwId > 0 && !scope_can_firewall($fwId)) {
+            $message = '<div class="alert alert-danger">Firewall not found.</div>';
+        } elseif (isset($_POST['acknowledge'])) {
             $r = drift_acknowledge($fwId, trim($_POST['note'] ?? ''));
             $message = $r['ok']
                 ? '<div class="alert alert-success">Drift acknowledged.</div>'
@@ -48,7 +54,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         } elseif (isset($_POST['recheck_all'])) {
             $n = 0;
-            foreach (db()->query('SELECT id FROM firewalls')->fetchAll(PDO::FETCH_COLUMN) as $id) {
+            [$sw, $sp] = scope_sql('customer_id');
+            $ids = db()->prepare("SELECT id FROM firewalls WHERE {$sw}");
+            $ids->execute($sp);
+            foreach ($ids->fetchAll(PDO::FETCH_COLUMN) as $id) {
                 drift_evaluate((int)$id);
                 $n++;
             }

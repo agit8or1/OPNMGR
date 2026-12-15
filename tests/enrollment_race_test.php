@@ -125,20 +125,19 @@ $r = call_endpoint('agent_enroll.php', ['body' => ['token' => $tok2, 'hardware_i
 T::ok($r['status'] === 200 && ($r['json']['success'] ?? false) === true, 'and it can then be redeemed');
 
 // ===========================================================================
-T::group('enroll_firewall_new.php: concurrent use of one token');
+T::group('enroll_firewall_new.php: retired');
 
+// The legacy installer's callback is retired: concurrent requests with one
+// token all get 410, none claims the token and the existing firewall that
+// matches their address is untouched.
 $ip  = '198.51.100.33';
-$fw3 = race_fw('legacy', $ip);          // matched by ip_address: the update path
+$fw3 = race_fw('legacy', $ip);
 $tok3 = race_token(null);
-lock_firewall_row($fw3);
 $res = parallel_requests('enroll_firewall_new.php',
-    array_map(fn($h) => ['token' => $tok3, 'hardware_id' => $h, 'hostname' => '__race_legacy_' . $h, 'ip_address' => $ip, 'wan_ip' => $ip], $hw),
-    hold_firewall_row($fw3));
-// Since 3.81.3 a token never rewrites an enrolled firewall: the one request
-// that claims the token is refused (409) because the address matches $fw3,
-// and the rest lose the token race. Nothing may succeed, and $fw3 is untouched.
+    array_map(fn($h) => ['token' => $tok3, 'hardware_id' => $h, 'hostname' => '__race_legacy_' . $h, 'ip_address' => $ip, 'wan_ip' => $ip], $hw));
 $wins = count(array_filter($res, fn($r) => ($r['success'] ?? false) === true));
-T::eq(0, $wins, "no concurrent legacy enrolment rewrites an existing firewall");
+T::eq(0, $wins, "no concurrent legacy enrolment succeeds");
+T::eq(0, (int)db()->query("SELECT used FROM enrollment_tokens WHERE token = '{$tok3}'")->fetchColumn(), 'and none consumes the token');
 $row = db()->query("SELECT hostname, hardware_id FROM firewalls WHERE id = {$fw3}")->fetch(PDO::FETCH_ASSOC);
 T::eq('__race_legacy__', $row['hostname'] ?? null, 'the existing firewall keeps its hostname');
 T::eq(true, empty($row['hardware_id']), 'the existing firewall keeps its (empty) hardware_id');

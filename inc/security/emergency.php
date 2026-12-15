@@ -12,7 +12,11 @@
  *     on the firewall even while OPNManager is unreachable;
  *   - the script ends by testing the table (pfctl -T test) and prints OPNMGR_EMERGENCY=ok | failed | not_ready. A
  *     firewall counts as enforcing only after that report (emergency_reconcile());
- *   - undo queues emergency_unblock everywhere the block was sent.
+ *   - undo queues emergency_unblock everywhere the block was sent; the block stays 'removing' until every firewall
+ *     confirms (OPNMGR_EMERGENCY_REMOVE=ok), failed removals are retried with backoff and raise an incident when the
+ *     retries run out (see "removal" below);
+ *   - reads are scoped: a restricted user sees a block only through its targets in their customer scope (see
+ *     "who may act, and what they may see" below).
  *
  * Refused before anything is queued: special-use, private and over-broad ranges, the manager's addresses and the
  * firewalls' own addresses. Entries on the manual allow list are reported as conflicts.
@@ -137,9 +141,8 @@ if (!function_exists('emergency_durations')) {
                     $conflicts[] = "{$a['value']} is on the manual allow list" . ($a['customer_name'] ? " for {$a['customer_name']}" : '') . ": {$a['reason']}. The emergency block applies anyway.";
                 }
             }
-            $dup = db()->prepare("SELECT COUNT(*) FROM emergency_blocks WHERE value = ? AND status = 'active'");
-            $dup->execute([$value]);
-            if ((int)$dup->fetchColumn() > 0) {
+            // Only blocks the user can see count: an active block elsewhere is none of their business.
+            if (emergency_block_visible_ids(['active'], null, 1, true, $value)) {
                 $conflicts[] = "{$value} already has an active emergency block; this adds another with its own expiry.";
             }
         }
@@ -276,12 +279,171 @@ fi
 SCRIPT;
     }
 
+
+    // --- who may act, and what they may see --------------------------------------------------------------------------
+    //
+    // Visibility (3.118.x): a restricted user (inc/scope.php) sees a block only through its targets on firewalls in
+    // their customer scope, and only those targets. Targets elsewhere are never returned: not their hostnames, states,
+    // details, ids or how many there are. The block's own fields (address, reason, ticket, who created it, expiry) stay
+    // visible to anyone who shares at least one of its firewalls, because that user's firewalls are affected by it and
+    // they need to know why and by whom. The one thing they learn about the rest is a boolean, can_manage = false,
+    // which is what hides Undo and Retry (a block is undone everywhere or nowhere). scope_ids (the customers or
+    // firewalls chosen at creation) is withheld from such a user because it may name other customers.
+
+    /** Undo, retry and create need security.emergency_block, checked here as well as on the page. */
+    function emergency_can_act(): bool
+    {
+        return function_exists('can') && can('security.emergency_block');
+    }
+
+    /** Most removal attempts per firewall before the automatic retries stop and an incident is raised. */
+    function emergency_remove_max_attempts(): int
+    {
+        return 5;
+    }
+
+    /** Seconds before automatic retry N+1 after N failed attempts: 1, 2, 4, 8 ... minutes, at most an hour. */
+    function emergency_retry_delay(int $attempts): int
+    {
+        return (int)min(3600, 60 * (2 ** max(0, $attempts - 1)));
+    }
+
+    /**
+     * Every target of a block, unscoped. Internal: for reconciliation and for the all-in-scope check before a change;
+     * never render its result.
+     */
+    function emergency_block_get_all(int $id): ?array
+    {
+        $q = db()->prepare('SELECT * FROM emergency_blocks WHERE id = ?');
+        $q->execute([$id]);
+        $b = $q->fetch(PDO::FETCH_ASSOC);
+        if (!$b) {
+            return null;
+        }
+        $t = db()->prepare('SELECT t.*, f.hostname, f.customer_id FROM emergency_block_targets t JOIN firewalls f ON f.id = t.firewall_id WHERE t.block_id = ? ORDER BY f.hostname');
+        $t->execute([$id]);
+        $b['targets'] = $t->fetchAll(PDO::FETCH_ASSOC);
+        return $b;
+    }
+
+    /**
+     * One block as the current user may see it: only targets on firewalls in their scope, or null when there are none.
+     * can_manage says whether every target is in scope (undo and retry need that).
+     */
+    function emergency_block_get(int $id): ?array
+    {
+        $q = db()->prepare('SELECT * FROM emergency_blocks WHERE id = ?');
+        $q->execute([$id]);
+        $b = $q->fetch(PDO::FETCH_ASSOC);
+        if (!$b) {
+            return null;
+        }
+        [$w, $p] = scope_sql('f.customer_id');
+        $t = db()->prepare("SELECT t.*, f.hostname FROM emergency_block_targets t JOIN firewalls f ON f.id = t.firewall_id
+                             WHERE t.block_id = ? AND {$w} ORDER BY f.hostname");
+        $t->execute(array_merge([$id], $p));
+        $b['targets'] = $t->fetchAll(PDO::FETCH_ASSOC);
+        if (!$b['targets']) {
+            return null;
+        }
+        $b['can_manage'] = true;
+        if (scope_customer_ids() !== null) {
+            $all = db()->prepare('SELECT COUNT(*) FROM emergency_block_targets WHERE block_id = ?');
+            $all->execute([$id]);
+            $b['can_manage'] = (int)$all->fetchColumn() === count($b['targets']);
+        }
+        if (!$b['can_manage']) {
+            $b['scope_ids'] = null;
+        }
+        return $b;
+    }
+
+    /**
+     * Ids of the blocks the user can see (a target on a firewall in scope), newest first.
+     * @param string[]|null $statuses block statuses to include (null = all)
+     * @param int[]|null $firewallIds further limit to blocks with a target on one of these firewalls (dashboard view)
+     */
+    function emergency_block_visible_ids(?array $statuses = null, ?array $firewallIds = null, int $limit = 100, bool $unexpiredOnly = false, ?string $value = null): array
+    {
+        [$w, $p] = scope_sql('f.customer_id');
+        $sql = "SELECT DISTINCT b.id FROM emergency_blocks b JOIN emergency_block_targets t ON t.block_id = b.id JOIN firewalls f ON f.id = t.firewall_id WHERE {$w}";
+        if ($statuses !== null) {
+            if (!$statuses) { return []; }
+            $sql .= ' AND b.status IN (' . implode(',', array_fill(0, count($statuses), '?')) . ')';
+            $p = array_merge($p, array_values($statuses));
+        }
+        if ($firewallIds !== null) {
+            $firewallIds = array_values(array_unique(array_map('intval', $firewallIds)));
+            if (!$firewallIds) { return []; }
+            $sql .= ' AND t.firewall_id IN (' . implode(',', array_fill(0, count($firewallIds), '?')) . ')';
+            $p = array_merge($p, $firewallIds);
+        }
+        if ($unexpiredOnly) {
+            $sql .= ' AND (b.expires_at IS NULL OR b.expires_at > NOW())';
+        }
+        if ($value !== null) {
+            $sql .= ' AND b.value = ?';
+            $p[] = $value;
+        }
+        $q = db()->prepare($sql . ' ORDER BY b.id DESC LIMIT ' . max(1, min(500, $limit)));
+        $q->execute($p);
+        return array_map('intval', $q->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    /** Blocks the user can see, newest first, each with its in-scope targets only. */
+    function emergency_block_list(bool $activeOnly = true, int $limit = 100, ?array $firewallIds = null): array
+    {
+        $out = [];
+        foreach (emergency_block_visible_ids($activeOnly ? ['active'] : null, $firewallIds, $limit) as $id) {
+            if ($b = emergency_block_get($id)) { $out[] = $b; }
+        }
+        return $out;
+    }
+
+    /** Active, unexpired blocks the user can see (Security Center count), optionally limited to some firewalls. */
+    function emergency_active_count(?array $firewallIds = null): int
+    {
+        return count(emergency_block_visible_ids(['active'], $firewallIds, 500, true));
+    }
+
+    // --- audit ----------------------------------------------------------------------------------------------------------
+
+    /**
+     * Per-firewall audit row: firewall_id and customer_id are set, so the audit view shows it only to users whose
+     * scope covers that firewall. Messages carry the block id, address and this firewall only.
+     */
+    function emergency_audit_target(string $action, array $b, array $t, string $message, array $extra = []): void
+    {
+        $cid = $t['customer_id'] ?? null;
+        if (!array_key_exists('customer_id', $t)) {
+            $s = db()->prepare('SELECT customer_id FROM firewalls WHERE id = ?');
+            $s->execute([(int)$t['firewall_id']]);
+            $cid = $s->fetchColumn() ?: null;
+        }
+        audit_log($action, $extra + ['object_type' => 'emergency_block', 'object_id' => (string)$b['id'],
+            'firewall_id' => (int)$t['firewall_id'], 'customer_id' => $cid !== null ? (int)$cid : null,
+            'message' => mb_substr("Emergency block #{$b['id']} ({$b['value']}): {$message}", 0, 500),
+            'metadata' => ['block_id' => (int)$b['id'], 'firewall_id' => (int)$t['firewall_id'], 'value' => $b['value']] + ($extra['metadata'] ?? [])]);
+    }
+
+    // --- create ---------------------------------------------------------------------------------------------------------
+
     /** Create the block and queue it on every ready firewall. Nothing is reported as enforced until a firewall confirms. */
     function emergency_block_create(array $in): array
     {
+        if (!emergency_can_act()) {
+            return ['ok' => false, 'errors' => ['Your role does not permit emergency blocks'], 'id' => 0];
+        }
         $pv = emergency_preview($in);
         if (!$pv['ok']) {
             return ['ok' => false, 'errors' => $pv['errors'], 'id' => 0];
+        }
+        // emergency_scope_firewalls() already limited this to the user's scope; check again so a change there cannot
+        // silently widen what a restricted user reaches.
+        foreach ($pv['firewalls'] as $f) {
+            if (!scope_can_firewall((int)$f['id'])) {
+                return ['ok' => false, 'errors' => ['A firewall in this request is outside your scope'], 'id' => 0];
+            }
         }
         $actor = function_exists('policy_actor') ? policy_actor() : (string)($_SESSION['username'] ?? 'system');
         db()->prepare('INSERT INTO emergency_blocks (value, scope_type, scope_ids, reason, ticket, duration_seconds, expires_at, created_by) VALUES (?,?,?,?,?,?,?,?)')
@@ -289,6 +451,7 @@ SCRIPT;
                        mb_substr(trim((string)$in['reason']), 0, 500), mb_substr(trim((string)($in['ticket'] ?? '')), 0, 128) ?: null,
                        $pv['duration'], $pv['expires_at'], $actor]);
         $id = (int)db()->lastInsertId();
+        $b = ['id' => $id, 'value' => $pv['value']];
         $epoch = $pv['expires_at'] ? strtotime($pv['expires_at']) : 0;
         $queued = 0;
         foreach ($pv['firewalls'] as $f) {
@@ -308,84 +471,221 @@ SCRIPT;
             }
             db()->prepare('INSERT INTO emergency_block_targets (block_id, firewall_id, status, command_id, detail) VALUES (?,?,?,?,?)')
                 ->execute([$id, (int)$f['id'], $status, $cmdId, mb_substr((string)$detail, 0, 500)]);
+            emergency_audit_target('security.emergency.block.target', $b, $f + ['firewall_id' => (int)$f['id']],
+                "block {$status} on this firewall by {$actor}", ['success' => $status === 'queued']);
             if (function_exists('agent_wake')) { @agent_wake((int)$f['id']); }
         }
         audit_log('security.emergency.block', ['object_type' => 'emergency_block', 'object_id' => (string)$id,
-            'message' => sprintf('Emergency block %s on %d firewall(s) (%s): %s', $pv['value'], $queued,
+            'message' => sprintf('Emergency block #%d %s on %d firewall(s) (%s): %s', $id, $pv['value'], $queued,
                                  $pv['expires_at'] ? 'until ' . $pv['expires_at'] : 'permanent', mb_substr(trim((string)$in['reason']), 0, 200)),
-            'metadata' => ['scope_type' => $in['scope_type'], 'ticket' => $in['ticket'] ?? null, 'firewalls' => array_column($pv['firewalls'], 'id'),
+            'metadata' => ['block_id' => $id, 'scope_type' => $in['scope_type'], 'ticket' => $in['ticket'] ?? null, 'firewalls' => array_map('intval', array_column($pv['firewalls'], 'id')),
                            'conflicts' => $pv['conflicts']]]);
         return ['ok' => true, 'errors' => [], 'id' => $id, 'queued' => $queued];
     }
 
-    /** Undo: queue the removal wherever the block was sent. */
+    // --- removal ----------------------------------------------------------------------------------------------------------
+    //
+    // A block being undone is 'removing'. Each firewall it was sent to is asked to remove it and stays 'removing' until it
+    // answers OPNMGR_EMERGENCY_REMOVE=ok ('removed'). A failure to queue, a failure report, or a command that ends
+    // without the result line makes it 'remove_failed': retried automatically with backoff up to
+    // emergency_remove_max_attempts(), then an incident (security.unblock_failed) until it succeeds. The block becomes
+    // 'removed' only when every target is 'removed'. Expiry never touches a block that is being removed: the removal
+    // script is idempotent, so a retry after the firewall's own timer fired simply confirms.
+
+    /** Send (or resend) the removal to one firewall. $t is a full target row. */
+    function emergency_queue_removal(array $b, array $t, string $why): bool
+    {
+        $attempt = (int)($t['remove_attempts'] ?? 0) + 1;
+        $q = queue_firewall_command((int)$t['firewall_id'], emergency_unblock_script((int)$b['id'], (string)$b['value']),
+            sprintf('Undo emergency block %s (#%d)', $b['value'], $b['id']),
+            ['is_raw' => false, 'action' => 'emergency_unblock', 'risk' => 'MEDIUM', 'parameters' => ['block_id' => (int)$b['id'], 'value' => $b['value'], 'attempt' => $attempt]]);
+        if (!$q['ok']) {
+            emergency_removal_failed($b, $t, $attempt, 'Removal could not be queued: ' . $q['error']);
+            return false;
+        }
+        db()->prepare("UPDATE emergency_block_targets SET status = 'removing', remove_command_id = ?, remove_attempts = ?, next_retry_at = NULL, detail = ? WHERE id = ?")
+            ->execute([$q['command_id'], $attempt, mb_substr("Removal sent ({$why}, attempt {$attempt}); waiting for the firewall to confirm", 0, 500), (int)$t['id']]);
+        emergency_audit_target('security.emergency.unblock.sent', $b, $t, "removal sent ({$why}, attempt {$attempt})",
+            $why === 'automatic retry' ? ['actor_type' => 'system', 'user_id' => null, 'username' => null] : []);
+        if (function_exists('agent_wake')) { @agent_wake((int)$t['firewall_id']); }
+        return true;
+    }
+
+    /** Record a failed removal attempt; schedule the next one, or give up and raise an incident. */
+    function emergency_removal_failed(array $b, array $t, int $attempts, string $error): void
+    {
+        $max = emergency_remove_max_attempts();
+        $exhausted = $attempts >= $max;
+        $next = $exhausted ? null : date('Y-m-d H:i:s', time() + emergency_retry_delay($attempts));
+        $detail = $exhausted
+            ? "Removal failed after {$attempts} attempts; the address may still be blocked here. Retry by hand. Last error: {$error}"
+            : "Removal failed (attempt {$attempts} of {$max}); retrying automatically at {$next}. {$error}";
+        db()->prepare("UPDATE emergency_block_targets SET status = 'remove_failed', remove_attempts = ?, next_retry_at = ?, last_error = ?, detail = ? WHERE id = ?")
+            ->execute([$attempts, $next, mb_substr($error, 0, 500), mb_substr($detail, 0, 500), (int)$t['id']]);
+        $sys = PHP_SAPI === 'cli' && !isset($_SESSION['user_id']) ? ['actor_type' => 'system'] : [];
+        emergency_audit_target('security.emergency.unblock.failed', $b, $t, "removal attempt {$attempts} failed: {$error}",
+            $sys + ['success' => false, 'metadata' => ['attempts' => $attempts, 'next_retry_at' => $next]]);
+        if ($exhausted) {
+            emergency_audit_target('security.emergency.unblock.gave_up', $b, $t, "automatic removal stopped after {$attempts} attempts; the address may still be blocked",
+                ['actor_type' => 'system', 'success' => false, 'metadata' => ['attempts' => $attempts]]);
+            emergency_unblock_incident($b, $t, $attempts, $error);
+        }
+    }
+
+    /** Open (or refresh) the incident for a removal that gave up. Honours the alert policy like every other condition. */
+    function emergency_unblock_incident(array $b, array $t, int $attempts, string $error): int
+    {
+        require_once __DIR__ . '/../alerting.php';
+        $key = 'emergency_block:' . (int)$b['id'];
+        // inc/alert_policy.php pulls in the web bootstrap (session), so it is loaded here only where that has already
+        // happened; cron/emergency_reconcile.php loads it up front, like cron/evaluate_alerts.php.
+        if (!function_exists('alert_policy_allows') && defined('OPNMGR_BOOTSTRAPPED')) {
+            require_once __DIR__ . '/../alert_policy.php';
+        }
+        if (function_exists('alert_policy_allows') && !alert_policy_allows('security.unblock_failed', (int)$t['firewall_id'], $key)) {
+            emergency_audit_target('security.emergency.unblock.incident_muted', $b, $t, 'no incident raised: security.unblock_failed is muted by alert policy',
+                ['actor_type' => 'system', 'success' => false]);
+            return 0;
+        }
+        return alert_raise('security.unblock_failed', [
+            'firewall_id' => (int)$t['firewall_id'],
+            'object_key'  => $key,
+            'title'       => "Emergency block {$b['value']} could not be removed; it may still be blocked",
+            'detail'      => mb_substr("Block #{$b['id']}: removal failed {$attempts} times. Last error: {$error}. Retry it under Security Center > Emergency blocking.", 0, 1000),
+            'metadata'    => ['block_id' => (int)$b['id'], 'value' => $b['value'], 'attempts' => $attempts],
+        ]);
+    }
+
+    /** The firewall confirmed the removal. */
+    function emergency_removal_confirmed(array $b, array $t, string $detail): void
+    {
+        db()->prepare("UPDATE emergency_block_targets SET status = 'removed', removed_at = NOW(), next_retry_at = NULL, last_error = NULL, detail = ? WHERE id = ?")
+            ->execute([mb_substr($detail, 0, 500), (int)$t['id']]);
+        emergency_audit_target('security.emergency.unblock.confirmed', $b, $t, 'the firewall confirmed the removal', ['actor_type' => 'agent', 'user_id' => null, 'username' => null]);
+        require_once __DIR__ . '/../alerting.php';
+        alert_resolve('security.unblock_failed', (int)$t['firewall_id'], 'emergency_block:' . (int)$b['id'], 'the firewall confirmed the removal');
+    }
+
+    /** A 'removing' block whose every target is removed becomes 'removed'. */
+    function emergency_finalize_removal(int $id): bool
+    {
+        $left = db()->prepare("SELECT COUNT(*) FROM emergency_block_targets WHERE block_id = ? AND status <> 'removed'");
+        $left->execute([$id]);
+        if ((int)$left->fetchColumn() > 0) {
+            return false;
+        }
+        $u = db()->prepare("UPDATE emergency_blocks SET status = 'removed', removed_at = NOW() WHERE id = ? AND status = 'removing'");
+        $u->execute([$id]);
+        if ($u->rowCount() === 0) {
+            return false;
+        }
+        $fws = db()->prepare('SELECT firewall_id FROM emergency_block_targets WHERE block_id = ?');
+        $fws->execute([$id]);
+        audit_log('security.emergency.removed', ['actor_type' => 'system', 'object_type' => 'emergency_block', 'object_id' => (string)$id,
+            'message' => "Emergency block #{$id} removed: every firewall confirmed or was never sent it",
+            'metadata' => ['block_id' => $id, 'firewalls' => array_map('intval', $fws->fetchAll(PDO::FETCH_COLUMN))]]);
+        return true;
+    }
+
+    /** Undo: ask every firewall the block was sent to to remove it. The block is 'removing' until they all confirm. */
     function emergency_block_remove(int $id): array
     {
+        if (!emergency_can_act()) {
+            return ['ok' => false, 'error' => 'Your role does not permit emergency blocks'];
+        }
         $b = emergency_block_get($id);
         if (!$b || $b['status'] !== 'active') {
             return ['ok' => false, 'error' => 'No active block with that id'];
         }
-        foreach ($b['targets'] as $t) {
+        $all = emergency_block_get_all($id);
+        foreach ($all['targets'] as $t) {
             if (!scope_can_firewall((int)$t['firewall_id'])) {
-                return ['ok' => false, 'error' => 'This block reaches firewalls outside your scope; ask someone who covers all of them'];
+                audit_log('security.emergency.unblock', ['object_type' => 'emergency_block', 'object_id' => (string)$id, 'success' => false,
+                    'message' => "Undo of emergency block #{$id} refused: it covers firewalls outside the user's scope"]);
+                return ['ok' => false, 'error' => 'This block also covers firewalls outside your access; ask someone who covers all of them'];
             }
         }
         $actor = function_exists('policy_actor') ? policy_actor() : (string)($_SESSION['username'] ?? 'system');
-        db()->prepare("UPDATE emergency_blocks SET status = 'removed', removed_by = ?, removed_at = NOW() WHERE id = ?")->execute([$actor, $id]);
-        foreach ($b['targets'] as $t) {
-            if (in_array($t['status'], ['queued', 'enforced', 'failed'], true)) {
-                $q = queue_firewall_command((int)$t['firewall_id'], emergency_unblock_script($id, $b['value']), sprintf('Undo emergency block %s (#%d)', $b['value'], $id),
-                    ['is_raw' => false, 'action' => 'emergency_unblock', 'risk' => 'MEDIUM', 'parameters' => ['block_id' => $id, 'value' => $b['value']]]);
-                db()->prepare("UPDATE emergency_block_targets SET status = ?, remove_command_id = ?, detail = ? WHERE id = ?")
-                    ->execute([$q['ok'] ? 'removing' : 'failed', $q['ok'] ? $q['command_id'] : null,
-                               $q['ok'] ? 'Removal sent; waiting for the firewall to confirm' : 'Removal could not be queued: ' . $q['error'], (int)$t['id']]);
-            } else {
-                db()->prepare("UPDATE emergency_block_targets SET status = 'removed', detail = 'Never applied here' WHERE id = ?")->execute([(int)$t['id']]);
-            }
+        $u = db()->prepare("UPDATE emergency_blocks SET status = 'removing', removed_by = ? WHERE id = ? AND status = 'active'");
+        $u->execute([$actor, $id]);
+        if ($u->rowCount() === 0) {
+            return ['ok' => false, 'error' => 'No active block with that id'];
         }
         audit_log('security.emergency.unblock', ['object_type' => 'emergency_block', 'object_id' => (string)$id,
-            'message' => "Emergency block {$b['value']} undone by {$actor}"]);
+            'message' => "Undo of emergency block #{$id} ({$all['value']}) requested by {$actor}",
+            'metadata' => ['block_id' => $id, 'firewalls' => array_map('intval', array_column($all['targets'], 'firewall_id'))]]);
+        foreach ($all['targets'] as $t) {
+            if (in_array($t['status'], ['queued', 'enforced', 'failed'], true)) {
+                emergency_queue_removal($all, $t, 'undo');
+            } else {
+                db()->prepare("UPDATE emergency_block_targets SET status = 'removed', removed_at = NOW(), detail = 'Never applied here' WHERE id = ?")->execute([(int)$t['id']]);
+            }
+        }
+        emergency_finalize_removal($id);
         return ['ok' => true, 'error' => ''];
     }
 
-    function emergency_block_get(int $id): ?array
+    /** Retry by hand: resend the removal to every firewall where it failed. Same permission and scope rule as undo. */
+    function emergency_block_retry(int $id): array
     {
-        $q = db()->prepare('SELECT * FROM emergency_blocks WHERE id = ?');
-        $q->execute([$id]);
-        $b = $q->fetch(PDO::FETCH_ASSOC);
-        if (!$b) {
-            return null;
+        if (!emergency_can_act()) {
+            return ['ok' => false, 'error' => 'Your role does not permit emergency blocks', 'queued' => 0];
         }
-        $t = db()->prepare('SELECT t.*, f.hostname FROM emergency_block_targets t JOIN firewalls f ON f.id = t.firewall_id WHERE t.block_id = ? ORDER BY f.hostname');
-        $t->execute([$id]);
-        $b['targets'] = $t->fetchAll(PDO::FETCH_ASSOC);
-        return $b;
+        $b = emergency_block_get($id);
+        if (!$b || $b['status'] !== 'removing') {
+            return ['ok' => false, 'error' => 'No block being removed with that id', 'queued' => 0];
+        }
+        $all = emergency_block_get_all($id);
+        foreach ($all['targets'] as $t) {
+            if (!scope_can_firewall((int)$t['firewall_id'])) {
+                audit_log('security.emergency.retry', ['object_type' => 'emergency_block', 'object_id' => (string)$id, 'success' => false,
+                    'message' => "Retry of emergency block #{$id} refused: it covers firewalls outside the user's scope"]);
+                return ['ok' => false, 'error' => 'This block also covers firewalls outside your access; ask someone who covers all of them', 'queued' => 0];
+            }
+        }
+        $failed = array_filter($all['targets'], fn($t) => $t['status'] === 'remove_failed');
+        if (!$failed) {
+            return ['ok' => false, 'error' => 'Nothing to retry: every firewall has confirmed or is still being asked', 'queued' => 0];
+        }
+        $actor = function_exists('policy_actor') ? policy_actor() : (string)($_SESSION['username'] ?? 'system');
+        audit_log('security.emergency.retry', ['object_type' => 'emergency_block', 'object_id' => (string)$id,
+            'message' => "Removal of emergency block #{$id} ({$all['value']}) retried by {$actor}",
+            'metadata' => ['block_id' => $id, 'firewalls' => array_map('intval', array_column($failed, 'firewall_id'))]]);
+        $queued = 0;
+        foreach ($failed as $t) {
+            // A manual retry starts a fresh round of automatic retries.
+            $t['remove_attempts'] = 0;
+            $queued += emergency_queue_removal($all, $t, 'manual retry') ? 1 : 0;
+        }
+        return ['ok' => true, 'error' => '', 'queued' => $queued];
     }
 
-    /** Blocks the user can see (any target in scope), newest first. */
-    function emergency_block_list(bool $activeOnly = true, int $limit = 100): array
-    {
-        [$w, $p] = scope_sql('f.customer_id');
-        $q = db()->prepare("SELECT DISTINCT b.* FROM emergency_blocks b JOIN emergency_block_targets t ON t.block_id = b.id JOIN firewalls f ON f.id = t.firewall_id
-                             WHERE {$w}" . ($activeOnly ? " AND b.status = 'active'" : '') . ' ORDER BY b.id DESC LIMIT ' . max(1, min(500, $limit)));
-        $q->execute($p);
-        $out = [];
-        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $b) { $out[] = emergency_block_get((int)$b['id']); }
-        return $out;
-    }
+    // --- reconciliation -----------------------------------------------------------------------------------------------
 
     /**
-     * Fold command results into target states and expire blocks whose time is up (the firewalls remove the entries
-     * themselves; this keeps the record honest). Run by cron/emergency_reconcile.php and on page views.
+     * Fold command results into target states, retry failed removals, finish removals every firewall confirmed, and
+     * expire blocks whose time is up (the firewalls remove the entries themselves; this keeps the record honest). Run
+     * by cron/emergency_reconcile.php and on page views. System context: sees every block.
      */
     function emergency_reconcile(): array
     {
-        $stats = ['enforced' => 0, 'failed' => 0, 'removed' => 0, 'expired' => 0];
-        $rows = db()->query("SELECT t.*, c.status AS cmd_status, c.result AS cmd_result, r.status AS rm_status, r.result AS rm_result
+        $stats = ['enforced' => 0, 'failed' => 0, 'removed' => 0, 'remove_failed' => 0, 'retried' => 0, 'finished' => 0, 'expired' => 0];
+        $blocks = [];
+        $block = function (int $id) use (&$blocks): array {
+            if (!isset($blocks[$id])) {
+                $q = db()->prepare('SELECT id, value, status FROM emergency_blocks WHERE id = ?');
+                $q->execute([$id]);
+                $blocks[$id] = $q->fetch(PDO::FETCH_ASSOC) ?: ['id' => $id, 'value' => '', 'status' => ''];
+            }
+            return $blocks[$id];
+        };
+        $rows = db()->query("SELECT t.*, f.customer_id, c.status AS cmd_status, c.result AS cmd_result, r.id AS rm_id, r.status AS rm_status, r.result AS rm_result
                                FROM emergency_block_targets t
+                               JOIN firewalls f ON f.id = t.firewall_id
                                LEFT JOIN firewall_commands c ON c.id = t.command_id
                                LEFT JOIN firewall_commands r ON r.id = t.remove_command_id
                               WHERE t.status IN ('queued', 'removing')")->fetchAll(PDO::FETCH_ASSOC);
+        $touched = [];
         foreach ($rows as $t) {
             if ($t['status'] === 'queued') {
                 if (preg_match('/^OPNMGR_EMERGENCY=(\w+)(.*)$/m', (string)$t['cmd_result'], $m)) {
@@ -393,24 +693,57 @@ SCRIPT;
                     db()->prepare('UPDATE emergency_block_targets SET status = ?, detail = ?, confirmed_at = IF(? = "enforced", NOW(), confirmed_at) WHERE id = ?')
                         ->execute([$st, mb_substr(trim($m[1] === 'ok' ? 'The firewall confirmed the table contains the entry' : $m[1] . $m[2]), 0, 500), $st, (int)$t['id']]);
                     $stats[$st === 'enforced' ? 'enforced' : 'failed']++;
-                } elseif (in_array($t['cmd_status'], ['failed', 'cancelled', 'expired'], true) || ($t['cmd_status'] === 'completed')) {
+                } elseif (in_array($t['cmd_status'], ['failed', 'cancelled', 'expired', 'completed'], true)) {
                     db()->prepare("UPDATE emergency_block_targets SET status = 'failed', detail = ? WHERE id = ?")
                         ->execute(['The command ' . $t['cmd_status'] . ' without confirming the block', (int)$t['id']]);
                     $stats['failed']++;
                 }
-            } elseif (preg_match('/^OPNMGR_EMERGENCY_REMOVE=(\w+)(.*)$/m', (string)$t['rm_result'], $m)) {
-                db()->prepare('UPDATE emergency_block_targets SET status = ?, detail = ? WHERE id = ?')
-                    ->execute([$m[1] === 'ok' ? 'removed' : 'failed', mb_substr(trim($m[1] . $m[2]), 0, 500), (int)$t['id']]);
-                $stats['removed']++;
+                continue;
+            }
+            // 'removing'
+            $b = $block((int)$t['block_id']);
+            $touched[(int)$t['block_id']] = true;
+            if (preg_match('/^OPNMGR_EMERGENCY_REMOVE=(\w+)(.*)$/m', (string)$t['rm_result'], $m)) {
+                if ($m[1] === 'ok') {
+                    emergency_removal_confirmed($b, $t, trim('The firewall confirmed the removal ' . trim($m[2])));
+                    $stats['removed']++;
+                } else {
+                    emergency_removal_failed($b, $t, (int)$t['remove_attempts'], 'The firewall reported: ' . trim($m[1] . $m[2]));
+                    $stats['remove_failed']++;
+                }
+            } elseif ($t['rm_id'] === null) {
+                emergency_removal_failed($b, $t, max(1, (int)$t['remove_attempts']), 'The removal command no longer exists');
+                $stats['remove_failed']++;
+            } elseif (in_array($t['rm_status'], ['failed', 'cancelled', 'expired', 'completed'], true)) {
+                emergency_removal_failed($b, $t, max(1, (int)$t['remove_attempts']), 'The removal command ' . $t['rm_status'] . ' without confirming the removal');
+                $stats['remove_failed']++;
             }
         }
+        // Automatic retries, due and not exhausted, for blocks still being removed.
+        $due = db()->query("SELECT t.*, f.customer_id FROM emergency_block_targets t JOIN emergency_blocks b ON b.id = t.block_id JOIN firewalls f ON f.id = t.firewall_id
+                             WHERE b.status = 'removing' AND t.status = 'remove_failed' AND t.next_retry_at IS NOT NULL AND t.next_retry_at <= NOW()
+                               AND t.remove_attempts < " . emergency_remove_max_attempts())->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($due as $t) {
+            $b = $block((int)$t['block_id']);
+            $touched[(int)$t['block_id']] = true;
+            emergency_queue_removal($b, $t, 'automatic retry');
+            $stats['retried']++;
+        }
+        foreach (db()->query("SELECT id FROM emergency_blocks WHERE status = 'removing'")->fetchAll(PDO::FETCH_COLUMN) as $id) {
+            $stats['finished'] += emergency_finalize_removal((int)$id) ? 1 : 0;
+        }
+        // Expiry applies to active blocks only: a block being removed keeps its removal state until confirmed.
         $exp = db()->query("SELECT id FROM emergency_blocks WHERE status = 'active' AND expires_at IS NOT NULL AND expires_at <= NOW()")->fetchAll(PDO::FETCH_COLUMN);
         foreach ($exp as $id) {
-            db()->prepare("UPDATE emergency_blocks SET status = 'expired' WHERE id = ?")->execute([(int)$id]);
+            $u = db()->prepare("UPDATE emergency_blocks SET status = 'expired' WHERE id = ? AND status = 'active'");
+            $u->execute([(int)$id]);
+            if ($u->rowCount() === 0) { continue; }
             db()->prepare("UPDATE emergency_block_targets SET status = 'expired', detail = 'Expired (the firewall removes the entry itself)'
                             WHERE block_id = ? AND status IN ('enforced', 'queued')")->execute([(int)$id]);
+            $fws = db()->prepare('SELECT firewall_id FROM emergency_block_targets WHERE block_id = ?');
+            $fws->execute([(int)$id]);
             audit_log('security.emergency.expire', ['actor_type' => 'system', 'object_type' => 'emergency_block', 'object_id' => (string)$id,
-                'message' => "Emergency block #{$id} expired"]);
+                'message' => "Emergency block #{$id} expired", 'metadata' => ['block_id' => (int)$id, 'firewalls' => array_map('intval', $fws->fetchAll(PDO::FETCH_COLUMN))]]);
             $stats['expired']++;
         }
         return $stats;

@@ -5,7 +5,8 @@ requireLogin();
 header('Content-Type: application/json');
 
 try {
-    // Get all firewalls
+    // Firewalls inside the user's customer scope
+    [$scopeWhere, $scopeParams] = scope_sql('customer_id');
     $stmt = db()->prepare('
         SELECT 
             id, 
@@ -20,10 +21,11 @@ try {
             uptime,
             wan_ip,
             lan_ip
-        FROM firewalls 
+        FROM firewalls
+        WHERE ' . $scopeWhere . '
         ORDER BY hostname ASC
     ');
-    $stmt->execute();
+    $stmt->execute($scopeParams);
     $firewalls = $stmt->fetchAll(PDO::FETCH_ASSOC);
     
     // Format the data

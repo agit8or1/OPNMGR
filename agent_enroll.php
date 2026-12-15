@@ -86,6 +86,45 @@ try {
 
     $firewall_id = $enrollment['firewall_id'];
 
+    // An enrolment key is issued for one firewall (api/enrollment_key.php).
+    // A token with none came from the retired shell installer's token
+    // generator; redeeming it here used to "succeed" while updating nothing.
+    $fwStmt = $pdo->prepare('
+        SELECT id, COALESCE(hardware_id, "") AS hardware_id,
+               (last_checkin IS NOT NULL
+                AND last_checkin > DATE_SUB(NOW(), INTERVAL GREATEST(600, 3 * COALESCE(checkin_interval, 180)) SECOND)) AS agent_active
+        FROM firewalls WHERE id = ? FOR UPDATE
+    ');
+    $fwStmt->execute([(int)$firewall_id]);
+    $target = $firewall_id ? $fwStmt->fetch(PDO::FETCH_ASSOC) : false;
+    if (!$target) {
+        $refuse(400, 'This enrollment key is not bound to a firewall. Create a new key on the firewall\'s page in OPNManager.');
+    }
+
+    // Re-enrolment. The same device (a reinstall keeps its hardware id, see
+    // tests/agent_reinstall_command_test.php) may always redeem a new key. A
+    // *different* device may take over the record only once the agent pinned
+    // there has gone quiet (no check-in for three intervals, at least ten
+    // minutes): replacing hardware means the old box is off. While that agent
+    // is still checking in, a leaked or mistakenly pasted key would otherwise
+    // re-pin the record and lock the real agent out. The token is not consumed
+    // by the refusal (the transaction rolls back), so it can be used once the
+    // old agent has been stopped.
+    $pinned = (string)$target['hardware_id'];
+    if ($pinned !== '' && !hash_equals($pinned, $hardware_id) && (int)$target['agent_active'] === 1) {
+        $pdo->rollBack();
+        if (function_exists('audit_log_agent')) {
+            audit_log_agent('agent.enroll.repin_refused', (int)$firewall_id, [
+                'success' => false,
+                'message' => 'Enrolment refused: a different device is already enrolled and its agent is checking in',
+            ]);
+        }
+        http_response_code(409);
+        echo json_encode(['success' => false, 'message' => 'This firewall is already enrolled to another device whose agent is still checking in. '
+            . 'Stop that agent (or wait until it has been silent for a few check-in intervals), then enrol again with this key.']);
+        exit;
+    }
+
     // Update the firewall with the hardware_id and mark it as enrolled
     $stmt = $pdo->prepare('
         UPDATE firewalls

@@ -6,17 +6,6 @@ requireAdmin();
 
 include __DIR__ . '/inc/header.php';
 
-// Generate a unique enrollment token
-$enrollment_token = bin2hex(random_bytes(32));
-// Store token in database
-$stmt = db()->prepare('INSERT INTO enrollment_tokens (token, expires_at) VALUES (?, DATE_ADD(NOW(), INTERVAL 24 HOUR))');
-$stmt->execute([$enrollment_token]);
-
-// Built from this installation's configured URL, not the request's Host header
-// and scheme: a plain-http page produced an http:// installer URL.
-$enrollment_url = opnmgr_server_url() . '/enroll_firewall.php?action=download&token=' . $enrollment_token;
-$wget_command = 'pkg update && pkg install -y wget && wget -q -O /tmp/opnsense_enroll.sh "' . $enrollment_url . '" && chmod +x /tmp/opnsense_enroll.sh && bash /tmp/opnsense_enroll.sh';
-
 $server_url = opnmgr_server_url();
 // Shown only once the matching agent package is verified and staged; until
 // then the page says why and how to fix it (inc/agent_package.php).
@@ -135,80 +124,11 @@ $customer_names = db()->query('SELECT name FROM customers ORDER BY name')->fetch
 
                     <div class="card card">
                         <div class="card-header">
-                            <h5 class="mb-0"><i class="fas fa-terminal me-2"></i>Legacy Enrollment Script</h5>
+                            <h5 class="mb-0"><i class="fas fa-terminal me-2"></i>Legacy Enrollment Script (retired)</h5>
                         </div>
                         <div class="card-body">
-                            <p class="text-muted">The older method: run a script on the firewall over SSH. Use the agent plugin above unless you need this.</p>
-
-                            <div class="accordion" id="installationAccordion">
-                                <div class="accordion-item">
-                                    <h2 class="accordion-header">
-                                        <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#step1" aria-expanded="true">
-                                            <strong>Step 1:</strong> ⚡ Ultra-Simple One-Command Enrollment
-                                        </button>
-                                    </h2>
-                                    <div id="step1" class="accordion-collapse collapse show" data-bs-parent="#installationAccordion">
-                                        <div class="accordion-body">
-                                            <div class="alert alert-success">
-                                                <strong>🚀 Simplest Method:</strong> Copy the wget command below and paste it directly into your OPNsense SSH session. That's it!
-                                            </div>
-
-                                            <p><strong>Copy this single command</strong> and paste it into your SSH session:</p>
-                                            <div class="border p-3 rounded mb-3">
-                                                <input type="text" class="form-control text-mono text-sm" id="wgetCommand" aria-label="Enrolment command" value="<?php echo htmlspecialchars($wget_command); ?>" readonly>
-                                            </div>
-
-                                            <div class="d-flex gap-2 mb-3">
-                                                <button class="btn btn-success btn-sm" onclick="copyWgetCommand()">
-                                                    <i class="fas fa-copy me-1"></i>Copy Wget Command
-                                                </button>
-                                                <button class="btn btn-primary btn-sm" onclick="selectWgetCommand()">
-                                                    <i class="fas fa-mouse-pointer me-1"></i>Select All
-                                                </button>
-                                            </div>
-
-                                            <div class="alert alert-info">
-                                                <strong>What this command does:</strong>
-                                                <ul class="mb-0 mt-2">
-                                                    <li>Updates package repositories</li>
-                                                    <li>Installs wget if needed</li>
-                                                    <li>Downloads the enrollment script</li>
-                                                    <li>Makes it executable</li>
-                                                    <li><strong>Runs it with bash</strong> (fixes shell compatibility)</li>
-                                                </ul>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="accordion-item">
-                                    <h2 class="accordion-header">
-                                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#step2">
-                                            <strong>Step 2:</strong> Manual Method (Alternative)
-                                        </button>
-                                    </h2>
-                                    <div id="step2" class="accordion-collapse collapse" data-bs-parent="#installationAccordion">
-                                        <div class="accordion-body">
-                                            <p>If the one-command method doesn't work, you can do it manually:</p>
-                                            <ol>
-                                                <li>Download the script using the button below</li>
-                                                <li>Transfer it to your OPNsense firewall (USB drive, SCP, etc.)</li>
-                                                <li>SSH into your firewall and run: <code>bash opnsense_enroll.sh</code></li>
-                                            </ol>
-
-                                            <div class="d-flex gap-2 mb-3">
-                                                <a href="<?php echo htmlspecialchars($enrollment_url); ?>" class="btn btn-primary" target="_blank">
-                                                    <i class="fas fa-download me-1"></i>Download Enrollment Script
-                                                </a>
-                                            </div>
-
-                                            <div class="alert alert-warning">
-                                                <strong>Note:</strong> The downloaded script will be valid for 24 hours. Make sure to use it within that timeframe.
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
+                            <p class="text-muted mb-0">The one-command shell enrollment script has been retired: it never installed a working agent.
+                                Use the agent plugin and its enrollment key above.</p>
                         </div>
                     </div>
                 </div>
@@ -222,8 +142,8 @@ $customer_names = db()->query('SELECT name FROM customers ORDER BY name')->fetch
                             <div class="alert alert-info">
                                 <h6><i class="fas fa-clock me-2"></i>Process Overview</h6>
                                 <ul class="mb-0">
-                                    <li>Script runs in ~2 minutes</li>
-                                    <li>Firewall appears in your list automatically</li>
+                                    <li>Create the firewall, then paste its key into the agent plugin</li>
+                                    <li>The firewall checks in on its own</li>
                                     <li>No manual configuration needed</li>
                                     <li>Secure token-based authentication</li>
                                 </ul>
@@ -232,8 +152,8 @@ $customer_names = db()->query('SELECT name FROM customers ORDER BY name')->fetch
                             <div class="alert alert-warning">
                                 <h6><i class="fas fa-shield-alt me-2"></i>Security Notes</h6>
                                 <ul class="mb-0">
-                                    <li>Each enrollment token is unique</li>
-                                    <li>Tokens expire after 24 hours</li>
+                                    <li>Each enrollment key is single-use</li>
+                                    <li>Keys expire after 24 hours</li>
                                     <li>All communication is encrypted</li>
                                     <li>No sensitive data is stored</li>
                             <div class="alert alert-danger">
@@ -312,31 +232,6 @@ function copyAgentEnrollKey(btn) {
     const originalHtml = btn.innerHTML;
     btn.innerHTML = '<i class="fas fa-check me-1"></i>Copied!';
     setTimeout(() => { btn.innerHTML = originalHtml; }, 2000);
-}
-
-function copyWgetCommand() {
-    const input = document.getElementById('wgetCommand');
-    input.select();
-    input.setSelectionRange(0, 99999);
-    document.execCommand('copy');
-
-    const btn = event.target.closest('button');
-    const originalText = btn.innerHTML;
-    btn.innerHTML = '<i class="fas fa-check me-1"></i>Copied!';
-    btn.classList.remove('btn-success');
-    btn.classList.add('btn-success');
-
-    setTimeout(() => {
-        btn.innerHTML = originalText;
-        btn.classList.remove('btn-success');
-        btn.classList.add('btn-success');
-    }, 2000);
-}
-
-function selectWgetCommand() {
-    const input = document.getElementById('wgetCommand');
-    input.select();
-    input.setSelectionRange(0, 99999);
 }
 </script>
 

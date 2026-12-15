@@ -28,8 +28,11 @@ $code = fn(string $text) => implode("\n", array_filter(explode("\n", $text), fn(
 echo "Database credentials\n";
 check('ci.yml passes no password to a mysql client', !preg_match('/mysql(dump)?\b[^\n]*\s-p\S/', $ci));
 check('ci.yml keeps no fixed root password beyond the bootstrap value', !str_contains($ci, 'ci-root'));
-check('both database jobs rotate the password before use and remove it at the end',
-    substr_count($ci, 'scripts/ci/db_credentials.sh setup') === 2 && substr_count($ci, 'scripts/ci/db_credentials.sh cleanup') === 2);
+// One per job with a MariaDB service (security-tests, upgrade-path and, since the coverage job, coverage).
+$dbJobs = substr_count($ci, 'image: mariadb');
+check("every database job ({$dbJobs}) rotates the password before use and removes it at the end",
+    $dbJobs >= 3 && substr_count($ci, 'scripts/ci/db_credentials.sh setup') === $dbJobs
+    && substr_count($ci, 'scripts/ci/db_credentials.sh cleanup') === $dbJobs);
 $cred = $read('scripts/ci/db_credentials.sh');
 check('the rotation sends ALTER USER on standard input and masks the value',
     str_contains($cred, '::add-mask::') && preg_match('/printf "ALTER USER[^\n]*\n?[^\n]*\|\s*\n?\s*mysql/s', $cred) === 1);
@@ -135,6 +138,33 @@ check('the map endpoint applies customer scope', str_contains($read('api/get_map
 check('the map endpoint uses cached geolocation with a per-request budget',
     str_contains($read('api/get_map_locations.php'), 'geoip_lookup_cached(') && str_contains($read('api/get_map_locations.php'), 'geoip_server_location_cached()'));
 
+
+echo "Code coverage is measured in its own job and reported honestly\n";
+check('ci.yml runs the coverage job', str_contains($code($ci), 'php scripts/ci/coverage.php run') && substr_count($code($ci), 'coverage: pcov') === 1);
+check('every other job keeps coverage: none',
+    substr_count($code($ci), 'coverage: none') === substr_count($code($ci), 'shivammathur/setup-php@') - 1);
+$covTmp = sys_get_temp_dir() . '/opnmgr-cov-' . getmypid();
+@mkdir("{$covTmp}/data", 0700, true);
+$covRun = function (string $dir) use ($R) {
+    $out = []; $rc = 0;
+    exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("{$R}/scripts/ci/coverage.php") . ' report --data=' . escapeshellarg($dir)
+        . ' --json=' . escapeshellarg("{$dir}/../c.json") . ' 2>&1', $out, $rc);
+    return [$rc, json_decode((string)@file_get_contents("{$dir}/../c.json"), true)];
+};
+[$rc] = $covRun("{$covTmp}/data");
+check('coverage report refuses an empty data directory (no 0% or 100% from a broken setup)', $rc === 2);
+// Two processes: a line counts as covered if either executed it.
+file_put_contents("{$covTmp}/data/1.json", json_encode(['inc/a.php' => [3 => 1, 4 => -1, 5 => -1], 'api/b.php' => [1 => -1]]));
+file_put_contents("{$covTmp}/data/2.json", json_encode(['inc/a.php' => [3 => -1, 4 => 1, 5 => -1], 'api/b.php' => [1 => -1, 2 => 1]]));
+[$rc, $cov] = $covRun("{$covTmp}/data");
+check('coverage report merges processes line by line',
+    $rc === 0 && ($cov['files']['inc/a.php']['covered'] ?? 0) === 2 && ($cov['files']['inc/a.php']['executable'] ?? 0) === 3
+    && ($cov['totals']['lines_covered'] ?? 0) === 3 && ($cov['totals']['lines_executable'] ?? 0) === 5 && ($cov['totals']['percent'] ?? 0) == 60.0,
+    json_encode($cov['totals'] ?? null));
+check('coverage report lists tracked application files no suite loaded',
+    in_array('system_update.php', $cov['unloaded'] ?? [], true) && !in_array('inc/a.php', $cov['unloaded'] ?? [], true)
+    && !preg_grep('#^(vendor|tests)/#', $cov['unloaded'] ?? []));
+exec('rm -rf ' . escapeshellarg($covTmp));
 
 echo "Cited files are in git\n";
 // A file that exists only in a working copy passes dev_status --check locally and breaks CI (3.98.0: an

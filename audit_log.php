@@ -7,6 +7,8 @@
  * Reading the audit trail is available to every staff role, including Read Only:
  * oversight is the point of an audit log, and it never contains credential
  * material (audit_scrub_metadata() strips it before the row is written).
+ * A user limited to some customers (inc/scope.php) reads only the rows about those customers' firewalls, plus their
+ * own rows that name no firewall or customer; unrestricted users and administrators read everything.
  */
 
 require_once __DIR__ . '/inc/bootstrap.php';
@@ -67,6 +69,25 @@ if ($f_search !== '') {
     array_push($params, $like, $like, $like, $like);
 }
 
+// Customer scope: a user limited to some customers sees the rows about their
+// firewalls, customers and sites, and their own actions that concern no
+// customer (sign-ins, profile changes). Rows about other customers and other
+// people's installation-wide actions stay with unrestricted staff.
+if (scope_customer_ids() !== null) {
+    [$sw_f, $sp_f] = scope_sql('sf.customer_id');
+    [$sw_c, $sp_c] = scope_sql('a.customer_id');
+    [$sw_s, $sp_s] = scope_sql('ss.customer_id');
+    $where[] = "(
+        (a.firewall_id IS NOT NULL AND EXISTS (SELECT 1 FROM firewalls sf WHERE sf.id = a.firewall_id AND {$sw_f}))
+        OR (a.firewall_id IS NULL AND a.customer_id IS NOT NULL AND {$sw_c})
+        OR (a.firewall_id IS NULL AND a.customer_id IS NULL AND a.site_id IS NOT NULL
+            AND EXISTS (SELECT 1 FROM sites ss WHERE ss.id = a.site_id AND {$sw_s}))
+        OR (a.firewall_id IS NULL AND a.customer_id IS NULL AND a.site_id IS NULL AND a.user_id = ?)
+    )";
+    array_push($params, ...$sp_f, ...$sp_c, ...$sp_s);
+    $params[] = (int)($_SESSION['user_id'] ?? 0);
+}
+
 $where_sql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
 
 // --- data ------------------------------------------------------------------
@@ -97,7 +118,10 @@ try {
     // Filter dropdowns
     $actions   = db()->query('SELECT DISTINCT action FROM audit_log ORDER BY action')->fetchAll(PDO::FETCH_COLUMN);
     $users     = db()->query('SELECT id, username FROM users ORDER BY username')->fetchAll(PDO::FETCH_ASSOC);
-    $firewalls = db()->query('SELECT id, hostname FROM firewalls ORDER BY hostname')->fetchAll(PDO::FETCH_ASSOC);
+    [$fw_w, $fw_p] = scope_sql('customer_id');
+    $fwq = db()->prepare("SELECT id, hostname FROM firewalls WHERE {$fw_w} ORDER BY hostname");
+    $fwq->execute($fw_p);
+    $firewalls = $fwq->fetchAll(PDO::FETCH_ASSOC);
 } catch (Throwable $e) {
     error_log('audit_log.php: ' . $e->getMessage());
     $error = 'Could not load the audit log.';

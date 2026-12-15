@@ -25,13 +25,16 @@ $firewall_id = isset($_GET['firewall_id']) ? (int)$_GET['firewall_id'] : 0;
 // Get firewall details
 $firewall = null;
 if ($firewall_id > 0) {
+    require_firewall_scope($firewall_id);
     $stmt = db()->prepare("SELECT * FROM firewalls WHERE id = ?");
     $stmt->execute([$firewall_id]);
     $firewall = $stmt->fetch();
 }
 
 // Get all firewalls for dropdown
-$stmt = db()->query("SELECT id, hostname, wan_ip, wan_interface_stats FROM firewalls ORDER BY hostname");
+[$fwScope, $fwParams] = scope_sql('customer_id');
+$stmt = db()->prepare("SELECT id, hostname, wan_ip, wan_interface_stats FROM firewalls WHERE {$fwScope} ORDER BY hostname");
+$stmt->execute($fwParams);
 $firewalls = $stmt->fetchAll();
 // Everything that might redirect has run; start the page.
 require_once __DIR__ . '/inc/header.php';

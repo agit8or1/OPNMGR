@@ -245,6 +245,21 @@ capability denies and is logged; a corrupted session role falls back to `readonl
 Structured commands derive their required capability from the catalogue's risk level, so
 a technician can restart a service but not reboot a firewall or stop services.
 
+## Customer scope
+
+Roles say what a user may do; customer scopes (`inc/scope.php`, Users page) say to which customers. A technician or
+read-only user with scope rows is limited to those customers; administrators and users without rows are unrestricted;
+firewalls without a customer are visible only to unrestricted users. Since 3.119.0 the scope is enforced on every page
+and API endpoint that takes an object id (firewall, backup, command, customer, saved VPN design, emergency block,
+policy assignment or variable) with `require_firewall_scope()` / `scope_firewall_denied()`, and on every list, search,
+count, dashboard widget and the audit log with `scope_sql()`. An out-of-scope object answers exactly like a missing one
+(404 or "not found"), so ids cannot be probed. Objects that span customers (saved VPN designs, multi-customer emergency
+blocks) are readable in full only by users whose scope covers all their customers; a partially covered emergency block
+shows only the in-scope firewalls. Regression suites: `tests/scope_api_test.php`, `tests/scope_lists_test.php`,
+`tests/scope_pages_test.php`, `tests/vpn_design_isolation_test.php`, `tests/emergency_block_test.php`.
+
+Configuration search and the drift view never display or match secret values (`inc/config_secrets.php`), for any role.
+
 ---
 
 ## Sessions

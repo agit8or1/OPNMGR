@@ -34,12 +34,43 @@ foreach (['backup_file', 'backup', 'config', 'file'] as $field) {
     }
 }
 
+// Bounds before any work. The deployed agents' queued backup command
+// (build_backup_upload_command) signs sha256 of the uploaded file only; the
+// form fields beside it (firewall_id, backup_id, hardware_id) are not covered
+// by the signature, and binding them in would refuse every deployed agent. So
+// they are held to the exact shape that command sends instead: identity is
+// re-checked by authenticateAgentRequest(), and backup_id only ever selects a
+// row of the authenticated firewall (store_firewall_backup()).
+$maxBytes = backup_max_bytes();
+$refuseUpload = function (int $status, string $message) {
+    http_response_code($status);
+    echo json_encode(['success' => false, 'message' => $message]);
+    exit;
+};
+if ((int)($_SERVER['CONTENT_LENGTH'] ?? 0) > $maxBytes + 65536) {
+    // Checked before the file is hashed: an oversized body costs nothing more.
+    $refuseUpload(413, 'Backup exceeds the configured maximum size');
+}
+if (count($_POST) > 16 || count($_FILES) > 1) {
+    $refuseUpload(400, 'Unexpected upload fields');
+}
+foreach (['firewall_id' => '/^[0-9]{1,10}$/D', 'backup_id' => '/^[0-9]{1,10}$/D',
+          'hardware_id' => '/^[A-Za-z0-9_.:-]{1,64}$/D'] as $field => $pattern) {
+    if (isset($_POST[$field]) && (!is_scalar($_POST[$field]) || !preg_match($pattern, (string)$_POST[$field]))) {
+        $refuseUpload(400, 'Invalid ' . $field);
+    }
+}
+
 // Multipart upload: credentials arrive as form fields and headers, not a JSON
 // body, and php://input is empty - so a signed upload signs sha256 of the
 // uploaded file instead of the raw body (3.85.0).
 $bodySha = null;
 if ($uploaded !== null && ($uploaded['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK
     && is_readable((string)($uploaded['tmp_name'] ?? ''))) {
+    $actualSize = @filesize((string)$uploaded['tmp_name']);
+    if ($actualSize === false || $actualSize > $maxBytes) {
+        $refuseUpload(413, 'Backup exceeds the configured maximum size');
+    }
     $bodySha = hash_file('sha256', (string)$uploaded['tmp_name']) ?: null;
 }
 $firewall    = authenticateAgentRequest($_POST, $bodySha !== null ? ['body_sha256' => $bodySha] : []);

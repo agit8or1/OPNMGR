@@ -21,6 +21,11 @@ if ($firewall_id <= 0) {
     exit;
 }
 
+// Opening a firewall's web UI is a tunnel operation, and only on a firewall
+// in the user's customer scope.
+require_permission('tunnel.open', ['firewall_id' => $firewall_id]);
+require_firewall_scope($firewall_id);
+
 // Confirm the target exists before anything is queued against it.
 $fw_stmt = db()->prepare('SELECT id, hostname FROM firewalls WHERE id = ?');
 $fw_stmt->execute([$firewall_id]);

@@ -82,6 +82,8 @@ $csv = function (array $extra = [], array $drop = []) {
 };
 $srv = ['body' => $csv(), 'months' => [date('Y-m') => true]];
 $seen = [];
+// Each download hop is resolved and pinned before the seam is called; keep that off the network.
+$GLOBALS['OPNMGR_INTEGRATION_RESOLVER'] = fn(string $host) => ['93.184.216.34'];
 $GLOBALS['SECURITY_FEED_TRANSPORT'] = function (string $url) use (&$srv, &$seen) {
     $seen[] = $url;
     foreach ($srv['months'] as $m => $_) {

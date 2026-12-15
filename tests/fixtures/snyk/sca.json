@@ -1,0 +1,14 @@
+{
+  "ok": false,
+  "dependencyCount": 42,
+  "packageManager": "composer",
+  "projectName": "example/opnmanager",
+  "summary": "4 vulnerable dependency paths",
+  "uniqueCount": 4,
+  "vulnerabilities": [
+    {"id": "SNYK-PHP-EXAMPLE-0001", "title": "Cross-site Scripting (XSS)", "severity": "critical", "packageName": "example/a", "version": "1.0.0"},
+    {"id": "SNYK-PHP-EXAMPLE-0002", "title": "Prototype Pollution", "severity": "high", "packageName": "example/b", "version": "2.1.0"},
+    {"id": "SNYK-PHP-EXAMPLE-0003", "title": "Regular Expression Denial of Service (ReDoS)", "severity": "medium", "packageName": "example/c", "version": "0.3.0"},
+    {"id": "SNYK-PHP-EXAMPLE-0004", "title": "Information Exposure", "severity": "low", "packageName": "example/d", "version": "4.0.0"}
+  ]
+}

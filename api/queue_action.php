@@ -25,6 +25,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     require_permission('command.view');
     $catalog = [];
     foreach (agent_command_catalog() as $id => $entry) {
+        if (!empty($entry['internal'])) {
+            continue;
+        }
         $catalog[$id] = [
             'label'    => $entry['label'],
             'category' => $entry['category'],
@@ -70,6 +73,24 @@ if (!is_array($parameters)) {
 if ($firewall_id <= 0 || $action === '') {
     http_response_code(400);
     echo json_encode(['success' => false, 'message' => 'Missing firewall_id or action']);
+    exit;
+}
+
+// Another customer's firewall is "not found", before anything about it (its
+// platform's verdict on the action) is built or echoed back.
+require_firewall_scope($firewall_id);
+
+// Manager-internal actions (an SSH key install) are queued by the manager's own
+// scripts only; no role may send one from the web, whatever its parameters.
+if (agent_action_is_internal($action)) {
+    audit_log('command.action', [
+        'success'     => false,
+        'firewall_id' => $firewall_id,
+        'message'     => 'Rejected structured action: internal action',
+        'metadata'    => ['action' => $action],
+    ]);
+    http_response_code(400);
+    echo json_encode(['success' => false, 'message' => 'Unknown action']);
     exit;
 }
 

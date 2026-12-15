@@ -157,27 +157,63 @@ if (!function_exists('enrollment_render_installer')) {
     }
 }
 
+if (!function_exists('enrollment_legacy_retired_message')) {
+    /**
+     * Why the legacy shell installer and its enrolment endpoints refuse.
+     *
+     * The installer (simple_enroll.sh) pinned hardware_id = "mac-<first MAC>"
+     * on the firewall it created, then fetched an agent that does not exist, so
+     * no real agent ever checked in. Within the first-claim window anyone who
+     * knew or guessed that MAC could check in as the firewall and collect its
+     * API key and signing secret. The supported path is the agent plugin's
+     * enrolment key (api/enrollment_key.php -> agent_enroll.php).
+     */
+    function enrollment_legacy_retired_message(): string {
+        return 'The legacy enrollment script has been retired. Add the firewall in OPNManager, '
+             . 'then enrol it with the OPNManager agent plugin and its enrollment key.';
+    }
+}
+
+if (!function_exists('enrollment_legacy_refuse')) {
+    /**
+     * Refuse a legacy enrolment request (JSON). Ends the request. Nothing is
+     * read from or written to the token or the firewall, so a token that was
+     * issued for the legacy flow is not consumed by being refused.
+     */
+    function enrollment_legacy_refuse(string $endpoint): void {
+        if (function_exists('audit_log')) {
+            audit_log('enrollment.legacy.refused', [
+                'actor_type' => 'anonymous', 'success' => false,
+                'message'    => 'Legacy enrolment request refused (' . $endpoint . ')',
+            ]);
+        }
+        http_response_code(410);
+        header('Content-Type: application/json');
+        echo json_encode(['success' => false, 'message' => enrollment_legacy_retired_message()]);
+        exit;
+    }
+}
+
 if (!function_exists('enrollment_serve_installer')) {
-    /** Shared HTTP handler for every installer endpoint. Ends the request. */
+    /**
+     * Shared HTTP handler for every legacy installer address. Ends the request.
+     *
+     * It no longer serves an installer: a script that exits with the reason,
+     * whatever the token. enrollment_render_installer() is kept (and tested) so
+     * that nothing it validated can come back unvalidated if it is ever revived.
+     */
     function enrollment_serve_installer(): void {
         header('Content-Type: text/plain; charset=utf-8');
         header('Cache-Control: no-store');
-        $token = $_GET['token'] ?? '';
-        $r = enrollment_render_installer(is_string($token) ? $token : '');
-        if (!$r['ok']) {
-            http_response_code($r['status']);
-            if (function_exists('audit_log')) {
-                audit_log('enrollment.installer.refused', [
-                    'actor_type' => 'anonymous', 'success' => false,
-                    'message'    => 'Enrollment installer refused (' . $r['reason'] . ')',
-                ]);
-            }
-            echo "# Error: " . $r['error'] . "\n";
-            echo "exit 1\n";
-            exit;
+        if (function_exists('audit_log')) {
+            audit_log('enrollment.installer.refused', [
+                'actor_type' => 'anonymous', 'success' => false,
+                'message'    => 'Enrollment installer refused (retired)',
+            ]);
         }
-        header('Content-Disposition: attachment; filename="opnsense_enroll.sh"');
-        echo $r['script'];
+        http_response_code(410);
+        echo "# Error: " . enrollment_legacy_retired_message() . "\n";
+        echo "exit 1\n";
         exit;
     }
 }

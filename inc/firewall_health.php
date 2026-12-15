@@ -22,6 +22,7 @@
  */
 
 require_once __DIR__ . '/audit.php';
+require_once __DIR__ . '/scope.php';
 
 if (!function_exists('health_clamp_float')) {
     /**
@@ -743,6 +744,17 @@ if (!function_exists('health_fleet_summary')) {
      */
     function health_fleet_summary(): array {
         $t = health_thresholds();
+        // Restricted to the signed-in user's customer scope; unrestricted
+        // users and system contexts count the whole fleet as before.
+        $scoped = scope_customer_ids() !== null;
+        [$sw, $sp] = scope_sql('f.customer_id');
+        $inScope = $scoped ? " AND firewall_id IN (SELECT f.id FROM firewalls f WHERE {$sw})" : '';
+        $sp = $scoped ? $sp : [];
+        $count = function (string $sql, array $params = []) use ($inScope, $sp): int {
+            $stmt = db()->prepare($sql . $inScope);
+            $stmt->execute(array_merge($params, $sp));
+            return (int)$stmt->fetchColumn();
+        };
         $summary = [
             'gateways_down'   => 0,
             'gateways_warn'   => 0,
@@ -754,40 +766,44 @@ if (!function_exists('health_fleet_summary')) {
         ];
 
         try {
-            $summary['gateways_down'] = (int)db()->query(
+            $summary['gateways_down'] = $count(
                 "SELECT COUNT(*) FROM firewall_gateways WHERE LOWER(status) IN ('down','force_down')"
-            )->fetchColumn();
-
-            $stmt = db()->prepare(
-                "SELECT COUNT(*) FROM firewall_gateways
-                  WHERE LOWER(status) IN ('loss','delay','degraded')
-                     OR loss_percent >= ? OR latency_ms >= ?"
             );
-            $stmt->execute([$t['gw_loss'], $t['gw_latency']]);
-            $summary['gateways_warn'] = (int)$stmt->fetchColumn();
+
+            $summary['gateways_warn'] = $count(
+                "SELECT COUNT(*) FROM firewall_gateways
+                  WHERE (LOWER(status) IN ('loss','delay','degraded')
+                     OR loss_percent >= ? OR latency_ms >= ?)",
+                [$t['gw_loss'], $t['gw_latency']]
+            );
 
             // Monitored tunnels only (3.101.4): clients going down is normal unless someone switched them on.
             require_once __DIR__ . '/vpn/alerts.php';
-            $summary['vpn_down'] = array_sum(vpn_monitored_down());
+            $ids = null;
+            if ($scoped) {
+                $q = db()->prepare("SELECT f.id FROM firewalls f WHERE {$sw}");
+                $q->execute($sp);
+                $ids = array_map('intval', $q->fetchAll(PDO::FETCH_COLUMN));
+            }
+            $summary['vpn_down'] = array_sum(vpn_monitored_down($ids));
 
-            $summary['services_stopped'] = (int)db()->query(
+            $summary['services_stopped'] = $count(
                 'SELECT COUNT(*) FROM firewall_services WHERE enabled = 1 AND running = 0'
-            )->fetchColumn();
-
-            $summary['certs_expired'] = (int)db()->query(
-                'SELECT COUNT(*) FROM firewall_certificates WHERE days_remaining IS NOT NULL AND days_remaining < 0 AND ' . health_cert_in_use_sql()
-            )->fetchColumn();
-
-            $stmt = db()->prepare(
-                'SELECT COUNT(*) FROM firewall_certificates
-                  WHERE days_remaining IS NOT NULL AND days_remaining >= 0 AND days_remaining <= ? AND ' . health_cert_in_use_sql()
             );
-            $stmt->execute([$t['cert_medium']]);
-            $summary['certs_expiring'] = (int)$stmt->fetchColumn();
 
-            $summary['carp_init'] = (int)db()->query(
+            $summary['certs_expired'] = $count(
+                'SELECT COUNT(*) FROM firewall_certificates WHERE days_remaining IS NOT NULL AND days_remaining < 0 AND ' . health_cert_in_use_sql()
+            );
+
+            $summary['certs_expiring'] = $count(
+                'SELECT COUNT(*) FROM firewall_certificates
+                  WHERE days_remaining IS NOT NULL AND days_remaining >= 0 AND days_remaining <= ? AND ' . health_cert_in_use_sql(),
+                [$t['cert_medium']]
+            );
+
+            $summary['carp_init'] = $count(
                 "SELECT COUNT(*) FROM firewall_carp WHERE state = 'INIT'"
-            )->fetchColumn();
+            );
         } catch (Throwable $e) {
             error_log('OPNMGR: health_fleet_summary failed: ' . $e->getMessage());
         }
@@ -805,18 +821,19 @@ if (!function_exists('health_gateway_flapping')) {
      * show it.
      */
     function health_gateway_flapping(int $hours = 24, int $minTransitions = 4): array {
+        [$sw, $sp] = scope_sql('f.customer_id');
         try {
             $stmt = db()->prepare(
                 'SELECT e.firewall_id, f.hostname, e.gateway_name, COUNT(*) AS transitions,
                         MAX(e.occurred_at) AS last_change
                    FROM firewall_gateway_events e
                    JOIN firewalls f ON f.id = e.firewall_id
-                  WHERE e.occurred_at >= (NOW() - INTERVAL ? HOUR)
+                  WHERE e.occurred_at >= (NOW() - INTERVAL ? HOUR) AND ' . $sw . '
                   GROUP BY e.firewall_id, f.hostname, e.gateway_name
                  HAVING transitions >= ?
                   ORDER BY transitions DESC'
             );
-            $stmt->execute([$hours, $minTransitions]);
+            $stmt->execute(array_merge([$hours], $sp, [$minTransitions]));
             return $stmt->fetchAll(PDO::FETCH_ASSOC);
         } catch (Throwable $e) {
             error_log('OPNMGR: health_gateway_flapping failed: ' . $e->getMessage());
@@ -832,6 +849,7 @@ if (!function_exists('health_expiring_certificates')) {
     function health_expiring_certificates(?int $withinDays = null): array {
         $t = health_thresholds();
         $within = $withinDays ?? $t['cert_medium'];
+        [$sw, $sp] = scope_sql('f.customer_id');
 
         try {
             $stmt = db()->prepare(
@@ -839,10 +857,10 @@ if (!function_exists('health_expiring_certificates')) {
                    FROM firewall_certificates c
                    JOIN firewalls f ON f.id = c.firewall_id
                    LEFT JOIN customers cu ON cu.id = f.customer_id
-                  WHERE c.days_remaining IS NOT NULL AND c.days_remaining <= ? AND ' . health_cert_in_use_sql('c') . '
+                  WHERE c.days_remaining IS NOT NULL AND c.days_remaining <= ? AND ' . health_cert_in_use_sql('c') . ' AND ' . $sw . '
                   ORDER BY c.days_remaining'
             );
-            $stmt->execute([$within]);
+            $stmt->execute(array_merge([$within], $sp));
             return $stmt->fetchAll(PDO::FETCH_ASSOC);
         } catch (Throwable $e) {
             error_log('OPNMGR: health_expiring_certificates failed: ' . $e->getMessage());
@@ -935,7 +953,8 @@ if (!function_exists('agent_health_fleet')) {
                 $latest = $target['ok'] ? $target['version'] : '';
             }
 
-            $rows = db()->query("
+            [$sw, $sp] = scope_sql('f.customer_id');
+            $stmt = db()->prepare("
                 SELECT f.id, f.hostname, f.status, f.agent_version, f.last_checkin,
                        f.checkin_interval, f.agent_auth_failures, f.agent_last_auth_failure_at,
                        f.agent_signing_supported, f.agent_clock_skew_seconds,
@@ -944,8 +963,11 @@ if (!function_exists('agent_health_fleet')) {
                        TIMESTAMPDIFF(SECOND, f.last_checkin, NOW()) AS seconds_since_checkin
                   FROM firewalls f
                   LEFT JOIN customers c ON c.id = f.customer_id
+                 WHERE {$sw}
                  ORDER BY f.hostname
-            ")->fetchAll(PDO::FETCH_ASSOC);
+            ");
+            $stmt->execute($sp);
+            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
             foreach ($rows as &$r) {
                 $r['latest_agent_version'] = $latest;

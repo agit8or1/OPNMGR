@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.117.0.
+-- Generated from the reference installation for OPNManager v3.119.0.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -1045,15 +1045,20 @@ CREATE TABLE IF NOT EXISTS `emergency_block_targets` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `block_id` int(11) NOT NULL,
   `firewall_id` int(11) NOT NULL,
-  `status` enum('queued','enforced','failed','not_ready','refused','removing','removed','expired') NOT NULL DEFAULT 'queued',
+  `status` enum('queued','enforced','failed','not_ready','refused','removing','remove_failed','removed','expired') NOT NULL DEFAULT 'queued',
   `command_id` int(11) DEFAULT NULL,
   `remove_command_id` int(11) DEFAULT NULL,
   `detail` varchar(500) DEFAULT NULL,
   `confirmed_at` datetime DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL ON UPDATE current_timestamp(),
+  `remove_attempts` int(11) NOT NULL DEFAULT 0 COMMENT 'Removal commands sent for this firewall',
+  `next_retry_at` datetime DEFAULT NULL COMMENT 'When emergency_reconcile retries a failed removal; NULL = no automatic retry',
+  `last_error` varchar(500) DEFAULT NULL COMMENT 'Why the last removal attempt failed',
+  `removed_at` datetime DEFAULT NULL COMMENT 'When the firewall confirmed the removal',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uniq_block_fw` (`block_id`,`firewall_id`),
-  KEY `idx_fw` (`firewall_id`,`status`)
+  KEY `idx_fw` (`firewall_id`,`status`),
+  KEY `idx_retry` (`status`,`next_retry_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -1067,7 +1072,7 @@ CREATE TABLE IF NOT EXISTS `emergency_blocks` (
   `ticket` varchar(128) DEFAULT NULL,
   `duration_seconds` int(11) DEFAULT NULL COMMENT 'NULL = permanent',
   `expires_at` datetime DEFAULT NULL,
-  `status` enum('active','expired','removed') NOT NULL DEFAULT 'active',
+  `status` enum('active','removing','expired','removed') NOT NULL DEFAULT 'active',
   `created_by` varchar(64) DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `removed_by` varchar(64) DEFAULT NULL,
@@ -3096,10 +3101,15 @@ CREATE TABLE IF NOT EXISTS `vpn_designs` (
   `design` text NOT NULL,
   `layout` text DEFAULT NULL,
   `created_by` varchar(64) NOT NULL DEFAULT '',
+  `owner_user_id` int(11) DEFAULT NULL,
+  `customer_id` int(11) DEFAULT NULL COMMENT 'Set when the design covers exactly one customer',
+  `scope_key` varchar(191) NOT NULL DEFAULT 'u' COMMENT 'Sorted customer ids of the referenced firewalls, u = a firewall without customer',
+  `visibility` enum('private','customer_read','customer_edit') NOT NULL DEFAULT 'private',
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_vpn_design_name` (`name`)
+  UNIQUE KEY `uq_vpn_design_scope_name` (`scope_key`,`name`),
+  KEY `idx_vpn_design_customer` (`customer_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -3668,4 +3678,6 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0059_v
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0060_vpn_openvpn_site_to_site.sql', '8892beeb3b0461120d7d9ab5cb02a54e79e563aa69a6f7264863235a1eb0fb4e');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0062_connect_qc_responder.sql', '984a65f318fd88c3192c82039046323c00a42c3d74702209c3160eeabcadcf9d');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0063_tunnel_origin_tokens.sql', '4a18975bef6ebd46e60a6960f64e93ae50118b18048036b4b8cd018f70507ef5');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0064_vpn_design_ownership.sql', '77c3d227e4089753f73e26f884120d73e98e744c023611459c0ab4678b742d4f');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0065_emergency_unblock_confirmation.sql', '870d763ac0194b645b7fd84f9a896cef9f6bbae6e30dbaaf6e48e61319736ef7');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

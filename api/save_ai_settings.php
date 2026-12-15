@@ -25,6 +25,7 @@ if (!$firewall_id) {
     echo json_encode(['success' => false, 'error' => 'Firewall ID required']);
     exit;
 }
+require_firewall_scope($firewall_id);
 
 // Validate scan_frequency
 if (!in_array($scan_frequency, ['daily', 'weekly', 'monthly'])) {

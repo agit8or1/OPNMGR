@@ -73,9 +73,9 @@
     {
       "id": "agent.enrollment", "category": "agent", "title": "Single-use enrolment tokens and verifying installer",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "The token race, the hardware-ID binding (3.81.3) and the installer's package verification (3.81.0) are tested from a clean manager to first check-in in CI. Both production firewalls enrolled before these changes; no real firewall has run the current path.",
+      "note": "The token race, the hardware-ID binding (3.81.3) and the installer's package verification (3.81.0) are tested from a clean manager to first check-in in CI. Both production firewalls enrolled before these changes; no real firewall has run the current path. 3.119.0: the legacy one-command installer and MAC-pinned first claim are retired; re-enrolment of a firewall whose agent is active is refused.",
       "implementation": ["agent_enroll.php", "enroll_firewall.php", "inc/enrollment_script.php"],
-      "tests": ["tests/enrollment_script_test.php", "tests/enrollment_race_test.php", "tests/clean_install_enrollment_test.php", "tests/secure_defaults_test.php"]
+      "tests": ["tests/enrollment_script_test.php", "tests/enrollment_race_test.php", "tests/clean_install_enrollment_test.php", "tests/secure_defaults_test.php", "tests/enrollment_hardening_test.php"]
     },
     {
       "id": "agent.package", "category": "agent", "title": "Signed, reproducible agent package and release staging",
@@ -156,9 +156,10 @@
     },
     {
       "id": "health.charts", "category": "health", "title": "Traffic, CPU, memory and disk charts",
-      "scope": "current", "development": "complete", "testLevel": "none", "validation": "production", "readiness": "not_ready",
-      "note": "In daily production use; no automated test covers the statistics endpoints.",
-      "implementation": ["api/get_traffic_stats.php", "api/get_system_stats.php", "api/get_latency_stats.php"]
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "not_ready",
+      "note": "In daily production use. 3.119.0: tests/health_charts_test.php seeds rows and checks the values, bucketing, counter resets, empty data, bad ids and customer scope of the statistics endpoints (which did not check scope before 3.119.0).",
+      "implementation": ["api/get_traffic_stats.php", "api/get_system_stats.php", "api/get_latency_stats.php"],
+      "tests": ["tests/health_charts_test.php"]
     },
     {
       "id": "health.speedtest", "category": "health", "title": "WAN bandwidth tests (iperf3 and Ookla)",
@@ -298,9 +299,10 @@
     },
     {
       "id": "secmon.snyk", "category": "secmon", "title": "Snyk scan of the manager's own code",
-      "scope": "current", "development": "complete", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "Runs the Snyk CLI (open source, code, IaC) against OPNManager itself when a SNYK_TOKEN is set; manual only. Scans the manager, not the firewalls. No automated test.",
-      "implementation": ["security_scan.php", "snyk_scan_runner.php"]
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "Runs the Snyk CLI (open source, code, IaC) against OPNManager itself when a SNYK_TOKEN is set; manual only. Scans the manager, not the firewalls. 3.119.0: tested end to end with a fake CLI in CI (token only in the CLI environment, never on a command line; failed scans no longer stored as clean; scan output administrators-only). No real Snyk run validated.",
+      "implementation": ["security_scan.php", "snyk_scan_runner.php"],
+      "tests": ["tests/snyk_scan_test.php"]
     },
     {
       "id": "secmon.firewall_cve", "category": "secmon", "title": "Firewall package and firmware vulnerability checks",
@@ -530,9 +532,9 @@
     {
       "id": "msp.scopes", "category": "msp", "title": "Limit staff to particular customers",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "Since 3.82.0 scopes are assigned on the user edit page (audited) and enforced on incidents, fleet updates and campaigns, log analysis, AI reports and the customer list and dropdowns, as well as firewall pages, tunnels and the command log. No scoped user exists on the maintainer's installation.",
+      "note": "Since 3.82.0 scopes are assigned on the user edit page (audited) and enforced on incidents, fleet updates and campaigns, log analysis, AI reports and the customer list and dropdowns, as well as firewall pages, tunnels and the command log. No scoped user exists on the maintainer's installation. 3.119.0 (security review 2026-12-15): enforced on every id-taking page and API endpoint (backups, commands, diagnostics, charts, updates, tunnels, AI reports and settings, customers), on the fleet list, search, monitor, health, audit log, bulk operations, config search and drift, policy template assignments and variables, saved VPN designs and emergency blocks; out-of-scope objects answer like missing ones.",
       "implementation": ["inc/scope.php", "edit_user.php", "inc/customers.php", "inc/alerting.php", "inc/fleet_updates.php"],
-      "tests": ["tests/scope_pages_test.php", "tests/endpoint_authz_test.php", "tests/role_gate_behaviour_test.php"]
+      "tests": ["tests/scope_pages_test.php", "tests/endpoint_authz_test.php", "tests/role_gate_behaviour_test.php", "tests/scope_api_test.php", "tests/scope_lists_test.php"]
     },
     {
       "id": "msp.reports", "category": "msp", "title": "Customer service reports (HTML, PDF, CSV)",
@@ -794,9 +796,10 @@
     },
     {
       "id": "install.self_update", "category": "install", "title": "In-app manager update",
-      "scope": "current", "development": "complete", "testLevel": "none", "validation": "production", "readiness": "not_ready",
-      "note": "system_update.php (git pull plus migrations through a validated wrapper) is used in production but has no automated test. The mock updates.php was removed in 3.82.0.",
-      "implementation": ["system_update.php", "deploy/opnmgr-update-wrapper"]
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "not_ready",
+      "note": "system_update.php (git pull plus migrations through a validated wrapper) is used in production. 3.119.0: tests/system_update_test.php runs the real wrapper against a sandbox git repository and production folder (update, refusals, fetch, sync and migrate failures, permission and CSRF gates); a failed sync no longer reports success. The wrapper fix reaches a host when deploy/opnmgr-update-wrapper is reinstalled.",
+      "implementation": ["system_update.php", "deploy/opnmgr-update-wrapper"],
+      "tests": ["tests/system_update_test.php"]
     },
     {
       "id": "install.cron", "category": "install", "title": "Ship the cron schedule",
@@ -891,14 +894,15 @@
     },
     {
       "id": "testing.coverage", "category": "testing", "title": "Code coverage reporting",
-      "scope": "future", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "CI runs with coverage disabled.",
-      "reason": "Coverage reporting is a tooling enhancement for a later release."
+      "scope": "current", "development": "complete", "testLevel": "unit", "validation": "none", "readiness": "not_ready",
+      "note": "3.119.0: a CI job runs the security-tests suites under pcov (including the PHP processes the tests start) and publishes a summary and a code-coverage artifact. Reporting only; no minimum threshold.",
+      "implementation": [".github/workflows/ci.yml", "docs/CODE_ASSURANCE.md"],
+      "tests": ["tests/code_assurance_test.php"]
     },
     {
       "id": "seccenter.feeds", "category": "seccenter", "title": "Threat intelligence feed engine (download, screen, version, roll back)",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "3.88.0. HTTPS with SSRF pinning and re-validated redirects, size and time caps, conditional GET, per-format parsers, special-use and over-broad prefix screening, empty/malformed/oversized refreshes rejected, large changes held, last-known-good, approve/reject/rollback, stale handling, encrypted credentials redacted from logs, quota. Simulated feed server only; no feed enabled on a real installation yet.",
+      "note": "3.88.0. HTTPS with SSRF pinning and re-validated redirects, size and time caps, conditional GET, per-format parsers, special-use and over-broad prefix screening, empty/malformed/oversized refreshes rejected, large changes held, last-known-good, approve/reject/rollback, stale handling, encrypted credentials redacted from logs, quota. Simulated feed server only; no feed enabled on a real installation yet. 3.119.0: credentials never follow a cross-origin redirect, query-key feeds are not redirected cross-origin, RFC 3986 Location resolution, one deadline per download, secrets redacted from errors.",
       "implementation": ["inc/security/feeds.php", "inc/security/net.php", "security_feeds.php", "cron/security_feed_refresh.php", "database/migrations/0040_security_feeds.sql"],
       "tests": ["tests/security_feeds_test.php"],
       "docs": "docs/SECURITY_CENTER.md"
@@ -990,8 +994,8 @@
     {
       "id": "seccenter.emergency_block", "category": "seccenter", "title": "Emergency blocking with expiry, including agent-side expiry",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "3.98.0: block an IP or network on a firewall, a customer, several customers or the user's fleet for 15 minutes to 7 days, custom, or permanently (administrators), with a reason and ticket; preview of affected firewalls, readiness and conflicts (special-use, private, broad, manager and firewall addresses refused; allow-list overlaps reported); enforced through the OPNMGR_EMERGENCY external-alias table (deployed once by a profile protection) with the structured agent action emergency_block, so no configuration change; a firewall counts as enforcing only after it reports the table contains the entry; expiry and reboot restore run on the firewall (list file, detached timer, syshook), so they work while the manager is unreachable; immediate undo; audited; reconciled every minute. Linked from the dashboard, Security Center, firewall and customer pages, IP lookup and incidents. Device scripts are executed in a sandbox in CI; never run on a real firewall yet, and the capability is untested (lab firewalls only). OPNsense only.",
-      "implementation": ["inc/security/emergency.php", "security_emergency.php", "cron/emergency_reconcile.php", "database/migrations/0047_emergency_blocking.sql"],
+      "note": "3.98.0: block an IP or network on a firewall, a customer, several customers or the user's fleet for 15 minutes to 7 days, custom, or permanently (administrators), with a reason and ticket; preview of affected firewalls, readiness and conflicts (special-use, private, broad, manager and firewall addresses refused; allow-list overlaps reported); enforced through the OPNMGR_EMERGENCY external-alias table (deployed once by a profile protection) with the structured agent action emergency_block, so no configuration change; a firewall counts as enforcing only after it reports the table contains the entry; expiry and reboot restore run on the firewall (list file, detached timer, syshook), so they work while the manager is unreachable; immediate undo; audited; reconciled every minute. Linked from the dashboard, Security Center, firewall and customer pages, IP lookup and incidents. Device scripts are executed in a sandbox in CI; never run on a real firewall yet, and the capability is untested (lab firewalls only). OPNsense only. 3.119.0: reads return only in-scope targets; undo completes only when every firewall confirms; failed removals retry with backoff and raise security.unblock_failed (migration 0065).",
+      "implementation": ["inc/security/emergency.php", "security_emergency.php", "cron/emergency_reconcile.php", "database/migrations/0047_emergency_blocking.sql", "database/migrations/0065_emergency_unblock_confirmation.sql"],
       "tests": ["tests/emergency_block_test.php"],
       "docs": "docs/SECURITY_CENTER.md"
     },
@@ -1083,9 +1087,9 @@
     {
       "id": "vpn.designer", "category": "vpn", "title": "Visual VPN topology designer and topology templates",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "3.100.0: VPN designer page with reusable designs (point to point, hub and spoke, full mesh, partial mesh, primary and backup hubs). The preview draws the proposed links (diagram plus an equivalent accessible table), allocates distinct transfer networks and per-firewall ports across the whole design, and finds conflicts the single-link wizard cannot: two remote sites with overlapping networks behind one firewall, networks an existing WireGuard peer already routes, overlap with a firewall's own networks, existing links, WireGuard never configured; offline sites are warnings. Creating calls the normal site-to-site service per link (same permissions, validation, plan, approval, all-or-nothing rollback). 3.114.0 built the rest: spoke-to-spoke routing through the hub (hub and spoke, primary and backup: the hub side of each spoke link also carries the other spokes' networks, so AllowedIPs and the hub's per-link pass rule forward spoke traffic; overlapping spokes are conflicts), saved designs with the diagram layout (migration 0058, vpn.configure to save or delete, audited), drag-and-drop on the diagram (move sites; in a partial mesh select two sites to add or remove their link), and for pairs that are already linked the live status, latest handshake and traffic each side reported, with a link to VPN diagnostics. Never run against a real firewall.",
-      "implementation": ["inc/vpn/designer.php", "vpn_designer.php"],
-      "tests": ["tests/vpn_designer_test.php"],
+      "note": "3.100.0: VPN designer page with reusable designs (point to point, hub and spoke, full mesh, partial mesh, primary and backup hubs). The preview draws the proposed links (diagram plus an equivalent accessible table), allocates distinct transfer networks and per-firewall ports across the whole design, and finds conflicts the single-link wizard cannot: two remote sites with overlapping networks behind one firewall, networks an existing WireGuard peer already routes, overlap with a firewall's own networks, existing links, WireGuard never configured; offline sites are warnings. Creating calls the normal site-to-site service per link (same permissions, validation, plan, approval, all-or-nothing rollback). 3.114.0 built the rest: spoke-to-spoke routing through the hub (hub and spoke, primary and backup: the hub side of each spoke link also carries the other spokes' networks, so AllowedIPs and the hub's per-link pass rule forward spoke traffic; overlapping spokes are conflicts), saved designs with the diagram layout (migration 0058, vpn.configure to save or delete, audited), drag-and-drop on the diagram (move sites; in a partial mesh select two sites to add or remove their link), and for pairs that are already linked the live status, latest handshake and traffic each side reported, with a link to VPN diagnostics. Never run against a real firewall. 3.119.0: saved designs belong to the customer set of their firewalls and their creator with explicit visibility (private, shared view, shared edit), names unique per customer set, every referenced firewall checked on each read and write (migration 0064); design input bounded before any topology is generated.",
+      "implementation": ["inc/vpn/designer.php", "vpn_designer.php", "database/migrations/0064_vpn_design_ownership.sql"],
+      "tests": ["tests/vpn_designer_test.php", "tests/vpn_design_isolation_test.php"],
       "docs": "docs/VPN_MANAGER.md"
     },
     {

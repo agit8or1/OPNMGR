@@ -38,6 +38,27 @@ $managedBy = (string)($tpl['managed_by'] ?? '');
 $catalogAll = policy_component_catalog();
 $internalTypes = array_keys(array_filter($catalogAll, fn($c) => !empty($c['internal'])));
 
+/**
+ * Whether the signed-in user may act on a variable or assignment scope.
+ * Global values affect every customer, so only administrators set them.
+ */
+$policyScopeOk = function (string $st, int $sid): bool {
+    switch ($st) {
+        case 'global':
+            return current_role() === 'admin';
+        case 'customer':
+            return $sid > 0 && scope_can_customer($sid);
+        case 'site':
+            $q = db()->prepare('SELECT customer_id FROM sites WHERE id = ?');
+            $q->execute([$sid]);
+            $c = $q->fetchColumn();
+            return $c !== false && scope_can_customer((int)$c);
+        case 'firewall':
+            return $sid > 0 && scope_can_firewall($sid);
+    }
+    return false;
+};
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!csrf_verify($_POST['csrf'] ?? '')) {
         $message = '<div class="alert alert-danger">Invalid CSRF token.</div>';
@@ -52,6 +73,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($fwArg > 0 && !scope_can_firewall($fwArg)) {
             $message = '<div class="alert alert-danger">That firewall is outside your customer scope.</div>';
             $a = '';
+        }
+        // Revisions named in the request must belong to this template, so a
+        // managed template cannot be edited through another template's page.
+        if (in_array($a, ['save_draft', 'publish', 'retire'], true)) {
+            $postedRev = policy_revision_get((int)($_POST['revision_id'] ?? 0));
+            if (!$postedRev || (int)$postedRev['template_id'] !== $id) {
+                $flash(false, '', 'Revision not found for this template');
+                $a = '';
+            }
         }
         switch ($a) {
             case 'save_draft':
@@ -82,14 +112,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 require_permission('template.manage');
                 $st = (string)$_POST['scope_type'];
                 $sid = (int)($_POST['scope_id_' . $st] ?? 0);
-                if ($st === 'customer' && !scope_can_customer($sid)) { $flash(false, '', 'Customer outside your scope'); break; }
-                if ($st === 'firewall' && !scope_can_firewall($sid)) { $flash(false, '', 'Firewall outside your scope'); break; }
                 if ($st === 'global' && scope_customer_ids() !== null) { $flash(false, '', 'Only unrestricted staff can assign globally'); break; }
+                if ($st !== 'global' && !$policyScopeOk($st, $sid)) { $flash(false, '', ucfirst($st) . ' outside your scope'); break; }
                 $r = policy_assignment_create($id, (int)$_POST['revision_id'], $st, $sid ?: null);
                 $flash($r['ok'], 'Assigned.', $r['error']);
                 break;
             case 'unassign':
                 require_permission('template.manage');
+                $aq = db()->prepare('SELECT scope_type, scope_id FROM policy_assignments WHERE id = ? AND template_id = ?');
+                $aq->execute([(int)($_POST['assignment_id'] ?? 0), $id]);
+                $asg = $aq->fetch(PDO::FETCH_ASSOC);
+                if (!$asg || !($asg['scope_type'] === 'global' ? scope_customer_ids() === null
+                                                               : $policyScopeOk((string)$asg['scope_type'], (int)$asg['scope_id']))) {
+                    $flash(false, '', 'Assignment not found');
+                    break;
+                }
                 $r = policy_assignment_remove((int)$_POST['assignment_id']);
                 $flash($r['ok'], 'Assignment removed. Objects already on firewalls are left in place.', $r['error']);
                 break;
@@ -97,14 +134,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 require_permission('template.manage');
                 $st = (string)$_POST['scope_type'];
                 $sid = (int)($_POST['scope_id_' . $st] ?? 0);
-                if ($st === 'firewall' && !scope_can_firewall($sid)) { $flash(false, '', 'Firewall outside your scope'); break; }
+                if (!$policyScopeOk($st, $sid)) {
+                    $flash(false, '', $st === 'global' ? 'Only administrators can set global variables' : 'That ' . $st . ' is outside your scope');
+                    break;
+                }
                 $type = (string)($_POST['var_type'] ?? 'string');
                 $r = policy_variable_set($st, $sid, isset($_POST['this_template']) ? $id : 0, (string)$_POST['name'], $type, (string)$_POST['value']);
                 $flash($r['ok'], 'Variable saved.', $r['error']);
                 break;
             case 'del_var':
                 require_permission('template.manage');
-                policy_variable_delete((string)$_POST['scope_type'], (int)$_POST['scope_id'], (int)$_POST['template_scope'], (string)$_POST['name']);
+                $dst = (string)($_POST['scope_type'] ?? '');
+                $dsid = (int)($_POST['scope_id'] ?? 0);
+                $dtpl = (int)($_POST['template_scope'] ?? 0);
+                if (!in_array($dtpl, [0, $id], true) || !$policyScopeOk($dst, $dsid)) {
+                    $flash(false, '', $dst === 'global' ? 'Only administrators can clear global variables' : 'Variable not found');
+                    break;
+                }
+                policy_variable_delete($dst, $dsid, $dtpl, (string)($_POST['name'] ?? ''));
                 $flash(true, 'Variable cleared.', []);
                 break;
             case 'add_exception':
@@ -115,6 +162,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 break;
             case 'revoke_exception':
                 require_permission('template.exception');
+                $eq = db()->prepare('SELECT firewall_id FROM policy_exceptions WHERE id = ? AND template_id = ?');
+                $eq->execute([(int)($_POST['exception_id'] ?? 0), $id]);
+                $efw = $eq->fetchColumn();
+                if ($efw === false || !scope_can_firewall((int)$efw)) {
+                    $flash(false, '', 'Exception not found');
+                    break;
+                }
                 $r = policy_exception_revoke((int)$_POST['exception_id']);
                 $flash($r['ok'], 'Exception revoked.', $r['error']);
                 break;
@@ -138,7 +192,8 @@ if ($rev && (int)$rev['template_id'] !== $id) {
 }
 $published = array_values(array_filter($revisions, fn($r) => $r['status'] === 'published'));
 $content = $rev['content_decoded'] ?? ['variables' => [], 'components' => []];
-$assignments = policy_assignment_list($id);
+$assignments = array_values(array_filter(policy_assignment_list($id),
+    fn($a) => $a['scope_type'] === 'global' || $policyScopeOk((string)$a['scope_type'], (int)$a['scope_id'])));
 [$sw, $sp] = scope_sql('f.customer_id');
 $fwStmt = db()->prepare("SELECT f.* FROM firewalls f WHERE {$sw} ORDER BY f.hostname");
 $fwStmt->execute($sp);
@@ -147,7 +202,8 @@ $customers = array_values(array_filter(customer_list(), fn($c) => scope_can_cust
 $sites = array_values(array_filter(site_list(), fn($s) => scope_can_customer((int)$s['customer_id'])));
 $varRows = db()->prepare('SELECT * FROM policy_variable_values WHERE template_id IN (0, ?) ORDER BY name, FIELD(scope_type,"global","customer","site","firewall")');
 $varRows->execute([$id]);
-$varRows = $varRows->fetchAll(PDO::FETCH_ASSOC);
+$varRows = array_values(array_filter($varRows->fetchAll(PDO::FETCH_ASSOC),
+    fn($v) => $v['scope_type'] === 'global' || $policyScopeOk((string)$v['scope_type'], (int)$v['scope_id'])));
 $exceptions = array_values(array_filter(policy_exception_history(null, $id), fn($e) => scope_can_firewall((int)$e['firewall_id'])));
 $mapRows = db()->prepare('SELECT m.*, f.hostname FROM policy_object_mappings m JOIN firewalls f ON f.id = m.firewall_id WHERE m.template_id = ?');
 $mapRows->execute([$id]);

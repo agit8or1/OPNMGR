@@ -14,13 +14,14 @@ requireLogin();
 
 try {
     $firewall_id = (int)($_GET['firewall_id'] ?? 0);
-    $days = (int)($_GET['days'] ?? 7);
+    $days = max(1, min((int)($_GET['days'] ?? 7), 90));
     
     if (!$firewall_id) {
         http_response_code(400);
         echo json_encode(['success' => false, 'error' => 'Missing firewall_id']);
         exit;
     }
+    require_firewall_scope($firewall_id);
     
     // Get ping data grouped by hour
     $query = '

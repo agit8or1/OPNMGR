@@ -1,0 +1,12 @@
+
+Testing /srv/opnmanager...
+
+Organization:      example-org
+Package manager:   composer
+Target file:       composer.lock
+Project name:      example/opnmanager
+Open source:       no
+Project path:      /srv/opnmanager
+Licenses:          enabled
+
+✔ Tested 42 dependencies for known issues, no vulnerable paths found.

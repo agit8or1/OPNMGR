@@ -3,6 +3,7 @@ require_once __DIR__ . '/inc/bootstrap.php';
 requireLogin();
 requireAdmin();
 require_once __DIR__ . '/inc/env.php';
+require_once __DIR__ . '/inc/snyk_scan.php';
 
 $page_title = "Security Scanner (Snyk Integration)";
 
@@ -84,8 +85,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !csrf_verify($_POST['csrf'] ?? ''))
                 $env_content = trim($env_content) . "\nSNYK_TOKEN=" . $api_key . "\n";
                 file_put_contents($env_file, $env_content);
 
-                // Try to configure Snyk CLI for the administrator user
-                exec('sudo -u administrator snyk config set api=' . escapeshellarg($api_key) . ' 2>&1', $output, $return_code);
+                // Scans read SNYK_TOKEN from .env (snyk_scan_runner.php). This used to also run
+                // `sudo -u administrator snyk config set` with the token as an argument: visible in ps,
+                // through a sudo rule the shipped sudoers never granted, so it only ever failed.
 
                 header('Location: security_scan.php?saved=1');
                 exit;
@@ -190,23 +192,10 @@ $snyk_org = '';
 $snyk_update_available = false;
 
 if ($snyk_available) {
-    // Check if SNYK_TOKEN is set in .env file
-    $env_file = __DIR__ . '/.env';
-    if (file_exists($env_file)) {
-        $env_content = file_get_contents($env_file);
-        if (preg_match('/^SNYK_TOKEN=(.+)$/m', $env_content, $matches)) {
-            $token = trim($matches[1]);
-            if (!empty($token) && $token !== '') {
-                $snyk_authenticated = true;
-            }
-        }
-    }
-
-    // Fallback: check CLI config
-    if (!$snyk_authenticated) {
-        exec('snyk config get api 2>&1', $auth_check);
-        $snyk_authenticated = !empty($auth_check[0]) && $auth_check[0] !== '';
-    }
+    // Configured means what snyk_scan_runner.php needs: a SNYK_TOKEN (from .env or the environment). Before this,
+    // any output of `snyk config get api` - an error message included - counted, and the page offered scans that
+    // the runner then refused for want of a token.
+    $snyk_authenticated = !in_array((string)env('SNYK_TOKEN', ''), ['', 'your-snyk-api-token-here'], true);   // placeholder is not a token
 
     // Get current Snyk version
     exec('snyk --version 2>&1', $version_output);
@@ -218,7 +207,8 @@ if ($snyk_available) {
     if ($snyk_authenticated) {
         $snyk_token_val = env('SNYK_TOKEN', '');
         if (!empty($snyk_token_val)) {
-            exec('SNYK_TOKEN=' . escapeshellarg($snyk_token_val) . ' snyk whoami --experimental 2>&1', $whoami_output);
+            // The token goes in the CLI's environment, not on a shell command line visible in ps.
+            $whoami_output = explode("\n", snyk_run_cli(['whoami', '--experimental'], (string)$snyk_token_val, __DIR__)['output']);
             if (!empty($whoami_output[0]) && strpos($whoami_output[0], 'ERROR') === false) {
                 $snyk_user = trim($whoami_output[0]);
             }

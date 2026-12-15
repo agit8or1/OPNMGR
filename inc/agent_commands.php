@@ -55,6 +55,8 @@ if (!function_exists('agent_command_catalog')) {
      *   category  - grouping
      *   risk      - LOW | MEDIUM | HIGH | CRITICAL
      *   params    - name => ['type' => ..., 'required' => bool]
+     *   internal  - optional; true for actions only the manager itself queues.
+     *               agent_action_is_internal() lets request handlers refuse them.
      *   build     - fn(array $params): string  returns the shell command
      *
      * Parameter types are validated by validate_action_params() before build()
@@ -190,6 +192,10 @@ if (!function_exists('agent_command_catalog')) {
                 'label'    => 'Install the manager\'s SSH public key',
                 'category' => 'agent',
                 'risk'     => 'MEDIUM',
+                // Internal only: the manager queues this itself (scripts/manage_ssh_keys.php,
+                // cron/tunnel_health_monitor.php). A caller-supplied key from the web would
+                // let any operator add their own key to root's authorized_keys.
+                'internal' => true,
                 'params'   => ['public_key' => ['type' => 'ssh_pubkey', 'required' => true]],
                 'build'    => function (array $p) {
                     require_once __DIR__ . '/ssh_authorized_key.php';
@@ -320,6 +326,17 @@ if (!function_exists('agent_command_catalog')) {
         ];
 
         return $catalog;
+    }
+}
+
+if (!function_exists('agent_action_is_internal')) {
+    /**
+     * Whether a catalogue action is reserved for the manager's own scripts.
+     * Endpoints that take an action id from a request (api/queue_action.php)
+     * refuse these and leave them out of the catalogue they publish.
+     */
+    function agent_action_is_internal(string $action): bool {
+        return !empty(agent_command_catalog()[$action]['internal']);
     }
 }
 

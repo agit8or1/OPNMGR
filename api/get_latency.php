@@ -6,13 +6,14 @@ header('Content-Type: application/json');
 requireLogin();
 
 $firewall_id = (int)($_GET['firewall_id'] ?? 0);
-$days = (int)($_GET['days'] ?? 1);
+$days = max(1, min((int)($_GET['days'] ?? 1), 90));
 
 if (!$firewall_id) {
     http_response_code(400);
     echo json_encode(['success' => false, 'message' => 'Missing firewall_id']);
     exit;
 }
+require_firewall_scope($firewall_id);
 
 try {
     // Get latency data for the specified period

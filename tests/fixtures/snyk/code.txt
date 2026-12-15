@@ -1,0 +1,26 @@
+
+Testing /srv/opnmanager ...
+
+ ✗ [Low] Information Exposure - Server Error Message
+   Path: api/example.php, line 12
+
+ ✗ [Medium] Path Traversal
+   Path: inc/example.php, line 40
+
+ ✗ [High] SQL Injection
+   Path: legacy/example.php, line 7
+
+ ✗ [High] Cross-site Scripting (XSS)
+   Path: legacy/example.php, line 9
+
+
+✔ Test completed
+
+Organization:      example-org
+Test type:         Static code analysis
+Project path:      /srv/opnmanager
+
+Summary:
+
+  4 Code issues found
+  2 [High]   1 [Medium]   1 [Low]

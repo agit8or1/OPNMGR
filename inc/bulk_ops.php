@@ -18,6 +18,7 @@
 require_once __DIR__ . '/audit.php';
 require_once __DIR__ . '/agent_commands.php';
 require_once __DIR__ . '/customers.php';
+require_once __DIR__ . '/scope.php';
 
 if (!function_exists('bulk_operation_catalog')) {
     /**
@@ -166,6 +167,38 @@ if (!function_exists('bulk_execute')) {
             return $fail(sprintf('Too many targets: %d selected, limit is %d', count($firewalls), $max));
         }
 
+        // Every target must be in the user's customer scope. One outside it
+        // refuses the whole request rather than quietly running on the rest.
+        $outside = bulk_targets_outside_scope($firewalls);
+        if ($outside) {
+            audit_log('authz.scope_denied', [
+                'success'  => false,
+                'message'  => sprintf('Bulk %s refused: %d target(s) outside the user\'s customer scope', $operation, count($outside)),
+                'metadata' => ['operation' => $operation, 'targets' => $outside],
+            ]);
+            return $fail(sprintf('%d selected firewall(s) are outside your customer scope; nothing was run', count($outside)));
+        }
+
+        // Assignment targets must be in scope too, or a scoped user could move
+        // a firewall to (or take one from) another customer.
+        if ($operation === 'assign_customer') {
+            $cid = (int)($params['customer_id'] ?? 0);
+            if ($cid > 0 ? !scope_can_customer($cid) : scope_customer_ids() !== null) {
+                return $fail('That customer is outside your customer scope');
+            }
+        } elseif ($operation === 'assign_site') {
+            $sid = (int)($params['site_id'] ?? 0);
+            $sc = false;
+            if ($sid > 0) {
+                $q = db()->prepare('SELECT customer_id FROM sites WHERE id = ?');
+                $q->execute([$sid]);
+                $sc = $q->fetchColumn();
+            }
+            if ($sid > 0 ? ($sc === false || !scope_can_customer((int)$sc)) : scope_customer_ids() !== null) {
+                return $fail('That site is outside your customer scope');
+            }
+        }
+
         // High-risk operations need the phrase, including the count, typed back.
         if (bulk_requires_confirmation($operation)) {
             $expected = bulk_confirmation_phrase($operation, count($firewalls));
@@ -272,6 +305,27 @@ if (!function_exists('bulk_execute')) {
         )->execute([$queued, $skipped, $bulkId]);
 
         return ['ok' => true, 'error' => '', 'bulk_id' => $bulkId, 'queued' => $queued, 'skipped' => $skipped];
+    }
+}
+
+if (!function_exists('bulk_targets_outside_scope')) {
+    /**
+     * Target ids the signed-in user may not act on: outside their customer
+     * scope, or (for a scoped user) unknown. Empty for unrestricted users.
+     *
+     * @param int[] $firewalls
+     * @return int[]
+     */
+    function bulk_targets_outside_scope(array $firewalls): array {
+        if (!$firewalls || scope_customer_ids() === null) {
+            return [];
+        }
+        [$sw, $sp] = scope_sql('customer_id');
+        $in = implode(',', array_fill(0, count($firewalls), '?'));
+        $q = db()->prepare("SELECT id FROM firewalls WHERE id IN ({$in}) AND {$sw}");
+        $q->execute(array_merge(array_map('intval', $firewalls), $sp));
+        $allowed = array_map('intval', $q->fetchAll(PDO::FETCH_COLUMN));
+        return array_values(array_diff(array_map('intval', $firewalls), $allowed));
     }
 }
 
@@ -400,16 +454,27 @@ if (!function_exists('bulk_recent')) {
     /** Recent bulk operations for the history table. */
     function bulk_recent(int $limit = 50): array {
         $limit = max(1, min(200, $limit));
+        // A scoped user sees only operations whose every target is in scope.
+        $where = '';
+        $params = [];
+        if (scope_customer_ids() !== null) {
+            [$sw, $params] = scope_sql('f.customer_id');
+            $where = "WHERE NOT EXISTS (SELECT 1 FROM bulk_operation_targets t LEFT JOIN firewalls f ON f.id = t.firewall_id
+                                         WHERE t.bulk_id = b.id AND (f.customer_id IS NULL OR NOT ({$sw})))";
+        }
         try {
-            return db()->query("
+            $stmt = db()->prepare("
                 SELECT b.*,
                        (SELECT GROUP_CONCAT(f.hostname SEPARATOR ', ')
                           FROM bulk_operation_targets t JOIN firewalls f ON f.id = t.firewall_id
                          WHERE t.bulk_id = b.id LIMIT 1) AS target_names
                   FROM bulk_operations b
+                 {$where}
                  ORDER BY b.created_at DESC
                  LIMIT {$limit}
-            ")->fetchAll(PDO::FETCH_ASSOC);
+            ");
+            $stmt->execute($params);
+            return $stmt->fetchAll(PDO::FETCH_ASSOC);
         } catch (Throwable $e) {
             error_log('OPNMGR: bulk_recent failed: ' . $e->getMessage());
             return [];

@@ -32,6 +32,7 @@ $params = $input['params'] ?? [];
 if (!$firewall_id || !$tool) {
     die(json_encode(['success' => false, 'error' => 'Missing firewall_id or tool']));
 }
+require_firewall_scope($firewall_id);
 
 // Get firewall details
 $stmt = db()->prepare("SELECT hostname, ip_address, wan_ip, api_key, api_secret FROM firewalls WHERE id = ?");

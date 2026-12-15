@@ -13,39 +13,65 @@ $h = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 $can = can('vpn.configure');
 $in = [
     'type' => (string)($_POST['type'] ?? $_GET['type'] ?? 'hub_spoke'),
-    'nodes' => array_map('intval', (array)($_POST['nodes'] ?? [])),
-    'hub' => (int)($_POST['hub'] ?? 0),
-    'hub_backup' => (int)($_POST['hub_backup'] ?? 0),
-    'pairs' => (array)($_POST['pairs'] ?? []),
+    'nodes' => is_array($_POST['nodes'] ?? null) ? $_POST['nodes'] : [],
+    'hub' => (string)($_POST['hub'] ?? '0'),
+    'hub_backup' => (string)($_POST['hub_backup'] ?? '0'),
+    'pairs' => is_array($_POST['pairs'] ?? null) ? $_POST['pairs'] : [],
     'spoke_to_spoke' => !empty($_POST['spoke_to_spoke']),
 ];
 $layout = (string)($_POST['layout'] ?? '');
-// 3.114.0: open a saved design (?design=N): its inputs and diagram layout, then preview it.
-$saved = vpn_design_list();
-$loadId = (int)($_GET['design'] ?? 0);
-$loaded = $loadId ? (array_values(array_filter($saved, fn($d) => $d['id'] === $loadId))[0] ?? null) : null;
+$notice = null;
+// 3.119.0: refuse oversized or malformed input before anything else looks at it (preview, save, create).
+$inputCheck = vpn_design_check_input($in);
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && (!$inputCheck['ok'] || strlen($layout) > VPN_DESIGN_MAX_LAYOUT_BYTES)) {
+    http_response_code(strlen($layout) > VPN_DESIGN_MAX_LAYOUT_BYTES || count($in['nodes']) > VPN_DESIGN_MAX_NODES || count($in['pairs']) > VPN_DESIGN_MAX_LINKS ? 413 : 400);
+    $notice = $inputCheck['ok'] ? 'The diagram layout is too large.' : implode(' ', $inputCheck['errors']);
+    $in = ['type' => vpn_design_input($in)['type'], 'nodes' => [], 'hub' => 0, 'hub_backup' => 0, 'pairs' => [], 'spoke_to_spoke' => false];
+    $layout = '';
+} else {
+    $in = ['type' => $in['type'], 'nodes' => $inputCheck['nodes'], 'hub' => $inputCheck['hub'], 'hub_backup' => $inputCheck['hub_backup'],
+           'pairs' => array_map(fn($p) => $p[0] . '-' . $p[1], $inputCheck['pairs']), 'spoke_to_spoke' => $in['spoke_to_spoke']];
+}
+// 3.114.0: open a saved design (?design=N): its inputs and diagram layout, then preview it. 3.119.0: only designs the
+// user may read (vpn_design_get answers null for missing and forbidden alike).
+$loadId = (int)($_GET['design'] ?? $_POST['design_id'] ?? 0);
+$loaded = $loadId ? vpn_design_get($loadId) : null;
+if ($loadId && !$loaded && $_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(404);
+    $notice = 'Design not found.';
+}
 if ($loaded && $_SERVER['REQUEST_METHOD'] !== 'POST') {
     $in = $loaded['design'];
     $layout = json_encode($loaded['layout'] ?: new stdClass());
 }
 $preview = null;
 $created = null;
-$notice = null;
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $notice === null) {
     $a = (string)($_POST['action'] ?? '');
+    $actor = (string)($_SESSION['username'] ?? 'unknown');
     if (!csrf_verify($_POST['csrf'] ?? '')) {
         $notice = 'Invalid CSRF token.';
     } elseif ($a === 'preview') {
         $preview = vpn_design_preview($in);
-    } elseif ($a === 'save' || $a === 'delete_design') {
+    } elseif (in_array($a, ['save', 'save_as', 'delete_design', 'duplicate_design'], true)) {
         if (!$can) {
             $notice = 'Your role does not permit saving VPN designs.';
         } else {
-            $r = $a === 'save' ? vpn_design_save((string)($_POST['design_name'] ?? ''), $in, $layout, (string)($_SESSION['username'] ?? 'unknown'))
-                               : vpn_design_delete((int)($_POST['design_id'] ?? 0));
-            if (!$r['ok']) { $notice = $r['error']; } else { $savedMsg = $a === 'save' ? 'Design saved.' : 'Design deleted.'; }
-            $saved = vpn_design_list();
-            if ($a === 'save') { $preview = vpn_design_preview($in); }
+            $opts = ['visibility' => (string)($_POST['visibility'] ?? 'private'), 'overwrite' => !empty($_POST['overwrite'])];
+            if ($a === 'save' && $loaded && !empty($_POST['design_id'])) { $opts['design_id'] = (int)$_POST['design_id']; }
+            $r = match ($a) {
+                'save', 'save_as' => vpn_design_save((string)($_POST['design_name'] ?? ''), $in, $layout, $actor, $opts),
+                'duplicate_design' => vpn_design_duplicate((int)($_POST['design_id'] ?? 0), (string)($_POST['copy_name'] ?? ''), $actor),
+                'delete_design' => vpn_design_delete((int)($_POST['design_id'] ?? 0)),
+            };
+            if (!$r['ok']) {
+                $notice = $r['error'];
+            } else {
+                $savedMsg = ['save' => 'Design saved.', 'save_as' => 'Design saved.', 'duplicate_design' => 'Design copied.', 'delete_design' => 'Design deleted.'][$a];
+                if (!empty($r['id'])) { $loaded = vpn_design_get((int)$r['id']); }
+                if ($a === 'delete_design') { $loaded = null; }
+            }
+            if (in_array($a, ['save', 'save_as'], true)) { $preview = vpn_design_preview($in); }
         }
     } elseif ($a === 'create') {
         if (!$can) {
@@ -55,6 +81,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 }
+$saved = vpn_design_list();
 if ($loaded && $preview === null && $_SERVER['REQUEST_METHOD'] !== 'POST') { $preview = vpn_design_preview($in); }
 [$w, $p] = scope_sql('f.customer_id');
 $q = db()->prepare("SELECT f.id, f.hostname, c.name AS customer_name FROM firewalls f LEFT JOIN customers c ON c.id = f.customer_id
@@ -151,7 +178,15 @@ $diagram = function (array $pv, string $layoutJson = '') use ($h): string {
   <div class="d-flex flex-wrap gap-2 align-items-center"><button class="btn btn-secondary" name="action" value="preview">Preview</button>
     <?php if ($can): ?><label class="visually-hidden" for="d-name">Design name</label>
       <input class="form-control form-control-sm w-auto" id="d-name" name="design_name" maxlength="100" placeholder="Design name" value="<?= $h($loaded['name'] ?? '') ?>">
-      <button class="btn btn-outline-secondary btn-sm" name="action" value="save" title="Keep this design and the diagram layout">Save design</button><?php endif; ?></div>
+      <label class="visually-hidden" for="d-vis">Who can see it</label>
+      <select class="form-select form-select-sm w-auto" id="d-vis" name="visibility">
+        <?php foreach (VPN_DESIGN_VISIBILITY as $vk => $vl): ?><option value="<?= $h($vk) ?>" <?= ($loaded['visibility'] ?? 'private') === $vk ? 'selected' : '' ?>><?= $h($vl) ?></option><?php endforeach; ?></select>
+      <?php if ($loaded && $loaded['can_write']): ?><input type="hidden" name="design_id" value="<?= (int)$loaded['id'] ?>">
+        <button class="btn btn-outline-secondary btn-sm" name="action" value="save" title="Update the open design">Save design</button>
+        <button class="btn btn-outline-secondary btn-sm" name="action" value="save_as" title="Save as a new design">Save as new</button>
+      <?php else: ?><button class="btn btn-outline-secondary btn-sm" name="action" value="save_as" title="Keep this design and the diagram layout">Save design</button>
+        <div class="form-check small mb-0"><input class="form-check-input" type="checkbox" name="overwrite" value="1" id="d-over"><label class="form-check-label" for="d-over">Replace a design with the same name</label></div><?php endif; ?>
+    <?php endif; ?></div>
 
   <?php if ($preview): ?>
     <?php if ($preview['errors']): ?><div class="alert alert-danger mb-0" role="alert"><?= $h(implode(' ', $preview['errors'])) ?></div><?php else: ?>
@@ -189,9 +224,14 @@ $diagram = function (array $pv, string $layoutJson = '') use ($h): string {
   <?php if (!$saved): ?><div class="card-body small text-muted">None yet. Preview a design, give it a name and save it.</div><?php else: ?>
   <ul class="list-group list-group-flush"><?php foreach ($saved as $d): ?>
     <li class="list-group-item d-flex align-items-center gap-2 small"><span class="fw-medium"><?= $h($d['name']) ?></span>
-      <span class="text-muted"><?= $h(vpn_design_types()[$d['design']['type']] ?? $d['design']['type']) ?> · <?= count($d['design']['nodes']) ?> firewall(s) · <?= $h(substr((string)$d['updated_at'], 0, 16)) ?></span>
+      <span class="text-muted"><?= $h(vpn_design_types()[$d['design']['type']] ?? $d['design']['type']) ?> · <?= count($d['design']['nodes']) ?> firewall(s) · <?= $h(substr((string)$d['updated_at'], 0, 16)) ?>
+        · <?= $h(['private' => 'Private', 'customer_read' => 'Shared (view)', 'customer_edit' => 'Shared (edit)'][$d['visibility']] ?? $d['visibility']) ?></span>
       <a class="btn btn-sm btn-secondary ms-auto" href="/vpn_designer.php?design=<?= (int)$d['id'] ?>">Open</a>
-      <?php if ($can): ?><form method="post" class="d-inline" data-confirm="Delete the saved design <?= $h($d['name']) ?>? Links already created are not affected.">
+      <?php if ($can): ?><form method="post" class="d-inline-flex gap-1"><input type="hidden" name="csrf" value="<?= $h($csrf) ?>"><input type="hidden" name="design_id" value="<?= (int)$d['id'] ?>">
+        <label class="visually-hidden" for="copy-<?= (int)$d['id'] ?>">Name of the copy</label>
+        <input class="form-control form-control-sm w-auto" id="copy-<?= (int)$d['id'] ?>" name="copy_name" maxlength="100" placeholder="Copy name" required>
+        <button class="btn btn-sm btn-outline-secondary" name="action" value="duplicate_design">Copy</button></form><?php endif; ?>
+      <?php if ($d['can_write']): ?><form method="post" class="d-inline" data-confirm="Delete the saved design <?= $h($d['name']) ?>? Links already created are not affected.">
         <input type="hidden" name="csrf" value="<?= $h($csrf) ?>"><input type="hidden" name="design_id" value="<?= (int)$d['id'] ?>">
         <button class="btn btn-sm btn-outline-secondary" name="action" value="delete_design">Delete</button></form><?php endif; ?></li>
   <?php endforeach; ?></ul><?php endif; ?></section>

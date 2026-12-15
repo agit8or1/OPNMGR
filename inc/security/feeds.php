@@ -17,6 +17,8 @@
  *
  * Test seam: $GLOBALS['SECURITY_FEED_TRANSPORT'] = fn(string $url, array $headers, int $maxBytes): array
  * returning ['status'=>int, 'headers'=>array(lowercase=>value), 'body'=>string, 'error'=>string, 'truncated'=>bool].
+ * Every hop passes the same SSRF validation and address pinning as the real transport before the seam is called, and
+ * $headers are what that hop would really send (a redirect to another origin drops the credential).
  *
  * @since 3.88.0
  */
@@ -75,66 +77,262 @@ if (!function_exists('security_setting')) {
 
 // --- transport ------------------------------------------------------------------------------------------------
 
+/** Request headers that may follow a redirect to another origin. Everything else (API keys, Authorization, Cookie) is dropped. */
+const SECURITY_FEED_CROSS_ORIGIN_HEADERS = ['accept', 'if-none-match', 'if-modified-since'];
+const SECURITY_FEED_MAX_REDIRECTS = 3;
+const SECURITY_FEED_MAX_LOCATION = 2048;
+
 if (!function_exists('security_feed_http')) {
     /**
-     * GET a feed. HTTPS only; every hop (up to 3 redirects) is validated and pinned again; the body is capped and a
-     * larger body is an error, never a silently truncated dataset (unless $allowTruncate, used by Test connection).
+     * GET a feed. HTTPS only, certificate verified; every hop (up to 3 redirects) is SSRF-validated and DNS-pinned again; the
+     * body is capped and a larger body is an error, never a silently truncated dataset (unless $allowTruncate, used by Test
+     * connection). $timeout is the deadline for the whole download, redirects included.
      *
+     * $secrets are the credential values carried by $url or $headers (security_feed_request() returns them). They decide
+     * what a redirect may take along:
+     *   - same origin (scheme, host, port): the request is repeated with the same headers;
+     *   - another origin: only Accept and the conditional-GET headers follow; Authorization, Cookie and the provider's key
+     *     header never do. A feed whose key is in the URL is never redirected to another origin (the key would go too).
+     * Secrets are removed from every error string, and the returned url never carries them.
+     *
+     * @param list<string> $secrets
      * @return array{ok:bool, status:int, headers:array, body:string, error:string, truncated:bool, url:string}
      */
-    function security_feed_http(string $url, array $headers, int $maxBytes, int $timeout, bool $allowTruncate = false): array
+    function security_feed_http(string $url, array $headers, int $maxBytes, int $timeout, bool $allowTruncate = false, array $secrets = []): array
     {
-        $out = ['ok' => false, 'status' => 0, 'headers' => [], 'body' => '', 'error' => '', 'truncated' => false, 'url' => $url];
-        for ($hop = 0; $hop <= 3; $hop++) {
-            if (strtolower((string)parse_url($url, PHP_URL_SCHEME)) !== 'https') {
-                $out['error'] = 'only https feed URLs are allowed';
-                return $out;
+        $secrets = array_values(array_filter(array_map('strval', $secrets), fn($s) => $s !== ''));
+        $out = ['ok' => false, 'status' => 0, 'headers' => [], 'body' => '', 'error' => '', 'truncated' => false,
+                'url' => security_feed_redact_secrets($url, $secrets)];
+        $done = function (string $error = '') use (&$out, $secrets): array {
+            if ($error !== '') {
+                $out['error'] = security_feed_redact_secrets($error, $secrets);
             }
+            return $out;
+        };
+        $origin = security_feed_origin($url);
+        $keyInUrl = security_feed_contains_secret($url, $secrets);
+        $send = $headers;
+        $timeout = max(1, $timeout);
+        $deadline = microtime(true) + $timeout;
+        for ($hop = 0; $hop <= SECURITY_FEED_MAX_REDIRECTS; $hop++) {
+            if (strtolower((string)parse_url($url, PHP_URL_SCHEME)) !== 'https') {
+                return $done('only https feed URLs are allowed');
+            }
+            $left = $deadline - microtime(true);
+            if ($left <= 0) {
+                return $done("the download did not finish within {$timeout} seconds (redirects included)");
+            }
+            $hopTimeout = max(1, min($timeout, (int)ceil($left)));
             if (isset($GLOBALS['SECURITY_FEED_TRANSPORT']) && is_callable($GLOBALS['SECURITY_FEED_TRANSPORT'])) {
-                [$parts, $err] = integration_validate_url($url, false);
-                if (!$parts) {
-                    $out['error'] = $err;
-                    return $out;
+                // The test seam gets exactly the checks the real transport makes before connecting.
+                $pin = integration_pin_target($url, false);
+                if (!$pin['ok']) {
+                    return $done($pin['error']);
                 }
-                $r = ($GLOBALS['SECURITY_FEED_TRANSPORT'])($url, $headers, $maxBytes);
+                $r = ($GLOBALS['SECURITY_FEED_TRANSPORT'])($url, $send, $maxBytes);
                 $r += ['status' => 0, 'headers' => [], 'body' => '', 'error' => '', 'truncated' => false];
             } else {
-                $r = security_feed_curl($url, $headers, $maxBytes, $timeout);
+                $r = security_feed_curl($url, $send, $maxBytes, $hopTimeout);
             }
             $out['status'] = (int)$r['status'];
             $out['headers'] = $r['headers'];
-            $out['url'] = $url;
+            $out['url'] = security_feed_redact_secrets($url, $secrets);
             if ($r['error'] !== '') {
-                $out['error'] = $r['error'];
-                return $out;
+                return $done((string)$r['error']);
             }
             if ($out['status'] >= 300 && $out['status'] < 400 && $out['status'] !== 304) {
                 $loc = (string)($r['headers']['location'] ?? '');
                 if ($loc === '') {
-                    $out['error'] = "redirect without a location (HTTP {$out['status']})";
-                    return $out;
+                    return $done("redirect without a location (HTTP {$out['status']})");
                 }
-                if (!preg_match('#^https?://#i', $loc)) {
-                    $p = parse_url($url);
-                    $loc = 'https://' . $p['host'] . (isset($p['port']) ? ':' . $p['port'] : '') . ($loc[0] === '/' ? $loc : '/' . $loc);
+                if ($hop === SECURITY_FEED_MAX_REDIRECTS) {
+                    break;
                 }
-                $url = $loc;
+                [$next, $why] = security_feed_resolve_location($url, $loc);
+                if ($next === null) {
+                    return $done($why);
+                }
+                if (security_feed_origin($next) !== $origin) {
+                    if ($keyInUrl || security_feed_contains_secret($next, $secrets)) {
+                        return $done('redirect to another host refused: this feed sends its API key in the URL, which would be passed on');
+                    }
+                    $send = security_feed_cross_origin_headers($send, $secrets);
+                }
+                $url = $next;
                 continue;
             }
             if ($r['truncated'] && !$allowTruncate) {
-                $out['error'] = 'response larger than the ' . $maxBytes . '-byte limit';
-                return $out;
+                return $done('response larger than the ' . $maxBytes . '-byte limit');
             }
             $out['body'] = (string)$r['body'];
             $out['truncated'] = (bool)$r['truncated'];
             $out['ok'] = $out['status'] === 200 || $out['status'] === 304;
-            if (!$out['ok']) {
-                $out['error'] = "HTTP {$out['status']}";
-            }
-            return $out;
+            return $done($out['ok'] ? '' : "HTTP {$out['status']}");
         }
-        $out['error'] = 'too many redirects';
-        return $out;
+        return $done('too many redirects (more than ' . SECURITY_FEED_MAX_REDIRECTS . ')');
+    }
+
+    /** "scheme://host:port" with the host lowercased and the default port filled in; '' for an unusable URL. */
+    function security_feed_origin(string $url): string
+    {
+        $p = parse_url($url);
+        if (!is_array($p) || empty($p['scheme']) || !isset($p['host']) || $p['host'] === '') {
+            return '';
+        }
+        $scheme = strtolower($p['scheme']);
+        $port = (int)($p['port'] ?? ($scheme === 'https' ? 443 : ($scheme === 'http' ? 80 : 0)));
+        return $scheme . '://' . rtrim(strtolower($p['host']), '.') . ':' . $port;
+    }
+
+    /** Every form a secret may take in a URL or a message: raw and percent-encoded (either case, + or %20 for spaces). */
+    function security_feed_secret_forms(string $secret): array
+    {
+        if ($secret === '') {
+            return [];
+        }
+        $forms = [$secret, rawurlencode($secret), urlencode($secret)];
+        return array_values(array_unique(array_merge($forms, array_map('strtolower', $forms))));
+    }
+
+    function security_feed_contains_secret(string $text, array $secrets): bool
+    {
+        foreach ($secrets as $s) {
+            foreach (security_feed_secret_forms((string)$s) as $f) {
+                if (stripos($text, $f) !== false) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Remove secrets (raw and encoded) and every URL query string from a message. */
+    function security_feed_redact_secrets(string $text, array $secrets): string
+    {
+        $forms = [];
+        foreach ($secrets as $s) {
+            $forms = array_merge($forms, security_feed_secret_forms((string)$s));
+        }
+        usort($forms, fn($a, $b) => strlen($b) <=> strlen($a));   // longest first: an encoded form contains the raw prefix
+        if ($forms) {
+            $text = str_ireplace($forms, '[redacted]', $text);
+        }
+        return (string)preg_replace('#(https?://[^\s?]+)\?\S*#i', '$1?[redacted]', $text);
+    }
+
+    /** The headers that may follow a redirect to another origin (see SECURITY_FEED_CROSS_ORIGIN_HEADERS). */
+    function security_feed_cross_origin_headers(array $headers, array $secrets): array
+    {
+        $keep = [];
+        foreach ($headers as $h) {
+            $name = strtolower(trim((string)strstr((string)$h, ':', true)));
+            if (in_array($name, SECURITY_FEED_CROSS_ORIGIN_HEADERS, true) && !security_feed_contains_secret((string)$h, $secrets)) {
+                $keep[] = $h;
+            }
+        }
+        return $keep;
+    }
+
+    /**
+     * Resolve a Location header against the URL that returned it (RFC 3986 section 5.2: absolute, network-path "//host/x",
+     * absolute-path "/x", relative-path "x" and "../x", query-only "?x"). The fragment is dropped. Refused: an over-long or
+     * malformed Location, credentials in the URL, and any scheme but https.
+     *
+     * @return array{0:?string, 1:string} [url, ''] or [null, reason]
+     */
+    function security_feed_resolve_location(string $base, string $location): array
+    {
+        $location = trim($location, " \t");
+        if ($location === '' || strlen($location) > SECURITY_FEED_MAX_LOCATION) {
+            return [null, 'redirect refused: the location is empty or longer than ' . SECURITY_FEED_MAX_LOCATION . ' characters'];
+        }
+        if (preg_match('/[\x00-\x20\x7f\\\\]/', $location)) {
+            return [null, 'redirect refused: the location contains spaces, control characters or backslashes'];
+        }
+        $re = '~^(?:([^:/?#]+):)?(?://([^/?#]*))?([^?#]*)(?:\?([^#]*))?(?:#(.*))?$~s';
+        if (!preg_match($re, $location, $r, PREG_UNMATCHED_AS_NULL) || !preg_match($re, $base, $b, PREG_UNMATCHED_AS_NULL)) {
+            return [null, 'redirect refused: the location is not a valid URL'];
+        }
+        [$rs, $ra, $rp, $rq] = [$r[1], $r[2], (string)$r[3], $r[4]];
+        [$bs, $ba, $bp, $bq] = [$b[1], $b[2], (string)$b[3], $b[4]];
+        if ($rs !== null) {
+            [$s, $a, $p, $q] = [$rs, $ra, security_feed_remove_dot_segments($rp), $rq];
+        } elseif ($ra !== null) {
+            [$s, $a, $p, $q] = [$bs, $ra, security_feed_remove_dot_segments($rp), $rq];
+        } elseif ($rp === '') {
+            [$s, $a, $p, $q] = [$bs, $ba, $bp, $rq ?? $bq];
+        } else {
+            if ($rp[0] === '/') {
+                $p = security_feed_remove_dot_segments($rp);
+            } else {
+                $merged = ($ba !== null && $bp === '') ? '/' . $rp : substr($bp, 0, (int)strrpos($bp, '/') + (str_contains($bp, '/') ? 1 : 0)) . $rp;
+                $p = security_feed_remove_dot_segments($merged);
+            }
+            [$s, $a, $q] = [$bs, $ba, $rq];
+        }
+        if (strtolower((string)$s) !== 'https') {
+            return [null, 'redirect to a non-HTTPS URL refused (only https is allowed)'];
+        }
+        if ($a === null || $a === '') {
+            return [null, 'redirect refused: the location has no host'];
+        }
+        if (str_contains($a, '@')) {
+            return [null, 'redirect refused: the location carries credentials (user@host)'];
+        }
+        if ($p !== '' && $p[0] !== '/') {
+            $p = '/' . $p;
+        }
+        $url = 'https://' . $a . $p . ($q !== null ? '?' . $q : '');
+        if (strlen($url) > SECURITY_FEED_MAX_LOCATION) {
+            return [null, 'redirect refused: the location is longer than ' . SECURITY_FEED_MAX_LOCATION . ' characters'];
+        }
+        return [$url, ''];
+    }
+
+    /** RFC 3986 section 5.2.4. */
+    function security_feed_remove_dot_segments(string $path): string
+    {
+        $out = [];
+        $in = $path;
+        while ($in !== '') {
+            if (str_starts_with($in, '../')) {
+                $in = substr($in, 3);
+            } elseif (str_starts_with($in, './')) {
+                $in = substr($in, 2);
+            } elseif (str_starts_with($in, '/./')) {
+                $in = substr($in, 2);
+            } elseif ($in === '/.') {
+                $in = '/';
+            } elseif (str_starts_with($in, '/../')) {
+                $in = substr($in, 3);
+                array_pop($out);
+            } elseif ($in === '/..') {
+                $in = '/';
+                array_pop($out);
+            } elseif ($in === '.' || $in === '..') {
+                $in = '';
+            } else {
+                $n = strpos($in, '/', $in[0] === '/' ? 1 : 0);
+                $seg = $n === false ? $in : substr($in, 0, $n);
+                $out[] = $seg;
+                $in = $n === false ? '' : substr($in, $n);
+            }
+        }
+        return implode('', $out);
+    }
+
+    /** The fixed curl options for one hop: no redirects followed by curl, https only, TLS verified, address pinned, no proxy. */
+    function security_feed_curl_options(array $parts, string $ip, array $headers, int $timeout): array
+    {
+        $ipLit = str_contains($ip, ':') ? '[' . $ip . ']' : $ip;
+        return [
+            CURLOPT_HTTPGET => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false, CURLOPT_MAXREDIRS => 0,
+            CURLOPT_PROTOCOLS => CURLPROTO_HTTPS, CURLOPT_REDIR_PROTOCOLS => 0,
+            CURLOPT_RESOLVE => [$parts['host'] . ':' . $parts['port'] . ':' . $ipLit],
+            CURLOPT_CONNECTTIMEOUT => min(15, $timeout), CURLOPT_TIMEOUT => $timeout, CURLOPT_HTTPHEADER => $headers,
+            CURLOPT_USERAGENT => 'OPNManager-ThreatIntel/1', CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2,
+            CURLOPT_PROXY => '', CURLOPT_NOSIGNAL => true, CURLOPT_ENCODING => '',
+        ];
     }
 
     function security_feed_curl(string $url, array $headers, int $maxBytes, int $timeout): array
@@ -145,19 +343,11 @@ if (!function_exists('security_feed_http')) {
             $r['error'] = $pin['error'];
             return $r;
         }
-        $parts = $pin['parts'];
-        $ipLit = str_contains($pin['ip'], ':') ? '[' . $pin['ip'] . ']' : $pin['ip'];
         $body = '';
         $hdrs = [];
         $truncated = false;
         $ch = curl_init($url);
-        curl_setopt_array($ch, [
-            CURLOPT_HTTPGET => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false, CURLOPT_MAXREDIRS => 0,
-            CURLOPT_PROTOCOLS => CURLPROTO_HTTPS, CURLOPT_REDIR_PROTOCOLS => 0,
-            CURLOPT_RESOLVE => [$parts['host'] . ':' . $parts['port'] . ':' . $ipLit],
-            CURLOPT_CONNECTTIMEOUT => min(15, $timeout), CURLOPT_TIMEOUT => $timeout, CURLOPT_HTTPHEADER => $headers,
-            CURLOPT_USERAGENT => 'OPNManager-ThreatIntel/1', CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2,
-            CURLOPT_PROXY => '', CURLOPT_NOSIGNAL => true, CURLOPT_ENCODING => '',
+        curl_setopt_array($ch, security_feed_curl_options($pin['parts'], $pin['ip'], $headers, $timeout) + [
             CURLOPT_WRITEFUNCTION => function ($c, $chunk) use (&$body, &$truncated, $maxBytes) {
                 if (strlen($body) + strlen($chunk) > $maxBytes) {
                     $body .= substr($chunk, 0, $maxBytes - strlen($body));
@@ -388,7 +578,10 @@ if (!function_exists('security_feed_normalize_domain')) {
 // --- refresh --------------------------------------------------------------------------------------------------
 
 if (!function_exists('security_feed_request')) {
-    /** URL and headers for a provider, credential included (never logged). */
+    /**
+     * URL and headers for a provider, credential included (never logged), and the secrets the transport must protect.
+     * @return array{0:string, 1:list<string>, 2:list<string>} [url, headers, secrets]
+     */
     function security_feed_request(array $p): array
     {
         $url = (string)$p['source_url'];
@@ -406,7 +599,7 @@ if (!function_exists('security_feed_request')) {
         } elseif ($p['auth_type'] === 'query') {
             $url .= (str_contains($url, '?') ? '&' : '?') . rawurlencode((string)$p['auth_name']) . '=' . rawurlencode($cred);
         }
-        return [$url, $headers];
+        return [$url, $headers, $p['auth_type'] !== 'none' && $cred !== '' ? [$cred] : []];
     }
 
     /** Remove a provider's credential (raw and URL-encoded) from any text that may be stored or shown. */
@@ -495,7 +688,7 @@ if (!function_exists('security_feed_request')) {
             return ['outcome' => 'failed', 'detail' => $why, 'version' => null];
         };
         try {
-            [$url, $headers] = security_feed_request($p);
+            [$url, $headers, $secrets] = security_feed_request($p);
         } catch (RuntimeException $e) {
             return $fail($e->getMessage());
         }
@@ -508,7 +701,7 @@ if (!function_exists('security_feed_request')) {
             }
         }
         $timeout = max(10, min(300, (int)security_setting('security_feed_timeout_seconds', '60')));
-        $r = security_feed_http($url, $headers, max(65536, (int)$p['max_bytes']), $timeout);
+        $r = security_feed_http($url, $headers, max(65536, (int)$p['max_bytes']), $timeout, false, $secrets);
         security_feed_record_quota($id, $r['headers']);
         if (!$r['ok']) {
             // Never echo the URL: a query-string credential would leak.
@@ -729,7 +922,7 @@ if (!function_exists('security_feed_request')) {
             return ['ok' => false, 'detail' => 'unknown feed'];
         }
         try {
-            [$url, $headers] = security_feed_request($p);
+            [$url, $headers, $secrets] = security_feed_request($p);
         } catch (RuntimeException $e) {
             return ['ok' => false, 'detail' => $e->getMessage()];
         }
@@ -739,11 +932,11 @@ if (!function_exists('security_feed_request')) {
         if (str_contains($url, '{YYYY-MM}')) {
             foreach ([date('Y-m'), date('Y-m', strtotime('first day of last month'))] as $m) {
                 $month = $m;
-                $r = security_feed_http(str_replace('{YYYY-MM}', $m, $url), $headers, 65536, 30, true);
+                $r = security_feed_http(str_replace('{YYYY-MM}', $m, $url), $headers, 65536, 30, true, $secrets);
                 if ($r['ok'] || $r['status'] !== 404) { break; }
             }
         } else {
-            $r = security_feed_http($url, $headers, 262144, 30, true);
+            $r = security_feed_http($url, $headers, 262144, 30, true, $secrets);
         }
         security_feed_record_quota($providerId, $r['headers']);
         if (!$r['ok']) {

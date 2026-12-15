@@ -4,6 +4,7 @@
  */
 require_once __DIR__ . '/inc/bootstrap.php';
 requireLogin();
+requireAdmin();   // 3.119.0: scan output (findings in the manager's own code) is for administrators, like security_scan.php
 
 header('Content-Type: application/json');
 

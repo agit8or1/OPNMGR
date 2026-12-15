@@ -47,6 +47,7 @@ if (!$firewall_id) {
         exit;
     }
 }
+require_firewall_scope($firewall_id);
 
 try {
     // Validate update type

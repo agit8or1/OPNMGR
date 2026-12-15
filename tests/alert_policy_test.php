@@ -215,5 +215,11 @@ alert_policy_clear('security.blocked_surge', $surgeFw, '');
 db()->prepare('DELETE FROM firewall_block_daily WHERE firewall_id = ?')->execute([$surgeFw]);
 db()->prepare('DELETE FROM firewalls WHERE id = ?')->execute([$surgeFw]);
 
+// 3.119.0: a condition in the policy catalogue that alert_raise() does not know can never open an incident
+// (speedtest.slow, latency.high and security.blocked_surge were refused before 3.119.0).
+require_once dirname(__DIR__) . '/inc/alerting.php';
+$unknown = array_diff(array_keys(alert_policy_catalogue()), array_keys(ALERT_TYPES));
+check('every configurable condition is a known alert type (alert_raise accepts it)', $unknown === [], implode(', ', $unknown));
+
 echo "\n{$passed} passed, {$failed} failed\n";
 exit($failed === 0 ? 0 : 1);

@@ -12,7 +12,7 @@
  * as well rather than relying on the web server alone.
  *
  * Several of these files are also legitimately require_once'd by web pages
- * (api/ssh_tunnel.php pulls in scripts/manage_ssh_tunnel.php, for example), so
+ * (start_tunnel_async.php pulls in scripts/manage_ssh_tunnel.php, for example), so
  * this only rejects a request whose *entry point* is the guarded file.
  *
  * @since 3.12.0

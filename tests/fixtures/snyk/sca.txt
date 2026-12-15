@@ -1,0 +1,21 @@
+
+Testing /srv/opnmanager...
+
+Tested 42 dependencies for known issues, found 3 issues, 3 vulnerable paths.
+
+Issues to fix by upgrading:
+
+  Upgrade example/b@2.1.0 to example/b@2.1.4 to fix
+  ✗ High severity vulnerability found in example/b
+    Description: Prototype Pollution
+  ✗ Medium severity vulnerability found in example/c
+    Description: Regular Expression Denial of Service (ReDoS)
+  ✗ Low severity vulnerability found in example/d
+    Description: Information Exposure
+
+Organization:      example-org
+Package manager:   composer
+Target file:       composer.lock
+Project name:      example/opnmanager
+Open source:       no
+Project path:      /srv/opnmanager

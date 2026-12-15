@@ -27,6 +27,8 @@
 
 require_once __DIR__ . '/audit.php';
 require_once __DIR__ . '/backup_storage.php';
+require_once __DIR__ . '/config_secrets.php';
+require_once __DIR__ . '/scope.php';
 
 if (!defined('DRIFT_VOLATILE_PATHS')) {
     /**
@@ -285,32 +287,40 @@ if (!function_exists('drift_walk_diff')) {
         $scalarA = !is_array($a);
         $scalarB = !is_array($b);
 
+        // Secret values (password hashes, keys, PSKs...) are never shown: a
+        // changed secret reads as "secret -> secret", which is all a reviewer
+        // needs to know.
+        $secretPath = config_secret_path($path);
+        $show = fn(?string $v) => ($v !== null && ($secretPath || config_secret_value($v))) ? CONFIG_SECRET_MASK : $v;
+
         if ($scalarA && $scalarB) {
             if ((string)$a !== (string)$b) {
                 $out[] = [
                     'path'   => $path,
                     'change' => 'modified',
-                    'from'   => drift_truncate((string)$a),
-                    'to'     => drift_truncate((string)$b),
+                    'from'   => $show(drift_truncate((string)$a)),
+                    'to'     => $show(drift_truncate((string)$b)),
                 ];
             }
             return;
         }
 
         if ($a === null && $b !== null) {
-            $out[] = ['path' => $path, 'change' => 'added', 'from' => null, 'to' => drift_summarize($b)];
+            $out[] = ['path' => $path, 'change' => 'added', 'from' => null,
+                      'to' => is_array($b) ? drift_summarize($b) : $show(drift_summarize($b))];
             return;
         }
         if ($a !== null && $b === null) {
-            $out[] = ['path' => $path, 'change' => 'removed', 'from' => drift_summarize($a), 'to' => null];
+            $out[] = ['path' => $path, 'change' => 'removed',
+                      'from' => is_array($a) ? drift_summarize($a) : $show(drift_summarize($a)), 'to' => null];
             return;
         }
         if ($scalarA !== $scalarB) {
             $out[] = [
                 'path'   => $path,
                 'change' => 'modified',
-                'from'   => drift_summarize($a),
-                'to'     => drift_summarize($b),
+                'from'   => is_array($a) ? drift_summarize($a) : $show(drift_summarize($a)),
+                'to'     => is_array($b) ? drift_summarize($b) : $show(drift_summarize($b)),
             ];
             return;
         }
@@ -348,14 +358,14 @@ if (!function_exists('drift_walk_diff')) {
                 if (!isset($hashA[$h])) {
                     if (count($out) >= $limit) return;
                     $out[] = ['path' => $path, 'change' => 'added',
-                              'from' => null, 'to' => drift_describe_entry($item)];
+                              'from' => null, 'to' => $show(drift_describe_entry($item))];
                 }
             }
             foreach ($hashA as $h => $item) {
                 if (!isset($hashB[$h])) {
                     if (count($out) >= $limit) return;
                     $out[] = ['path' => $path, 'change' => 'removed',
-                              'from' => drift_describe_entry($item), 'to' => null];
+                              'from' => $show(drift_describe_entry($item)), 'to' => null];
                 }
             }
             return;
@@ -841,8 +851,10 @@ if (!function_exists('drift_fleet_status')) {
      * Drift state for the whole fleet, for the overview table.
      */
     function drift_fleet_status(): array {
+        // Only the firewalls in the signed-in user's customer scope.
+        [$sw, $sp] = scope_sql('f.customer_id');
         try {
-            return db()->query("
+            $stmt = db()->prepare("
                 SELECT f.id, f.hostname, f.status AS firewall_status,
                        c.name AS customer_name, s.name AS site_name,
                        d.status, d.change_count, d.sections_changed,
@@ -857,10 +869,13 @@ if (!function_exists('drift_fleet_status')) {
                   LEFT JOIN sites s ON s.id = f.site_id
                   LEFT JOIN config_drift d ON d.firewall_id = f.id
                   LEFT JOIN config_baselines b ON b.firewall_id = f.id AND b.is_current = 1
+                 WHERE {$sw}
                  ORDER BY
                     FIELD(IFNULL(d.status,'unknown'),'drifted','error','unknown','match'),
                     f.hostname
-            ")->fetchAll(PDO::FETCH_ASSOC);
+            ");
+            $stmt->execute($sp);
+            return $stmt->fetchAll(PDO::FETCH_ASSOC);
         } catch (Throwable $e) {
             error_log('OPNMGR: drift_fleet_status failed: ' . $e->getMessage());
             return [];

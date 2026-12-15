@@ -14,6 +14,7 @@ remain. Introduced in 3.94.0 (the 2026-12-12 maintenance release); keep it curre
 | Code assurance | PHPStan 2.3.7 level 1, ESLint 10, actionlint, Gitleaks (tree, and a pull request's commits), `tests/code_assurance_test.php`, CycloneDX SBOM | a new PHPStan error or a stale baseline entry, any ESLint or actionlint finding, any secret finding |
 | Security regression tests | every database suite, including `tests/performance_test.php`; per-suite report | any failing suite |
 | Upgrade from the previous schema | migrate the previous schema forward; suites after upgrade; per-suite report | any failure |
+| Code coverage | the suites of Security regression tests, run again under pcov; line coverage report | no coverage data recorded (a suite failure is reported here, gated in Security regression tests) |
 
 Downloaded tools are pinned to a version at least two weeks old and checked against their published SHA-256 before
 use. New actions are pinned to a commit SHA. Dependabot (`.github/dependabot.yml`) proposes Composer, npm and GitHub
@@ -21,11 +22,34 @@ Actions updates weekly, and every one runs the whole pipeline.
 
 ### Reports and artifacts
 
-- **Test report.** Each run step of the two database jobs goes through `scripts/ci/step_shell.sh`. It uses the same
+- **Test report.** Each run step of the `Security regression tests` and `Upgrade from the previous schema` jobs goes through `scripts/ci/step_shell.sh`. It uses the same
   `bash -eo pipefail` as the default shell and keeps the exit status, and it records each suite's output. The last
   step, `scripts/ci/test_report.php`, writes a table to the job summary (suite, pass / FAIL / ERROR, checks passed and
   failed, seconds) and uploads `junit-<job>.xml`. A suite that crashes without printing its counts is an **ERROR**,
   never a pass.
+- **Code coverage.** Its own job, `Code coverage`, so every other job keeps `coverage: none` and its run time; it runs
+  in parallel with them. `scripts/ci/coverage.php run` reads the `php tests/<x>_test.php` lines of the
+  `security-tests` job from `ci.yml` (so a new suite is measured as soon as it is wired in) and runs them in order
+  against a fresh test database. Each runs with an extra ini directory in `PHP_INI_SCAN_DIR` that enables pcov and
+  prepends `scripts/ci/coverage_prepend.php`, so every PHP process a suite starts (the endpoint subprocesses of
+  `tests/runner.php`, background runners, scripts) is measured, not only the suite's own process. Each process writes
+  its line data to a file; `coverage.php report` merges them (a line is covered if any process executed it) and
+  writes a table to the job summary (overall, per directory, least covered files) and `coverage.json` (per file,
+  per directory, the suites with exit codes and seconds, and the application files never loaded), uploaded as the
+  `code-coverage` artifact.
+  - **What the percentage means.** Executable lines covered, out of the executable lines in the application PHP files
+    the suites loaded. Files no suite loaded have no known line count without loading them, so they are not in the
+    percentage; their number is stated next to it and the list is in the JSON. `vendor/`, `tests/`, `scripts/ci/`,
+    the agents and plugins are excluded.
+  - **What it does not measure.** Processes a suite starts with an environment that drops `PHP_INI_SCAN_DIR`, shell
+    scripts (the agent, the host wrappers), JavaScript.
+  - **Failures.** No coverage data at all (pcov not loaded in child processes, the prepend file not running) fails
+    the job, so a broken setup never reports a number. A suite that fails under coverage is named in the summary but
+    does not fail this job; the same suite is gated in `Security regression tests`. A suite that fails only here (a
+    timing threshold under instrumentation, for example) is worth a look.
+  - **Locally**: `DB_NAME=opnsense_fw_test php scripts/ci/coverage.php run --out=/tmp/cov --suites=tests/x_test.php`
+    (add `--extension=/path/to/pcov.so` when pcov is not installed). `tests/code_assurance_test.php` pins the job, the
+    other jobs' `coverage: none`, and the report's merge and refusal rules.
 - **SBOM.** `scripts/ci/sbom.php` writes CycloneDX 1.5 JSON from `composer.lock`, `assets/vendor/`,
   `lib/agit8or-connect/PIN.json` and `package-lock.json`, and uploads it as `sbom-cyclonedx`. Shipped components have
   scope `required`; npm development tools have scope `excluded`.
@@ -166,6 +190,7 @@ request's three lookups. Nothing changed in policy rendering, command approval o
 - **Not covered yet:**
   - JavaScript inside PHP pages is not linted.
   - PHPStan runs at level 1 only.
-  - There is no code coverage (`testing.coverage`, future).
+  - Code coverage is reported, not enforced: there is no minimum percentage, and files no suite loads are counted
+    but not measured.
 - **`node_modules/` stays on the installation.** `deploy.sh` no longer ships it (33 MB of development tools, never
   served: HTTP 404), but an existing copy is left in place and can be removed by hand.

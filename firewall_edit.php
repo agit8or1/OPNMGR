@@ -39,7 +39,7 @@ if (!$firewall) {
 $available_tags = db()->query("SELECT id, name, color FROM tags ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
 
 // Fetch customers for customer group dropdown
-$customers = db()->query("SELECT id, name FROM customers ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
+$customers = customer_list();
 
 // Get current firewall's tags as array from firewall_tags junction table
 $stmt = db()->prepare("
@@ -88,7 +88,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     $tags_list = is_array($tags_array) ? array_filter(array_map('trim', $tags_array)) : array_filter(array_map('trim', explode(',', $tags_array)));
 
-    if (empty($hostname)) {
+    // A scoped user may only assign to a customer (or a site of a customer)
+    // in their scope; checked before anything is written.
+    $siteCustomer = null;
+    if ($site_id) {
+        $sc = db()->prepare('SELECT customer_id FROM sites WHERE id = ?');
+        $sc->execute([$site_id]);
+        $siteCustomer = $sc->fetchColumn();
+    }
+    $assignOutOfScope = scope_customer_ids() !== null
+        && (!scope_can_customer($customer_id ?: null)
+            || ($site_id && ($siteCustomer === false || !scope_can_customer((int)$siteCustomer))));
+
+    if ($assignOutOfScope) {
+        $error = 'That customer or site is outside your customer scope';
+    } elseif (empty($hostname)) {
         $error = 'Firewall hostname is required';
     } elseif (!$st_servers_ok || strlen($st_server) > 255) {
         $error = 'Speedtest server must be host or host:port, comma separated';

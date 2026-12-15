@@ -1144,22 +1144,16 @@ if (!function_exists('dashboard_data')) {
 
     function dashboard_provider_sec_blocks(DashCtx $ctx, array $cfg, array $params, array $filters): array
     {
-        $q = db()->query('SELECT * FROM emergency_blocks ORDER BY id DESC LIMIT 100');
+        // Same scoped read as the emergency blocking page: a block shows only through a target on a firewall in view
+        // (which is already limited to the user's customer scope), and nothing about its other targets is used.
+        require_once __DIR__ . '/../security/emergency.php';
         $rows = [];
-        $ids = array_flip($ctx->ids($filters));
-        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $b) {
-            // A block shows only when it covers at least one firewall in view (scope_ids are firewall or customer ids).
-            $scopeIds = array_map('intval', (array)json_decode((string)$b['scope_ids'], true));
-            $visible = match ($b['scope_type']) {
-                'firewall' => (bool)array_intersect_key(array_flip($scopeIds), $ids),
-                'customer' => (bool)array_filter($ctx->fleet($filters), fn($r) => in_array((int)$r['customer_id'], $scopeIds, true)),
-                default => scope_customer_ids() === null,
-            };
-            if (!$visible) { continue; }
+        foreach (emergency_block_list(false, max(1, (int)($cfg['rows'] ?? 10)), $ctx->ids($filters)) as $b) {
             $active = $b['status'] === 'active' && (!$b['expires_at'] || strtotime($b['expires_at']) > time());
-            $rows[] = ['cells' => ['value' => dash_cell($b['value'], null, '/security_emergency.php'), 'state' => dash_cell($active ? 'Active' : ucfirst((string)$b['status']), $active ? 'danger' : 'neutral'),
+            $state = $active ? 'Active' : ($b['status'] === 'active' ? 'Expired' : ucfirst((string)$b['status']));
+            $tone = $active ? 'danger' : ($b['status'] === 'removing' ? 'warning' : 'neutral');
+            $rows[] = ['cells' => ['value' => dash_cell($b['value'], null, '/security_emergency.php'), 'state' => dash_cell($state, $tone),
                        'when' => dash_cell(strip_tags(timeAgo($b['created_at']))), 'by' => dash_cell((string)$b['created_by'])]];
-            if (count($rows) >= (int)($cfg['rows'] ?? 10)) { break; }
         }
         return ['columns' => [['key' => 'value', 'label' => 'Address'], ['key' => 'state', 'label' => 'State'], ['key' => 'when', 'label' => 'Blocked'], ['key' => 'by', 'label' => 'By']],
                 'rows' => $rows, 'empty' => 'No emergency blocks.'];

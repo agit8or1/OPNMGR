@@ -76,9 +76,21 @@ try {
         exit;
     }
 
-    // Burn the token before sending a byte.
-    db()->prepare('UPDATE config_restores SET token_used_at = NOW(), fetch_token = NULL WHERE id = ?')
-        ->execute([$restoreId]);
+    // Burn the token before sending a byte. The conditional UPDATE is the
+    // single-use guarantee: two concurrent fetches can both pass the SELECT
+    // above, but only one of them matches the still-unused token here.
+    $burn = db()->prepare(
+        'UPDATE config_restores SET token_used_at = NOW(), fetch_token = NULL
+          WHERE id = ? AND firewall_id = ? AND status = "dispatched"
+            AND fetch_token = ? AND token_used_at IS NULL'
+    );
+    $burn->execute([$restoreId, $firewallId, $token]);
+    if ($burn->rowCount() !== 1) {
+        http_response_code(409);
+        header('Content-Type: application/json');
+        echo json_encode(['success' => false, 'message' => 'This restore token has already been used']);
+        exit;
+    }
 
     audit_log_agent('backup.restore.fetched', $firewallId, [
         'message'  => 'Agent fetched the configuration for restore',

@@ -76,6 +76,21 @@ T::ok(!$p['entries'], 'a URL feed is not accepted as an IP feed');
 
 // ---------------------------------------------------------------------------------------------------
 T::group('Refresh pipeline (simulated feed server)');
+// Every hop is resolved and pinned before the seam is called: example hosts resolve to a public documentation-free address,
+// *.internal.example.org to a private one and *.loopback.example.org to loopback. Literal addresses resolve to themselves.
+$GLOBALS['OPNMGR_INTEGRATION_RESOLVER'] = function (string $host): array {
+    $h = trim($host, '[]');
+    if (filter_var($h, FILTER_VALIDATE_IP)) {
+        return [$h];
+    }
+    if (str_ends_with($h, 'internal.example.org')) {
+        return ['10.0.0.5'];
+    }
+    if (str_ends_with($h, 'loopback.example.org')) {
+        return ['127.0.0.1'];
+    }
+    return ['93.184.216.34'];
+};
 $srv = ['status' => 200, 'body' => '', 'headers' => [], 'truncated' => false, 'error' => ''];
 $seen = [];
 $GLOBALS['SECURITY_FEED_TRANSPORT'] = function (string $url, array $headers, int $max) use (&$srv, &$seen) {
@@ -196,7 +211,7 @@ $srv = function ($url) use ($list) {
 T::eq('updated', security_feed_refresh($f3)['outcome'], 'an https redirect is followed (and re-validated)');
 $srv = fn($url) => ['status' => 301, 'headers' => ['location' => 'http://cdn.example.org/b'], 'body' => ''];
 $r = security_feed_refresh($f3, 'system', true);
-T::ok($r['outcome'] === 'failed' && str_contains($r['detail'], 'https'), 'a redirect to plain http is refused');
+T::ok($r['outcome'] === 'failed' && str_contains($r['detail'], 'HTTPS'), 'a redirect to plain http is refused');
 $srv = fn($url) => ['status' => 302, 'headers' => ['location' => 'https://feeds.example.org/a'], 'body' => ''];
 T::ok(str_contains(security_feed_refresh($f3, 'system', true)['detail'], 'too many redirects'), 'redirect loops stop');
 
@@ -243,6 +258,170 @@ T::ok(!$r['ok'] && str_contains($r['error'], 'blocked'), 'a private feed URL is 
 $r = security_feed_http('http://feeds.example.org/list.txt', [], 1000, 5);
 T::ok(!$r['ok'] && str_contains($r['error'], 'https'), 'plain http is refused');
 $GLOBALS['SECURITY_FEED_TRANSPORT'] = $saved;
+
+// ---------------------------------------------------------------------------------------------------
+T::group('Redirects never carry credentials to another origin');
+$hdrSecret = 'k_' . bin2hex(random_bytes(8)) . '+/=';   // + / = make the encoded forms differ from the raw value
+$hops = function (array $map) {
+    // $map: url => response; anything else is a 200 with a small list.
+    return function ($url) use ($map) {
+        return $map[$url] ?? ['status' => 200, 'headers' => [], 'body' => "45.0.0.0/24\n"];
+    };
+};
+/** What the simulated server saw on request $i (url or headers), or null when that request never happened. */
+$hopSeen = fn(array $seen, int $i, string $k) => $seen[$i][$k] ?? null;
+$redir = fn(string $to, int $code = 302) => ['status' => $code, 'headers' => ['location' => $to], 'body' => ''];
+$authHeaders = ['Accept: */*', 'Key: ' . $hdrSecret, 'Authorization: Bearer ' . $hdrSecret, 'Cookie: session=' . $hdrSecret,
+    'If-None-Match: "v7"', 'If-Modified-Since: Sat, 12 Dec 2026 10:00:00 GMT'];
+
+$seen = [];
+$srv = $hops(['https://feeds.example.org/a' => $redir('https://cdn.example.net/b')]);
+$r = security_feed_http('https://feeds.example.org/a', $authHeaders, 100000, 30, false, [$hdrSecret]);
+T::ok($r['ok'] && count($seen) === 2 && $seen[1]['url'] === 'https://cdn.example.net/b', 'a cross-origin redirect is followed for an unauthenticated download');
+$second = implode("\n", (array)$hopSeen($seen, 1, 'headers'));
+T::ok(!str_contains($second, $hdrSecret), 'the second origin receives no credential at all');
+T::ok(!preg_match('/^Key:/mi', $second), "the provider's key header is dropped on a cross-origin redirect");
+T::ok(!preg_match('/^Authorization:/mi', $second), 'Authorization is dropped on a cross-origin redirect');
+T::ok(!preg_match('/^Cookie:/mi', $second), 'Cookie is dropped on a cross-origin redirect');
+T::eq(['Accept: */*', 'If-None-Match: "v7"', 'If-Modified-Since: Sat, 12 Dec 2026 10:00:00 GMT'], $hopSeen($seen, 1, 'headers'),
+    'only Accept and the conditional-GET headers follow to another origin');
+T::eq($authHeaders, $hopSeen($seen, 0, 'headers'), 'the first hop sends the headers unchanged');
+
+$seen = [];
+$srv = $hops(['https://feeds.example.org/a' => $redir('https://feeds.example.org:8443/b')]);
+security_feed_http('https://feeds.example.org/a', $authHeaders, 100000, 30, false, [$hdrSecret]);
+T::ok(isset($seen[1]) && !str_contains(implode("\n", $seen[1]['headers']), $hdrSecret), 'another port is another origin: credential dropped');
+
+$seen = [];
+$srv = $hops(['https://feeds.example.org/a' => $redir('https://cdn.example.net/b'), 'https://cdn.example.net/b' => $redir('https://feeds.example.org/c')]);
+security_feed_http('https://feeds.example.org/a', $authHeaders, 100000, 30, false, [$hdrSecret]);
+T::ok(count($seen) === 3 && !str_contains(implode("\n", $seen[2]['headers']), $hdrSecret), 'a credential dropped once is not restored when a later hop returns to the origin');
+
+$seen = [];
+$srv = $hops(['https://feeds.example.org/a' => $redir('/b'), 'https://feeds.example.org/b' => $redir('https://FEEDS.example.org:443/c')]);
+$r = security_feed_http('https://feeds.example.org/a', $authHeaders, 100000, 30, false, [$hdrSecret]);
+T::ok($r['ok'] && count($seen) === 3 && $seen[1]['headers'] === $authHeaders && $seen[2]['headers'] === $authHeaders,
+    'same-origin redirects (relative, explicit default port, host case) keep the credential so authenticated feeds still work');
+
+// Provider level: header-authenticated and query-authenticated feeds.
+if (!empty($cr['ok'])) {
+    $seen = [];
+    $srv = $hops(['https://api.example.org/v2/blacklist' => $redir('https://cdn.example.net/blacklist.json')]);
+    $srv0 = $srv;
+    $srv = function ($url) use ($srv0) {
+        return $url === 'https://cdn.example.net/blacklist.json'
+            ? ['status' => 200, 'headers' => [], 'body' => json_encode(['data' => [['ipAddress' => '185.220.101.7', 'abuseConfidenceScore' => 100]]])]
+            : $srv0($url);
+    };
+    db()->prepare('UPDATE security_feed_providers SET source_url = ? WHERE id = ?')->execute(['https://api.example.org/v2/blacklist', $f4]);
+    $r = security_feed_refresh($f4, 'system', true);
+    T::ok(in_array('Key: ' . $secret, (array)$hopSeen($seen, 0, 'headers'), true), 'header-authenticated feed: the key goes to the provider');
+    T::ok(isset($seen[1]) && !str_contains(implode("\n", $seen[1]['headers']), $secret), 'header-authenticated feed: the key does not follow a redirect to a CDN on another host');
+
+    $seen = [];
+    $srv = $hops(['https://feeds.example.org/q?auth=' . $secret => $redir('https://cdn.example.net/list.txt')]);
+    $r = security_feed_refresh($f5, 'system', true);
+    T::ok($r['outcome'] === 'failed' && str_contains($r['detail'], 'API key in the URL') && count($seen) === 1,
+        'query-authenticated feed: a redirect to another origin is refused before contacting it');
+    $seen = [];
+    $srv = $hops(['https://feeds.example.org/q?auth=' . $secret => $redir('https://cdn.example.net/list.txt?auth=' . $secret)]);
+    $r = security_feed_refresh($f5, 'system', true);
+    T::ok($r['outcome'] === 'failed' && count($seen) === 1, 'query-authenticated feed: a redirect that would carry the key elsewhere is refused');
+    $seen = [];
+    $srv = $hops(['https://feeds.example.org/q?auth=' . $secret => $redir('/q2?auth=' . $secret)]);
+    $r = security_feed_refresh($f5, 'system', true);
+    T::ok($r['outcome'] !== 'failed' && count($seen) === 2 && end($seen)['url'] === 'https://feeds.example.org/q2?auth=' . $secret,
+        'query-authenticated feed: a same-origin redirect still works');
+    $seen = [];
+    $srv = ['status' => 404, 'headers' => [], 'body' => '', 'error' => ''];
+    db()->prepare("UPDATE security_feed_providers SET source_url = 'https://feeds.example.org/m-{YYYY-MM}.txt' WHERE id = ?")->execute([$f5]);
+    $t = security_feed_test($f5, 'tester');
+    T::ok(!$t['ok'] && !str_contains($t['detail'], $secret) && count($seen) === 2 && str_contains($seen[0]['url'], 'auth=' . $secret),
+        'Test connection on a monthly dataset sends the key to the provider and reports no secret');
+} else {
+    T::ok(false, 'provider-level redirect tests need an encryption key');
+}
+
+// Location resolution (RFC 3986).
+$follow = function (string $from, string $loc) use (&$srv, &$seen, $redir, $hopSeen) {
+    $seen = [];
+    $srv = fn($url) => $url === $from ? $redir($loc) : ['status' => 200, 'headers' => [], 'body' => "45.0.0.0/24\n"];
+    $r = security_feed_http($from, ['Accept: */*'], 100000, 30);
+    return [$r, $hopSeen($seen, 1, 'url')];
+};
+T::eq('https://cdn.example.net/x', $follow('https://feeds.example.org/dir/a', '//cdn.example.net/x')[1], 'protocol-relative Location goes to the named host');
+T::eq('https://feeds.example.org/dir/b', $follow('https://feeds.example.org/dir/a', 'b')[1], 'path-relative Location resolves against the directory');
+T::eq('https://feeds.example.org/c?x=1', $follow('https://feeds.example.org/dir/a', '../c?x=1')[1], 'dot segments are removed');
+T::eq('https://feeds.example.org/dir/a?page=2', $follow('https://feeds.example.org/dir/a?page=1', '?page=2')[1], 'query-only Location keeps the path');
+T::eq('https://feeds.example.org/z', $follow('https://feeds.example.org/dir/a', '/z#frag')[1], 'absolute-path Location; the fragment is not sent');
+T::eq('https://cdn.example.net/y', $follow('https://feeds.example.org/a', 'HTTPS://cdn.example.net/y')[1], 'absolute Location with an upper-case scheme');
+
+[$r, $next] = $follow('https://feeds.example.org/a', 'http://cdn.example.net/b');
+T::ok(!$r['ok'] && $next === null && str_contains($r['error'], 'redirect to a non-HTTPS URL refused'), 'https to http downgrade refused, with an explicit error');
+[$r, $next] = $follow('https://feeds.example.org/a', '//cdn.example.net:80/b');
+T::ok($r['ok'] && $next === 'https://cdn.example.net:80/b', 'a protocol-relative Location inherits https (never downgrades)');
+[$r, $next] = $follow('https://feeds.example.org/a', 'ftp://cdn.example.net/b');
+T::ok(!$r['ok'] && $next === null && str_contains($r['error'], 'non-HTTPS'), 'other schemes refused');
+[$r, $next] = $follow('https://feeds.example.org/a', 'https://user:pw@cdn.example.net/b');
+T::ok(!$r['ok'] && $next === null && str_contains($r['error'], 'credentials'), 'userinfo in a Location is refused');
+[$r, $next] = $follow('https://feeds.example.org/a', '//evil@cdn.example.net/b');
+T::ok(!$r['ok'] && $next === null && str_contains($r['error'], 'credentials'), 'userinfo in a protocol-relative Location is refused');
+[$r, $next] = $follow('https://feeds.example.org/a', '/\\cdn.example.net/b');
+T::ok(!$r['ok'] && $next === null, 'a backslash Location is refused');
+[$r, $next] = $follow('https://feeds.example.org/a', '/' . str_repeat('a', 3000));
+T::ok(!$r['ok'] && $next === null && str_contains($r['error'], 'longer than'), 'an over-long Location is refused');
+
+// Every hop is SSRF-checked before it is contacted.
+[$r, $next] = $follow('https://feeds.example.org/a', 'https://127.0.0.1/x');
+T::ok(!$r['ok'] && $next === null && str_contains($r['error'], 'blocked'), 'a redirect to a loopback address is refused before connecting');
+[$r, $next] = $follow('https://feeds.example.org/a', 'https://files.internal.example.org/x');
+T::ok(!$r['ok'] && $next === null && str_contains($r['error'], 'blocked'), 'a redirect to a host that resolves to a private address is refused');
+[$r, $next] = $follow('https://feeds.example.org/a', 'https://[::1]/x');
+T::ok(!$r['ok'] && $next === null && str_contains($r['error'], 'blocked'), 'a redirect to IPv6 loopback is refused');
+$seen = [];
+$r = security_feed_http('https://feeds.loopback.example.org/a', ['Accept: */*'], 1000, 5);
+T::ok(!$r['ok'] && $seen === [] && str_contains($r['error'], 'blocked'), 'the first hop is pinned too: a name resolving to loopback is refused');
+
+// Limits.
+$seen = [];
+$srv = fn($url) => $redir('https://feeds.example.org/r' . (count($seen) + 1));
+$r = security_feed_http('https://feeds.example.org/r0', ['Accept: */*'], 1000, 30);
+T::ok(!$r['ok'] && str_contains($r['error'], 'too many redirects') && count($seen) === 4, 'at most 3 redirects are followed (4 requests)');
+$seen = [];
+$srv = function ($url) use (&$seen, $redir) {
+    usleep(600000);
+    return count($seen) < 3 ? $redir('https://feeds.example.org/s' . count($seen)) : ['status' => 200, 'headers' => [], 'body' => "45.0.0.0/24\n"];
+};
+$r = security_feed_http('https://feeds.example.org/s', ['Accept: */*'], 1000, 1);
+T::ok(!$r['ok'] && str_contains($r['error'], 'did not finish within 1 seconds') && count($seen) === 2, 'the timeout is a deadline for the whole download, redirects included');
+
+// Errors and the returned URL never carry a secret.
+$seen = [];
+$qUrl = 'https://feeds.example.org/q?auth=' . rawurlencode($hdrSecret);
+$srv = ['status' => 0, 'headers' => [], 'body' => '', 'error' => "connection reset for {$qUrl} key={$hdrSecret} enc=" . urlencode($hdrSecret) . ' lc=' . strtolower(rawurlencode($hdrSecret))];
+$r = security_feed_http($qUrl, ['Accept: */*'], 1000, 5, false, [$hdrSecret]);
+$blob = $r['error'] . ' ' . $r['url'];
+T::ok(!$r['ok'] && $r['error'] !== '', 'a transport error is reported');
+T::ok(!str_contains($blob, $hdrSecret) && stripos($blob, rawurlencode($hdrSecret)) === false && stripos($blob, urlencode($hdrSecret)) === false,
+    'the error and the returned url carry the secret in no form (raw, %-encoded either case, +-encoded)');
+$srv = $hops([$qUrl => $redir('https://cdn.example.net/x?auth=' . rawurlencode($hdrSecret))]);
+$r = security_feed_http($qUrl, ['Accept: */*'], 1000, 5, false, [$hdrSecret]);
+T::ok(!$r['ok'] && !str_contains($r['error'] . $r['url'], $hdrSecret) && stripos($r['error'] . $r['url'], rawurlencode($hdrSecret)) === false,
+    'a refused redirect names no secret');
+
+// The real transport: TLS verified, curl never follows redirects itself, https only, address pinned, no proxy.
+if (function_exists('security_feed_curl_options')) {
+    $o = security_feed_curl_options(['host' => 'feeds.example.org', 'port' => 443], '93.184.216.34', ['Accept: */*'], 30);
+    T::ok($o[CURLOPT_SSL_VERIFYPEER] === true && $o[CURLOPT_SSL_VERIFYHOST] === 2, 'TLS certificate and host name are verified');
+    T::ok($o[CURLOPT_FOLLOWLOCATION] === false && $o[CURLOPT_MAXREDIRS] === 0 && $o[CURLOPT_REDIR_PROTOCOLS] === 0, 'curl follows no redirect on its own');
+    T::ok($o[CURLOPT_PROTOCOLS] === CURLPROTO_HTTPS && $o[CURLOPT_PROXY] === '', 'https only, no proxy');
+    T::eq(['feeds.example.org:443:93.184.216.34'], $o[CURLOPT_RESOLVE], 'the checked address is pinned');
+    T::ok($o[CURLOPT_CONNECTTIMEOUT] === 15 && $o[CURLOPT_TIMEOUT] === 30, 'connect timeout and per-hop timeout set');
+    T::ok(!isset($o[CURLOPT_COOKIEFILE]) && !isset($o[CURLOPT_COOKIEJAR]), 'no cookie engine: nothing is replayed between hops');
+} else {
+    T::ok(false, 'the real transport exposes its curl options for inspection');
+}
+$srv = ['status' => 200, 'body' => '', 'headers' => [], 'truncated' => false, 'error' => ''];
 
 // ---------------------------------------------------------------------------------------------------
 T::group('Custom feeds');

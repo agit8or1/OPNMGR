@@ -22,10 +22,12 @@ if (!$hours) {
     $hours = $days * 24;
 }
 
-if (!$firewall_id) {
-    echo json_encode(['error' => 'Missing firewall_id']);
+if ($firewall_id <= 0) {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'error' => 'Missing firewall_id']);
     exit;
 }
+require_firewall_scope($firewall_id);
 
 // Clamp to reasonable range
 $hours = max(1, min($hours, 720));
@@ -144,7 +146,9 @@ try {
 
 } catch (Exception $e) {
     error_log("get_traffic_stats.php error: " . $e->getMessage());
+    http_response_code(500);
     echo json_encode([
+        'success' => false,
         'error' => 'Failed to fetch traffic data',
         'message' => 'Internal server error'
     ]);

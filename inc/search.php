@@ -28,6 +28,8 @@
  * @since 3.12.0
  */
 
+require_once __DIR__ . '/scope.php';
+
 if (!defined('SEARCH_MAX_RESULTS')) {
     define('SEARCH_MAX_RESULTS', 200);
 }
@@ -243,6 +245,11 @@ if (!function_exists('search_fleet')) {
             return ['results' => [], 'total' => 0, 'parsed' => $parsed, 'error' => ''];
         }
 
+        // Customer scope: a user limited to some customers finds only theirs.
+        [$sw, $sp] = scope_sql('f.customer_id');
+        $where[] = $sw;
+        array_push($params, ...$sp);
+
         $whereSql = implode(' AND ', $where);
 
         $sql = "
@@ -321,22 +328,24 @@ if (!function_exists('search_customers_and_sites')) {
         }
         $customerSql = implode(' AND ', $customerConds);
         $siteSql     = implode(' AND ', $siteConds);
+        [$cw, $cp] = scope_sql('customers.id');
+        [$sw, $sp] = scope_sql('s.customer_id');
 
         try {
             $cs = db()->prepare("
                 SELECT id, name, code, is_active,
                        (SELECT COUNT(*) FROM firewalls f WHERE f.customer_id = customers.id) AS firewall_count
-                  FROM customers WHERE {$customerSql} ORDER BY name LIMIT {$limit}");
-            $cs->execute($params);
+                  FROM customers WHERE {$customerSql} AND {$cw} ORDER BY name LIMIT {$limit}");
+            $cs->execute(array_merge($params, $cp));
             $customers = $cs->fetchAll(PDO::FETCH_ASSOC);
 
             $ss = db()->prepare("
                 SELECT s.id, s.name, s.code, s.customer_id, c.name AS customer_name,
                        (SELECT COUNT(*) FROM firewalls f WHERE f.site_id = s.id) AS firewall_count
                   FROM sites s JOIN customers c ON c.id = s.customer_id
-                 WHERE {$siteSql}
+                 WHERE {$siteSql} AND {$sw}
                  ORDER BY s.name LIMIT {$limit}");
-            $ss->execute($params);
+            $ss->execute(array_merge($params, $sp));
             $sites = $ss->fetchAll(PDO::FETCH_ASSOC);
         } catch (Throwable $e) {
             error_log('OPNMGR: search_customers_and_sites failed: ' . $e->getMessage());

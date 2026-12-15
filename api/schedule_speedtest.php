@@ -22,14 +22,16 @@ if (php_sapi_name() !== 'cli') {
 }
 
 try {
-    // Get all online firewalls with their speedtest interval setting
+    // Online firewalls with their speedtest interval setting. From the web,
+    // only those inside the user's customer scope; cron (no session) sees all.
+    [$scopeWhere, $scopeParams] = scope_sql('customer_id');
     $stmt = db()->prepare('
         SELECT id, hostname, speedtest_interval_hours
         FROM firewalls
-        WHERE status = "online"
+        WHERE status = "online" AND ' . $scopeWhere . '
         ORDER BY id
     ');
-    $stmt->execute();
+    $stmt->execute($scopeParams);
     $firewalls = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     if (empty($firewalls)) {

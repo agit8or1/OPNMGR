@@ -462,10 +462,30 @@ jobs:
       - name: VPN designer suite
         run: php tests/vpn_designer_test.php
 
+      # Saved VPN designs (3.119.0): customer isolation with two customers and scoped technicians (list, open,
+      # overwrite, update, copy, delete), per-customer names, migration 0064 backfill, and input/size limits.
+      - name: VPN design isolation suite
+        run: php tests/vpn_design_isolation_test.php
+
       # Job outcomes: every queued firewall action maps to a platform capability, and a job that fails is
       # recorded as failed (the 3.100.1 backup regression).
       - name: Job outcome suite
         run: php tests/job_outcome_test.php
+
+      # Traffic, CPU, memory, disk and latency charts: values from seeded rows, aggregation, ranges, empty data,
+      # bad ids, logged-out callers and customer scope (health.charts).
+      - name: Health charts suite
+        run: php tests/health_charts_test.php
+
+      # Snyk scan of the manager's own code, against a stand-in CLI: selection, fixture parsing, runner end to end,
+      # no token on any command line, refusal without a token, page permissions and CSRF (secmon.snyk).
+      - name: Snyk scan suite
+        run: php tests/snyk_scan_test.php
+
+      # In-app manager update: deploy/opnmgr-update-wrapper run against a sandbox origin, checkout and production
+      # directory; the update steps and their failure handling; admin and CSRF gates (install.self_update).
+      - name: Manager self-update suite
+        run: php tests/system_update_test.php
 
       # OpenVPN remote access: PKI verified with openssl, the plan against the 26.7 fixtures (CA without its key,
       # certificate, tls-crypt key, instance, blocks), collisions, revoke/reissue/remove, secrets, pages and roles.
@@ -647,6 +667,12 @@ jobs:
       - name: Enrolment token concurrency suite
         run: php tests/enrollment_race_test.php
 
+      # Legacy installer retired, no MAC-derived claim, no re-pin of a live
+      # agent, atomic restore-token burn, upload bounds, Gemini key header,
+      # read-only get_ssh_public_key.
+      - name: Enrolment and agent endpoint hardening suite
+        run: php tests/enrollment_hardening_test.php
+
       # No secret is stored in plaintext because the master key is unusable.
       - name: Master key refusal suite
         run: php tests/crypto_refusal_test.php
@@ -748,8 +774,17 @@ jobs:
           php tests/user_documentation_test.php
           php tests/cron_schedule_test.php
 
+      # Customer scope on fleet lists, search, audit log, config search, drift,
+      # bulk operations and policy template objects; config secrets are never
+      # shown or searchable.
+      - name: Scoped lists and masked configuration secrets
+        run: php tests/scope_lists_test.php
+
       - name: Approved command catalogue gates the raw shell (3.83.0)
         run: php tests/approved_commands_test.php
+
+      - name: Customer scope on id-taking API endpoints; internal catalogue actions
+        run: php tests/scope_api_test.php
 
       - name: Branding logo is re-encoded and stored, never written to the web root (3.84.0)
         run: php tests/branding_logo_test.php
@@ -805,6 +840,84 @@ jobs:
         with:
           name: test-report-security-tests
           path: ${{ runner.temp }}/junit-security-tests.xml
+          retention-days: 30
+
+      - name: Remove database credentials
+        if: always()
+        run: scripts/ci/db_credentials.sh cleanup
+
+  coverage:
+    # Coverage is measured here, in its own job, so every other job keeps `coverage: none` and its speed. It runs
+    # the suites the security-tests job runs (scripts/ci/coverage.php reads them from this file) under pcov and
+    # reports line coverage; the suites are gated by security-tests, so a failure here is reported, not re-gated.
+    # See docs/CODE_ASSURANCE.md.
+    name: Code coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      DB_NAME: opnsense_fw_test
+
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          # Bootstrap only: scripts/ci/db_credentials.sh replaces it with a random
+          # per-run password before any test runs (a service cannot read a step output).
+          MARIADB_ROOT_PASSWORD: ci-bootstrap
+          MARIADB_DATABASE: opnsense_fw_test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, sodium, openssl, xml, xmlwriter, gd
+          coverage: pcov
+
+      - name: Install Composer dependencies
+        run: composer install --no-dev --no-interaction --no-progress
+
+      - name: Database credentials (private, per run)
+        env:
+          CI_DB_BOOTSTRAP_PASSWORD: ci-bootstrap
+        run: scripts/ci/db_credentials.sh setup
+
+      - name: Configure environment
+        run: |
+          cat > .env <<EOF
+          DB_HOST=127.0.0.1
+          DB_NAME=opnsense_fw_test
+          DB_USER=root
+          APP_ENV=testing
+          EOF
+          printf 'DB_PASS=%s\n' "$(cat "$RUNNER_TEMP/opnmgr-db/password")" >> .env
+          chmod 600 .env
+          php scripts/generate_master_key.php
+          php scripts/sign_release.php --generate-key
+
+      - name: Load schema and migrate
+        run: |
+          # shellcheck disable=SC2016  # backticks are SQL identifiers, not command substitution
+          sed -e 's/`opnsense_fw`/`opnsense_fw_test`/g' database/schema.sql \
+            | mysql
+          php scripts/migrate.php
+
+      - name: Run the suites under pcov
+        run: php scripts/ci/coverage.php run --out="$RUNNER_TEMP/coverage" --job=security-tests --summary="$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: code-coverage
+          path: |
+            ${{ runner.temp }}/coverage/coverage.json
+            ${{ runner.temp }}/coverage/suites.json
+          if-no-files-found: ignore
           retention-days: 30
 
       - name: Remove database credentials

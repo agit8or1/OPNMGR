@@ -121,6 +121,20 @@ if (!function_exists('agent_setting_int')) {
     }
 }
 
+if (!function_exists('agent_hardware_id_is_legacy_installer')) {
+    /**
+     * Is this the identity the retired shell installer registered?
+     *
+     * simple_enroll.sh reported "mac-" plus the firewall's first MAC address:
+     * public, guessable, and never presented by a real agent (the OPNsense
+     * plugin and the pfSense agent both report 32 hex characters). Such an
+     * identity may neither claim a firewall nor be handed credentials.
+     */
+    function agent_hardware_id_is_legacy_installer(?string $hardwareId): bool {
+        return $hardwareId !== null && stripos($hardwareId, 'mac-') === 0;
+    }
+}
+
 if (!function_exists('agent_first_claim_allowed')) {
     /**
      * May an agent bind its hardware_id to this (unbound) firewall now?
@@ -153,6 +167,12 @@ if (!function_exists('agent_first_claim_allowed')) {
             // checked in first (knowing only the sequential firewall id) won.
             foreach ($rows as $tokenHw) {
                 $tokenHw = (string)$tokenHw;
+                // A token redeemed by the retired installer (api/enroll.php)
+                // recorded a MAC-derived id: it grants no claim, even inside
+                // the window.
+                if (agent_hardware_id_is_legacy_installer($tokenHw) || agent_hardware_id_is_legacy_installer($hardwareId)) {
+                    continue;
+                }
                 if ($tokenHw === '' || ($hardwareId !== null && hash_equals($tokenHw, $hardwareId))) {
                     return true;
                 }
@@ -423,6 +443,17 @@ if (!function_exists('authenticateAgentRequest')) {
         // token: it is accepted only while a token redeemed for *this*
         // firewall is fresh (agent_claim_window_hours, default 24).
         $storedHardwareId = (string)($firewall['hardware_id'] ?? '');
+        if (agent_hardware_id_is_legacy_installer($hardwareId)
+            && (opnmgr_decrypt($firewall['agent_api_key'] ?? null) ?? '') === '') {
+            // The retired shell installer's MAC-derived id, on a firewall that
+            // has never been given credentials: no real agent reports it, so
+            // whoever presents it may neither claim this firewall nor collect
+            // its API key and signing secret, in any mode or claim window.
+            // Re-enrol with the agent plugin's key.
+            agent_auth_fail(403, 'legacy_installer_identity', $firewallId, [
+                'hint' => 'Issue an enrolment key for this firewall and enrol it with the agent plugin',
+            ]);
+        }
         if ($storedHardwareId === '' && !agent_first_claim_allowed($firewallId, $hardwareId)) {
             agent_auth_fail(403, 'hardware_id_unclaimed', $firewallId, [
                 'hint' => 'Issue an enrolment token for this firewall and re-run the installer',

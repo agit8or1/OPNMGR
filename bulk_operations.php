@@ -41,17 +41,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['run'])) {
     }
 }
 
-$firewalls = db()->query(
-    'SELECT f.id, f.hostname, f.status, f.update_ring, c.name AS customer_name, s.name AS site_name
+// Targets, customers and sites are limited to the user's customer scope.
+[$sw, $sp] = scope_sql('f.customer_id');
+$q = db()->prepare(
+    "SELECT f.id, f.hostname, f.status, f.update_ring, c.name AS customer_name, s.name AS site_name
        FROM firewalls f
        LEFT JOIN customers c ON c.id = f.customer_id
        LEFT JOIN sites s ON s.id = f.site_id
-      ORDER BY f.hostname'
-)->fetchAll(PDO::FETCH_ASSOC);
+      WHERE {$sw}
+      ORDER BY f.hostname"
+);
+$q->execute($sp);
+$firewalls = $q->fetchAll(PDO::FETCH_ASSOC);
 
-$customers = db()->query('SELECT id, name FROM customers ORDER BY name')->fetchAll(PDO::FETCH_ASSOC);
-$sites = db()->query('SELECT s.id, s.name, c.name AS customer_name FROM sites s
-                        JOIN customers c ON c.id = s.customer_id ORDER BY c.name, s.name')->fetchAll(PDO::FETCH_ASSOC);
+[$cw, $cp] = scope_sql('c.id');
+$q = db()->prepare("SELECT c.id, c.name FROM customers c WHERE {$cw} ORDER BY c.name");
+$q->execute($cp);
+$customers = $q->fetchAll(PDO::FETCH_ASSOC);
+$q = db()->prepare("SELECT s.id, s.name, c.name AS customer_name FROM sites s
+                      JOIN customers c ON c.id = s.customer_id WHERE {$cw} ORDER BY c.name, s.name");
+$q->execute($cp);
+$sites = $q->fetchAll(PDO::FETCH_ASSOC);
 $history = bulk_recent(25);
 
 function risk_badge(string $r): string {

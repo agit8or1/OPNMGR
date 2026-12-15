@@ -26,6 +26,7 @@ if (!$firewall_id) {
     echo json_encode(['success' => false, 'error' => 'Missing firewall ID']);
     exit;
 }
+require_firewall_scope($firewall_id);
 
 // Verify firewall exists and is online
 $stmt = db()->prepare("SELECT id, hostname, status FROM firewalls WHERE id = ?");
