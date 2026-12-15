@@ -303,25 +303,50 @@ it like the OPNsense one; earlier releases do not carry it, so use `--build-loca
 ### 3. First firewall
 
 Open **Add Firewall**, enter a name and click **Create & Get Key**, then pick the platform
-tab: **OPNsense**, **pfSense CE** or **pfSense Plus**. Settings (General) shows the same
-commands per platform.
+tab: **OPNsense**, **pfSense CE** or **pfSense Plus**, and copy the one command shown. It
+carries the enrollment key, your server's URL and the checksum of the package you staged;
+run it as root on the firewall and the firewall checks in within about two minutes. The
+**Install the agent: guide** section of the same page (Add Firewall, `#install`) covers
+prerequisites, troubleshooting, upgrade and uninstall for each platform, without creating a
+firewall first. A firewall that has never checked in says so on its page, with a button that
+issues a fresh key and shows the commands. Settings (General) shows the commands too.
 
 #### Install the agent on OPNsense
 
-Copy the install one-liner shown on the OPNsense tab. It is built from your own server's
-URL and includes the checksum of the package you staged:
+Prerequisites: OPNsense 24.1 or later (validated on 26.7), a root shell (console option 8, or
+SSH), outbound HTTPS to the manager, a manager certificate the firewall trusts, and the
+package staged (step 2).
 
 ```sh
 # On the OPNsense firewall, as root:
 fetch -o - https://<your-opnmgr-server>/downloads/plugins/install_opnmanager_agent.sh \
-  | env OPNMGR_BASE_URL=https://<your-opnmgr-server> OPNMGR_AGENT_SHA256=<shown> sh
+  | env OPNMGR_BASE_URL=https://<your-opnmgr-server> OPNMGR_AGENT_SHA256=<shown> \
+        OPNMGR_ENROLL_KEY='<key shown>' sh
 ```
 
-The installer verifies the package before it changes anything on the firewall.
-Then paste the key into **Services → OPNManager Agent → Quick Enrollment** in the
-OPNsense GUI. The agent installs as a native plugin, checks in every two minutes by default, logs to
-`/var/log/opnmanager_agent.log`, and is managed with
+The installer verifies the package before it changes anything on the firewall, installs the
+native plugin, and then runs the plugin's own Quick Enrollment (the same
+`SettingsController` action as **Services → OPNManager Agent → Enroll**) with the key. Without
+`OPNMGR_ENROLL_KEY` it stops after installing, as before: paste the key into
+**Services → OPNManager Agent → Quick Enrollment**. If enrollment from the shell does not
+complete, the installer says so (exit code 3) and the GUI step finishes it. The one-step
+enrollment from the shell has not yet run on a real OPNsense firewall.
+
+The agent checks in every two minutes by default, logs to `/var/log/opnmanager_agent.log`
+(enrollment: `/var/log/opnmanager_enrollment.log`), and is managed with
 `service opnmanager_agent start|stop|restart`.
+
+**Uninstall** (as root):
+
+```sh
+fetch -o /tmp/uninstall_opnmanager_agent.sh https://<your-opnmgr-server>/downloads/plugins/uninstall_opnmanager_agent.sh
+sh /tmp/uninstall_opnmanager_agent.sh --yes
+```
+
+It removes the plugin, its rc.d script and rc.conf entry, the watchdog cron entry, the
+agent's identity, credentials, state and logs, and the plugin's own `<opnmanageragent>`
+section of `config.xml` (backed up first). The manager's SSH key that enrollment added to
+`/root/.ssh/authorized_keys` is left for you to remove.
 
 #### Install the agent on pfSense
 

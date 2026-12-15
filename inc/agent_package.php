@@ -674,8 +674,9 @@ if (!function_exists('agent_install_command')) {
      * The install one-liner, or the reason there is none.
      *
      * @param array $opts hardware_id (32 hex) to rejoin an existing record;
-     *                    multiline for the console layout used on firewall pages
-     * @return array{ok:bool, command:string, code:string, error:string, remediation:string[], readiness:array}
+     *                    multiline for the console layout used on firewall pages; enroll_key (base64) for
+     *                    one-step enrolment, or enroll_key_placeholder for a command without one
+     * @return array{ok:bool, command:string, fetch?:string, env?:string[], code:string, error:string, remediation:string[], readiness:array}
      */
     function agent_install_command(array $opts = []): array {
         $base = opnmgr_server_url();
@@ -695,12 +696,21 @@ if (!function_exists('agent_install_command')) {
         if (preg_match('/^[0-9a-f]{32}$/', $hw)) {
             $env[] = 'OPNMGR_HARDWARE_ID=' . $hw;
         }
+        // One-step enrolment: the installer runs the plugin's Quick Enrollment with this key.
+        // Base64 only, single-quoted: nothing in a key can reach the shell as syntax.
+        $key = preg_replace('#[^A-Za-z0-9+/=]#', '', (string)($opts['enroll_key'] ?? ''));
+        if ($key !== '') {
+            $env[] = "OPNMGR_ENROLL_KEY='" . $key . "'";
+        } elseif (!empty($opts['enroll_key_placeholder'])) {
+            $env[] = "OPNMGR_ENROLL_KEY='<enrollment key from Add Firewall>'";   // literal text; the installer refuses it as a key
+        }
         $fetch = 'fetch -o - ' . $base . '/downloads/plugins/install_opnmanager_agent.sh';
         $cmd = !empty($opts['multiline'])
             ? $fetch . " \\\n  | env " . implode(" \\\n        ", $env) . ' sh'
             : $fetch . ' | env ' . implode(' ', $env) . ' sh';
 
-        return ['ok' => true, 'command' => $cmd, 'code' => '', 'error' => '', 'remediation' => [], 'readiness' => $ready];
+        return ['ok' => true, 'command' => $cmd, 'fetch' => $fetch, 'env' => $env, 'code' => '', 'error' => '',
+                'remediation' => [], 'readiness' => $ready];
     }
 }
 

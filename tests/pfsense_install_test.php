@@ -492,12 +492,13 @@ $page = call_endpoint('add_firewall_page.php', ['method' => 'GET', 'session' => 
 T::eq(200, $page['status'], 'Add Firewall renders');
 T::ok(str_contains($page['body'], '>pfSense CE</button>') && str_contains($page['body'], '>pfSense Plus</button>') && str_contains($page['body'], '>OPNsense</button>'),
       'with an OPNsense, a pfSense CE and a pfSense Plus tab');
-preg_match_all('#<code class="d-block p-2 my-1 border rounded" data-pfsense-install-cmd="(Ce|Plus)">([^<]+)</code>#', $page['body'], $mm);
-T::eq(['Ce', 'Plus'], $mm[1], 'both pfSense tabs carry the command');
-T::eq($expectPf . " OPNMGR_ENROLL_KEY=&#039;&lt;enrollment key from Add Firewall&gt;&#039; sh", $mm[2][0] ?? '', 'pinned checksum, this manager, HTML-escaped');
-T::ok(str_contains($page['body'], 'const pfEnv = ["OPNMGR_BASE_URL=https:\/\/manager.test","OPNMGR_AGENT_SHA256=' . $sha2 . '"]'),
-      'the browser gets the same pieces to add the issued key to');
-T::ok(str_contains($page['body'], "key.enrollment_key.replace(/[^A-Za-z0-9+\\/=]/g, '')"), 'and keeps only base64 characters of the key');
+$wrap = '<div data-install-fetch="fetch -o - https://manager.test/downloads/pfsense/install_opnmgr_agent_pfsense.sh" data-install-env="'
+    . htmlspecialchars((string)json_encode(['OPNMGR_BASE_URL=https://manager.test', 'OPNMGR_AGENT_SHA256=' . $sha2]), ENT_QUOTES) . '">'
+    . '<code class="d-block p-2 my-1 border rounded">' . $expectPf . " OPNMGR_ENROLL_KEY=&#039;&lt;enrollment key from Add Firewall&gt;&#039; sh</code>";
+T::eq(2, substr_count($page['body'], $wrap), 'both pfSense tabs carry the command: pinned checksum, this manager, HTML-escaped, and the pieces the browser adds the issued key to');
+$js = (string)file_get_contents(TEST_ROOT . '/assets/js/agent_install.js');
+T::ok(str_contains($page['body'], '<script src="/assets/js/agent_install.js') && str_contains($js, "replace(/[^A-Za-z0-9+\\/=]/g, '')")
+      && str_contains($js, "\" OPNMGR_ENROLL_KEY='\" + clean + \"' sh\""), 'which keeps only base64 characters of the key, single-quoted');
 T::ok(substr_count($page['body'], 'onclick="copyInstallCmd(this)"') >= 2, 'each command has a copy button');
 T::ok(str_contains($page['body'], 'Not yet run on a real pfSense device'), 'the page says pfSense has not been validated on a device');
 T::ok(str_contains($page['body'], 'No install command yet') && str_contains($page['body'], 'Agent ' . AGENT_VERSION . ' is not staged'),

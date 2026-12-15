@@ -172,8 +172,10 @@ later" remain accurate for OPNsense; nothing there applies to pfSense.
 ## 6. Enrollment
 
 **Add Firewall** creates the record and an enrollment key (base64 JSON with
-the server URL and a single-use token, 24 h). OPNsense: install the plugin,
-paste the key under *Services → OPNManager Agent*. pfSense CE or Plus: copy
+the server URL and a single-use token, 24 h). OPNsense: run the command from the
+OPNsense tab, which installs the plugin and runs its Quick Enrollment with the key
+(`OPNMGR_ENROLL_KEY`; without it, paste the key under *Services → OPNManager Agent*).
+Add Firewall also carries the install guide for both platforms. pfSense CE or Plus: copy
 the command from the pfSense tab (same agent for both) and run it as root,
 
     fetch -o - https://<manager>/downloads/pfsense/install_opnmgr_agent_pfsense.sh \

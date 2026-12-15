@@ -860,7 +860,7 @@ include __DIR__ . '/inc/header.php';
                   <button class="btn btn-sm btn-outline-secondary flex-shrink-0" type="button" onclick="copySettingsInstallCmd(this, 'setInst<?php echo $tid; ?>Cmd')"><i class="fas fa-copy me-1" aria-hidden="true"></i>Copy</button>
                 </div>
                 <?php if ($tid === 'Opn'): ?>
-                <div class="form-text">Then paste the firewall's enrollment key (Add Firewall) into Services &rarr; OPNManager Agent.</div>
+                <div class="form-text">Installs the plugin. Add Firewall shows this command with the firewall's enrollment key added, which also enrolls it; without one, paste the key into Services &rarr; OPNManager Agent. <a href="/add_firewall_page.php#install">Install guide</a>.</div>
                 <?php else: ?>
                 <div class="form-text">pfSense agent <?php echo htmlspecialchars($inst['readiness']['version']); ?>, verified (<?php echo htmlspecialchars($inst['readiness']['source']); ?>).
                   Replace the placeholder with the firewall's enrollment key; Add Firewall shows the command with it filled in. CE and Plus use the same agent.

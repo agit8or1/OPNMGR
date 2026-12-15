@@ -640,6 +640,13 @@ jobs:
       - name: pfSense install suite
         run: php tests/pfsense_install_test.php
 
+      # Installing the agent on a new firewall, both platforms: Add Firewall's
+      # guide, one-step OPNsense enrolment (installer run under sh with stubs),
+      # the OPNsense uninstaller under a fake root, and a pending firewall's page
+      # per role and customer scope.
+      - name: Agent install guide suite
+        run: php tests/agent_install_guide_test.php
+
       - name: Enrollment installer suite
         run: php tests/enrollment_script_test.php
 
