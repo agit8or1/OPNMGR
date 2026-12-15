@@ -40,16 +40,13 @@ $labIds = platform_lab_firewall_ids();
 include __DIR__ . '/inc/header.php';
 ?>
 <div class="container-fluid">
-    <div class="d-flex justify-content-between align-items-start mb-3">
-        <div>
-            <h4 class="mb-0"><i class="fas fa-layer-group me-2"></i>Policy Templates</h4>
-            <small class="text-muted">Versioned aliases, rules, DNS/NTP, management access and syslog, assigned globally or per
-                customer, site or firewall. Every change is previewed as a concrete per-firewall plan before approval.</small>
-        </div>
-        <div class="d-flex gap-2">
+    <div class="page-header"><h1>Policy Templates</h1>
+        <div class="page-actions">
             <a class="btn btn-sm btn-outline-secondary" href="policy_compliance.php"><i class="fas fa-clipboard-check me-1"></i>Compliance</a>
             <a class="btn btn-sm btn-outline-secondary" href="policy_deploy.php"><i class="fas fa-rocket me-1"></i>Deployments</a>
         </div>
+        <p class="page-description">Versioned aliases, rules, DNS/NTP, management access and syslog, assigned globally or per
+            customer, site or firewall. Every change is previewed as a concrete per-firewall plan before approval.</p>
     </div>
 
     <?php echo $message; ?>

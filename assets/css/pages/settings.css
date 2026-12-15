@@ -1,0 +1,23 @@
+/* settings.php (ui.page_sweep): moved from two inline <style> blocks. Tokens only. */
+.card-dark {
+  background-color: var(--cs-color-bg-surface);
+  border: 1px solid var(--cs-color-border-subtle);
+  transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+}
+.card-dark:hover { transform: translateY(-5px); box-shadow: var(--cs-shadow-2); }
+.card-title { color: var(--cs-color-text-primary); margin-bottom: 0.5rem; font-size: 0.95rem; }
+.card-text { color: var(--cs-color-text-muted); font-size: 0.85rem; }
+.card-dark .btn { padding: 0.4rem 0.8rem; font-size: 0.9rem; border-radius: var(--cs-radius-sm); transition: all 0.2s ease; }
+.card-dark .btn-sm { padding: 0.3rem 0.6rem; font-size: 0.85rem; }
+.card-dark .btn:hover { transform: scale(1.1); box-shadow: var(--cs-shadow-2); }
+
+/* Modal stacking on this page (kept from the page's own fix). */
+.modal-backdrop { z-index: 1040 !important; }
+.modal { z-index: 1050 !important; }
+.modal-dialog { z-index: 1060 !important; }
+.modal.show { display: block !important; opacity: 1 !important; }
+.modal-content { position: relative; z-index: 1061 !important; }
+
+/* Width-limited controls in the general settings form. */
+.input-w-22 { max-width: 22rem; }
+.input-w-8 { max-width: 8rem; }

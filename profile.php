@@ -90,11 +90,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 require_once __DIR__ . '/inc/header.php';
 ?>
 
-<div class="container-fluid mt-4">
-    <div class="row">
-        <div class="col-12">
-            <h2 class="mb-3"><i class="fas fa-user-circle me-2"></i>User Profile</h2>
-        </div>
+<div class="container-fluid">
+    <div class="page-header"><h1>User Profile</h1>
+        <p class="page-description">Your account details and password.</p>
     </div>
 
     <?php if ($message): ?>

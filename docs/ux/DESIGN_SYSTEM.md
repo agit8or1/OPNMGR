@@ -93,7 +93,8 @@ hover and focus and opens a flyout on click or Enter (arrow keys move, Esc close
 
 | Component | Convention |
 |---|---|
-| Page header | `.page-header` with an `h1` (22px; 26px comfortable), `.page-description`, `.page-actions` (one primary) |
+| Page header | `.page-header` with an `h1` (22px; 26px comfortable), `.page-description`, `.page-actions` (one primary). Every shell page has exactly one, with exactly one `h1` (pinned in `tests/design_system_test.php`, with a commented allowlist) |
+| Sub-navigation | Security Center pages put `inc/security_subnav.php` (underline tabs, gated by `security.view`, `aria-current`) right under the header |
 | Section | `.section-title` (16/600) |
 | Card | `.card`: surface, 1px subtle border, radius 8, no shadow; padding from density |
 | Buttons | `.btn-primary` (one per region), `.btn-secondary` (default), `.btn-ghost` (toolbars), `.btn-danger` / `.btn-outline-danger` (destructive), `.btn-link`; height 36 (32 small) compact; busy = `aria-busy` + spinner + disabled. Destructive actions keep their confirmation. |
@@ -106,6 +107,14 @@ hover and focus and opens a flyout on click or Enter (arrow keys move, Esc close
 | Tabs | underline (2px) on the active tab |
 | States | `.empty-state` (what, why, next step; no status colour), `.error-state` (what failed, whether retrying is safe), `.skeleton` (pulses only without reduced motion) |
 | KPI tile | `.kpi-tile` with `.kpi-label`, `.kpi-value` (28/600, tabular), `.kpi-meta`; `.tone-*` adds a status edge. Unavailable data says so ("Not measured"), never 0 |
+
+Layout and colour outside the stylesheets (ui.page_sweep): pages do not write `<style>` blocks or layout `style=""`.
+Use Bootstrap utilities, the named utilities in section 17 of `assets/css/design-system.css` (`.text-xs`, `.code-pre`,
+`.surface-sunken`, `.callout-*`, `.chart-box`, `.scroll-y-*` …), or a page stylesheet in `assets/css/pages/` (tokens
+only; the same no-hex / 12px / z-index rules are tested). Inline styles remain only for values computed at run time
+(bar widths, SVG geometry) and for `display:none` that a script toggles through `element.style`. Scripts read
+colours from the tokens with `window.opnmgrToken('color-chart-1')` (`assets/js/theme.js`) and recolour on the
+`themechange` event; `hex_literals_js` (assets/js) has a ceiling of 0.
 
 Type: Inter (self-hosted), 14px body, 13px metadata, 12px minimum; monospace for addresses, hostnames and code.
 Motion: 120 / 180 / 260ms; `prefers-reduced-motion: reduce` stops transitions and animations (spinners keep turning,

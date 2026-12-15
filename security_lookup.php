@@ -17,11 +17,10 @@ $res = $q !== '' ? security_lookup(mb_substr($q, 0, 64)) : null;
 
 include __DIR__ . '/inc/header.php';
 ?>
-<div class="d-flex align-items-center mb-3 flex-wrap gap-2">
-  <h4 class="mb-0 me-3">IP lookup</h4>
-  <a class="btn btn-sm btn-outline-light" href="/security_center.php">Overview</a>
-  <a class="btn btn-sm btn-outline-light" href="/security_feeds.php">Threat feeds</a>
-</div>
+<div class="page-header"><h1>IP lookup</h1>
+  <div class="page-actions"><a class="btn btn-secondary" href="/security_feeds.php">Threat feeds</a></div>
+  <p class="page-description">Check an address or network against the threat feeds, manual entries and what the firewalls enforce.</p></div>
+<?php require __DIR__ . '/inc/security_subnav.php'; ?>
 <form method="get" class="d-flex gap-2 mb-3" role="search">
   <input class="form-control" name="q" value="<?= $h($q) ?>" placeholder="IP address or CIDR, e.g. 198.51.100.7 or 2001:db8::/48" aria-label="IP address or CIDR" autofocus>
   <button class="btn btn-primary">Explain</button>
@@ -60,7 +59,7 @@ include __DIR__ . '/inc/header.php';
   <div class="row g-3">
     <div class="col-lg-8">
       <div class="card p-3 h-100">
-        <h6>Feeds</h6>
+        <h2 class="section-title">Feeds</h2>
         <?php if (!$res['feeds']): ?><p class="small text-muted mb-0">No stored feed version contains this address or network.</p><?php else: ?>
         <table class="table table-sm table-compact small mb-0">
           <thead><tr><th>Feed</th><th>Matching entries</th><th>Confidence</th><th>First seen</th><th>Last seen</th><th>In use</th></tr></thead>
@@ -81,7 +80,7 @@ include __DIR__ . '/inc/header.php';
     </div>
     <div class="col-lg-4">
       <div class="card p-3 mb-3">
-        <h6>Manual entries</h6>
+        <h2 class="section-title">Manual entries</h2>
         <?php if (!$res['manual'] && !$res['allow']): ?><p class="small text-muted mb-0">None.</p><?php endif; ?>
         <?php foreach (array_merge($res['manual'], $res['allow']) as $m): ?>
           <div class="small mb-1"><span class="badge bg-<?= $m['list_kind'] === 'allow' ? 'success' : 'danger' ?>"><?= $h($m['list_kind']) ?></span>
@@ -91,7 +90,7 @@ include __DIR__ . '/inc/header.php';
         <?php if (can('security.lists')): ?><a class="small" href="/security_feeds.php#manual">Add a manual entry</a><?php endif; ?>
       </div>
       <div class="card p-3">
-        <h6>Enforcement</h6>
+        <h2 class="section-title">Enforcement</h2>
         <?php if (!$res['enforcement']): ?>
           <p class="small text-muted mb-0">Not evaluated.</p>
         <?php else: ?>

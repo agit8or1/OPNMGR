@@ -21,9 +21,11 @@ $findings = $scoped['findings'];
 
 $focusFw     = (int)($_GET['firewall'] ?? 0);
 $focusTunnel = preg_match('/^[0-9a-f]{12}$/', (string)($_GET['tunnel'] ?? '')) ? $_GET['tunnel'] : '';
+// Read each prefill once: an absent value is '' (the empty string also passes the dest pattern, so indexing $_GET again warned).
+$preDest = (string)($_GET['dest'] ?? '');
 $pre = [
     'method' => in_array($_GET['method'] ?? '', ['icmp','tcp','udp','traceroute'], true) ? $_GET['method'] : 'icmp',
-    'dest'   => preg_match('#^[0-9./]{0,18}$#', (string)($_GET['dest'] ?? '')) ? (string)$_GET['dest'] : '',
+    'dest'   => preg_match('#^[0-9./]{0,18}$#', $preDest) ? $preDest : '',
     'size'   => ctype_digit((string)($_GET['size'] ?? '')) ? (string)$_GET['size'] : '',
     'incident' => (int)($_GET['incident'] ?? 0),
 ];
@@ -65,13 +67,9 @@ include __DIR__ . '/inc/header.php';
 <link href="/assets/css/vpn_topology.css" rel="stylesheet">
 
 <div class="container-fluid">
-    <div class="d-flex justify-content-between align-items-start mb-2">
-        <div>
-            <h4 class="mb-0"><i class="fas fa-stethoscope me-2"></i>VPN Diagnostics</h4>
-            <small class="text-muted">Findings from stored configuration and telemetry, and bounded probes you run on request.</small>
-        </div>
-        <a class="btn btn-sm btn-outline-secondary" href="/vpn_topology.php"><i class="fas fa-project-diagram me-1"></i>Topology</a>
-    </div>
+    <div class="page-header"><h1><i class="fas fa-stethoscope me-2" aria-hidden="true"></i>VPN Diagnostics</h1>
+        <div class="page-actions"><a class="btn btn-sm btn-outline-secondary" href="/vpn_topology.php"><i class="fas fa-project-diagram me-1"></i>Topology</a></div>
+        <p class="page-description">Findings from stored configuration and telemetry, and bounded probes you run on request.</p></div>
 
     <div class="alert alert-info small" role="note"><i class="fas fa-info-circle me-1"></i><?php echo $h(VPN_PROBE_DISCLAIMER); ?></div>
 

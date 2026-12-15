@@ -48,16 +48,13 @@ $counts = array_count_values(array_column($rows, 'compliance'));
 include __DIR__ . '/inc/header.php';
 ?>
 <div class="container-fluid">
-    <div class="d-flex justify-content-between align-items-start mb-3">
-        <div>
-            <h4 class="mb-0"><i class="fas fa-clipboard-check me-2"></i>Template Compliance</h4>
-            <small class="text-muted">Re-plans each effective template against the newest backup. <em>Pending</em>: the desired revision has not been applied yet.
-                <em>Drifted</em>: it was applied, and the managed objects have since been changed on the firewall (out of band). Nothing is corrected automatically.</small>
-        </div>
+    <div class="page-header"><h1>Template Compliance</h1>
         <?php if (can('template.manage')): ?>
-        <form method="post"><input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>">
-            <button class="btn btn-sm btn-outline-secondary"><i class="fas fa-rotate me-1"></i>Evaluate all</button></form>
+        <div class="page-actions"><form method="post"><input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>">
+            <button class="btn btn-sm btn-outline-secondary"><i class="fas fa-rotate me-1"></i>Evaluate all</button></form></div>
         <?php endif; ?>
+        <p class="page-description">Re-plans each effective template against the newest backup. <em>Pending</em>: the desired revision has not been applied yet.
+            <em>Drifted</em>: it was applied, and the managed objects have since been changed on the firewall (out of band). Nothing is corrected automatically.</p>
     </div>
     <?php echo $message; ?>
 

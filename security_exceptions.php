@@ -76,12 +76,11 @@ $qs = fn(array $over) => '?' . http_build_query(array_filter(array_merge(['state
 $page_title = 'Exceptions';
 include __DIR__ . '/inc/header.php';
 ?>
-<div class="page-header d-flex flex-wrap align-items-start gap-2">
-  <div class="me-auto"><h1>Exceptions</h1>
-    <p class="page-description">Everything that is deliberately left out of protection: protections turned off on a firewall, exposure findings accepted as
-      risks, and allowed addresses. Add new ones where you make the decision (the security profile, the exposure finding or the threat feeds page).</p></div>
-  <?php if (can('report.view')): ?><a class="btn btn-outline-secondary" href="/customer_reports.php?preset=security">Security report</a><?php endif; ?>
-</div>
+<div class="page-header"><h1>Exceptions</h1>
+  <?php if (can('report.view')): ?><div class="page-actions"><a class="btn btn-outline-secondary" href="/customer_reports.php?preset=security">Security report</a></div><?php endif; ?>
+  <p class="page-description">Everything that is deliberately left out of protection: protections turned off on a firewall, exposure findings accepted as
+    risks, and allowed addresses. Add new ones where you make the decision (the security profile, the exposure finding or the threat feeds page).</p></div>
+<?php require __DIR__ . '/inc/security_subnav.php'; ?>
 <?php if ($notice): ?><div class="alert alert-<?= $noticeType ?>" role="status"><?= $h($notice) ?></div><?php endif; ?>
 
 <div class="row g-3 mb-3">

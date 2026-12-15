@@ -34,28 +34,29 @@ $dels = db()->prepare('SELECT recipient_address, status, attempts, last_error, s
 $id = (int)$rep['id']; $csrf = csrf_token();
 include __DIR__ . '/inc/header.php';
 ?>
+<link rel="stylesheet" href="/assets/css/pages/customer_report.css?v=<?= rawurlencode(APP_VERSION) ?>">
 <div class="container-fluid py-3">
-  <a href="/customer_reports.php" class="btn btn-sm btn-outline-secondary mb-2">&larr; Reports</a>
-  <h1 class="h4"><?= $e($rep['title']) ?></h1>
-  <?= $message ?>
-  <div class="mb-3">
+  <div class="page-header"><h1><?= $e($rep['title']) ?></h1>
+  <div class="page-actions align-items-center">
+    <a href="/customer_reports.php" class="btn btn-sm btn-outline-secondary">&larr; Reports</a>
     <a class="btn btn-primary btn-sm" href="/api/report_download.php?id=<?= $id ?>&fmt=html">HTML</a>
     <a class="btn btn-outline-primary btn-sm" href="/api/report_download.php?id=<?= $id ?>&fmt=csv">CSV</a>
     <?php if ($rep['pdf_path']): ?><a class="btn btn-outline-primary btn-sm" href="/api/report_download.php?id=<?= $id ?>&fmt=pdf">PDF</a>
     <?php else: ?><span class="text-muted small ms-2">PDF: <?= $e($rep['pdf_status']) ?><?= $rep['pdf_error'] ? ' - ' . $e($rep['pdf_error']) : '' ?></span><?php endif; ?>
-  </div>
+  </div></div>
+  <?= $message ?>
   <div class="card mb-3"><div class="card-body small">
     Generated <?= $e($rep['generated_at']) ?> by <?= $e($rep['generated_by'] ?? 'system') ?> &middot; timezone <?= $e($rep['timezone']) ?> &middot; AI: <?= $e($rep['ai_status']) ?><br>
     SHA-256 (HTML): <code><?= $e($rep['html_sha256']) ?></code><br>Snapshot SHA-256: <code><?= $e($rep['snapshot_sha256']) ?></code> &middot; metric definitions <?= $e($snap['generator']['metric_definitions'] ?? '?') ?>
     <br>Reports are immutable; every download is re-hashed and refused on mismatch.
   </div></div>
-  <iframe src="/customer_report.php?id=<?= $id ?>&frame=1" sandbox="" style="width:100%;height:75vh;background:#fff;border:1px solid #888" title="Report preview"></iframe>
+  <iframe src="/customer_report.php?id=<?= $id ?>&frame=1" sandbox="" class="report-frame" title="Report preview"></iframe>
 
   <?php if (can('report.deliver')): ?>
   <div class="card mt-3"><div class="card-header">Share links</div><div class="card-body">
     <?php if (report_setting('report_share_enabled', '0') !== '1'): ?><p class="text-muted">Share links are disabled. Enable them on the Reports page.</p><?php else: ?>
     <form method="post" class="row g-2 mb-3"><input type="hidden" name="csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="action" value="create_share">
-      <div class="col-auto"><input type="number" name="hours" value="72" min="1" class="form-control" style="width:110px" title="hours until expiry"></div><div class="col-auto"><button class="btn btn-outline-primary">Create link</button></div></form>
+      <div class="col-auto"><input type="number" name="hours" value="72" min="1" class="form-control input-w-hours" title="hours until expiry"></div><div class="col-auto"><button class="btn btn-outline-primary">Create link</button></div></form>
     <?php endif; ?>
     <table class="table table-sm"><tr><th>#</th><th>Expires</th><th>Status</th><th>Uses</th><th></th></tr>
     <?php foreach ($shares as $s): $live = !$s['revoked_at'] && strtotime($s['expires_at']) > time(); ?>

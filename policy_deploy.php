@@ -136,6 +136,8 @@ function render_plan(array $plan, array $blockers, callable $h): string {
 [$sw, $sp] = scope_sql('f.customer_id');
 
 include __DIR__ . '/inc/header.php';
+// One page header for the three views (a deployment, planning a revision, the list): each opens it with its own title.
+$pdHeaderOpen = fn(): string => '<div class="page-header"><h1>';
 ?>
 <div class="container-fluid">
 <?php echo $message; ?>
@@ -145,28 +147,10 @@ include __DIR__ . '/inc/header.php';
     // Two-person approval (3.104.0): shown before anyone tries, enforced in policy_deployment_approve().
     $tpRev = policy_revision_get((int)$dep['revision_id']);
     $tp = policy_two_person_check($dep, $tpRev['content_decoded'] ?? [], policy_actor()); ?>
-    <div class="d-flex justify-content-between align-items-start mb-3">
-        <div>
-            <a href="policy_deploy.php" class="small text-muted"><i class="fas fa-arrow-left me-1"></i>Deployments</a>
-            <h4 class="mb-0">Deployment #<?php echo (int)$dep['id']; ?>: <?php echo $h($dep['template_name']); ?> rev <?php echo (int)$dep['revision']; ?>
-                <span class="badge bg-secondary"><?php echo $h($dep['status']); ?></span></h4>
-            <small class="text-muted">Planned by <?php echo $h(implode(', ', policy_deployment_planners($dep)) ?: $dep['created_by']); ?> <?php echo $h($dep['created_at']); ?>
-                <?php if ($dep['approved_by']): ?> · approved by <?php echo $h($dep['approved_by']); ?> <?php echo $h($dep['approved_at']); ?><?php endif; ?>
-                <?php if ($dep['detail']): ?><br><?php echo $h($dep['detail']); ?><?php endif; ?></small>
-            <?php if ($tp['required'] && $dep['status'] === 'planned'): ?>
-            <div class="alert alert-<?php echo $tp['allowed'] ? 'info' : 'warning'; ?> small mt-2 mb-0"><strong>Two-person approval.</strong>
-                <?php echo $h($tp['mode'] === 'all' ? 'Every change needs approval by someone other than its planner.' : 'High-impact change (' . $tp['reason'] . '): it needs approval by someone other than its planner.'); ?>
-                <?php echo $tp['allowed'] ? '' : 'You planned or re-planned it, so another approver must approve it.'; ?></div>
-            <?php elseif ((int)($dep['two_person'] ?? 0) === 1): ?>
-            <div class="small text-muted mt-1"><i class="fas fa-user-check me-1" aria-hidden="true"></i>Approved under two-person approval.</div>
-            <?php endif; ?>
-            <?php if (($dep['coordination'] ?? '') === 'all_or_nothing'): ?>
-            <div class="alert alert-info small mt-2 mb-0"><strong>All or nothing.</strong> Every firewall below applies at the same time and waits
-                (<em>awaiting peers</em>) until all are verified<?php echo !empty($dep['link_check']) ? ' and each reports a handshake on the tunnel' : ''; ?>;
-                only then are they confirmed together. If one fails, or that does not happen before the recovery deadline, all of them are rolled back.</div>
-            <?php endif; ?>
-        </div>
-        <div class="d-flex gap-2">
+    <a href="policy_deploy.php" class="small text-muted"><i class="fas fa-arrow-left me-1"></i>Deployments</a>
+    <?= $pdHeaderOpen() ?>Deployment #<?php echo (int)$dep['id']; ?>: <?php echo $h($dep['template_name']); ?> rev <?php echo (int)$dep['revision']; ?>
+                <span class="badge bg-secondary"><?php echo $h($dep['status']); ?></span></h1>
+        <div class="page-actions">
             <?php if ($dep['status'] === 'planned' && $approvable && can('template.approve') && !$tp['allowed']): ?>
             <button class="btn btn-sm btn-warning" type="button" disabled title="<?php echo $h($tp['message']); ?>"><i class="fas fa-stamp me-1"></i>Needs another approver</button>
             <?php elseif ($dep['status'] === 'planned' && $approvable && can('template.approve')): ?>
@@ -200,7 +184,24 @@ include __DIR__ . '/inc/header.php';
                 <button class="btn btn-sm btn-outline-secondary">Cancel</button></form>
             <?php endif; ?>
         </div>
+        <p class="page-description">Planned by <?php echo $h(implode(', ', policy_deployment_planners($dep)) ?: $dep['created_by']); ?> <?php echo $h($dep['created_at']); ?>
+                <?php if ($dep['approved_by']): ?> · approved by <?php echo $h($dep['approved_by']); ?> <?php echo $h($dep['approved_at']); ?><?php endif; ?>
+                <?php if ($dep['detail']): ?><br><?php echo $h($dep['detail']); ?><?php endif; ?></p>
     </div>
+    <div class="mb-3">
+            <?php if ($tp['required'] && $dep['status'] === 'planned'): ?>
+            <div class="alert alert-<?php echo $tp['allowed'] ? 'info' : 'warning'; ?> small mt-2 mb-0"><strong>Two-person approval.</strong>
+                <?php echo $h($tp['mode'] === 'all' ? 'Every change needs approval by someone other than its planner.' : 'High-impact change (' . $tp['reason'] . '): it needs approval by someone other than its planner.'); ?>
+                <?php echo $tp['allowed'] ? '' : 'You planned or re-planned it, so another approver must approve it.'; ?></div>
+            <?php elseif ((int)($dep['two_person'] ?? 0) === 1): ?>
+            <div class="small text-muted mt-1"><i class="fas fa-user-check me-1" aria-hidden="true"></i>Approved under two-person approval.</div>
+            <?php endif; ?>
+            <?php if (($dep['coordination'] ?? '') === 'all_or_nothing'): ?>
+            <div class="alert alert-info small mt-2 mb-0"><strong>All or nothing.</strong> Every firewall below applies at the same time and waits
+                (<em>awaiting peers</em>) until all are verified<?php echo !empty($dep['link_check']) ? ' and each reports a handshake on the tunnel' : ''; ?>;
+                only then are they confirmed together. If one fails, or that does not happen before the recovery deadline, all of them are rolled back.</div>
+            <?php endif; ?>
+        </div>
 
     <?php foreach ($dep['targets'] as $t):
         $plan = json_decode((string)$t['plan_json'], true) ?: [];
@@ -265,8 +266,8 @@ include __DIR__ . '/inc/header.php';
     $fws = $fwStmt->fetchAll(PDO::FETCH_ASSOC);
     $previewId = (int)($_GET['preview'] ?? 0); ?>
     <a href="policy_template.php?id=<?php echo (int)$rev['template_id']; ?>" class="small text-muted"><i class="fas fa-arrow-left me-1"></i><?php echo $h($tpl['name']); ?></a>
-    <h4>Deploy <?php echo $h($tpl['name']); ?> rev <?php echo (int)$rev['revision']; ?>
-        <span class="badge bg-<?php echo $rev['status'] === 'published' ? 'success' : 'secondary'; ?>"><?php echo $h($rev['status']); ?></span></h4>
+    <?= $pdHeaderOpen() ?>Deploy <?php echo $h($tpl['name']); ?> rev <?php echo (int)$rev['revision']; ?>
+        <span class="badge bg-<?php echo $rev['status'] === 'published' ? 'success' : 'secondary'; ?>"><?php echo $h($rev['status']); ?></span></h1></div>
 
     <?php if ($previewId && scope_can_firewall($previewId) && ($pfw = platform_firewall($previewId))):
         $pv = policy_preview_firewall($pfw, $revisionId); ?>
@@ -326,7 +327,8 @@ include __DIR__ . '/inc/header.php';
          ORDER BY d.id DESC LIMIT 200");
     $rows->execute($sp);
     $rows = $rows->fetchAll(PDO::FETCH_ASSOC); ?>
-    <h4><i class="fas fa-rocket me-2"></i>Policy deployments</h4>
+    <?= $pdHeaderOpen() ?>Policy deployments</h1>
+        <p class="page-description">Plans of a template revision against firewalls: approved, then applied one at a time in ring order.</p></div>
     <div class="card"><div class="table-responsive">
         <table class="table table-sm table-hover align-middle mb-0">
             <thead><tr><th>#</th><th>Template</th><th>Status</th><th>Targets</th><th>Planned</th><th>Approved</th></tr></thead>

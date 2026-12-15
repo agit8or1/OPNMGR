@@ -65,12 +65,11 @@ include __DIR__ . '/inc/header.php';
 ?>
 
 <div class="container-fluid">
-    <div class="mb-3">
-        <h4 class="mb-0"><i class="fas fa-layer-group me-2"></i>Bulk Operations</h4>
-        <small class="text-muted">
+    <div class="page-header"><h1>Bulk Operations</h1>
+        <p class="page-description">
             High-risk operations require typing a confirmation phrase that includes the target count.
             Raw shell commands are not available in bulk by design.
-        </small>
+        </p>
     </div>
 
     <?php echo $message; ?>
@@ -155,10 +154,10 @@ include __DIR__ . '/inc/header.php';
                 <button type="submit" name="run" class="btn btn-sm btn-primary">Run operation</button>
             </div>
         </div>
-        <div class="table-responsive" style="max-height:420px;overflow-y:auto">
+        <div class="table-responsive scroll-y-400">
             <table class="table table-sm table-hover align-middle mb-0">
                 <thead><tr>
-                    <th style="width:30px"><input type="checkbox" id="selAll" class="form-check-input" aria-label="Select all firewalls"></th>
+                    <th class="col-w-xs"><input type="checkbox" id="selAll" class="form-check-input" aria-label="Select all firewalls"></th>
                     <th>Firewall</th><th>Customer / Site</th><th>Ring</th><th>Status</th>
                 </tr></thead>
                 <tbody>

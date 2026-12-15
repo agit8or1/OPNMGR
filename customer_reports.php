@@ -58,7 +58,8 @@ $e = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 include __DIR__ . '/inc/header.php';
 ?>
 <div class="container-fluid py-3">
-  <h1 class="h3 mb-3"><i class="fas fa-file-lines me-2"></i>Customer Reports</h1>
+  <div class="page-header"><h1>Customer Reports</h1>
+    <p class="page-description">Generate, schedule and share reports for a customer, site, firewall or the whole fleet.</p></div>
   <?= $message ?>
   <?php if (!report_pdf_available()): ?><div class="alert alert-info">PDF output is unavailable: wkhtmltopdf is not installed. HTML and CSV reports still work.</div><?php endif; ?>
 

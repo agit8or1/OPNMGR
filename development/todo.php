@@ -20,61 +20,20 @@ requireAdmin();
 ?>
 
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <title>Development Todo List - OPNsense Manager</title>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg); color: var(--text-primary); }
-        .container { max-width: 1000px; margin: 0 auto; padding: 20px; }
-        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; border-bottom: 2px solid var(--border); padding-bottom: 20px; }
-        h1 { color: var(--accent); font-size: 28px; }
-        .stats { display: flex; gap: 20px; }
-        .stat { background: var(--bg-surface); padding: 10px 15px; border-radius: 6px; text-align: center; }
-        .stat-num { font-size: 20px; font-weight: bold; color: var(--accent); }
-        .stat-label { font-size: 12px; color: var(--text-muted); }
-
-        .filters { display: flex; gap: 10px; margin-bottom: 20px; }
-        .filter-btn { padding: 8px 12px; border: 1px solid var(--border); background: var(--bg); color: var(--text-primary); border-radius: 6px; cursor: pointer; }
-        .filter-btn.active { background: var(--accent); color: var(--bg); border-color: var(--accent); }
-
-        .todo-list { display: flex; flex-direction: column; gap: 15px; }
-        .todo-item { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 6px; padding: 15px; display: flex; gap: 15px; }
-        .todo-item.completed { opacity: 0.6; }
-        .todo-item.high-priority { border-left: 4px solid #ff7b72; }
-        .todo-item.medium-priority { border-left: 4px solid #d29922; }
-        .todo-item.low-priority { border-left: 4px solid var(--accent); }
-
-        .checkbox { width: 20px; height: 20px; cursor: pointer; flex-shrink: 0; }
-        .checkbox:checked { accent-color: var(--accent); }
-
-        .todo-content { flex: 1; }
-        .todo-title { font-weight: bold; font-size: 14px; color: var(--text-primary); margin-bottom: 5px; }
-        .todo-desc { font-size: 12px; color: var(--text-muted); line-height: 1.5; }
-
-        .todo-meta { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
-        .badge { display: inline-block; padding: 3px 8px; border-radius: 3px; font-size: 11px; }
-        .badge-priority { background: var(--bg-surface); border: 1px solid var(--border); }
-        .badge-status { background: var(--bg-surface); border: 1px solid var(--border); }
-        .badge-priority.high { background: #ff7b72; color: var(--bg); border: none; }
-        .badge-status.completed { background: #3fb950; color: var(--bg); border: none; }
-        .badge-status.in-progress { background: var(--accent); color: var(--bg); border: none; }
-
-        .new-todo { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 6px; padding: 15px; margin-top: 20px; }
-        .form-group { margin-bottom: 12px; }
-        .form-group label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 5px; }
-        .form-group input, .form-group textarea, .form-group select { width: 100%; padding: 8px; background: var(--input-bg); border: 1px solid var(--border); border-radius: 6px; color: var(--text-primary); font-family: monospace; }
-        .form-group textarea { resize: vertical; min-height: 60px; }
-        .btn { padding: 8px 12px; border: 1px solid var(--border); background: #238636; color: #fff; border-radius: 6px; cursor: pointer; }
-        .btn:hover { background: #2ea043; }
-    </style>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <?php require __DIR__ . '/../inc/head_assets.php'; ?>
+    <link rel="stylesheet" href="/assets/css/pages/dev_todo.css?v=<?= rawurlencode(APP_VERSION) ?>">
 </head>
-<body>
+<body class="dev-todo">
     <div class="container">
         <div class="header">
             <div>
                 <h1>📋 Development Todo List</h1>
-                <p style="color: #8b949e; margin-top: 5px;">Track features, bugs, and improvements</p>
+                <p class="header-sub">Track features, bugs, and improvements</p>
             </div>
             <div class="stats">
                 <div class="stat">
@@ -104,7 +63,7 @@ requireAdmin();
         </div>
 
         <div class="new-todo">
-            <h3 style="margin-bottom: 15px; color: #58a6ff;">➕ Add New Todo</h3>
+            <h3>➕ Add New Todo</h3>
             <form onsubmit="addTodo(event)">
                 <div class="form-group">
                     <label>Title *</label>
@@ -114,7 +73,7 @@ requireAdmin();
                     <label>Description</label>
                     <textarea id="description" placeholder="Detailed notes..."></textarea>
                 </div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <div class="form-row-2">
                     <div class="form-group">
                         <label>Priority</label>
                         <select id="priority">

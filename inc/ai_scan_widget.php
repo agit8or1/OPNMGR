@@ -1,13 +1,14 @@
-<!-- AI Scan Widget for Firewall Detail Pages -->
-<div class="ai-scan-widget" style="margin-top: 20px;">
-    <div style="background: linear-gradient(135deg, var(--cs-color-status-info-subtle) 0%, var(--cs-color-status-pending-subtle) 100%); padding: 20px; border-radius: 8px; color: var(--cs-color-status-info-text);">
-        <div style="display: flex; justify-content: space-between; align-items: center;">
+<!-- AI Scan Widget for Firewall Detail Pages (styles: assets/css/pages/ai_scan_widget.css) -->
+<link rel="stylesheet" href="/assets/css/pages/ai_scan_widget.css?v=<?= rawurlencode(defined('APP_VERSION') ? APP_VERSION : '1') ?>">
+<div class="ai-scan-widget mt-3">
+    <div class="asw-panel">
+        <div class="d-flex justify-content-between align-items-center">
             <div>
-                <h4 style="margin: 0 0 5px 0;"><i class="fa fa-brain me-2"></i> AI Security Analysis</h4>
-                <p style="margin: 0; opacity: 0.9; font-size: 14px;">Analyze this firewall's configuration with AI</p>
+                <h4 class="mb-1"><i class="fa fa-brain me-2"></i> AI Security Analysis</h4>
+                <p class="mb-0 text-md">Analyze this firewall's configuration with AI</p>
             </div>
             <div>
-                <button class="btn btn-light" onclick="showAIScanModal(<?= $firewall_id ?>)" style="padding: 10px 20px; font-weight: 600;">
+                <button class="btn btn-light fw-semibold" onclick="showAIScanModal(<?= $firewall_id ?>)">
                     <i class="fa fa-play me-2"></i> Run AI Scan
                 </button>
             </div>
@@ -21,8 +22,8 @@
         ?>
         
         <?php if ($last_scan_data): ?>
-            <div style="margin-top: 15px; padding-top: 15px; border-top: 1px solid var(--cs-color-border-subtle);">
-                <div style="display: flex; gap: 20px; font-size: 13px;">
+            <div class="mt-3 pt-3 border-top-subtle">
+                <div class="d-flex gap-3 text-sm">
                     <div>
                         <strong>Last Scan:</strong> <?= date('M j, Y', strtotime($last_scan_data['created_at'])) ?>
                     </div>
@@ -33,7 +34,7 @@
                         <strong>Score:</strong> <?= $last_scan_data['security_score'] ?>/100
                     </div>
                     <div>
-                        <a href="/ai_reports.php?report_id=<?= $last_scan_data['id'] ?>" style="color: var(--cs-color-text-primary); text-decoration: underline;">
+                        <a href="/ai_reports.php?report_id=<?= $last_scan_data['id'] ?>" class="text-ink text-decoration-underline">
                             View Report <i class="fa fa-arrow-right ms-1"></i>
                         </a>
                     </div>
@@ -43,18 +44,18 @@
     </div>
 </div>
 
-<!-- AI Scan Modal -->
-<div id="aiScanModal" class="modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--cs-color-bg-sunken); z-index: 9999;">
-    <div class="modal-content" style="background: var(--cs-color-bg-sunken); margin: 50px auto; padding: 30px; max-width: 600px; border-radius: 8px; color: var(--cs-color-text-primary);">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 15px; border-bottom: 2px solid var(--cs-color-status-info-graphic);">
-            <h3 style="margin: 0; color: var(--cs-color-status-info-text);"><i class="fa fa-brain me-2"></i> AI Security Scan</h3>
-            <span onclick="closeAIScanModal()" style="cursor: pointer; font-size: 28px; color: var(--cs-color-text-muted);">&times;</span>
+<!-- AI Scan Modal (display is switched by the script below) -->
+<div id="aiScanModal" class="modal asw-modal" style="display: none;">
+    <div class="modal-content asw-modal-content">
+        <div class="asw-modal-head">
+            <h3 class="m-0 text-info"><i class="fa fa-brain me-2"></i> AI Security Scan</h3>
+            <span onclick="closeAIScanModal()" class="asw-close cursor-pointer">&times;</span>
         </div>
         
         <div id="scanForm">
-            <div style="margin-bottom: 20px;">
-                <label style="display: block; margin-bottom: 8px; color: var(--cs-color-status-success-text); font-weight: 600;">AI Provider *</label>
-                <select id="aiProvider" style="width: 100%; padding: 10px; background: var(--cs-color-bg-sunken); border: 1px solid var(--cs-color-border-subtle); border-radius: 4px; color: var(--cs-color-text-primary);">
+            <div class="mb-3">
+                <label class="form-label" for="aiProvider">AI Provider *</label>
+                <select id="aiProvider" class="form-select">
                     <option value="">Select Provider</option>
                     <?php
                     $providers = db()->query("SELECT * FROM ai_settings WHERE is_active = TRUE ORDER BY provider ASC")->fetchAll();
@@ -67,52 +68,38 @@
                 </select>
             </div>
             
-            <div style="margin-bottom: 20px;">
-                <label style="display: block; margin-bottom: 8px; color: var(--cs-color-status-success-text); font-weight: 600;">Scan Type *</label>
-                <select id="scanType" style="width: 100%; padding: 10px; background: var(--cs-color-bg-sunken); border: 1px solid var(--cs-color-border-subtle); border-radius: 4px; color: var(--cs-color-text-primary);">
+            <div class="mb-3">
+                <label class="form-label" for="scanType">Scan Type *</label>
+                <select id="scanType" class="form-select">
                     <option value="config_with_logs" selected>Configuration + Log Analysis</option>
                     <option value="config_only">Configuration Only</option>
                 </select>
             </div>
             
-            <div style="background: var(--cs-color-status-info-subtle); padding: 15px; border-radius: 4px; border-left: 4px solid var(--cs-color-status-info-graphic); margin-bottom: 20px;">
-                <p style="margin: 0; font-size: 14px;">
+            <div class="alert alert-info">
+                <p class="mb-0">
                     <i class="fa fa-info-circle me-2"></i>
                     AI will analyze your firewall configuration and recent log files to provide security recommendations, identify active threats, and suggest improvements.
                 </p>
             </div>
             
-            <button onclick="startAIScan()" style="width: 100%; padding: 12px; background: linear-gradient(135deg, var(--cs-color-status-info-subtle) 0%, var(--cs-color-status-pending-subtle) 100%); border: none; border-radius: 4px; color: var(--cs-color-status-info-text); font-weight: 600; cursor: pointer;">
+            <button onclick="startAIScan()" class="btn btn-primary w-100">
                 <i class="fa fa-play me-2"></i> Start Scan
             </button>
         </div>
         
         <div id="scanProgress" style="display: none;">
-            <div style="text-align: center; padding: 40px 0;">
-                <i class="fa fa-spinner fa-spin" style="font-size: 48px; color: var(--cs-color-status-info-text); margin-bottom: 20px;"></i>
-                <h4 style="color: var(--cs-color-status-info-text); margin-bottom: 10px;">Analyzing Configuration...</h4>
-                <p style="color: var(--cs-color-text-muted); margin: 0;">This may take 30-60 seconds</p>
-                <div id="scanStatus" style="margin-top: 15px; color: var(--cs-color-status-success-text);"></div>
+            <div class="text-center py-5">
+                <i class="fa fa-spinner fa-spin icon-xl text-info mb-3"></i>
+                <h4 class="text-info mb-2">Analyzing Configuration...</h4>
+                <p class="text-muted m-0">This may take 30-60 seconds</p>
+                <div id="scanStatus" class="mt-3 text-success"></div>
             </div>
         </div>
         
         <div id="scanResult" style="display: none;"></div>
     </div>
 </div>
-
-<style>
-.ai-scan-widget .btn-light {
-    background: var(--cs-color-bg-surface);
-    color: var(--cs-color-status-info-text);
-    border: none;
-    transition: all 0.3s;
-}
-.ai-scan-widget .btn-light:hover {
-    background: var(--cs-color-bg-surface);
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(255,255,255,0.3);
-}
-</style>
 
 <script>
 let currentFirewallId = null;
@@ -161,30 +148,30 @@ function startAIScan() {
             document.getElementById('scanProgress').style.display = 'none';
             document.getElementById('scanResult').style.display = 'block';
             document.getElementById('scanResult').innerHTML = `
-                <div style="text-align: center; padding: 20px;">
-                    <i class="fa fa-check-circle" style="font-size: 64px; color: var(--cs-color-status-success-text); margin-bottom: 20px;"></i>
-                    <h4 style="color: var(--cs-color-status-success-text); margin-bottom: 15px;">Scan Complete!</h4>
-                    <div style="background: var(--cs-color-bg-sunken); padding: 20px; border-radius: 8px; margin: 20px 0;">
-                        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; text-align: left;">
+                <div class="text-center p-3">
+                    <i class="fa fa-check-circle icon-hero text-success mb-3"></i>
+                    <h4 class="text-success mb-3">Scan Complete!</h4>
+                    <div class="surface-sunken my-3">
+                        <div class="asw-result-grid">
                             <div>
-                                <div style="color: var(--cs-color-text-muted); font-size: 12px;">Grade</div>
-                                <div style="font-size: 24px; font-weight: bold; color: var(--cs-color-status-info-text);">${data.data.grade}</div>
+                                <div class="text-muted text-xs">Grade</div>
+                                <div class="asw-big text-info">${data.data.grade}</div>
                             </div>
                             <div>
-                                <div style="color: var(--cs-color-text-muted); font-size: 12px;">Score</div>
-                                <div style="font-size: 24px; font-weight: bold; color: var(--cs-color-status-info-text);">${data.data.score}/100</div>
+                                <div class="text-muted text-xs">Score</div>
+                                <div class="asw-big text-info">${data.data.score}/100</div>
                             </div>
                             <div>
-                                <div style="color: var(--cs-color-text-muted); font-size: 12px;">Risk Level</div>
-                                <div style="font-size: 18px; font-weight: bold; color: var(--cs-color-status-warning-text); text-transform: uppercase;">${data.data.risk_level}</div>
+                                <div class="text-muted text-xs">Risk Level</div>
+                                <div class="asw-mid text-warning text-uppercase">${data.data.risk_level}</div>
                             </div>
                             <div>
-                                <div style="color: var(--cs-color-text-muted); font-size: 12px;">Findings</div>
-                                <div style="font-size: 18px; font-weight: bold; color: var(--cs-color-status-warning-text);">${data.data.findings_count}</div>
+                                <div class="text-muted text-xs">Findings</div>
+                                <div class="asw-mid text-warning">${data.data.findings_count}</div>
                             </div>
                         </div>
                     </div>
-                    <a href="/ai_reports.php?report_id=${data.data.report_id}" style="display: inline-block; padding: 12px 30px; background: linear-gradient(135deg, var(--cs-color-status-info-subtle) 0%, var(--cs-color-status-pending-subtle) 100%); color: var(--cs-color-status-info-text); text-decoration: none; border-radius: 4px; font-weight: 600; margin-top: 10px;">
+                    <a href="/ai_reports.php?report_id=${data.data.report_id}" class="btn btn-primary mt-2">
                         <i class="fa fa-file-alt me-2"></i> View Full Report
                     </a>
                 </div>
@@ -194,11 +181,11 @@ function startAIScan() {
             document.getElementById('scanProgress').style.display = 'none';
             document.getElementById('scanResult').style.display = 'block';
             document.getElementById('scanResult').innerHTML = `
-                <div style="text-align: center; padding: 20px;">
-                    <i class="fa fa-exclamation-triangle" style="font-size: 64px; color: var(--cs-color-status-danger-text); margin-bottom: 20px;"></i>
-                    <h4 style="color: var(--cs-color-status-danger-text); margin-bottom: 15px;">Scan Failed</h4>
-                    <p style="color: var(--cs-color-text-muted);">${data.error}</p>
-                    <button onclick="closeAIScanModal(); showAIScanModal(currentFirewallId);" style="padding: 10px 20px; background: var(--cs-color-status-info-subtle); color: var(--cs-color-status-info-text); border: none; border-radius: 4px; cursor: pointer; margin-top: 10px;">
+                <div class="text-center p-3">
+                    <i class="fa fa-exclamation-triangle icon-hero text-danger mb-3"></i>
+                    <h4 class="text-danger mb-3">Scan Failed</h4>
+                    <p class="text-muted">${data.error}</p>
+                    <button onclick="closeAIScanModal(); showAIScanModal(currentFirewallId);" class="btn btn-secondary mt-2">
                         Try Again
                     </button>
                 </div>
@@ -209,10 +196,10 @@ function startAIScan() {
         document.getElementById('scanProgress').style.display = 'none';
         document.getElementById('scanResult').style.display = 'block';
         document.getElementById('scanResult').innerHTML = `
-            <div style="text-align: center; padding: 20px;">
-                <i class="fa fa-times-circle" style="font-size: 64px; color: var(--cs-color-status-danger-text); margin-bottom: 20px;"></i>
-                <h4 style="color: var(--cs-color-status-danger-text);">Error</h4>
-                <p style="color: var(--cs-color-text-muted);">${error.message}</p>
+            <div class="text-center p-3">
+                <i class="fa fa-times-circle icon-hero text-danger mb-3"></i>
+                <h4 class="text-danger">Error</h4>
+                <p class="text-muted">${error.message}</p>
             </div>
         `;
     });

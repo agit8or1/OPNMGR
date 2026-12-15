@@ -78,13 +78,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 require_once __DIR__ . '/inc/header.php';
 ?>
 
-<div class="container-fluid mt-4">
+<link rel="stylesheet" href="/assets/css/pages/twofactor_setup.css?v=<?= rawurlencode(APP_VERSION) ?>">
+<div class="container-fluid">
     <div class="row">
         <div class="col-md-8 mx-auto">
+            <div class="page-header"><h1>Two-Factor Authentication Setup</h1>
+                <p class="page-description">A code from an authenticator app is needed at every sign-in, in addition to your password.</p>
+            </div>
             <div class="card">
-                <div class="card-header">
-                    <h5 class="mb-0"><i class="fa fa-mobile-alt me-2"></i>Two-Factor Authentication Setup</h5>
-                </div>
                 <div class="card-body">
                     <?php if (isset($_GET['required'])): ?>
                         <div class="alert alert-warning">
@@ -102,7 +103,7 @@ require_once __DIR__ . '/inc/header.php';
                         </div>
                         <form method="post">
                             <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
-                            <div class="mb-2" style="max-width: 220px;">
+                            <div class="mb-2 mw-220">
                                 <label for="disable_code" class="form-label">Current code</label>
                                 <input type="text" name="disable_code" id="disable_code" class="form-control" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
                             </div>
@@ -122,7 +123,7 @@ require_once __DIR__ . '/inc/header.php';
                                 echo render2FAQrSvg($qrCodeUrl);
                                 ?>
                                 <p class="mt-3 mb-1">Or enter this key manually:</p>
-                                <p><code style="font-size:1.05rem; letter-spacing:.08em;"><?php
+                                <p><code class="totp-secret"><?php
                                     echo htmlspecialchars(chunk_split(totpSecretForApp($_SESSION['temp_2fa_secret']), 4, ' '));
                                 ?></code></p>
                                 <p class="text-muted small mb-0">Spaces are for readability; most apps ignore them.</p>

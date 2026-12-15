@@ -105,7 +105,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !csrf_verify($_POST['csrf'] ?? ''))
                 $config_message = '<strong>Installation successful!</strong><br><br>';
                 if (file_exists($log_file)) {
                     $log_content = file_get_contents($log_file);
-                    $config_message .= '<div class="alert alert-info" style="font-family: monospace; white-space: pre-wrap; font-size: 0.85rem;">';
+                    $config_message .= '<div class="alert alert-info code-pre">';
                     $config_message .= htmlspecialchars($log_content);
                     $config_message .= '</div>';
                 }
@@ -116,14 +116,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !csrf_verify($_POST['csrf'] ?? ''))
                 $config_message = '<strong>Installation failed.</strong><br><br>';
                 if (!empty($output)) {
                     $config_message .= 'Error output:<br>';
-                    $config_message .= '<div class="alert alert-danger" style="font-family: monospace; white-space: pre-wrap; font-size: 0.85rem;">';
+                    $config_message .= '<div class="alert alert-danger code-pre">';
                     $config_message .= htmlspecialchars(implode("\n", $output));
                     $config_message .= '</div>';
                 }
                 if (file_exists($log_file)) {
                     $log_content = file_get_contents($log_file);
                     $config_message .= 'Installation log:<br>';
-                    $config_message .= '<div class="alert alert-warning" style="font-family: monospace; white-space: pre-wrap; font-size: 0.85rem;">';
+                    $config_message .= '<div class="alert alert-warning code-pre">';
                     $config_message .= htmlspecialchars($log_content);
                     $config_message .= '</div>';
                 }
@@ -140,7 +140,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !csrf_verify($_POST['csrf'] ?? ''))
                 $config_status = 'success';
             } else {
                 $config_message = '<strong>Snyk update failed.</strong><br>';
-                $config_message .= '<div class="alert alert-danger mt-2" style="font-family: monospace; white-space: pre-wrap; font-size: 0.85rem;">';
+                $config_message .= '<div class="alert alert-danger mt-2 code-pre">';
                 $config_message .= htmlspecialchars(implode("\n", $output));
                 $config_message .= '</div>';
                 $config_status = 'danger';
@@ -249,7 +249,6 @@ $scan_types = [
     'sca' => [
         'label' => 'Open Source (SCA)',
         'icon' => 'fa-box-open',
-        'color' => '#3b82f6',
         'command' => 'snyk test',
         'description' => 'Scans project dependencies (composer, npm) for known vulnerabilities and CVEs.',
         'enabled' => true,
@@ -258,7 +257,6 @@ $scan_types = [
     'code' => [
         'label' => 'Code (SAST)',
         'icon' => 'fa-code',
-        'color' => '#8b5cf6',
         'command' => 'snyk code test',
         'description' => 'Static Application Security Testing -- analyzes source code for security flaws.',
         'enabled' => true,
@@ -269,7 +267,6 @@ $scan_types = [
         'label' => 'Container',
         'icon' => 'fa-docker',
         'icon_prefix' => 'fab',
-        'color' => '#06b6d4',
         'command' => 'snyk container test',
         'description' => 'Scans Docker/container images for OS-level and application vulnerabilities.',
         'enabled' => true,
@@ -278,7 +275,6 @@ $scan_types = [
     'iac' => [
         'label' => 'Infrastructure as Code',
         'icon' => 'fa-server',
-        'color' => '#f59e0b',
         'command' => 'snyk iac test',
         'description' => 'Scans Terraform, CloudFormation, Kubernetes, and other IaC files for misconfigurations.',
         'enabled' => true,
@@ -287,7 +283,6 @@ $scan_types = [
     'license' => [
         'label' => 'License Compliance',
         'icon' => 'fa-gavel',
-        'color' => '#10b981',
         'command' => 'snyk test --json (license check)',
         'description' => 'Checks open source dependencies for license compliance issues (GPL, AGPL, etc.).',
         'enabled' => true,
@@ -298,202 +293,12 @@ $scan_types = [
 include __DIR__ . '/inc/header.php';
 ?>
 
-<style>
-.security-card {
-    background: var(--card, var(--cs-color-status-info-subtle));
-    border: 1px solid var(--border, var(--cs-color-border-subtle));
-    border-radius: 8px;
-    padding: 1.5rem;
-    margin-bottom: 1rem;
-    transition: all 0.3s ease;
-}
-.security-card:hover {
-    transform: translateY(-2px);
-    border-color: var(--accent, var(--cs-color-status-info-graphic));
-}
-.scan-output {
-    background: var(--bg-surface);
-    border: 1px solid var(--border, var(--cs-color-border-subtle));
-    border-radius: 6px;
-    padding: 1rem;
-    font-family: 'Courier New', monospace;
-    font-size: 0.85rem;
-    color: var(--cs-color-text-primary);
-    max-height: 600px;
-    overflow-y: auto;
-    white-space: pre-wrap;
-    word-wrap: break-word;
-}
-.config-section {
-    background: var(--card, var(--cs-color-status-info-subtle));
-    border: 1px solid var(--border, var(--cs-color-border-subtle));
-    border-radius: 8px;
-    padding: 2rem;
-}
-.card-dark-custom {
-    background: var(--card, var(--cs-color-status-info-subtle)) !important;
-    border: 1px solid var(--border, var(--cs-color-border-subtle)) !important;
-    color: var(--text, var(--cs-color-text-primary)) !important;
-}
-.card-dark-custom .card-header {
-    background: var(--cs-color-bg-sunken);
-    color: var(--text, var(--cs-color-text-primary));
-    border-bottom: 1px solid var(--border, var(--cs-color-border-subtle));
-}
-.card-dark-custom .card-header h5,
-.card-dark-custom .card-header h6 {
-    color: var(--text, var(--cs-color-text-primary));
-}
-.card-dark-custom .card-body {
-    color: var(--muted, var(--cs-color-text-primary));
-}
-.card-dark-custom .card-body dt {
-    color: var(--muted, var(--cs-color-status-info-text));
-}
-.card-dark-custom .card-body dd {
-    color: var(--text, var(--cs-color-text-primary));
-}
-
-/* Scan type toggle cards */
-.scan-type-card {
-    background: var(--card, var(--cs-color-status-info-subtle));
-    border: 2px solid var(--border, var(--cs-color-border-subtle));
-    border-radius: 10px;
-    padding: 1.25rem;
-    transition: all 0.3s ease;
-    cursor: pointer;
-    position: relative;
-    overflow: hidden;
-}
-.scan-type-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 20px rgba(0,0,0,0.3);
-}
-.scan-type-card.selected {
-    border-color: var(--accent, var(--cs-color-status-info-graphic));
-    background: var(--cs-color-status-info-subtle);
-}
-.scan-type-card .scan-icon {
-    width: 48px;
-    height: 48px;
-    border-radius: 10px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.2rem;
-    color: var(--cs-color-text-primary);
-    margin-bottom: 0.75rem;
-}
-.scan-type-card .scan-label {
-    font-weight: 600;
-    font-size: 1rem;
-    color: var(--text, var(--cs-color-text-primary));
-    margin-bottom: 0.25rem;
-}
-.scan-type-card .scan-cmd {
-    font-family: 'Courier New', monospace;
-    font-size: 0.75rem;
-    color: var(--muted, var(--cs-color-status-info-text));
-    margin-bottom: 0.5rem;
-}
-.scan-type-card .scan-desc {
-    font-size: 0.85rem;
-    color: var(--muted, var(--cs-color-status-info-text));
-    line-height: 1.4;
-}
-.scan-type-card .scan-note {
-    font-size: 0.75rem;
-    color: var(--cs-color-status-warning-text);
-    margin-top: 0.5rem;
-    font-style: italic;
-}
-.scan-type-card .form-check-input {
-    position: absolute;
-    top: 1rem;
-    right: 1rem;
-    width: 1.25rem;
-    height: 1.25rem;
-}
-.scan-type-card .form-check-input:checked {
-    background-color: var(--accent, var(--cs-color-status-info-subtle));
-    border-color: var(--accent, var(--cs-color-status-info-graphic));
-}
-
-/* Auth status badge */
-.auth-status {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.5rem 1rem;
-    border-radius: 8px;
-    font-size: 0.9rem;
-    font-weight: 600;
-}
-.auth-status.connected {
-    background: var(--cs-color-status-success-subtle);
-    color: var(--cs-color-status-success-text);
-    border: 1px solid var(--cs-color-border-subtle);
-}
-.auth-status.disconnected {
-    background: var(--cs-color-status-danger-subtle);
-    color: var(--cs-color-status-danger-text);
-    border: 1px solid var(--cs-color-border-subtle);
-}
-
-/* Progress section */
-.scan-progress-section {
-    border: 2px solid var(--accent, var(--cs-color-status-info-graphic));
-    border-radius: 10px;
-    overflow: hidden;
-}
-.scan-progress-header {
-    background: var(--cs-color-status-info-subtle);
-    padding: 1rem 1.5rem;
-    border-bottom: 1px solid var(--border);
-}
-.scan-step {
-    padding: 0.5rem 1rem;
-    border-bottom: 1px solid var(--border, var(--cs-color-border-subtle));
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    font-size: 0.9rem;
-}
-.scan-step .step-icon {
-    width: 24px;
-    text-align: center;
-}
-.scan-step.pending { color: var(--muted, var(--cs-color-text-muted)); }
-.scan-step.running { color: var(--cs-color-status-info-text); }
-.scan-step.success { color: var(--cs-color-status-success-text); }
-.scan-step.error   { color: var(--cs-color-status-danger-text); }
-.scan-step.skipped { color: var(--muted, var(--cs-color-text-muted)); text-decoration: line-through; }
-
-.form-control-custom {
-    background: var(--cs-color-bg-hover) !important;
-    border: 1px solid var(--border, var(--cs-color-border-subtle)) !important;
-    color: var(--text, var(--cs-color-text-primary)) !important;
-}
-.form-control-custom:focus {
-    border-color: var(--accent, var(--cs-color-status-info-graphic)) !important;
-    background: var(--cs-color-bg-hover) !important;
-}
-.form-control-custom::placeholder {
-    color: var(--muted, var(--cs-color-text-muted)) !important;
-}
-</style>
+<link rel="stylesheet" href="/assets/css/pages/security_scan.css?v=<?= rawurlencode(APP_VERSION) ?>">
 
 <div class="container-fluid">
 
-    <!-- Page Header -->
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="d-flex justify-content-between align-items-center">
-                <div>
-                    <h2><i class="fas fa-shield-alt me-2 text-primary"></i>Security Scanner</h2>
-                    <p class="text-muted mb-0">Powered by Snyk -- Comprehensive vulnerability scanning</p>
-                </div>
-                <div>
+    <div class="page-header"><h1>Security scanner</h1>
+        <div class="page-actions">
                     <?php if ($snyk_authenticated && !empty($snyk_user)): ?>
                         <span class="auth-status connected">
                             <i class="fas fa-check-circle"></i>
@@ -508,17 +313,16 @@ include __DIR__ . '/inc/header.php';
                             <i class="fas fa-times-circle"></i> Snyk Not Connected
                         </span>
                     <?php endif; ?>
-                </div>
-            </div>
         </div>
-    </div>
+        <p class="page-description">Powered by Snyk -- Comprehensive vulnerability scanning</p></div>
+    <?php require __DIR__ . '/inc/security_subnav.php'; ?>
 
     <!-- Vulnerability Stats Dashboard -->
     <div class="row mb-4 g-3">
         <div class="col-md-3">
             <div class="card card-dark-custom">
                 <div class="card-body text-center py-3">
-                    <h2 class="mb-1" style="color: var(--text);"><?php echo $scan_stats['total_vulnerabilities']; ?></h2>
+                    <div class="h2 mb-1 text-ink"><?php echo $scan_stats['total_vulnerabilities']; ?></div>
                     <small class="text-muted">Total Vulnerabilities</small>
                 </div>
             </div>
@@ -526,7 +330,7 @@ include __DIR__ . '/inc/header.php';
         <div class="col-md-2">
             <div class="card card-dark-custom">
                 <div class="card-body text-center py-3">
-                    <h2 class="text-danger mb-1"><?php echo $scan_stats['critical']; ?></h2>
+                    <div class="h2 text-danger mb-1"><?php echo $scan_stats['critical']; ?></div>
                     <small class="text-muted">Critical</small>
                 </div>
             </div>
@@ -534,7 +338,7 @@ include __DIR__ . '/inc/header.php';
         <div class="col-md-2">
             <div class="card card-dark-custom">
                 <div class="card-body text-center py-3">
-                    <h2 class="text-warning mb-1"><?php echo $scan_stats['high']; ?></h2>
+                    <div class="h2 text-warning mb-1"><?php echo $scan_stats['high']; ?></div>
                     <small class="text-muted">High</small>
                 </div>
             </div>
@@ -542,7 +346,7 @@ include __DIR__ . '/inc/header.php';
         <div class="col-md-2">
             <div class="card card-dark-custom">
                 <div class="card-body text-center py-3">
-                    <h2 class="text-info mb-1"><?php echo $scan_stats['medium']; ?></h2>
+                    <div class="h2 text-info mb-1"><?php echo $scan_stats['medium']; ?></div>
                     <small class="text-muted">Medium</small>
                 </div>
             </div>
@@ -550,7 +354,7 @@ include __DIR__ . '/inc/header.php';
         <div class="col-md-3">
             <div class="card card-dark-custom">
                 <div class="card-body text-center py-3">
-                    <h2 class="text-success mb-1"><?php echo $scan_stats['low']; ?></h2>
+                    <div class="h2 text-success mb-1"><?php echo $scan_stats['low']; ?></div>
                     <small class="text-muted">Low</small>
                 </div>
             </div>
@@ -565,19 +369,19 @@ include __DIR__ . '/inc/header.php';
                     <div class="row align-items-center">
                         <div class="col-md-3">
                             <small class="text-muted d-block">Last Scan</small>
-                            <span style="color: var(--text);"><?php echo htmlspecialchars($scan_stats['last_scan']); ?></span>
+                            <span class="text-ink"><?php echo htmlspecialchars($scan_stats['last_scan']); ?></span>
                         </div>
                         <div class="col-md-2">
                             <small class="text-muted d-block">Duration</small>
-                            <span style="color: var(--text);"><?php echo $scan_stats['duration']; ?>s</span>
+                            <span class="text-ink"><?php echo $scan_stats['duration']; ?>s</span>
                         </div>
                         <div class="col-md-2">
                             <small class="text-muted d-block">Status</small>
-                            <span style="color: var(--text);"><?php echo htmlspecialchars($scan_stats['status']); ?></span>
+                            <span class="text-ink"><?php echo htmlspecialchars($scan_stats['status']); ?></span>
                         </div>
                         <div class="col-md-2">
                             <small class="text-muted d-block">Trend</small>
-                            <span style="color: var(--text);"><i class="fas fa-arrow-right me-1"></i><?php echo htmlspecialchars($scan_stats['trend']); ?></span>
+                            <span class="text-ink"><i class="fas fa-arrow-right me-1"></i><?php echo htmlspecialchars($scan_stats['trend']); ?></span>
                         </div>
                         <div class="col-md-3 text-end">
                             <small class="text-muted">Snyk v<?php echo htmlspecialchars($snyk_version); ?></small>
@@ -603,9 +407,9 @@ include __DIR__ . '/inc/header.php';
         <div class="col-12">
             <div class="card card-dark-custom">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <h5 class="mb-0"><i class="fas fa-cog me-2"></i>Snyk Configuration</h5>
+                    <h2 class="section-title mb-0"><i class="fas fa-cog me-2"></i>Snyk Configuration</h2>
                     <?php if ($snyk_available && !$snyk_update_available && !isset($_GET['check_updates'])): ?>
-                        <a href="?check_updates=1" class="btn btn-sm btn-outline-secondary" style="font-size: 0.75rem;">
+                        <a href="?check_updates=1" class="btn btn-sm btn-outline-secondary text-xs">
                             <i class="fas fa-sync-alt me-1"></i>Check for Updates
                         </a>
                     <?php endif; ?>
@@ -614,7 +418,7 @@ include __DIR__ . '/inc/header.php';
                     <div class="row">
                         <!-- Status Column -->
                         <div class="col-md-5 mb-3">
-                            <h6 style="color: var(--text);" class="mb-3"><i class="fas fa-info-circle me-2"></i>Status</h6>
+                            <h3 class="h6 mb-3 text-ink"><i class="fas fa-info-circle me-2"></i>Status</h3>
                             <dl class="row mb-0">
                                 <dt class="col-sm-5 text-muted">Snyk CLI</dt>
                                 <dd class="col-sm-7">
@@ -632,13 +436,13 @@ include __DIR__ . '/inc/header.php';
 
                                 <?php if (!empty($snyk_user)): ?>
                                 <dt class="col-sm-5 text-muted">Snyk User</dt>
-                                <dd class="col-sm-7" style="color: var(--text);">
+                                <dd class="col-sm-7 text-ink">
                                     <i class="fas fa-user me-1"></i><?php echo htmlspecialchars($snyk_user); ?>
                                 </dd>
                                 <?php endif; ?>
 
                                 <dt class="col-sm-5 text-muted">Version</dt>
-                                <dd class="col-sm-7" style="color: var(--text);">
+                                <dd class="col-sm-7 text-ink">
                                     <?php echo htmlspecialchars($snyk_version); ?>
                                     <?php if ($snyk_update_available): ?>
                                         <span class="badge bg-warning ms-2">Update Available</span>
@@ -666,7 +470,7 @@ include __DIR__ . '/inc/header.php';
 
                         <!-- API Configuration Column -->
                         <div class="col-md-7 mb-3">
-                            <h6 style="color: var(--text);" class="mb-3"><i class="fas fa-key me-2"></i>API Configuration</h6>
+                            <h3 class="h6 mb-3 text-ink"><i class="fas fa-key me-2"></i>API Configuration</h3>
                             <?php if (!$snyk_available): ?>
                                 <p class="text-muted mb-3">Snyk is not installed. Click below to install automatically:</p>
                                 <form method="post">
@@ -682,11 +486,11 @@ include __DIR__ . '/inc/header.php';
                                     <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES); ?>">
                                     <input type="hidden" name="action" value="save_api_key">
                                     <div class="mb-3">
-                                        <label class="form-label" style="color: var(--text);">
+                                        <label class="form-label text-ink">
                                             <strong>Snyk API Token</strong>
                                         </label>
                                         <small class="text-muted d-block mb-2">
-                                            Get your token from <a href="https://app.snyk.io/account" target="_blank" style="color: var(--accent);">app.snyk.io/account</a>
+                                            Get your token from <a href="https://app.snyk.io/account" target="_blank">app.snyk.io/account</a>
                                         </small>
                                         <input type="password" name="snyk_api_key" class="form-control form-control-custom"
                                                placeholder="<?php echo $snyk_authenticated ? 'Token configured -- enter new value to update' : 'Enter your Snyk API token'; ?>">
@@ -719,7 +523,7 @@ include __DIR__ . '/inc/header.php';
                 Please install Snyk using the "Install Snyk Now" button in the Configuration section above.
             <?php else: ?>
                 Please configure your Snyk API key in the Configuration section above.
-                <br><small>Don't have a Snyk API key? Get one free at <a href="https://snyk.io/signup" target="_blank" style="color: var(--cs-color-status-warning-text); text-decoration: underline;">snyk.io/signup</a></small>
+                <br><small>Don't have a Snyk API key? Get one free at <a href="https://snyk.io/signup" target="_blank" class="signup-link">snyk.io/signup</a></small>
             <?php endif; ?>
         </div>
     <?php endif; ?>
@@ -730,7 +534,7 @@ include __DIR__ . '/inc/header.php';
 
         <div class="row mb-3">
             <div class="col-12">
-                <h4 style="color: var(--text);"><i class="fas fa-tasks me-2"></i>Scan Options</h4>
+                <h2 class="section-title text-ink"><i class="fas fa-tasks me-2"></i>Scan Options</h2>
                 <p class="text-muted">Select the scan types to run. Each scan checks for different categories of security issues.</p>
             </div>
         </div>
@@ -749,7 +553,7 @@ include __DIR__ . '/inc/header.php';
                                value="1"
                                <?php echo $type['default_checked'] ? 'checked' : ''; ?>
                                <?php echo (!$snyk_available || !$snyk_authenticated) ? 'disabled' : ''; ?>>
-                        <div class="scan-icon" style="background: <?php echo $type['color']; ?>;">
+                        <div class="scan-icon tone-<?php echo $key; ?>">
                             <i class="<?php echo ($type['icon_prefix'] ?? 'fas') . ' ' . $type['icon']; ?>"></i>
                         </div>
                         <div class="scan-label"><?php echo htmlspecialchars($type['label']); ?></div>
@@ -766,13 +570,13 @@ include __DIR__ . '/inc/header.php';
         <!-- Run Scan Button -->
         <div class="row mb-4">
             <div class="col-12">
-                <div class="security-card" style="background: linear-gradient(135deg, var(--cs-color-status-info-subtle) 0%, var(--cs-color-status-pending-subtle) 100%); border: none;">
+                <div class="security-card run-card">
                     <div class="row align-items-center">
                         <div class="col-md-8">
-                            <h4 class="mb-2" style="color: var(--cs-color-text-primary);">
+                            <h2 class="section-title mb-2 text-ink">
                                 <i class="fas fa-shield-alt me-2"></i>Run Selected Scans
-                            </h4>
-                            <p class="mb-0" style="color: var(--cs-color-text-primary); opacity: 0.9;">
+                            </h2>
+                            <p class="mb-0 run-card-text">
                                 <span id="selected-count"><?php
                                     $default_count = 0;
                                     foreach ($scan_types as $t) { if ($t['default_checked']) $default_count++; }
@@ -782,7 +586,7 @@ include __DIR__ . '/inc/header.php';
                             </p>
                         </div>
                         <div class="col-md-4 text-end">
-                            <button type="submit" class="btn btn-light btn-lg" style="min-width: 200px;"
+                            <button type="submit" class="btn btn-light btn-lg"
                                     id="run-scan-btn"
                                     <?php echo (!$snyk_available || !$snyk_authenticated) ? 'disabled' : ''; ?>>
                                 <i class="fas fa-play-circle me-2"></i>Run Scan
@@ -829,16 +633,16 @@ include __DIR__ . '/inc/header.php';
             <div class="col-12">
                 <div class="card card-dark-custom scan-progress-section">
                     <div class="scan-progress-header d-flex justify-content-between align-items-center">
-                        <h5 class="mb-0" style="color: var(--text);">
+                        <h2 class="section-title mb-0 text-ink">
                             <i class="fas fa-sync fa-spin me-2" id="progress-spinner"></i>
                             <span id="progress-title">Scan In Progress</span>
-                        </h5>
+                        </h2>
                         <small class="text-muted"><?php echo htmlspecialchars($scan_display_name); ?></small>
                     </div>
                     <div class="card-body">
                         <!-- Progress bar -->
                         <div class="mb-3">
-                            <div class="progress" style="height: 28px; background: var(--cs-color-bg-hover);">
+                            <div class="progress">
                                 <div id="progress-bar"
                                      class="progress-bar progress-bar-striped progress-bar-animated bg-primary"
                                      role="progressbar" style="width: 0%">
@@ -851,12 +655,12 @@ include __DIR__ . '/inc/header.php';
                         <div id="scan-steps" class="mb-3"></div>
 
                         <!-- Status message -->
-                        <div id="progress-message" class="text-center mb-3" style="color: var(--text);">
+                        <div id="progress-message" class="text-center mb-3 text-ink">
                             Initializing scan...
                         </div>
 
                         <!-- Summary (shown when done) -->
-                        <div id="progress-summary" class="alert" style="display: none; white-space: pre-wrap; font-family: monospace;"></div>
+                        <div id="progress-summary" class="alert" style="display: none;"></div>
 
                         <!-- Action buttons -->
                         <div class="text-center">
@@ -1010,13 +814,13 @@ include __DIR__ . '/inc/header.php';
         <div class="col-md-6">
             <div class="card card-dark-custom">
                 <div class="card-header">
-                    <h5 class="mb-0"><i class="fas fa-exclamation-circle me-2 text-warning"></i>Snyk Code (SAST) Notice</h5>
+                    <h2 class="section-title mb-0"><i class="fas fa-exclamation-circle me-2 text-warning"></i>Snyk Code (SAST) Notice</h2>
                 </div>
                 <div class="card-body">
                     <p>Snyk Code (SAST) must be enabled in your Snyk organization settings before it can be used.
                        If you see error <code>SNYK-CODE-0005</code>, follow these steps:</p>
                     <ol class="mb-3">
-                        <li>Log in to <a href="https://app.snyk.io" target="_blank" style="color: var(--accent);">app.snyk.io</a></li>
+                        <li>Log in to <a href="https://app.snyk.io" target="_blank">app.snyk.io</a></li>
                         <li>Go to <strong>Settings</strong> (gear icon) for your organization</li>
                         <li>Navigate to <strong>Snyk Code</strong> in the left menu</li>
                         <li>Toggle <strong>"Enable Snyk Code"</strong> to ON</li>
@@ -1032,42 +836,42 @@ include __DIR__ . '/inc/header.php';
         <div class="col-md-6">
             <div class="card card-dark-custom">
                 <div class="card-header">
-                    <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>Scan Types Reference</h5>
+                    <h2 class="section-title mb-0"><i class="fas fa-info-circle me-2"></i>Scan Types Reference</h2>
                 </div>
                 <div class="card-body">
-                    <table class="table table-sm mb-0" style="color: var(--text);">
+                    <table class="table table-sm mb-0 scan-types-table">
                         <thead>
                             <tr>
-                                <th style="border-color: var(--border); color: var(--muted);">Type</th>
-                                <th style="border-color: var(--border); color: var(--muted);">Command</th>
-                                <th style="border-color: var(--border); color: var(--muted);">What It Checks</th>
+                                <th scope="col">Type</th>
+                                <th scope="col">Command</th>
+                                <th scope="col">What It Checks</th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr>
-                                <td style="border-color: var(--border);"><span class="badge" style="background: var(--cs-color-status-info-subtle);">SCA</span></td>
-                                <td style="border-color: var(--border);"><code>snyk test</code></td>
-                                <td style="border-color: var(--border);">Dependency CVEs</td>
+                                <td><span class="badge tone-info">SCA</span></td>
+                                <td><code>snyk test</code></td>
+                                <td>Dependency CVEs</td>
                             </tr>
                             <tr>
-                                <td style="border-color: var(--border);"><span class="badge" style="background: var(--cs-color-status-pending-subtle);">SAST</span></td>
-                                <td style="border-color: var(--border);"><code>snyk code test</code></td>
-                                <td style="border-color: var(--border);">Source code flaws</td>
+                                <td><span class="badge tone-pending">SAST</span></td>
+                                <td><code>snyk code test</code></td>
+                                <td>Source code flaws</td>
                             </tr>
                             <tr>
-                                <td style="border-color: var(--border);"><span class="badge" style="background: var(--cs-color-status-info-subtle);">Container</span></td>
-                                <td style="border-color: var(--border);"><code>snyk container test</code></td>
-                                <td style="border-color: var(--border);">Docker image vulns</td>
+                                <td><span class="badge tone-info">Container</span></td>
+                                <td><code>snyk container test</code></td>
+                                <td>Docker image vulns</td>
                             </tr>
                             <tr>
-                                <td style="border-color: var(--border);"><span class="badge" style="background: var(--cs-color-status-warning-subtle);">IaC</span></td>
-                                <td style="border-color: var(--border);"><code>snyk iac test</code></td>
-                                <td style="border-color: var(--border);">Infra misconfigs</td>
+                                <td><span class="badge tone-warning">IaC</span></td>
+                                <td><code>snyk iac test</code></td>
+                                <td>Infra misconfigs</td>
                             </tr>
                             <tr>
-                                <td style="border-color: var(--border);"><span class="badge" style="background: var(--cs-color-status-success-subtle);">License</span></td>
-                                <td style="border-color: var(--border);"><code>snyk test --json</code></td>
-                                <td style="border-color: var(--border);">License compliance</td>
+                                <td><span class="badge tone-success">License</span></td>
+                                <td><code>snyk test --json</code></td>
+                                <td>License compliance</td>
                             </tr>
                         </tbody>
                     </table>

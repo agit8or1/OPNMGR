@@ -22,15 +22,12 @@ if (!$firewall) {
 include __DIR__ . '/inc/header.php';
 ?>
 
+<div class="page-header"><h1>Connect to <?php echo htmlspecialchars($firewall['hostname']); ?></h1></div>
+
 <div class="container-fluid">
     <div class="row">
         <div class="col-md-12">
             <div class="card border-primary">
-                <div class="card-header bg-primary">
-                    <h4 class="card-title mb-0">
-                        <i class="fas fa-link me-2"></i>Connect to <?php echo htmlspecialchars($firewall['hostname']); ?>
-                    </h4>
-                </div>
                 <div class="card-body">
                     
                     <!-- Progress Indicator (Hidden by default) -->

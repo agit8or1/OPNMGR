@@ -105,13 +105,12 @@ function cc_state_badge(string $state): string {
 include __DIR__ . '/inc/header.php';
 ?>
 <div class="container-fluid">
-    <div class="mb-3">
-        <h4 class="mb-0"><i class="fas fa-route me-2"></i>Customer Checks</h4>
-        <small class="text-muted">
+    <div class="page-header"><h1>Customer Checks</h1>
+        <p class="page-description">
             A firewall can check in while a workstation behind it cannot reach a service. A probe on the customer network
             tests the paths users rely on. Update campaigns that enable <em>customer path checks</em> hold the next ring,
             and the second member of a CARP pair, while a required check fails or has not reported for <?php echo (int)$staleMin; ?> minutes.
-        </small>
+        </p>
     </div>
 
     <?php echo $message; ?>
@@ -119,9 +118,9 @@ include __DIR__ . '/inc/header.php';
     <?php if ($newToken): ?>
     <div class="alert alert-warning">
         <strong>Probe token &mdash; shown once.</strong> Copy it now; it is stored only as a hash.
-        <pre class="mt-2 mb-2 p-2 border rounded small" style="white-space:pre-wrap"><?php echo htmlspecialchars($newToken['token']); ?></pre>
+        <pre class="mt-2 mb-2 p-2 border rounded small text-pre-wrap"><?php echo htmlspecialchars($newToken['token']); ?></pre>
         Run the standalone probe (Python 3, no install) on a machine behind the firewall, or have Rem0te run the same script:
-        <pre class="mt-2 mb-0 p-2 border rounded small" style="white-space:pre-wrap">OPNMGR_PROBE_TOKEN=<?php echo htmlspecialchars($newToken['token']); ?> python3 opnmgr_probe.py --manager <?php echo htmlspecialchars($base); ?></pre>
+        <pre class="mt-2 mb-0 p-2 border rounded small text-pre-wrap">OPNMGR_PROBE_TOKEN=<?php echo htmlspecialchars($newToken['token']); ?> python3 opnmgr_probe.py --manager <?php echo htmlspecialchars($base); ?></pre>
         <div class="small mt-1">The probe is <code>tools/opnmgr-probe/opnmgr_probe.py</code> in this installation (see its README for a service unit and Windows task).</div>
     </div>
     <?php endif; ?>
@@ -173,7 +172,7 @@ include __DIR__ . '/inc/header.php';
                         <td class="small"><?php echo (int)$c['required'] ? 'required' : '<span class="text-muted">informational</span>'; ?></td>
                         <td><?php echo cc_state_badge($now['state']); ?></td>
                         <td class="small text-muted"><?php echo htmlspecialchars($now['detail']); ?>
-                            <?php if ($now['result']): ?><div style="font-size:12px"><?php echo htmlspecialchars($now['result']['observed_at']); ?>
+                            <?php if ($now['result']): ?><div class="text-xs"><?php echo htmlspecialchars($now['result']['observed_at']); ?>
                                 <?php if ($now['result']['latency_ms'] !== null): ?>&middot; <?php echo (int)$now['result']['latency_ms']; ?> ms<?php endif; ?></div><?php endif; ?></td>
                         <td class="text-end text-nowrap">
                             <?php if ($canManage): ?>

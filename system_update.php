@@ -161,193 +161,12 @@ $update_log = [];
 include __DIR__ . '/inc/header.php';
 ?>
 
-<style>
-.update-card {
-    background: var(--bg-surface);
-    border: 2px solid var(--border);
-    border-radius: 8px;
-    padding: 1.5rem;
-    margin-bottom: 1rem;
-}
-
-.update-card .card-body,
-.update-card .card-header h5,
-.update-card h5 {
-    color: var(--text-primary);
-}
-
-.update-card .card-header {
-    background: var(--bg);
-    color: var(--text-primary);
-    border-bottom: 2px solid var(--border);
-}
-
-.update-card dt {
-    color: var(--text-muted);
-}
-
-.update-card dd {
-    color: var(--text-muted);
-}
-
-.config-section,
-.warning-box {
-    color: var(--text-muted);
-}
-
-.config-section h5,
-.warning-box h5 {
-    color: var(--text-primary);
-}
-
-/* These were hardcoded dark-theme greys, unreadable on the light theme - which
-   barely showed while only a one-line subject was rendered, and became a wall of
-   near-invisible text once the commit body was. Theme variables instead. */
-.commit-item {
-    color: var(--text-secondary);
-}
-
-.commit-item .text-white {
-    color: var(--text-primary) !important;
-}
-
-.commit-subject {
-    font-weight: 600;
-    color: var(--text-primary);
-}
-
-/* Collapsed by default: ten commits with full bodies is a wall of text, and the
-   subject is usually all you want. Opening one should not cost a page load. */
-.commit-details > summary {
-    cursor: pointer;
-    font-size: 0.8rem;
-    opacity: 0.7;
-    list-style: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    user-select: none;
-}
-.commit-details > summary::-webkit-details-marker { display: none; }
-.commit-details > summary::before {
-    content: '\25B8';
-    display: inline-block;
-    transition: transform 0.15s;
-}
-.commit-details[open] > summary::before { transform: rotate(90deg); }
-.commit-details > summary:hover { opacity: 1; }
-
-.commit-body {
-    color: var(--text-secondary);
-    margin: 8px 0 0;
-    padding: 10px 12px;
-    background: var(--cs-color-bg-sunken);
-    border-left: 3px solid var(--cs-color-border-subtle);
-    border-radius: 0 4px 4px 0;
-    font-size: 0.8rem;
-    line-height: 1.5;
-    white-space: pre-wrap;
-    word-break: break-word;
-    color: inherit;
-}
-
-.warning-box ul,
-.warning-box li,
-.warning-box p {
-    color: inherit;
-}
-
-.update-log {
-    color: var(--cs-color-text-primary);
-}
-
-.version-badge {
-    font-size: 1.5rem;
-    font-weight: 600;
-    padding: 0.5rem 1rem;
-    border-radius: 6px;
-}
-
-.commit-item {
-    background: var(--bg);
-    border-left: 4px solid var(--accent);
-    padding: 1rem;
-    margin-bottom: 0.5rem;
-    border-radius: 4px;
-}
-
-.commit-sha {
-    font-family: 'Courier New', monospace;
-    background: var(--bg-surface);
-    color: var(--text-primary);
-    padding: 0.25rem 0.5rem;
-    border-radius: 3px;
-    font-size: 0.85rem;
-}
-
-.update-log {
-    background: var(--bg-surface);
-    color: var(--text-primary);
-    padding: 1rem;
-    border-radius: 6px;
-    font-family: 'Courier New', monospace;
-    font-size: 0.85rem;
-    max-height: 400px;
-    overflow-y: auto;
-    white-space: pre-wrap;
-}
-
-.warning-box {
-    background: var(--cs-color-status-warning-subtle);
-    border: 2px solid var(--cs-color-status-warning-graphic);
-    border-radius: 6px;
-    padding: 1rem;
-    margin-bottom: 1rem;
-}
-
-.progress-step {
-    padding: 0.6rem 0.8rem;
-    border-left: 3px solid var(--border);
-    margin-left: 0.5rem;
-    margin-bottom: 0.25rem;
-    color: var(--cs-color-status-info-text);
-    font-size: 0.9rem;
-    transition: all 0.3s ease;
-}
-
-.progress-step.active {
-    border-left-color: var(--cs-color-status-info-graphic);
-    color: var(--cs-color-status-info-text);
-    background: var(--cs-color-status-info-subtle);
-}
-
-.progress-step.completed {
-    border-left-color: var(--cs-color-status-success-graphic);
-    color: var(--cs-color-text-primary);
-}
-
-.progress-step.failed {
-    border-left-color: var(--cs-color-status-danger-graphic);
-    color: var(--cs-color-status-danger-text);
-}
-
-.progress-step.warned {
-    border-left-color: var(--cs-color-status-warning-graphic);
-    color: var(--cs-color-status-warning-text);
-}
-
-@keyframes spin {
-    to { transform: rotate(360deg); }
-}
-.fa-spinner { animation: spin 1s linear infinite; }
-</style>
+<link rel="stylesheet" href="/assets/css/pages/system_update.css?v=<?= rawurlencode(APP_VERSION) ?>">
 
 <div class="container-fluid">
-    <div class="row mb-4">
-        <div class="col-12">
-            <h2><i class="fas fa-sync-alt me-2 text-primary"></i>System Update</h2>
-            <p class="text-muted">Update OPNsense Manager from GitHub repository</p>
-        </div>
+    <div class="page-header">
+        <h1>System update</h1>
+        <p class="page-description">Update OPNsense Manager from the GitHub repository.</p>
     </div>
 
     <?php if ($message): ?>
@@ -359,7 +178,7 @@ include __DIR__ . '/inc/header.php';
     <?php endif; ?>
 
     <?php if (false): // Token no longer needed for public repos ?>
-        <div class="alert alert-warning" style="display: none;">
+        <div class="alert alert-warning d-none">
             <i class="fas fa-exclamation-triangle me-2"></i>
             <strong>REMOVED:</strong> GitHub token no longer required.
             Configure <code>GITHUB_PAT</code> in your .env file.
@@ -476,8 +295,8 @@ include __DIR__ . '/inc/header.php';
                     </div>
                 </div>
                 <div class="mt-3" id="progress-bar-container">
-                    <div class="progress" style="height: 8px; background: var(--cs-color-status-info-subtle);">
-                        <div class="progress-bar bg-primary" id="update-progress-bar" role="progressbar" style="width: 0%; transition: width 0.3s ease;"></div>
+                    <div class="progress progress-sm">
+                        <div class="progress-bar bg-primary update-progress-bar" id="update-progress-bar" role="progressbar" style="width: 0%;"></div>
                     </div>
                     <small id="progress-text" class="text-muted mt-1 d-block">Starting update...</small>
                 </div>
@@ -588,7 +407,7 @@ async function startUpdate() {
             evtSource.close();
             document.getElementById('update-progress-bar').style.width = '100%';
             document.getElementById('update-progress-bar').className = status === 'done'
-                ? 'progress-bar bg-success' : 'progress-bar bg-danger';
+                ? 'progress-bar update-progress-bar bg-success' : 'progress-bar update-progress-bar bg-danger';
             document.getElementById('progress-text').textContent = message;
 
             const result = document.getElementById('update-result');
@@ -609,32 +428,28 @@ async function startUpdate() {
 
         if (status === 'running') {
             el.className = 'progress-step active';
-            icon.className = 'fas fa-spinner me-2 step-icon';
-            icon.style.color = '#3b82f6';
+            icon.className = 'fas fa-spinner fa-spin me-2 step-icon text-info';
             statusSpan.textContent = '';
             document.getElementById('progress-text').textContent = message;
         } else if (status === 'done') {
             el.className = 'progress-step completed';
-            icon.className = 'fas fa-check-circle me-2 step-icon';
-            icon.style.color = '#22c55e';
+            icon.className = 'fas fa-check-circle me-2 step-icon text-success';
             statusSpan.textContent = message;
-            statusSpan.style.color = '#94a3b8';
+            statusSpan.className = 'step-status ms-2 text-muted';
             completedSteps++;
             document.getElementById('update-progress-bar').style.width = Math.round((completedSteps / totalSteps) * 100) + '%';
         } else if (status === 'warn') {
             el.className = 'progress-step warned';
-            icon.className = 'fas fa-exclamation-triangle me-2 step-icon';
-            icon.style.color = '#f59e0b';
+            icon.className = 'fas fa-exclamation-triangle me-2 step-icon text-warning';
             statusSpan.textContent = message;
-            statusSpan.style.color = '#fde68a';
+            statusSpan.className = 'step-status ms-2 text-warning';
             completedSteps++;
             document.getElementById('update-progress-bar').style.width = Math.round((completedSteps / totalSteps) * 100) + '%';
         } else if (status === 'error') {
             el.className = 'progress-step failed';
-            icon.className = 'fas fa-times-circle me-2 step-icon';
-            icon.style.color = '#ef4444';
+            icon.className = 'fas fa-times-circle me-2 step-icon text-danger';
             statusSpan.textContent = message;
-            statusSpan.style.color = '#fca5a5';
+            statusSpan.className = 'step-status ms-2 text-danger';
         }
     };
 

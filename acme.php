@@ -68,12 +68,11 @@ if (!empty($acme_domain)) {
 
 include __DIR__ . '/inc/header.php';
 ?>
-<div class="d-flex align-items-center mb-4">
-  <a href="settings.php" class="btn btn-outline-light me-3">
+<div class="page-header"><h1>ACME / Certificates</h1>
+  <div class="page-actions"><a href="settings.php" class="btn btn-outline-light">
     <i class="fas fa-arrow-left me-2"></i>Back to Settings
-  </a>
-  <h4 class="mb-0">ACME / Certificates</h4>
-</div>
+  </a></div>
+  <p class="page-description">The domain and contact address used to request this installation's certificate.</p></div>
 <?php if ($notice): ?><div class="alert alert-info"><?php echo $notice; ?></div><?php endif; ?>
 <div class="row">
   <div class="col-md-12">

@@ -68,6 +68,7 @@ if (isset($_GET['weights'])):
   <div class="page-actions"><a class="btn btn-secondary" href="/security_exposure.php">Back</a></div>
   <p class="page-description">Points each finding adds to a firewall's score (0 to 100 per finding; the score is capped at 100). Findings that can occur several
     times add their weight per occurrence up to their cap.</p></div>
+<?php require __DIR__ . '/inc/security_subnav.php'; ?>
 <?php if ($notice !== null): ?><div class="alert alert-<?= $h($noticeType) ?>"><?= $h($notice) ?></div><?php endif; ?>
 <form method="post" class="card card-body"><?= $hidden ?><input type="hidden" name="action" value="weights">
   <table class="table"><thead><tr><th scope="col">Finding</th><th scope="col">Category</th><th scope="col">Default</th><th scope="col">Weight</th><th scope="col">Cap</th></tr></thead><tbody>
@@ -96,6 +97,7 @@ elseif ($fid):
   <div class="page-actions"><a class="btn btn-secondary" href="/security_exposure.php">All firewalls</a>
     <?php if ($canAccept): ?><form method="post" class="d-inline"><?= $hidden ?><input type="hidden" name="action" value="assess"><button class="btn btn-secondary">Assess now</button></form><?php endif; ?></div>
   <p class="page-description">From the firewall's newest configuration backup and OPNManager's records. 0 is the lowest assessed risk, 100 the highest.</p></div>
+<?php require __DIR__ . '/inc/security_subnav.php'; ?>
 <?php if ($notice !== null): ?><div class="alert alert-<?= $h($noticeType) ?>"><?= $h($notice) ?></div><?php endif; ?>
 <?php if (!$a): ?><div class="empty-state"><div class="empty-title">Not assessed yet</div><div>Use Assess now, or wait for the next scheduled assessment.</div></div>
 <?php else: ?>
@@ -186,6 +188,7 @@ else:
     <?php if ($customer): ?><a class="btn btn-secondary" href="/security_exposure_report.php?customer=<?= $customer ?>">Customer report</a><?php endif; ?></div>
   <p class="page-description">What each firewall exposes to the internet and which protections are missing, from configuration backups and OPNManager's records only.
     0 is the lowest assessed risk, 100 the highest. Checks that cannot be made count as risk, never as safe.</p></div>
+<?php require __DIR__ . '/inc/security_subnav.php'; ?>
 <?php if ($notice !== null): ?><div class="alert alert-<?= $h($noticeType) ?>"><?= $h($notice) ?></div><?php endif; ?>
 <form method="get" class="row g-2 mb-3" role="search" aria-label="Filter"><div class="col-md-4"><label class="visually-hidden" for="ex-c">Customer</label>
   <select class="form-select form-select-sm" id="ex-c" name="customer" onchange="this.form.submit()"><option value="0">All customers</option>

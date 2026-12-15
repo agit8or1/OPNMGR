@@ -1,0 +1,13 @@
+/* monitor.php (ui.page_sweep): the standalone health monitor, moved from its <style> block. Tokens only. */
+body.monitor-page { background: var(--cs-color-bg-page); color: var(--cs-color-text-primary); padding: 20px; }
+.monitor-page .container { max-width: 800px; margin: 0 auto; }
+.monitor-page .firewall { background: var(--cs-color-bg-surface); border: 1px solid var(--cs-color-border-subtle); margin: 10px 0; padding: 15px;
+  border-radius: var(--cs-radius-md); border-left: 4px solid var(--cs-color-status-success-graphic); }
+.monitor-page .firewall.offline { border-left-color: var(--cs-color-status-danger-graphic); }
+.monitor-page .firewall.warning { border-left-color: var(--cs-color-status-warning-graphic); }
+.monitor-page .status { font-weight: 600; }
+.monitor-page .online, .monitor-page .quick-link { color: var(--cs-color-status-success-text); }
+.monitor-page .offline { color: var(--cs-color-status-danger-text); }
+.monitor-page .warning { color: var(--cs-color-status-warning-text); }
+.monitor-page .header { text-align: center; margin-bottom: 30px; }
+.monitor-page .info { margin: 5px 0; }

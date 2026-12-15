@@ -1,11 +1,12 @@
 {
   "$comment": "Design drift ceilings (MSPZero design system). Counts may only go down: tests/design_system_test.php fails when one rises. After a sweep lowers a count, lower its ceiling in the same change.",
   "ceilings": {
-    "hex_literals_php": 162,
-    "inline_style_attributes": 576,
-    "style_blocks": 36,
+    "hex_literals_php": 77,
+    "inline_style_attributes": 48,
+    "style_blocks": 3,
     "window_confirm": 0,
-    "small_font_sizes": 2,
-    "hex_literals_app_css": 54
+    "small_font_sizes": 1,
+    "hex_literals_app_css": 54,
+    "hex_literals_js": 0
   }
 }

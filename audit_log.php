@@ -131,15 +131,12 @@ include __DIR__ . '/inc/header.php';
 ?>
 
 <div class="container-fluid">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <div>
-            <h4 class="mb-0"><i class="fas fa-clipboard-list me-2"></i>Audit Log</h4>
-            <small class="text-muted">
+    <div class="page-header"><h1>Audit Log</h1>
+        <div class="page-actions"><span class="badge bg-secondary"><?php echo number_format($total); ?> entries</span></div>
+        <p class="page-description">
                 Who did what, to which firewall, from where.
                 Credentials are never recorded.
-            </small>
-        </div>
-        <span class="badge bg-secondary"><?php echo number_format($total); ?> entries</span>
+        </p>
     </div>
 
     <?php if ($error): ?>
@@ -216,7 +213,7 @@ include __DIR__ . '/inc/header.php';
             <table class="table table-sm table-hover align-middle mb-0">
                 <thead>
                     <tr>
-                        <th style="white-space:nowrap">When</th>
+                        <th class="text-nowrap">When</th>
                         <th>Action</th>
                         <th>Actor</th>
                         <th>Source IP</th>
@@ -261,8 +258,8 @@ include __DIR__ . '/inc/header.php';
                             <?php echo htmlspecialchars($r['message'] ?? ''); ?>
                             <?php if (!empty($r['metadata'])): ?>
                                 <details class="d-inline">
-                                    <summary class="text-muted" style="cursor:pointer;display:inline">details</summary>
-                                    <pre class="small mb-0 mt-1" style="white-space:pre-wrap"><?php
+                                    <summary class="text-muted cursor-pointer d-inline">details</summary>
+                                    <pre class="small mb-0 mt-1 text-pre-wrap"><?php
                                         $meta = json_decode($r['metadata'], true);
                                         echo htmlspecialchars(
                                             is_array($meta)

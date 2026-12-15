@@ -67,68 +67,17 @@ if (file_exists($logFile)) {
 }
 ?>
 
-<style>
-.log-viewer {
-    background: var(--bg-surface);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 1rem;
-    font-family: 'Courier New', monospace;
-    font-size: 0.85rem;
-    color: var(--cs-color-status-success-text);
-    max-height: 600px;
-    overflow-y: auto;
-    white-space: pre-wrap;
-    word-wrap: break-word;
-}
+<link rel="stylesheet" href="/assets/css/pages/nginx_logs.css?v=<?= rawurlencode(APP_VERSION) ?>">
 
-.log-viewer .error {
-    color: var(--cs-color-status-danger-text);
-}
-
-.log-viewer .warning {
-    color: var(--cs-color-status-warning-text);
-}
-
-.log-viewer .info {
-    color: var(--cs-color-status-info-text);
-}
-
-.log-stats {
-    background: var(--cs-color-bg-hover);
-    border: 1px solid var(--cs-color-border-subtle);
-    border-radius: 6px;
-    padding: 0.75rem;
-    margin-bottom: 1rem;
-}
-
-.card-dark {
-    background: linear-gradient(180deg, var(--cs-color-bg-hover), var(--cs-color-bg-hover));
-    color: var(--cs-color-text-primary);
-    border: 1px solid var(--cs-color-border-subtle);
-    padding: 1.5rem;
-    margin-bottom: 1.5rem;
-    border-radius: 8px;
-}
-
-.card-dark h2, .card-dark h4 {
-    color: var(--cs-color-text-primary);
-}
-
-.card-dark .text-muted {
-    color: var(--cs-color-text-primary);
-}
-</style>
-
-<div class="card-dark">
-    <h2><i class="fa fa-file-alt me-2"></i> Nginx Log Viewer</h2>
-    <p class="text-muted">View and search nginx and tunnel management logs in real-time.</p>
+<div class="page-header">
+    <h1>Nginx logs</h1>
+    <p class="page-description">View and search nginx and tunnel management logs.</p>
 </div>
 
 <div class="card-dark">
     <div class="row mb-3">
         <div class="col-md-3">
-            <label class="form-label" style="color: var(--cs-color-text-primary);">Log Type</label>
+            <label class="form-label">Log Type</label>
             <select class="form-control" onchange="window.location.href='?type=' + this.value + '&lines=<?php echo $lines; ?>&search=<?php echo urlencode($search); ?>'">
                 <option value="error" <?php echo $logType === 'error' ? 'selected' : ''; ?>>Nginx Error Log</option>
                 <option value="access" <?php echo $logType === 'access' ? 'selected' : ''; ?>>Nginx Access Log</option>
@@ -138,7 +87,7 @@ if (file_exists($logFile)) {
         </div>
         
         <div class="col-md-2">
-            <label class="form-label" style="color: var(--cs-color-text-primary);">Lines to Show</label>
+            <label class="form-label">Lines to Show</label>
             <select class="form-control" onchange="window.location.href='?type=<?php echo $logType; ?>&lines=' + this.value + '&search=<?php echo urlencode($search); ?>'">
                 <option value="50" <?php echo $lines === 50 ? 'selected' : ''; ?>>50</option>
                 <option value="100" <?php echo $lines === 100 ? 'selected' : ''; ?>>100</option>
@@ -149,7 +98,7 @@ if (file_exists($logFile)) {
         </div>
         
         <div class="col-md-5">
-            <label class="form-label" style="color: var(--cs-color-text-primary);">Search Filter</label>
+            <label class="form-label">Search Filter</label>
             <form method="GET" class="input-group">
                 <input type="hidden" name="type" value="<?php echo $logType; ?>">
                 <input type="hidden" name="lines" value="<?php echo $lines; ?>">
@@ -171,27 +120,27 @@ if (file_exists($logFile)) {
     <div class="log-stats">
         <div class="row text-center">
             <div class="col-md-4">
-                <strong style="color: var(--cs-color-text-primary);">File:</strong> 
-                <span style="color: var(--cs-color-text-primary);"><?php echo basename($logFile); ?></span>
+                <strong>File:</strong> 
+                <span><?php echo basename($logFile); ?></span>
             </div>
             <div class="col-md-4">
-                <strong style="color: var(--cs-color-text-primary);">Size:</strong> 
-                <span style="color: var(--cs-color-text-primary);"><?php echo round($logSize / 1024 / 1024, 2); ?> MB</span>
+                <strong>Size:</strong> 
+                <span><?php echo round($logSize / 1024 / 1024, 2); ?> MB</span>
             </div>
             <div class="col-md-4">
-                <strong style="color: var(--cs-color-text-primary);">Last Modified:</strong> 
-                <span style="color: var(--cs-color-text-primary);"><?php echo $lastModified; ?></span>
+                <strong>Last Modified:</strong> 
+                <span><?php echo $lastModified; ?></span>
             </div>
         </div>
     </div>
     
-    <div class="log-viewer" id="logViewerContainer" style="font-size: 0.8rem; background: var(--cs-color-bg-sunken); border: 1px solid var(--cs-color-border-subtle); border-radius: 8px; padding: 1rem; max-height: 800px; overflow-y: auto;">
-        <table class="table table-dark table-sm" style="margin-bottom: 0; font-family: 'Courier New', monospace;">
-            <thead style="position: sticky; top: 0; background: var(--cs-color-bg-sunken); border-bottom: 2px solid var(--cs-color-border-subtle);">
+    <div class="log-viewer" id="logViewerContainer">
+        <table class="table table-sm">
+            <thead>
                 <tr>
-                    <th style="width: 180px; color: var(--cs-color-text-primary);">Timestamp</th>
-                    <th style="width: 120px; color: var(--cs-color-text-primary);">Level</th>
-                    <th style="color: var(--cs-color-text-primary);">Message</th>
+                    <th class="col-time">Timestamp</th>
+                    <th class="col-level">Level</th>
+                    <th>Message</th>
                 </tr>
             </thead>
             <tbody id="logTableBody">
@@ -216,24 +165,23 @@ foreach (array_slice($lines, -200) as $line) {
             $server = $msg_parts[3];
             $request = $msg_parts[4];
             
-            $level_color = ($level === 'error') ? '#ff6b6b' : (($level === 'warn') ? '#ffd93d' : '#6bcfff');
-            $level_bg = ($level === 'error') ? 'rgba(255, 107, 107, 0.1)' : (($level === 'warn') ? 'rgba(255, 217, 61, 0.1)' : 'rgba(107, 207, 255, 0.1)');
-            
-            echo "<tr style='border-bottom: 1px solid #333; background: $level_bg;'>";
-            echo "<td style='color: #a0aec0; white-space: nowrap;'>$timestamp</td>";
-            echo "<td style='color: $level_color; font-weight: bold;'>$level</td>";
-            echo "<td style='color: #e2e8f0;'>";
-            echo "<div style='margin-bottom: 4px;'><strong>Error:</strong> " . htmlspecialchars(substr($error_msg, 0, 80)) . (strlen($error_msg) > 80 ? '...' : '') . "</div>";
-            echo "<small style='color: #cbd5e0;'>Client: " . htmlspecialchars($client) . " | Request: " . htmlspecialchars(substr($request, 0, 60)) . (strlen($request) > 60 ? '...' : '') . "</small>";
+            $tone = ($level === 'error') ? 'is-error' : (($level === 'warn') ? 'is-warn' : 'is-info');
+
+            echo "<tr class='log-row $tone'>";
+            echo "<td class='log-time'>$timestamp</td>";
+            echo "<td class='log-level $tone'>$level</td>";
+            echo "<td>";
+            echo "<div class='mb-1'><strong>Error:</strong> " . htmlspecialchars(substr($error_msg, 0, 80)) . (strlen($error_msg) > 80 ? '...' : '') . "</div>";
+            echo "<small class='log-detail'>Client: " . htmlspecialchars($client) . " | Request: " . htmlspecialchars(substr($request, 0, 60)) . (strlen($request) > 60 ? '...' : '') . "</small>";
             echo "</td>";
             echo "</tr>";
         } else {
             // Fallback for lines that don't match the pattern
-            $level_color = ($level === 'error') ? '#ff6b6b' : (($level === 'warn') ? '#ffd93d' : '#6bcfff');
-            echo "<tr style='border-bottom: 1px solid #333;'>";
-            echo "<td style='color: #a0aec0; white-space: nowrap;'>$timestamp</td>";
-            echo "<td style='color: $level_color; font-weight: bold;'>$level</td>";
-            echo "<td style='color: #e2e8f0;'>" . htmlspecialchars(substr($message, 0, 150)) . (strlen($message) > 150 ? '...' : '') . "</td>";
+            $tone = ($level === 'error') ? 'is-error' : (($level === 'warn') ? 'is-warn' : 'is-info');
+            echo "<tr class='log-row is-plain'>";
+            echo "<td class='log-time'>$timestamp</td>";
+            echo "<td class='log-level $tone'>$level</td>";
+            echo "<td>" . htmlspecialchars(substr($message, 0, 150)) . (strlen($message) > 150 ? '...' : '') . "</td>";
             echo "</tr>";
         }
     }
@@ -253,7 +201,7 @@ foreach (array_slice($lines, -200) as $line) {
             <i class="fa fa-download me-2"></i> Download Full Log
         </button>
         
-        <form method="POST" style="display:inline;" data-confirm="Are you sure you want to clear this log file? This cannot be undone!">
+        <form method="POST" class="d-inline" data-confirm="Are you sure you want to clear this log file? This cannot be undone!">
             <input type="hidden" name="clear" value="1">
             <input type="hidden" name="csrf_token" value="<?php echo csrf_token(); ?>">
             <button type="submit" class="btn btn-danger">

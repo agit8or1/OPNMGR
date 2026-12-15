@@ -1,0 +1,37 @@
+/* development/todo.php (ui.page_sweep): moved from its <style> block, scoped to the page. Tokens only. */
+body.dev-todo { background: var(--cs-color-bg-page); color: var(--cs-color-text-primary); }
+.dev-todo .container { max-width: 1000px; margin: 0 auto; padding: 20px; }
+.dev-todo .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; border-bottom: 2px solid var(--cs-color-border-subtle); padding-bottom: 20px; }
+.dev-todo h1 { color: var(--cs-color-text-link); font-size: 28px; margin: 0; }
+.dev-todo .header-sub { color: var(--cs-color-text-muted); margin: 5px 0 0; }
+.dev-todo .stats { display: flex; gap: 20px; }
+.dev-todo .stat { background: var(--cs-color-bg-surface); padding: 10px 15px; border-radius: var(--cs-radius-md); text-align: center; }
+.dev-todo .stat-num { font-size: 20px; font-weight: 700; color: var(--cs-color-text-link); }
+.dev-todo .stat-label { font-size: 12px; color: var(--cs-color-text-muted); }
+.dev-todo .filters { display: flex; gap: 10px; margin-bottom: 20px; }
+.dev-todo .filter-btn { padding: 8px 12px; border: 1px solid var(--cs-color-border-default); background: var(--cs-color-bg-page); color: var(--cs-color-text-primary); border-radius: var(--cs-radius-md); cursor: pointer; }
+.dev-todo .filter-btn.active { background: var(--cs-color-action-primary-bg); color: var(--cs-color-action-primary-text); border-color: var(--cs-color-action-primary-bg); }
+.dev-todo .todo-list { display: flex; flex-direction: column; gap: 15px; }
+.dev-todo .todo-item { background: var(--cs-color-bg-surface); border: 1px solid var(--cs-color-border-subtle); border-radius: var(--cs-radius-md); padding: 15px; display: flex; gap: 15px; }
+.dev-todo .todo-item.completed { opacity: 0.6; }
+.dev-todo .todo-item.high-priority { border-left: 4px solid var(--cs-color-status-danger-graphic); }
+.dev-todo .todo-item.medium-priority { border-left: 4px solid var(--cs-color-status-warning-graphic); }
+.dev-todo .todo-item.low-priority { border-left: 4px solid var(--cs-color-status-info-graphic); }
+.dev-todo .checkbox { width: 20px; height: 20px; cursor: pointer; flex-shrink: 0; accent-color: var(--cs-color-action-primary-bg); }
+.dev-todo .todo-content { flex: 1; }
+.dev-todo .todo-title { font-weight: 700; font-size: 14px; color: var(--cs-color-text-primary); margin-bottom: 5px; }
+.dev-todo .todo-desc { font-size: 12px; color: var(--cs-color-text-muted); line-height: 1.5; }
+.dev-todo .todo-meta { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.dev-todo .badge { display: inline-block; padding: 3px 8px; border-radius: var(--cs-radius-sm); font-size: 12px; color: var(--cs-color-text-primary); background: var(--cs-color-bg-surface); border: 1px solid var(--cs-color-border-default); }
+.dev-todo .badge-priority.high { background: var(--cs-color-status-danger-solid); color: var(--cs-color-status-danger-on-solid); border: none; }
+.dev-todo .badge-status.completed { background: var(--cs-color-status-success-solid); color: var(--cs-color-status-success-on-solid); border: none; }
+.dev-todo .badge-status.in-progress { background: var(--cs-color-action-primary-bg); color: var(--cs-color-action-primary-text); border: none; }
+.dev-todo .new-todo { background: var(--cs-color-bg-surface); border: 1px solid var(--cs-color-border-subtle); border-radius: var(--cs-radius-md); padding: 15px; margin-top: 20px; }
+.dev-todo .new-todo h3 { margin-bottom: 15px; color: var(--cs-color-text-link); }
+.dev-todo .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dev-todo .form-group { margin-bottom: 12px; }
+.dev-todo .form-group label { display: block; font-size: 12px; color: var(--cs-color-text-muted); margin-bottom: 5px; }
+.dev-todo .form-group input, .dev-todo .form-group textarea, .dev-todo .form-group select { width: 100%; padding: 8px; background: var(--cs-color-bg-surface); border: 1px solid var(--cs-color-border-strong); border-radius: var(--cs-radius-md); color: var(--cs-color-text-primary); font-family: var(--cs-font-family-mono); }
+.dev-todo .form-group textarea { resize: vertical; min-height: 60px; }
+.dev-todo .btn { padding: 8px 12px; border: 1px solid var(--cs-color-status-success-solid); background: var(--cs-color-status-success-solid); color: var(--cs-color-status-success-on-solid); border-radius: var(--cs-radius-md); cursor: pointer; }
+.dev-todo .btn:hover { filter: brightness(.92); }

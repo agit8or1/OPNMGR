@@ -1,0 +1,4 @@
+/* firewall_proxy_ondemand.php (ui.page_sweep): the "connecting" card, moved from its <style> block. Tokens only. */
+body.connect-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--cs-color-bg-page); }
+.connect-card { width: 100%; max-width: 520px; }
+.connect-card .spinner-border { width: 2.5rem; height: 2.5rem; }

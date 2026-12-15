@@ -15,29 +15,22 @@ $completed_features = $stmt->fetchColumn();
 include __DIR__ . '/inc/header.php';
 ?>
 
-<?php include __DIR__ . '/inc/navigation.php'; ?>
+<link rel="stylesheet" href="/assets/css/pages/features.css?v=<?= rawurlencode(APP_VERSION) ?>">
+
+<div class="page-header"><h1>Platform Features</h1>
+    <div class="page-actions align-items-center">
+        <a href="generate_pdf.php?page=features" class="btn btn-primary btn-sm">
+            <i class="fas fa-file-pdf me-1"></i>Download PDF
+        </a>
+        <span class="badge bg-success"><?php echo $completed_features; ?> Features Implemented</span>
+    </div>
+</div>
 
 <div class="container-fluid">
     <div class="row">
-        <!-- Administration Sidebar -->
-        <div class="col-md-3">
-            <?php include __DIR__ . '/inc/sidebar.php'; ?>
-        </div>
-
         <!-- Main Content -->
-        <div class="col-md-9">
+        <div class="col-12">
             <div class="card">
-                <div class="card-header">
-                    <h3 class="card-title">
-                        <i class="fas fa-star me-2"></i>Platform Features
-                    </h3>
-                    <div class="card-tools">
-                        <a href="generate_pdf.php?page=features" class="btn btn-primary btn-sm me-2">
-                            <i class="fas fa-file-pdf me-1"></i>Download PDF
-                        </a>
-                        <span class="badge bg-success"><?php echo $completed_features; ?> Features Implemented</span>
-                    </div>
-                </div>
                 <div class="card-body">
                     <!-- Feature Categories -->
                     <div class="row mb-4">
@@ -330,83 +323,5 @@ include __DIR__ . '/inc/header.php';
         </div>
     </div>
 </div>
-
-<style>
-.feature-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
-    gap: 1.5rem;
-    margin-bottom: 2rem;
-}
-
-.feature-card {
-    background: var(--cs-color-bg-hover);
-    border-radius: 0.5rem;
-    padding: 1.5rem;
-    border: 1px solid var(--cs-color-border-subtle);
-}
-
-.feature-header {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    margin-bottom: 1rem;
-    flex-wrap: wrap;
-}
-
-.feature-icon {
-    font-size: 1.5rem;
-    color: var(--cs-color-status-info-text);
-}
-
-.feature-header h5 {
-    margin: 0;
-    flex: 1;
-}
-
-.feature-content ul {
-    margin-bottom: 1rem;
-}
-
-.feature-content li {
-    margin-bottom: 0.5rem;
-}
-
-.feature-stats {
-    border-top: 1px solid var(--cs-color-border-subtle);
-    padding-top: 1rem;
-    margin-top: 1rem;
-}
-
-.feature-section {
-    margin-bottom: 3rem;
-}
-
-.feature-section h4 {
-    margin-bottom: 1.5rem;
-    color: var(--cs-color-text-primary);
-    border-bottom: 2px solid var(--cs-color-status-info-graphic);
-    padding-bottom: 0.5rem;
-}
-
-.feature-list {
-    background: var(--cs-color-bg-hover);
-    padding: 1rem;
-    border-radius: 0.5rem;
-    margin-bottom: 1rem;
-}
-
-.coming-soon-card {
-    background: var(--cs-color-bg-hover);
-    padding: 1rem;
-    border-radius: 0.5rem;
-    margin-bottom: 1rem;
-    text-align: center;
-}
-
-.coming-soon-card h6 {
-    margin-bottom: 0.5rem;
-}
-</style>
 
 <?php include __DIR__ . '/inc/footer.php'; ?>

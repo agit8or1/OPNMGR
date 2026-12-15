@@ -1,0 +1,4 @@
+/* customer_report.php (ui.page_sweep). The preview shows the report as printed: on white paper in every theme
+   (the report document sets no background of its own). --cs-color-action-primary-text is white in both themes. */
+.report-frame { width: 100%; height: 75vh; background: var(--cs-color-action-primary-text); border: 1px solid var(--cs-color-border-strong); }
+.input-w-hours { width: 110px; }

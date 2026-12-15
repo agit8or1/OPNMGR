@@ -5,25 +5,16 @@ requireLogin();
 header('Content-Type: text/html; charset=UTF-8');
 ?>
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <title>OPNsense Health Monitor</title>
     <meta http-equiv="refresh" content="30">
-    <style>
-        body { font-family: Arial, sans-serif; background: var(--bg); color: var(--text-primary); padding: 20px; }
-        .container { max-width: 800px; margin: 0 auto; }
-        .firewall { background: var(--bg-elevated); margin: 10px 0; padding: 15px; border-radius: 5px; border-left: 4px solid #4CAF50; }
-        .firewall.offline { border-left-color: #f44336; }
-        .firewall.warning { border-left-color: #ff9800; }
-        .status { font-weight: bold; }
-        .online { color: #4CAF50; }
-        .offline { color: #f44336; }
-        .warning { color: #ff9800; }
-        .header { text-align: center; margin-bottom: 30px; }
-        .info { margin: 5px 0; }
-    </style>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <?php require __DIR__ . '/inc/head_assets.php'; ?>
+    <link rel="stylesheet" href="/assets/css/pages/monitor.css?v=<?= rawurlencode(APP_VERSION) ?>">
 </head>
-<body>
+<body class="monitor-page">
     <div class="container">
         <div class="header">
             <h1>🔥 OPNsense Health Monitor</h1>
@@ -95,8 +86,8 @@ header('Content-Type: text/html; charset=UTF-8');
         
         <div class="firewall">
             <h3>🔗 Quick Links</h3>
-            <div class="info"><a href="/system_status.php" style="color: #4CAF50;">JSON API Status</a></div>
-            <div class="info"><a href="/" style="color: #4CAF50;">Main Dashboard</a></div>
+            <div class="info"><a class="quick-link" href="/system_status.php">JSON API Status</a></div>
+            <div class="info"><a class="quick-link" href="/">Main Dashboard</a></div>
         </div>
     </div>
 </body>

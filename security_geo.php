@@ -84,19 +84,17 @@ $hid = fn(string $a) => '<input type="hidden" name="csrf" value="' . $h($csrf) .
 
 include __DIR__ . '/inc/header.php';
 ?>
-<div class="d-flex align-items-center mb-3 flex-wrap gap-2">
-  <h4 class="mb-0 me-3">Geographic Restrictions</h4>
-  <a class="btn btn-sm btn-outline-light" href="/security_center.php">Overview</a>
-  <a class="btn btn-sm btn-outline-light" href="/security_lookup.php">IP lookup</a>
-  <span class="small text-muted ms-auto">GeoIP is supplemental protection. It never replaces authentication or access control.</span>
-</div>
+<div class="page-header"><h1>Geographic Restrictions</h1>
+  <div class="page-actions"><a class="btn btn-secondary" href="/security_lookup.php">IP lookup</a></div>
+  <p class="page-description">GeoIP is supplemental protection. It never replaces authentication or access control.</p></div>
+<?php require __DIR__ . '/inc/security_subnav.php'; ?>
 <?php if ($notice !== null): ?><div class="alert alert-<?= $h($noticeType) ?>"><?= $h($notice) ?>
   <?php if ($savedTemplate): ?> <a class="alert-link" href="/policy_template.php?id=<?= $savedTemplate ?>">Open the template</a><?php endif; ?></div><?php endif; ?>
 
 <div class="row g-3">
   <div class="col-lg-7">
     <div class="card p-3 h-100">
-      <h6>New restriction</h6>
+      <h2 class="section-title">New restriction</h2>
       <?php if (!$active): ?><div class="alert alert-warning small py-2">No country dataset is active yet. Enable it on the right; plans are refused until it has downloaded.</div><?php endif; ?>
       <form method="post" class="vstack gap-2 small">
         <?= $hid('save_template') ?>
@@ -154,7 +152,7 @@ include __DIR__ . '/inc/header.php';
   </div>
   <div class="col-lg-5">
     <div class="card p-3 mb-3">
-      <h6>Country dataset</h6>
+      <h2 class="section-title">Country dataset</h2>
       <?php if (!$p): ?><p class="small text-muted mb-0">Run <code>scripts/migrate.php</code>.</p><?php else: ?>
       <p class="small mb-1"><?= $h($p['name']) ?>: <?= $h($p['description']) ?></p>
       <p class="small mb-2">Licence: <a href="<?= $h($p['license_url']) ?>" target="_blank" rel="noopener noreferrer"><?= $h($p['license_name']) ?></a>. <a href="https://db-ip.com" target="_blank" rel="noopener noreferrer">IP Geolocation by DB-IP</a>.</p>
@@ -187,7 +185,7 @@ include __DIR__ . '/inc/header.php';
       <?php endif; ?>
     </div>
     <div class="card p-3">
-      <h6>Deployed restrictions</h6>
+      <h2 class="section-title">Deployed restrictions</h2>
       <?php if (!$deployments): ?><p class="small text-muted mb-0">None.</p><?php else: ?>
       <table class="table table-sm table-compact small mb-0"><thead><tr><th>Firewall</th><th>Restriction</th><th>List fetched</th></tr></thead><tbody>
         <?php foreach ($deployments as $d): $c = $d['component']; ?>

@@ -10,100 +10,20 @@ $versionInfo = getVersionInfo();
 $changelogEntries = getChangelogEntries(5);
 ?>
 
-<style>
-.feature-section {
-    background: var(--bg-elevated);
-    border-radius: 8px;
-    padding: 25px;
-    margin-bottom: 25px;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
-    border: 1px solid var(--border);
-}
-.feature-section h2 {
-    color: var(--accent);
-    border-bottom: 3px solid var(--accent);
-    padding-bottom: 10px;
-    margin-bottom: 20px;
-}
-.feature-section h3 {
-    color: var(--cs-color-status-success-text);
-    margin-top: 20px;
-    margin-bottom: 15px;
-}
-.feature-section h4 {
-    color: var(--cs-color-status-warning-text);
-    margin-top: 15px;
-}
-.feature-badge {
-    display: inline-block;
-    padding: 4px 12px;
-    border-radius: 12px;
-    font-size: 12px;
-    font-weight: 600;
-    margin-left: 10px;
-}
-.badge-production { background: var(--cs-color-status-success-subtle); color: var(--cs-color-status-success-text); }
-.badge-beta { background: var(--cs-color-status-warning-subtle); color: var(--cs-color-status-warning-text); }
-.badge-planned { background: var(--cs-color-bg-surface); color: var(--cs-color-text-primary); }
-.badge-deprecated { background: var(--cs-color-status-danger-subtle); color: var(--cs-color-status-danger-text); }
-.feature-list {
-    list-style: none;
-    padding-left: 0;
-}
-.feature-list li {
-    padding: 10px 0;
-    border-bottom: 1px solid var(--border);
-    color: var(--text-muted);
-}
-.feature-list li:last-child {
-    border-bottom: none;
-}
-.feature-list li strong {
-    color: var(--text-primary);
-}
-.feature-list li p {
-    color: var(--text-muted);
-    margin-top: 5px;
-}
-.version-tag {
-    color: var(--text-muted);
-    font-size: 12px;
-    font-style: italic;
-}
-.security-highlight {
-    background: var(--cs-color-status-success-subtle);
-    border-left: 4px solid var(--cs-color-status-success-graphic);
-    padding: 15px;
-    margin: 15px 0;
-    color: var(--cs-color-status-success-text);
-}
-.security-highlight ul {
-    color: var(--cs-color-status-success-text);
-}
-.highlight-box {
-    background: var(--cs-color-bg-sunken);
-    border-left: 4px solid var(--cs-color-status-warning-graphic);
-    padding: 15px;
-    margin: 15px 0;
-    color: var(--cs-color-status-warning-text);
-}
-.highlight-box ul {
-    color: var(--cs-color-status-warning-text);
-}
-</style>
+<link rel="stylesheet" href="/assets/css/pages/dev_features.css?v=<?= rawurlencode(APP_VERSION) ?>">
 
 <div class="container-fluid">
-    <div class="row">
-        <div class="col-md-12">
-            <h1><i class="fas fa-rocket"></i> OPNManager Features & Standards</h1>
-            <p class="text-muted">Comprehensive documentation of all features, security measures, and development standards.</p>
-            <button class="btn btn-primary btn-lg mb-3" onclick="updateDocumentation()">
+    <div class="page-header">
+        <h1>Features and standards</h1>
+        <div class="page-actions">
+            <button class="btn btn-primary" onclick="updateDocumentation(event)">
                 <i class="fas fa-sync-alt me-2"></i>Update Documentation
             </button>
-            <div id="updateStatus" class="alert" style="display: none;"></div>
-            <p class="text-muted"><strong>Last Updated:</strong> <?= APP_VERSION_DATE ?> | <strong>Version:</strong> <?= APP_VERSION ?></p>
         </div>
+        <p class="page-description">Comprehensive documentation of all features, security measures, and development standards.
+            <strong>Last Updated:</strong> <?= APP_VERSION_DATE ?> | <strong>Version:</strong> <?= APP_VERSION ?></p>
     </div>
+    <div id="updateStatus" class="alert" style="display: none;"></div>
 
     <!-- CURRENT FEATURES -->
     <div class="feature-section">
@@ -310,9 +230,9 @@ $changelogEntries = getChangelogEntries(5);
                 <strong>v<?= htmlspecialchars($entry['version']) ?></strong> <span class="version-tag"><?= htmlspecialchars($entry['date']) ?></span>
                 <p><?= htmlspecialchars($entry['title']) ?></p>
                 <?php if (!empty($entry['changes'])): ?>
-                <ul style="color: var(--cs-color-text-muted); margin-top: 8px;">
+                <ul class="feature-changes">
                     <?php foreach (array_slice($entry['changes'], 0, 3) as $change): ?>
-                    <li style="border: none; padding: 4px 0; margin-left: 15px;"><?= htmlspecialchars($change) ?></li>
+                    <li><?= htmlspecialchars($change) ?></li>
                     <?php endforeach; ?>
                 </ul>
                 <?php endif; ?>
@@ -325,11 +245,11 @@ $changelogEntries = getChangelogEntries(5);
     <div class="feature-section">
         <h2><i class="fas fa-book text-primary"></i> Documentation</h2>
         <ul class="feature-list">
-            <li><strong><a href="/doc_viewer.php?page=documentation" style="color: var(--cs-color-status-info-text);">User Guide</a></strong>
+            <li><strong><a href="/doc_viewer.php?page=documentation">User Guide</a></strong>
                 <p>The in-app guide, generated by scripts/build_user_documentation.php</p></li>
-            <li><strong><a href="https://github.com/agit8or1/OPNMGR/blob/main/ROADMAP.md" target="_blank" rel="noopener" style="color: var(--cs-color-status-info-text);">Roadmap and development status</a></strong>
+            <li><strong><a href="https://github.com/agit8or1/OPNMGR/blob/main/ROADMAP.md" target="_blank" rel="noopener">Roadmap and development status</a></strong>
                 <p>Every feature and known deficiency, graded by evidence</p></li>
-            <li><strong><a href="https://github.com/agit8or1/OPNMGR/blob/main/CHANGELOG.md" target="_blank" rel="noopener" style="color: var(--cs-color-status-info-text);">CHANGELOG.md</a></strong>
+            <li><strong><a href="https://github.com/agit8or1/OPNMGR/blob/main/CHANGELOG.md" target="_blank" rel="noopener">CHANGELOG.md</a></strong>
                 <p>Complete version history</p></li>
         </ul>
     </div>
@@ -339,12 +259,12 @@ $changelogEntries = getChangelogEntries(5);
 <script>
 const csrfToken = '<?php echo csrf_token(); ?>';
 
-function updateDocumentation() {
-    const btn = event.target;
+function updateDocumentation(event) {
+    const btn = event.currentTarget || event.target;
     const statusDiv = document.getElementById("updateStatus");
     
     btn.disabled = true;
-    btn.innerHTML = "<i class="fas fa-spinner fa-spin me-2"></i>Updating...";
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Updating...';
     statusDiv.style.display = "block";
     statusDiv.className = "alert alert-info";
     statusDiv.innerHTML = "Running documentation update script...";
@@ -360,7 +280,7 @@ function updateDocumentation() {
             statusDiv.innerHTML = "<h5>✅ Documentation Updated Successfully!</h5>";
             statusDiv.innerHTML += "<p>" + data.message + "</p>";
             if (data.output) {
-                statusDiv.innerHTML += "<pre style="background: var(--cs-color-bg-sunken); padding: 15px; border-radius: 5px;">" + data.output + "</pre>";
+                statusDiv.innerHTML += '<pre class="p-3">' + data.output + '</pre>';
             }
             setTimeout(() => location.reload(), 2000);
         } else {
@@ -374,7 +294,7 @@ function updateDocumentation() {
     })
     .finally(() => {
         btn.disabled = false;
-        btn.innerHTML = "<i class="fas fa-sync-alt me-2"></i>Update Documentation";
+        btn.innerHTML = '<i class="fas fa-sync-alt me-2"></i>Update Documentation';
     });
 }
 </script>

@@ -73,7 +73,8 @@ foreach (['bg-page' => ['#F4F7FB', '#0B1220'], 'bg-surface' => ['#FFFFFF', '#152
 
 // ---------------------------------------------------------------------------------------------------
 T::group('Stylesheets');
-foreach (['assets/css/design-system.css', 'assets/css/auth.css'] as $css) {
+// ui.page_sweep: page stylesheets under assets/css/pages/ follow the same rules as the design system.
+foreach (array_merge(['assets/css/design-system.css', 'assets/css/auth.css'], array_map(fn($f) => substr($f, strlen($R) + 1), glob("{$R}/assets/css/pages/*.css") ?: [])) as $css) {
     $s = (string)preg_replace('~/\*.*?\*/~s', '', (string)file_get_contents("{$R}/{$css}"));
     T::ok(!preg_match('/#[0-9a-fA-F]{3,8}\b/', $s), "{$css}: colours only from tokens (no hex)");
     preg_match_all('/font-size:\s*(\d+(?:\.\d+)?)px/', $s, $m);
@@ -136,9 +137,62 @@ foreach ($php as $f) {
     $cnt['small_font_sizes'] += preg_match_all('/font-size:\s*(0\.[0-6][0-9]?rem|0\.7rem|9px|10px|11px)/', $s);
 }
 $cnt['hex_literals_app_css'] = preg_match_all('/#[0-9a-fA-F]{3,8}\b/', (string)file_get_contents("{$R}/assets/css/app.css"));
+// ui.page_sweep: scripts read colours from the tokens (window.opnmgrToken / getComputedStyle), never hex.
+exec('cd ' . escapeshellarg($R) . ' && git ls-files --cached --others --exclude-standard "assets/js/*.js"', $jsFiles);
+$cnt['hex_literals_js'] = 0;
+foreach ($jsFiles as $f) {
+    if (is_file("{$R}/{$f}")) { $cnt['hex_literals_js'] += preg_match_all('/#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b/', (string)file_get_contents("{$R}/{$f}")); }
+}
 foreach ($cnt as $k => $v) {
     T::ok($v <= (int)$ceil[$k], "{$k}: {$v} (ceiling {$ceil[$k]})");
 }
+
+// ---------------------------------------------------------------------------------------------------
+T::group('Page headers (ui.page_sweep)');
+// Every root-level page that draws the shell opens with the standard page header (docs/ux/DESIGN_SYSTEM.md): a
+// .page-header with exactly one <h1>, actions in .page-actions, a short .page-description. Counted in source.
+$headerAllow = [
+    // The dashboard draws its own widget-grid head (.dash-head) with the page's one <h1>; checked below instead.
+    'dashboard.php' => 'own .dash-head',
+    // Three mutually exclusive views (weights, one firewall, the fleet list); each branch renders one header and one <h1>.
+    'security_exposure.php' => 'branch-exclusive views',
+];
+$shellPages = 0;
+$headerMissing = [];
+foreach (glob("{$R}/*.php") as $pf) {
+    $src = (string)file_get_contents($pf);
+    if (!preg_match("~(require|include)(_once)?\\s*\\(?\\s*(__DIR__\\s*\\.\\s*)?'/?inc/header\\.php'~", $src)) {
+        continue;
+    }
+    $shellPages++;
+    $name = basename($pf);
+    $h1 = preg_match_all('/<h1\b/', $src);
+    $ph = preg_match_all('/class="page-header[" ]/', $src);
+    if ($name === 'dashboard.php') {
+        if (!str_contains($src, 'class="dash-head') || $h1 !== 1) { $headerMissing[] = $name; }
+        continue;
+    }
+    if ($name === 'security_exposure.php') {
+        if ($ph < 1 || $ph !== $h1) { $headerMissing[] = $name; }
+        continue;
+    }
+    if (isset($headerAllow[$name])) {
+        continue;
+    }
+    if ($ph !== 1 || $h1 !== 1) { $headerMissing[] = "{$name} (page-header {$ph}, h1 {$h1})"; }
+}
+T::ok($shellPages >= 80, "{$shellPages} root-level pages draw the shell");
+T::eq([], $headerMissing, 'every shell page has one .page-header and exactly one <h1> (allowlist: ' . implode(', ', array_keys($headerAllow)) . ')');
+foreach ($headerAllow as $name => $why) {
+    T::ok(is_file("{$R}/{$name}"), "allowlisted page exists: {$name} ({$why})");
+}
+$subnav = (string)file_get_contents("{$R}/inc/security_subnav.php");
+$secPages = ['security_center.php', 'security_profiles.php', 'security_profile.php', 'security_emergency.php', 'security_exceptions.php', 'security_tools.php',
+    'security_reputation.php', 'security_geo.php', 'security_feeds.php', 'security_scan.php', 'security_lookup.php', 'security_dns.php', 'security_exposure.php'];
+$noSub = array_values(array_filter($secPages, fn($p) => !str_contains((string)file_get_contents("{$R}/{$p}"), "/inc/security_subnav.php'")));
+T::eq([], $noSub, 'every Security Center page shows the shared sub-navigation');
+T::ok(str_contains($subnav, "can('security.view')") && str_contains($subnav, 'aria-current="page"') && str_contains($subnav, 'aria-label="Security Center"'),
+    'the sub-navigation is gated by security.view, named, and marks the current tab');
 
 // ---------------------------------------------------------------------------------------------------
 T::group('Navigation model');

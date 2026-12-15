@@ -85,9 +85,9 @@ $methodLabel = [
 
 include __DIR__ . '/inc/header.php';
 ?>
-<div class="d-flex align-items-center mb-3">
-  <a href="settings.php" class="btn btn-outline-light btn-sm me-3"><i class="fas fa-arrow-left me-1"></i>Settings</a>
-  <h4 class="mb-0">Agent authentication</h4>
+<div class="page-header"><h1>Agent authentication</h1>
+  <div class="page-actions"><a href="settings.php" class="btn btn-outline-light btn-sm"><i class="fas fa-arrow-left me-1"></i>Settings</a></div>
+  <p class="page-description">How firewall agents prove who they are when they check in, and any temporary exemptions.</p>
 </div>
 <?php if ($notice !== ''): ?>
   <div class="alert alert-<?= $h($noticeType) ?>"><?= $h($notice) ?></div>
@@ -164,7 +164,7 @@ include __DIR__ . '/inc/header.php';
           <?php elseif ($r['method'] !== 'not_enrolled'): ?>
             <form method="post" class="d-flex gap-1">
               <input type="hidden" name="csrf" value="<?= $h(csrf_token()) ?>"><input type="hidden" name="action" value="exempt"><input type="hidden" name="firewall_id" value="<?= (int)$r['id'] ?>">
-              <input type="number" name="days" min="1" max="<?= AGENT_AUTH_MAX_EXEMPTION_DAYS ?>" value="7" class="form-control form-control-sm" style="width:4.5rem" aria-label="Days">
+              <input type="number" name="days" min="1" max="<?= AGENT_AUTH_MAX_EXEMPTION_DAYS ?>" value="7" class="form-control form-control-sm input-w-narrow" aria-label="Days">
               <input name="reason" class="form-control form-control-sm" placeholder="Reason" aria-label="Reason" required minlength="10">
               <button class="btn btn-outline-warning btn-sm">Exempt</button>
             </form>

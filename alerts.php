@@ -99,13 +99,11 @@ include __DIR__ . '/inc/header.php';
 <div class="container-fluid">
     <div class="row">
         <div class="col-12">
-            <div class="d-flex justify-content-between align-items-center mb-4">
-                <h2>
-                    <i class="fas fa-bell me-2"></i>Alert System Configuration
-                </h2>
-                <a href="/dashboard.php" class="btn btn-outline-light">
+            <div class="page-header"><h1>Alert System Configuration</h1>
+                <div class="page-actions"><a href="/dashboard.php" class="btn btn-outline-light">
                     <i class="fas fa-arrow-left me-1"></i>Back to Dashboard
-                </a>
+                </a></div>
+                <p class="page-description">Which conditions raise alerts, and how notifications are delivered.</p>
             </div>
 
             <?php if ($notice): ?>

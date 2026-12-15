@@ -114,12 +114,11 @@ include __DIR__ . '/inc/header.php';
 ?>
 
 <div class="container-fluid">
-    <div class="mb-3">
-        <h4 class="mb-0"><i class="fas fa-rocket me-2"></i>Fleet Updates</h4>
-        <small class="text-muted">
+    <div class="page-header"><h1>Fleet Updates</h1>
+        <p class="page-description">
             Rings are a rollout mechanism &mdash; canary, then pilot, then production &mdash; not customer tiers.
             HA pairs are never updated simultaneously.
-        </small>
+        </p>
     </div>
 
     <?php echo $message; ?>
@@ -177,7 +176,7 @@ include __DIR__ . '/inc/header.php';
                                     <?php if ((int)$c['customer_checks'] === 1):
                                         $gate = cc_ring_gate((int)$c['id'], $ring);
                                         if ($gate['state'] !== 'none'): ?>
-                                    <div class="ms-2" style="font-size:.75rem">
+                                    <div class="ms-2 text-xs">
                                         <i class="fas fa-route me-1"></i>client paths:
                                         <span class="badge bg-<?php echo ['pass' => 'success', 'waiting' => 'info', 'stale' => 'warning text-dark', 'fail' => 'danger'][$gate['state']] ?? 'secondary'; ?>">
                                             <?php echo htmlspecialchars($gate['state']); ?></span>
@@ -204,13 +203,13 @@ include __DIR__ . '/inc/header.php';
                             <form method="post" class="d-inline">
                                 <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
                                 <input type="hidden" name="campaign_id" value="<?php echo (int)$c['id']; ?>">
-                                <select name="ring" class="form-select form-select-sm d-inline-block" style="width:auto">
+                                <select name="ring" class="form-select form-select-sm d-inline-block w-auto">
                                     <?php foreach (UPDATE_RINGS as $r): ?>
                                         <option value="<?php echo $r; ?>"><?php echo $r; ?></option>
                                     <?php endforeach; ?>
                                 </select>
                                 <?php if ((int)$c['customer_checks'] === 1): ?>
-                                <input type="text" name="override_reason" class="form-control form-control-sm d-inline-block" style="width:11rem"
+                                <input type="text" name="override_reason" class="form-control form-control-sm d-inline-block input-w-medium"
                                        maxlength="200" placeholder="Override reason (if held)" title="Only needed to start a ring over failing or stale customer checks. Audited.">
                                 <?php endif; ?>
                                 <button class="btn btn-sm btn-primary" name="start_ring"
@@ -234,7 +233,7 @@ include __DIR__ . '/inc/header.php';
         <div class="card-header py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
             <strong class="small">Fleet</strong>
             <div class="d-flex gap-2 align-items-center">
-                <select name="ring_filter" class="form-select form-select-sm" style="width:auto"
+                <select name="ring_filter" class="form-select form-select-sm w-auto"
                         onchange="location.href='?ring='+this.value">
                     <option value="">All rings</option>
                     <?php foreach (UPDATE_RINGS as $r): ?>
@@ -251,7 +250,7 @@ include __DIR__ . '/inc/header.php';
         <div class="table-responsive">
             <table class="table table-sm table-hover align-middle mb-0">
                 <thead><tr>
-                    <th style="width:30px"><input type="checkbox" id="selAll" class="form-check-input" aria-label="Select all firewalls"></th>
+                    <th class="col-w-xs"><input type="checkbox" id="selAll" class="form-check-input" aria-label="Select all firewalls"></th>
                     <th>Firewall</th><th>Customer / Site</th><th>Ring</th>
                     <th>Current</th><th>Available</th><th>Agent</th>
                     <th>Update</th><th>Reboot</th><th>HA</th><th>Last attempt</th>
@@ -272,7 +271,7 @@ include __DIR__ . '/inc/header.php';
                         </td>
                         <td>
                             <?php if ($canRing): ?>
-                            <select class="form-select form-select-sm ring-select" data-fw="<?php echo (int)$f['id']; ?>" style="width:auto">
+                            <select class="form-select form-select-sm ring-select w-auto" data-fw="<?php echo (int)$f['id']; ?>">
                                 <?php foreach (UPDATE_RINGS as $r): ?>
                                     <option value="<?php echo $r; ?>" <?php echo $f['update_ring'] === $r ? 'selected' : ''; ?>>
                                         <?php echo ucfirst($r); ?></option>
@@ -296,7 +295,7 @@ include __DIR__ . '/inc/header.php';
                                 <span class="badge bg-<?php echo $f['carp_state'] === 'MASTER' ? 'primary' : 'secondary'; ?>">
                                     <?php echo htmlspecialchars($f['carp_state'] ?: 'INIT'); ?></span>
                                 <?php if ($f['ha_peer_hostname']): ?>
-                                    <div class="text-muted" style="font-size:12px">
+                                    <div class="text-muted text-xs">
                                         ↔ <?php echo htmlspecialchars($f['ha_peer_hostname']); ?></div>
                                 <?php endif; ?>
                             <?php else: ?><span class="text-muted">—</span><?php endif; ?>
@@ -304,7 +303,7 @@ include __DIR__ . '/inc/header.php';
                         <td class="small text-muted">
                             <?php if ($f['last_update_attempt_at']): ?>
                                 <?php echo htmlspecialchars($f['last_update_result'] ?: '—'); ?>
-                                <div style="font-size:12px"><?php echo htmlspecialchars($f['last_update_attempt_at']); ?></div>
+                                <div class="text-xs"><?php echo htmlspecialchars($f['last_update_attempt_at']); ?></div>
                             <?php else: ?>—<?php endif; ?>
                         </td>
                     </tr>

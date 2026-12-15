@@ -37,12 +37,10 @@ $firewalls = $stmt->fetchAll();
 require_once __DIR__ . '/inc/header.php';
 ?>
 
-<div class="container-fluid mt-4">
-    <div class="row mb-4">
-        <div class="col-12">
-            <h2><i class="fas fa-stethoscope me-2"></i>Network Diagnostic Tools</h2>
-            <p class="text-muted">Real-time network diagnostic tools via SSH</p>
-        </div>
+<link rel="stylesheet" href="/assets/css/pages/network_tools.css?v=<?= rawurlencode(APP_VERSION) ?>">
+<div class="container-fluid">
+    <div class="page-header"><h1>Network Diagnostic Tools</h1>
+        <p class="page-description">Real-time network diagnostic tools via SSH</p>
     </div>
 
     <!-- Firewall Selection -->
@@ -248,7 +246,7 @@ require_once __DIR__ . '/inc/header.php';
                     </button>
                 </div>
                 <div class="card-body p-0">
-                    <div id="outputTerminal" style="background: var(--cs-color-bg-sunken); color: var(--cs-color-status-success-text); font-family: 'Courier New', monospace; font-size: 13px; padding: 20px; min-height: 400px; max-height: 600px; overflow-y: auto; white-space: pre-wrap;"></div>
+                    <div id="outputTerminal" class="output-terminal"></div>
                 </div>
             </div>
         </div>
@@ -278,8 +276,8 @@ function selectFirewall(id) {
 function addOutput(text, type = 'info') {
     const terminal = document.getElementById('outputTerminal');
     const timestamp = new Date().toLocaleTimeString();
-    const color = type === 'error' ? '#ff5555' : type === 'success' ? '#50fa7b' : '#00ff00';
-    terminal.innerHTML += `<span style="color: var(--cs-color-status-info-text)">[${timestamp}]</span> <span style="color: ${color}">${text}</span>\n`;
+    const tone = type === 'error' ? 'term-error' : type === 'success' ? 'term-success' : 'term-info';
+    terminal.innerHTML += `<span class="term-time">[${timestamp}]</span> <span class="${tone}">${text}</span>\n`;
     terminal.scrollTop = terminal.scrollHeight;
 }
 
@@ -372,27 +370,5 @@ if (firewallId > 0) {
 }
 </script>
 
-<style>
-.card-header {
-    font-weight: 600;
-}
-
-#outputTerminal::-webkit-scrollbar {
-    width: 10px;
-}
-
-#outputTerminal::-webkit-scrollbar-track {
-    background: var(--cs-color-bg-sunken);
-}
-
-#outputTerminal::-webkit-scrollbar-thumb {
-    background: var(--cs-color-bg-sunken);
-    border-radius: 5px;
-}
-
-#outputTerminal::-webkit-scrollbar-thumb:hover {
-    background: var(--cs-color-bg-sunken);
-}
-</style>
 
 <?php require_once __DIR__ . '/inc/footer.php'; ?>

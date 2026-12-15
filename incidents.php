@@ -115,15 +115,15 @@ function sev_class(string $s): string {
 
 include __DIR__ . '/inc/header.php';
 ?>
+<link rel="stylesheet" href="/assets/css/pages/incidents.css?v=<?= rawurlencode(APP_VERSION) ?>">
 
 <div class="container-fluid">
-    <div class="mb-3">
-        <h4 class="mb-0"><i class="fas fa-bell me-2"></i>Incidents</h4>
-        <?php if (can('security.emergency_block')): ?><a class="btn btn-sm btn-outline-danger" href="/security_emergency.php"><i class="fas fa-ban" aria-hidden="true"></i> Emergency block</a><?php endif; ?>
-        <small class="text-muted">
+    <div class="page-header"><h1>Incidents</h1>
+        <?php if (can('security.emergency_block')): ?><div class="page-actions"><a class="btn btn-sm btn-outline-danger" href="/security_emergency.php"><i class="fas fa-ban" aria-hidden="true"></i> Emergency block</a></div><?php endif; ?>
+        <p class="page-description">
             One entry per ongoing problem. Acknowledging stops notifications without closing the incident;
             an incident closes when the condition actually clears.
-        </small>
+        </p>
     </div>
 
     <?php echo $message; ?>
@@ -325,7 +325,7 @@ include __DIR__ . '/inc/header.php';
                 <div class="col-md-6">
                     <table class="table table-sm mb-0">
                         <tbody>
-                        <tr><th style="width:38%">Condition</th>
+                        <tr><th class="col-label">Condition</th>
                             <td><code><?php echo htmlspecialchars($incident['alert_type']); ?></code></td></tr>
                         <tr><th>Object</th>
                             <td><?php if ($objectKey !== ''): ?><code><?php echo htmlspecialchars($objectKey); ?></code>
@@ -361,7 +361,7 @@ include __DIR__ . '/inc/header.php';
                 <div class="col-md-6">
                     <table class="table table-sm mb-0">
                         <tbody>
-                        <tr><th style="width:38%">First seen</th><td><?php echo inc_when($incident['first_seen_at']); ?></td></tr>
+                        <tr><th class="col-label">First seen</th><td><?php echo inc_when($incident['first_seen_at']); ?></td></tr>
                         <tr><th>Last seen</th><td><?php echo inc_when($incident['last_seen_at']); ?></td></tr>
                         <tr><th>Resolved</th>
                             <td><?php echo $incident['resolved_at']
@@ -410,7 +410,7 @@ include __DIR__ . '/inc/header.php';
                     ?>
                     <?php foreach ($meta as $k => $v): ?>
                         <tr>
-                            <th style="width:38%"><?php echo htmlspecialchars(ucfirst(str_replace('_', ' ', (string) $k))); ?></th>
+                            <th class="col-label"><?php echo htmlspecialchars(ucfirst(str_replace('_', ' ', (string) $k))); ?></th>
                             <td><code><?php echo htmlspecialchars(is_scalar($v) ? (string) $v : json_encode($v)); ?></code>
                                 <?php if ((string) $k === 'seconds_since_checkin' && is_numeric($v)): ?>
                                     <span class="text-muted">(<?php echo round($v / 60); ?> minutes)</span>
@@ -431,7 +431,7 @@ include __DIR__ . '/inc/header.php';
                 <ul class="list-unstyled mb-0 small">
                     <?php foreach ($timeline as $e): ?>
                         <li class="mb-1">
-                            <span class="text-muted" style="display:inline-block;width:170px">
+                            <span class="text-muted timeline-when">
                                 <?php echo htmlspecialchars($e['occurred_at']); ?></span>
                             <span class="badge bg-secondary"><?php echo htmlspecialchars($e['event']); ?></span>
                             <?php echo htmlspecialchars($e['detail'] ?? ''); ?>

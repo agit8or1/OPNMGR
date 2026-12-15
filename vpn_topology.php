@@ -24,20 +24,16 @@ include __DIR__ . '/inc/header.php';
 <link href="/assets/css/vpn_topology.css" rel="stylesheet">
 
 <div class="container-fluid">
-    <div class="d-flex flex-wrap justify-content-between align-items-start mb-2">
-        <div>
-            <h4 class="mb-0"><i class="fas fa-project-diagram me-2"></i>VPN Topology</h4>
-            <small class="text-muted">
-                Built from stored configuration snapshots and agent telemetry; no firewall is contacted.
-                <span id="vpn-asof"></span>
-            </small>
-        </div>
-        <div class="d-flex gap-1 mt-2 mt-md-0">
+    <div class="page-header"><h1><i class="fas fa-project-diagram me-2" aria-hidden="true"></i>VPN Topology</h1>
+        <div class="page-actions">
             <a class="btn btn-sm btn-outline-primary" href="/vpn_designer.php"><i class="fas fa-bezier-curve me-1"></i>Designer</a>
             <a class="btn btn-sm btn-outline-primary" href="/vpn_diagnostics.php"><i class="fas fa-stethoscope me-1"></i>Diagnostics</a>
             <button class="btn btn-sm btn-outline-secondary" id="btn-refresh" type="button"><i class="fas fa-sync me-1"></i>Refresh</button>
         </div>
-    </div>
+        <p class="page-description">
+            Built from stored configuration snapshots and agent telemetry; no firewall is contacted.
+            <span id="vpn-asof"></span>
+        </p></div>
 
     <div id="vpn-error" class="alert alert-danger d-none"></div>
     <div id="vpn-hidden" class="small text-muted"></div>

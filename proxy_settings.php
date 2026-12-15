@@ -61,17 +61,13 @@ $available_ports = $total_ports - $used_ports;
 include __DIR__ . '/inc/header.php';
 ?>
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h4 class="mb-0">
-        <i class="fas fa-network-wired me-2"></i>Proxy Settings
-    </h4>
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb mb-0">
-            <li class="breadcrumb-item"><a href="/">Dashboard</a></li>
-            <li class="breadcrumb-item active">Proxy Settings</li>
-        </ol>
-    </nav>
-</div>
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="/">Dashboard</a></li>
+        <li class="breadcrumb-item active">Proxy Settings</li>
+    </ol>
+</nav>
+<div class="page-header"><h1>Proxy Settings</h1></div>
 
 <?php if ($notice): ?>
 <div class="alert alert-<?php echo strpos($notice, 'success') !== false ? 'success' : 'danger'; ?> alert-dismissible fade show">

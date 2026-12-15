@@ -130,22 +130,19 @@ include __DIR__ . '/inc/header.php';
 ?>
 
 <div class="container-fluid">
-    <div class="d-flex justify-content-between align-items-start mb-3">
-        <div>
-            <h4 class="mb-0"><i class="fas fa-code-compare me-2"></i>Configuration Drift</h4>
-            <small class="text-muted">
-                Compares each firewall's newest configuration backup against the baseline you approved.
-                Serialisation noise and volatile fields are ignored. Nothing here restores anything.
-            </small>
-        </div>
+    <div class="page-header"><h1>Configuration Drift</h1>
         <?php if ($can_manage): ?>
-        <form method="post">
+        <div class="page-actions"><form method="post">
             <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
             <button class="btn btn-sm btn-outline-secondary" name="recheck_all">
                 <i class="fas fa-rotate me-1"></i>Re-check all
             </button>
-        </form>
+        </form></div>
         <?php endif; ?>
+        <p class="page-description">
+                Compares each firewall's newest configuration backup against the baseline you approved.
+                Serialisation noise and volatile fields are ignored. Nothing here restores anything.
+        </p>
     </div>
 
     <?php echo $message; ?>
@@ -285,7 +282,7 @@ include __DIR__ . '/inc/header.php';
                                 <tbody>
                                 <?php foreach ($changes as $c): ?>
                                     <tr>
-                                        <td style="width:90px">
+                                        <td class="text-nowrap">
                                             <span class="badge bg-<?php
                                                 echo $c['change'] === 'added' ? 'success'
                                                    : ($c['change'] === 'removed' ? 'danger' : 'warning text-dark'); ?>">

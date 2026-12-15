@@ -36,7 +36,9 @@ include __DIR__ . '/inc/header.php';
 ?>
 <div class="page-header d-print-none"><h1>Exposure report</h1>
   <div class="page-actions"><a class="btn btn-secondary" href="/security_exposure.php?customer=<?= $cid ?>">Back</a>
-    <button class="btn btn-primary" type="button" onclick="window.print()"><i class="fas fa-print" aria-hidden="true"></i>Print or save as PDF</button></div></div>
+    <button class="btn btn-primary" type="button" onclick="window.print()"><i class="fas fa-print" aria-hidden="true"></i>Print or save as PDF</button></div>
+  <p class="page-description">A printable summary of each firewall's exposure for this customer.</p></div>
+<?php require __DIR__ . '/inc/security_subnav.php'; ?>
 <article class="card card-body">
   <h2 class="mb-1">Security exposure: <?= $h($cname) ?></h2>
   <p class="text-muted">Prepared <?= $h(date('j F Y')) ?>. Scores run from 0 (lowest assessed risk) to 100 (highest): Low 0-19, Guarded 20-39, Elevated 40-59,

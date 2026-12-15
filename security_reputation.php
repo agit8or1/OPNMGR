@@ -83,6 +83,7 @@ include __DIR__ . '/inc/header.php';
   <div class="page-actions"><a class="btn btn-secondary" href="/security_feeds.php">Manage feeds</a><a class="btn btn-secondary" href="/security_lookup.php">IP lookup</a></div>
   <p class="page-description">Block traffic from addresses known for attacks, malware and abuse. Choose feeds and firewalls; OPNManager prepares a plan
     that you review and approve before anything changes on a firewall.</p></div>
+<?php require __DIR__ . '/inc/security_subnav.php'; ?>
 <?php if ($notice !== null): ?><div class="alert alert-<?= $h($noticeType) ?>" role="alert"><?= $h($notice) ?></div><?php endif; ?>
 
 <div class="row g-3">

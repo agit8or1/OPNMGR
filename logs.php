@@ -71,29 +71,27 @@ $total_pages = ceil($total_count / $per_page);
 include __DIR__ . '/inc/header.php';
 ?>
 
+<div class="page-header"><h1>System logs</h1>
+    <div class="page-actions">
+        <button type="button" id="autoRefreshBtn" class="btn btn-outline-info btn-sm" onclick="toggleAutoRefresh()">
+            <i class="fas fa-sync-alt me-1"></i>Auto-Refresh: <span id="refreshStatus">OFF</span>
+        </button>
+        <button type="button" class="btn btn-outline-warning btn-sm" onclick="cleanupLogs()">
+            <i class="fas fa-broom me-1"></i>Cleanup Old Logs
+        </button>
+        <button type="button" class="btn btn-outline-danger btn-sm" onclick="clearAllLogs()">
+            <i class="fas fa-trash me-1"></i>Clear All Logs
+        </button>
+        <a href="/dashboard.php" class="btn btn-outline-light btn-sm">
+            <i class="fas fa-arrow-left me-1"></i>Back to Dashboard
+        </a>
+    </div>
+</div>
+
 <div class="row">
     <div class="col-md-12">
         <div class="card">
             <div class="card-body">
-                <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
-                    <small class="fw-bold mb-0">
-                        <i class="fas fa-list-alt me-1"></i>System Logs
-                    </small>
-                    <div class="ms-auto">
-                        <button type="button" id="autoRefreshBtn" class="btn btn-outline-info btn-sm me-2" onclick="toggleAutoRefresh()">
-                            <i class="fas fa-sync-alt me-1"></i>Auto-Refresh: <span id="refreshStatus">OFF</span>
-                        </button>
-                        <button type="button" class="btn btn-outline-warning btn-sm me-2" onclick="cleanupLogs()">
-                            <i class="fas fa-broom me-1"></i>Cleanup Old Logs
-                        </button>
-                        <button type="button" class="btn btn-outline-danger btn-sm me-2" onclick="clearAllLogs()">
-                            <i class="fas fa-trash me-1"></i>Clear All Logs
-                        </button>
-                        <a href="/dashboard.php" class="btn btn-outline-light btn-sm">
-                            <i class="fas fa-arrow-left me-1"></i>Back to Dashboard
-                        </a>
-                    </div>
-                </div>
 
                 <!-- Filters -->
                 <div class="card mb-3">
