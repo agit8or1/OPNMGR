@@ -4,7 +4,7 @@
 
 Version 3.122.0, roadmap as of 2026-12-12. **Development 99%** · **Testing & validation 59%** · **Production readiness 27%**.
 
-The current release has 143 items; 8 future items and 3 validation prerequisites are listed below but not counted. The three figures are independent: a feature that is built but untested is fully developed and scores nothing for testing; only real use on a firewall or the real installation counts as validation. Method: [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md).
+The current release has 144 items; 7 future items and 3 validation prerequisites are listed below but not counted. The three figures are independent: a feature that is built but untested is fully developed and scores nothing for testing; only real use on a firewall or the real installation counts as validation. Method: [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg">
@@ -17,9 +17,9 @@ Machine-readable: [docs/dev-status.json](docs/dev-status.json). Source of truth:
 
 | Indicator | Value | Credit | How it is calculated |
 |---|---|---|---|
-| Development | 99% | 14250 / 14300 | Per current item: complete 100, substantial 75, partial 50, early 25, not started 0. Testing is not a factor. |
-| Testing & validation | 59% | 8575 / 14300 | Per current item: CI integration tests 50 or unit/fixture tests 25, plus 50 for validation on a real firewall or installation. |
-| Production readiness | 27% | 3900 / 14300 | Share of current items that are complete, tested in CI, validated for real and not blocked. |
+| Development | 99% | 14325 / 14400 | Per current item: complete 100, substantial 75, partial 50, early 25, not started 0. Testing is not a factor. |
+| Testing & validation | 59% | 8625 / 14400 | Per current item: CI integration tests 50 or unit/fixture tests 25, plus 50 for validation on a real firewall or installation. |
+| Production readiness | 27% | 3900 / 14400 | Share of current items that are complete, tested in CI, validated for real and not blocked. |
 
 Every figure is rounded down.
 
@@ -31,10 +31,10 @@ Every figure is rounded down.
 | Validated, no CI test | 4 | Complete and proven in real use, but no automated test guards it (or a known issue holds it back). |
 | Tested, not validated | 98 | Complete and tested in CI; never proven on a real firewall. |
 | Implemented, untested | 0 | Complete; no automated test and no real validation. |
-| In development | 2 | Substantially, partially or early implemented. |
+| In development | 3 | Substantially, partially or early implemented. |
 | Not started | 0 | In the current release scope, no working code yet. |
 
-Development levels: Complete 141, Substantially implemented 2, Partially implemented 0, Early implementation 0, Not started 0. Tests: CI integration 114, Unit or fixture 29, No automated test 0. Validation: Production 43, Lab device 0, Not validated 100.
+Development levels: Complete 141, Substantially implemented 3, Partially implemented 0, Early implementation 0, Not started 0. Tests: CI integration 115, Unit or fixture 29, No automated test 0. Validation: Production 43, Lab device 0, Not validated 101.
 
 **What "validated" means here.** Two OPNsense 26.7 firewalls in the maintainer's own production, both running agent 1.8.2. No pfSense device, no CARP pair and no separate lab firewall has been available, so nothing that needs one of those has real validation.
 
@@ -53,7 +53,7 @@ Development levels: Complete 141, Substantially implemented 2, Partially impleme
 | [Firmware and staged update management](#cat-updates) | 4 | 100% | 62% | 25% | 0 |
 | [High availability and CARP](#cat-ha) | 4 | 100% | 43% | 0% | 0 |
 | [VPN management and topology](#cat-vpn) | 15 | 100% | 53% | 13% | 0 |
-| [Certificate management](#cat-cert) | 3 | 100% | 75% | 66% | 1 |
+| [Certificate management](#cat-cert) | 4 | 93% | 68% | 50% | 0 |
 | [AI-assisted log analysis](#cat-ai) | 5 | 100% | 70% | 60% | 0 |
 | [Incident management and alerting](#cat-incident) | 6 | 100% | 62% | 50% | 0 |
 | [MSP customer and site management](#cat-msp) | 5 | 100% | 50% | 20% | 1 |
@@ -237,14 +237,14 @@ Development levels: Complete 141, Substantially implemented 2, Partially impleme
 <a id="cat-cert"></a>
 ## Certificate management
 
-3 current items: development 100%, testing & validation 75%, production ready 66%.
+4 current items: development 93%, testing & validation 68%, production ready 50%.
 
 | Item | Development | Tests | Validation | Ready | Notes | Test suites |
 |---|---|---|---|---|---|---|
 | Certificate expiry and in-use telemetry <sub>`cert.telemetry`</sub> | Complete | CI integration | Production | Yes | Metadata only; private keys are never collected. 3.102.1: the dashboard tile, fleet health counts and table, the expiring list and Connect sync count only certificates in use (health_cert_in_use(), the rule the alert evaluator already used: skipped only when the agent reports not in use; unknown still counts). Unused ones stay listed on the firewall page, marked not in use. | [health_drift_test](tests/health_drift_test.php) |
 | Expiring and expired certificate incidents <sub>`cert.alerts`</sub> | Complete | CI integration | Production | Yes | Raised for two real certificate expiries; threshold per policy. | [certificate_alert_test](tests/certificate_alert_test.php) |
 | Manager's own TLS certificate page (ACME) <sub>`cert.manager_acme`</sub> | Complete | Unit or fixture | Not validated | No | Since 3.82.0 the certbot wrapper is shipped in deploy/ with strict validation (the hand-installed copy accepted ".." and then removed /etc/letsencrypt), is allowed in the sudoers file, and the page offers a dry run. Argument checks are tested; no certificate has been requested through it. | [host_wrappers_test](tests/host_wrappers_test.php) |
-| Issue and renew firewall certificates <sub>`cert.firewall_acme`</sub> | Future (not counted) | No automated test | Not validated | No | OPNManager reports certificates; it does not issue or deploy them. **Future:** Issuing firewall certificates is a new capability, not part of the current release. | — |
+| Issue and renew firewall certificates <sub>`cert.firewall_acme`</sub> | Substantially implemented | CI integration | Not validated | No | OPNManager configures the OPNsense ACME client plugin (os-acme-client) through the policy pipeline instead of speaking ACME itself, so the key is made on the firewall and renewal does not depend on the manager (page firewall_acme.php, capability cert.manage). One acme_certificate component per firewall (template managed_by cert_acme) renders the plugin's account (Let's Encrypt production or staging), HTTP-01 or DNS-01 validation (Cloudflare, Route 53, Hetzner, DigitalOcean; credentials encrypted in firewall_acme_secrets, migration 0076, masked in every plan, page and audit entry), an optional web GUI restart action, the certificate with its names (IDNA to A-labels, wildcards only with DNS-01) and a daily renewal job. Plugin presence is read from the newest backup (system/firmware/plugins and the plugin's section); when it is missing the page and the planner say so and nothing is saved; no package is installed. pfSense is not supported. High impact for two-person approval; applied only through the gated path (lab firewall ids, recovery timer, read-back). It never changes the web GUI's certificate choice, the agent or tunnels. The page shows the reported certificates and their expiry next to the configuration. Substantial, not complete: the account, validation, certificate and action field names follow the plugin's documented model but have not been compared with a real export (the 26.7 fixture only has the plugin's empty section), and the first issue waits for the plugin's renewal job (there is no issue-now command). Never applied to a real firewall. | [firewall_acme_test](tests/firewall_acme_test.php) |
 
 <a id="cat-ai"></a>
 ## AI-assisted log analysis

@@ -510,6 +510,13 @@ jobs:
       - name: VPN hand-made IPsec and OpenVPN suite
         run: php tests/vpn_hand_made_other_test.php
 
+      # Firewall certificates through the OPNsense ACME client plugin: domain validation (IDNA, wildcards only with
+      # DNS-01), plugin presence from the stored configuration, the rendered plugin configuration for each option (XPath,
+      # C14N, read-back), DNS credentials encrypted and masked in plans, pages and the audit log, preview-only outside
+      # lab firewalls, two-person impact, permission, scope and CSRF.
+      - name: Firewall ACME certificates suite
+        run: php tests/firewall_acme_test.php
+
       # IPsec remote access (road warrior): validation, server certificate, the plan against the 26.7 fixtures (pool,
       # IKEv2 responder, pubkey + EAP-MSCHAPv2, child, EAP secrets, aliases, enc0 and WAN rules), collisions, user and
       # server removal, secrets never stored in clear, pages and roles.
