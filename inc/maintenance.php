@@ -19,6 +19,33 @@
  */
 
 require_once __DIR__ . '/audit.php';
+require_once __DIR__ . '/scope.php';
+
+if (!function_exists('maintenance_target_in_scope')) {
+    /**
+     * Whether the signed-in user's customer scope covers a window's target (inc/scope.php). A window suppresses alerts
+     * and holds update campaigns for everything it covers, so a technician limited to some customers may create,
+     * see and cancel windows only on those customers, their sites and their firewalls. Unrestricted users and
+     * sessionless callers (cron) see everything.
+     */
+    function maintenance_target_in_scope(string $scope, int $scopeId): bool {
+        if (scope_customer_ids() === null) {
+            return true;
+        }
+        switch ($scope) {
+            case 'firewall':
+                return $scopeId > 0 && scope_can_firewall($scopeId);
+            case 'customer':
+                return $scopeId > 0 && scope_can_customer($scopeId);
+            case 'site':
+                $s = db()->prepare('SELECT customer_id FROM sites WHERE id = ?');
+                $s->execute([$scopeId]);
+                $c = $s->fetchColumn();
+                return $c !== false && $c !== null && scope_can_customer((int)$c);
+        }
+        return false;
+    }
+}
 
 if (!function_exists('maintenance_cache_generation')) {
     /**
@@ -137,7 +164,8 @@ if (!function_exists('maintenance_save')) {
         };
         $check = db()->prepare("SELECT COUNT(*) FROM `{$table}` WHERE id = ?");
         $check->execute([$scopeId]);
-        if ((int)$check->fetchColumn() === 0) {
+        // Outside the user's customer scope answers exactly like a target that does not exist.
+        if ((int)$check->fetchColumn() === 0 || !maintenance_target_in_scope($scope, $scopeId)) {
             return ['ok' => false, 'error' => ucfirst($scope) . ' not found', 'id' => 0];
         }
 
@@ -211,6 +239,12 @@ if (!function_exists('maintenance_cancel')) {
      * Cancel a window. Kept rather than deleted so the history survives.
      */
     function maintenance_cancel(int $id): array {
+        $w = db()->prepare('SELECT scope, scope_id FROM maintenance_windows WHERE id = ?');
+        $w->execute([$id]);
+        $win = $w->fetch(PDO::FETCH_ASSOC);
+        if (!$win || !maintenance_target_in_scope((string)$win['scope'], (int)$win['scope_id'])) {
+            return ['ok' => false, 'error' => 'That window is not scheduled or active'];
+        }
         $stmt = db()->prepare(
             'UPDATE maintenance_windows SET status = "cancelled"
               WHERE id = ? AND status IN ("scheduled","active")'
@@ -279,7 +313,7 @@ if (!function_exists('maintenance_list')) {
         $limit = max(1, min(500, $limit));
 
         try {
-            return db()->query("
+            $rows = db()->query("
                 SELECT m.*,
                        CASE m.scope
                            WHEN 'firewall' THEN (SELECT hostname FROM firewalls WHERE id = m.scope_id)
@@ -294,6 +328,7 @@ if (!function_exists('maintenance_list')) {
                           m.starts_at DESC
                  LIMIT {$limit}
             ")->fetchAll(PDO::FETCH_ASSOC);
+            return array_values(array_filter($rows, fn($r) => maintenance_target_in_scope((string)$r['scope'], (int)$r['scope_id'])));
         } catch (Throwable $e) {
             error_log('OPNMGR: maintenance_list failed: ' . $e->getMessage());
             return [];
@@ -312,7 +347,8 @@ if (!function_exists('maintenance_firewalls_in_window')) {
      */
     function maintenance_firewalls_in_window(): array {
         try {
-            return array_map('intval', db()->query('
+            [$sw, $sp] = scope_sql('f.customer_id');
+            $q = db()->prepare('
                 SELECT DISTINCT f.id
                   FROM firewalls f
                   JOIN maintenance_windows m
@@ -323,7 +359,9 @@ if (!function_exists('maintenance_firewalls_in_window')) {
                       OR (m.scope = "site"     AND f.site_id     IS NOT NULL AND m.scope_id = f.site_id)
                       OR (m.scope = "customer" AND f.customer_id IS NOT NULL AND m.scope_id = f.customer_id)
                    )
-            ')->fetchAll(PDO::FETCH_COLUMN));
+                 WHERE ' . $sw);
+            $q->execute($sp);
+            return array_map('intval', $q->fetchAll(PDO::FETCH_COLUMN));
         } catch (Throwable $e) {
             error_log('OPNMGR: maintenance_firewalls_in_window failed: ' . $e->getMessage());
             return [];

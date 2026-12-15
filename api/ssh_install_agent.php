@@ -39,6 +39,14 @@ if (!filter_var($host, FILTER_VALIDATE_IP) && !preg_match('/^[a-zA-Z0-9][a-zA-Z0
     exit;
 }
 
+// Validate the user. It reached ssh as "<user>@<host>" in one argument, so a value beginning with "-" was read as an
+// ssh option (-oProxyCommand=...: a command run on this server as the web server user).
+if (!preg_match('/^[a-z_][a-z0-9_.-]{0,31}$/D', $user)) {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'error' => 'Invalid user name']);
+    exit;
+}
+
 // Validate port
 if ($port < 1 || $port > 65535) {
     echo json_encode(['success' => false, 'error' => 'Invalid port number']);
@@ -55,6 +63,24 @@ if (empty(trim($sshpass_check ?? ''))) {
         exit;
     }
 }
+
+/**
+ * Run "sshpass -e ssh ..." with the password in the child's environment (SSHPASS), never on a command line where any
+ * local user can read it with ps. Returns stdout and stderr together, like the shell_exec(... 2>&1) it replaces.
+ */
+$run_ssh = function (string $cmd) use ($password): string {
+    $env = getenv();
+    $env['SSHPASS'] = $password;
+    $proc = proc_open($cmd . ' 2>&1', [0 => ['pipe', 'r'], 1 => ['pipe', 'w']], $pipes, null, $env);
+    if (!is_resource($proc)) {
+        return '';
+    }
+    fclose($pipes[0]);
+    $out = (string)stream_get_contents($pipes[1]);
+    fclose($pipes[1]);
+    proc_close($proc);
+    return $out;
+};
 
 $output_lines = [];
 require_once __DIR__ . '/../inc/agent_version.php';
@@ -77,15 +103,14 @@ $ssh_options = "-o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/etc/o
 $output_lines[] = "Testing SSH connection to {$host}:{$port}...";
 
 $test_cmd = sprintf(
-    'timeout 20 sshpass -p %s ssh %s -p %d %s@%s "echo SSH_OK" 2>&1',
-    escapeshellarg($password),
+    'timeout 20 sshpass -e ssh %s -p %d -l %s -- %s "echo SSH_OK"',
     $ssh_options,
     $port,
     escapeshellarg($user),
     escapeshellarg($host)
 );
 
-$test_result = shell_exec($test_cmd);
+$test_result = $run_ssh($test_cmd);
 
 if (strpos($test_result, 'SSH_OK') === false) {
     // Determine error type
@@ -116,8 +141,7 @@ $output_lines[] = "✓ SSH connection successful";
 $output_lines[] = "Installing OPNManager Agent plugin...";
 
 $install_cmd = sprintf(
-    'timeout 120 sshpass -p %s ssh %s -p %d %s@%s %s 2>&1',
-    escapeshellarg($password),
+    'timeout 120 sshpass -e ssh %s -p %d -l %s -- %s %s',
     $ssh_options,
     $port,
     escapeshellarg($user),
@@ -125,7 +149,7 @@ $install_cmd = sprintf(
     escapeshellarg($plugin_install_cmd)
 );
 
-$install_result = shell_exec($install_cmd);
+$install_result = $run_ssh($install_cmd);
 $output_lines[] = $install_result;
 
 // Check for success indicators
@@ -135,14 +159,13 @@ if (strpos($install_result, 'Installation complete') !== false) {
     // Try to get the hardware ID
     $hw_id = null;
     $hw_cmd = sprintf(
-        'timeout 10 sshpass -p %s ssh %s -p %d %s@%s "cat /usr/local/etc/opnmanager_hardware_id 2>/dev/null || echo NOID" 2>&1',
-        escapeshellarg($password),
+        'timeout 10 sshpass -e ssh %s -p %d -l %s -- %s "cat /usr/local/etc/opnmanager_hardware_id 2>/dev/null || echo NOID"',
         $ssh_options,
         $port,
         escapeshellarg($user),
         escapeshellarg($host)
     );
-    $hw_result = trim(shell_exec($hw_cmd));
+    $hw_result = trim($run_ssh($hw_cmd));
     if ($hw_result && $hw_result !== 'NOID' && strlen($hw_result) === 32) {
         $hw_id = $hw_result;
         $output_lines[] = "Hardware ID: {$hw_id}";
