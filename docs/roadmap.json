@@ -1113,11 +1113,16 @@
     },
     {
       "id": "ui.page_sweep", "category": "ui", "title": "Per-page sweep onto the design system (inline colours, confirm dialogs, page headers)",
-      "scope": "current", "development": "partial", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "3.91.0: shell, sign-in, phone overflow, unnamed controls. 3.92.0: dashboard rebuilt; browser confirm() 75 -> 0 (shared dialog); colour sweep of 27 pages (hex 679 -> 162, sub-12px sizes 38 -> 2); themed charts on firewall details. Remaining: hex colours mostly in JavaScript, 576 inline style attributes and 36 style blocks (layout), page headers everywhere, firewall list/details reorganisation, Security Center polish.",
-      "implementation": ["scripts/design-drift.json", "scripts/ui_sweep_colours.py", "assets/js/confirm.js"],
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.91.0: shell, sign-in, phone overflow, unnamed controls. 3.92.0: dashboard rebuilt; browser confirm() 75 -> 0 (shared dialog); colour sweep of 27 pages (hex 679 -> 162, sub-12px sizes 38 -> 2); themed charts on firewall details. Remaining: hex colours mostly in JavaScript, 576 inline style attributes and 36 style blocks (layout), page headers everywhere, firewall list/details reorganisation, Security Center polish. 3.118.0 finished it: every shell page has the standard page header with one h1 (93 of 93 pages; dashboard.php has its own head, security_exposure.php three exclusive views), guarded in design_system_test; inline style attributes 576 -> 48, style blocks 36 -> 3, PHP hex 162 -> 77, sub-12px sizes 2 -> 1, a new hex_literals_js ceiling at 0 (colours from tokens via window.opnmgrToken()); 33 token-only page stylesheets under assets/css/pages/; Security Center pages share one sub-navigation; the firewall list has one filter toolbar and page actions; firewall details, VPN topology and diagnostics and connected applications converted with no id, name, data or handler lost. What stays inline is dynamic (database colours, computed widths), toggled by scripts through element.style, or email/PDF/report HTML. Checked in the demo environment with screenshots (no JavaScript errors, no page overflow). A tab-markup defect found on firewall details is tracked as ui.firewall_details_tabs.",
+      "implementation": ["scripts/design-drift.json", "scripts/ui_sweep_colours.py", "assets/js/confirm.js", "inc/security_subnav.php", "assets/css/pages/firewall_details.css"],
       "tests": ["tests/design_system_test.php"],
       "docs": "docs/ux/UI_AUDIT.md"
+    },
+    {
+      "id": "ui.firewall_details_tabs", "category": "ui", "title": "Firewall details: tab markup",
+      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
+      "note": "Found in the 3.118.0 sweep: the tab list ul on firewall_details.php is never closed, and the VPN, Security and Alerts panes sit outside the tab container, after the scripts. It renders and works, but the page CSS (forced widths and display rules) depends on that structure, so fixing it is a separate change that needs a browser check of every tab. Not started."
     }
   ]
 }

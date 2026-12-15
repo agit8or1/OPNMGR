@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-14'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Quick Connect responder'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Page sweep: headers and styles on every page'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,18 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.118.0',
+            'date' => '2026-12-14',
+            'type' => 'minor',
+            'title' => 'Page sweep: headers and styles on every page',
+            'changes' => [
+                'CHANGED: Every page has the same header (title, actions, one-line description); Security Center pages share one sub-navigation; the firewall list has one filter toolbar',
+                'CHANGED: Page styling moved from inline styles into shared design-system classes and per-page stylesheets (inline styles 576 to 48); some older pages now use the standard look',
+                'FIXED: The package builder\'s Generate button now sends its security token; the Update Documentation button script on the developer features page works again; a warning on VPN diagnostics is gone',
+                'FIXED: Grades, risk levels and severities from AI reviews are escaped on the AI reports page',
+            ]
+        ],
         [
             'version' => '3.117.0',
             'date' => '2026-12-14',

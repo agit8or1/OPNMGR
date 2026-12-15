@@ -6,6 +6,23 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.118.0
+**Released**: December 14, 2026 | **Agent**: v1.9.3 (published, held) | **pfSense agent**: v1.0.2 (published, held)
+
+### Changed
+- Every page has the standard page header; Security Center pages share one sub-navigation; the firewall list has one
+  filter toolbar.
+- Inline styles 576 -> 48 and style blocks 36 -> 3, moved into design-system classes and token-only page stylesheets
+  (`assets/css/pages/`). Pages that restyled buttons or forms on their own now use the standard look.
+
+### Fixed
+- Package builder: the Generate form now carries its CSRF token (submissions were refused).
+- Developer features: the Update Documentation button's script had a syntax error.
+- VPN diagnostics: undefined `dest` warning.
+- AI reports: AI-provided grade, risk level and severity are escaped.
+
+---
+
 ## Version 3.117.0
 **Released**: December 14, 2026 | **Agent**: v1.9.3 (published, held) | **pfSense agent**: v1.0.2 (published, held)
 
