@@ -52,8 +52,8 @@ include __DIR__ . '/inc/header.php';
                                         <div class="mb-2"><i class="fas fa-circle text-muted me-2"></i><span class="text-muted">Testing connection...</span></div>
                                         <div class="mb-2"><i class="fas fa-circle text-muted me-2"></i><span class="text-muted">Opening firewall interface...</span></div>
                                     </div>
-                                    <div id="progressError" class="alert alert-danger mt-3" style="display: none;">
-                                        <i class="fas fa-exclamation-triangle me-2"></i>
+                                    <div id="progressError" class="alert alert-danger mt-3" role="alert" style="display: none;">
+                                        <i class="fas fa-exclamation-triangle me-2" aria-hidden="true"></i>
                                         <span id="errorMessage"></span>
                                     </div>
                                 </div>

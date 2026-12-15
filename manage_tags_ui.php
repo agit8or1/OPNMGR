@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/inc/bootstrap.php';
+require_once __DIR__ . '/inc/tag_colour.php';
 requireLogin();
 requireAdmin();
 
@@ -24,7 +25,7 @@ try {
             <div class="card-body">
                 <!-- Add Tag Form -->
                 <div class="mb-4">
-                    <h6>Add New Tag</h6>
+                    <h2 class="h6">Add New Tag</h2>
                     <div class="row g-3">
                         <div class="col-md-4">
                             <input type="text" id="newTagName" class="form-control" placeholder="Tag name" required>
@@ -45,7 +46,7 @@ try {
                     <?php foreach ($tags as $tag): ?>
                     <div class="d-flex justify-content-between align-items-center mb-2 p-3 border rounded" id="tag-<?php echo $tag['id']; ?>">
                         <div class="d-flex align-items-center">
-                            <span class="badge me-3" style="background-color: <?php echo htmlspecialchars($tag['color']); ?>; font-size: 14px; padding: 6px 12px;">
+                            <span class="badge me-3 <?php echo tag_text_class($tag['color']); ?>" style="background-color: <?php echo htmlspecialchars($tag['color']); ?>; font-size: 14px; padding: 6px 12px;">
                                 <?php echo htmlspecialchars($tag['name']); ?>
                             </span>
                             <small class="me-3 text-muted">
@@ -65,20 +66,20 @@ try {
                 </div>
 
                 <!-- Edit Tag Modal -->
-                <div class="modal fade" id="editTagModal" tabindex="-1">
+                <div class="modal fade" id="editTagModal" tabindex="-1" aria-labelledby="editTagModal-title">
                     <div class="modal-dialog">
                         <div class="modal-content">
                             <div class="modal-header">
-                                <h5 class="modal-title">Edit Tag</h5>
+                                <h2 id="editTagModal-title" class="h5 modal-title">Edit Tag</h2>
                                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                             </div>
                             <div class="modal-body">
                                 <div class="mb-3">
-                                    <label class="form-label fw-semibold">Tag Name</label>
+                                    <label for="editTagName" class="form-label fw-semibold">Tag Name</label>
                                     <input type="text" class="form-control" id="editTagName" required>
                                 </div>
                                 <div class="mb-3">
-                                    <label class="form-label fw-semibold">Tag Color</label>
+                                    <label for="editTagColor" class="form-label fw-semibold">Tag Color</label>
                                     <input type="color" class="form-control" id="editTagColor" value="#007bff">
                                 </div>
                             </div>
@@ -95,6 +96,18 @@ try {
 </div>
 
 <script>
+// Same rule as tag_text_class() in inc/tag_colour.php: black or white, whichever contrasts more with the tag colour.
+function tagTextClass(colour) {
+    let hex = String(colour || '').trim().replace(/^#/, '');
+    if (hex.length === 3) { hex = hex.split('').map(c => c + c).join(''); }
+    if (!/^[0-9a-fA-F]{6}$/.test(hex)) { return 'text-black'; }
+    const lum = [[0, 0.2126], [2, 0.7152], [4, 0.0722]].reduce((sum, [off, w]) => {
+        const c = parseInt(hex.substr(off, 2), 16) / 255;
+        return sum + w * (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+    }, 0);
+    return lum < 0.179 ? 'text-white' : 'text-black';
+}
+
 function addTag() {
     const tagName = document.getElementById('newTagName').value.trim();
     const tagColor = document.getElementById('newTagColor').value;
@@ -124,7 +137,7 @@ function addTag() {
             tagDiv.id = 'tag-' + data.tag_id;
             tagDiv.innerHTML = `
                 <div class="d-flex align-items-center">
-                    <span class="badge me-3" style="background-color: ${tagColor}; color: var(--cs-color-text-primary); font-size: 14px; padding: 6px 12px;">
+                    <span class="badge me-3 ${tagTextClass(tagColor)}" style="background-color: ${tagColor}; font-size: 14px; padding: 6px 12px;">
                         ${data.tag_name}
                     </span>
                     <small class="text-muted me-3">0 firewalls</small>

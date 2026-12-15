@@ -10,6 +10,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "axe-core": "4.14.1",
     "eslint": "10.16.0",
     "globals": "17.15.0",
     "puppeteer": "26.1.0"

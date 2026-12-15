@@ -177,14 +177,14 @@ include __DIR__ . '/inc/header.php';
             <table class="table table-sm table-hover align-middle mb-0">
                 <thead>
                     <tr>
-                        <th>Firewall</th>
-                        <th>Customer / Site</th>
-                        <th>Drift</th>
-                        <th>Sections changed</th>
-                        <th>Detected</th>
-                        <th>Baseline age</th>
-                        <th>Latest config</th>
-                        <th></th>
+                        <th scope="col">Firewall</th>
+                        <th scope="col">Customer / Site</th>
+                        <th scope="col">Drift</th>
+                        <th scope="col">Sections changed</th>
+                        <th scope="col">Detected</th>
+                        <th scope="col">Baseline age</th>
+                        <th scope="col">Latest config</th>
+                        <th scope="col"><span class="visually-hidden">Actions</span></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -341,7 +341,7 @@ include __DIR__ . '/inc/header.php';
                           data-confirm="Make this configuration the approved baseline? Existing drift findings for this firewall will be cleared.">
                         <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
                         <input type="hidden" name="firewall_id" value="<?php echo (int)$detail['firewall']['id']; ?>">
-                        <select name="backup_id" class="form-select form-select-sm">
+                        <select name="backup_id" class="form-select form-select-sm" aria-label="Backup to approve as the baseline">
                             <?php foreach ($detail['backups'] as $b): ?>
                                 <option value="<?php echo (int)$b['id']; ?>">
                                     #<?php echo (int)$b['id']; ?> &middot; <?php echo htmlspecialchars($b['at']); ?>

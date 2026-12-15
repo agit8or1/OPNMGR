@@ -144,7 +144,7 @@ include __DIR__ . '/inc/header.php';
         <div class="card-header py-2"><strong class="small">Campaigns</strong></div>
         <div class="table-responsive">
             <table class="table table-sm mb-0 align-middle">
-                <thead><tr><th>Name</th><th>Status</th><th>Ring</th><th>Progress</th><th>Options</th><th></th></tr></thead>
+                <thead><tr><th scope="col">Name</th><th scope="col">Status</th><th scope="col">Ring</th><th scope="col">Progress</th><th scope="col">Options</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
                 <tbody>
                 <?php foreach ($campaigns as $c): ?>
                     <tr>
@@ -203,7 +203,7 @@ include __DIR__ . '/inc/header.php';
                             <form method="post" class="d-inline">
                                 <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
                                 <input type="hidden" name="campaign_id" value="<?php echo (int)$c['id']; ?>">
-                                <select name="ring" class="form-select form-select-sm d-inline-block w-auto">
+                                <select name="ring" class="form-select form-select-sm d-inline-block w-auto" aria-label="Ring">
                                     <?php foreach (UPDATE_RINGS as $r): ?>
                                         <option value="<?php echo $r; ?>"><?php echo $r; ?></option>
                                     <?php endforeach; ?>
@@ -233,7 +233,7 @@ include __DIR__ . '/inc/header.php';
         <div class="card-header py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
             <strong class="small">Fleet</strong>
             <div class="d-flex gap-2 align-items-center">
-                <select name="ring_filter" class="form-select form-select-sm w-auto"
+                <select name="ring_filter" class="form-select form-select-sm w-auto" aria-label="Show ring"
                         onchange="location.href='?ring='+this.value">
                     <option value="">All rings</option>
                     <?php foreach (UPDATE_RINGS as $r): ?>
@@ -250,10 +250,10 @@ include __DIR__ . '/inc/header.php';
         <div class="table-responsive">
             <table class="table table-sm table-hover align-middle mb-0">
                 <thead><tr>
-                    <th class="col-w-xs"><input type="checkbox" id="selAll" class="form-check-input" aria-label="Select all firewalls"></th>
-                    <th>Firewall</th><th>Customer / Site</th><th>Ring</th>
-                    <th>Current</th><th>Available</th><th>Agent</th>
-                    <th>Update</th><th>Reboot</th><th>HA</th><th>Last attempt</th>
+                    <th scope="col" class="col-w-xs"><input type="checkbox" id="selAll" class="form-check-input" aria-label="Select all firewalls"></th>
+                    <th scope="col">Firewall</th><th scope="col">Customer / Site</th><th scope="col">Ring</th>
+                    <th scope="col">Current</th><th scope="col">Available</th><th scope="col">Agent</th>
+                    <th scope="col">Update</th><th scope="col">Reboot</th><th scope="col">HA</th><th scope="col">Last attempt</th>
                 </tr></thead>
                 <tbody>
                 <?php if (!$fleet): ?>
@@ -262,7 +262,7 @@ include __DIR__ . '/inc/header.php';
                     <tr>
                         <td><input type="checkbox" name="targets[]" value="<?php echo (int)$f['id']; ?>" class="form-check-input row-sel" aria-label="Select <?php echo htmlspecialchars((string)($f['hostname'] ?? ('firewall ' . $f['id']))); ?>"></td>
                         <td class="small">
-                            <span class="badge bg-<?php echo $f['status'] === 'online' ? 'success' : 'danger'; ?> me-1">&nbsp;</span>
+                            <span class="badge bg-<?php echo $f['status'] === 'online' ? 'success' : 'danger'; ?> me-1" aria-hidden="true">&nbsp;</span><span class="visually-hidden"><?php echo $f['status'] === 'online' ? 'Online' : 'Offline'; ?>:</span>
                             <a href="firewall_details.php?id=<?php echo (int)$f['id']; ?>"><?php echo htmlspecialchars($f['hostname']); ?></a>
                         </td>
                         <td class="small text-muted">
@@ -271,7 +271,7 @@ include __DIR__ . '/inc/header.php';
                         </td>
                         <td>
                             <?php if ($canRing): ?>
-                            <select class="form-select form-select-sm ring-select w-auto" data-fw="<?php echo (int)$f['id']; ?>">
+                            <select class="form-select form-select-sm ring-select w-auto" data-fw="<?php echo (int)$f['id']; ?>" aria-label="Update ring for <?php echo htmlspecialchars($f['hostname'] ?? ''); ?>">
                                 <?php foreach (UPDATE_RINGS as $r): ?>
                                     <option value="<?php echo $r; ?>" <?php echo $f['update_ring'] === $r ? 'selected' : ''; ?>>
                                         <?php echo ucfirst($r); ?></option>
@@ -317,19 +317,19 @@ include __DIR__ . '/inc/header.php';
             <div class="row g-2 align-items-end">
                 <div class="col-md-3">
                     <label class="form-label small mb-1">Campaign name</label>
-                    <input type="text" name="name" class="form-control form-control-sm"
+                    <input aria-label="Campaign name" type="text" name="name" class="form-control form-control-sm"
                            placeholder="e.g. OPNsense 26.7.2 rollout">
                 </div>
                 <div class="col-md-2">
                     <label class="form-label small mb-1">Operation</label>
-                    <select name="operation" class="form-select form-select-sm">
+                    <select aria-label="Operation" name="operation" class="form-select form-select-sm">
                         <option value="check">Check for updates</option>
                         <option value="install">Install updates</option>
                     </select>
                 </div>
                 <div class="col-md-2">
                     <label class="form-label small mb-1">Target version</label>
-                    <input type="text" name="target_version" class="form-control form-control-sm" placeholder="optional">
+                    <input aria-label="Target version" type="text" name="target_version" class="form-control form-control-sm" placeholder="optional">
                 </div>
                 <div class="col-md-3">
                     <div class="form-check form-check-inline">
@@ -379,10 +379,10 @@ include __DIR__ . '/inc/header.php';
     sel.addEventListener('change', function () {
       var f = document.createElement('form');
       f.method = 'post';
-      f.innerHTML = '<input name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">' +
-                    '<input name="firewall_id" value="' + sel.dataset.fw + '">' +
-                    '<input name="ring" value="' + sel.value + '">' +
-                    '<input name="set_ring" value="1">';
+      f.innerHTML = '<input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">' +
+                    '<input type="hidden" name="firewall_id" value="' + sel.dataset.fw + '">' +
+                    '<input type="hidden" name="ring" value="' + sel.value + '">' +
+                    '<input type="hidden" name="set_ring" value="1">';
       document.body.appendChild(f);
       f.submit();
     });

@@ -177,7 +177,7 @@ require_once __DIR__ . '/inc/header.php';
                     
                     <!-- Password Change Section -->
                     <div class="mb-4">
-                        <h6>Change Your Password</h6>
+                        <h2 class="h6">Change Your Password</h2>
                         <form method="post" class="row g-3">
                             <input type="hidden" name="csrf" value="<?php echo csrf_token(); ?>">
                             <div class="col-md-4">
@@ -198,7 +198,7 @@ require_once __DIR__ . '/inc/header.php';
                     
                     <!-- Add User Section -->
                     <div class="mb-4">
-                        <h6>Add New User</h6>
+                        <h2 class="h6">Add New User</h2>
                         <form method="post" class="row g-3">
                             <input type="hidden" name="csrf" value="<?php echo csrf_token(); ?>">
                             <div class="col-md-2">
@@ -217,7 +217,7 @@ require_once __DIR__ . '/inc/header.php';
                                 <input type="password" class="form-control" name="password" placeholder="Password" required>
                             </div>
                             <div class="col-md-1">
-                                <select class="form-select" name="role" required>
+                                <select class="form-select" name="role" required aria-label="Role">
                                     <?php echo render_role_options('technician'); ?>
                                 </select>
                             </div>
@@ -230,18 +230,18 @@ require_once __DIR__ . '/inc/header.php';
                     </div>
                     
                     <!-- Users List -->
-                    <h6>Current Users</h6>
+                    <h2 class="h6">Current Users</h2>
                     <div class="table-responsive">
                         <table class="table table-hover">
                             <thead>
                                 <tr>
-                                    <th>Name</th>
-                                    <th>Username</th>
-                                    <th>Email</th>
-                                    <th>Role</th>
-                                    <th>Created</th>
-                                    <th>Status</th>
-                                    <th>Actions</th>
+                                    <th scope="col">Name</th>
+                                    <th scope="col">Username</th>
+                                    <th scope="col">Email</th>
+                                    <th scope="col">Role</th>
+                                    <th scope="col">Created</th>
+                                    <th scope="col">Status</th>
+                                    <th scope="col">Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -305,12 +305,12 @@ require_once __DIR__ . '/inc/header.php';
 </div>
 
 <!-- Edit User Modal -->
-<div class="modal fade" id="editUserModal" tabindex="-1">
+<div class="modal fade" id="editUserModal" tabindex="-1" aria-labelledby="editUserModal-title">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Edit User</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <h2 id="editUserModal-title" class="h5 modal-title">Edit User</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
                 <form id="editUserForm" method="post">

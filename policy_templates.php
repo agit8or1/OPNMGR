@@ -66,7 +66,7 @@ include __DIR__ . '/inc/header.php';
                 <div class="card-header"><strong>Templates</strong></div>
                 <div class="table-responsive">
                     <table class="table table-sm table-hover align-middle mb-0">
-                        <thead><tr><th>Name</th><th>Published</th><th>Latest</th><th>Assignments</th><th></th></tr></thead>
+                        <thead><tr><th scope="col">Name</th><th scope="col">Published</th><th scope="col">Latest</th><th scope="col">Assignments</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
                         <tbody>
                         <?php if (!$templates): ?>
                             <tr><td colspan="5" class="text-center text-muted py-4">No templates yet.</td></tr>
@@ -92,7 +92,7 @@ include __DIR__ . '/inc/header.php';
                 </div>
                 <div class="table-responsive">
                     <table class="table table-sm align-middle mb-0">
-                        <thead><tr><th>Template</th><th>Revision</th><th>Scope</th><th>Target</th></tr></thead>
+                        <thead><tr><th scope="col">Template</th><th scope="col">Revision</th><th scope="col">Scope</th><th scope="col">Target</th></tr></thead>
                         <tbody>
                         <?php if (!$assignments): ?>
                             <tr><td colspan="4" class="text-center text-muted py-3">No assignments.</td></tr>

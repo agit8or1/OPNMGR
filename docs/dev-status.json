@@ -1606,7 +1606,7 @@
             "category": "ui",
             "title": "Accessibility review (keyboard, contrast, screen readers)",
             "scope": "future",
-            "development": "partial",
+            "development": "substantial",
             "testLevel": "integration",
             "validation": "none",
             "readiness": "not_ready",

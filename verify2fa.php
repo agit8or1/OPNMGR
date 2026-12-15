@@ -139,16 +139,16 @@ try {
         </ul>
     </div>
 
-    <div class="login-wrapper">
+    <main class="login-wrapper">
         <div class="login-header">
-            <div class="brand-icon"><i class="fas fa-key"></i></div>
+            <div class="brand-icon" aria-hidden="true"><i class="fas fa-key"></i></div>
             <h1>Two-Factor Verification</h1>
             <div class="subtitle"><?php echo htmlentities($brand) ?></div>
         </div>
 
         <div class="login-card">
             <?php if ($err): ?>
-                <div class="alert alert-danger"><i class="fas fa-exclamation-circle me-2"></i><?php echo htmlspecialchars($err); ?></div>
+                <div class="alert alert-danger" role="alert"><i class="fas fa-exclamation-circle me-2" aria-hidden="true"></i><?php echo htmlspecialchars($err); ?></div>
             <?php endif; ?>
             <p class="auth-help">Enter the 6-digit code from your authenticator app.</p>
             <form method="post">
@@ -160,15 +160,15 @@ try {
                            pattern="[0-9]{6}" maxlength="6">
                 </div>
                 <button type="submit" class="btn btn-login">
-                    <i class="fas fa-check me-2"></i>Verify
+                    <i class="fas fa-check me-2" aria-hidden="true"></i>Verify
                 </button>
             </form>
-            <a href="/logout.php" class="auth-link"><i class="fas fa-arrow-left me-1"></i>Back to sign in</a>
+            <a href="/logout.php" class="auth-link"><i class="fas fa-arrow-left me-1" aria-hidden="true"></i>Back to sign in</a>
         </div>
 
         <div class="login-footer">
             Firewall Management Platform
         </div>
-    </div>
+    </main>
 </body>
 </html>

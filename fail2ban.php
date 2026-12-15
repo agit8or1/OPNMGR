@@ -199,7 +199,7 @@ include __DIR__ . '/inc/header.php';
           <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
           <div class="row g-1">
             <div class="col-md-4">
-              <select name="jail" class="form-select form-select-sm" required>
+              <select name="jail" class="form-select form-select-sm" required aria-label="Jail">
                 <option value="">Select Jail</option>
                 <?php if (empty($jails)): ?>
                   <option value="" disabled>No jails available</option>
@@ -394,12 +394,12 @@ async function unbanAll(jailName) {
 </script>
 
 <!-- Fail2Ban Modal -->
-<div class="modal fade" id="failModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="failModal" tabindex="-1" aria-hidden="true" aria-labelledby="failModal-title">
   <div class="modal-dialog modal-lg">
     <div class="modal-content">
     <div class="modal-header">
-      <h5 class="modal-title">Fail2Ban Jail Output</h5>
-      <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      <h2 id="failModal-title" class="h5 modal-title">Fail2Ban Jail Output</h2>
+      <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
     </div>
     <div class="modal-body modal-pre" id="failModalBody">Loading...</div>
   </div>

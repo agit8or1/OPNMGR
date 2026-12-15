@@ -114,7 +114,7 @@ function render_plan(array $plan, array $blockers, callable $h): string {
     if (empty($plan['changes'])) {
         return $o . '<div class="small text-muted">No changes.</div>';
     }
-    $o .= '<table class="table table-sm small mb-0"><thead><tr><th>Change</th><th>Object</th><th>Details</th></tr></thead><tbody>';
+    $o .= '<table class="table table-sm small mb-0"><thead><tr><th scope="col">Change</th><th scope="col">Object</th><th scope="col">Details</th></tr></thead><tbody>';
     foreach ($plan['changes'] as $c) {
         $badge = ['create' => 'success', 'modify' => 'warning text-dark', 'adopt' => 'info text-dark', 'delete' => 'danger',
                   'reorder' => 'secondary'][$c['op']] ?? 'secondary';
@@ -291,11 +291,11 @@ $pdHeaderOpen = fn(): string => '<div class="page-header"><h1>';
             Targets run one at a time in ring order; the first failure stops the rest.</small></div>
         <div class="table-responsive">
             <table class="table table-sm align-middle mb-0 small">
-                <thead><tr><th></th><th>Firewall</th><th>Customer</th><th>Platform</th><th>Ring</th><th>Template application</th><th></th></tr></thead>
+                <thead><tr><th scope="col"><span class="visually-hidden">Select</span></th><th scope="col">Firewall</th><th scope="col">Customer</th><th scope="col">Platform</th><th scope="col">Ring</th><th scope="col">Template application</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
                 <tbody>
                 <?php foreach ($fws as $f): $allow = platform_capability_allows($f, 'policy.apply'); ?>
                 <tr>
-                    <td><input type="checkbox" class="form-check-input" name="firewalls[]" value="<?php echo (int)$f['id']; ?>"></td>
+                    <td><input type="checkbox" class="form-check-input" name="firewalls[]" value="<?php echo (int)$f['id']; ?>" aria-label="Select <?php echo $h($f['hostname']); ?>"></td>
                     <td><?php echo $h($f['hostname']); ?></td>
                     <td><?php echo $h($f['customer_name'] ?? '—'); ?></td>
                     <td><?php echo $h(platform_summary($f)); ?></td>
@@ -331,7 +331,7 @@ $pdHeaderOpen = fn(): string => '<div class="page-header"><h1>';
         <p class="page-description">Plans of a template revision against firewalls: approved, then applied one at a time in ring order.</p></div>
     <div class="card"><div class="table-responsive">
         <table class="table table-sm table-hover align-middle mb-0">
-            <thead><tr><th>#</th><th>Template</th><th>Status</th><th>Targets</th><th>Planned</th><th>Approved</th></tr></thead>
+            <thead><tr><th scope="col">#</th><th scope="col">Template</th><th scope="col">Status</th><th scope="col">Targets</th><th scope="col">Planned</th><th scope="col">Approved</th></tr></thead>
             <tbody>
             <?php if (!$rows): ?><tr><td colspan="6" class="text-center text-muted py-4">No deployments yet. Open a template to plan one.</td></tr><?php endif; ?>
             <?php foreach ($rows as $r): ?>

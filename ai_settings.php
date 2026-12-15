@@ -428,15 +428,15 @@ $available_providers = [
                         <table class="table table-sm llm-table">
                             <thead>
                                 <tr>
-                                    <th class="w-4"></th>
+                                    <th scope="col" class="w-4"><span class="visually-hidden">Use</span></th>
                                     <?php if (count($selectable) > 1): ?>
-                                        <th class="w-12">Provider</th>
+                                        <th scope="col" class="w-12">Provider</th>
                                     <?php endif; ?>
-                                    <th class="w-22">Model</th>
-                                    <th class="w-14" title="Rated for reasoning over a firewall rule set, not in general">For config review</th>
-                                    <th class="w-8" title="Relative band, not a price - see the note below">Cost</th>
-                                    <th class="w-20">Measured here</th>
-                                    <th>Why you would pick it</th>
+                                    <th scope="col" class="w-22">Model</th>
+                                    <th scope="col" class="w-14" title="Rated for reasoning over a firewall rule set, not in general">For config review</th>
+                                    <th scope="col" class="w-8" title="Relative band, not a price - see the note below">Cost</th>
+                                    <th scope="col" class="w-20">Measured here</th>
+                                    <th scope="col">Why you would pick it</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -601,16 +601,16 @@ $available_providers = [
 </div>
 
 <!-- Add Provider Modal -->
-<div id="addModal" class="modal ai-modal">
+<div id="addModal" class="modal ai-modal" role="dialog" aria-modal="true" aria-labelledby="addModal-title">
     <div class="modal-content">
         <div class="modal-header">
-            <span class="close-modal" onclick="closeModal('addModal')">&times;</span>
-            <h3>Add AI Provider</h3>
+            <button type="button" class="close-modal" onclick="closeModal('addModal')" aria-label="Close">&times;</button>
+            <h3 id="addModal-title">Add AI Provider</h3>
         </div>
         <form method="POST">
             <div class="form-group">
                 <label>Provider *</label>
-                <select name="provider" class="form-control" required onchange="updateModels(this)">
+                <select aria-label="Provider" name="provider" class="form-control" required onchange="updateModels(this)">
                     <option value="">Select Provider</option>
                     <?php foreach ($available_providers as $key => $provider): ?>
                         <option value="<?= $key ?>"><?= htmlspecialchars($provider['name']) ?></option>
@@ -618,7 +618,7 @@ $available_providers = [
                 </select>
             </div>
             <div class="form-group">
-                <label>Model *</label>
+                <label for="model_select">Model *</label>
                 <select id="model_select" class="form-control" onchange="onModelPicked(this)">
                     <option value="">Select provider first</option>
                 </select>
@@ -639,7 +639,7 @@ $available_providers = [
             </div>
             <div class="form-group">
                 <label>API Key *</label>
-                <input type="password" name="api_key" class="form-control" required
+                <input type="password" name="api_key" aria-label="API Key" class="form-control" required
                        autocomplete="new-password" spellcheck="false" placeholder="sk-...">
                 <small class="text-muted d-block mt-1">
                     Your API key is stored securely and never shared.
@@ -653,16 +653,16 @@ $available_providers = [
 </div>
 
 <!-- Edit Provider Modal -->
-<div id="editModal" class="modal ai-modal">
+<div id="editModal" class="modal ai-modal" role="dialog" aria-modal="true" aria-labelledby="editModal-title">
     <div class="modal-content">
         <div class="modal-header">
-            <span class="close-modal" onclick="closeModal('editModal')">&times;</span>
-            <h3>Edit AI Provider</h3>
+            <button type="button" class="close-modal" onclick="closeModal('editModal')" aria-label="Close">&times;</button>
+            <h3 id="editModal-title">Edit AI Provider</h3>
         </div>
         <form method="POST">
             <input type="hidden" name="provider_id" id="edit_provider_id">
             <div class="form-group">
-                <label>Provider</label>
+                <label for="edit_provider_name">Provider</label>
                 <input type="text" id="edit_provider_name" class="form-control" readonly>
             </div>
             <?php
@@ -671,7 +671,7 @@ $available_providers = [
             // model field here meant two controls for one value.
             ?>
             <div class="form-group">
-                <label>API Key</label>
+                <label for="edit_api_key">API Key</label>
                 <input type="password" name="api_key" id="edit_api_key" class="form-control"
                        autocomplete="new-password" spellcheck="false"
                        placeholder="Paste a new key to replace the stored one">
@@ -710,13 +710,32 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 
+// The two provider dialogs: focus moves into the dialog on open and back to the opener on close; Escape closes.
+let aiModalOpener = null;
+function openAiModal(modalId) {
+    aiModalOpener = document.activeElement;
+    const modal = document.getElementById(modalId);
+    modal.style.display = 'block';
+    const first = modal.querySelector('input:not([type="hidden"]), select, textarea');
+    if (first) { first.focus(); }
+}
+
 function showAddModal() {
-    document.getElementById('addModal').style.display = 'block';
+    openAiModal('addModal');
 }
 
 function closeModal(modalId) {
     document.getElementById(modalId).style.display = 'none';
+    if (aiModalOpener && document.contains(aiModalOpener)) { aiModalOpener.focus(); }
+    aiModalOpener = null;
 }
+
+document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') { return; }
+    ['addModal', 'editModal'].forEach(function (id) {
+        if (document.getElementById(id).style.display === 'block') { closeModal(id); }
+    });
+});
 
 // The catalogue is a suggestion, not a constraint: the select fills the free-text
 // field, "Fetch from provider" replaces the suggestions with what the provider
@@ -890,7 +909,7 @@ function showEditModal(provider) {
     document.getElementById('edit_api_key').value = '';
 
     // Show modal
-    document.getElementById('editModal').style.display = 'block';
+    openAiModal('editModal');
 }
 
 window.onclick = function(event) {

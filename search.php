@@ -127,14 +127,14 @@ include __DIR__ . '/inc/header.php';
                 <table class="table table-sm table-hover align-middle mb-0">
                     <thead>
                         <tr>
-                            <th>Firewall</th>
-                            <th>Customer / Site</th>
-                            <th>WAN</th>
-                            <th>LAN</th>
-                            <th>OPNsense</th>
-                            <th>Agent</th>
-                            <th>Tags</th>
-                            <th>Last seen</th>
+                            <th scope="col">Firewall</th>
+                            <th scope="col">Customer / Site</th>
+                            <th scope="col">WAN</th>
+                            <th scope="col">LAN</th>
+                            <th scope="col">OPNsense</th>
+                            <th scope="col">Agent</th>
+                            <th scope="col">Tags</th>
+                            <th scope="col">Last seen</th>
                         </tr>
                     </thead>
                     <tbody>

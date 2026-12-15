@@ -52,7 +52,7 @@ include __DIR__ . '/inc/header.php';
         <a class="btn btn-sm btn-<?php echo $view === 'closed' ? 'secondary' : 'outline-secondary'; ?>" href="?view=closed">Closed</a>
     </div>
     <div class="table-responsive"><table class="table table-sm align-middle">
-        <thead><tr><th>Incident</th><th>Destination</th><th>External ticket</th><th>Ticket state</th><th>Incident state</th><th>Mapping</th><th>Last sync</th><th></th></tr></thead><tbody>
+        <thead><tr><th scope="col">Incident</th><th scope="col">Destination</th><th scope="col">External ticket</th><th scope="col">Ticket state</th><th scope="col">Incident state</th><th scope="col">Mapping</th><th scope="col">Last sync</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead><tbody>
         <?php foreach ($links as $l): ?>
             <tr><td><a href="/incidents.php?incident=<?php echo (int)$l['incident_id']; ?>">#<?php echo (int)$l['incident_id']; ?></a> <span class="small text-muted"><?php echo ih($l['hostname'] . ' ' . $l['title']); ?></span></td>
                 <td><?php echo ih($l['dest_name']); ?></td>

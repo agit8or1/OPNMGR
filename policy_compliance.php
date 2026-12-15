@@ -72,8 +72,8 @@ include __DIR__ . '/inc/header.php';
     <div class="card">
         <div class="table-responsive">
             <table class="table table-sm table-hover align-middle mb-0">
-                <thead><tr><th>Firewall</th><th>Customer / site</th><th>Template</th><th>Desired</th><th>Last applied</th>
-                    <th>State</th><th>Out of band</th><th>Details</th><th>Config drift</th><th></th></tr></thead>
+                <thead><tr><th scope="col">Firewall</th><th scope="col">Customer / site</th><th scope="col">Template</th><th scope="col">Desired</th><th scope="col">Last applied</th>
+                    <th scope="col">State</th><th scope="col">Out of band</th><th scope="col">Details</th><th scope="col">Config drift</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
                 <tbody>
                 <?php if (!$rows): ?><tr><td colspan="10" class="text-center text-muted py-4">Nothing evaluated yet. Assign a template, then evaluate.</td></tr><?php endif; ?>
                 <?php foreach ($rows as $r): $d = json_decode((string)$r['detail'], true) ?: []; ?>

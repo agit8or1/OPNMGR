@@ -1,11 +1,11 @@
 /* Deployment package builder (package_builder.php). Tokens only; moved from the page's <style> block in ui.page_sweep. */
-.builder-card h3 { font-size: var(--cs-font-size-lg); margin-top: var(--cs-space-5); margin-bottom: 15px; }
+.builder-card .h3 { font-size: var(--cs-font-size-lg); margin-top: var(--cs-space-5); margin-bottom: 15px; }
 .exclude-list { background: var(--cs-color-bg-sunken); border: 1px solid var(--cs-color-border-subtle); border-radius: var(--cs-radius-md); padding: 15px; max-height: 300px; overflow-y: auto; }
 .exclude-list ul { list-style: none; padding-left: 0; margin: 0; }
 .exclude-list li { padding: 5px 0; color: var(--cs-color-text-secondary); font-family: var(--cs-font-family-mono); font-size: var(--cs-font-size-sm); }
 .exclude-list li::before { content: "\2717 "; color: var(--cs-color-status-danger-text); font-weight: 700; margin-right: 8px; }
 .package-info { background: var(--cs-color-bg-surface); border: 2px solid var(--cs-color-status-success-graphic); border-radius: var(--cs-radius-lg); padding: var(--cs-space-5); margin-top: var(--cs-space-5); }
-.package-info h4 { color: var(--cs-color-status-success-text); margin-bottom: 15px; font-size: var(--cs-font-size-lg); }
+.package-info .h4 { color: var(--cs-color-status-success-text); margin-bottom: 15px; font-size: var(--cs-font-size-lg); }
 .package-url { background: var(--cs-color-bg-sunken); padding: 12px; border-radius: var(--cs-radius-sm); font-family: var(--cs-font-family-mono); color: var(--cs-color-text-primary); border: 1px solid var(--cs-color-border-subtle); margin: 10px 0; word-break: break-all; }
 .info-box { background: var(--cs-color-status-info-subtle); border-left: 4px solid var(--cs-color-status-info-graphic); padding: 15px; margin: 0 0 var(--cs-space-5); border-radius: var(--cs-radius-sm); }
-.info-box h4 { font-size: var(--cs-font-size-lg); margin-top: 0; }
+.info-box .h4 { font-size: var(--cs-font-size-lg); margin-top: 0; }

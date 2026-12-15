@@ -83,20 +83,20 @@ include __DIR__ . '/inc/header.php';
     <p class="mb-2"><strong><?= $h($i['display_name'] ?: $i['type']) ?></strong> asks to connect to this OPNManager.
       Approve only if you, or someone you trust, just started this from that application.</p>
     <table class="table table-sm table-dark small mb-2"><tbody>
-      <tr><th>Application</th><td><?= $h($i['type']) ?> <?= $h($i['version']) ?></td></tr>
-      <tr><th>Address</th><td><code><?= $h($i['origin']) ?></code> (returns to <code><?= $h($i['callback_origin']) ?></code>)</td></tr>
-      <tr><th>Installation id (claimed)</th><td><code><?= $h($i['installation_id']) ?></code><br><span class="text-muted">Checked against its discovery document when you approve the connection.</span></td></tr>
-      <tr><th>Its outbound addresses</th><td>
+      <tr><th scope="row">Application</th><td><?= $h($i['type']) ?> <?= $h($i['version']) ?></td></tr>
+      <tr><th scope="row">Address</th><td><code><?= $h($i['origin']) ?></code> (returns to <code><?= $h($i['callback_origin']) ?></code>)</td></tr>
+      <tr><th scope="row">Installation id (claimed)</th><td><code><?= $h($i['installation_id']) ?></code><br><span class="text-muted">Checked against its discovery document when you approve the connection.</span></td></tr>
+      <tr><th scope="row">Its outbound addresses</th><td>
         <?php foreach ($view['egress'] as $e): ?>
           <code><?= $h($e['net']) ?></code><?= $e['note'] !== '' ? ' ' . $h($e['note']) : '' ?><?= $e['private'] ? ' <span class="badge bg-warning text-dark">private range</span>' : '' ?><br>
         <?php endforeach; ?>
         <span class="text-muted">Only these may complete the pairing, for at most <?= intdiv(\Agit8or\Connect\QuickConnect::TEMPORARY_RULE_TTL, 60) ?> minutes.</span></td></tr>
-      <tr><th>Permissions requested</th><td>
+      <tr><th scope="row">Permissions requested</th><td>
         <?php foreach ($view['scopes'] as $sc): ?>
           <code><?= $h($sc['scope']) ?></code> <?= $sc['grantable'] ? $h($sc['description']) : '<span class="badge bg-secondary">will not be granted</span>' ?><br>
         <?php endforeach; ?>
         <?= $view['scopes'] ? '' : '<span class="text-muted">none</span>' ?></td></tr>
-      <tr><th>Expires</th><td><?= $h(date('Y-m-d H:i:s', $view['expires_at'])) ?></td></tr>
+      <tr><th scope="row">Expires</th><td><?= $h(date('Y-m-d H:i:s', $view['expires_at'])) ?></td></tr>
     </tbody></table>
     <?php foreach ($view['blockers'] as $b): ?><div class="alert alert-warning py-1 small mb-1"><?= $h($b) ?></div><?php endforeach; ?>
     <form method="post" action="<?= $h(CONNECT_QC_AUTHORIZE_PATH) ?>" class="small">

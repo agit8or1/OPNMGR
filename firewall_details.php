@@ -420,7 +420,7 @@ include __DIR__ . '/inc/header.php';
                     <?php if (isset($notice)): ?>
                         <div class="alert alert-success alert-dismissible fade show" role="alert">
                             <i class="fas fa-check-circle me-2"></i><?php echo htmlspecialchars($notice); ?>
-                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                         </div>
                     <?php endif; ?>
                     
@@ -489,9 +489,9 @@ include __DIR__ . '/inc/header.php';
                         <div class="col-12">
                             <div class="card p-4 border border-secondary">
                                 <div class="d-flex justify-content-between align-items-center mb-3">
-                                    <h6 class="fw-bold mb-0 text-xl">
+                                    <h2 class="h6 fw-bold mb-0 text-xl">
                                         <i class="fas fa-chart-area me-2"></i>System Statistics
-                                    </h6>
+                                    </h2>
                                     <div>
                                         <label for="timeFrameSelect" class="text-muted me-2 text-md">Time Frame:</label>
                                         <select id="timeFrameSelect" class="form-select form-select-sm d-inline-block w-auto" onchange="updateCharts()">
@@ -509,11 +509,11 @@ include __DIR__ . '/inc/header.php';
                                     <!-- Traffic Graph -->
                                     <div class="col-md-6 mb-3">
                                         <div class="p-3 rounded">
-                                            <h6 class="text-muted mb-2 text-md">
+                                            <h2 class="h6 text-muted mb-2 text-md">
                                                 <i class="fas fa-network-wired me-1"></i> WAN Traffic <span id="trafficTimeLabel"></span>
-                                            </h6>
+                                            </h2>
                                             <div class="chart-box">
-                                                <canvas id="trafficChart"></canvas>
+                                                <canvas id="trafficChart" role="img" aria-label="Chart: WAN traffic over the selected time frame"></canvas>
                                             </div>
                                             <!-- Stats Section -->
                                             <div class="mt-3 pt-3 border-top-subtle">
@@ -546,11 +546,11 @@ include __DIR__ . '/inc/header.php';
                                     <!-- CPU Graph -->
                                     <div class="col-md-6 mb-3">
                                         <div class="p-3 rounded">
-                                            <h6 class="text-muted mb-2 text-md">
+                                            <h2 class="h6 text-muted mb-2 text-md">
                                                 <i class="fas fa-microchip me-1"></i> CPU Usage
-                                            </h6>
+                                            </h2>
                                             <div class="chart-box">
-                                                <canvas id="cpuChart"></canvas>
+                                                <canvas id="cpuChart" role="img" aria-label="Chart: CPU usage over the selected time frame"></canvas>
                                             </div>
                                             <!-- Stats Section -->
                                             <div class="mt-3 pt-3 border-top-subtle">
@@ -568,11 +568,11 @@ include __DIR__ . '/inc/header.php';
                                     <!-- Memory Graph -->
                                     <div class="col-md-6 mb-3">
                                         <div class="p-3 rounded">
-                                            <h6 class="text-muted mb-2 text-md">
+                                            <h2 class="h6 text-muted mb-2 text-md">
                                                 <i class="fas fa-memory me-1"></i> Memory Usage
-                                            </h6>
+                                            </h2>
                                             <div class="chart-box">
-                                                <canvas id="memoryChart"></canvas>
+                                                <canvas id="memoryChart" role="img" aria-label="Chart: Memory usage over the selected time frame"></canvas>
                                             </div>
                                             <!-- Stats Section -->
                                             <div class="mt-3 pt-3 border-top-subtle">
@@ -590,11 +590,11 @@ include __DIR__ . '/inc/header.php';
                                     <!-- Disk Graph -->
                                     <div class="col-md-6 mb-3">
                                         <div class="p-3 rounded">
-                                            <h6 class="text-muted mb-2 text-md">
+                                            <h2 class="h6 text-muted mb-2 text-md">
                                                 <i class="fas fa-hdd me-1"></i> Disk Usage
-                                            </h6>
+                                            </h2>
                                             <div class="chart-box">
-                                                <canvas id="diskChart"></canvas>
+                                                <canvas id="diskChart" role="img" aria-label="Chart: Disk usage over the selected time frame"></canvas>
                                             </div>
                                             <!-- Stats Section -->
                                             <div class="mt-3 pt-3 border-top-subtle">
@@ -612,11 +612,11 @@ include __DIR__ . '/inc/header.php';
                                     <!-- Latency Graph -->
                                     <div class="col-md-6 mb-3">
                                         <div class="p-3 rounded">
-                                            <h6 class="text-muted mb-2 text-md">
+                                            <h2 class="h6 text-muted mb-2 text-md">
                                                 <i class="fas fa-stopwatch me-1"></i> Latency (ms) <span id="latencyTimeLabel" class="text-muted small"></span>
-                                            </h6>
+                                            </h2>
                                             <div class="chart-box">
-                                                <canvas id="latencyChart"></canvas>
+                                                <canvas id="latencyChart" role="img" aria-label="Chart: Gateway latency over the selected time frame"></canvas>
                                             </div>
                                             <!-- Stats Section -->
                                             <div class="mt-3 pt-3 border-top-subtle">
@@ -635,15 +635,15 @@ include __DIR__ . '/inc/header.php';
                                     <div class="col-md-6 mb-3">
                                         <div class="p-3 rounded">
                                             <div class="d-flex justify-content-between align-items-center mb-2">
-                                                <h6 class="text-muted mb-0 text-md">
+                                                <h2 class="h6 text-muted mb-0 text-md">
                                                     <i class="fas fa-tachometer-alt me-1"></i> SpeedTest Results (Mbps) <span id="speedtestTimeLabel" class="text-muted small"></span>
-                                                </h6>
+                                                </h2>
                                                 <button id="speedtestButton" class="btn btn-sm btn-outline-info" onclick="triggerSpeedtest()">
                                                     <i class="fas fa-play me-1"></i> Run Now
                                                 </button>
                                             </div>
                                             <div class="fd-chart-box-speed">
-                                                <canvas id="speedtestChart"></canvas>
+                                                <canvas id="speedtestChart" role="img" aria-label="Chart: Speed test results over the selected time frame"></canvas>
                                             </div>
                                             <!-- Stats Section -->
                                             <div class="mt-3 pt-3 border-top-subtle">
@@ -682,7 +682,7 @@ include __DIR__ . '/inc/header.php';
                     <div class="row mb-4">
                         <div class="col-md-12">
                             <div class="card p-4 border border-secondary">
-                                <h6 class="fw-bold mb-3 text-xl">Basic Information</h6>
+                                <h2 class="h6 fw-bold mb-3 text-xl">Basic Information</h2>
                                 <div class="row">
                                     <div class="col-md-6">
                                         <div class="mb-2">
@@ -731,7 +731,7 @@ include __DIR__ . '/inc/header.php';
                     <div class="row mb-4">
                         <div class="col-md-12">
                             <div class="card p-4 border border-secondary">
-                                <h6 class="fw-bold mb-3 text-xl">Agent Information</h6>
+                                <h2 class="h6 fw-bold mb-3 text-xl">Agent Information</h2>
                                 <div class="row">
                                     <div class="col-md-6">
                                         <?php if (isset($agents['primary'])): 
@@ -911,9 +911,9 @@ include __DIR__ . '/inc/header.php';
                             <div class="card p-4 border-success fd-tunnel-card">
                                 <div class="row align-items-center">
                                     <div class="col-md-8">
-                                        <h6 class="fw-bold mb-2 text-xl">
+                                        <h2 class="h6 fw-bold mb-2 text-xl">
                                             <i class="fas fa-link me-2 fd-tone-success"></i>Secure SSH Tunnel Access
-                                        </h6>
+                                        </h2>
                                         <p class="mb-0 text-md">
                                             <i class="fas fa-check me-1 fd-tone-success"></i>Encrypted on-demand tunnel to firewall web interface
                                         </p>
@@ -942,7 +942,7 @@ include __DIR__ . '/inc/header.php';
                     <div class="row">
                         <div class="col-md-12">
                             <div class="card p-4 border border-secondary">
-                                <h6 class="fw-bold mb-3 text-xl">Configuration</h6>
+                                <h2 class="h6 fw-bold mb-3 text-xl">Configuration</h2>
                                 <form method="post">
                                     <input type="hidden" name="csrf" value="<?php echo csrf_token(); ?>">
                                     <div class="row">
@@ -1103,9 +1103,9 @@ function connectViaOnDemandTunnel(firewallId) {
                         <div class="col-md-12">
                             <div class="card p-4 border border-secondary">
                                 <div class="d-flex justify-content-between align-items-center mb-3">
-                                    <h6 class="fw-bold mb-0 text-xl">
+                                    <h2 class="h6 fw-bold mb-0 text-xl">
                                         <i class="fas fa-terminal me-2"></i>Command Execution Log
-                                    </h6>
+                                    </h2>
                                     <div class="d-flex align-items-center">
                                         <label for="commandLogTimezone" class="me-2 small">Timezone:</label>
                                         <select id="commandLogTimezone" class="form-select form-select-sm w-auto fd-minw-120" onchange="refreshCommandLogWithTimezone()">
@@ -1134,11 +1134,11 @@ function connectViaOnDemandTunnel(firewallId) {
                                         <table class="table table-hover table-sm">
                                             <thead>
                                                 <tr>
-                                                    <th>Time</th>
-                                                    <th>Description</th>
-                                                    <th>Status</th>
-                                                    <th>Duration</th>
-                                                    <th class="text-end">Output</th>
+                                                    <th scope="col">Time</th>
+                                                    <th scope="col">Description</th>
+                                                    <th scope="col">Status</th>
+                                                    <th scope="col">Duration</th>
+                                                    <th scope="col" class="text-end">Output</th>
                                                 </tr>
                                             </thead>
                                             <tbody id="commandLogTableBody">
@@ -1165,9 +1165,9 @@ function connectViaOnDemandTunnel(firewallId) {
                         <div class="col-md-12">
                             <div class="card p-4 border border-secondary">
                                 <div class="d-flex justify-content-between align-items-center mb-3">
-                                    <h6 class="fw-bold mb-0 text-xl">
+                                    <h2 class="h6 fw-bold mb-0 text-xl">
                                         <i class="fas fa-save me-2"></i>Configuration Backups
-                                    </h6>
+                                    </h2>
                                     <button type="button" class="btn btn-success btn-sm" onclick="createBackup()">
                                         <i class="fas fa-plus me-1"></i>Create New Backup
                                     </button>
@@ -1185,11 +1185,11 @@ function connectViaOnDemandTunnel(firewallId) {
                                         <table class="table table-hover">
                                             <thead>
                                                 <tr>
-                                                    <th>Date Created</th>
-                                                    <th>Type</th>
-                                                    <th>Size</th>
-                                                    <th>Description</th>
-                                                    <th class="text-end">Actions</th>
+                                                    <th scope="col">Date Created</th>
+                                                    <th scope="col">Type</th>
+                                                    <th scope="col">Size</th>
+                                                    <th scope="col">Description</th>
+                                                    <th scope="col" class="text-end">Actions</th>
                                                 </tr>
                                             </thead>
                                             <tbody id="backupsTableBody">
@@ -1213,9 +1213,9 @@ function connectViaOnDemandTunnel(firewallId) {
                             <!-- AI Scanning Section -->
                             <div class="card p-4 border border-primary mb-4">
                                 <div class="d-flex justify-content-between align-items-center mb-3">
-                                    <h6 class="fw-bold mb-0 text-xl">
+                                    <h2 class="h6 fw-bold mb-0 text-xl">
                                         <i class="fas fa-brain me-2 text-primary"></i>AI Security Analysis
-                                    </h6>
+                                    </h2>
                                     <button type="button" class="btn btn-primary btn-sm" onclick="runManualScan()">
                                         <i class="fas fa-play me-1"></i>Run Scan Now
                                     </button>
@@ -1236,7 +1236,7 @@ function connectViaOnDemandTunnel(firewallId) {
 
                                 <div class="row">
                                     <div class="col-md-6 mb-3">
-                                        <label class="form-label">Scan Frequency</label>
+                                        <label class="form-label" for="scanFrequency">Scan Frequency</label>
                                         <select class="form-select" id="scanFrequency" onchange="saveAISettings()">
                                             <option value="daily">Daily</option>
                                             <option value="weekly">Weekly</option>
@@ -1244,7 +1244,7 @@ function connectViaOnDemandTunnel(firewallId) {
                                         </select>
                                     </div>
                                     <div class="col-md-6 mb-3">
-                                        <label class="form-label">Preferred AI Provider</label>
+                                        <label class="form-label" for="preferredProvider">Preferred AI Provider</label>
                                         <select class="form-select" id="preferredProvider" onchange="saveAISettings()">
                                             <option value="">Use Default</option>
                                             <option value="openai">OpenAI (GPT-4)</option>
@@ -1270,7 +1270,7 @@ function connectViaOnDemandTunnel(firewallId) {
                                 </div>
 
                                 <!-- Scan Status -->
-                                <div id="scanStatus" class="alert alert-info mt-3" style="display: none;">
+                                <div id="scanStatus" class="alert alert-info mt-3" role="status" style="display: none;">
                                     <div class="d-flex align-items-center">
                                         <div class="spinner-border spinner-border-sm me-2" role="status">
                                             <span class="visually-hidden">Scanning...</span>
@@ -1282,7 +1282,7 @@ function connectViaOnDemandTunnel(firewallId) {
                                 <!-- Recent Reports -->
                                 <div id="recentReports" class="mt-3">
                                     <hr class="border-secondary">
-                                    <h6 class="mb-3">Recent Scan Reports</h6>
+                                    <h2 class="h6 mb-3">Recent Scan Reports</h2>
                                     <div id="noReportsMessage" class="alert alert-info">
                                         <i class="fas fa-info-circle me-2"></i>No AI scans have been performed yet. Click "Run Scan Now" to generate your first security analysis report.
                                     </div>
@@ -1290,11 +1290,11 @@ function connectViaOnDemandTunnel(firewallId) {
                                         <table class="table table-hover table-sm">
                                             <thead>
                                                 <tr>
-                                                    <th>Date</th>
-                                                    <th>Grade</th>
-                                                    <th>Risk Level</th>
-                                                    <th>Findings</th>
-                                                    <th class="text-end">Actions</th>
+                                                    <th scope="col">Date</th>
+                                                    <th scope="col">Grade</th>
+                                                    <th scope="col">Risk Level</th>
+                                                    <th scope="col">Findings</th>
+                                                    <th scope="col" class="text-end">Actions</th>
                                                 </tr>
                                             </thead>
                                             <tbody id="reportsTableBody">
@@ -1308,9 +1308,9 @@ function connectViaOnDemandTunnel(firewallId) {
                             <!-- Log Analysis Statistics Section -->
                             <div class="card p-4 border border-info mt-4">
                                 <div class="d-flex justify-content-between align-items-center mb-3">
-                                    <h6 class="fw-bold mb-0 text-xl">
+                                    <h2 class="h6 fw-bold mb-0 text-xl">
                                         <i class="fas fa-chart-line me-2 text-info"></i>Log Analysis Statistics (Last 30 Days)
-                                    </h6>
+                                    </h2>
                                 </div>
 
                                 <?php if ($log_analysis_stats['total_analyses'] > 0): ?>
@@ -1334,8 +1334,8 @@ function connectViaOnDemandTunnel(firewallId) {
                                                  aria-expanded="false" aria-controls="la-panel-<?= $key ?>"
                                                  title="Show the records behind this number">
                                                 <div class="card-body text-center p-3">
-                                                    <h6 class="text-muted mb-2 text-md"><?= htmlspecialchars($t['label']) ?></h6>
-                                                    <h3 class="text-<?= $t['text'] ?> mb-0"><?= number_format($t['value']) ?></h3>
+                                                    <h2 class="h6 text-muted mb-2 text-md"><?= htmlspecialchars($t['label']) ?></h2>
+                                                    <h2 class="h3" class="text-<?= $t['text'] ?> mb-0"><?= number_format($t['value']) ?></h2>
                                                     <small class="text-muted la-tile-hint"><i class="fas fa-chevron-down me-1"></i>details</small>
                                                 </div>
                                             </div>
@@ -1379,7 +1379,7 @@ function connectViaOnDemandTunnel(firewallId) {
                                     <div class="la-panel" id="la-panel-analyses" hidden>
                                       <div class="table-responsive">
                                         <table class="table table-sm table-dark mb-0">
-                                          <thead><tr><th>Scanned</th><th>Logs read</th><th class="text-end">Lines</th><th>Threat level</th><th>Grade</th><th>Report</th></tr></thead>
+                                          <thead><tr><th scope="col">Scanned</th><th scope="col">Logs read</th><th scope="col" class="text-end">Lines</th><th scope="col">Threat level</th><th scope="col">Grade</th><th scope="col">Report</th></tr></thead>
                                           <tbody>
                                           <?php foreach ($la_by_report as $rid => $g): ?>
                                             <tr>
@@ -1429,8 +1429,8 @@ function connectViaOnDemandTunnel(firewallId) {
                                     <div class="la-panel" id="la-panel-blocks" hidden>
                                       <div class="table-responsive">
                                         <table class="table table-sm table-dark mb-0">
-                                          <thead><tr><th>Scanned</th><th class="text-end">Blocked</th><th>Logs read</th>
-                                            <th class="text-end">Lines</th><th>Threat level</th><th class="text-end">Anomaly</th><th>Report</th></tr></thead>
+                                          <thead><tr><th scope="col">Scanned</th><th scope="col" class="text-end">Blocked</th><th scope="col">Logs read</th>
+                                            <th scope="col" class="text-end">Lines</th><th scope="col">Threat level</th><th scope="col" class="text-end">Anomaly</th><th scope="col">Report</th></tr></thead>
                                           <tbody>
                                           <?php foreach ($la_by_report as $rid => $g): ?>
                                             <?php if ($g['blocked'] === 0) { continue; } ?>
@@ -1461,8 +1461,8 @@ function connectViaOnDemandTunnel(firewallId) {
                                       <?php if ($authRows): ?>
                                         <div class="table-responsive">
                                           <table class="table table-sm table-dark mb-0">
-                                            <thead><tr><th>Scanned</th><th class="text-end">Failed</th><th>Logs read</th>
-                                              <th class="text-end">Lines</th><th>Threat level</th><th>Report</th></tr></thead>
+                                            <thead><tr><th scope="col">Scanned</th><th scope="col" class="text-end">Failed</th><th scope="col">Logs read</th>
+                                              <th scope="col" class="text-end">Lines</th><th scope="col">Threat level</th><th scope="col">Report</th></tr></thead>
                                             <tbody>
                                             <?php foreach ($authRows as $rid => $g): ?>
                                               <tr>
@@ -1545,9 +1545,9 @@ function connectViaOnDemandTunnel(firewallId) {
                             <!-- Network Diagnostic Tools -->
                             <div class="card p-3 border border-info mb-4 mw-100 overflow-x-auto">
                                 <div class="d-flex justify-content-between align-items-center mb-3">
-                                    <h6 class="fw-bold mb-0 text-xl">
+                                    <h2 class="h6 fw-bold mb-0 text-xl">
                                         <i class="fas fa-network-wired me-2 text-info"></i>Network Diagnostics
-                                    </h6>
+                                    </h2>
                                 </div>
 
                                 <div class="row">
@@ -1559,10 +1559,10 @@ function connectViaOnDemandTunnel(firewallId) {
                                             </div>
                                             <div class="card-body">
                                                 <div class="mb-2">
-                                                    <input type="text" class="form-control form-control-sm" id="pingTarget" placeholder="8.8.8.8 or google.com" value="8.8.8.8">
+                                                    <input type="text" class="form-control form-control-sm" id="pingTarget" aria-label="Ping target" placeholder="8.8.8.8 or google.com" value="8.8.8.8">
                                                 </div>
                                                 <div class="mb-2">
-                                                    <input type="number" class="form-control form-control-sm" id="pingCount" value="4" min="1" max="10">
+                                                    <input type="number" class="form-control form-control-sm" id="pingCount" value="4" min="1" max="10" aria-label="Packet count">
                                                     <small class="text-muted">Packet count</small>
                                                 </div>
                                                 <button class="btn btn-sm btn-primary w-100" onclick="runPing()">
@@ -1580,10 +1580,10 @@ function connectViaOnDemandTunnel(firewallId) {
                                             </div>
                                             <div class="card-body">
                                                 <div class="mb-2">
-                                                    <input type="text" class="form-control form-control-sm" id="tracerouteTarget" placeholder="8.8.8.8 or google.com" value="8.8.8.8">
+                                                    <input type="text" class="form-control form-control-sm" id="tracerouteTarget" aria-label="Traceroute target" placeholder="8.8.8.8 or google.com" value="8.8.8.8">
                                                 </div>
                                                 <div class="mb-2">
-                                                    <input type="number" class="form-control form-control-sm" id="tracerouteMaxHops" value="30" min="1" max="50">
+                                                    <input type="number" class="form-control form-control-sm" id="tracerouteMaxHops" value="30" min="1" max="50" aria-label="Max hops">
                                                     <small class="text-muted">Max hops</small>
                                                 </div>
                                                 <button class="btn btn-sm btn-success w-100" onclick="runTraceroute()">
@@ -1601,10 +1601,10 @@ function connectViaOnDemandTunnel(firewallId) {
                                             </div>
                                             <div class="card-body">
                                                 <div class="mb-2">
-                                                    <input type="text" class="form-control form-control-sm" id="dnsTarget" placeholder="google.com" value="google.com">
+                                                    <input type="text" class="form-control form-control-sm" id="dnsTarget" aria-label="Name to look up" placeholder="google.com" value="google.com">
                                                 </div>
                                                 <div class="mb-2">
-                                                    <select class="form-select form-select-sm" id="dnsType">
+                                                    <select class="form-select form-select-sm" id="dnsType" aria-label="Record type">
                                                         <option value="A">A (IPv4)</option>
                                                         <option value="AAAA">AAAA (IPv6)</option>
                                                         <option value="MX">MX (Mail)</option>
@@ -1624,9 +1624,9 @@ function connectViaOnDemandTunnel(firewallId) {
                                 <!-- Bandwidth Testing -->
                                 <div class="card p-3 border border-warning mb-4 mw-100 overflow-x-auto">
                                     <div class="d-flex justify-content-between align-items-center mb-3">
-                                        <h6 class="fw-bold mb-0 text-xl">
+                                        <h2 class="h6 fw-bold mb-0 text-xl">
                                             <i class="fas fa-tachometer-alt me-2 text-warning"></i>Bandwidth Testing
-                                        </h6>
+                                        </h2>
                                     </div>
 
                                     <div class="row">
@@ -1776,9 +1776,9 @@ function connectViaOnDemandTunnel(firewallId) {
                         <!-- SSH Key Management Section -->
                         <div class="card p-3 border border-success mb-3">
                             <div class="d-flex justify-content-between align-items-center mb-2">
-                                <h6 class="fw-bold mb-0 text-lg">
+                                <h2 class="h6 fw-bold mb-0 text-lg">
                                     <i class="fas fa-key me-2 text-success"></i>SSH Keys
-                                </h6>
+                                </h2>
                                 <button type="button" class="btn btn-success btn-sm" onclick="regenerateSSHKeys()" title="Generate new SSH key pair">
                                     <i class="fas fa-sync me-1"></i>Regenerate
                                 </button>
@@ -1807,9 +1807,9 @@ function connectViaOnDemandTunnel(firewallId) {
                                       'critical' => 'circle-exclamation'][$apiP['severity']] ?? 'circle-question';
                         ?>
                         <div class="card p-3 border border-warning mb-3">
-                            <h6 class="fw-bold mb-2 text-lg">
+                            <h2 class="h6 fw-bold mb-2 text-lg">
                                 <i class="fas fa-shield-alt me-2 text-warning"></i>Security Status
-                            </h6>
+                            </h2>
 
                             <?php if (!$freshP['ok'] || $freshP['stale']): ?>
                             <div class="alert alert-<?php echo $freshP['ok'] ? 'warning' : 'secondary'; ?> py-2 px-3 small mb-2">
@@ -1944,7 +1944,7 @@ function connectViaOnDemandTunnel(firewallId) {
                         <div class="tab-pane fade" id="alertpolicy" role="tabpanel">
                           <div class="card mb-3">
                             <div class="card-body">
-                              <h5 class="card-title mb-1"><i class="fas fa-bell me-2"></i>Alert policy</h5>
+                              <h2 class="h5 card-title mb-1"><i class="fas fa-bell me-2"></i>Alert policy</h2>
                               <p class="text-muted small mb-3">
                                 Conditions this firewall may raise. Unset means inherited &mdash; nothing here
                                 turns an alert on that was not already on, it only takes alerting away.
@@ -1960,10 +1960,10 @@ function connectViaOnDemandTunnel(firewallId) {
                                 <table class="table table-sm align-middle">
                                   <thead>
                                     <tr>
-                                      <th class="fd-col-34">Condition</th>
-                                      <th class="fd-col-16">State</th>
-                                      <th class="fd-col-16">Threshold</th>
-                                      <th>Applies to</th>
+                                      <th scope="col" class="fd-col-34">Condition</th>
+                                      <th scope="col" class="fd-col-16">State</th>
+                                      <th scope="col" class="fd-col-16">Threshold</th>
+                                      <th scope="col">Applies to</th>
                                     </tr>
                                   </thead>
                                   <tbody>
@@ -1981,7 +1981,7 @@ function connectViaOnDemandTunnel(firewallId) {
                                         </div>
                                       </td>
                                       <td>
-                                        <select name="policy[<?= htmlspecialchars($type) ?>][state]" class="form-select form-select-sm">
+                                        <select name="policy[<?= htmlspecialchars($type) ?>][state]" class="form-select form-select-sm" aria-label="<?= htmlspecialchars($meta['label']) ?>: alerting">
                                           <option value="inherit" <?= $st['set'] ? '' : 'selected' ?>>Inherit<?= $st['set'] ? '' : ' (' . ($st['enabled'] ? 'alerting' : 'muted') . ', ' . htmlspecialchars($st['from']) . ')' ?></option>
                                           <option value="on"  <?= ($st['set'] && $st['enabled']) ? 'selected' : '' ?>>Alert</option>
                                           <option value="off" <?= ($st['set'] && !$st['enabled']) ? 'selected' : '' ?>>Muted</option>
@@ -1992,6 +1992,7 @@ function connectViaOnDemandTunnel(firewallId) {
                                           <div class="input-group input-group-sm">
                                             <input type="text" class="form-control"
                                                    name="policy[<?= htmlspecialchars($type) ?>][threshold]"
+                                                   aria-label="<?= htmlspecialchars($meta['label']) ?>: threshold (<?= htmlspecialchars($meta['threshold']) ?>)"
                                                    value="<?= htmlspecialchars((string)($st['set'] ? $st['threshold'] : '')) ?>"
                                                    placeholder="<?= $optIn ? 'required' : 'inherit' ?>">
                                             <span class="input-group-text"><?= htmlspecialchars($meta['threshold']) ?></span>
@@ -2427,6 +2428,7 @@ function showToast(message, type = 'info') {
     // Simple toast notification
     const toast = document.createElement('div');
     toast.className = `alert alert-${type} position-fixed top-0 end-0 m-3`;
+    toast.setAttribute('role', type === 'danger' ? 'alert' : 'status');
     toast.style.zIndex = '9999';
     toast.innerHTML = message;
     document.body.appendChild(toast);
@@ -2728,7 +2730,7 @@ function showCommandOutput(commandId, description) {
                     modal.innerHTML = `
                         <div class="fd-cmd-box">
                             <div class="fd-cmd-head">
-                                <h5 class="fd-cmd-title">Command Output</h5>
+                                <h2 class="h5 fd-cmd-title">Command Output</h2>
                                 <button onclick="this.closest('div').parentElement.remove()" class="fd-cmd-close">&times;</button>
                             </div>
                             <p class="fd-cmd-line"><strong>Command:</strong> ${escapeHtml(description)}</p>
@@ -3001,7 +3003,7 @@ function showRepairProgress() {
 
     modal.innerHTML = `
         <div class="fd-repair-box">
-            <h4 class="fd-repair-title"><i class="fas fa-tools"></i> Agent Repair in Progress</h4>
+            <h2 class="h4 fd-repair-title"><i class="fas fa-tools"></i> Agent Repair in Progress</h2>
             <div class="fd-repair-well">
                 <div id="repairProgressBar" class="fd-repair-bar">
                     <span id="repairProgressText" class="fd-repair-pct">0%</span>
@@ -3188,13 +3190,13 @@ function showEnrollmentKeyModal(key, expiresAt) {
             <div class="modal-dialog modal-lg">
                 <div class="modal-content">
                     <div class="modal-header border-secondary">
-                        <h5 class="modal-title"><i class="fas fa-key me-2"></i>Enrollment Key</h5>
-                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                        <h2 class="h5 modal-title"><i class="fas fa-key me-2"></i>Enrollment Key</h2>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <div class="modal-body">
                         <p class="mb-3">Copy this enrollment key and paste it into the OPNManager Agent plugin on your OPNsense firewall:</p>
                         <div class="mb-3">
-                            <label class="form-label">Enrollment Key:</label>
+                            <label class="form-label" for="enrollmentKeyValue">Enrollment Key:</label>
                             <div class="input-group">
                                 <input type="text" id="enrollmentKeyValue" class="form-control font-monospace" readonly>
                                 <button class="btn btn-primary" onclick="copyEnrollmentKey()">
@@ -3207,7 +3209,7 @@ function showEnrollmentKeyModal(key, expiresAt) {
                             This key expires on: <strong id="enrollmentKeyExpires"></strong>
                         </div>
                         <div class="alert alert-secondary">
-                            <h6><i class="fas fa-list-ol me-2"></i>Instructions:</h6>
+                            <h3 class="h6"><i class="fas fa-list-ol me-2"></i>Instructions:</h3>
                             <ol class="mb-0">
                                 <li>On OPNsense, go to <strong>Services → OPNManager Agent</strong></li>
                                 <li>Paste this enrollment key in the <strong>Quick Enrollment</strong> section</li>
@@ -4034,7 +4036,7 @@ document.getElementById('secure_outbound_toggle').addEventListener('change', asy
             alertDiv.innerHTML = `
                 <i class="fas fa-check-circle me-2"></i>
                 <strong>Success!</strong> ${data.message}
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             `;
             document.querySelector('.card').insertAdjacentElement('afterend', alertDiv);
             

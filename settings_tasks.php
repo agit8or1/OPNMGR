@@ -91,11 +91,11 @@ function job_age(?int $seconds): string
                 <table class="table table-hover align-middle mb-0">
                     <thead>
                         <tr>
-                            <th>Job</th>
-                            <th>Schedule</th>
-                            <th>Last run</th>
-                            <th>Took</th>
-                            <th>State</th>
+                            <th scope="col">Job</th>
+                            <th scope="col">Schedule</th>
+                            <th scope="col">Last run</th>
+                            <th scope="col">Took</th>
+                            <th scope="col">State</th>
                         </tr>
                     </thead>
                     <tbody>

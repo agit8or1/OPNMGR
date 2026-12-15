@@ -78,7 +78,7 @@ if (file_exists($logFile)) {
     <div class="row mb-3">
         <div class="col-md-3">
             <label class="form-label">Log Type</label>
-            <select class="form-control" onchange="window.location.href='?type=' + this.value + '&lines=<?php echo $lines; ?>&search=<?php echo urlencode($search); ?>'">
+            <select aria-label="Log Type" class="form-control" onchange="window.location.href='?type=' + this.value + '&lines=<?php echo $lines; ?>&search=<?php echo urlencode($search); ?>'">
                 <option value="error" <?php echo $logType === 'error' ? 'selected' : ''; ?>>Nginx Error Log</option>
                 <option value="access" <?php echo $logType === 'access' ? 'selected' : ''; ?>>Nginx Access Log</option>
                 <option value="tunnel_cleanup" <?php echo $logType === 'tunnel_cleanup' ? 'selected' : ''; ?>>Tunnel Cleanup Log</option>
@@ -88,7 +88,7 @@ if (file_exists($logFile)) {
         
         <div class="col-md-2">
             <label class="form-label">Lines to Show</label>
-            <select class="form-control" onchange="window.location.href='?type=<?php echo $logType; ?>&lines=' + this.value + '&search=<?php echo urlencode($search); ?>'">
+            <select aria-label="Lines to Show" class="form-control" onchange="window.location.href='?type=<?php echo $logType; ?>&lines=' + this.value + '&search=<?php echo urlencode($search); ?>'">
                 <option value="50" <?php echo $lines === 50 ? 'selected' : ''; ?>>50</option>
                 <option value="100" <?php echo $lines === 100 ? 'selected' : ''; ?>>100</option>
                 <option value="200" <?php echo $lines === 200 ? 'selected' : ''; ?>>200</option>
@@ -134,13 +134,13 @@ if (file_exists($logFile)) {
         </div>
     </div>
     
-    <div class="log-viewer" id="logViewerContainer">
+    <div class="log-viewer" id="logViewerContainer" tabindex="0" role="region" aria-label="Log entries">
         <table class="table table-sm">
             <thead>
                 <tr>
-                    <th class="col-time">Timestamp</th>
-                    <th class="col-level">Level</th>
-                    <th>Message</th>
+                    <th scope="col" class="col-time">Timestamp</th>
+                    <th scope="col" class="col-level">Level</th>
+                    <th scope="col">Message</th>
                 </tr>
             </thead>
             <tbody id="logTableBody">

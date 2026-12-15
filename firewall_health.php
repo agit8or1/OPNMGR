@@ -157,8 +157,8 @@ include __DIR__ . '/inc/header.php';
         <div class="table-responsive">
             <table class="table table-sm mb-0 align-middle">
                 <thead><tr>
-                    <th>Firewall</th><th>Customer</th><th>Certificate</th><th>Issuer</th>
-                    <th>Expires</th><th>Days</th>
+                    <th scope="col">Firewall</th><th scope="col">Customer</th><th scope="col">Certificate</th><th scope="col">Issuer</th>
+                    <th scope="col">Expires</th><th scope="col">Days</th>
                 </tr></thead>
                 <tbody>
                 <?php foreach ($expiring as $c):
@@ -188,8 +188,8 @@ include __DIR__ . '/inc/header.php';
         <div class="table-responsive">
             <table class="table table-sm mb-0 align-middle">
                 <thead><tr>
-                    <th>Firewall</th><th>Agent</th><th>Last check-in</th><th>Auth</th>
-                    <th>Signing</th><th>Clock skew</th><th>Last update</th>
+                    <th scope="col">Firewall</th><th scope="col">Agent</th><th scope="col">Last check-in</th><th scope="col">Auth</th>
+                    <th scope="col">Signing</th><th scope="col">Clock skew</th><th scope="col">Last update</th>
                 </tr></thead>
                 <tbody>
                 <?php foreach ($agents as $a): ?>
@@ -249,8 +249,8 @@ include __DIR__ . '/inc/header.php';
         <div class="table-responsive">
             <table class="table table-sm table-hover align-middle mb-0">
                 <thead><tr>
-                    <th>Firewall</th><th>Customer / Site</th><th>Gateways</th><th>VPN</th>
-                    <th>Services</th><th>Certificates</th><th>HA</th><th>Agent</th><th></th>
+                    <th scope="col">Firewall</th><th scope="col">Customer / Site</th><th scope="col">Gateways</th><th scope="col">VPN</th>
+                    <th scope="col">Services</th><th scope="col">Certificates</th><th scope="col">HA</th><th scope="col">Agent</th><th scope="col"><span class="visually-hidden">Actions</span></th>
                 </tr></thead>
                 <tbody>
                 <?php if (!$fleet): ?>
@@ -346,8 +346,8 @@ include __DIR__ . '/inc/header.php';
             <h6 class="small text-uppercase text-muted">Gateways</h6>
             <div class="table-responsive mb-3">
                 <table class="table table-sm mb-0">
-                    <thead><tr><th>Name</th><th>Interface</th><th>Address</th><th>Status</th>
-                               <th>Latency</th><th>Loss</th><th>Default</th></tr></thead>
+                    <thead><tr><th scope="col">Name</th><th scope="col">Interface</th><th scope="col">Address</th><th scope="col">Status</th>
+                               <th scope="col">Latency</th><th scope="col">Loss</th><th scope="col">Default</th></tr></thead>
                     <tbody>
                     <?php foreach ($h['gateways'] as $g): $sev = health_gateway_severity($g); ?>
                         <tr>
@@ -371,8 +371,8 @@ include __DIR__ . '/inc/header.php';
             <h6 class="small text-uppercase text-muted">VPN tunnels</h6>
             <div class="table-responsive mb-3">
                 <table class="table table-sm mb-0">
-                    <thead><tr><th>Type</th><th>Name</th><th>Peer / endpoint</th><th>Status</th>
-                               <th>Handshake</th><th>RX</th><th>TX</th></tr></thead>
+                    <thead><tr><th scope="col">Type</th><th scope="col">Name</th><th scope="col">Peer / endpoint</th><th scope="col">Status</th>
+                               <th scope="col">Handshake</th><th scope="col">RX</th><th scope="col">TX</th></tr></thead>
                     <tbody>
                     <?php foreach ($h['vpn'] as $v): ?>
                         <tr>
@@ -429,7 +429,7 @@ include __DIR__ . '/inc/header.php';
                 <div class="col-md-6 mb-3">
                     <h6 class="small text-uppercase text-muted">CARP / HA</h6>
                     <table class="table table-sm mb-0">
-                        <thead><tr><th>VHID</th><th>Interface</th><th>Address</th><th>State</th></tr></thead>
+                        <thead><tr><th scope="col">VHID</th><th scope="col">Interface</th><th scope="col">Address</th><th scope="col">State</th></tr></thead>
                         <tbody>
                         <?php foreach ($h['carp'] as $c): ?>
                             <tr>
@@ -451,7 +451,7 @@ include __DIR__ . '/inc/header.php';
             <h6 class="small text-uppercase text-muted">Certificates</h6>
             <div class="table-responsive">
                 <table class="table table-sm mb-0">
-                    <thead><tr><th>Name</th><th>Type</th><th>Issuer</th><th>Expires</th><th>Days remaining</th></tr></thead>
+                    <thead><tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Issuer</th><th scope="col">Expires</th><th scope="col">Days remaining</th></tr></thead>
                     <tbody>
                     <?php foreach ($h['certificates'] as $c):
                         $certUsed = health_cert_in_use($c);

@@ -80,7 +80,7 @@ include __DIR__ . '/inc/header.php';
             <form method="post" class="row g-2 align-items-end">
                 <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
                 <div class="col-md-2">
-                    <label class="form-label small mb-1">Applies to</label>
+                    <label for="mwScope" class="form-label small mb-1">Applies to</label>
                     <select name="scope" id="mwScope" class="form-select form-select-sm" required>
                         <option value="firewall">Firewall</option>
                         <option value="site">Site</option>
@@ -88,19 +88,19 @@ include __DIR__ . '/inc/header.php';
                     </select>
                 </div>
                 <div class="col-md-3">
-                    <label class="form-label small mb-1">Target</label>
+                    <label for="mwTargetFirewall" class="form-label small mb-1">Target</label>
                     <select name="scope_id" id="mwTargetFirewall" class="form-select form-select-sm mw-target" required>
                         <?php foreach ($firewalls as $f): ?>
                             <option value="<?php echo (int)$f['id']; ?>"><?php echo htmlspecialchars($f['hostname']); ?></option>
                         <?php endforeach; ?>
                     </select>
-                    <select name="scope_id" id="mwTargetSite" class="form-select form-select-sm mw-target d-none" disabled>
+                    <select name="scope_id" id="mwTargetSite" class="form-select form-select-sm mw-target d-none" disabled aria-label="Target site">
                         <?php foreach ($sites as $s): ?>
                             <option value="<?php echo (int)$s['id']; ?>">
                                 <?php echo htmlspecialchars($s['customer_name'] . ' / ' . $s['name']); ?></option>
                         <?php endforeach; ?>
                     </select>
-                    <select name="scope_id" id="mwTargetCustomer" class="form-select form-select-sm mw-target d-none" disabled>
+                    <select name="scope_id" id="mwTargetCustomer" class="form-select form-select-sm mw-target d-none" disabled aria-label="Target customer">
                         <?php foreach ($customers as $c): ?>
                             <option value="<?php echo (int)$c['id']; ?>"><?php echo htmlspecialchars($c['name']); ?></option>
                         <?php endforeach; ?>
@@ -116,7 +116,7 @@ include __DIR__ . '/inc/header.php';
                 </div>
                 <div class="col-md-2">
                     <label class="form-label small mb-1">Reason</label>
-                    <input type="text" name="reason" class="form-control form-control-sm" placeholder="e.g. firmware upgrade">
+                    <input aria-label="Reason" type="text" name="reason" class="form-control form-control-sm" placeholder="e.g. firmware upgrade">
                 </div>
                 <div class="col-md-1 d-grid">
                     <button class="btn btn-primary btn-sm" name="create" aria-label="Create maintenance window" title="Create maintenance window"><i class="fas fa-plus" aria-hidden="true"></i></button>
@@ -145,8 +145,8 @@ include __DIR__ . '/inc/header.php';
         <div class="table-responsive">
             <table class="table table-sm table-hover align-middle mb-0">
                 <thead><tr>
-                    <th>Status</th><th>Scope</th><th>Target</th><th>Starts</th><th>Ends</th>
-                    <th>Reason</th><th>Alerts</th><th>Created by</th><th></th>
+                    <th scope="col">Status</th><th scope="col">Scope</th><th scope="col">Target</th><th scope="col">Starts</th><th scope="col">Ends</th>
+                    <th scope="col">Reason</th><th scope="col">Alerts</th><th scope="col">Created by</th><th scope="col"><span class="visually-hidden">Actions</span></th>
                 </tr></thead>
                 <tbody>
                 <?php if (!$windows): ?>

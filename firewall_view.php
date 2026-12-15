@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/inc/bootstrap.php';
+require_once __DIR__ . '/inc/tag_colour.php';
 requireLogin();
 
 $message = '';
@@ -116,7 +117,7 @@ include __DIR__ . '/inc/header.php';
                 <div class="row">
                     <div class="col-md-6">
                         <div class="card p-3">
-                            <h6 class="mb-3">Basic Information</h6>
+                            <h2 class="h6 mb-3">Basic Information</h2>
                             <div class="mb-2">
                                 <strong>Hostname:</strong>
                                 <span class="text-muted"><?php echo htmlspecialchars($firewall['hostname']); ?></span>
@@ -154,7 +155,7 @@ include __DIR__ . '/inc/header.php';
                     </div>
                     <div class="col-md-6">
                         <div class="card p-3">
-                            <h6 class="mb-3">Customer Information</h6>
+                            <h2 class="h6 mb-3">Customer Information</h2>
                             <?php if (!empty($firewall['customer_name'])): ?>
                             <div class="mb-2">
                                 <strong>Customer Name:</strong>
@@ -175,7 +176,7 @@ include __DIR__ . '/inc/header.php';
                                 $tag_colors = explode(', ', $firewall['tag_colors']);
                                 foreach ($tag_names as $index => $tag_name): 
                                 ?>
-                                    <span class="badge me-1" style="background-color: <?php echo htmlspecialchars($tag_colors[$index]); ?>; color: var(--cs-color-text-primary);">
+                                    <span class="badge me-1 <?php echo tag_text_class($tag_colors[$index] ?? ''); ?>" style="background-color: <?php echo htmlspecialchars($tag_colors[$index]); ?>;">
                                         <?php echo htmlspecialchars($tag_name); ?>
                                     </span>
                                 <?php endforeach; ?>
@@ -196,9 +197,9 @@ include __DIR__ . '/inc/header.php';
                     <div class="col-md-12">
                         <div class="card p-3">
                             <div class="d-flex justify-content-between align-items-center mb-3">
-                                <h6 class="mb-0">
+                                <h2 class="h6 mb-0">
                                     <i class="fas fa-save me-2"></i>Configuration Backups
-                                </h6>
+                                </h2>
                                 <button type="button" class="btn btn-success btn-sm" onclick="createBackup()">
                                     <i class="fas fa-plus me-1"></i>Create New Backup
                                 </button>
@@ -216,11 +217,11 @@ include __DIR__ . '/inc/header.php';
                                     <table class="table table-hover">
                                         <thead>
                                             <tr>
-                                                <th>Date Created</th>
-                                                <th>Type</th>
-                                                <th>Size</th>
-                                                <th>Description</th>
-                                                <th class="text-end">Actions</th>
+                                                <th scope="col">Date Created</th>
+                                                <th scope="col">Type</th>
+                                                <th scope="col">Size</th>
+                                                <th scope="col">Description</th>
+                                                <th scope="col" class="text-end">Actions</th>
                                             </tr>
                                         </thead>
                                         <tbody id="backupsTableBody">
@@ -241,12 +242,12 @@ include __DIR__ . '/inc/header.php';
 </div>
 
 <!-- Edit Modal -->
-<div class="modal fade" id="editFirewallModal" tabindex="-1">
+<div class="modal fade" id="editFirewallModal" tabindex="-1" aria-labelledby="editFirewallModal-title">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header border-secondary">
-                <h5 class="modal-title">Edit Firewall</h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                <h2 id="editFirewallModal-title" class="h5 modal-title">Edit Firewall</h2>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form method="post">
                 <div class="modal-body">
@@ -298,8 +299,8 @@ include __DIR__ . '/inc/header.php';
                             $selected_tag_ids = !empty($firewall['tag_ids']) ? explode(',', $firewall['tag_ids']) : [];
                             foreach ($all_tags as $tag): 
                             ?>
-                                <option value="<?php echo $tag['id']; ?>" 
-                                        style="background-color: <?php echo htmlspecialchars($tag['color']); ?>; color: var(--cs-color-text-primary);"
+                                <option value="<?php echo $tag['id']; ?>" class="<?php echo tag_text_class($tag['color']); ?>"
+                                        style="background-color: <?php echo htmlspecialchars($tag['color']); ?>;"
                                         <?php echo in_array($tag['id'], $selected_tag_ids) ? 'selected' : ''; ?>>
                                     <?php echo htmlspecialchars($tag['name']); ?>
                                 </option>
@@ -336,12 +337,12 @@ async function uninstallAgent() {
         // Show the command to the user
         const modal = document.createElement("div");
         modal.innerHTML = `
-            <div class="modal fade" id="uninstallModal" tabindex="-1">
+            <div class="modal fade" id="uninstallModal" tabindex="-1" aria-labelledby="uninstallModal-title">
                 <div class="modal-dialog">
                     <div class="modal-content">
                         <div class="modal-header">
-                            <h5 class="modal-title">Uninstall Agent Command</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                            <h2 id="uninstallModal-title" class="h5 modal-title">Uninstall Agent Command</h2>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                         </div>
                         <div class="modal-body">
                             <p>Run this command on your firewall to uninstall the agent:</p>

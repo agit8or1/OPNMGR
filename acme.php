@@ -77,16 +77,16 @@ include __DIR__ . '/inc/header.php';
 <div class="row">
   <div class="col-md-12">
     <div class="card p-3">
-      <h5>ACME / Certificates</h5>
+      <h2 class="h5">ACME / Certificates</h2>
       <form method="post">
         <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
         <div class="mb-2">
           <label class="form-label">Domain</label>
-          <input name="acme_domain" class="form-control" value="<?php echo htmlspecialchars($acme_domain); ?>">
+          <input aria-label="Domain" name="acme_domain" class="form-control" value="<?php echo htmlspecialchars($acme_domain); ?>">
         </div>
         <div class="mb-2">
           <label class="form-label">Email</label>
-          <input name="acme_email" class="form-control" value="<?php echo htmlspecialchars($acme_email); ?>">
+          <input aria-label="Email" name="acme_email" class="form-control" value="<?php echo htmlspecialchars($acme_email); ?>">
         </div>
         <div class="d-flex gap-2 align-items-center">
           <button class="btn btn-primary" name="save_acme" value="1">Save</button>

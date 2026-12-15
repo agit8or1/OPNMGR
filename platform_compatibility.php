@@ -82,13 +82,13 @@ include __DIR__ . '/inc/header.php';
     </div>
 
     <div class="card mb-3"><div class="card-body">
-        <h6 class="text-uppercase text-muted small">Fleet</h6>
+        <h2 class="h6 text-uppercase text-muted small">Fleet</h2>
         <div class="table-responsive">
         <table class="table table-sm align-middle small">
             <thead><tr>
-                <th>Firewall</th><th>Customer</th><th>Platform</th><th>Verified</th>
+                <th scope="col">Firewall</th><th scope="col">Customer</th><th scope="col">Platform</th><th scope="col">Verified</th>
                 <?php foreach ($catalog as $k => $meta): ?>
-                    <th class="text-center th-vertical" title="<?php echo htmlspecialchars($meta['label']); ?>">
+                    <th scope="col" class="text-center th-vertical" title="<?php echo htmlspecialchars($meta['label']); ?>">
                         <?php echo htmlspecialchars($meta['label']); ?></th>
                 <?php endforeach; ?>
             </tr></thead>
@@ -114,13 +114,13 @@ include __DIR__ . '/inc/header.php';
     </div></div>
 
     <div class="card"><div class="card-body">
-        <h6 class="text-uppercase text-muted small">Implementation matrix (independent of any device)</h6>
+        <h2 class="h6 text-uppercase text-muted small">Implementation matrix (independent of any device)</h2>
         <p class="small text-muted">Supported here means implemented and validated; on a device it can still be
             unavailable (missing probe/dependency) or stale. pfSense columns show what is implemented — none of it has
             been exercised on a live pfSense device by this project unless a lab validation is recorded.</p>
         <div class="table-responsive">
         <table class="table table-sm small">
-            <thead><tr><th>Capability</th><?php foreach ($matrixPlatforms as $label => $_): ?><th><?php echo $label; ?></th><?php endforeach; ?></tr></thead>
+            <thead><tr><th scope="col">Capability</th><?php foreach ($matrixPlatforms as $label => $_): ?><th scope="col"><?php echo $label; ?></th><?php endforeach; ?></tr></thead>
             <tbody>
             <?php foreach ($catalog as $cap => $meta): ?>
                 <tr>

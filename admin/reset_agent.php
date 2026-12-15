@@ -96,14 +96,14 @@ $firewalls = $stmt->fetchAll();
         <?php if ($success_message): ?>
             <div class="alert alert-success alert-dismissible fade show">
                 <i class="fas fa-check-circle"></i> <?= htmlspecialchars($success_message) ?>
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
         <?php endif; ?>
 
         <?php if ($error_message): ?>
             <div class="alert alert-warning alert-dismissible fade show">
                 <i class="fas fa-exclamation-triangle"></i> <?= htmlspecialchars($error_message) ?>
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
         <?php endif; ?>
 
@@ -127,14 +127,14 @@ $firewalls = $stmt->fetchAll();
                     <table class="table table-hover">
                         <thead>
                             <tr>
-                                <th>ID</th>
-                                <th>Hostname</th>
-                                <th>WAN IP</th>
-                                <th>Status</th>
-                                <th>Last Check-In</th>
-                                <th>Hours Stale</th>
-                                <th>Agent Version</th>
-                                <th>Action</th>
+                                <th scope="col">ID</th>
+                                <th scope="col">Hostname</th>
+                                <th scope="col">WAN IP</th>
+                                <th scope="col">Status</th>
+                                <th scope="col">Last Check-In</th>
+                                <th scope="col">Hours Stale</th>
+                                <th scope="col">Agent Version</th>
+                                <th scope="col">Action</th>
                             </tr>
                         </thead>
                         <tbody>

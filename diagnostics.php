@@ -15,9 +15,9 @@ include __DIR__ . '/inc/header.php';
     <div class="col-md-6">
         <div class="card">
             <div class="card-header">
-                <h5 class="card-title mb-0">
+                <h2 class="h5 card-title mb-0">
                     <i class="fas fa-robot me-2"></i>Agent Status
-                </h5>
+                </h2>
             </div>
             <div class="card-body">
                 <?php
@@ -44,10 +44,10 @@ include __DIR__ . '/inc/header.php';
                     <table class="table table-sm">
                         <thead>
                             <tr>
-                                <th>Firewall</th>
-                                <th>Last Checkin</th>
-                                <th>Minutes Ago</th>
-                                <th>Status</th>
+                                <th scope="col">Firewall</th>
+                                <th scope="col">Last Checkin</th>
+                                <th scope="col">Minutes Ago</th>
+                                <th scope="col">Status</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -80,9 +80,9 @@ include __DIR__ . '/inc/header.php';
     <div class="col-md-6">
         <div class="card">
             <div class="card-header">
-                <h5 class="card-title mb-0">
+                <h2 class="h5 card-title mb-0">
                     <i class="fas fa-network-wired me-2"></i>Proxy Status
-                </h5>
+                </h2>
             </div>
             <div class="card-body">
                 <?php
@@ -103,10 +103,10 @@ include __DIR__ . '/inc/header.php';
                     <table class="table table-sm">
                         <thead>
                             <tr>
-                                <th>Firewall</th>
-                                <th>Target IP</th>
-                                <th>Port</th>
-                                <th>Test</th>
+                                <th scope="col">Firewall</th>
+                                <th scope="col">Target IP</th>
+                                <th scope="col">Port</th>
+                                <th scope="col">Test</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -135,9 +135,9 @@ include __DIR__ . '/inc/header.php';
 <!-- Connection Test -->
 <div class="card mt-4">
     <div class="card-header">
-        <h5 class="card-title mb-0">
+        <h2 class="h5 card-title mb-0">
             <i class="fas fa-plug me-2"></i>Connection Tests
-        </h5>
+        </h2>
     </div>
     <div class="card-body">
         <div class="row">
@@ -159,8 +159,8 @@ include __DIR__ . '/inc/header.php';
         </div>
         
         <div class="mt-3">
-            <h6>Test Results:</h6>
-            <div id="test-results" class="border rounded p-3 diag-results text-mono text-pre-wrap"></div>
+            <h3 class="h6">Test Results:</h3>
+            <div id="test-results" class="border rounded p-3 diag-results text-mono text-pre-wrap" role="log" aria-label="Test results"></div>
         </div>
     </div>
 </div>

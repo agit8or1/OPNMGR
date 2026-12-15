@@ -669,6 +669,10 @@ jobs:
       - name: Design system suite
         run: php tests/design_system_test.php
 
+      # Accessibility patterns found by the axe-core run (scripts/ui_check.js UI_AXE=1, needs a browser), pinned in source.
+      - name: Accessibility suite
+        run: php tests/accessibility_test.php
+
       # One enrolment token, one agent - with several requests racing for it.
       - name: Enrolment token concurrency suite
         run: php tests/enrollment_race_test.php

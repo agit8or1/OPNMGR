@@ -150,7 +150,7 @@ require_once __DIR__ . '/inc/header.php';
                     <!-- Add Customer Section -->
                     <?php if ($can_manage): ?>
                     <div class="mb-4">
-                        <h6>Add New Customer</h6>
+                        <h2 class="h6">Add New Customer</h2>
                         <form method="post" class="row g-3">
                             <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
                             <div class="col-md-3">
@@ -174,7 +174,7 @@ require_once __DIR__ . '/inc/header.php';
                                 <input type="text" class="form-control" name="code" placeholder="Code (e.g. ACME)" maxlength="32">
                             </div>
                             <div class="col-md-3">
-                                <select class="form-select" name="timezone">
+                                <select class="form-select" name="timezone" aria-label="Timezone (optional)">
                                     <option value="">Timezone (optional)</option>
                                     <?php foreach (timezone_identifiers_list() as $tz): ?>
                                         <option value="<?php echo htmlspecialchars($tz); ?>"><?php echo htmlspecialchars($tz); ?></option>
@@ -211,19 +211,19 @@ require_once __DIR__ . '/inc/header.php';
                     <hr>
                     
                     <!-- Customers List -->
-                    <h6>Current Customers</h6>
+                    <h2 class="h6">Current Customers</h2>
                     <div class="table-responsive">
                         <table class="table table-hover">
                             <thead>
                                 <tr>
-                                    <th>Name</th>
-                                    <th>Code</th>
-                                    <th>Contact</th>
-                                    <th>Timezone</th>
-                                    <th>Maintenance</th>
-                                    <th>Sites</th>
-                                    <th>Firewalls</th>
-                                    <th>Actions</th>
+                                    <th scope="col">Name</th>
+                                    <th scope="col">Code</th>
+                                    <th scope="col">Contact</th>
+                                    <th scope="col">Timezone</th>
+                                    <th scope="col">Maintenance</th>
+                                    <th scope="col">Sites</th>
+                                    <th scope="col">Firewalls</th>
+                                    <th scope="col">Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -323,12 +323,12 @@ require_once __DIR__ . '/inc/header.php';
 </div>
 
 <!-- Edit Customer Modal -->
-<div class="modal fade" id="editCustomerModal" tabindex="-1">
+<div class="modal fade" id="editCustomerModal" tabindex="-1" aria-labelledby="editCustomerModal-title">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Edit Customer</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <h2 id="editCustomerModal-title" class="h5 modal-title">Edit Customer</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
                 <form id="editCustomerForm" method="post">
@@ -401,11 +401,11 @@ require_once __DIR__ . '/inc/header.php';
 
 
 <!-- Edit Site Modal (3.90.1) -->
-<div class="modal fade" id="editSiteModal" tabindex="-1">
+<div class="modal fade" id="editSiteModal" tabindex="-1" aria-labelledby="editSiteModal-title">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Edit Site</h5>
+                <h2 id="editSiteModal-title" class="h5 modal-title">Edit Site</h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
@@ -471,7 +471,7 @@ function editCustomer(customerId) {
             document.getElementById('editCode').value = data.code || '';
             document.getElementById('editTimezone').value = data.timezone || '';
             document.getElementById('editTags').value = data.tags || '';
-            // TIME columns come back as HH:MM:SS; <input type="time"> wants HH:MM.
+            // TIME columns come back as HH:MM:SS; a time input wants HH:MM.
             document.getElementById('editMwStart').value = (data.maintenance_window_start || '').substring(0, 5);
             document.getElementById('editMwEnd').value = (data.maintenance_window_end || '').substring(0, 5);
             document.getElementById('editIsActive').checked = String(data.is_active) === '1';

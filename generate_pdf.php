@@ -315,7 +315,7 @@ function generateAboutContent($current_version) {
     <div id="platform-info">
         <h1>📋 Platform Information</h1>
         <table>
-            <tr><th style="width: 200px;">Property</th><th>Value</th></tr>
+            <tr><th scope="col" style="width: 200px;">Property</th><th scope="col">Value</th></tr>
             <tr><td><strong>Current Version</strong></td><td><?php echo htmlspecialchars($current_version['version'] ?? '2.0.0'); ?></td></tr>
             <tr><td><strong>Release Date</strong></td><td><?php echo date('F j, Y', strtotime($current_version['release_date'] ?? 'now')); ?></td></tr>
             <tr><td><strong>Status</strong></td><td>Production Ready</td></tr>
@@ -326,7 +326,7 @@ function generateAboutContent($current_version) {
     <div id="system-stats">
         <h1>📊 System Statistics</h1>
         <table>
-            <tr><th style="width: 200px;">Metric</th><th>Count</th><th>Description</th></tr>
+            <tr><th scope="col" style="width: 200px;">Metric</th><th scope="col">Count</th><th scope="col">Description</th></tr>
             <tr><td><strong>Total Firewalls</strong></td><td><?php echo $firewall_count; ?></td><td>Number of managed firewall instances</td></tr>
             <tr><td><strong>Open Issues</strong></td><td><?php echo $open_bugs; ?></td><td>Bug reports requiring attention</td></tr>
             <tr><td><strong>Pending Tasks</strong></td><td><?php echo $pending_todos; ?></td><td>Development tasks in progress</td></tr>
@@ -404,7 +404,7 @@ function generateFeaturesContent() {
     <div id="firewall-mgmt">
         <h1>🔥 Firewall Management</h1>
         <table>
-            <tr><th>Feature</th><th>Description</th><th>Benefits</th></tr>
+            <tr><th scope="col">Feature</th><th scope="col">Description</th><th scope="col">Benefits</th></tr>
             <tr><td><strong>Multi-Firewall Dashboard</strong></td><td>Centralized view of all managed firewalls with real-time status</td><td>Single pane of glass for operations</td></tr>
             <tr><td><strong>Agent Management</strong></td><td>Install and manage monitoring agents on OPNsense firewalls</td><td>Automated deployment and updates</td></tr>
             <tr><td><strong>Bulk Operations</strong></td><td>Perform actions on multiple firewalls simultaneously</td><td>Improved operational efficiency</td></tr>
@@ -416,7 +416,7 @@ function generateFeaturesContent() {
     <div id="backup-recovery">
         <h1>💾 Backup & Recovery</h1>
         <table>
-            <tr><th>Feature</th><th>Description</th><th>Benefits</th></tr>
+            <tr><th scope="col">Feature</th><th scope="col">Description</th><th scope="col">Benefits</th></tr>
             <tr><td><strong>Automated Backups</strong></td><td>Schedule regular configuration backups</td><td>Consistent data protection</td></tr>
             <tr><td><strong>On-Demand Backups</strong></td><td>Create backups before major changes</td><td>Risk mitigation for changes</td></tr>
             <tr><td><strong>Backup Verification</strong></td><td>Ensure backup integrity and completeness</td><td>Reliable recovery capability</td></tr>
@@ -428,7 +428,7 @@ function generateFeaturesContent() {
     <div id="monitoring">
         <h1>📊 Monitoring & Alerting</h1>
         <table>
-            <tr><th>Feature</th><th>Description</th><th>Benefits</th></tr>
+            <tr><th scope="col">Feature</th><th scope="col">Description</th><th scope="col">Benefits</th></tr>
             <tr><td><strong>Real-time Dashboard</strong></td><td>Live system overview with key metrics</td><td>Immediate visibility into system health</td></tr>
             <tr><td><strong>Custom Alerts</strong></td><td>Configurable alert thresholds and notifications</td><td>Proactive issue management</td></tr>
             <tr><td><strong>Email Notifications</strong></td><td>Automated alert delivery via email</td><td>24/7 monitoring without constant watching</td></tr>
@@ -440,7 +440,7 @@ function generateFeaturesContent() {
     <div id="version-mgmt">
         <h1>🔧 Version Management</h1>
         <table>
-            <tr><th>Feature</th><th>Description</th><th>Benefits</th></tr>
+            <tr><th scope="col">Feature</th><th scope="col">Description</th><th scope="col">Benefits</th></tr>
             <tr><td><strong>Change Tracking</strong></td><td>Comprehensive logging of all system changes</td><td>Full audit trail and accountability</td></tr>
             <tr><td><strong>Bug Management</strong></td><td>Track, assign, and resolve issues systematically</td><td>Improved software quality</td></tr>
             <tr><td><strong>Feature Planning</strong></td><td>Todo and task management for development</td><td>Organized development workflow</td></tr>
@@ -452,7 +452,7 @@ function generateFeaturesContent() {
     <div id="customer-mgmt">
         <h1>👥 Customer Management</h1>
         <table>
-            <tr><th>Feature</th><th>Description</th><th>Benefits</th></tr>
+            <tr><th scope="col">Feature</th><th scope="col">Description</th><th scope="col">Benefits</th></tr>
             <tr><td><strong>Multi-Tenant Support</strong></td><td>Separate customer environments and data</td><td>Secure customer isolation</td></tr>
             <tr><td><strong>Instance Deployment</strong></td><td>Automated setup of customer-specific instances</td><td>Rapid customer onboarding</td></tr>
             <tr><td><strong>Update Distribution</strong></td><td>Centralized update management across customers</td><td>Consistent platform versions</td></tr>
@@ -464,7 +464,7 @@ function generateFeaturesContent() {
     <div id="security">
         <h1>🔐 Security Features</h1>
         <table>
-            <tr><th>Feature</th><th>Description</th><th>Benefits</th></tr>
+            <tr><th scope="col">Feature</th><th scope="col">Description</th><th scope="col">Benefits</th></tr>
             <tr><td><strong>Role-Based Access</strong></td><td>Admin, user, and viewer role hierarchies</td><td>Principle of least privilege</td></tr>
             <tr><td><strong>Session Management</strong></td><td>Secure authentication with timeout protection</td><td>Unauthorized access prevention</td></tr>
             <tr><td><strong>Audit Logging</strong></td><td>Comprehensive activity and access logging</td><td>Security forensics and compliance</td></tr>
@@ -476,7 +476,7 @@ function generateFeaturesContent() {
     <div id="api">
         <h1>🔌 API Integration</h1>
         <table>
-            <tr><th>Feature</th><th>Description</th><th>Benefits</th></tr>
+            <tr><th scope="col">Feature</th><th scope="col">Description</th><th scope="col">Benefits</th></tr>
             <tr><td><strong>RESTful APIs</strong></td><td>Modern API architecture with JSON responses</td><td>Easy integration with external systems</td></tr>
             <tr><td><strong>Update APIs</strong></td><td>Automated update distribution endpoints</td><td>Seamless platform maintenance</td></tr>
             <tr><td><strong>Monitoring APIs</strong></td><td>Real-time data access for external monitoring</td><td>Integration with existing monitoring tools</td></tr>
@@ -531,7 +531,7 @@ function generateChangelogContent() {
         <h1>📦 Version <?php echo htmlspecialchars($version['version']); ?></h1>
         
         <table style="margin-bottom: 20px;">
-            <tr><th style="width: 150px;">Property</th><th>Value</th></tr>
+            <tr><th scope="col" style="width: 150px;">Property</th><th scope="col">Value</th></tr>
             <tr><td><strong>Status</strong></td><td><?php echo ucfirst($version['status']); ?></td></tr>
             <tr><td><strong>Release Date</strong></td><td><?php echo $version['release_date'] ? date('F j, Y', strtotime($version['release_date'])) : 'Not released'; ?></td></tr>
             <tr><td><strong>Features Added</strong></td><td><?php echo $version['features_completed']; ?> features</td></tr>
@@ -543,7 +543,7 @@ function generateChangelogContent() {
         <?php if (isset($change_entries[$version['version']])): ?>
         <h2>🔄 Changes in This Version</h2>
         <table>
-            <tr><th>Type</th><th>Component</th><th>Change</th><th>Author</th></tr>
+            <tr><th scope="col">Type</th><th scope="col">Component</th><th scope="col">Change</th><th scope="col">Author</th></tr>
             <?php foreach ($change_entries[$version['version']] as $entry): ?>
             <tr>
                 <td>
@@ -603,7 +603,7 @@ function generateDocumentationContent() {
         
         <h2>System Requirements</h2>
         <table>
-            <tr><th>Component</th><th>Requirement</th><th>Notes</th></tr>
+            <tr><th scope="col">Component</th><th scope="col">Requirement</th><th scope="col">Notes</th></tr>
             <tr><td>Server OS</td><td>Ubuntu 20.04+ or CentOS 8+</td><td>Linux-based server required</td></tr>
             <tr><td>Database</td><td>MySQL 8.0+ or MariaDB 10.5+</td><td>Full UTF-8 support required</td></tr>
             <tr><td>Web Server</td><td>Apache 2.4+ or Nginx 1.18+</td><td>HTTPS recommended for production</td></tr>
@@ -647,7 +647,7 @@ function generateDocumentationContent() {
 
         <h2>Status Indicators</h2>
         <table>
-            <tr><th>Status</th><th>Indicator</th><th>Description</th></tr>
+            <tr><th scope="col">Status</th><th scope="col">Indicator</th><th scope="col">Description</th></tr>
             <tr><td>Online</td><td>🟢 Green</td><td>Firewall responding normally</td></tr>
             <tr><td>Warning</td><td>🟡 Yellow</td><td>Minor issues detected, operational</td></tr>
             <tr><td>Offline</td><td>🔴 Red</td><td>Firewall not responding</td></tr>
@@ -732,7 +732,7 @@ function generateDocumentationContent() {
         
         <h2>Common Issues</h2>
         <table>
-            <tr><th>Issue</th><th>Symptoms</th><th>Solution</th></tr>
+            <tr><th scope="col">Issue</th><th scope="col">Symptoms</th><th scope="col">Solution</th></tr>
             <tr><td>Firewall Shows Offline</td><td>Red status indicator, no response</td><td>Check network connectivity and SSH access credentials</td></tr>
             <tr><td>Agent Installation Fails</td><td>Installation timeout or error messages</td><td>Verify SSH credentials and firewall accessibility</td></tr>
             <tr><td>Backup Operation Fails</td><td>Backup job shows failed status</td><td>Check disk space on both firewall and management server</td></tr>
@@ -742,7 +742,7 @@ function generateDocumentationContent() {
 
         <h2>Log File Locations</h2>
         <table>
-            <tr><th>Component</th><th>Log Location</th><th>Purpose</th></tr>
+            <tr><th scope="col">Component</th><th scope="col">Log Location</th><th scope="col">Purpose</th></tr>
             <tr><td>Application</td><td>/var/log/opnsense-deploy.log</td><td>General application events</td></tr>
             <tr><td>Web Server</td><td>/var/log/apache2/ or /var/log/nginx/</td><td>HTTP access and error logs</td></tr>
             <tr><td>Database</td><td>/var/log/mysql/error.log</td><td>Database errors and warnings</td></tr>
@@ -766,14 +766,14 @@ function generateDocumentationContent() {
         
         <h2>Update Management APIs</h2>
         <table>
-            <tr><th>Endpoint</th><th>Method</th><th>Description</th></tr>
+            <tr><th scope="col">Endpoint</th><th scope="col">Method</th><th scope="col">Description</th></tr>
             <tr><td>/api/updates/check.php</td><td>POST</td><td>Check for available updates</td></tr>
             <tr><td>/api/updates/download.php</td><td>POST</td><td>Download and apply updates</td></tr>
         </table>
 
         <h2>Firewall Management APIs</h2>
         <table>
-            <tr><th>Endpoint</th><th>Method</th><th>Description</th></tr>
+            <tr><th scope="col">Endpoint</th><th scope="col">Method</th><th scope="col">Description</th></tr>
             <tr><td>/api/firewalls/list.php</td><td>GET</td><td>List all managed firewalls</td></tr>
             <tr><td>/api/firewalls/status.php</td><td>GET</td><td>Get firewall status information</td></tr>
             <tr><td>/api/firewalls/backup.php</td><td>POST</td><td>Initiate firewall backup</td></tr>

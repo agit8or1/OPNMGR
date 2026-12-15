@@ -1184,7 +1184,7 @@ pre code {
 .la-tile { cursor: pointer; transition: transform .08s ease, box-shadow .12s ease; }
 .la-tile:hover { transform: translateY(-1px); box-shadow: 0 2px 10px rgba(0,0,0,.18); }
 .la-tile:focus-visible { outline: 2px solid var(--accent, #3b82f6); outline-offset: 2px; }
-.la-tile .la-tile-hint { display: block; margin-top: 4px; font-size: .7rem; opacity: .65; }
+.la-tile .la-tile-hint { display: block; margin-top: 4px; font-size: .75rem; }   /* no opacity: muted text at full strength is 4.5:1 (ui.accessibility) */
 .la-tile.open .la-tile-hint i { transform: rotate(180deg); display: inline-block; }
 .la-panel {
     margin: 0 0 .75rem 0;

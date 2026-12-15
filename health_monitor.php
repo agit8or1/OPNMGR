@@ -23,8 +23,8 @@ include __DIR__ . '/inc/header.php';
                     <div class="card text-center" id="cpuCard">
                         <div class="card-body">
                             <i class="bi bi-cpu display-4 text-primary"></i>
-                            <h5 class="card-title mt-2">CPU Usage</h5>
-                            <h3 class="mb-0" id="cpuUsage">N/A</h3>
+                            <h2 class="h5 card-title mt-2">CPU Usage</h2>
+                            <div class="h3 mb-0" id="cpuUsage">N/A</div>
                             <small class="text-muted" id="cpuStatus">Not monitored</small>
                         </div>
                     </div>
@@ -33,8 +33,8 @@ include __DIR__ . '/inc/header.php';
                     <div class="card text-center" id="memoryCard">
                         <div class="card-body">
                             <i class="bi bi-memory display-4 text-info"></i>
-                            <h5 class="card-title mt-2">Memory</h5>
-                            <h3 class="mb-0" id="memoryUsage">N/A</h3>
+                            <h2 class="h5 card-title mt-2">Memory</h2>
+                            <div class="h3 mb-0" id="memoryUsage">N/A</div>
                             <small class="text-muted" id="memoryStatus">Not monitored</small>
                         </div>
                     </div>
@@ -43,8 +43,8 @@ include __DIR__ . '/inc/header.php';
                     <div class="card text-center" id="diskCard">
                         <div class="card-body">
                             <i class="bi bi-hdd display-4 text-warning"></i>
-                            <h5 class="card-title mt-2">Disk Space</h5>
-                            <h3 class="mb-0" id="diskUsage">N/A</h3>
+                            <h2 class="h5 card-title mt-2">Disk Space</h2>
+                            <div class="h3 mb-0" id="diskUsage">N/A</div>
                             <small class="text-muted" id="diskStatus">Not monitored</small>
                         </div>
                     </div>
@@ -53,8 +53,8 @@ include __DIR__ . '/inc/header.php';
                     <div class="card text-center" id="loadCard">
                         <div class="card-body">
                             <i class="bi bi-speedometer2 display-4 text-success"></i>
-                            <h5 class="card-title mt-2">Load Average</h5>
-                            <h3 class="mb-0" id="loadAverage">N/A</h3>
+                            <h2 class="h5 card-title mt-2">Load Average</h2>
+                            <div class="h3 mb-0" id="loadAverage">N/A</div>
                             <small class="text-muted" id="loadStatus">Not monitored</small>
                         </div>
                     </div>
@@ -64,7 +64,7 @@ include __DIR__ . '/inc/header.php';
             <!-- System Services -->
             <div class="card mb-4">
                 <div class="card-header">
-                    <h5 class="mb-0"><i class="bi bi-gear"></i> System Services</h5>
+                    <h2 class="h5 mb-0"><i class="bi bi-gear"></i> System Services</h2>
                 </div>
                 <div class="card-body">
                     <div id="servicesContent">
@@ -81,7 +81,7 @@ include __DIR__ . '/inc/header.php';
             <!-- System Information -->
             <div class="card mb-4">
                 <div class="card-header">
-                    <h5 class="mb-0"><i class="bi bi-info-circle"></i> System Information</h5>
+                    <h2 class="h5 mb-0"><i class="bi bi-info-circle"></i> System Information</h2>
                 </div>
                 <div class="card-body">
                     <div id="systemInfoContent">
@@ -98,7 +98,7 @@ include __DIR__ . '/inc/header.php';
             <!-- Recent Alerts -->
             <div class="card">
                 <div class="card-header">
-                    <h5 class="mb-0"><i class="bi bi-exclamation-triangle"></i> Recent Alerts</h5>
+                    <h2 class="h5 mb-0"><i class="bi bi-exclamation-triangle"></i> Recent Alerts</h2>
                 </div>
                 <div class="card-body">
                     <div id="alertsContent">
@@ -180,7 +180,7 @@ function escHtml(v) {
                     servicesHtml += '<div class="card h-100 ' + borderClass + '">';
                     servicesHtml += '<div class="card-body">';
                     servicesHtml += '<div class="d-flex justify-content-between align-items-center">';
-                    servicesHtml += '<h6 class="card-title mb-0">' + escHtml(key.replace('_', ' ').toUpperCase()) + '</h6>';
+                    servicesHtml += '<h3 class="h6 card-title mb-0">' + escHtml(key.replace('_', ' ').toUpperCase()) + '</h3>';
                     servicesHtml += '<span class="badge bg-' + statusClass + '">' + escHtml(component.status) + '</span>';
                     servicesHtml += '</div>';
                     servicesHtml += '<p class="card-text mt-2 mb-0">' + escHtml(component.message) + '</p>';
@@ -220,7 +220,7 @@ function escHtml(v) {
                 
                 // Server Information
                 infoHtml += '<div class="col-md-6">';
-                infoHtml += '<h6 class="text-primary"><i class="bi bi-server"></i> Server Information</h6>';
+                infoHtml += '<h3 class="h6 text-primary"><i class="bi bi-server"></i> Server Information</h3>';
                 infoHtml += '<table class="table table-sm">';
                 infoHtml += '<tr><td><strong>Hostname:</strong></td><td>' + escHtml(systemInfo.server.hostname) + '</td></tr>';
                 infoHtml += '<tr><td><strong>OS:</strong></td><td>' + escHtml(systemInfo.server.os) + '</td></tr>';
@@ -231,7 +231,7 @@ function escHtml(v) {
                 
                 // Application Information
                 infoHtml += '<div class="col-md-6">';
-                infoHtml += '<h6 class="text-info"><i class="bi bi-gear"></i> Application Information</h6>';
+                infoHtml += '<h3 class="h6 text-info"><i class="bi bi-gear"></i> Application Information</h3>';
                 infoHtml += '<table class="table table-sm">';
                 infoHtml += '<tr><td><strong>Version:</strong></td><td>' + escHtml(systemInfo.application.version) + '</td></tr>';
                 infoHtml += '<tr><td><strong>Customer:</strong></td><td>' + escHtml(systemInfo.application.customer_name) + '</td></tr>';

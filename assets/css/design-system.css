@@ -118,6 +118,16 @@ html[data-bs-theme] {
   background: transparent !important; color: var(--cs-color-text-primary) !important;
 }
 .card-header.text-white, .card-header .text-white { color: var(--cs-color-text-primary) !important; }
+/* A card filled with a solid colour carries the matching on-solid text colour; the theme text colour was 2.7-4.2:1 on
+   these fills (axe-core, ui.accessibility). Muted text inside follows. */
+.card.bg-primary { color: var(--cs-color-action-primary-text); }
+.card.bg-success { color: var(--cs-color-status-success-on-solid); }
+.card.bg-info { color: var(--cs-color-status-info-on-solid); }
+.card.bg-danger { color: var(--cs-color-status-danger-on-solid); }
+.card.bg-warning { color: var(--cs-color-status-warning-on-solid); }
+.card.bg-primary :where(.card-body, .card-title, h1, h2, h3, h4, h5, h6, .kpi-value, p, small, .text-muted), .card.bg-success :where(.card-body, .card-title, h1, h2, h3, h4, h5, h6, .kpi-value, p, small, .text-muted),
+.card.bg-info :where(.card-body, .card-title, h1, h2, h3, h4, h5, h6, .kpi-value, p, small, .text-muted), .card.bg-danger :where(.card-body, .card-title, h1, h2, h3, h4, h5, h6, .kpi-value, p, small, .text-muted),
+.card.bg-warning :where(.card-body, .card-title, h1, h2, h3, h4, h5, h6, .kpi-value, p, small, .text-muted) { color: inherit !important; }
 
 /* 3. Base ----------------------------------------------------------------------------------------------- */
 html, body { background: var(--cs-color-bg-page); }
@@ -130,6 +140,10 @@ body {
 }
 a { color: var(--cs-color-text-link); }
 a:hover { color: var(--cs-color-text-link-hover); }
+/* ui.accessibility (WCAG 1.4.1, axe link-in-text-block): a plain link inside running text is underlined. Its colour alone is
+   2.4:1 against body text, under the 3:1 that would let colour carry the difference. Links with their own role (buttons, badges,
+   menu, list and table entries) keep their styling. */
+:where(p, li, dd, label, .page-description, .form-text, .act-row .txt) > a:where(:not([class]), .small, .text-info) { text-decoration: underline; text-underline-offset: 2px; }
 h1, .h1 { font-size: var(--cs-font-size-3xl); font-weight: 600; }
 h2, .h2 { font-size: var(--cs-font-size-2xl); font-weight: 600; }
 h3, .h3 { font-size: var(--cs-font-size-xl); font-weight: 600; }
@@ -503,6 +517,9 @@ th[aria-sort] button:focus-visible { box-shadow: var(--om-focus); }
 .toast-container { z-index: var(--cs-z-toast); }
 .pagination { --bs-pagination-bg: var(--cs-color-bg-surface); --bs-pagination-color: var(--cs-color-text-link); --bs-pagination-border-color: var(--cs-color-border-default); --bs-pagination-hover-bg: var(--cs-color-bg-hover); --bs-pagination-hover-color: var(--cs-color-text-link-hover); --bs-pagination-active-bg: var(--cs-color-action-primary-bg); --bs-pagination-active-border-color: var(--cs-color-action-primary-bg); --bs-pagination-disabled-bg: var(--cs-color-bg-sunken); --bs-pagination-disabled-color: var(--cs-color-text-muted); --bs-pagination-font-size: var(--cs-font-size-sm); }
 .list-group { --bs-list-group-bg: var(--cs-color-bg-surface); --bs-list-group-color: var(--cs-color-text-primary); --bs-list-group-border-color: var(--cs-color-border-subtle); --bs-list-group-action-hover-bg: var(--cs-color-bg-hover); --bs-list-group-active-bg: var(--cs-color-bg-selected); --bs-list-group-active-color: var(--cs-color-text-primary); --bs-list-group-active-border-color: var(--cs-color-border-default); }
+/* The legacy stylesheet filled the active item with the accent and white text (2.5:1 in dark, muted text 1.1:1); the
+   active item uses the design system's selected colours instead (axe-core, ui.accessibility). */
+.list-group-item.active { background: var(--bs-list-group-active-bg); border-color: var(--bs-list-group-active-border-color); color: var(--bs-list-group-active-color); }
 .progress { --bs-progress-bg: var(--cs-color-bg-sunken); --bs-progress-bar-bg: var(--cs-color-action-primary-bg); --bs-progress-border-radius: var(--cs-radius-pill); }
 .progress .bg-success { background-color: var(--cs-color-status-success-graphic) !important; }
 .progress .bg-warning { background-color: var(--cs-color-status-warning-graphic) !important; }
