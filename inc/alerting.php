@@ -276,7 +276,7 @@ if (!function_exists('alert_resolve_incident')) {
      *
      * @param array $incident a full alert_incidents row
      */
-    function alert_resolve_incident(array $incident, string $reason, ?string $suppressedReason = null): bool {
+    function alert_resolve_incident(array $incident, string $reason, ?string $suppressedReason = null, bool $byUser = false): bool {
         try {
             $upd = db()->prepare(
                 'UPDATE alert_incidents
@@ -289,12 +289,12 @@ if (!function_exists('alert_resolve_incident')) {
                 return false;
             }
 
-            alert_incident_event((int)$incident['id'], 'resolved', $reason);
+            alert_incident_event((int)$incident['id'], 'resolved', $reason, $byUser ? ($_SESSION['username'] ?? null) : null);
             alert_emit_integration_event('incident.resolved', (int)$incident['id'],
                 ['dedupe_key' => "incident:{$incident['id']}:resolved", 'details' => ['reason' => $reason]]);
 
             audit_log('alert.resolved', [
-                'actor_type'  => 'system',
+                'actor_type'  => $byUser ? 'user' : 'system',   // byUser: a person resolved it (public API, 3.122.0)
                 'object_type' => 'incident',
                 'object_id'   => (string)$incident['id'],
                 'firewall_id' => $incident['firewall_id'] !== null ? (int)$incident['firewall_id'] : null,
@@ -467,13 +467,17 @@ if (!function_exists('alert_incident_in_scope')) {
     }
 }
 
-if (!function_exists('alert_open_incidents')) {
+if (!function_exists('alert_incident_where')) {
     /**
-     * Incidents for the alerts screen.
+     * [WHERE sql, params] for alert_incidents i (LEFT JOIN firewalls f) under $filters, always including the signed-in
+     * user's customer scope. Shared by alert_open_incidents(), alert_incident_count() and alert_incident_page() so a
+     * page and its total can never disagree.
      *
-     * @param array $filters status, severity, firewall_id, customer_id, type
+     * @param array $filters status, severity, alert_type, firewall_id, customer_id
+     * @return array{0:string, 1:array}
+     * @since 3.122.0 (api.public)
      */
-    function alert_open_incidents(array $filters = [], int $limit = 200): array {
+    function alert_incident_where(array $filters): array {
         $where  = [];
         $params = [];
 
@@ -502,27 +506,95 @@ if (!function_exists('alert_open_incidents')) {
         $where[] = $scopeWhere;
         $params  = array_merge($params, $scopeParams);
 
-        $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
-        $limit    = max(1, min(500, $limit));
+        return ['WHERE ' . implode(' AND ', $where), $params];
+    }
+}
 
-        try {
-            $stmt = db()->prepare("
-                SELECT i.*, f.hostname, c.name AS customer_name, s.name AS site_name
+if (!function_exists('alert_incident_select_sql')) {
+    /** The incident list query without LIMIT: severity first, then open before acknowledged, newest first, id as tie-break. */
+    function alert_incident_select_sql(string $whereSql): string {
+        return "SELECT i.*, f.hostname, c.name AS customer_name, s.name AS site_name
                   FROM alert_incidents i
                   LEFT JOIN firewalls f ON f.id = i.firewall_id
                   LEFT JOIN customers c ON c.id = i.customer_id
                   LEFT JOIN sites s ON s.id = i.site_id
                   {$whereSql}
                  ORDER BY FIELD(i.severity,'critical','warning','info'),
-                          i.status = 'acknowledged', i.first_seen_at DESC
-                 LIMIT {$limit}
-            ");
+                          i.status = 'acknowledged', i.first_seen_at DESC, i.id DESC";
+    }
+}
+
+if (!function_exists('alert_open_incidents')) {
+    /**
+     * Incidents for the alerts screen (at most 500; alert_incident_page() pages without that window).
+     *
+     * @param array $filters status, severity, firewall_id, customer_id, type
+     */
+    function alert_open_incidents(array $filters = [], int $limit = 200): array {
+        [$whereSql, $params] = alert_incident_where($filters);
+        $limit = max(1, min(500, $limit));
+
+        try {
+            $stmt = db()->prepare(alert_incident_select_sql($whereSql) . " LIMIT {$limit}");
             $stmt->execute($params);
             return $stmt->fetchAll(PDO::FETCH_ASSOC);
         } catch (Throwable $e) {
             error_log('OPNMGR: alert_open_incidents failed: ' . $e->getMessage());
             return [];
         }
+    }
+}
+
+if (!function_exists('alert_incident_count')) {
+    /**
+     * How many incidents match $filters within the signed-in user's scope (the total for alert_incident_page()).
+     * @since 3.122.0 (api.public)
+     */
+    function alert_incident_count(array $filters = []): int {
+        [$whereSql, $params] = alert_incident_where($filters);
+        $stmt = db()->prepare("SELECT COUNT(*) FROM alert_incidents i LEFT JOIN firewalls f ON f.id = i.firewall_id {$whereSql}");
+        $stmt->execute($params);
+        return (int)$stmt->fetchColumn();
+    }
+}
+
+if (!function_exists('alert_incident_page')) {
+    /**
+     * One page of incidents in the order of alert_open_incidents(), with no 500-row window: any offset, and the total.
+     * Errors are thrown, not swallowed, so a caller never reports an empty page for a failed query.
+     *
+     * @return array{rows:array, total:int}
+     * @since 3.122.0 (api.public)
+     */
+    function alert_incident_page(array $filters, int $limit, int $offset): array {
+        [$whereSql, $params] = alert_incident_where($filters);
+        $stmt = db()->prepare(alert_incident_select_sql($whereSql) . ' LIMIT ? OFFSET ?');
+        $i = 1;
+        foreach ($params as $v) {
+            $stmt->bindValue($i++, $v, is_int($v) ? PDO::PARAM_INT : PDO::PARAM_STR);
+        }
+        $stmt->bindValue($i++, max(1, $limit), PDO::PARAM_INT);
+        $stmt->bindValue($i, max(0, $offset), PDO::PARAM_INT);
+        $stmt->execute();
+        return ['rows' => $stmt->fetchAll(PDO::FETCH_ASSOC), 'total' => alert_incident_count($filters)];
+    }
+}
+
+if (!function_exists('alert_incident_scoped')) {
+    /**
+     * One incident (any status) with its firewall, customer and site names, or null when it does not exist or is
+     * outside the signed-in user's customer scope - the two are indistinguishable.
+     * @since 3.122.0 (api.public)
+     */
+    function alert_incident_scoped(int $incidentId): ?array {
+        if ($incidentId < 1) {
+            return null;
+        }
+        [$scopeWhere, $scopeParams] = alert_scope_sql();
+        $stmt = db()->prepare(alert_incident_select_sql("WHERE i.id = ? AND {$scopeWhere}"));
+        $stmt->execute(array_merge([$incidentId], $scopeParams));
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row ?: null;
     }
 }
 

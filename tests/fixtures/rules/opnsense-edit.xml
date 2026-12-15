@@ -1,0 +1,260 @@
+<?xml version="1.0"?>
+<!-- Synthetic OPNsense 26.x configuration for tests/rules_editor_test.php: rules in the MVC section and in the legacy
+     <filter> section. Documentation address ranges only (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24, 2001:db8::/32).
+     The manager is 198.51.100.5 (arrives on WAN) and 192.0.2.50 (on LAN). -->
+<opnsense>
+  <version>26.7</version>
+  <system>
+    <hostname>re-test</hostname>
+    <domain>example.invalid</domain>
+    <webgui>
+      <protocol>https</protocol>
+      <port>8443</port>
+    </webgui>
+    <ssh>
+      <port>22</port>
+    </ssh>
+  </system>
+  <interfaces>
+    <wan>
+      <if>vtnet0</if>
+      <descr>WAN</descr>
+      <enable>1</enable>
+      <ipaddr>203.0.113.2</ipaddr>
+      <subnet>24</subnet>
+      <ipaddrv6>2001:db8:1::2</ipaddrv6>
+      <subnetv6>64</subnetv6>
+    </wan>
+    <lan>
+      <if>vtnet1</if>
+      <descr>Office LAN</descr>
+      <enable>1</enable>
+      <ipaddr>192.0.2.1</ipaddr>
+      <subnet>24</subnet>
+    </lan>
+    <opt1>
+      <if>vtnet2</if>
+      <descr>DMZ</descr>
+      <enable>1</enable>
+      <ipaddr>198.51.100.129</ipaddr>
+      <subnet>25</subnet>
+    </opt1>
+  </interfaces>
+  <ifgroups>
+    <ifgroupentry>
+      <ifname>Internal</ifname>
+      <members>lan opt1</members>
+    </ifgroupentry>
+  </ifgroups>
+  <filter>
+    <rule uuid="1e9a0c55-7a51-4b0e-9a2c-0000000000a1">
+      <type>pass</type>
+      <interface>lan</interface>
+      <ipprotocol>inet</ipprotocol>
+      <protocol>tcp</protocol>
+      <source>
+        <network>lan</network>
+      </source>
+      <destination>
+        <network>(self)</network>
+        <port>22</port>
+      </destination>
+      <descr>Legacy SSH from LAN</descr>
+    </rule>
+    <rule>
+      <tracker>1700000001</tracker>
+      <type>pass</type>
+      <interface>wan</interface>
+      <ipprotocol>inet</ipprotocol>
+      <protocol>udp</protocol>
+      <source>
+        <any/>
+      </source>
+      <destination>
+        <address>203.0.113.2</address>
+        <port>51820</port>
+      </destination>
+      <log/>
+      <descr>Legacy WireGuard in</descr>
+    </rule>
+    <rule uuid="1e9a0c55-7a51-4b0e-9a2c-0000000000a3">
+      <type>block</type>
+      <interface>opt1</interface>
+      <ipprotocol>inet</ipprotocol>
+      <source>
+        <network>opt1</network>
+      </source>
+      <destination>
+        <network>lan</network>
+      </destination>
+      <disabled>1</disabled>
+      <descr>Legacy DMZ to LAN (off)</descr>
+    </rule>
+  </filter>
+  <OPNsense>
+    <Firewall>
+      <Alias version="1.0.1">
+        <aliases>
+          <alias uuid="6c1d2e3f-0000-4000-8000-0000000000b1">
+            <enabled>1</enabled>
+            <name>Mgmt</name>
+            <type>host</type>
+            <content>198.51.100.5</content>
+            <description>Manager</description>
+          </alias>
+          <alias uuid="6c1d2e3f-0000-4000-8000-0000000000b2">
+            <enabled>1</enabled>
+            <name>WebPorts</name>
+            <type>port</type>
+            <content>80
+443</content>
+            <description>HTTP and HTTPS</description>
+          </alias>
+          <alias uuid="6c1d2e3f-0000-4000-8000-0000000000b3">
+            <enabled>1</enabled>
+            <name>Blocklist</name>
+            <type>urltable</type>
+            <content>https://lists.example.invalid/drop.txt</content>
+            <description>Drop list</description>
+          </alias>
+          <alias uuid="6c1d2e3f-0000-4000-8000-0000000000b4">
+            <enabled>1</enabled>
+            <name>WebServers</name>
+            <type>host</type>
+            <content>192.0.2.10
+192.0.2.11</content>
+            <description>Web hosts</description>
+          </alias>
+        </aliases>
+      </Alias>
+      <Filter version="1.0.6">
+        <rules>
+          <rule uuid="2f8b1d44-6b40-4c1f-8b3d-0000000000c1">
+            <enabled>1</enabled>
+            <sequence>100</sequence>
+            <action>pass</action>
+            <quick>1</quick>
+            <interface>wan</interface>
+            <direction>in</direction>
+            <ipprotocol>inet</ipprotocol>
+            <protocol>TCP</protocol>
+            <source_net>Mgmt</source_net>
+            <source_not>0</source_not>
+            <source_port/>
+            <destination_net>(self)</destination_net>
+            <destination_not>0</destination_not>
+            <destination_port/>
+            <gateway/>
+            <log>0</log>
+            <description>Allow manager</description>
+          </rule>
+          <rule uuid="2f8b1d44-6b40-4c1f-8b3d-0000000000c2">
+            <enabled>1</enabled>
+            <sequence>200</sequence>
+            <action>pass</action>
+            <quick>1</quick>
+            <interface>wan</interface>
+            <direction>in</direction>
+            <ipprotocol>inet</ipprotocol>
+            <protocol>TCP</protocol>
+            <source_net>any</source_net>
+            <source_not>0</source_not>
+            <source_port/>
+            <destination_net>WebServers</destination_net>
+            <destination_not>0</destination_not>
+            <destination_port>WebPorts</destination_port>
+            <gateway/>
+            <log>1</log>
+            <description>Web servers</description>
+          </rule>
+          <rule uuid="2f8b1d44-6b40-4c1f-8b3d-0000000000c3">
+            <enabled>1</enabled>
+            <sequence>300</sequence>
+            <action>block</action>
+            <quick>1</quick>
+            <interface>wan</interface>
+            <direction>in</direction>
+            <ipprotocol>inet46</ipprotocol>
+            <protocol>any</protocol>
+            <source_net>any</source_net>
+            <source_not>0</source_not>
+            <destination_net>any</destination_net>
+            <destination_not>0</destination_not>
+            <gateway/>
+            <log>1</log>
+            <description>Block the rest</description>
+          </rule>
+          <rule uuid="2f8b1d44-6b40-4c1f-8b3d-0000000000c4">
+            <enabled>1</enabled>
+            <sequence>100</sequence>
+            <action>pass</action>
+            <quick>1</quick>
+            <interface>lan</interface>
+            <direction>in</direction>
+            <ipprotocol>inet</ipprotocol>
+            <protocol>any</protocol>
+            <source_net>lan</source_net>
+            <source_not>0</source_not>
+            <destination_net>any</destination_net>
+            <destination_not>0</destination_not>
+            <gateway>WAN_GW</gateway>
+            <log>0</log>
+            <description>LAN out</description>
+          </rule>
+          <rule uuid="2f8b1d44-6b40-4c1f-8b3d-0000000000c5">
+            <enabled>0</enabled>
+            <sequence>400</sequence>
+            <action>block</action>
+            <quick>1</quick>
+            <interface>lan</interface>
+            <direction>in</direction>
+            <ipprotocol>inet</ipprotocol>
+            <protocol>any</protocol>
+            <source_net>192.0.2.128/25</source_net>
+            <source_not>0</source_not>
+            <destination_net>any</destination_net>
+            <destination_not>0</destination_not>
+            <gateway/>
+            <log>0</log>
+            <description>Guests (off)</description>
+          </rule>
+          <rule uuid="2f8b1d44-6b40-4c1f-8b3d-0000000000c6">
+            <enabled>1</enabled>
+            <sequence>50</sequence>
+            <action>block</action>
+            <quick>1</quick>
+            <interface>wan,lan</interface>
+            <direction>in</direction>
+            <ipprotocol>inet</ipprotocol>
+            <protocol>any</protocol>
+            <source_net>Blocklist</source_net>
+            <source_not>0</source_not>
+            <destination_net>any</destination_net>
+            <destination_not>0</destination_not>
+            <gateway/>
+            <log>1</log>
+            <description>Floating drop list</description>
+          </rule>
+          <rule uuid="2f8b1d44-6b40-4c1f-8b3d-0000000000c7">
+            <enabled>1</enabled>
+            <sequence>150</sequence>
+            <action>pass</action>
+            <quick>1</quick>
+            <interface>wan</interface>
+            <direction>in</direction>
+            <ipprotocol>inet</ipprotocol>
+            <protocol>TCP</protocol>
+            <source_net>198.51.100.0/24</source_net>
+            <source_not>0</source_not>
+            <destination_net>(self)</destination_net>
+            <destination_not>0</destination_not>
+            <destination_port>443</destination_port>
+            <gateway/>
+            <log>0</log>
+            <description>Partner HTTPS [opnmgr:tpl=7:obj=partner]</description>
+          </rule>
+        </rules>
+      </Filter>
+    </Firewall>
+  </OPNsense>
+</opnsense>

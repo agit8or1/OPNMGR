@@ -141,7 +141,7 @@ Values the application must read back are encrypted with XChaCha20-Poly1305
 `enc:v1:<base64(nonce||ciphertext)>`.
 
 Encrypted: agent API keys and signing secrets, firewall SSH private keys, SMTP
-credentials, AI provider keys, webhook and integration credentials, MFA secrets and
+credentials, AI provider keys, webhook and integration credentials, DNS provider credentials for firewall ACME certificates, MFA secrets and
 recovery codes.
 
 **Not encrypted:** user passwords. Those are hashed with `password_hash()` and verified
@@ -294,14 +294,54 @@ Configuration search and the drift view never display or match secret values (`i
 
 ## Public API tokens
 
-The read-only REST API under `api/v1/` ([docs/API.md](docs/API.md)) is off unless an administrator turns it on, and
-accepts only `Authorization: Bearer` personal access tokens: never a session cookie, so it needs no CSRF protection.
-Creating a token asks for the password and, when enrolled, a second-factor code; only its SHA-256 is stored and it is
-shown once. A token acts as its user as the user is now: an inactive account, a role change or a narrower customer
-scope applies to the next request, and out-of-scope objects are 404s identical to missing ones. Output is built from
-field allowlists (no credentials, keys, hashes, hardware ids or network addresses) and passed through a secret
-scrubber. Requests are rate-limited per token, failed authentications per address; creation, revocation and refused
-requests are audited, and tokens never are. Regression suite: `tests/public_api_test.php`.
+The REST API under `api/v1/` ([docs/API.md](docs/API.md)) is off unless an administrator turns it on, and accepts only
+`Authorization: Bearer` personal access tokens: never a session cookie, so it needs no CSRF protection. Creating a token
+asks for the password and, when enrolled, a second-factor code; only its SHA-256 is stored and it is shown once. A
+token is read-only (`read`) or read and write (`read,write`), chosen when it is created. A token acts as its user as the
+user is now: an inactive account, a role change or a narrower customer scope applies to the next request, out-of-scope
+objects are 404s identical to missing ones, and a write token never exceeds the role (a read-only user's write token
+writes nothing). Changing the password, an administrator's password reset and deactivation revoke all of the
+account's tokens for good.
+
+Writes are few and fixed: acknowledge or resolve an incident, request a configuration backup, and queue an agent action
+from the same catalogue, validation and risk-to-capability mapping as the web interface, through
+`queue_firewall_command()` only. Manager-internal actions answer like unknown ones, raw shell is not reachable, and
+nothing changes firewall policy. Writes require `Content-Type: application/json`, a JSON object of at most 8 KiB, and
+POST; they have their own per-token rate limit, are audited (`api.write`) with their outcome, and accept an
+`Idempotency-Key` whose stored response is replayed only after every authorisation check has passed again. Backups are
+listed as metadata; the configuration file itself is returned only by a separate route gated by `backup.download` and
+customer scope, audited like the web download. Command text and output are never returned.
+
+Output is built from field allowlists (no credentials, keys, hashes, hardware ids, contact details or network
+addresses) and passed through a secret scrubber. Requests are rate-limited per token, failed authentications per
+address; creation, revocation, writes and refused requests are audited, and tokens never are. Regression suite:
+`tests/public_api_test.php`.
+
+---
+
+## Single sign-on (OpenID Connect)
+
+Off unless an administrator enables it on Settings > Single sign-on ([docs/SSO.md](docs/SSO.md)). One OpenID
+Connect provider, authorization code flow with PKCE (S256), a fresh state and nonce per sign-in held in the session
+and usable once. The ID token is verified in `inc/sso_oidc.php` with OpenSSL against the provider's JWK set
+(RS256/384/512, ES256/384/512; `none`, HMAC and RSA keys under 2048 bits are refused), then `iss`, `aud`, `azp`,
+`exp`, `iat`, `nbf` and `nonce` are checked with a clock-skew allowance capped at 5 minutes, and every accepted token
+is recorded so it is never accepted twice. Provider requests are HTTPS only with certificate verification,
+SSRF-checked and DNS-pinned, without redirects; private addresses only when the administrator says the provider is
+internal. The client secret is stored encrypted like other secrets.
+
+- **Accounts**: an identity signs in as the account linked to its issuer and `sub`; otherwise, when allowed, as the
+  one account whose address matches a *verified* e-mail address (and the link is recorded). A deactivated account is
+  never linked and never signed in. Auto-provisioning is **off** by default; when on, the role comes from a group
+  claim mapping (most privileged match) or an explicit default role, never by assumption.
+- **Second factor**: by default single sign-on replaces the password, **not** the second factor: an account with
+  local TOTP still enters it (`verify2fa.php`), and `require_mfa_for_admins` still sends an un-enrolled administrator
+  to enrol. Only in the `idp_amr` mode, and only when the ID token's `amr` contains `mfa`, does the provider's
+  multi-factor sign-in count instead. That trusts the provider's assertion.
+- **Break-glass**: turning local sign-in off refuses passwords for everyone except administrators, who always keep it.
+- Session id regenerated on success; sign-in success, failure, linking, provisioning and role changes are audited;
+  failures count toward a per-address lockout. Regression suite: `tests/sso_oidc_test.php`.
+- Not built: SAML and LDAP; front- or back-channel logout; reading claims from the userinfo endpoint.
 
 ---
 

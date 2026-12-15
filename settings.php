@@ -640,6 +640,22 @@ include __DIR__ . '/inc/header.php';
     </div>
   </div>
 
+  <!-- Single sign-on (security.sso) -->
+  <div class="col-md-3">
+    <div class="card h-100">
+      <div class="card-body text-center p-2">
+        <div class="mb-2">
+          <i class="fas fa-right-to-bracket fa-2x text-primary" aria-hidden="true"></i>
+        </div>
+        <h2 class="h6 card-title">Single sign-on</h2>
+        <p class="card-text text-muted small">OpenID Connect provider</p>
+        <a href="sso_settings.php" class="btn btn-primary btn-sm w-100">
+          <i class="fas fa-cog me-1" aria-hidden="true"></i>Configure
+        </a>
+      </div>
+    </div>
+  </div>
+
   <!-- Fail2Ban -->
   <div class="col-md-3">
     <div class="card h-100">

@@ -131,7 +131,7 @@ $customer_names = db()->query('SELECT name FROM customers ORDER BY name')->fetch
                                 <?php endif; ?>
                                 <p class="small text-muted mb-0 mt-1">Not yet run on a real pfSense device: pfSense support is tested with stubs and fixtures only.
                                     The firewall is read-only in OPNManager until its agent has reported the platform, and writes run only on
-                                    designated lab firewalls; see <a href="/platform_compatibility.php">Compatibility</a>.</p>
+                                    designated lab firewalls.</p>
                                 </div>
                                 <?php endforeach; ?>
                                 </div>

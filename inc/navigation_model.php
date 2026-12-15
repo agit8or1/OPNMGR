@@ -30,8 +30,6 @@ if (!function_exists('opnmgr_nav_model')) {
                 ['label' => 'Fleet updates', 'href' => '/fleet_updates.php', 'icon' => 'fa-arrows-rotate', 'pages' => ['fleet_updates.php'], 'cap' => 'firewall.view'],
                 ['label' => 'Bulk operations', 'href' => '/bulk_operations.php', 'icon' => 'fa-layer-group', 'pages' => ['bulk_operations.php'], 'cap' => 'bulk.operate'],
                 ['label' => 'Customer checks', 'href' => '/customer_checks.php', 'icon' => 'fa-clipboard-check', 'pages' => ['customer_checks.php'], 'cap' => 'customer.view'],
-                ['label' => 'Platform compatibility', 'href' => '/platform_compatibility.php', 'icon' => 'fa-puzzle-piece',
-                 'pages' => ['platform_compatibility.php'], 'cap' => 'platform.view'],
             ]],
             ['id' => 'operations', 'label' => 'Operations', 'icon' => 'fa-bell', 'items' => [
                 ['label' => 'Alerts', 'href' => '/alerts.php', 'icon' => 'fa-bell', 'pages' => ['alerts.php', 'alert_history.php'], 'cap' => null],
@@ -72,7 +70,7 @@ if (!function_exists('opnmgr_nav_model')) {
                  'pages' => ['integrations.php', 'integration_routes.php', 'integration_deliveries.php', 'integration_tickets.php'], 'cap' => 'integration.view'],
                 ['label' => 'Connected applications', 'href' => '/connected_applications.php', 'icon' => 'fa-link', 'pages' => ['connected_applications.php'], 'cap' => 'connect.view'],
                 ['label' => 'Settings', 'href' => '/settings.php', 'icon' => 'fa-sliders',
-                 'pages' => ['settings.php', 'branding.php', 'smtp_settings.php', 'proxy_settings.php', 'ai_settings.php', 'health_monitor.php', 'system_update.php', 'system_backup.php'],
+                 'pages' => ['settings.php', 'branding.php', 'sso_settings.php', 'smtp_settings.php', 'proxy_settings.php', 'ai_settings.php', 'health_monitor.php', 'system_update.php', 'system_backup.php'],
                  'cap' => 'settings.manage'],
                 ['label' => 'Dashboard templates', 'href' => '/dashboard_templates.php', 'icon' => 'fa-layer-group', 'pages' => ['dashboard_templates.php'], 'cap' => 'dashboard.templates'],
                 ['label' => 'Scheduled jobs', 'href' => '/settings_tasks.php', 'icon' => 'fa-clock', 'pages' => ['settings_tasks.php'], 'cap' => 'settings.manage'],

@@ -63,8 +63,10 @@ require_once __DIR__ . '/render_openvpn.php';
 require_once __DIR__ . '/render_ipsec.php';
 require_once __DIR__ . '/render_wg_edit.php';
 require_once __DIR__ . '/render_vpn_edit.php';
+require_once __DIR__ . '/render_rules_edit.php';
 require_once __DIR__ . '/render_openvpn_s2s.php';
 require_once __DIR__ . '/render_ipsec_ra.php';
+require_once __DIR__ . '/render_acme.php';
 
 const POLICY_MARKER_RE = '/\s*\[opnmgr:tpl=(\d+):obj=([a-z0-9_]+)(:bottom)?\]\s*$/';
 
@@ -728,11 +730,18 @@ if (!function_exists('policy_concrete_objects')) {
                 case 'openvpn_instance_edit':
                     $objects = array_merge($objects, policy_openvpn_instance_edit_objects($c, $s, $ctx, $errors, $where));
                     break;
+                case 'filter_rule_edit':
+                    $objects = array_merge($objects, policy_rule_edit_objects($c, $ctx, $errors, $where));
+                    break;
                 case 'openvpn_site_to_site':
                     $objects = array_merge($objects, policy_ovpns2s_objects($c, $ctx, $checkIface, $errors, $where));
                     break;
                 case 'ipsec_remote_access':
                     $objects = array_merge($objects, policy_ipsec_ra_objects($c, $s, $ctx, $checkIface, $errors, $where));
+                    break;
+
+                case 'acme_certificate':
+                    $objects = array_merge($objects, policy_acme_objects($c, $s, $ctx, $errors, $where));
                     break;
 
                 case 'dns_servers':
@@ -1054,9 +1063,11 @@ if (!function_exists('policy_plan')) {
                          'ipsec_conn' => 'ipsec_site_to_site', 'ipsec_remove' => 'ipsec_site_to_site',
                          'wg_peer_edit' => 'wireguard_peer_edit',
                          'ipsec_edit' => 'ipsec_tunnel_edit', 'ovpn_edit' => 'openvpn_instance_edit',
+                         'rule_edit' => 'filter_rule_edit',
                          'ovpns2s_instance' => 'openvpn_site_to_site', 'ovpns2s_remove' => 'openvpn_site_to_site',
                          'ipsec_ra' => 'ipsec_remote_access', 'ipsec_ra_remove' => 'ipsec_remote_access',
-                         'dnsbl' => 'dns_blocklist', 'dnsbl_cron' => 'dns_blocklist', 'upnp_off' => 'upnp_disable'][$o['kind']];
+                         'dnsbl' => 'dns_blocklist', 'dnsbl_cron' => 'dns_blocklist', 'upnp_off' => 'upnp_disable',
+                         'acme' => 'acme_certificate', 'acme_cron' => 'acme_certificate'][$o['kind']];
             if (($o['alias_type'] ?? '') === 'external') { $kindType = 'emergency_table'; }
             $compat = policy_component_compat($kindType, $family, $dialect);
             if (!$compat['supported']) {
@@ -1129,8 +1140,10 @@ if (!function_exists('policy_plan')) {
             policy_plan_wg_peer_edit($root, $objects, $plan, $ctx);
             policy_plan_ipsec_tunnel_edit($root, $objects, $plan, $ctx);
             policy_plan_openvpn_instance_edit($root, $objects, $plan, $ctx);
+            policy_plan_rule_edit($doc, $root, $objects, $plan, $ctx);
             policy_plan_ovpn_s2s($doc, $root, $tpl, $objects, $plan);
             policy_plan_ipsec_ra($doc, $root, $tpl, $objects, $plan);
+            policy_plan_acme($doc, $root, $tpl, $objects, $plan, $ctx);
         }
         policy_plan_management_path($objects, $configAliases, $ctx['manager_ips'] ?? [], $plan);
 
