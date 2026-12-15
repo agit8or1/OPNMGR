@@ -29,16 +29,18 @@ $themeOverride = 'dark';
 try {
     if (file_exists(__DIR__ . '/db.php')) {
         require_once __DIR__ . '/db.php';
+        // $hdrSettingsMap, not $rows (3.112.1): a page that set $rows before including this header had its data
+        // replaced by the settings map (policy_compliance.php failed outright; settings.php got undecrypted values).
         if (isset($DB)) {
-            $rows = $DB->query('SELECT `name`,`value` FROM settings')->fetchAll(PDO::FETCH_KEY_PAIR);
-            if (!empty($rows['brand_name'])) $brandNameOverride = $rows['brand_name'];
+            $hdrSettingsMap = $DB->query('SELECT `name`,`value` FROM settings')->fetchAll(PDO::FETCH_KEY_PAIR);
+            if (!empty($hdrSettingsMap['brand_name'])) $brandNameOverride = $hdrSettingsMap['brand_name'];
             // Uploaded logo (served by branding_logo.php) or a shipped image
             // named by the older `logo` setting; see inc/branding.php.
             require_once __DIR__ . '/branding.php';
-            $logoOverride = (string)branding_logo_url($rows);
+            $logoOverride = (string)branding_logo_url($hdrSettingsMap);
             // Map legacy themes to dark/light
-            if (!empty($rows['theme'])) {
-                $themeOverride = ($rows['theme'] === 'light' || $rows['theme'] === 'arctic-white') ? 'light' : 'dark';
+            if (!empty($hdrSettingsMap['theme'])) {
+                $themeOverride = ($hdrSettingsMap['theme'] === 'light' || $hdrSettingsMap['theme'] === 'arctic-white') ? 'light' : 'dark';
             }
         }
     }

@@ -323,4 +323,11 @@ T::ok(str_contains($d, 'id="vpn-tab"') && str_contains($d, 'id="vpn"'), 'firewal
 T::ok(str_contains($d, '__st_wg__') && str_contains($d, '203.0.113.9') && str_contains($d, '2.0 KB / 4.0 KB'), 'the VPN tab lists this firewall\'s tunnel with peer and traffic');
 T::ok(str_contains($d, '/vpn_diagnostics.php?firewall=' . $stFw), 'the VPN tab links to diagnostics for this firewall');
 
+T::group('The shared header does not overwrite page variables (3.112.1)');
+// inc/header.php runs in the including page's scope. It used to assign $rows, which replaced the data of any page that
+// had set $rows before including it (policy_compliance.php failed; settings.php received undecrypted settings).
+$hdrCode = (string)preg_replace('~^\s*//.*$~m', '', (string)file_get_contents(TEST_ROOT . '/inc/header.php'));
+preg_match_all('/\$(rows|row|data|items|list|result|results|sources|stmt|out|r)\s*=[^=]/', $hdrCode, $m);
+T::eq([], array_values(array_unique($m[1])), 'the header assigns none of the common page variable names');
+
 exit(T::summary());
