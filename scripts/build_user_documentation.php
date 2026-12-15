@@ -162,6 +162,57 @@ $content .= <<<'HTML'
     settings and history. Use that one to repair an agent &mdash; a fresh enrollment on a
     firewall that already exists creates a <em>second</em> record and abandons the first.
 </div>
+
+<p>
+    <strong>Add Firewall</strong> has an <em>Install the agent</em> guide for each platform (prerequisites, the
+    command, what it installs, how to check the check-in, troubleshooting, upgrade and uninstall), readable
+    before you create anything. A firewall that has never checked in says so on its own page, with a button
+    that issues a fresh key and shows the commands.
+</p>
+
+<h3>OPNsense</h3>
+<p>
+    After <strong>Create &amp; Get Key</strong>, copy the command on the <strong>OPNsense</strong> tab and run it as root
+    (console option 8, or SSH). It looks like this:
+</p>
+<div class="doc-cmd">fetch -o - https://your-manager.example/downloads/plugins/install_opnmanager_agent.sh \
+  | env OPNMGR_BASE_URL=https://your-manager.example OPNMGR_AGENT_SHA256=&lt;shown&gt; \
+        OPNMGR_ENROLL_KEY='&lt;the key&gt;' sh</div>
+<ul>
+    <li>It checks the package against the checksum before it changes anything, installs the plugin, and runs the plugin's own Quick Enrollment with the key.</li>
+    <li>If it reports that enrollment did not complete, the plugin is installed: paste the key into <strong>Services &rarr; OPNManager Agent &rarr; Quick Enrollment</strong>.</li>
+    <li>Logs: <code>/var/log/opnmanager_agent.log</code> and <code>/var/log/opnmanager_enrollment.log</code>.</li>
+    <li>To remove it: download <code>/downloads/plugins/uninstall_opnmanager_agent.sh</code> from this manager to the firewall and run it with <code>--yes</code>.</li>
+</ul>
+<div class="doc-note">One-step enrollment from the shell is new and has not yet run on a real OPNsense firewall; the GUI step above is the fallback.</div>
+
+<h3>pfSense CE and pfSense Plus</h3>
+<div class="doc-warn">
+    <strong>Not yet run on a real pfSense device.</strong> The pfSense agent and its installer are
+    tested with stubbed tools and sample data only. Try it on a firewall you can reach
+    out-of-band first.
+</div>
+<p>
+    pfSense uses its own agent, and CE and Plus take the same one. After
+    <strong>Create &amp; Get Key</strong>, choose the <strong>pfSense CE</strong> or
+    <strong>pfSense Plus</strong> tab and copy the command. Run it as root from
+    <strong>Diagnostics &rarr; Command Prompt</strong> or an SSH shell. It looks like this:
+</p>
+<div class="doc-cmd">fetch -o - https://your-manager.example/downloads/pfsense/install_opnmgr_agent_pfsense.sh \
+  | env OPNMGR_BASE_URL=https://your-manager.example OPNMGR_AGENT_SHA256=&lt;shown&gt; \
+        OPNMGR_ENROLL_KEY='&lt;the key&gt;' sh</div>
+<ul>
+    <li>It refuses to run on OPNsense, and checks the package against the checksum in the command before it changes anything.</li>
+    <li>It installs the agent under <code>/usr/local/opnmgr</code>, starts it at boot, and never edits <code>config.xml</code> or firewall rules.</li>
+    <li>There is no GUI step: the agent enrolls itself with the key. The firewall appears within about two minutes; on the firewall, <code>/var/log/opnmgr_agent.log</code> says <em>Enrolled with manager</em>.</li>
+    <li>Running the command again upgrades the agent and keeps its identity and credentials.</li>
+    <li>To remove it: the same download piped to <code>sh -s -- --uninstall</code>. Everything the agent installed or wrote is removed; <code>config.xml</code> is left alone.</li>
+</ul>
+<p>
+    If the pfSense tab says there is no install command yet, the pfSense package has not been staged on
+    this manager. An administrator runs <code>php scripts/stage_agent_package.php --platform pfsense --build-local</code>
+    on the manager.
+</p>
 HTML;
 
 $content .= '<h2 class="doc-h">Working with the fleet</h2>';

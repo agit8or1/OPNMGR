@@ -307,6 +307,25 @@ if (!function_exists('policy_component_catalog')) {
                 ],
                 'sync' => ['openvpn'],
             ],
+            // Firewall rule editor (policy.rules_editor): ONE operation (add, edit, toggle, delete, move) on ONE filter rule of
+            // the MVC or legacy section, by uuid (or tracker:N). The rule values and placement are nested objects. Internal:
+            // written only by inc/rules_editor.php and rendered only on the firewall it names.
+            'filter_rule_edit' => [
+                'label'    => 'Change to a firewall filter rule (rule editor)',
+                'internal' => true,
+                'fields'   => [
+                    'firewall_id'          => ['int', true, null],
+                    'operation'            => ['enum:add|edit|toggle|delete|move', true, null],
+                    'section'              => ['enum:mvc|legacy', true, null],
+                    'rule_ref'             => ['text', true, null],
+                    'fingerprint'          => ['text', false, ''],
+                    'previous_description' => ['text', false, ''],
+                    'enabled'              => ['bool', false, true],
+                    'rule'                 => ['json', false, []],
+                    'placement'            => ['json', false, []],
+                ],
+                'sync' => ['rules'],
+            ],
             // VPN Manager: one OpenVPN site-to-site link (TLS with a per-link CA, tls-crypt, tun/p2p over a /30). Side A runs
             // the server instance, side B (a managed firewall, or a device outside OPNManager) the client. The same content
             // is deployed to both managed sides and each renders its role; keys are read, encrypted, at plan time. Internal.
@@ -356,6 +375,30 @@ if (!function_exists('policy_component_catalog')) {
                     'removed'            => ['bool', false, false],
                 ],
                 'sync' => ['ipsec', 'certs', 'aliases', 'rules'],
+            ],
+            // Firewall certificates (roadmap cert.firewall_acme): the os-acme-client plugin's account, validation, restart action,
+            // certificate and renewal job for ONE firewall. Internal: written only by inc/cert/firewall_acme.php and rendered
+            // only on the firewall it names. DNS provider credentials are not in the content: they are read, encrypted, from
+            // firewall_acme_secrets at plan time. No HA sync item is claimed (not verified for the plugin's section).
+            'acme_certificate' => [
+                'label'    => 'Firewall certificate through ACME (os-acme-client)',
+                'internal' => true,
+                'fields'   => [
+                    'firewall_id'   => ['int', true, null],
+                    'environment'   => ['enum:production|staging', false, 'production'],
+                    'email'         => ['text', false, ''],
+                    'domains'       => ['json', false, []],
+                    'validation'    => ['enum:http01|dns01', false, 'http01'],
+                    'dns_provider'  => ['text', false, ''],
+                    'dns_sleep'     => ['int', false, 0],
+                    'secret_id'     => ['int', false, 0],
+                    'secret_sha256' => ['text', false, ''],
+                    'key_type'      => ['enum:ec256|ec384|rsa2048|rsa4096', false, 'ec256'],
+                    'renew_days'    => ['int', false, 60],
+                    'restart_gui'   => ['bool', false, false],
+                    'removed'       => ['bool', false, false],
+                ],
+                'sync' => [],
             ],
             // Security Center (3.98.0): the pf table emergency blocks are added to at runtime (an OPNsense "external"
             // alias), and the rules that block it in both directions. Entries are never part of the configuration.
@@ -780,12 +823,18 @@ if (!function_exists('policy_component_compat')) {
             'openvpn_instance_edit' => $family === 'opnsense'
                 ? ['supported' => true, 'reason' => '', 'target' => 'OPNsense/OpenVPN/Instances (one existing instance) or openvpn/openvpn-server|openvpn-client']
                 : $no('Editing hand-made OpenVPN instances is implemented for OPNsense only'),
+            'filter_rule_edit' => $family === 'opnsense'
+                ? ['supported' => true, 'reason' => '', 'target' => 'one rule of OPNsense/Firewall/Filter/rules or filter/rule']
+                : $no('The firewall rule editor is implemented for OPNsense only; pfSense rules are shown read-only'),
             'openvpn_site_to_site' => $family === 'opnsense'
                 ? ['supported' => true, 'reason' => '', 'target' => 'ca + cert + OPNsense/OpenVPN (instance, tls-crypt key, override) + aliases + MVC rules']
                 : $no('OpenVPN links are implemented for OPNsense only (pfSense keeps OpenVPN in a different configuration layout)'),
             'ipsec_remote_access' => $family === 'opnsense'
                 ? ['supported' => true, 'reason' => '', 'target' => 'ca + cert + OPNsense/Swanctl (pool, connection, local, remote, child) + IPsec EAP secrets + aliases + MVC rules']
                 : $no('IPsec remote access is implemented for OPNsense only (pfSense keeps IPsec in a different configuration layout)'),
+            'acme_certificate' => $family === 'opnsense'
+                ? ['supported' => true, 'reason' => '', 'target' => 'OPNsense/AcmeClient (account, validation, action, certificate, settings) + cron job (os-acme-client)']
+                : $no('Firewall certificates through ACME are implemented for OPNsense (os-acme-client) only; pfSense is not supported'),
             'emergency_table' => $family === 'opnsense' && $aliases === 'mvc'
                 ? ['supported' => true, 'reason' => '', 'target' => 'external alias OPNMGR_EMERGENCY + MVC rules']
                 : $no('Emergency blocking uses an OPNsense "External (advanced)" alias; it is not implemented for this platform'),

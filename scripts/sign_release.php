@@ -23,7 +23,11 @@ if (PHP_SAPI !== 'cli') {
     exit("sign_release.php may only be run from the command line\n");
 }
 
-require_once __DIR__ . '/../inc/bootstrap_agent.php';
+// .env and the version only. This script never queries the database, and since 3.122.0 it does not connect to
+// one either (bootstrap_agent.php connects on load), so scripts/install.sh can generate the signing key and sign
+// the manifest whether or not the database is reachable.
+require_once __DIR__ . '/../inc/env.php';
+require_once __DIR__ . '/../inc/version.php';
 require_once __DIR__ . '/../inc/release_manifest.php';
 
 $root         = dirname(__DIR__);

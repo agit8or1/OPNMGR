@@ -120,6 +120,11 @@ downloads/*
 downloads/plugins/*
 !downloads/plugins/install_opnmanager_agent.sh
 !downloads/plugins/uninstall_opnmanager_agent.sh
+# The pfSense installer is tracked source too; the pfSense package, its records
+# and its .sha256 are staged by scripts/stage_agent_package.php --platform pfsense.
+!downloads/pfsense/
+downloads/pfsense/*
+!downloads/pfsense/install_opnmgr_agent_pfsense.sh
 
 # Screenshots and images. Binary media is ignored by default; the documentation
 # captures under docs/images/github/ are the deliberate exception, because the

@@ -9,6 +9,7 @@ require_once __DIR__ . '/inc/bootstrap.php';
 require_once __DIR__ . '/inc/security_posture.php';
 require_once __DIR__ . '/inc/agent_version.php';
 require_once __DIR__ . '/inc/agent_package.php';
+require_once __DIR__ . '/inc/agent_install_ui.php';
 require_once __DIR__ . '/inc/alert_policy.php';
 requireLogin();
 
@@ -413,6 +414,40 @@ include __DIR__ . '/inc/header.php';
                     </button>
                 </div>
                 <p class="page-description">Firewall details: status, telemetry, backups, analysis, network tools, VPN, command log, security and alert policy.</p></div>
+
+            <?php if (firewall_never_checked_in($firewall, $agents)): ?>
+            <div class="alert alert-warning" role="status" id="pendingEnrol">
+                <strong><i class="fas fa-hourglass-half me-1" aria-hidden="true"></i>This firewall has not checked in yet.</strong>
+                Its agent is not installed, or has not enrolled. Issue an enrollment key and run the command for its platform, as root, on the firewall.
+                <?php if (can('firewall.enroll')): ?>
+                <div class="mt-2">
+                    <button type="button" class="btn btn-sm btn-primary" data-enroll-firewall="<?php echo (int)$firewall['id']; ?>"
+                            data-csrf="<?php echo htmlspecialchars(csrf_token()); ?>" data-target="pendingEnrolResult"
+                            onclick="opnmgrAgentInstall.generateForFirewall(this)"><i class="fas fa-key me-1" aria-hidden="true"></i>Generate enrollment key</button>
+                    <?php if (isAdmin()): ?>
+                    <a class="btn btn-sm btn-outline-secondary ms-1" href="/add_firewall_page.php?firewall=<?php echo (int)$firewall['id']; ?>#install"><i class="fas fa-book me-1" aria-hidden="true"></i>Install guide</a>
+                    <?php endif; ?>
+                </div>
+                <div id="pendingEnrolResult" class="d-none mt-2">
+                    <p class="small mb-1" data-install-status aria-live="polite"></p>
+                    <p class="small mb-1">Expires <span data-install-expires></span>. Run the command for the firewall's platform as root.</p>
+                    <?php
+                    $pending_opn = agent_install_command();
+                    $pending_opn_ph = agent_install_command(['enroll_key_placeholder' => true]);
+                    $pending_pf = pfsense_install_command();
+                    $pending_pf_ph = pfsense_install_command(['enroll_key_placeholder' => true]);
+                    ?>
+                    <div class="small fw-bold mt-2">OPNsense</div>
+                    <?php echo agent_install_code_html($pending_opn, $pending_opn['ok'] ? $pending_opn_ph['command'] : null); ?>
+                    <div class="small fw-bold mt-2">pfSense CE / Plus <span class="fw-normal text-muted">(not yet run on a real pfSense device)</span></div>
+                    <?php echo agent_install_code_html($pending_pf, $pending_pf['ok'] ? $pending_pf_ph['command'] : null); ?>
+                </div>
+                <?php else: ?>
+                <p class="mb-0 mt-1 small">An administrator or technician can issue an enrollment key here.</p>
+                <?php endif; ?>
+            </div>
+            <script src="/assets/js/agent_install.js?v=<?php echo rawurlencode(APP_VERSION); ?>"></script>
+            <?php endif; ?>
 
             <div class="card">
                 <div class="card-body">
@@ -863,10 +898,14 @@ include __DIR__ . '/inc/header.php';
                                         // Built by agent_install_command(), which shows it only when the
                                         // agent package is verified and staged, and adds its checksum.
                                         $reinstall_hwid = (string)($firewall['hardware_id'] ?? '');
-                                        $reinstall = agent_install_command([
+                                        // A pfSense firewall gets the pfSense installer (the OPNsense one refuses pfSense).
+                                        $reinstall_opts = [
                                             'hardware_id' => (string)($firewall['hardware_id'] ?? ''),
                                             'multiline'   => true,
-                                        ]);
+                                        ];
+                                        $reinstall = (($firewall['agent_flavor'] ?? '') === 'pfsense-agent' || ($firewall['platform_family'] ?? '') === 'pfsense')
+                                            ? pfsense_install_command($reinstall_opts)
+                                            : agent_install_command($reinstall_opts);
                                         if (!$reinstall['ok'] && $reinstall['code'] !== 'manager_url'):
                                             echo agent_install_unavailable_html($reinstall);
                                         endif;

@@ -211,6 +211,49 @@ check(
     $fix, $problems, $fixed
 );
 
+// --- pfSense agent ------------------------------------------------------------
+// A separate package with its own version line: PFSENSE_AGENT_VERSION in
+// inc/version.php is the authority (the build refuses a tree that disagrees with
+// it). The README compatibility table said v1.0.0 while the code was at 1.0.2,
+// because nothing checked it; now every reference is.
+$pfsenseVersion = '';
+if (preg_match("/define\('PFSENSE_AGENT_VERSION',\s*'([^']+)'\)/", (string)@file_get_contents($root . '/inc/version.php'), $m)) {
+    $pfsenseVersion = $m[1];
+}
+if ($pfsenseVersion === '') {
+    $problems[] = 'inc/version.php: could not find PFSENSE_AGENT_VERSION';
+} else {
+    // [file, pattern, label, rewritable]. Checked here rather than through check() so that a
+    // missing file is drift too: the installer and the agent must exist, not merely agree.
+    $pfRefs = [
+        ['/agent/pfsense/opnmgr_agent.sh', '/^(AGENT_VERSION=")([^"]+)(")/m', 'pfSense AGENT_VERSION', false],
+        ['/downloads/pfsense/install_opnmgr_agent_pfsense.sh', '/^(AGENT_PKG_VERSION=")([^"]+)(")/m', 'pfSense AGENT_PKG_VERSION', true],
+        ['/README.md', '/(\| pfSense agent \| v)([0-9][0-9.]*)( \|)/', 'compatibility table pfSense agent', true],
+        ['/docs/PLATFORMS.md', '/^(### pfSense: `agent\/pfsense\/` \()([0-9][0-9.]*)(\))/m', 'pfSense agent heading', true],
+    ];
+    foreach ($pfRefs as [$rel, $pattern, $label, $rewritable]) {
+        $file = $root . $rel;
+        $content = is_file($file) ? (string)file_get_contents($file) : null;
+        if ($content === null || !preg_match($pattern, $content, $m)) {
+            $problems[] = sprintf('%s: could not find %s', ltrim($rel, '/'), $label);
+            continue;
+        }
+        if ($m[2] === $pfsenseVersion) {
+            printf("  ok       %-22s %s = %s\n", basename($file), $label, $m[2]);
+            continue;
+        }
+        if ($fix && $rewritable) {
+            // The agent's own label is never rewritten: it is bumped with its code.
+            file_put_contents($file, (string)preg_replace($pattern, '${1}' . $pfsenseVersion . '${3}', $content, 1));
+            $fixed[] = sprintf('%s: %s %s -> %s', basename($file), $label, $m[2], $pfsenseVersion);
+            printf("  FIXED    %-22s %s %s -> %s\n", basename($file), $label, $m[2], $pfsenseVersion);
+            continue;
+        }
+        $problems[] = sprintf('%s: %s is %s, expected %s', basename($file), $label, $m[2], $pfsenseVersion);
+        printf("  DRIFT    %-22s %s = %s (expected %s)\n", basename($file), $label, $m[2], $pfsenseVersion);
+    }
+}
+
 // --- source vs published tarball --------------------------------------------
 // Warning only, never drift: the plugin source legitimately runs ahead of the
 // last package between releases. It exists because agent.sh carries the version
