@@ -108,4 +108,45 @@ foreach ([$page, $root . '/inc/header.php'] as $f) {
           basename($f) . ' does not reference a third-party QR service');
 }
 
+T::group('A code is accepted once (3.109.2)');
+require_once TEST_ROOT . '/inc/bootstrap.php';
+require_once TEST_ROOT . '/src/TwoFactorAuth.php';
+if (strpos((string)db()->query('SELECT DATABASE()')->fetchColumn(), 'opnsense_fw_test') !== 0) {
+    fwrite(STDERR, "Refusing: not connected to a test database\n");
+    exit(2);
+}
+$secret = bin2hex(random_bytes(16));
+$uname = '__totp_' . bin2hex(random_bytes(3));
+db()->prepare("INSERT INTO users (username, password, email, role) VALUES (?, ?, ?, 'readonly')")->execute([$uname, password_hash(bin2hex(random_bytes(8)), PASSWORD_DEFAULT), $uname . '@example.com']);
+$uid = (int)db()->lastInsertId();
+register_shutdown_function(fn() => db()->prepare('DELETE FROM users WHERE id = ?')->execute([$uid]));
+$codeAt = function (int $ts) use ($secret): string {
+    $key = hex2bin($secret); $c = (int)floor($ts / 30);
+    $h = hash_hmac('sha1', pack('N2', 0, $c), $key, true); $o = ord($h[19]) & 0x0F;
+    $b = (ord($h[$o]) & 0x7F) << 24 | (ord($h[$o + 1]) & 0xFF) << 16 | (ord($h[$o + 2]) & 0xFF) << 8 | (ord($h[$o + 3]) & 0xFF);
+    return str_pad((string)($b % 1000000), 6, '0', STR_PAD_LEFT);
+};
+$now = 1797300000;   // a fixed instant, so the test cannot straddle a step boundary
+T::eq((int)floor($now / 30), TwoFactorAuth::matchStored($secret, $codeAt($now), 1, $now), 'the matcher reports the step a code belongs to');
+T::eq((int)floor($now / 30) - 1, TwoFactorAuth::matchStored($secret, $codeAt($now - 30), 1, $now), 'the previous step is still accepted (clock drift)');
+T::eq(null, TwoFactorAuth::matchStored($secret, $codeAt($now - 90), 1, $now), 'older codes are not');
+T::ok(auth_totp_consume($uid, $secret, $codeAt($now), $now), 'a valid code is accepted');
+T::ok(!auth_totp_consume($uid, $secret, $codeAt($now), $now), 'the same code is refused the second time');
+T::ok(!auth_totp_consume($uid, $secret, $codeAt($now), $now + 25), 'and later within its window');
+T::ok(!auth_totp_consume($uid, $secret, $codeAt($now - 30), $now), 'an earlier step is refused once a later one was used');
+T::ok(auth_totp_consume($uid, $secret, $codeAt($now + 30), $now + 30), 'the next step\'s code is accepted');
+$audit = db()->prepare("SELECT COUNT(*) FROM audit_log WHERE action = 'auth.totp_replay' AND object_id = ?");
+$audit->execute([(string)$uid]);
+T::ok((int)$audit->fetchColumn() >= 3, 'refused replays are audited');
+db()->prepare('UPDATE users SET totp_last_counter = NULL WHERE id = ?')->execute([$uid]);
+$pdo = db(); $results = [];
+foreach ([1, 2] as $i) { $results[] = auth_totp_consume($uid, $secret, $codeAt($now + 60), $now + 60); }
+T::eq([true, false], $results, 'two attempts with one code: exactly one succeeds (the check and the record are one UPDATE)');
+$setup = (string)file_get_contents(TEST_ROOT . '/twofactor_setup.php');
+$verify = (string)file_get_contents(TEST_ROOT . '/verify2fa.php');
+T::ok(str_contains($verify, 'auth_totp_consume(') && !str_contains($verify, 'TwoFactorAuth::verifyStored('), 'login consumes the code');
+T::ok(str_contains($setup, 'auth_totp_consume((int)$userId, $stored, $code)'), 'disabling two-factor consumes the code');
+T::ok(str_contains($setup, "TwoFactorAuth::matchStored(\$_SESSION['temp_2fa_secret'], \$code)") && str_contains($setup, 'totp_last_counter = ?'),
+      'the enrolment code is recorded, so it cannot be replayed to log in');
+
 exit(T::summary());

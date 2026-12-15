@@ -48,7 +48,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Enable 2FA for user. The TOTP secret is only stored encrypted;
             // without a master key enrolment is refused with the reason.
             try {
-                enable2FA($userId, $_SESSION['temp_2fa_secret']);
+                require_once __DIR__ . '/src/TwoFactorAuth.php';
+                enable2FA($userId, $_SESSION['temp_2fa_secret'], TwoFactorAuth::matchStored($_SESSION['temp_2fa_secret'], $code));
                 unset($_SESSION['temp_2fa_secret']);
                 $message = '<div class="alert alert-success">2FA has been enabled successfully!</div>';
             } catch (OpnmgrCryptoUnavailable $e) {
@@ -63,7 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         require_once __DIR__ . '/src/TwoFactorAuth.php';
         $stored = opnmgr_decrypt((string)($user['totp_secret'] ?? ''));
         $code   = trim((string)($_POST['disable_code'] ?? ''));
-        if ($stored !== '' && TwoFactorAuth::verifyStored($stored, $code)) {
+        if ($stored !== '' && auth_totp_consume((int)$userId, $stored, $code)) {   // once only (3.109.2)
             disable2FA($userId);
             $user = getUserById($userId);
             $message = '<div class="alert alert-success">2FA has been disabled.</div>';
@@ -269,16 +270,17 @@ function verify2FACode($secret, $code) {
     return false;
 }
 
-function enable2FA($userId, $secret) {
-    // Stored encrypted, not hashed: TOTP verification needs the secret back.
-    $stmt = db()->prepare("UPDATE users SET totp_secret = ? WHERE id = ?");
-    $stmt->execute([opnmgr_encrypt($secret), $userId]);
+function enable2FA($userId, $secret, ?int $usedStep = null) {
+    // Stored encrypted, not hashed: TOTP verification needs the secret back. The step of the code used to enrol is
+    // recorded (3.109.2), so that code cannot then be replayed to log in.
+    $stmt = db()->prepare("UPDATE users SET totp_secret = ?, totp_last_counter = ? WHERE id = ?");
+    $stmt->execute([opnmgr_encrypt($secret), $usedStep, $userId]);
     // Sessions that never passed the new second factor end; this one goes on.
     auth_revoke_sessions((int) $userId, 'two-factor authentication enabled', true);
 }
 
 function disable2FA($userId) {
-    $stmt = db()->prepare("UPDATE users SET totp_secret = NULL WHERE id = ?");
+    $stmt = db()->prepare("UPDATE users SET totp_secret = NULL, totp_last_counter = NULL WHERE id = ?");
     $stmt->execute([$userId]);
     auth_revoke_sessions((int) $userId, 'two-factor authentication disabled', true);
 }

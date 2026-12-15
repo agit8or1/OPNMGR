@@ -55,7 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // legacy plaintext unchanged so pre-encryption enrolments keep working.
     $s = $user ? opnmgr_decrypt((string) $user['totp_secret']) : '';
 
-    if ($s && TwoFactorAuth::verifyStored($s, $code)) {
+    if ($s && auth_totp_consume((int)$user['id'], $s, (string)$code)) {   // once only (3.109.2)
         // Promote the pending session to an authenticated one. This used to
         // call clear2FA(), a function defined nowhere in the codebase - so
         // entering the *correct* code produced a fatal error, while a wrong
