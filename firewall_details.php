@@ -394,29 +394,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_config'])) {
 
 include __DIR__ . '/inc/header.php';
 ?>
+<link rel="stylesheet" href="/assets/css/pages/firewall_details.css?v=<?= rawurlencode(APP_VERSION) ?>">
+
+            <div class="page-header"><h1><i class="fas fa-server me-2" aria-hidden="true"></i><?php echo htmlspecialchars($firewall['hostname']); ?></h1>
+                <div class="page-actions">
+                    <a href="/firewalls.php" class="btn btn-outline-secondary btn-sm">
+                        <i class="fas fa-arrow-left me-1"></i>Back to Firewalls
+                    </a>
+                    <?php if (can('security.emergency_block')): ?><a href="/security_emergency.php?firewall_id=<?php echo (int)$firewall['id']; ?>" class="btn btn-outline-danger btn-sm"><i class="fas fa-ban me-1" aria-hidden="true"></i>Emergency block</a><?php endif; ?>
+                    <a href="firewall_edit.php?id=<?php echo $firewall['id']; ?>" class="btn btn-warning btn-sm">
+                        <i class="fas fa-edit me-1"></i>Edit
+                    </a>
+                    <button onclick="rebootFirewall()" class="btn btn-danger btn-sm" id="rebootBtn">
+                        <i class="fas fa-power-off me-1"></i>Reboot
+                    </button>
+                    <button onclick="resetAgent()" class="btn btn-info btn-sm" id="resetAgentBtn" title="Force agent to restart">
+                        <i class="fas fa-sync me-1"></i>Reset Agent
+                    </button>
+                </div>
+                <p class="page-description">Firewall details: status, telemetry, backups, analysis, network tools, VPN, command log, security and alert policy.</p></div>
 
             <div class="card">
                 <div class="card-body">
-                    <div class="d-flex align-items-center gap-2 mb-3">
-                        <small class="fw-bold mb-0">
-                            <i class="fas fa-server me-1"></i>Firewall Details: <?php echo htmlspecialchars($firewall['hostname']); ?>
-                        </small>
-                        <div class="ms-auto">
-                            <a href="/firewalls.php" class="btn btn-outline-light btn-sm">
-                                <i class="fas fa-arrow-left me-1"></i>Back to Firewalls
-                            </a>
-                            <?php if (can('security.emergency_block')): ?><a href="/security_emergency.php?firewall_id=<?php echo (int)$firewall['id']; ?>" class="btn btn-outline-danger btn-sm ms-1"><i class="fas fa-ban me-1" aria-hidden="true"></i>Emergency block</a><?php endif; ?>
-                            <a href="firewall_edit.php?id=<?php echo $firewall['id']; ?>" class="btn btn-warning btn-sm ms-1">
-                                <i class="fas fa-edit me-1"></i>Edit
-                            </a>
-                            <button onclick="rebootFirewall()" class="btn btn-danger btn-sm ms-1" id="rebootBtn">
-                                <i class="fas fa-power-off me-1"></i>Reboot
-                            </button>
-                            <button onclick="resetAgent()" class="btn btn-info btn-sm ms-1" id="resetAgentBtn" title="Force agent to restart">
-                                <i class="fas fa-sync me-1"></i>Reset Agent
-                            </button>
-                        </div>
-                    </div>
                     
                     <?php if (isset($notice)): ?>
                         <div class="alert alert-success alert-dismissible fade show" role="alert">
@@ -426,7 +425,7 @@ include __DIR__ . '/inc/header.php';
                     <?php endif; ?>
                     
                     <!-- Navigation Tabs -->
-                    <ul class="nav nav-tabs mb-4" id="firewallTabs" role="tablist" style="border-bottom: 2px solid var(--cs-color-status-info-graphic);">
+                    <ul class="nav nav-tabs mb-4" id="firewallTabs" role="tablist">
                         <li class="nav-item" role="presentation">
                             <button class="nav-link active" id="overview-tab" data-bs-toggle="tab" data-bs-target="#overview" type="button" role="tab">
                                 <i class="fas fa-dashboard me-2"></i>Overview
@@ -481,12 +480,12 @@ include __DIR__ . '/inc/header.php';
                         <div class="col-12">
                             <div class="card p-4 border border-secondary">
                                 <div class="d-flex justify-content-between align-items-center mb-3">
-                                    <h6 class="fw-bold mb-0" style="font-size: 1.1rem;">
+                                    <h6 class="fw-bold mb-0 text-xl">
                                         <i class="fas fa-chart-area me-2"></i>System Statistics
                                     </h6>
                                     <div>
-                                        <label for="timeFrameSelect" class="text-muted me-2" style="font-size: 0.9rem;">Time Frame:</label>
-                                        <select id="timeFrameSelect" class="form-select form-select-sm d-inline-block" style="width: auto;" onchange="updateCharts()">
+                                        <label for="timeFrameSelect" class="text-muted me-2 text-md">Time Frame:</label>
+                                        <select id="timeFrameSelect" class="form-select form-select-sm d-inline-block w-auto" onchange="updateCharts()">
                                             <option value="1">1 Hour</option>
                                             <option value="4">4 Hours</option>
                                             <option value="12">12 Hours</option>
@@ -501,33 +500,33 @@ include __DIR__ . '/inc/header.php';
                                     <!-- Traffic Graph -->
                                     <div class="col-md-6 mb-3">
                                         <div class="p-3 rounded">
-                                            <h6 class="text-muted mb-2" style="font-size: 0.9rem;">
+                                            <h6 class="text-muted mb-2 text-md">
                                                 <i class="fas fa-network-wired me-1"></i> WAN Traffic <span id="trafficTimeLabel"></span>
                                             </h6>
-                                            <div style="position: relative; height: 200px;">
+                                            <div class="chart-box">
                                                 <canvas id="trafficChart"></canvas>
                                             </div>
                                             <!-- Stats Section -->
-                                            <div class="mt-3 pt-3" style="border-top: 1px solid var(--cs-color-border-subtle);">
+                                            <div class="mt-3 pt-3 border-top-subtle">
                                                 <div class="row text-center">
                                                     <div class="col-6">
                                                         <div class="mb-2">
-                                                            <span class="text-success" style="font-size: 0.75rem; font-weight: 600;">Inbound</span>
+                                                            <span class="text-success text-xs fw-semibold">Inbound</span>
                                                         </div>
-                                                        <div style="font-size: 12px;">
-                                                            <span class="me-2" class="text-muted">Avg: <span id="trafficInAvg" style="font-weight: 500;">--</span></span>
-                                                            <span class="me-2" class="text-muted">Peak: <span id="trafficInPeak" style="font-weight: 500;">--</span></span>
-                                                            <span class="text-muted">Low: <span id="trafficInLow" style="font-weight: 500;">--</span></span>
+                                                        <div class="text-xs">
+                                                            <span class="me-2" class="text-muted">Avg: <span id="trafficInAvg" class="fw-medium">--</span></span>
+                                                            <span class="me-2" class="text-muted">Peak: <span id="trafficInPeak" class="fw-medium">--</span></span>
+                                                            <span class="text-muted">Low: <span id="trafficInLow" class="fw-medium">--</span></span>
                                                         </div>
                                                     </div>
                                                     <div class="col-6">
                                                         <div class="mb-2">
-                                                            <span class="text-primary" style="font-size: 0.75rem; font-weight: 600;">Outbound</span>
+                                                            <span class="text-primary text-xs fw-semibold">Outbound</span>
                                                         </div>
-                                                        <div style="font-size: 12px;">
-                                                            <span class="me-2" class="text-muted">Avg: <span id="trafficOutAvg" style="font-weight: 500;">--</span></span>
-                                                            <span class="me-2" class="text-muted">Peak: <span id="trafficOutPeak" style="font-weight: 500;">--</span></span>
-                                                            <span class="text-muted">Low: <span id="trafficOutLow" style="font-weight: 500;">--</span></span>
+                                                        <div class="text-xs">
+                                                            <span class="me-2" class="text-muted">Avg: <span id="trafficOutAvg" class="fw-medium">--</span></span>
+                                                            <span class="me-2" class="text-muted">Peak: <span id="trafficOutPeak" class="fw-medium">--</span></span>
+                                                            <span class="text-muted">Low: <span id="trafficOutLow" class="fw-medium">--</span></span>
                                                         </div>
                                                     </div>
                                                 </div>
@@ -538,19 +537,19 @@ include __DIR__ . '/inc/header.php';
                                     <!-- CPU Graph -->
                                     <div class="col-md-6 mb-3">
                                         <div class="p-3 rounded">
-                                            <h6 class="text-muted mb-2" style="font-size: 0.9rem;">
+                                            <h6 class="text-muted mb-2 text-md">
                                                 <i class="fas fa-microchip me-1"></i> CPU Usage
                                             </h6>
-                                            <div style="position: relative; height: 200px;">
+                                            <div class="chart-box">
                                                 <canvas id="cpuChart"></canvas>
                                             </div>
                                             <!-- Stats Section -->
-                                            <div class="mt-3 pt-3" style="border-top: 1px solid var(--cs-color-border-subtle);">
+                                            <div class="mt-3 pt-3 border-top-subtle">
                                                 <div class="text-center">
-                                                    <div style="font-size: 12px;">
-                                                        <span class="me-3" class="text-muted">Avg: <span id="cpuAvg" style="font-weight: 500;">--</span></span>
-                                                        <span class="me-3" class="text-muted">Peak: <span id="cpuPeak" style="font-weight: 500;">--</span></span>
-                                                        <span class="text-muted">Low: <span id="cpuLow" style="font-weight: 500;">--</span></span>
+                                                    <div class="text-xs">
+                                                        <span class="me-3" class="text-muted">Avg: <span id="cpuAvg" class="fw-medium">--</span></span>
+                                                        <span class="me-3" class="text-muted">Peak: <span id="cpuPeak" class="fw-medium">--</span></span>
+                                                        <span class="text-muted">Low: <span id="cpuLow" class="fw-medium">--</span></span>
                                                     </div>
                                                 </div>
                                             </div>
@@ -560,19 +559,19 @@ include __DIR__ . '/inc/header.php';
                                     <!-- Memory Graph -->
                                     <div class="col-md-6 mb-3">
                                         <div class="p-3 rounded">
-                                            <h6 class="text-muted mb-2" style="font-size: 0.9rem;">
+                                            <h6 class="text-muted mb-2 text-md">
                                                 <i class="fas fa-memory me-1"></i> Memory Usage
                                             </h6>
-                                            <div style="position: relative; height: 200px;">
+                                            <div class="chart-box">
                                                 <canvas id="memoryChart"></canvas>
                                             </div>
                                             <!-- Stats Section -->
-                                            <div class="mt-3 pt-3" style="border-top: 1px solid var(--cs-color-border-subtle);">
+                                            <div class="mt-3 pt-3 border-top-subtle">
                                                 <div class="text-center">
-                                                    <div style="font-size: 12px;">
-                                                        <span class="me-3" class="text-muted">Avg: <span id="memoryAvg" style="font-weight: 500;">--</span></span>
-                                                        <span class="me-3" class="text-muted">Peak: <span id="memoryPeak" style="font-weight: 500;">--</span></span>
-                                                        <span class="text-muted">Low: <span id="memoryLow" style="font-weight: 500;">--</span></span>
+                                                    <div class="text-xs">
+                                                        <span class="me-3" class="text-muted">Avg: <span id="memoryAvg" class="fw-medium">--</span></span>
+                                                        <span class="me-3" class="text-muted">Peak: <span id="memoryPeak" class="fw-medium">--</span></span>
+                                                        <span class="text-muted">Low: <span id="memoryLow" class="fw-medium">--</span></span>
                                                     </div>
                                                 </div>
                                             </div>
@@ -582,19 +581,19 @@ include __DIR__ . '/inc/header.php';
                                     <!-- Disk Graph -->
                                     <div class="col-md-6 mb-3">
                                         <div class="p-3 rounded">
-                                            <h6 class="text-muted mb-2" style="font-size: 0.9rem;">
+                                            <h6 class="text-muted mb-2 text-md">
                                                 <i class="fas fa-hdd me-1"></i> Disk Usage
                                             </h6>
-                                            <div style="position: relative; height: 200px;">
+                                            <div class="chart-box">
                                                 <canvas id="diskChart"></canvas>
                                             </div>
                                             <!-- Stats Section -->
-                                            <div class="mt-3 pt-3" style="border-top: 1px solid var(--cs-color-border-subtle);">
+                                            <div class="mt-3 pt-3 border-top-subtle">
                                                 <div class="text-center">
-                                                    <div style="font-size: 12px;">
-                                                        <span class="me-3" class="text-muted">Avg: <span id="diskAvg" style="font-weight: 500;">--</span></span>
-                                                        <span class="me-3" class="text-muted">Peak: <span id="diskPeak" style="font-weight: 500;">--</span></span>
-                                                        <span class="text-muted">Low: <span id="diskLow" style="font-weight: 500;">--</span></span>
+                                                    <div class="text-xs">
+                                                        <span class="me-3" class="text-muted">Avg: <span id="diskAvg" class="fw-medium">--</span></span>
+                                                        <span class="me-3" class="text-muted">Peak: <span id="diskPeak" class="fw-medium">--</span></span>
+                                                        <span class="text-muted">Low: <span id="diskLow" class="fw-medium">--</span></span>
                                                     </div>
                                                 </div>
                                             </div>
@@ -604,19 +603,19 @@ include __DIR__ . '/inc/header.php';
                                     <!-- Latency Graph -->
                                     <div class="col-md-6 mb-3">
                                         <div class="p-3 rounded">
-                                            <h6 class="text-muted mb-2" style="font-size: 0.9rem;">
+                                            <h6 class="text-muted mb-2 text-md">
                                                 <i class="fas fa-stopwatch me-1"></i> Latency (ms) <span id="latencyTimeLabel" class="text-muted small"></span>
                                             </h6>
-                                            <div style="position: relative; height: 200px;">
+                                            <div class="chart-box">
                                                 <canvas id="latencyChart"></canvas>
                                             </div>
                                             <!-- Stats Section -->
-                                            <div class="mt-3 pt-3" style="border-top: 1px solid var(--cs-color-border-subtle);">
+                                            <div class="mt-3 pt-3 border-top-subtle">
                                                 <div class="text-center">
-                                                    <div style="font-size: 12px;">
-                                                        <span class="me-3" class="text-muted">Avg: <span id="latencyAvg" style="font-weight: 500;">--</span></span>
-                                                        <span class="me-3" class="text-muted">Peak: <span id="latencyPeak" style="font-weight: 500;">--</span></span>
-                                                        <span class="text-muted">Low: <span id="latencyLow" style="font-weight: 500;">--</span></span>
+                                                    <div class="text-xs">
+                                                        <span class="me-3" class="text-muted">Avg: <span id="latencyAvg" class="fw-medium">--</span></span>
+                                                        <span class="me-3" class="text-muted">Peak: <span id="latencyPeak" class="fw-medium">--</span></span>
+                                                        <span class="text-muted">Low: <span id="latencyLow" class="fw-medium">--</span></span>
                                                     </div>
                                                 </div>
                                             </div>
@@ -626,42 +625,42 @@ include __DIR__ . '/inc/header.php';
                                     <!-- SpeedTest Graph -->
                                     <div class="col-md-6 mb-3">
                                         <div class="p-3 rounded">
-                                            <div style="display: flex; justify-content: space-between; align-items: center; mb-2;">
-                                                <h6 class="text-muted mb-0" style="font-size: 0.9rem;">
+                                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                                <h6 class="text-muted mb-0 text-md">
                                                     <i class="fas fa-tachometer-alt me-1"></i> SpeedTest Results (Mbps) <span id="speedtestTimeLabel" class="text-muted small"></span>
                                                 </h6>
-                                                <button id="speedtestButton" class="btn btn-sm btn-outline-info" onclick="triggerSpeedtest()" style="padding: 0.25rem 0.75rem; font-size: 0.85rem;">
+                                                <button id="speedtestButton" class="btn btn-sm btn-outline-info" onclick="triggerSpeedtest()">
                                                     <i class="fas fa-play me-1"></i> Run Now
                                                 </button>
                                             </div>
-                                            <div style="position: relative; height: 250px;">
+                                            <div class="fd-chart-box-speed">
                                                 <canvas id="speedtestChart"></canvas>
                                             </div>
                                             <!-- Stats Section -->
-                                            <div class="mt-3 pt-3" style="border-top: 1px solid var(--cs-color-border-subtle);">
+                                            <div class="mt-3 pt-3 border-top-subtle">
                                                 <div class="row text-center">
                                                     <div class="col-6">
                                                         <div class="mb-2">
-                                                            <span class="text-success" style="font-size: 0.75rem; font-weight: 600;">Download</span>
+                                                            <span class="text-success text-xs fw-semibold">Download</span>
                                                         </div>
-                                                        <div style="font-size: 12px;">
-                                                            <span class="me-2" class="text-muted">Avg: <span id="downloadAvg" style="font-weight: 500;">--</span></span>
-                                                            <span class="me-2" class="text-muted">Peak: <span id="downloadPeak" style="font-weight: 500;">--</span></span>
-                                                            <span class="text-muted">Low: <span id="downloadLow" style="font-weight: 500;">--</span></span>
+                                                        <div class="text-xs">
+                                                            <span class="me-2" class="text-muted">Avg: <span id="downloadAvg" class="fw-medium">--</span></span>
+                                                            <span class="me-2" class="text-muted">Peak: <span id="downloadPeak" class="fw-medium">--</span></span>
+                                                            <span class="text-muted">Low: <span id="downloadLow" class="fw-medium">--</span></span>
                                                         </div>
                                                     </div>
                                                     <div class="col-6">
                                                         <div class="mb-2">
-                                                            <span class="text-warning" style="font-size: 0.75rem; font-weight: 600;">Upload</span>
+                                                            <span class="text-warning text-xs fw-semibold">Upload</span>
                                                         </div>
-                                                        <div style="font-size: 12px;">
-                                                            <span class="me-2" class="text-muted">Avg: <span id="uploadAvg" style="font-weight: 500;">--</span></span>
-                                                            <span class="me-2" class="text-muted">Peak: <span id="uploadPeak" style="font-weight: 500;">--</span></span>
-                                                            <span class="text-muted">Low: <span id="uploadLow" style="font-weight: 500;">--</span></span>
+                                                        <div class="text-xs">
+                                                            <span class="me-2" class="text-muted">Avg: <span id="uploadAvg" class="fw-medium">--</span></span>
+                                                            <span class="me-2" class="text-muted">Peak: <span id="uploadPeak" class="fw-medium">--</span></span>
+                                                            <span class="text-muted">Low: <span id="uploadLow" class="fw-medium">--</span></span>
                                                         </div>
                                                     </div>
                                                 </div>
-                                                <div id="speedtestNote" class="text-muted mt-2" style="font-size: 12px;"></div>
+                                                <div id="speedtestNote" class="text-muted mt-2 text-xs"></div>
                                             </div>
                                         </div>
                                     </div>
@@ -674,7 +673,7 @@ include __DIR__ . '/inc/header.php';
                     <div class="row mb-4">
                         <div class="col-md-12">
                             <div class="card p-4 border border-secondary">
-                                <h6 class="fw-bold mb-3" style="font-size: 1.1rem;">Basic Information</h6>
+                                <h6 class="fw-bold mb-3 text-xl">Basic Information</h6>
                                 <div class="row">
                                     <div class="col-md-6">
                                         <div class="mb-2">
@@ -707,7 +706,7 @@ include __DIR__ . '/inc/header.php';
                                             $status = $firewall['agent_status'] ?? $firewall['status'] ?? 'unknown';
                                             $status_class = $status === 'online' ? 'text-success' : ($status === 'offline' ? 'text-danger' : 'text-warning');
                                             ?>
-                                            <span class="<?php echo $status_class; ?> fw-bold" style="font-size: 1.1rem;"><?php echo htmlspecialchars(ucfirst($status)); ?></span>
+                                            <span class="<?php echo $status_class; ?> fw-bold text-xl"><?php echo htmlspecialchars(ucfirst($status)); ?></span>
                                         </div>
                                         <div class="mb-2">
                                             <strong>Version:</strong>
@@ -723,7 +722,7 @@ include __DIR__ . '/inc/header.php';
                     <div class="row mb-4">
                         <div class="col-md-12">
                             <div class="card p-4 border border-secondary">
-                                <h6 class="fw-bold mb-3" style="font-size: 1.1rem;">Agent Information</h6>
+                                <h6 class="fw-bold mb-3 text-xl">Agent Information</h6>
                                 <div class="row">
                                     <div class="col-md-6">
                                         <?php if (isset($agents['primary'])): 
@@ -741,11 +740,11 @@ include __DIR__ . '/inc/header.php';
                                             $update_available = isUpdateAvailable($primary['agent_version']);
                                             if ($update_available):
                                             ?>
-                                                <span class="badge bg-warning text-white ms-2" style="font-size: 0.75rem;">
+                                                <span class="badge bg-warning text-white ms-2 text-xs">
                                                     <i class="fa fa-arrow-circle-up"></i> Update Available (<?php echo LATEST_AGENT_VERSION; ?>)
                                                 </span>
                                             <?php else: ?>
-                                                <span class="badge bg-success ms-2" style="font-size: 0.75rem;">
+                                                <span class="badge bg-success ms-2 text-xs">
                                                     <i class="fa fa-check-circle"></i> Up to date
                                                 </span>
                                             <?php endif; ?>
@@ -804,10 +803,10 @@ include __DIR__ . '/inc/header.php';
                                         </div>
                                         <?php endif; ?>
                                         <?php if (!empty($wan_stats)): ?>
-                                        <div class="mt-3 pt-3" style="border-top: 1px solid var(--cs-color-border-subtle);">
+                                        <div class="mt-3 pt-3 border-top-subtle">
                                             <strong class="d-block mb-2"><i class="fas fa-ethernet me-1"></i> Interface Status:</strong>
                                             <?php foreach ($wan_stats as $iface): ?>
-                                            <div class="mb-2 p-2 rounded" style="background: var(--cs-color-bg-hover);">
+                                            <div class="mb-2 p-2 rounded fd-iface">
                                                 <div class="d-flex justify-content-between align-items-center">
                                                     <span class="fw-bold"><?php echo htmlspecialchars($iface['interface_name']); ?></span>
                                                     <span class="badge <?php echo ($iface['status'] === 'active') ? 'bg-success' : 'bg-danger'; ?>">
@@ -817,12 +816,12 @@ include __DIR__ . '/inc/header.php';
                                                 <?php if (!empty($iface['ip_address'])): ?>
                                                 <small><?php echo htmlspecialchars($iface['ip_address']); ?></small>
                                                 <?php endif; ?>
-                                                <div class="d-flex justify-content-between mt-1" style="font-size: 0.75rem;">
+                                                <div class="d-flex justify-content-between mt-1 text-xs">
                                                     <span class="text-success"><i class="fas fa-arrow-down me-1"></i>RX: <?php echo number_format($iface['rx_bytes'] / 1073741824, 2); ?> GB</span>
                                                     <span class="text-primary"><i class="fas fa-arrow-up me-1"></i>TX: <?php echo number_format($iface['tx_bytes'] / 1073741824, 2); ?> GB</span>
                                                 </div>
                                                 <?php if ($iface['rx_errors'] > 0 || $iface['tx_errors'] > 0): ?>
-                                                <div style="font-size: 12px;" class="text-warning mt-1">
+                                                <div class="text-warning mt-1 text-xs">
                                                     <i class="fas fa-exclamation-triangle me-1"></i>Errors: RX <?php echo number_format($iface['rx_errors']); ?> / TX <?php echo number_format($iface['tx_errors']); ?>
                                                 </div>
                                                 <?php endif; ?>
@@ -832,7 +831,7 @@ include __DIR__ . '/inc/header.php';
                                         <?php endif; ?>
                                     </div>
                                     <div class="col-md-6">
-                                        <div class="mb-3" style="background-color: var(--cs-color-status-info-subtle); padding: 0.75rem; border-radius: 0.25rem; border-left: 3px solid var(--cs-color-status-info-graphic);">
+                                        <div class="mb-3 fd-callout fd-callout-info">
                                             <strong><i class="fas fa-wrench"></i> Agent Maintenance:</strong><br>
                                             <small>Fix, update, or reinstall the agent via SSH</small><br>
                                             <button class="btn btn-sm btn-info mt-2" onclick="repairAgent()" id="repairAgentBtn">
@@ -865,7 +864,7 @@ include __DIR__ . '/inc/header.php';
                                         if ($reinstall['ok']):
                                             $reinstall_cmd = $reinstall['command'];
                                         ?>
-                                        <div class="mb-3" style="background-color: var(--cs-color-bg-sunken); padding: 0.75rem; border-radius: 0.25rem; border-left: 3px solid var(--cs-color-border-subtle);">
+                                        <div class="mb-3 fd-callout fd-callout-muted">
                                             <div class="d-flex justify-content-between align-items-start">
                                                 <div>
                                                     <strong><i class="fas fa-terminal"></i> Reinstall at the console:</strong><br>
@@ -876,7 +875,7 @@ include __DIR__ . '/inc/header.php';
                                                     <i class="fas fa-copy"></i> Copy
                                                 </button>
                                             </div>
-                                            <pre id="reinstallCmd" class="mt-2 mb-0 p-2" style="background:var(--cs-color-bg-sunken);color:var(--cs-color-text-muted);border-radius:4px;font-size:12px;white-space:pre-wrap;word-break:break-all;"><?php echo htmlspecialchars($reinstall_cmd); ?></pre>
+                                            <pre id="reinstallCmd" class="mt-2 mb-0 p-2 fd-reinstall-cmd"><?php echo htmlspecialchars($reinstall_cmd); ?></pre>
                                             <?php if (!preg_match('/^[0-9a-f]{32}$/', $reinstall_hwid)): ?>
                                             <small class="text-warning d-block mt-1">
                                                 <i class="fas fa-exclamation-triangle"></i>
@@ -886,7 +885,7 @@ include __DIR__ . '/inc/header.php';
                                             <?php endif; ?>
                                         </div>
                                         <?php elseif ($reinstall['code'] === 'manager_url'): ?>
-                                        <div class="mb-3 text-muted" style="font-size:0.8rem;">
+                                        <div class="mb-3 text-muted text-sm">
                                             <i class="fas fa-info-circle"></i>
                                             Set this manager's URL in Settings to show a reinstall command.
                                         </div>
@@ -900,14 +899,14 @@ include __DIR__ . '/inc/header.php';
                     <!-- On-Demand Secure Tunnel Connection -->
                     <div class="row mb-4">
                         <div class="col-md-12">
-                            <div class="card p-4 border-success" style="border: 2px solid var(--cs-color-status-success-graphic);">
+                            <div class="card p-4 border-success fd-tunnel-card">
                                 <div class="row align-items-center">
                                     <div class="col-md-8">
-                                        <h6 class="fw-bold mb-2" style="font-size: 1.1rem;">
-                                            <i class="fas fa-link me-2" style="color: var(--cs-color-status-success-text);"></i>Secure SSH Tunnel Access
+                                        <h6 class="fw-bold mb-2 text-xl">
+                                            <i class="fas fa-link me-2 fd-tone-success"></i>Secure SSH Tunnel Access
                                         </h6>
-                                        <p class=" mb-0" style="font-size: 0.9rem;">
-                                            <i class="fas fa-check me-1" style="color: var(--cs-color-status-success-text);"></i>Encrypted on-demand tunnel to firewall web interface
+                                        <p class="mb-0 text-md">
+                                            <i class="fas fa-check me-1 fd-tone-success"></i>Encrypted on-demand tunnel to firewall web interface
                                         </p>
                                         <small class="text-muted d-block mt-1">
                                             <i class="fas fa-shield-alt me-1"></i>No exposed ports • Session timeout: 30 minutes • Automatic cleanup
@@ -934,7 +933,7 @@ include __DIR__ . '/inc/header.php';
                     <div class="row">
                         <div class="col-md-12">
                             <div class="card p-4 border border-secondary">
-                                <h6 class="fw-bold mb-3" style="font-size: 1.1rem;">Configuration</h6>
+                                <h6 class="fw-bold mb-3 text-xl">Configuration</h6>
                                 <form method="post">
                                     <input type="hidden" name="csrf" value="<?php echo csrf_token(); ?>">
                                     <div class="row">
@@ -999,7 +998,7 @@ include __DIR__ . '/inc/header.php';
                                         <div class="col-md-4">
                                             <div class="mb-3">
                                                 <label class="form-label fw-bold">Tags</label>
-                                                <div class="border border-secondary rounded p-2" style="max-height: 120px; overflow-y: auto;">
+                                                <div class="border border-secondary rounded p-2 fd-scroll-120">
                                                     <?php
                                                     $selected_tags = !empty($firewall['tag_names']) ? array_map('trim', explode(',', $firewall['tag_names'])) : [];
                                                     foreach ($all_tags as $tag):
@@ -1026,7 +1025,7 @@ include __DIR__ . '/inc/header.php';
                                                     <input class="form-check-input" type="checkbox" id="secure_outbound_toggle" 
                                                            <?php echo ($firewall['secure_outbound_lockdown'] ?? 0) ? 'checked' : ''; ?>>
                                                     <label class="form-check-label fw-bold" for="secure_outbound_toggle">
-                                                        <i class="fas fa-lock me-2" style="color: var(--cs-color-status-warning-text);"></i>Secure Outbound Lockdown
+                                                        <i class="fas fa-lock me-2 fd-tone-warning"></i>Secure Outbound Lockdown
                                                     </label>
                                                     <div class="mt-2">
                                                         <small class="d-block mb-2">
@@ -1045,7 +1044,7 @@ include __DIR__ . '/inc/header.php';
                                         <div class="col-md-6">
                                             <div class="mb-3">
                                                 <label for="allowed_webgui_ips" class="form-label fw-bold">
-                                                    <i class="fas fa-shield-alt me-2" style="color: var(--cs-color-status-info-text);"></i>Web GUI IP Lockdown
+                                                    <i class="fas fa-shield-alt me-2 fd-tone-info"></i>Web GUI IP Lockdown
                                                 </label>
                                                 <input type="text" name="allowed_webgui_ips" id="allowed_webgui_ips" class="form-control"
                                                        value="<?php echo htmlspecialchars($firewall['allowed_webgui_ips'] ?? ''); ?>"
@@ -1095,12 +1094,12 @@ function connectViaOnDemandTunnel(firewallId) {
                         <div class="col-md-12">
                             <div class="card p-4 border border-secondary">
                                 <div class="d-flex justify-content-between align-items-center mb-3">
-                                    <h6 class="fw-bold mb-0" style="font-size: 1.1rem;">
+                                    <h6 class="fw-bold mb-0 text-xl">
                                         <i class="fas fa-terminal me-2"></i>Command Execution Log
                                     </h6>
                                     <div class="d-flex align-items-center">
                                         <label for="commandLogTimezone" class="me-2 small">Timezone:</label>
-                                        <select id="commandLogTimezone" class="form-select form-select-sm" style="width: auto; min-width: 120px;" onchange="refreshCommandLogWithTimezone()">
+                                        <select id="commandLogTimezone" class="form-select form-select-sm w-auto fd-minw-120" onchange="refreshCommandLogWithTimezone()">
                                             <option value="America/New_York">EST/EDT</option>
                                             <option value="America/Chicago">CST/CDT</option>
                                             <option value="America/Denver">MST/MDT</option>
@@ -1122,7 +1121,7 @@ function connectViaOnDemandTunnel(firewallId) {
                                 </div>
                                 
                                 <div id="commandLogContainer" style="display: none;">
-                                    <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
+                                    <div class="table-responsive scroll-y-400">
                                         <table class="table table-hover table-sm">
                                             <thead>
                                                 <tr>
@@ -1157,7 +1156,7 @@ function connectViaOnDemandTunnel(firewallId) {
                         <div class="col-md-12">
                             <div class="card p-4 border border-secondary">
                                 <div class="d-flex justify-content-between align-items-center mb-3">
-                                    <h6 class="fw-bold mb-0" style="font-size: 1.1rem;">
+                                    <h6 class="fw-bold mb-0 text-xl">
                                         <i class="fas fa-save me-2"></i>Configuration Backups
                                     </h6>
                                     <button type="button" class="btn btn-success btn-sm" onclick="createBackup()">
@@ -1173,7 +1172,7 @@ function connectViaOnDemandTunnel(firewallId) {
                                 </div>
                                 
                                 <div id="backupsContainer" style="display: none;">
-                                    <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
+                                    <div class="table-responsive scroll-y-400">
                                         <table class="table table-hover">
                                             <thead>
                                                 <tr>
@@ -1205,7 +1204,7 @@ function connectViaOnDemandTunnel(firewallId) {
                             <!-- AI Scanning Section -->
                             <div class="card p-4 border border-primary mb-4">
                                 <div class="d-flex justify-content-between align-items-center mb-3">
-                                    <h6 class="fw-bold mb-0" style="font-size: 1.1rem;">
+                                    <h6 class="fw-bold mb-0 text-xl">
                                         <i class="fas fa-brain me-2 text-primary"></i>AI Security Analysis
                                     </h6>
                                     <button type="button" class="btn btn-primary btn-sm" onclick="runManualScan()">
@@ -1300,7 +1299,7 @@ function connectViaOnDemandTunnel(firewallId) {
                             <!-- Log Analysis Statistics Section -->
                             <div class="card p-4 border border-info mt-4">
                                 <div class="d-flex justify-content-between align-items-center mb-3">
-                                    <h6 class="fw-bold mb-0" style="font-size: 1.1rem;">
+                                    <h6 class="fw-bold mb-0 text-xl">
                                         <i class="fas fa-chart-line me-2 text-info"></i>Log Analysis Statistics (Last 30 Days)
                                     </h6>
                                 </div>
@@ -1326,7 +1325,7 @@ function connectViaOnDemandTunnel(firewallId) {
                                                  aria-expanded="false" aria-controls="la-panel-<?= $key ?>"
                                                  title="Show the records behind this number">
                                                 <div class="card-body text-center p-3">
-                                                    <h6 class="text-muted mb-2" style="font-size: 0.9rem;"><?= htmlspecialchars($t['label']) ?></h6>
+                                                    <h6 class="text-muted mb-2 text-md"><?= htmlspecialchars($t['label']) ?></h6>
                                                     <h3 class="text-<?= $t['text'] ?> mb-0"><?= number_format($t['value']) ?></h3>
                                                     <small class="text-muted la-tile-hint"><i class="fas fa-chevron-down me-1"></i>details</small>
                                                 </div>
@@ -1535,9 +1534,9 @@ function connectViaOnDemandTunnel(firewallId) {
                         <div class="tab-pane fade" id="network" role="tabpanel" aria-labelledby="network-tab">
                             
                             <!-- Network Diagnostic Tools -->
-                            <div class="card p-3 border border-info mb-4" style="max-width: 100%; overflow-x: auto;">
+                            <div class="card p-3 border border-info mb-4 mw-100 overflow-x-auto">
                                 <div class="d-flex justify-content-between align-items-center mb-3">
-                                    <h6 class="fw-bold mb-0" style="font-size: 1.1rem;">
+                                    <h6 class="fw-bold mb-0 text-xl">
                                         <i class="fas fa-network-wired me-2 text-info"></i>Network Diagnostics
                                     </h6>
                                 </div>
@@ -1614,9 +1613,9 @@ function connectViaOnDemandTunnel(firewallId) {
                                 </div>
 
                                 <!-- Bandwidth Testing -->
-                                <div class="card p-3 border border-warning mb-4" style="max-width: 100%; overflow-x: auto;">
+                                <div class="card p-3 border border-warning mb-4 mw-100 overflow-x-auto">
                                     <div class="d-flex justify-content-between align-items-center mb-3">
-                                        <h6 class="fw-bold mb-0" style="font-size: 1.1rem;">
+                                        <h6 class="fw-bold mb-0 text-xl">
                                             <i class="fas fa-tachometer-alt me-2 text-warning"></i>Bandwidth Testing
                                         </h6>
                                     </div>
@@ -1748,7 +1747,7 @@ function connectViaOnDemandTunnel(firewallId) {
                                         </button>
                                     </div>
                                     <div class="card-body p-0">
-                                        <pre id="diagnosticOutput" style="background: var(--cs-color-bg-sunken); color: var(--cs-color-status-success-text); font-family: 'Courier New', monospace; font-size: 12px; padding: 15px; margin: 0; min-height: 200px; max-height: 400px; overflow-y: auto; white-space: pre-wrap;"></pre>
+                                        <pre id="diagnosticOutput" class="fd-terminal"></pre>
                                     </div>
                                 </div>
                             </div>
@@ -1770,8 +1769,7 @@ function addDiagnosticOutput(text, type = 'info') {
     const terminal = document.getElementById('diagnosticOutput');
     const timestamp = new Date().toLocaleTimeString();
     const tone = type === 'error' ? 'danger' : type === 'success' ? 'success' : 'info';
-    const color = getComputedStyle(document.documentElement).getPropertyValue('--cs-color-status-' + tone + '-text').trim();
-    terminal.innerHTML += `<span style="color: var(--cs-color-status-info-text)">[${timestamp}]</span> <span style="color: ${color}">${escapeHtml(text)}</span>\n`;
+    terminal.innerHTML += `<span class="fd-tone-info">[${timestamp}]</span> <span class="fd-tone-${tone}">${escapeHtml(text)}</span>\n`;
     terminal.scrollTop = terminal.scrollHeight;
 }
 
@@ -1786,14 +1784,14 @@ function runDiagnostic(tool, params) {
     
     // Create loading animation
     const loadingHtml = `
-        <div class="text-center" style="padding: 40px;">
-            <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;">
+        <div class="text-center fd-loading">
+            <div class="spinner-border text-primary spinner-lg" role="status">
                 <span class="visually-hidden">Loading...</span>
             </div>
-            <div class="mt-3" style="color: var(--cs-color-status-info-text); font-size: 14px;">
+            <div class="mt-3 fd-tone-info fd-loading-text">
                 <i class="fas fa-sync-alt fa-spin me-2"></i>Test running, please wait...
             </div>
-            <div class="mt-2" style="color: var(--cs-color-text-muted); font-size: 12px;">
+            <div class="mt-2 fd-tone-muted text-xs">
                 Executing ${tool} on firewall
             </div>
         </div>
@@ -1873,11 +1871,11 @@ function runBandwidthTest() {
     
     // Show loading animation
     const loadingHtml = `
-        <div class="text-center" style="padding: 40px;">
-            <div class="spinner-border text-warning" role="status" style="width: 3rem; height: 3rem;">
+        <div class="text-center fd-loading">
+            <div class="spinner-border text-warning spinner-lg" role="status">
                 <span class="visually-hidden">Testing...</span>
             </div>
-            <div class="mt-3" style="color: var(--cs-color-status-warning-text); font-size: 14px;">
+            <div class="mt-3 fd-tone-warning fd-loading-text">
                 <i class="fas fa-tachometer-alt me-2"></i>Running speed test from firewall...
             </div>
         </div>
@@ -1929,16 +1927,16 @@ function loadBandwidthHistory() {
                 data.tests.forEach(test => {
                     const status = test.test_status;
                     const icon = status === 'completed' ? '✓' : status === 'failed' ? '✗' : '⏳';
-                    const color = status === 'completed' ? getComputedStyle(document.documentElement).getPropertyValue('--cs-color-status-success-text').trim() : status === 'failed' ? getComputedStyle(document.documentElement).getPropertyValue('--cs-color-status-danger-text').trim() : getComputedStyle(document.documentElement).getPropertyValue('--cs-color-status-warning-text').trim();
+                    const tone = status === 'completed' ? 'success' : status === 'failed' ? 'danger' : 'warning';
                     
                     if (status === 'completed') {
                         const downloadFormatted = formatSpeed(test.download_speed);
                         const uploadFormatted = formatSpeed(test.upload_speed);
-                        html += `<div style="color: ${color}; font-size: 12px; margin-bottom: 3px;">
+                        html += `<div class="fd-history-row fd-tone-${tone}">
                             ${icon} ${test.tested_at}: ${downloadFormatted}/${uploadFormatted}
                         </div>`;
                     } else {
-                        html += `<div style="color: ${color}; font-size: 12px; margin-bottom: 3px;">
+                        html += `<div class="fd-history-row fd-tone-${tone}">
                             ${icon} ${test.tested_at}: ${status}
                         </div>`;
                     }
@@ -2383,7 +2381,7 @@ function loadCommandLog() {
                         const outputPreview = escapeHtml(cmd.result.substring(0, 40));
                         const isTruncated = cmd.result.length > 40 ? '...' : '';
                         outputButton = `
-                            <small class="d-inline-block me-2 text-muted" style="max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${escapeHtml(cmd.result)}">
+                            <small class="d-inline-block me-2 text-muted text-truncate fd-mw-150" title="${escapeHtml(cmd.result)}">
                                 ${outputPreview}${isTruncated}
                             </small>
                             <button class="btn btn-sm btn-outline-info" data-desc="${escapeHtml(cmd.description || cmd.command || '')}" onclick="showCommandOutput(${parseInt(cmd.id, 10)}, this.dataset.desc)">
@@ -2447,15 +2445,15 @@ function showCommandOutput(commandId, description) {
                     modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
                     
                     modal.innerHTML = `
-                        <div style="background:var(--cs-color-bg-sunken);border:1px solid var(--cs-color-border-subtle);border-radius:8px;max-width:80%;max-height:80%;overflow:auto;padding:20px;">
-                            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:15px;">
-                                <h5 style="color:var(--cs-color-text-primary);margin:0;">Command Output</h5>
-                                <button onclick="this.closest('div').parentElement.remove()" style="background:none;border:none;color:var(--cs-color-text-primary);font-size:24px;cursor:pointer;">&times;</button>
+                        <div class="fd-cmd-box">
+                            <div class="fd-cmd-head">
+                                <h5 class="fd-cmd-title">Command Output</h5>
+                                <button onclick="this.closest('div').parentElement.remove()" class="fd-cmd-close">&times;</button>
                             </div>
-                            <p style="color:var(--cs-color-text-primary);margin-bottom:10px;"><strong>Command:</strong> ${escapeHtml(description)}</p>
-                            <p style="color:var(--cs-color-text-primary);margin-bottom:10px;"><strong>Status:</strong> ${escapeHtml(command.status)}</p>
-                            <p style="color:var(--cs-color-text-primary);margin-bottom:15px;"><strong>Output:</strong></p>
-                            <pre style="background:var(--cs-color-bg-sunken);color:var(--cs-color-text-primary);padding:15px;border-radius:4px;white-space:pre-wrap;word-break:break-all;max-height:400px;overflow:auto;">${escapeHtml(output)}</pre>
+                            <p class="fd-cmd-line"><strong>Command:</strong> ${escapeHtml(description)}</p>
+                            <p class="fd-cmd-line"><strong>Status:</strong> ${escapeHtml(command.status)}</p>
+                            <p class="fd-cmd-line-last"><strong>Output:</strong></p>
+                            <pre class="fd-cmd-pre">${escapeHtml(output)}</pre>
                         </div>
                     `;
                     
@@ -2721,14 +2719,14 @@ function showRepairProgress() {
     modal.style.cssText = 'position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 9999;';
 
     modal.innerHTML = `
-        <div style="background: var(--cs-color-status-info-subtle); padding: 2rem; border-radius: 0.5rem; min-width: 400px; max-width: 600px;">
-            <h4 style="color: var(--cs-color-text-primary); margin-bottom: 1rem;"><i class="fas fa-tools"></i> Agent Repair in Progress</h4>
-            <div style="background: var(--cs-color-bg-sunken); padding: 1rem; border-radius: 0.25rem; margin-bottom: 1rem;">
-                <div id="repairProgressBar" style="background: var(--cs-color-status-info-subtle); height: 25px; border-radius: 0.25rem; transition: width 0.3s; width: 0%; display: flex; align-items: center; justify-content: center;">
-                    <span id="repairProgressText" style="color: var(--cs-color-text-primary); font-weight: bold; font-size: 0.9rem;">0%</span>
+        <div class="fd-repair-box">
+            <h4 class="fd-repair-title"><i class="fas fa-tools"></i> Agent Repair in Progress</h4>
+            <div class="fd-repair-well">
+                <div id="repairProgressBar" class="fd-repair-bar">
+                    <span id="repairProgressText" class="fd-repair-pct">0%</span>
                 </div>
             </div>
-            <div id="repairCurrentStep" style="color: var(--cs-color-text-muted); font-size: 0.95rem; min-height: 40px;">
+            <div id="repairCurrentStep" class="fd-repair-step">
                 Initializing...
             </div>
         </div>
@@ -3688,180 +3686,6 @@ document.addEventListener('themechange', function () {
 });
 </script>
 
-<style>
-/* Tab Styling */
-#firewallTabs {
-    flex-wrap: wrap !important;
-}
-
-#firewallTabs .nav-link {
-    color: var(--text-muted);
-    background: var(--bg-surface);
-    border: 1px solid var(--border);
-    margin-right: 10px;
-    margin-bottom: 8px;
-    padding: 10px 15px !important;
-    border-radius: 5px 5px 0 0;
-    transition: all 0.3s ease;
-}
-
-#firewallTabs .nav-link:hover {
-    color: var(--text-primary);
-    background: var(--bg-elevated);
-    border-color: var(--accent);
-}
-
-#firewallTabs .nav-link.active {
-    color: var(--cs-color-text-primary);
-    background: var(--cs-color-bg-selected);
-    border-color: var(--cs-color-focus-ring);
-    font-weight: 600;
-}
-
-#firewallTabs .nav-link i {
-    opacity: 0.8;
-}
-
-#firewallTabs .nav-link.active i {
-    opacity: 1;
-}
-
-/* Tab Content Animation */
-.tab-content {
-    min-height: auto !important;
-    padding: 0 !important;
-    width: 100% !important;
-}
-
-.tab-pane {
-    animation: fadeIn 0.3s ease-in;
-    padding: 0 !important;
-    margin: 0 !important;
-    min-height: auto;
-    width: 100% !important;
-    display: none !important;
-}
-
-.tab-pane.active {
-    display: block !important;
-    opacity: 1 !important;
-    visibility: visible !important;
-}
-
-.tab-pane.show {
-    display: block !important;
-    opacity: 1 !important;
-}
-
-.tab-pane.fade {
-    opacity: 1 !important;
-    transition: none !important;
-}
-
-.tab-pane.active, .tab-pane.show {
-    display: block !important;
-}
-
-/* Fix spacing for all tabs */
-#overview, #backups, #ai, #network, #commands, #security {
-    min-height: auto !important;
-    padding: 0 !important;
-    margin: 0 !important;
-    width: 100% !important;
-    overflow-x: hidden !important;
-}
-
-/* Card adjustments */
-.tab-pane .card {
-    width: 100% !important;
-    overflow-x: hidden !important;
-    margin: 0 0 1.5rem 0 !important;
-}
-
-.tab-pane .row {
-    width: 100% !important;
-    margin: 0 !important;
-}
-
-#ai > *, #network > * {
-    display: block !important;
-    visibility: visible !important;
-}
-
-@keyframes fadeIn {
-    from {
-        opacity: 0;
-        transform: translateY(10px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-/* Command Log Table Styling */
-#commandLogTableBody tr {
-    border-bottom: 1px solid var(--border);
-    transition: background-color 0.2s ease;
-}
-
-#commandLogTableBody tr:hover {
-    background-color: var(--bg-elevated);
-}
-
-#commandLogTableBody td {
-    vertical-align: middle;
-    padding: 10px 8px;
-    font-size: 0.9rem;
-}
-
-#commandLogTableBody td:first-child {
-    color: var(--text-muted);
-    white-space: nowrap;
-}
-
-#commandLogTableBody td:nth-child(2) {
-    color: var(--text-primary);
-    max-width: 300px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-#commandLogTableBody .badge {
-    font-size: 0.8rem;
-    padding: 4px 8px;
-}
-
-#commandLogTableBody .btn-outline-info {
-    padding: 4px 8px;
-    font-size: 0.75rem;
-}
-
-#commandLogTableBody .btn-outline-info:hover {
-    background-color: var(--cs-color-status-info-solid);
-    border-color: var(--cs-color-status-info-solid);
-    color: var(--cs-color-status-info-on-solid);
-}
-
-.table-responsive {
-    border-radius: 4px;
-    border: 1px solid var(--border);
-}
-
-.table.table-dark thead {
-    background-color: var(--bg-elevated);
-    border-bottom: 2px solid var(--border);
-}
-
-.table.table-dark thead th {
-    color: var(--text-muted);
-    font-size: 0.85rem;
-    font-weight: 600;
-    padding: 12px 8px;
-    letter-spacing: 0.5px;
-}
-</style>
 
 <script>
 // Set the current firewall ID for use in all scripts
@@ -4010,8 +3834,8 @@ async function loadSSHKeys() {
                                     </div>
                                     <span class="badge ${key.is_active ? 'bg-success' : 'bg-secondary'} ms-2">${key.is_active ? 'ACTIVE' : 'INACTIVE'}</span>
                                 </div>
-                                <code style="color: var(--cs-color-status-info-text); font-size: 0.75rem; font-weight: 500;" class="d-block mt-1" title="Fingerprint (obfuscated for security)">${escapeHtml(obfuscatedFp)}</code>
-                                <small class="text-muted d-block" style="font-size: 12px;">
+                                <code class="d-block mt-1 fd-fingerprint" title="Fingerprint (obfuscated for security)">${escapeHtml(obfuscatedFp)}</code>
+                                <small class="text-muted d-block text-xs">
                                     Created: ${key.created_at ? new Date(key.created_at).toLocaleDateString() : 'Unknown'}
                                 </small>
                             </div>
@@ -4045,7 +3869,7 @@ function escapeHtml(text) {
         '<': '&lt;',
         '>': '&gt;',
         '"': '&quot;',
-        "'": '&#039;'
+        "'": '&#39;'
     };
     return String(text ?? '').replace(/[&<>"']/g, m => map[m]);
 }
@@ -4157,7 +3981,7 @@ initializeSSHKeys();
                         <!-- SSH Key Management Section -->
                         <div class="card p-3 border border-success mb-3">
                             <div class="d-flex justify-content-between align-items-center mb-2">
-                                <h6 class="fw-bold mb-0" style="font-size: 1rem;">
+                                <h6 class="fw-bold mb-0 text-lg">
                                     <i class="fas fa-key me-2 text-success"></i>SSH Keys
                                 </h6>
                                 <button type="button" class="btn btn-success btn-sm" onclick="regenerateSSHKeys()" title="Generate new SSH key pair">
@@ -4188,7 +4012,7 @@ initializeSSHKeys();
                                       'critical' => 'circle-exclamation'][$apiP['severity']] ?? 'circle-question';
                         ?>
                         <div class="card p-3 border border-warning mb-3">
-                            <h6 class="fw-bold mb-2" style="font-size: 1rem;">
+                            <h6 class="fw-bold mb-2 text-lg">
                                 <i class="fas fa-shield-alt me-2 text-warning"></i>Security Status
                             </h6>
 
@@ -4215,16 +4039,16 @@ initializeSSHKeys();
                                                 });
                                                 ?>
                                             </span>
-                                            <small class="text-muted d-block" style="font-size: 0.75rem;">
+                                            <small class="text-muted d-block text-xs">
                                                 <?php echo htmlspecialchars($sshP['summary']); ?>
                                             </small>
                                             <?php if (!empty($sshP['sources'])): ?>
-                                                <small class="text-muted d-block" style="font-size: 12px;">
+                                                <small class="text-muted d-block text-xs">
                                                     Permitted: <?php echo htmlspecialchars(implode(', ', $sshP['sources'])); ?>
                                                 </small>
                                             <?php endif; ?>
                                             <?php if ($sshP['service'] === 'enabled'): ?>
-                                                <small class="d-block mt-1" style="font-size: 12px;">
+                                                <small class="d-block mt-1 text-xs">
                                                     <span class="text-muted">root login</span>
                                                     <span class="text-<?php echo $sshP['root_login'] ? 'warning' : 'muted'; ?>">
                                                         <?php echo $sshP['root_login'] ? 'permitted' : 'denied'; ?></span>
@@ -4244,11 +4068,11 @@ initializeSSHKeys();
                                                 <i class="fas fa-<?php echo $apiIcon; ?> me-1"></i>
                                                 <?php echo htmlspecialchars($apiP['summary']); ?>
                                             </span>
-                                            <small class="text-muted d-block" style="font-size: 0.75rem;">
+                                            <small class="text-muted d-block text-xs">
                                                 <?php echo htmlspecialchars($apiP['detail']); ?>
                                             </small>
                                             <?php if (!empty($apiP['skew']) && abs((int)$apiP['skew']) > 60): ?>
-                                                <small class="text-warning d-block" style="font-size: 12px;">
+                                                <small class="text-warning d-block text-xs">
                                                     Clock skew <?php echo (int)$apiP['skew']; ?>s
                                                 </small>
                                             <?php endif; ?>
@@ -4260,7 +4084,7 @@ initializeSSHKeys();
                             <?php if (!empty($sshP['rules'])): ?>
                             <div class="mt-2">
                                 <small class="text-muted d-block mb-1">WAN rules permitting SSH</small>
-                                <table class="table table-sm mb-0" style="font-size:.75rem">
+                                <table class="table table-sm mb-0 text-xs">
                                     <tbody>
                                     <?php foreach ($sshP['rules'] as $r): ?>
                                         <tr>
@@ -4331,9 +4155,9 @@ initializeSSHKeys();
                                 <table class="table table-sm align-middle">
                                   <thead>
                                     <tr>
-                                      <th style="width:34%">Condition</th>
-                                      <th style="width:16%">State</th>
-                                      <th style="width:16%">Threshold</th>
+                                      <th class="fd-col-34">Condition</th>
+                                      <th class="fd-col-16">State</th>
+                                      <th class="fd-col-16">Threshold</th>
                                       <th>Applies to</th>
                                     </tr>
                                   </thead>

@@ -1,0 +1,113 @@
+/* Firewall details (firewall_details.php); formerly a <style> block, inline styles and script-written styles (ui.page_sweep). Tokens only. */
+
+/* Tabs */
+#firewallTabs { flex-wrap: wrap !important; border-bottom: 2px solid var(--cs-color-status-info-graphic); }
+#firewallTabs .nav-link {
+  color: var(--text-muted); background: var(--bg-surface); border: 1px solid var(--border);
+  margin-right: 10px; margin-bottom: 8px; padding: 10px 15px !important; border-radius: 5px 5px 0 0; transition: all 0.3s ease;
+}
+#firewallTabs .nav-link:hover { color: var(--text-primary); background: var(--bg-elevated); border-color: var(--accent); }
+#firewallTabs .nav-link.active {
+  color: var(--cs-color-text-primary); background: var(--cs-color-bg-selected); border-color: var(--cs-color-focus-ring); font-weight: 600;
+}
+#firewallTabs .nav-link i { opacity: 0.8; }
+#firewallTabs .nav-link.active i { opacity: 1; }
+
+/* Tab content: the panes sit inside and after the tab list, so these keep them full width and visible when active. */
+.tab-content { min-height: auto !important; padding: 0 !important; width: 100% !important; }
+.tab-pane {
+  animation: fadeIn 0.3s ease-in; padding: 0 !important; margin: 0 !important; min-height: auto; width: 100% !important; display: none !important;
+}
+.tab-pane.active { display: block !important; opacity: 1 !important; visibility: visible !important; }
+.tab-pane.show { display: block !important; opacity: 1 !important; }
+.tab-pane.fade { opacity: 1 !important; transition: none !important; }
+.tab-pane.active, .tab-pane.show { display: block !important; }
+#overview, #backups, #ai, #network, #commands, #security {
+  min-height: auto !important; padding: 0 !important; margin: 0 !important; width: 100% !important; overflow-x: hidden !important;
+}
+.tab-pane .card { width: 100% !important; overflow-x: hidden !important; margin: 0 0 1.5rem 0 !important; }
+.tab-pane .row { width: 100% !important; margin: 0 !important; }
+#ai > *, #network > * { display: block !important; visibility: visible !important; }
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Command log table (rows written by loadCommandLog()) */
+#commandLogTableBody tr { border-bottom: 1px solid var(--border); transition: background-color 0.2s ease; }
+#commandLogTableBody tr:hover { background-color: var(--bg-elevated); }
+#commandLogTableBody td { vertical-align: middle; padding: 10px 8px; font-size: var(--cs-font-size-md); }
+#commandLogTableBody td:first-child { color: var(--text-muted); white-space: nowrap; }
+#commandLogTableBody td:nth-child(2) { color: var(--text-primary); max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#commandLogTableBody .badge { font-size: var(--cs-font-size-sm); padding: 4px 8px; }
+#commandLogTableBody .btn-outline-info { padding: 4px 8px; font-size: var(--cs-font-size-xs); }
+#commandLogTableBody .btn-outline-info:hover {
+  background-color: var(--cs-color-status-info-solid); border-color: var(--cs-color-status-info-solid); color: var(--cs-color-status-info-on-solid);
+}
+.table-responsive { border-radius: 4px; border: 1px solid var(--border); }
+.table.table-dark thead { background-color: var(--bg-elevated); border-bottom: 2px solid var(--border); }
+.table.table-dark thead th { color: var(--text-muted); font-size: var(--cs-font-size-sm); font-weight: 600; padding: 12px 8px; letter-spacing: 0.5px; }
+
+/* Overview */
+.fd-chart-box-speed { position: relative; height: 250px; }
+.fd-iface { background: var(--cs-color-bg-hover); }
+.fd-callout { padding: 0.75rem; border-radius: var(--cs-radius-sm); border-left: 3px solid; }
+.fd-callout-info { background-color: var(--cs-color-status-info-subtle); border-left-color: var(--cs-color-status-info-graphic); }
+.fd-callout-muted { background-color: var(--cs-color-bg-sunken); border-left-color: var(--cs-color-border-subtle); }
+.fd-reinstall-cmd {
+  background: var(--cs-color-bg-sunken); color: var(--cs-color-text-muted); border-radius: var(--cs-radius-sm);
+  font-size: var(--cs-font-size-xs); white-space: pre-wrap; word-break: break-all;
+}
+.card.fd-tunnel-card { border-width: 2px; border-style: solid; }
+.fd-scroll-120 { max-height: 120px; overflow-y: auto; }
+.fd-mw-150 { max-width: 150px; }
+.fd-minw-120 { min-width: 120px; }
+
+/* Status-coloured text (icons, terminal lines, bandwidth history) */
+.fd-tone-success { color: var(--cs-color-status-success-text); }
+.fd-tone-warning { color: var(--cs-color-status-warning-text); }
+.fd-tone-danger { color: var(--cs-color-status-danger-text); }
+.fd-tone-info { color: var(--cs-color-status-info-text); }
+.fd-tone-muted { color: var(--cs-color-text-muted); }
+
+/* Network tools terminal */
+.fd-terminal {
+  background: var(--cs-color-bg-sunken); color: var(--cs-color-status-success-text); font-family: var(--cs-font-family-mono);
+  font-size: var(--cs-font-size-xs); padding: 15px; margin: 0; min-height: 200px; max-height: 400px; overflow-y: auto; white-space: pre-wrap;
+}
+.fd-loading { padding: 40px; }
+.fd-loading-text { font-size: var(--cs-font-size-md); }
+.fd-history-row { font-size: var(--cs-font-size-xs); margin-bottom: 3px; }
+
+/* Command output viewer (showCommandOutput()) */
+.fd-cmd-box {
+  background: var(--cs-color-bg-sunken); border: 1px solid var(--cs-color-border-subtle); border-radius: var(--cs-radius-lg);
+  max-width: 80%; max-height: 80%; overflow: auto; padding: 20px;
+}
+.fd-cmd-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+.fd-cmd-title { color: var(--cs-color-text-primary); margin: 0; }
+.fd-cmd-close { background: none; border: none; color: var(--cs-color-text-primary); font-size: 24px; cursor: pointer; }
+.fd-cmd-line { color: var(--cs-color-text-primary); margin-bottom: 10px; }
+.fd-cmd-line-last { color: var(--cs-color-text-primary); margin-bottom: 15px; }
+.fd-cmd-pre {
+  background: var(--cs-color-bg-sunken); color: var(--cs-color-text-primary); padding: 15px; border-radius: var(--cs-radius-sm);
+  white-space: pre-wrap; word-break: break-all; max-height: 400px; overflow: auto;
+}
+
+/* Agent repair progress (showRepairProgress()); the bar's width is set by updateRepairProgress() */
+.fd-repair-box { background: var(--cs-color-status-info-subtle); padding: 2rem; border-radius: var(--cs-radius-lg); min-width: 400px; max-width: 600px; }
+.fd-repair-title { color: var(--cs-color-text-primary); margin-bottom: 1rem; }
+.fd-repair-well { background: var(--cs-color-bg-sunken); padding: 1rem; border-radius: var(--cs-radius-sm); margin-bottom: 1rem; }
+.fd-repair-bar {
+  background: var(--cs-color-status-info-subtle); height: 25px; border-radius: var(--cs-radius-sm); transition: width 0.3s; width: 0%;
+  display: flex; align-items: center; justify-content: center;
+}
+.fd-repair-pct { color: var(--cs-color-text-primary); font-weight: bold; font-size: var(--cs-font-size-md); }
+.fd-repair-step { color: var(--cs-color-text-muted); font-size: var(--cs-font-size-md); min-height: 40px; }
+
+/* Security tab */
+.fd-fingerprint { color: var(--cs-color-status-info-text); font-size: var(--cs-font-size-xs); font-weight: 500; }
+
+/* Alert policy table */
+.fd-col-34 { width: 34%; }
+.fd-col-16 { width: 16%; }

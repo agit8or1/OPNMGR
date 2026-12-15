@@ -221,12 +221,13 @@ $statusBadge = ['available' => 'success', 'preview' => 'info', 'planned' => 'sec
 
 include __DIR__ . '/inc/header.php';
 ?>
-<div class="d-flex align-items-center mb-3 flex-wrap gap-2">
-  <h4 class="mb-0 me-3">Connected Applications</h4>
-  <span class="badge bg-<?= $enabled ? 'success' : 'secondary' ?>"><?= $enabled ? 'Agit8or Connect on' : 'Agit8or Connect off' ?></span>
-  <?php if (connect_kill_switch()): ?><span class="badge bg-danger">Kill switch engaged</span><?php endif; ?>
-  <span class="small text-muted ms-auto">Preview: the Agit8or Connect protocol has not been independently security-reviewed.</span>
-</div>
+<link rel="stylesheet" href="/assets/css/pages/connected_applications.css?v=<?= rawurlencode(APP_VERSION) ?>">
+<div class="page-header"><h1>Connected Applications</h1>
+  <div class="page-actions align-items-center">
+    <span class="badge bg-<?= $enabled ? 'success' : 'secondary' ?>"><?= $enabled ? 'Agit8or Connect on' : 'Agit8or Connect off' ?></span>
+    <?php if (connect_kill_switch()): ?><span class="badge bg-danger">Kill switch engaged</span><?php endif; ?>
+  </div>
+  <p class="page-description">Preview: the Agit8or Connect protocol has not been independently security-reviewed.</p></div>
 <?php if ($notice !== null): ?><div class="alert alert-<?= $h($noticeType) ?>"><?= $h($notice) ?></div><?php endif; ?>
 <?php if ($shownCode): ?>
   <div class="alert alert-warning">
@@ -292,7 +293,7 @@ include __DIR__ . '/inc/header.php';
         <?php foreach ($connectable as $app): $cs = $app['connect']['status']; ?>
         <div class="col-md-6">
           <div class="d-flex gap-2 align-items-start border rounded p-2 h-100">
-            <span class="d-inline-flex align-items-center justify-content-center rounded fw-bold text-white flex-shrink-0" style="width:2.2rem;height:2.2rem;background:<?= $h($app['icon']['color']) ?>"><?= $h($app['icon']['monogram']) ?></span>
+            <span class="app-monogram d-inline-flex align-items-center justify-content-center rounded fw-bold text-white flex-shrink-0" style="background:<?= $h($app['icon']['color']) ?>"><?= $h($app['icon']['monogram']) ?></span>
             <div class="small">
               <div class="fw-semibold"><?= $h($app['display_name']) ?> <span class="badge bg-<?= $statusBadge[$cs] ?? 'secondary' ?>">Connect: <?= $h($cs) ?></span></div>
               <div class="text-muted"><?= $h($app['description']) ?></div>

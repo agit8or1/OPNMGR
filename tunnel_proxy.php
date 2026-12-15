@@ -768,9 +768,6 @@ if ($is_html || $is_css || $is_js) {
         if ($is_html && stripos($response_body, '</head>') !== false) {
             $intercept_script = <<<SCRIPT
 <!-- OPNManager Tunnel Proxy Customizations -->
-<style>
-    /* Tunnel proxy styling removed per user request */
-</style>
 <script>
 (function() {
     const proxyUrl = '{$proxy_url}';

@@ -156,9 +156,6 @@ $headerAllow = [
     'dashboard.php' => 'own .dash-head',
     // Three mutually exclusive views (weights, one firewall, the fleet list); each branch renders one header and one <h1>.
     'security_exposure.php' => 'branch-exclusive views',
-    // Not converted in this sweep: other changes in flight own these files (firewall details, VPN topology and
-    // diagnostics, connected applications). Remove an entry once its page has the standard header.
-    'firewall_details.php' => 'pending', 'vpn_topology.php' => 'pending', 'vpn_diagnostics.php' => 'pending', 'connected_applications.php' => 'pending',
 ];
 $shellPages = 0;
 $headerMissing = [];
