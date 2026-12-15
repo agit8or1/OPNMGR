@@ -101,7 +101,7 @@ including whether `Config::restoreBackup()` exists). It is published held:
 the rollout gate (`scripts/agent_rollout.php`) must promote it before any
 firewall is offered it.
 
-### pfSense: `agent/pfsense/` (1.0.0)
+### pfSense: `agent/pfsense/` (1.0.2, published held; never run on a pfSense device)
 
 | File on the firewall | Purpose |
 |---|---|

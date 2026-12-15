@@ -387,7 +387,7 @@ Tagging was intermittent before 3.22 — v3.11.1 was the previous tag, and 3.12 
 
 | | |
 |---|---|
-| [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) | Full screenshot gallery — 44 captures in both themes. |
+| [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) | Full screenshot gallery — 46 captures in both themes. |
 | [ROADMAP.md](ROADMAP.md) | Development status: every feature, deficiency and future item with its development, testing, validation and readiness. Generated from [docs/roadmap.json](docs/roadmap.json). |
 | [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md) | How the three progress indicators are calculated. |
 | [CHANGELOG.md](CHANGELOG.md) | Full release-by-release history. |
@@ -402,8 +402,12 @@ Tagging was intermittent before 3.22 — v3.11.1 was the previous tag, and 3.12 
 
 Agents authenticate with a per-firewall API key and HMAC signing secret. Secrets, SSH
 private keys and MFA recovery codes are encrypted at rest with XChaCha20-Poly1305
-keyed from `.env`. Agent updates are Ed25519-signed and verified before installation,
-with automatic rollback. Remote operations go through a validated action catalogue;
+keyed from `.env`. The manager signs its agent update manifest (Ed25519) and checks each
+package's SHA-256 before offering it; the installer keeps the previous package and rolls
+back if the new one does not start. Agents from 1.9.5 also pin the manager's release key
+and verify the signed manifest themselves before installing, but 1.9.5 and later are
+published held and have not yet updated a real firewall that way; older agents rely on
+HTTPS and the SHA-256 the manager supplies (see [SECURITY.md](SECURITY.md#agent-update-integrity)). Remote operations go through a validated action catalogue;
 raw shell is a separate, audited, administrator-only path that is off unless enabled.
 Certificate metadata is collected, never private key material.
 

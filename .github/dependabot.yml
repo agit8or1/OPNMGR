@@ -1,6 +1,7 @@
-# Dependency monitoring (3.94.0). Weekly pull requests for outdated or vulnerable dependencies; each one runs the full
-# CI (tests, PHPStan, ESLint, audit, secret scan) before anyone merges it. Major versions of the runtime libraries
-# are proposed like any other update and reviewed by hand (bacon/bacon-qr-code 3 changes the QR API used by 2FA).
+# Dependency monitoring (3.94.0). Weekly pull requests for outdated dependencies; each one runs the full CI (tests,
+# PHPStan, ESLint, audit, secret scan) before anyone merges it. Major versions of the runtime libraries are proposed
+# like any other update and reviewed by hand. Version updates wait 14 days after a release (cooldown), matching the
+# project's rule that tools are pinned to versions at least two weeks old; security updates are not delayed by it.
 version: 2
 updates:
   - package-ecosystem: composer
@@ -9,6 +10,8 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     labels: [dependencies]
+    cooldown:
+      default-days: 14
 
   - package-ecosystem: npm          # development tools only (ESLint, Puppeteer); nothing is deployed
     directory: /
@@ -16,6 +19,8 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     labels: [dependencies]
+    cooldown:
+      default-days: 14
     groups:
       dev-tools:
         patterns: ["*"]
@@ -27,3 +32,5 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     labels: [dependencies]
+    cooldown:
+      default-days: 14

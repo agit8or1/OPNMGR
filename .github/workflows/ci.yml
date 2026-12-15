@@ -6,18 +6,24 @@ on:
   pull_request:
     branches: [main]
 
+# Least privilege: the token can only read the repository. No CI job pushes, comments, writes checks or publishes;
+# artifacts are uploaded with the runner's own credentials. tests/code_assurance_test.php pins this.
+permissions:
+  contents: read
+
 jobs:
   php-lint:
     name: PHP syntax
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           # Roadmap reconciliation reads the commits being merged.
           fetch-depth: 0
 
       - name: Set up PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.3'
           extensions: pdo_mysql, sodium, openssl, xml, gd
@@ -62,9 +68,11 @@ jobs:
     name: Composer validate and audit
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.3'
           coverage: none
@@ -100,7 +108,9 @@ jobs:
     name: ShellCheck
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Pinned and verified, so finding counts do not drift with the runner image.
       - name: Install ShellCheck 0.10.0
@@ -124,9 +134,11 @@ jobs:
         # 8.1 is the declared minimum (composer.json); 8.3 is linted in "PHP syntax" and runs the suites.
         php: ['8.1', '8.2', '8.4', '8.5']
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: ${{ matrix.php }}
           coverage: none
@@ -140,11 +152,12 @@ jobs:
     name: Code assurance
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.3'
           extensions: xmlwriter
@@ -205,6 +218,11 @@ jobs:
       - name: Software bill of materials (CycloneDX)
         run: php scripts/ci/sbom.php "$RUNNER_TEMP/opnmanager-sbom.cdx.json"
 
+      # Against the official CycloneDX 1.5 JSON schema (copied with pinned SHA-256s into scripts/ci/cyclonedx/). The
+      # validator first proves it rejects known-bad documents, so a broken check cannot report a valid SBOM.
+      - name: Validate the SBOM against the CycloneDX 1.5 schema
+        run: node scripts/ci/sbom_validate.mjs "$RUNNER_TEMP/opnmanager-sbom.cdx.json"
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sbom-cyclonedx
@@ -238,9 +256,11 @@ jobs:
         shell: bash scripts/ci/step_shell.sh {0}
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.3'
           extensions: pdo_mysql, sodium, openssl, xml, xmlwriter, gd
@@ -926,9 +946,11 @@ jobs:
           --health-interval=10s --health-timeout=5s --health-retries=10
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.3'
           extensions: pdo_mysql, sodium, openssl, xml, xmlwriter, gd
@@ -1015,11 +1037,12 @@ jobs:
         shell: bash scripts/ci/step_shell.sh {0}
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.3'
           extensions: pdo_mysql, sodium, openssl, xml, gd

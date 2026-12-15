@@ -4,7 +4,7 @@
 #
 #   scripts/update_agit8or_connect.sh /path/to/agit8or-connect
 #
-# Run from a clean checkout of a reviewed upstream commit. tests/agit8or_connect_vendor_test.php fails if any
+# Run from a clean checkout of a reviewed upstream commit. tests/agit8or_connect_test.php fails if any
 # vendored file differs from its pin, so a hand edit cannot slip in.
 set -eu
 SRC="${1:?usage: $0 /path/to/agit8or-connect}"
@@ -30,7 +30,7 @@ foreach ($it as $f) { $rel = substr($f->getPathname(), strlen($root) + 1); if ($
 ksort($files, SORT_STRING);
 $m = \Agit8or\Connect\Json::decode(file_get_contents("$root/catalog/manifest.json"));
 $pin = ["upstream" => "https://github.com/agit8or1/agit8or-connect", "commit" => $commit,
-        "note" => "Vendored copy of php/src (PHP SDK) and catalog/ (application catalog). Update with scripts/update_agit8or_connect.sh; never edit in place. tests/agit8or_connect_vendor_test.php checks these hashes.",
+        "note" => "Vendored copy of php/src (PHP SDK) and catalog/ (application catalog). Update with scripts/update_agit8or_connect.sh; never edit in place. tests/agit8or_connect_test.php checks these hashes; tests/code_assurance_test.php checks that no other file is present.",
         "catalog_version" => $m["catalog_version"], "catalog_manifest_sha256" => \Agit8or\Connect\Catalog::manifestDigest($m), "files" => $files];
 file_put_contents("$root/PIN.json", json_encode($pin, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
 echo count($files) . " files pinned at $commit; catalog {$m["catalog_version"]}\n";

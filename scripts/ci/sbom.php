@@ -4,7 +4,7 @@
  *
  * Components, each with version, licence and a package URL where one exists:
  *   - Composer packages from composer.lock                        (scope: required - shipped and loaded at runtime)
- *   - front-end libraries vendored in assets/vendor/<name>-<ver>   (scope: required - served to browsers)
+ *   - front-end libraries vendored in assets/vendor/<name>-<ver>   (scope: required - served to browsers; assets/vendor/SOURCES.json)
  *   - the agit8or-connect SDK vendored in lib/agit8or-connect      (scope: required; upstream commit from PIN.json)
  *   - npm packages from package-lock.json                         (scope: excluded - development tools only, not deployed)
  * Built from lockfiles and the tree only: no network access, no new dependency. CI uploads it with each run.
@@ -32,22 +32,30 @@ foreach (['packages' => 'required', 'packages-dev' => 'excluded'] as $section =>
     }
 }
 
-$assetLicences = ['bootstrap' => 'MIT', 'chartjs' => 'MIT', 'leaflet' => 'BSD-2-Clause', 'inter' => 'OFL-1.1',
-                  'fontawesome' => 'MIT AND OFL-1.1 AND CC-BY-4.0', 'gridstack' => 'MIT', 'markercluster' => 'MIT'];
-$assetPurl = ['bootstrap' => 'pkg:npm/bootstrap', 'chartjs' => 'pkg:npm/chart.js', 'leaflet' => 'pkg:npm/leaflet',
-              'fontawesome' => 'pkg:npm/%40fortawesome/fontawesome-free', 'inter' => 'pkg:github/rsms/inter',
-              'gridstack' => 'pkg:npm/gridstack', 'markercluster' => 'pkg:npm/leaflet.markercluster'];
+// Licence, package URL and upstream hash of each vendored library come from assets/vendor/SOURCES.json, whose per-file
+// hashes tests/code_assurance_test.php checks against the tree. A directory without an entry stops the SBOM.
+$sources = json_decode((string)@file_get_contents($root . '/assets/vendor/SOURCES.json'), true);
+if (!is_array($sources['libraries'] ?? null)) {
+    fwrite(STDERR, "sbom: assets/vendor/SOURCES.json missing or unreadable\n");
+    exit(2);
+}
 foreach (glob($root . '/assets/vendor/*', GLOB_ONLYDIR) ?: [] as $dir) {
-    if (!preg_match('/^([a-z]+)-(\d[\w.]*)$/', basename($dir), $m)) {
-        fwrite(STDERR, "sbom: cannot read name-version from assets/vendor/" . basename($dir) . "\n");
+    $s = $sources['libraries'][basename($dir)] ?? null;
+    if (!preg_match('/^([a-z]+)-(\d[\w.]*)$/', basename($dir), $m) || !is_array($s)) {
+        fwrite(STDERR, "sbom: assets/vendor/" . basename($dir) . " has no entry in assets/vendor/SOURCES.json\n");
         exit(2);
     }
     [$all, $name, $v] = $m;
-    $l = $assetLicences[$name] ?? null;
     $c = ['type' => 'library', 'bom-ref' => "vendored:{$name}@{$v}", 'name' => $name, 'version' => $v, 'scope' => 'required',
-          'description' => 'Vendored in assets/vendor/' . basename($dir) . ' (served to browsers; no CDN)'];
-    if (isset($assetPurl[$name])) { $c['purl'] = $assetPurl[$name] . '@' . $v; }
-    if ($l !== null) { $c['licenses'] = str_contains($l, ' ') ? [['expression' => $l]] : [['license' => ['id' => $l]]]; }
+          'description' => 'Vendored in assets/vendor/' . basename($dir) . ' (served to browsers; no CDN); upstream ' . $s['name'] . ' ' . $s['version'],
+          'purl' => $s['purl'],
+          'licenses' => str_contains($s['license'], ' ') ? [['expression' => $s['license']]] : [['license' => ['id' => $s['license']]]],
+          'externalReferences' => [['type' => 'distribution', 'url' => $s['source']]]];
+    if (isset($s['source_integrity']) && preg_match('/^sha512-(.+)$/', $s['source_integrity'], $im)) {
+        $c['hashes'] = [['alg' => 'SHA-512', 'content' => bin2hex(base64_decode($im[1]))]];
+    } elseif (isset($s['source_sha256'])) {
+        $c['hashes'] = [['alg' => 'SHA-256', 'content' => $s['source_sha256']]];
+    }
     $components[] = $c;
 }
 
@@ -55,7 +63,13 @@ $pin = json_decode((string)@file_get_contents($root . '/lib/agit8or-connect/PIN.
 if (is_array($pin)) {
     $components[] = ['type' => 'library', 'bom-ref' => 'vendored:agit8or-connect@' . $pin['commit'], 'name' => 'agit8or-connect',
         'version' => (string)$pin['commit'], 'scope' => 'required', 'purl' => 'pkg:github/agit8or1/agit8or-connect@' . $pin['commit'],
-        'description' => 'PHP SDK and application catalog ' . ($pin['catalog_version'] ?? '?') . ', vendored in lib/agit8or-connect'];
+        'description' => 'PHP SDK and application catalog ' . ($pin['catalog_version'] ?? '?') . ', vendored in lib/agit8or-connect',
+        'externalReferences' => [['type' => 'vcs', 'url' => (string)$pin['upstream']]]];
+    // The licence is read from the vendored LICENSE file (pinned in PIN.json), never assumed.
+    $licText = (string)@file_get_contents($root . '/lib/agit8or-connect/LICENSE');
+    if (str_starts_with(ltrim($licText), 'MIT License')) {
+        $components[count($components) - 1]['licenses'] = [['license' => ['id' => 'MIT']]];
+    }
 }
 
 $npm = json_decode((string)@file_get_contents($root . '/package-lock.json'), true);

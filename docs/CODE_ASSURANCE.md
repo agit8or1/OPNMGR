@@ -11,14 +11,23 @@ remain. Introduced in 3.94.0 (the 2026-12-12 maintenance release); keep it curre
 | PHP compatibility (8.1, 8.2, 8.4, 8.5) | `php -l` on every first-party PHP file | any error |
 | Composer validate and audit | `composer validate --strict`, both lockfiles install (`composer install --dry-run`, `npm ci`), Composer and npm advisories | invalid or stale lockfile, an advisory, a scanner that cannot run |
 | ShellCheck | `scripts/ci/shellcheck_gate.php`, ShellCheck 0.10.0 (pinned, SHA-256 verified) | a finding above the baseline, a parse error, ShellCheck not running |
-| Code assurance | PHPStan 2.3.7 level 2, ESLint 10, actionlint, Gitleaks (tree, and a pull request's commits), `tests/code_assurance_test.php`, CycloneDX SBOM | a new PHPStan error or a stale baseline entry, any ESLint or actionlint finding, any secret finding |
+| Code assurance | PHPStan 2.3.7 level 2, ESLint 10, actionlint, Gitleaks (tree, and a pull request's commits), `tests/code_assurance_test.php`, CycloneDX SBOM generated and validated against the CycloneDX 1.5 schema | a new PHPStan error or a stale baseline entry, any ESLint or actionlint finding, any secret finding, an invalid SBOM, an unpinned action or a vendored file that no longer matches its recorded hash |
 | Security regression tests | every database suite, including `tests/performance_test.php`; per-suite report | any failing suite |
 | Upgrade from the previous schema | migrate the previous schema forward; suites after upgrade; per-suite report | any failure |
 | Code coverage | `tests/coverage_runner_test.php`; the suites of Security regression tests, run again under pcov; line coverage report and untested-file list | any failing suite, or broken collection (pcov not loaded, no data, a suite or its PHP children with no data, a destructive suite on the shared test database) |
 
 Downloaded tools are pinned to a version at least two weeks old and checked against their published SHA-256 before
-use. New actions are pinned to a commit SHA. Dependabot (`.github/dependabot.yml`) proposes Composer, npm and GitHub
-Actions updates weekly, and every one runs the whole pipeline.
+use. **Every GitHub Action is pinned to a full commit SHA**, with the release it was resolved from in a comment
+(`actions/checkout` v7.0.1, `shivammathur/setup-php` 2.40.0, `actions/setup-node` v7.2.0, `actions/upload-artifact`
+v7.0.2; each SHA was checked against its tag with `gh api repos/<owner>/<repo>/commits/<tag>` on 2026-12-15). Until then
+`checkout` and `setup-php` ran from moving tags (`@v7`, `@v2`). Every workflow has read-only top-level permissions
+(`contents: read`); only the two jobs that write say so themselves: the release job uploads release assets and the
+development-status publish job pushes one branch. CI checkouts do not keep the token (`persist-credentials: false`).
+`tests/code_assurance_test.php` fails on an unpinned action, a missing or writable top-level `permissions:` block, a
+checkout that keeps the token, or `pull_request_target`.
+
+Dependabot (`.github/dependabot.yml`) proposes Composer, npm and GitHub Actions updates weekly, each after a 14-day
+cooldown (security updates are not delayed), and every one runs the whole pipeline.
 
 ### Reports and artifacts
 
@@ -104,9 +113,31 @@ Actions updates weekly, and every one runs the whole pipeline.
     `OPNMGR_TEST_MYSQL='sudo mysql'` on a host without a root socket client. The runner test is
     `DB_NAME=opnsense_fw_test OPNMGR_PCOV_EXTENSION=/path/pcov.so php tests/coverage_runner_test.php`.
     `tests/code_assurance_test.php` pins the job, the other jobs' `coverage: none` and the report's merge rules.
-- **SBOM.** `scripts/ci/sbom.php` writes CycloneDX 1.5 JSON from `composer.lock`, `assets/vendor/`,
+- **SBOM.** `scripts/ci/sbom.php` writes CycloneDX 1.5 JSON from `composer.lock`, `assets/vendor/SOURCES.json`,
   `lib/agit8or-connect/PIN.json` and `package-lock.json`, and uploads it as `sbom-cyclonedx`. Shipped components have
-  scope `required`; npm development tools have scope `excluded`.
+  scope `required`; npm development tools have scope `excluded`. Each component carries its licence (the
+  agit8or-connect licence is read from its vendored `LICENSE`) and an upstream hash where one exists (Composer dist
+  SHA-1, npm tarball SHA-512, the vendored libraries' upstream package hash).
+  `scripts/ci/sbom_validate.mjs` then validates it against the official CycloneDX 1.5 JSON schema (`bom-1.5`, `spdx`,
+  `jsf-0.82`, copied unmodified into `scripts/ci/cyclonedx/` from CycloneDX/specification tag 1.7.2 with their SHA-256
+  pinned in the validator; `bom-1.5` is byte-identical at tag 1.5.1, and all three match the copies in
+  `@cyclonedx/cyclonedx-library` 10.5.1). Before validating, it proves it rejects four known-bad documents, so a
+  validator that accepts everything fails the job. The SBOM is not committed: a copy committed in 3.103.0 described
+  3.102.1 and was removed.
+- **Vendored code.** `assets/vendor/SOURCES.json` lists every vendored front-end file with its SHA-256 and its path in
+  the upstream package (npm registry tarball, or Inter's GitHub release archive); all 29 files were compared byte for
+  byte on 2026-12-15 and matched. `lib/agit8or-connect/PIN.json` pins the upstream commit and every file's SHA-256 (71
+  files, all matching the upstream tarball at commit `88c874e` on 2026-12-15). `tests/code_assurance_test.php` fails
+  when a vendored front-end file changes or is not listed, and when `lib/agit8or-connect` holds a file PIN.json does not
+  pin; `tests/agit8or_connect_test.php` checks the PIN.json hashes.
+- **Licences (reviewed 2026-12-15; OPNManager is MIT).** Shipped: `erusev/parsedown` MIT, `bacon/bacon-qr-code` and
+  `dasprid/enum` BSD-2-Clause, agit8or-connect MIT, Bootstrap, Chart.js, Gridstack and Leaflet.markercluster MIT,
+  Leaflet BSD-2-Clause, Inter OFL-1.1, Font Awesome Free MIT (code) + OFL-1.1 (fonts) + CC BY 4.0 (icons; the credit
+  is kept in the vendored CSS and `LICENSE.txt`). All are compatible with MIT distribution as long as their licence
+  files stay next to them, which they do. Development only, never deployed (111 npm packages): MIT 75, Apache-2.0 17,
+  ISC 8, BSD-2-Clause 5, BSD-3-Clause 3, BlueOak-1.0.0 2, MPL-2.0 1 (`axe-core`, used unmodified by the accessibility
+  checks). No GPL, AGPL, SSPL, BUSL or non-commercial licence anywhere. The CycloneDX schemas in
+  `scripts/ci/cyclonedx/` are Apache-2.0 and carry their `LICENSE`.
 
 ## Baselines (existing debt)
 
@@ -115,9 +146,10 @@ New findings fail CI; existing ones are recorded and should only go down.
 | Tool | Baseline | Contents |
 |---|---|---|
 | PHPStan | `phpstan-baseline.neon`, **0** (176 in 3.94.0, 153 in 3.98.0) | Empty. The 153 were fixed in the code, not suppressed: same-named global helpers in different scripts (`check`, `checkin`, `fw`, `mkfw`, `row`, `campaign`, `session_as`, `log_message`) renamed per file, two `integration_emit` test stubs given the real `?string` signature, unused closure `use` variables removed, redundant `empty()`/`??`/`isset()` on always-set variables simplified, and "might not be defined" variables initialised or declared. One was a real bug: `fail2ban.php` tested `empty($fbin)`, a constant path, so a host without the wrapper never showed its "not found" warning (regression test in `tests/design_system_test.php`). The level was then raised from 1 to 2 after its 8 further findings were fixed. One verified false positive carries a narrow inline ignore with its reason: `$http_response_header` in `tests/clean_install_enrollment_test.php` is unset when a connection fails. |
-| ShellCheck | `scripts/ci/shellcheck-baseline.json`, **172** | All in `agent.sh`: 87 SC2046 (unquoted command substitution), 85 SC2155 (declare and assign together). Tracked as roadmap item `agent.shell_quality`. |
+| ShellCheck | `scripts/ci/shellcheck-baseline.json`, **0** (172 until 3.110.0) | Empty: the 172 `agent.sh` findings (SC2046, SC2155) were fixed in agent 1.9.2 (3.110.0, roadmap `agent.shell_quality`), so any finding fails CI. Measured 2026-12-15 with ShellCheck 0.10.0: 19 scripts, 0 findings. |
 | ESLint | none | The tree is clean. |
-| Gitleaks | 3 line-shape allowlists, 1 fingerprint | See [secret scanning](#secret-scanning). |
+| Gitleaks | 3 line-shape allowlists, 1 fingerprint | See [secret scanning](#secret-scanning). Tracked tree clean on 2026-12-15 (Gitleaks 8.30.1). |
+| Dependency advisories | none | 2026-12-15: `composer audit` no advisories (3 packages), `npm audit` 0 vulnerabilities (111 packages), `npm audit signatures` all registry signatures verified. |
 
 Regenerate a baseline only to remove fixed entries:
 `php phpstan.phar analyse -c phpstan.neon.dist --generate-baseline phpstan-baseline.neon` and
@@ -230,17 +262,16 @@ request's three lookups. Nothing changed in policy rendering, command approval o
 
 ## Remaining exceptions
 
-- **Telemetry retention is not running on the maintainer's installation.** `cron/prune_telemetry.php` is in
-  `deploy/opnmanager.cron` but not in the installation's crontabs. On 2026-12-12 it reported about 1.4 million rows
-  past the 90-day retention, and it has never run there. Fix: add
-  `45 3 * * * php /var/www/opnsense/cron/prune_telemetry.php --apply >> /var/log/opnmgr/prune_telemetry.log 2>&1`
-  to the www-data crontab. This is an installation change, outside this release.
-- **Temporary SSH rule commands bypass the shared queue** (`security.ssh_rule_queue`). Switching them as-is would mark
-  them raw, and production refuses raw commands; they need an approved action type first.
-- **agent.sh ShellCheck debt** (`agent.shell_quality`). Fixing it changes the shipped agent; it belongs to an agent
-  release.
-- **`bacon/bacon-qr-code` stays on 2.0.8**, the latest 2.x. Version 3 changes the QR API used by two-factor
-  enrolment; Dependabot will propose it for a reviewed upgrade.
+Resolved since 3.94.0 (kept for the record): telemetry retention is scheduled in the maintainer's www-data crontab
+(checked 2026-12-15); the temporary SSH rule commands were removed in 3.110.1 (`security.ssh_rule_queue`) and every
+command now goes through `queue_firewall_command()` (3.110.2, `security.direct_queue_writes`); the agent.sh ShellCheck
+debt was fixed in agent 1.9.2 (3.110.0), which is released held and has not run on a device; `bacon/bacon-qr-code` is
+on 3.1.1 (`composer.lock`).
+
+- **Outdated, deliberately not upgraded (2026-12-15).** Composer: all direct dependencies are current
+  (`composer outdated --direct`). npm (development tools only, exact versions): `eslint` 10.16.0 -> 10.17.0 (minor,
+  released 2026-12-11) and `puppeteer` 26.1.0 -> 26.2.0 (minor, released 2026-12-15). Neither fixes a known
+  vulnerability and both are younger than the two-week rule; Dependabot proposes them after its cooldown.
 - **Not covered yet:**
   - JavaScript inside PHP pages is not linted.
   - PHPStan runs at level 2. Level 3 reports 30 findings, mostly `@return array{...}` shapes that omit keys the code
@@ -248,5 +279,7 @@ request's three lookups. Nothing changed in policy rendering, command approval o
   - Code coverage is reported, not enforced: there is no minimum percentage, and files no suite loads are counted
     but not measured; they are listed in
     [COVERAGE_GAPS.md](COVERAGE_GAPS.md).
+- **GitHub Actions are third-party code.** Pinning to a SHA stops a moved tag, not a malicious release that
+  Dependabot later proposes; review the release notes and the diff of each action update.
 - **`node_modules/` stays on the installation.** `deploy.sh` no longer ships it (33 MB of development tools, never
   served: HTTP 404), but an existing copy is left in place and can be removed by hand.
