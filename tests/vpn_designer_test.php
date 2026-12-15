@@ -40,6 +40,8 @@ register_shutdown_function(function () use (&$FWS, $TMP, $U) {
             db()->exec('DELETE FROM policy_templates WHERE id = ' . (int)$t);
         }
         db()->exec("DELETE FROM vpn_wg_links WHERE a_firewall_id IN ({$ids}) OR b_firewall_id IN ({$ids})");
+        db()->exec("DELETE FROM firewall_vpn_tunnels WHERE firewall_id IN ({$ids})");
+        db()->exec("DELETE FROM vpn_designs WHERE name LIKE 'vd-test-%'");
         foreach (['backups', 'audit_log', 'policy_deployment_targets'] as $t) { db()->exec("DELETE FROM {$t} WHERE firewall_id IN ({$ids})"); }
         db()->exec("DELETE FROM firewalls WHERE id IN ({$ids})");
     }
@@ -110,6 +112,23 @@ T::ok(str_contains(implode(' ', vpn_design_preview(['type' => 'point_to_point', 
     'WireGuard never configured on a site is a blocker with what to do');
 
 // ---------------------------------------------------------------------------------------------------------------------
+T::group('Spoke-to-spoke through the hub (3.114.0)');
+$plain = vpn_design_preview(['type' => 'hub_spoke', 'hub' => $hub, 'nodes' => [$s1, $s2]]);
+T::eq('10.20.0.0/24', $plain['links'][0]['settings']['a_networks'], 'without the option a spoke reaches only the hub\'s network');
+$via = vpn_design_preview(['type' => 'hub_spoke', 'hub' => $hub, 'nodes' => [$s1, $s2], 'spoke_to_spoke' => 1]);
+$byB = array_column($via['links'], null, 'b');
+T::eq('10.20.0.0/24, 10.22.0.0/24', $byB[$s1]['settings']['a_networks'] ?? null, 'spoke 1 routes spoke 2\'s network through the hub');
+T::eq('10.20.0.0/24, 10.21.0.0/24', $byB[$s2]['settings']['a_networks'] ?? null, 'spoke 2 routes spoke 1\'s network through the hub');
+T::ok(!$byB[$s1]['blockers'] && str_contains(implode(' ', $byB[$s1]['warnings']), 'through the hub'), 'the extra reach is shown as a note, not a conflict');
+$v = vpn_s2s_validate($byB[$s1]['settings']);
+T::ok($v['ok'], 'the widened link still passes the site-to-site validation: ' . implode('; ', $v['errors']));
+$p2p = vpn_design_preview(['type' => 'point_to_point', 'nodes' => [$s1, $s2], 'spoke_to_spoke' => 1]);
+T::eq('10.21.0.0/24', $p2p['links'][0]['settings']['a_networks'], 'the option only applies to hub designs');
+$pb = vpn_design_preview(['type' => 'primary_backup', 'hub' => $hub, 'hub_backup' => $off, 'nodes' => [$s1, $s2], 'spoke_to_spoke' => 1]);
+T::ok(count(array_filter($pb['links'], fn($l) => isset($l['settings']) && str_contains($l['settings']['a_networks'], ','))) === 4,
+    'primary and backup: both hubs carry spoke-to-spoke routes');
+
+// ---------------------------------------------------------------------------------------------------------------------
 T::group('Creating a design');
 $cr = vpn_design_create(['type' => 'hub_spoke', 'hub' => $hub, 'nodes' => [$s1, $s2, $s3]]);
 $ok = array_filter($cr['results'], fn($r) => $r['ok']);
@@ -121,6 +140,17 @@ T::eq(1, (int)db()->query("SELECT COUNT(*) FROM vpn_wg_links WHERE status = 'act
     'the link exists between the hub and the spoke');
 $again = vpn_design_preview(['type' => 'hub_spoke', 'hub' => $hub, 'nodes' => [$s2]]);
 T::ok(str_contains(implode(' ', $again['links'][0]['blockers']), 'already linked'), 'an existing link is not planned twice');
+$ex = $again['links'][0]['existing'] ?? null;
+T::ok(is_array($ex) && $ex['link_id'] > 0 && array_key_exists($hub, $ex['sides']) && array_key_exists($s2, $ex['sides']),
+    'an existing link carries its live state per side (3.114.0)');
+T::ok($ex['sides'][$hub] === null, 'a side that has not reported the tunnel yet says so (null), not a made-up status');
+$lk = db()->query('SELECT b_public_key FROM vpn_wg_links WHERE id = ' . (int)$ex['link_id'])->fetchColumn();
+db()->prepare("INSERT INTO firewall_vpn_tunnels (firewall_id, vpn_type, name, peer, status, latest_handshake, rx_bytes, tx_bytes) VALUES (?, 'wireguard', 'x', ?, 'up', NOW(), 1048576, 2097152)")
+    ->execute([$hub, $lk]);
+$ex2 = vpn_design_preview(['type' => 'hub_spoke', 'hub' => $hub, 'nodes' => [$s2]])['links'][0]['existing'];
+T::ok(($ex2['sides'][$hub]['status'] ?? '') === 'up' && (int)$ex2['sides'][$hub]['rx_bytes'] === 1048576, 'a reported side shows its status and traffic');
+$r = call_endpoint('vpn_designer.php', ['method' => 'POST', 'session' => $U['readonly'], 'post' => ['csrf' => str_repeat('d', 64), 'action' => 'preview', 'type' => 'hub_spoke', 'hub' => $hub, 'nodes' => [$s2]]]);
+T::ok(str_contains($r['body'], 'Existing link') && str_contains($r['body'], '/vpn_diagnostics.php?firewall=' . $hub), 'the page shows the existing link with health and a diagnostics link');
 T::ok((bool)db()->query("SELECT COUNT(*) FROM audit_log WHERE action = 'vpn.designer.create'")->fetchColumn(), 'the design is audited');
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -134,5 +164,30 @@ call_endpoint('vpn_designer.php', ['method' => 'POST', 'session' => $U['readonly
 T::eq($n, (int)db()->query('SELECT COUNT(*) FROM vpn_wg_links')->fetchColumn(), 'a read-only user cannot create links');
 $r = call_endpoint('vpn_designer.php', ['method' => 'POST', 'session' => $U['admin'], 'post' => ['csrf' => str_repeat('d', 64), 'action' => 'create', 'type' => 'point_to_point', 'nodes' => [$hub, $s1]]]);
 T::ok(str_contains($r['body'], 'Planned') && str_contains($r['body'], '/policy_deploy.php?id='), 'an administrator creates the design and gets the deployments');
+
+// ---------------------------------------------------------------------------------------------------------------------
+T::group('Saved designs and layout (3.114.0)');
+$name = 'vd-test-' . bin2hex(random_bytes(3));
+$sv = vpn_design_save($name, ['type' => 'hub_spoke', 'hub' => $hub, 'nodes' => [$s1, $s2, 'x'], 'spoke_to_spoke' => 1, 'pairs' => ['1-2', 'bad']],
+                      json_encode([$hub => [100, 200], $s1 => [9999, -5], 'evil' => [1, 2]]), 'tester');
+T::ok($sv['ok'], 'a design is saved');
+$row = array_values(array_filter(vpn_design_list(), fn($d) => $d['name'] === $name))[0] ?? null;
+T::ok($row && $row['design']['hub'] === $hub && $row['design']['nodes'] === [$s1, $s2] && $row['design']['spoke_to_spoke'] === true && $row['design']['pairs'] === ['1-2'],
+    'its inputs come back normalised (junk dropped)');
+T::eq([(string)$hub => [100, 200], (string)$s1 => [720, 0]], array_map(fn($xy) => array_map('intval', $xy), $row['layout'] ?? []), 'the layout is kept, clamped to the diagram, junk dropped');
+T::ok(vpn_design_save($name, ['type' => 'point_to_point', 'nodes' => [$s1, $s2]], null, 'tester')['ok']
+      && count(array_filter(vpn_design_list(), fn($d) => $d['name'] === $name)) === 1, 'saving under the same name overwrites');
+T::ok(!vpn_design_save('', ['type' => 'hub_spoke'], null, 'tester')['ok'] && !vpn_design_save('<b>', ['type' => 'hub_spoke'], null, 'tester')['ok'], 'a name is required and markup refused');
+$id = (int)db()->query('SELECT id FROM vpn_designs WHERE name = ' . db()->quote($name))->fetchColumn();
+$r = call_endpoint('vpn_designer.php', ['method' => 'GET', 'session' => $U['readonly'], 'get' => ['design' => $id]]);
+T::ok($r['status'] === 200 && str_contains($r['body'], '<svg') && str_contains($r['body'], 'class="vd-node"') && !str_contains($r['body'], 'value="save"'),
+    'opening a saved design previews it with draggable sites; read-only users cannot save');
+$n = (int)db()->query('SELECT COUNT(*) FROM vpn_designs')->fetchColumn();
+call_endpoint('vpn_designer.php', ['method' => 'POST', 'session' => $U['readonly'], 'post' => ['csrf' => str_repeat('d', 64), 'action' => 'save', 'design_name' => $name . 'x', 'type' => 'hub_spoke', 'hub' => $hub, 'nodes' => [$s1]]]);
+call_endpoint('vpn_designer.php', ['method' => 'POST', 'session' => $U['readonly'], 'post' => ['csrf' => str_repeat('d', 64), 'action' => 'delete_design', 'design_id' => $id]]);
+T::eq($n, (int)db()->query('SELECT COUNT(*) FROM vpn_designs')->fetchColumn(), 'a read-only user can neither save nor delete designs');
+$r = call_endpoint('vpn_designer.php', ['method' => 'POST', 'session' => $U['admin'], 'post' => ['csrf' => str_repeat('d', 64), 'action' => 'delete_design', 'design_id' => $id]]);
+T::ok(str_contains($r['body'], 'Design deleted') && !(int)db()->query("SELECT COUNT(*) FROM vpn_designs WHERE id = {$id}")->fetchColumn(), 'an administrator deletes a design');
+T::ok((bool)db()->query("SELECT COUNT(*) FROM audit_log WHERE action IN ('vpn.designer.save', 'vpn.designer.delete')")->fetchColumn(), 'saving and deleting are audited');
 
 exit(T::summary());

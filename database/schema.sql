@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.112.0.
+-- Generated from the reference installation for OPNManager v3.114.0.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -3033,6 +3033,20 @@ CREATE TABLE IF NOT EXISTS `vpn_config_cache` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `vpn_designs` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `name` varchar(100) NOT NULL,
+  `design` text NOT NULL,
+  `layout` text DEFAULT NULL,
+  `created_by` varchar(64) NOT NULL DEFAULT '',
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_vpn_design_name` (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE IF NOT EXISTS `vpn_diagnostic_runs` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `run_group` char(32) NOT NULL COMMENT 'Legs of one coordinated check share this',
@@ -3513,4 +3527,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0054_s
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0055_totp_replay.sql', 'b1b706f1ab04402b07e4d1ddfb2a69c86c288037b8a0f8ce3f144c35c3834bbc');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0056_dashboard_telemetry.sql', '82368a9e85b86ce1eeeb545ba65701542108146f94fc26abd876e938957bf580');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0057_deployment_schedule.sql', '6a7d32c59c7a75cfd915c7c725e8a515f417671a945210131435dfd57c7fe94b');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0058_vpn_designs.sql', '360aee2988a65da7d7407fe100ba2a1563fc4b06cec316129c960a5e6d186e46');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

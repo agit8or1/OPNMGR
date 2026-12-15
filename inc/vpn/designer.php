@@ -154,10 +154,26 @@ if (!function_exists('vpn_design_types')) {
             $reach[$pr[0]][] = $pr[1];
             $reach[$pr[1]][] = $pr[0];
         }
+        // 3.114.0: spoke-to-spoke through the hub (hub and spoke, primary and backup). The hub's side of each spoke link
+        // also lists the other spokes' networks, so a spoke routes them through the hub (AllowedIPs) and the hub's
+        // per-link rule (other site -> this side's networks) lets the traffic on to the next spoke. Spokes then reach each
+        // other's networks, so overlaps between spokes become conflicts.
+        $viaHub = !empty($in['spoke_to_spoke']) && in_array((string)($in['type'] ?? ''), ['hub_spoke', 'primary_backup'], true);
+        $spokeOf = [];   // hub id => spoke ids
+        foreach ($p['pairs'] as $pr) {
+            if (in_array($pr['role'], ['spoke', 'primary', 'backup'], true)) { $spokeOf[$pr[0]][] = $pr[1]; }
+        }
         $links = [];
         $creatable = 0;
         foreach ($p['pairs'] as $pr) {
             [$a, $b] = [$nodes[$pr[0]], $nodes[$pr[1]]];
+            $extraHub = [];
+            if ($viaHub && isset($spokeOf[$pr[0]]) && in_array($pr['role'], ['spoke', 'primary', 'backup'], true)) {
+                foreach ($spokeOf[$pr[0]] as $other) {
+                    if ($other !== $pr[1] && !empty($nodes[$other]['ok'])) { $extraHub = array_merge($extraHub, $nodes[$other]['lans']); }
+                }
+                $extraHub = array_values(array_unique($extraHub));
+            }
             $block = [];
             $warn = [];
             foreach ([$a, $b] as $n) {
@@ -172,7 +188,10 @@ if (!function_exists('vpn_design_types')) {
             if (!$block) {
                 $dup = db()->prepare("SELECT COUNT(*) FROM vpn_wg_links WHERE status = 'active' AND ((a_firewall_id = ? AND b_firewall_id = ?) OR (a_firewall_id = ? AND b_firewall_id = ?))");
                 $dup->execute([$pr[0], $pr[1], $pr[1], $pr[0]]);
-                if ((int)$dup->fetchColumn()) { $block[] = 'These two firewalls are already linked'; }
+                if ((int)$dup->fetchColumn()) {
+                    $block[] = 'These two firewalls are already linked';
+                    $link['existing'] = vpn_design_existing($pr[0], $pr[1]);   // 3.114.0: its live state instead of only a conflict
+                }
             }
             if (!$block) {
                 foreach ([[$a, $b], [$b, $a]] as [$side, $other]) {
@@ -197,6 +216,14 @@ if (!function_exists('vpn_design_types')) {
                 if ($pr['role'] === 'backup') {
                     $warn[] = 'Backup link: both hubs route the spoke\'s networks; the spoke uses whichever tunnel answers. Failover is WireGuard\'s, not policy routing.';
                 }
+                foreach ($extraHub as $xn) {
+                    foreach ($b['lans'] as $own) {
+                        if (vpn_wg_overlaps($xn, $own)) { $block[] = "Spoke-to-spoke: {$b['hostname']}'s network {$own} overlaps another spoke's {$xn}"; }
+                    }
+                }
+                if ($extraHub) {
+                    $warn[] = 'Spoke-to-spoke: ' . $b['hostname'] . ' also reaches ' . implode(', ', $extraHub) . ' through the hub.';
+                }
             }
             $block = array_values(array_unique($block));
             if (!$block) {
@@ -208,7 +235,7 @@ if (!function_exists('vpn_design_types')) {
                                          'tunnel_cidr' => $t, 'keepalive' => 25,
                                          'a_port' => $takePort($pr[0]), 'b_port' => $takePort($pr[1]),
                                          'a_endpoint' => $a['endpoint'], 'b_endpoint' => $b['endpoint'], 'a_wan_interface' => 'wan', 'b_wan_interface' => 'wan',
-                                         'a_networks' => implode(', ', $a['lans']), 'b_networks' => implode(', ', $b['lans'])];
+                                         'a_networks' => implode(', ', array_values(array_unique(array_merge($a['lans'], $extraHub)))), 'b_networks' => implode(', ', $b['lans'])];
                     $creatable++;
                 }
             }
@@ -237,5 +264,85 @@ if (!function_exists('vpn_design_types')) {
             'message' => sprintf('VPN design %s: %d of %d link(s) planned', (string)($in['type'] ?? ''), count(array_filter($results, fn($r) => $r['ok'])), count($results)),
             'metadata' => ['links' => array_map(fn($r) => [$r['a'], $r['b'], $r['ok']], $results)]]);
         return ['ok' => true, 'errors' => [], 'results' => $results];
+    }
+
+    /**
+     * The active link between two firewalls with what each side last reported about it (3.114.0): status, latest
+     * handshake, traffic counters and when the report arrived. Null when they are not linked.
+     */
+    function vpn_design_existing(int $a, int $b): ?array
+    {
+        $q = db()->prepare("SELECT * FROM vpn_wg_links WHERE status = 'active' AND ((a_firewall_id = ? AND b_firewall_id = ?) OR (a_firewall_id = ? AND b_firewall_id = ?)) LIMIT 1");
+        $q->execute([$a, $b, $b, $a]);
+        $l = $q->fetch(PDO::FETCH_ASSOC);
+        if (!$l) { return null; }
+        $side = function (int $fw, string $peerKey): ?array {
+            $t = db()->prepare("SELECT status, latest_handshake, rx_bytes, tx_bytes, updated_at FROM firewall_vpn_tunnels WHERE firewall_id = ? AND vpn_type = 'wireguard' AND peer = ? LIMIT 1");
+            $t->execute([$fw, $peerKey]);
+            return $t->fetch(PDO::FETCH_ASSOC) ?: null;
+        };
+        return ['link_id' => (int)$l['id'], 'name' => (string)$l['name'], 'tunnel_cidr' => (string)$l['tunnel_cidr'],
+                'sides' => [(int)$l['a_firewall_id'] => $side((int)$l['a_firewall_id'], (string)$l['b_public_key']),
+                            (int)$l['b_firewall_id'] => $side((int)$l['b_firewall_id'], (string)$l['a_public_key'])]];
+    }
+
+    // --- saved designs (3.114.0, migration 0058) -------------------------------------------------------------------
+
+    /** The design inputs worth keeping, normalised. */
+    function vpn_design_input(array $in): array
+    {
+        return ['type' => array_key_exists((string)($in['type'] ?? ''), vpn_design_types()) ? (string)$in['type'] : 'hub_spoke',
+                'nodes' => array_values(array_unique(array_filter(array_map('intval', (array)($in['nodes'] ?? []))))),
+                'hub' => (int)($in['hub'] ?? 0), 'hub_backup' => (int)($in['hub_backup'] ?? 0),
+                'pairs' => array_values(array_filter(array_map('strval', (array)($in['pairs'] ?? [])), fn($x) => preg_match('/^\d+-\d+$/', $x) === 1)),
+                'spoke_to_spoke' => !empty($in['spoke_to_spoke'])];
+    }
+
+    /** Save (or overwrite by name) a design and its diagram layout ({"<firewall id>": [x, y]}). */
+    function vpn_design_save(string $name, array $in, ?string $layoutJson, string $actor): array
+    {
+        $name = trim($name);
+        if ($name === '' || mb_strlen($name) > 100 || preg_match('/[\x00-\x1f<>]/', $name)) {
+            return ['ok' => false, 'error' => 'Give the design a name (up to 100 characters)'];
+        }
+        $layout = [];
+        foreach ((array)json_decode((string)$layoutJson, true) as $id => $xy) {
+            if (ctype_digit((string)$id) && is_array($xy) && count($xy) === 2 && is_numeric($xy[0]) && is_numeric($xy[1])) {
+                $layout[(int)$id] = [max(0, min(720, round((float)$xy[0], 1))), max(0, min(440, round((float)$xy[1], 1)))];
+            }
+        }
+        $design = vpn_design_input($in);
+        db()->prepare('INSERT INTO vpn_designs (name, design, layout, created_by) VALUES (?, ?, ?, ?)
+                       ON DUPLICATE KEY UPDATE design = VALUES(design), layout = VALUES(layout)')
+            ->execute([$name, json_encode($design), $layout ? json_encode($layout) : null, $actor]);
+        audit_log('vpn.designer.save', ['object_type' => 'vpn_design', 'object_id' => $name, 'message' => "VPN design saved: {$name}",
+            'metadata' => ['type' => $design['type'], 'firewalls' => $design['nodes']]]);
+        return ['ok' => true, 'error' => ''];
+    }
+
+    /** Saved designs, newest first; firewalls outside the viewer's scope are left out of each. */
+    function vpn_design_list(): array
+    {
+        $out = [];
+        foreach (db()->query('SELECT id, name, design, layout, created_by, updated_at FROM vpn_designs ORDER BY updated_at DESC, id DESC')->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $d = vpn_design_input((array)json_decode((string)$r['design'], true));
+            $d['nodes'] = array_values(array_filter($d['nodes'], 'scope_can_firewall'));
+            foreach (['hub', 'hub_backup'] as $k) { if ($d[$k] && !scope_can_firewall($d[$k])) { $d[$k] = 0; } }
+            $d['pairs'] = array_values(array_filter($d['pairs'], function ($pk) { [$x, $y] = array_map('intval', explode('-', $pk)); return scope_can_firewall($x) && scope_can_firewall($y); }));
+            $out[] = ['id' => (int)$r['id'], 'name' => $r['name'], 'design' => $d, 'layout' => json_decode((string)$r['layout'], true) ?: [],
+                      'created_by' => $r['created_by'], 'updated_at' => $r['updated_at']];
+        }
+        return $out;
+    }
+
+    function vpn_design_delete(int $id): array
+    {
+        $q = db()->prepare('SELECT name FROM vpn_designs WHERE id = ?');
+        $q->execute([$id]);
+        $name = $q->fetchColumn();
+        if ($name === false) { return ['ok' => false, 'error' => 'Design not found']; }
+        db()->prepare('DELETE FROM vpn_designs WHERE id = ?')->execute([$id]);
+        audit_log('vpn.designer.delete', ['object_type' => 'vpn_design', 'object_id' => (string)$name, 'message' => "VPN design deleted: {$name}"]);
+        return ['ok' => true, 'error' => ''];
     }
 }
