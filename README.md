@@ -40,9 +40,9 @@ organisation and hostname is fictitious.</sub>
   <img alt="Development status: development 99%, testing and validation 59%, production readiness 27%; the current release by verification stage and by category" src="docs/dev-status.svg" width="880">
 </picture></a>
 
-**Development 99%** · **Testing & validation 59%** · **Production readiness 27%** — current release, 143 items.
+**Development 99%** · **Testing & validation 59%** · **Production readiness 27%** — current release, 144 items.
 
-Stages: Production ready **39** · Validated, no CI test **4** · Tested, not validated **98** · Implemented, untested **0** · In development **2** · Not started **0**. Not counted: 8 future items and 3 validation prerequisites.
+Stages: Production ready **39** · Validated, no CI test **4** · Tested, not validated **99** · Implemented, untested **0** · In development **2** · Not started **0**. Not counted: 7 future items and 3 validation prerequisites.
 
 Development measures what is built, weighted by stage; untested work still counts as built. Testing & validation measures CI tests and real use separately. Validation means two OPNsense 26.7 production firewalls: pfSense, CARP pairs and firewall restores have not been run on real hardware.
 
@@ -195,6 +195,37 @@ audit history and more, in both themes.
 
 Requires Ubuntu 22.04 LTS or newer, PHP 8.1+ (CI lints 8.1 to 8.5 and runs the suites on 8.3) with the `pdo_mysql`, `sodium`,
 `openssl`, `xml` and `gd` extensions, MySQL 8.0+ or MariaDB 10.6+, and Apache 2.4+ or Nginx 1.18+.
+
+### Installer (Ubuntu 22.04 / 24.04)
+
+On a fresh Ubuntu 22.04 or 24.04 host, `scripts/install.sh` does step 1 and step 2 below in one command:
+packages (nginx, PHP-FPM and its extensions, MariaDB), the code in `/var/www/opnsense` owned by a separate
+`opnmgr` account and read by `www-data`, `.env` with a random database password and freshly generated keys,
+the database and a user with rights on that database only, the schema and migrations, the sudo wrappers,
+sudoers rules and cron jobs from `deploy/`, an nginx site with TLS, the first administrator and a staged,
+signed agent package.
+
+```bash
+git clone https://github.com/agit8or1/OPNMGR.git && cd OPNMGR
+composer install --no-dev                          # or add --composer below
+sudo scripts/install.sh --dry-run --hostname opnmgr.example.com   # see the plan; changes nothing
+sudo scripts/install.sh --hostname opnmgr.example.com
+```
+
+- **Re-run it to upgrade or repair** after updating the checkout. Existing secrets, the database, the
+  administrator and staged packages are kept; only what is missing or out of date is changed.
+- **TLS**: a self-signed certificate by default (firewalls will not enroll until the certificate is
+  trusted), `--tls-cert FILE --tls-key FILE` for your own, or `--certbot --certbot-email you@example.com`
+  for Let's Encrypt. certbot only runs with `--certbot`.
+- **The administrator password** is prompted for, read from `OPNMGR_ADMIN_PASSWORD`, or generated and
+  printed once. It is never accepted as an argument.
+- **Unattended**: `--non-interactive` with `OPNMGR_HOSTNAME`, `OPNMGR_ADMIN_USER`, `OPNMGR_ADMIN_EMAIL`,
+  `OPNMGR_ADMIN_PASSWORD` and the other variables listed in `scripts/install.sh --help`.
+- **Network**: apt only. The agent package is built from your checkout (`--agent-source release`
+  downloads the signed GitHub release instead); Composer and certbot run only when asked for.
+
+The installer is tested in CI against a simulated host (`tests/installer_test.php`), not yet on a real
+fresh server: read the `--dry-run` plan first. The manual steps below remain the reference.
 
 ### 1. Server
 
