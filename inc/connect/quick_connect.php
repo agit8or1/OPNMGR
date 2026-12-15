@@ -4,8 +4,8 @@
  * §5): the administrator starts here, approves in the other application's own admin UI (its sign-in and 2FA apply),
  * returns to our callback, and the pairing continues as v1 (SAS, both approvals, poll/result).
  *
- * OPNManager does not act as a Quick Connect responder: it serves no qc_authorize / qc_exchange and does not
- * advertise qc-bootstrap. A peer that wants to start pairing uses a pairing code from OPNManager.
+ * The responder role (a peer starts, our administrator approves at qc_authorize, the peer exchanges at
+ * qc_exchange) is inc/connect/qc_responder.php.
  *
  * @since 3.87.0
  */

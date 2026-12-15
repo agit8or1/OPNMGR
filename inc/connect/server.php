@@ -9,6 +9,7 @@
 
 require_once __DIR__ . '/core.php';
 require_once __DIR__ . '/inbound.php';
+require_once __DIR__ . '/qc_responder.php';
 
 use Agit8or\Connect\{Bytes, ConnectError, Json, Jws, Keys, Pairing, Tokens, Webhooks};
 
@@ -40,6 +41,9 @@ if (!function_exists('connect_dispatch')) {
             }
             if (preg_match('#^' . preg_quote(CONNECT_API, '#') . '/pairing/requests/([A-Za-z0-9_-]{8,64})/status$#', $path, $mm) && $m === 'POST') {
                 return connect_handle_pairing_status($mm[1], $req);
+            }
+            if ($path === \Agit8or\Connect\QuickConnect::EXCHANGE_PATH && $m === 'POST') {
+                return connect_qc_handle_exchange($req);
             }
             if ($path === CONNECT_API . '/token' && $m === 'POST') {
                 return connect_handle_token($req);
@@ -180,6 +184,7 @@ if (!function_exists('connect_dispatch')) {
         if (!$c) {
             throw new ConnectError(ConnectError::INVALID_REQUEST, 'unknown pairing request', 404);
         }
+        connect_qc_check_source((int)$c['id'], (string)$req['ip']);   // Quick Connect temporary rule, before authentication
         $peer = connect_public_keys((int)$c['id'], 'peer');
         $body = connect_json_body($req);
         $proof = $body['proof'] ?? null;
@@ -229,6 +234,7 @@ if (!function_exists('connect_dispatch')) {
         if (!$c) {
             throw new ConnectError(ConnectError::INVALID_CLIENT, 'unknown client', 401);
         }
+        connect_qc_check_source((int)$c['id'], (string)$req['ip']);
         if ($c['state'] !== 'active') {
             throw new ConnectError(ConnectError::CONNECTION_INACTIVE, 'connection is not active', 403);
         }
@@ -266,6 +272,8 @@ if (!function_exists('connect_dispatch')) {
         if (!$c || $c['state'] !== 'active') {
             throw new ConnectError(ConnectError::CONNECTION_INACTIVE, 'connection is not active', 403);
         }
+        // Binding check: the connection these credentials prove must be admitted by its own temporary rule.
+        connect_qc_check_source((int)$c['id'], (string)$req['ip']);
         if ($c['tokens_not_before'] !== null && (int)$claims['iat'] < (int)$c['tokens_not_before']) {
             throw new ConnectError(ConnectError::INVALID_TOKEN, 'token issued before the connection was suspended or rotated', 401);
         }
@@ -335,6 +343,7 @@ if (!function_exists('connect_dispatch')) {
         if (!$c) {
             throw new ConnectError(ConnectError::INVALID_SIGNATURE, 'unknown connection', 401);
         }
+        connect_qc_check_source((int)$c['id'], (string)$req['ip']);
         if ($c['state'] !== 'active') {
             throw new ConnectError(ConnectError::CONNECTION_INACTIVE, 'connection is not active', 403);
         }

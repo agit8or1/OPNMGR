@@ -27,6 +27,10 @@ const CONNECT_DISCOVERY_PATH = '/.well-known/agit8or-connect';
 const CONNECT_API = '/connect/v1';
 const CONNECT_MAX_DISCOVERY_BYTES = 2097152;
 const CONNECT_MAX_RESPONSE_BYTES = 1048576;
+// Quick Connect responder (inc/connect/qc_responder.php): the browser page advertised as qc_authorize, and the
+// extensions we implement in that role. qc-diagnostics (qc_probe) is not served, so it is not advertised or signed.
+const CONNECT_QC_AUTHORIZE_PATH = '/connect_qc_authorize.php';
+const CONNECT_QC_RESPONDER_EXTENSIONS = ['qc-bootstrap' => [1], 'qc-source-binding' => [1]];
 
 // What a peer may be granted here. events:publish carries the profile's ticket events to us.
 const CONNECT_SCOPES = [
@@ -466,11 +470,11 @@ if (!function_exists('connect_discovery_document')) {
                            'access_token_max_lifetime' => 300, 'webhook_signature' => 'ed25519'],
             'msp' => ['single_msp_installation' => true],
         ];
-        // Only what OPNManager serves is advertised. It is a Quick Connect INITIATOR only (no qc_authorize or
-        // qc_exchange here), so qc-bootstrap is not advertised: a responder checks the initiator's identity
-        // through this document, not its extensions (QUICK_CONNECT_SPECIFICATION.md §5.6).
-        $doc['revision'] = '1.1';
-        $doc['extensions'] = [CONNECT_PROFILE_EXTENSION => 1];
+        // Only what OPNManager serves is advertised: Quick Connect in both roles (qc_authorize = the review page,
+        // qc_exchange = connect/index.php), the source binding, and the profile. Not qc-diagnostics (no qc_probe).
+        $base = connect_base_url();
+        $doc = \Agit8or\Connect\QuickConnect::extendDiscoveryDocument($doc, $base, $base . CONNECT_QC_AUTHORIZE_PATH, CONNECT_QC_RESPONDER_EXTENSIONS);
+        $doc['extensions'][CONNECT_PROFILE_EXTENSION] = 1;
         return $doc;
     }
 

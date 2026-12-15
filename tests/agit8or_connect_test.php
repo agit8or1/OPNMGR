@@ -381,8 +381,11 @@ T::eq(429, $st, 'pairing submissions are rate limited per source address');
 // ---------------------------------------------------------------------------------------------------
 T::group('Quick Connect (OPNManager as initiator)');
 use Agit8or\Connect\QuickConnect as QC;
-T::ok(!isset(connect_discovery_document()['extensions']['qc-bootstrap']) && !isset(connect_discovery_document()['endpoints']['qc_exchange']),
-    'our discovery does not advertise Quick Connect responder endpoints we do not serve');
+$ourDoc = connect_discovery_document();
+T::ok(!isset($ourDoc['extensions']['qc-diagnostics']) && !isset($ourDoc['endpoints']['qc_probe']),
+    'our discovery does not advertise qc-diagnostics, whose qc_probe we do not serve');
+T::eq(['qc-bootstrap' => [1], 'qc-source-binding' => [1]], array_intersect_key(QC::advertisedExtensions($ourDoc, connect_discovery_url()), QC::SUPPORTED_EXTENSIONS),
+    'Quick Connect (responder endpoints included) is advertised only with endpoints on our own origin (tests/connect_qc_responder_test.php)');
 T::eq('extension_not_negotiated', code_of(fn() => connect_qc_start($CS['origin'], ['203.0.113.10/32'], [], 'tester', 'sess-1')), 'a peer offering only the code flow gets no invitation');
 T::eq('invalid_egress', code_of(fn() => connect_qc_start('https://clientst0r3.example.test', ['10.0.0.0/8'], [], 'tester', 'sess-1')), 'egress must be a valid, narrow, canonical address');
 $CS['app3'] = array_merge($csApp, ['installation_id' => Bytes::uuid4()]);
