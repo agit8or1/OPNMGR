@@ -36,16 +36,18 @@ sudo rsync -a --delete \
     --exclude='node_modules/' \
     --exclude='.phpstan-cache/' \
     --exclude='.claude/' \
+    --exclude='/downloads/manifest.json' \
+    --exclude='/downloads/plugins/*.local.json' \
     "$SRC" "$DEST"
 
 echo "deployed $(cat "${SRC}VERSION" 2>/dev/null || echo '?') to ${DEST}"
 
 # Anything left differing, excluding the paths above, is drift worth seeing.
-if diff -rq --exclude='.git' --exclude='keys' --exclude='.env' --exclude='logs' --exclude='node_modules' --exclude='.phpstan-cache' --exclude='.claude' \
+if diff -rq --exclude='.git' --exclude='keys' --exclude='.env' --exclude='logs' --exclude='node_modules' --exclude='.phpstan-cache' --exclude='.claude' --exclude='manifest.json' --exclude='*.local.json' \
         "$SRC" "$DEST" >/dev/null 2>&1; then
     echo "drift: none"
 else
     echo "drift:"
-    diff -rq --exclude='.git' --exclude='keys' --exclude='.env' --exclude='logs' --exclude='node_modules' --exclude='.phpstan-cache' --exclude='.claude' \
+    diff -rq --exclude='.git' --exclude='keys' --exclude='.env' --exclude='logs' --exclude='node_modules' --exclude='.phpstan-cache' --exclude='.claude' --exclude='manifest.json' --exclude='*.local.json' \
         "$SRC" "$DEST" 2>/dev/null | head -20
 fi

@@ -54,6 +54,7 @@ if (!class_exists('DashCtx')) {
                 if (!empty($f[$k])) { $sql[] = "{$col} = ?"; $p[] = $f[$k]; }
             }
             if (!empty($f['tag_id'])) { $sql[] = 'EXISTS (SELECT 1 FROM firewall_tags ft WHERE ft.firewall_id = f.id AND ft.tag_id = ?)'; $p[] = (int)$f['tag_id']; }
+            if (!empty($f['group_id'])) { [$gw, $gp] = fg_firewall_filter_sql((int)$f['group_id'], 'f'); $sql[] = $gw; $p = array_merge($p, $gp); }
             if (!empty($f['favorites'])) { $sql[] = 'EXISTS (SELECT 1 FROM dashboard_favorites df WHERE df.firewall_id = f.id AND df.user_id = ?)'; $p[] = $this->uid; }
             return [implode(' AND ', $sql), $p];
         }
@@ -337,7 +338,7 @@ if (!function_exists('dashboard_data')) {
     function dashboard_incident_filter(DashCtx $ctx, ?array $filters = null): array
     {
         $f = $filters ?? $ctx->filters;
-        $narrow = array_intersect_key(array_filter($f), array_flip(['customer_id', 'site_id', 'firewall_id', 'platform', 'tag_id', 'favorites', 'problems']));
+        $narrow = array_intersect_key(array_filter($f), array_flip(['customer_id', 'site_id', 'firewall_id', 'platform', 'tag_id', 'group_id', 'favorites', 'problems']));
         if (!$narrow) { return ['1=1', []]; }
         return $ctx->inIds('i.firewall_id', $f);
     }

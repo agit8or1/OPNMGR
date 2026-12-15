@@ -123,6 +123,11 @@ check('composer.lock matches composer.json (content hash)', isset($lock['content
     && trim((string)shell_exec('cd ' . escapeshellarg($R) . ' && composer validate --no-check-publish --strict >/dev/null 2>&1; echo $?')) === '0');
 check('deploy.sh does not ship node_modules or the PHPStan cache', str_contains($read('scripts/deploy.sh'), "--exclude='node_modules/'")
     && str_contains($read('scripts/deploy.sh'), "--exclude='.phpstan-cache/'"));
+// Regression (3.121.0): the signed update manifest and local release records are made on production; an untracked,
+// stale dev copy must never overwrite them.
+check('deploy.sh never overwrites production\'s signed manifest or local release records',
+    str_contains($read('scripts/deploy.sh'), "--exclude='/downloads/manifest.json'")
+    && str_contains($read('scripts/deploy.sh'), "--exclude='/downloads/plugins/*.local.json'"));
 check('Dependabot watches composer, npm and GitHub Actions', (bool)preg_match('/composer.*npm.*github-actions/s', $read('.github/dependabot.yml')));
 
 

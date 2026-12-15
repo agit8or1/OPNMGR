@@ -1,0 +1,197 @@
+<?xml version="1.0"?>
+<!--
+  SYNTHETIC fixture for tests/vpn_ipv6_routes_test.php (vpn.ipv6_routes, 3.121.0).
+  Written from OPNsense's element names; it is not an export from a device. Only
+  documentation ranges are used: 2001:db8::/32, 192.0.2.0/24, 198.51.100.0/24,
+  203.0.113.0/24. Some addresses are deliberately written in non-canonical form
+  (upper case, leading zeros, uncompressed) to prove they are canonicalised.
+-->
+<opnsense>
+  <version>26.7</version>
+  <system>
+    <hostname>hq6</hostname>
+    <domain>example.invalid</domain>
+  </system>
+  <interfaces>
+    <wan>
+      <if>em0</if>
+      <descr>WAN</descr>
+      <enable>1</enable>
+      <ipaddr>203.0.113.10</ipaddr>
+      <subnet>24</subnet>
+      <ipaddrv6>2001:DB8:0:1:0:0:0:10</ipaddrv6>
+      <subnetv6>64</subnetv6>
+    </wan>
+    <lan>
+      <if>em1</if>
+      <descr>LAN</descr>
+      <enable>1</enable>
+      <ipaddr>192.0.2.1</ipaddr>
+      <subnet>25</subnet>
+      <ipaddrv6>2001:0db8:000a::1</ipaddrv6>
+      <subnetv6>64</subnetv6>
+    </lan>
+    <opt1>
+      <if>wg0</if>
+      <descr>WG</descr>
+      <enable>1</enable>
+    </opt1>
+    <opt2>
+      <if>em2</if>
+      <descr>GUEST</descr>
+      <enable>1</enable>
+      <ipaddr>198.51.100.193</ipaddr>
+      <subnet>26</subnet>
+      <ipaddrv6>track6</ipaddrv6>
+    </opt2>
+    <opt3>
+      <if>em3</if>
+      <descr>BADV6</descr>
+      <enable>1</enable>
+      <ipaddrv6>2001:db8::zz</ipaddrv6>
+      <subnetv6>64</subnetv6>
+    </opt3>
+    <lo0>
+      <if>lo0</if>
+      <descr>Loopback</descr>
+      <enable>1</enable>
+      <ipaddr>127.0.0.1</ipaddr>
+      <subnet>8</subnet>
+      <ipaddrv6>::1</ipaddrv6>
+      <subnetv6>128</subnetv6>
+    </lo0>
+  </interfaces>
+  <staticroutes version="1.0.1">
+    <route uuid="00000000-0000-4000-8000-000000000001">
+      <network>2001:DB8:C::/48</network>
+      <gateway>WAN_GW6</gateway>
+      <descr>to the lab, IPv6</descr>
+      <disabled>0</disabled>
+    </route>
+    <route uuid="00000000-0000-4000-8000-000000000002">
+      <network>198.51.100.128/26</network>
+      <gateway>WAN_GW</gateway>
+      <descr>to the lab, IPv4</descr>
+      <disabled>0</disabled>
+    </route>
+    <route uuid="00000000-0000-4000-8000-000000000003">
+      <network>2001:db8:d::/48</network>
+      <gateway>WAN_GW</gateway>
+      <descr>wrong family</descr>
+      <disabled>0</disabled>
+    </route>
+    <route uuid="00000000-0000-4000-8000-000000000004">
+      <network>2001:db8::zz/64</network>
+      <gateway>WAN_GW6</gateway>
+      <descr>not an address</descr>
+      <disabled>0</disabled>
+    </route>
+    <route uuid="00000000-0000-4000-8000-000000000005">
+      <network>2001:db8:e::/48</network>
+      <gateway>WAN_GW6</gateway>
+      <descr>switched off</descr>
+      <disabled>1</disabled>
+    </route>
+    <route uuid="00000000-0000-4000-8000-000000000006">
+      <network>192.0.2.200/129</network>
+      <gateway>WAN_GW</gateway>
+      <descr>bad prefix</descr>
+      <disabled>0</disabled>
+    </route>
+  </staticroutes>
+  <OPNsense>
+    <Gateways version="1.0.0">
+      <gateway_item uuid="00000000-0000-4000-8000-0000000000a1">
+        <name>WAN_GW</name>
+        <interface>wan</interface>
+        <ipprotocol>inet</ipprotocol>
+        <gateway>203.0.113.1</gateway>
+        <defaultgw>1</defaultgw>
+      </gateway_item>
+      <gateway_item uuid="00000000-0000-4000-8000-0000000000a2">
+        <name>WAN_GW6</name>
+        <interface>wan</interface>
+        <ipprotocol>inet6</ipprotocol>
+        <gateway>2001:DB8:0:1::1</gateway>
+        <defaultgw>1</defaultgw>
+      </gateway_item>
+    </Gateways>
+    <wireguard>
+      <client version="1.0.0">
+        <clients>
+          <client uuid="00000000-0000-4000-8000-0000000000b1">
+            <enabled>1</enabled>
+            <name>branch6</name>
+            <pubkey>QnJhbmNoNlB1YktleUZpeHR1cmVBQUFBQUFBQUFBQUE=</pubkey>
+            <tunneladdress>198.51.100.2/32,2001:db8:ff::2/128,192.0.2.128/25,2001:DB8:B::/64,not-a-net/64</tunneladdress>
+            <serveraddress>2001:db8:0:2:0:0:0:20</serveraddress>
+            <serverport>51820</serverport>
+            <keepalive>25</keepalive>
+          </client>
+          <client uuid="00000000-0000-4000-8000-0000000000b2">
+            <enabled>1</enabled>
+            <name>phone6</name>
+            <pubkey>UGhvbmU2UHViS2V5Rml4dHVyZUFBQUFBQUFBQUFBQUE=</pubkey>
+            <tunneladdress>2001:db8:ff::99/128</tunneladdress>
+            <serveraddress/>
+            <serverport/>
+            <keepalive/>
+          </client>
+        </clients>
+      </client>
+      <server version="1.0.0">
+        <servers>
+          <server uuid="00000000-0000-4000-8000-0000000000c1">
+            <enabled>1</enabled>
+            <name>wg-hq</name>
+            <instance>0</instance>
+            <pubkey>SFE2UHViS2V5Rml4dHVyZUFBQUFBQUFBQUFBQUFBQUE=</pubkey>
+            <port>51820</port>
+            <tunneladdress>198.51.100.1/30,2001:db8:ff::1/64</tunneladdress>
+            <peers>00000000-0000-4000-8000-0000000000b1,00000000-0000-4000-8000-0000000000b2</peers>
+            <disableroutes>0</disableroutes>
+          </server>
+        </servers>
+      </server>
+    </wireguard>
+  </OPNsense>
+  <ipsec>
+    <phase1>
+      <ikeid>1</ikeid>
+      <iketype>ikev2</iketype>
+      <interface>wan</interface>
+      <remote-gateway>2001:DB8:0:2::20</remote-gateway>
+      <descr>ipsec-v6</descr>
+    </phase1>
+    <phase2>
+      <ikeid>1</ikeid>
+      <uniqid>p2a</uniqid>
+      <mode>tunnel6</mode>
+      <localid><type>lan</type></localid>
+      <remoteid><type>network</type><address>2001:0db8:000b::</address><netbits>64</netbits></remoteid>
+      <descr>v6 lan to lan</descr>
+    </phase2>
+    <phase2>
+      <ikeid>1</ikeid>
+      <uniqid>p2b</uniqid>
+      <mode>tunnel</mode>
+      <localid><type>lan</type></localid>
+      <remoteid><type>network</type><address>192.0.2.128</address><netbits>25</netbits></remoteid>
+      <descr>v4 lan to lan</descr>
+    </phase2>
+  </ipsec>
+  <openvpn>
+    <openvpn-server>
+      <vpnid>1</vpnid>
+      <mode>p2p_tls</mode>
+      <protocol>UDP6</protocol>
+      <local_port>1194</local_port>
+      <interface>wan</interface>
+      <tunnel_network>198.51.100.64/30</tunnel_network>
+      <tunnel_networkv6>2001:db8:ee:0::/64</tunnel_networkv6>
+      <remote_networkv6>2001:db8:b::/64</remote_networkv6>
+      <local_networkv6>2001:db8:a::/64</local_networkv6>
+      <description>ovpn-v6</description>
+    </openvpn-server>
+  </openvpn>
+</opnsense>

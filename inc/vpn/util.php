@@ -2,8 +2,12 @@
 /**
  * VPN topology: address arithmetic and small shared helpers.
  *
- * IPv4 only. IPv6 entries in a configuration are carried through the model
- * untouched but are not compared; the findings say so rather than guessing.
+ * The vpn_cidr*() family is IPv4 only (integer arithmetic) and is what the
+ * diagnostics compare. The vpn_net*() family (3.121.0, vpn.ipv6_routes) is
+ * dual-stack: addresses are validated with filter_var() and canonicalised with
+ * inet_pton()/inet_ntop(), never by pattern alone, so "2001:DB8:0::1" and
+ * "2001:db8::1" are one address. IPv6 tunnel networks are carried in separate
+ * *6 endpoint fields; the diagnostics findings still judge IPv4 only.
  *
  * @since 3.79.0
  */
@@ -35,6 +39,153 @@ if (!function_exists('vpn_cidr')) {
         return ['net' => $net, 'bits' => $bits, 'mask' => $mask, 'first' => $net,
                 'last' => $net | (~$mask & 0xFFFFFFFF), 'text' => long2ip($net) . '/' . $bits,
                 'ip' => $ip];
+    }
+}
+
+if (!function_exists('vpn_ip_canon')) {
+    /**
+     * Canonical text of an IPv4 or IPv6 address, or null when it is not one.
+     * Zone ids ("fe80::1%igb0") and anything filter_var() rejects are refused.
+     */
+    function vpn_ip_canon(?string $ip): ?string {
+        $ip = trim((string)$ip);
+        if ($ip === '' || filter_var($ip, FILTER_VALIDATE_IP) === false) { return null; }
+        $bin = @inet_pton($ip);
+        if ($bin === false) { return null; }
+        $t = inet_ntop($bin);
+        return $t === false ? null : $t;
+    }
+}
+
+if (!function_exists('vpn_ip_family')) {
+    /** 4, 6 or null. */
+    function vpn_ip_family(?string $ip): ?int {
+        $c = vpn_ip_canon($ip);
+        if ($c === null) { return null; }
+        return filter_var($c, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false ? 6 : 4;
+    }
+}
+
+if (!function_exists('vpn_net')) {
+    /**
+     * Parse an IPv4 or IPv6 prefix ("2001:db8::/48", "192.0.2.0/24") or a bare
+     * address (a host prefix: /32 or /128). Host bits are cleared.
+     *
+     * @return array{family:int,bits:int,addr:string,net:string,text:string,first:string,last:string}|null
+     *         first/last are packed (inet_pton) bytes, comparable with strcmp()
+     *         within one family.
+     */
+    function vpn_net(?string $s): ?array {
+        $s = trim((string)$s);
+        if ($s === '') { return null; }
+        $bits = null;
+        if (str_contains($s, '/')) {
+            [$s, $b] = explode('/', $s, 2);
+            if (!ctype_digit($b) || strlen($b) > 3) { return null; }
+            $bits = (int)$b;
+        }
+        $addr = vpn_ip_canon($s);
+        if ($addr === null) { return null; }
+        $bin = inet_pton($addr);
+        $len = strlen($bin);              // 4 or 16
+        $max = $len * 8;
+        $bits = $bits ?? $max;
+        if ($bits > $max) { return null; }
+        $mask = '';
+        for ($i = 0; $i < $len; $i++) {
+            $take = max(0, min(8, $bits - $i * 8));
+            $mask .= chr($take === 0 ? 0 : (0xFF << (8 - $take)) & 0xFF);
+        }
+        $first = $bin & $mask;
+        $last  = $bin | ~$mask;
+        $net   = inet_ntop($first);
+        return ['family' => $len === 4 ? 4 : 6, 'bits' => $bits, 'addr' => $addr, 'net' => $net,
+                'text' => $net . '/' . $bits, 'first' => $first, 'last' => $last];
+    }
+}
+
+if (!function_exists('vpn_net_norm')) {
+    /** Canonical "network/bits" for IPv4 or IPv6, or null. */
+    function vpn_net_norm(?string $s): ?string {
+        $n = vpn_net($s);
+        return $n ? $n['text'] : null;
+    }
+}
+
+if (!function_exists('vpn_net_is_host')) {
+    /** A single-address prefix (/32 or /128). */
+    function vpn_net_is_host(?string $s): bool {
+        $n = vpn_net($s);
+        return $n !== null && $n['bits'] === ($n['family'] === 4 ? 32 : 128);
+    }
+}
+
+if (!function_exists('vpn_net_overlap')) {
+    /** Overlap of two prefixes of the same family; different families never overlap. */
+    function vpn_net_overlap(string $a, string $b): bool {
+        $x = vpn_net($a); $y = vpn_net($b);
+        return $x && $y && $x['family'] === $y['family']
+            && strcmp($x['first'], $y['last']) <= 0 && strcmp($y['first'], $x['last']) <= 0;
+    }
+}
+
+if (!function_exists('vpn_net_contains')) {
+    /** True when $inner lies wholly inside $outer (same family). */
+    function vpn_net_contains(string $outer, string $inner): bool {
+        $o = vpn_net($outer); $i = vpn_net($inner);
+        return $o && $i && $o['family'] === $i['family']
+            && strcmp($o['first'], $i['first']) <= 0 && strcmp($i['last'], $o['last']) <= 0;
+    }
+}
+
+if (!function_exists('vpn_net_list')) {
+    /**
+     * Canonical, de-duplicated, sorted prefixes of one family (4 or 6), or of
+     * both when $family is null (IPv4 first). Entries that are not addresses
+     * or prefixes are dropped.
+     */
+    function vpn_net_list(array $list, ?int $family = null): array {
+        $out = [];
+        foreach ($list as $c) {
+            $n = vpn_net(is_scalar($c) ? (string)$c : null);
+            if ($n === null || ($family !== null && $n['family'] !== $family)) { continue; }
+            $out[$n['text']] = [$n['family'], $n['first'], $n['bits']];
+        }
+        uasort($out, fn($p, $q) => [$p[0], $p[1], $p[2]] <=> [$q[0], $q[1], $q[2]]);
+        return array_keys($out);
+    }
+}
+
+if (!function_exists('vpn_net_list_overlaps')) {
+    function vpn_net_list_overlaps(array $list, string $net): bool {
+        foreach ($list as $c) {
+            if (vpn_net_overlap((string)$c, $net)) { return true; }
+        }
+        return false;
+    }
+}
+
+if (!function_exists('vpn_net_list_covers')) {
+    function vpn_net_list_covers(array $list, string $net): bool {
+        foreach ($list as $c) {
+            if (vpn_net_contains((string)$c, $net)) { return true; }
+        }
+        return false;
+    }
+}
+
+if (!function_exists('vpn_ip6_is_routable')) {
+    /**
+     * An IPv6 network worth showing as a site network: not loopback,
+     * unspecified, link-local or multicast. ULA (fc00::/7) counts: sites use it.
+     */
+    function vpn_ip6_is_routable(?string $net): bool {
+        $n = vpn_net($net);
+        if (!$n || $n['family'] !== 6) { return false; }
+        foreach (['::/127', 'fe80::/10', 'ff00::/8'] as $bad) {
+            if (vpn_net_overlap($bad, $n['text'])) { return false; }
+        }
+        return true;
     }
 }
 

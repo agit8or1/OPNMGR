@@ -13,6 +13,7 @@
 
 require_once __DIR__ . '/registry.php';
 require_once __DIR__ . '/../scope.php';
+require_once __DIR__ . '/../firewall_groups.php';
 
 if (!function_exists('dashboard_user_id')) {
     function dashboard_user_id(): int
@@ -208,7 +209,11 @@ if (!function_exists('dashboard_user_id')) {
                     if (is_numeric($v)) {
                         try { $q = db()->prepare('SELECT COUNT(*) FROM tags WHERE id = ?'); $q->execute([(int)$v]); $ok = (bool)$q->fetchColumn(); } catch (Throwable $e) {}
                     }
-                    if ($ok) { $out[$k] = (int)$v; } else { $errors[] = 'Unknown group'; }
+                    if ($ok) { $out[$k] = (int)$v; } else { $errors[] = 'Unknown tag'; }
+                    break;
+                case 'group_id':
+                    // A firewall group the user cannot see is refused like a missing one (inc/firewall_groups.php).
+                    if (is_numeric($v) && fg_get((int)$v) !== null) { $out[$k] = (int)$v; } else { $errors[] = 'Unknown group'; }
                     break;
                 case 'platform':
                     if (in_array($v, ['opnsense', 'pfsense'], true)) { $out[$k] = $v; } else { $errors[] = 'Unknown platform'; }

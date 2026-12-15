@@ -6,6 +6,7 @@
 | `opnsense-26.7-edge-sanitized.xml` | Real OPNsense 26.7.8 configuration (HAProxy, WireGuard, 67 MVC rules), sanitized the same way. |
 | `pfsense-ce-2.7.2-synthetic.xml` | **Synthetic.** Written for these tests from the element names used by pfSense's own source (`config.lib.inc`, `upgrade_config.inc`, the WireGuard package). No pfSense device was available. |
 | `pfsense-plus-25.07-synthetic.xml` | **Synthetic**, as above, with a Plus-era `<version>`. |
+| `opnsense-ipv6-hq-synthetic.xml`, `opnsense-ipv6-branch-synthetic.xml` | **Synthetic.** Two ends of IPv6 WireGuard, IPsec and OpenVPN tunnels plus IPv4/IPv6 static routes, written for `tests/vpn_ipv6_routes_test.php` from OPNsense element names. Documentation ranges only. No IPv6 tunnel exists on a real firewall to export. |
 
 The synthetic pfSense files prove the parser handles pfSense's element layout;
 they are not evidence that any particular pfSense release produces exactly this

@@ -22,6 +22,13 @@ require_once __DIR__ . '/../platform/platform.php';
 require_once __DIR__ . '/../config_drift.php';
 require_once __DIR__ . '/../scope.php';
 
+/**
+ * Shape of the cached slice. A cached slice from an older shape is parsed
+ * again from its backup rather than served without the newer fields
+ * (2 = 3.121.0: IPv6 interface prefixes and OpenVPN IPv6 networks).
+ */
+const VPN_SLICE_REV = 2;
+
 if (!function_exists('vpn_slice_from_model')) {
     /** The parts of a normalized model the topology needs. */
     function vpn_slice_from_model(array $m): array {
@@ -30,6 +37,7 @@ if (!function_exists('vpn_slice_from_model')) {
             if (!empty($a['name'])) { $aliases[] = (string)$a['name']; }
         }
         return vpn_scrub([
+            'slice_rev'    => VPN_SLICE_REV,
             'platform'     => $m['platform'] ?? null,
             'hostname'     => $m['system']['hostname'] ?? null,
             'interfaces'   => $m['interfaces'] ?? [],
@@ -64,7 +72,7 @@ if (!function_exists('vpn_config_slice')) {
         $cfgTime = $backup['uploaded_at'] ?? $backup['created_at'] ?? null;
         if ($cache && !$force && (int)$cache['backup_id'] === (int)$backup['id']) {
             $slice = json_decode((string)$cache['slice'], true);
-            if (is_array($slice)) {
+            if (is_array($slice) && (int)($slice['slice_rev'] ?? 1) >= VPN_SLICE_REV) {
                 return ['ok' => true, 'error' => '', 'slice' => $slice, 'backup_id' => (int)$backup['id'],
                         'config_time' => $cache['config_time'], 'collected_at' => $cache['collected_at'], 'cached' => true];
             }

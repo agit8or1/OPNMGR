@@ -11,11 +11,14 @@
 
 require_once __DIR__ . '/inc/bootstrap.php';
 require_once __DIR__ . '/inc/bulk_ops.php';
+require_once __DIR__ . '/inc/firewall_groups.php';
 
 require_permission('bulk.operate');
 
 $message = '';
 $catalog = bulk_operation_catalog();
+// Target a firewall group (inc/firewall_groups.php): its members the user can see replace the ticked rows.
+$groupSel = max(0, (int)($_POST['group_id'] ?? $_GET['group'] ?? 0));
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['run'])) {
     if (!csrf_verify($_POST['csrf'] ?? '')) {
@@ -23,6 +26,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['run'])) {
     } else {
         $operation = (string)($_POST['operation'] ?? '');
         $targets   = array_map('intval', (array)($_POST['targets'] ?? []));
+        $groupError = null;
+        if ($groupSel > 0) {
+            if (fg_get($groupSel) === null) {
+                $groupError = 'Group not found.';
+            } else {
+                $targets = fg_member_ids($groupSel);
+                if (!$targets) {
+                    $groupError = 'The group has no firewalls.';
+                }
+            }
+        }
         $params    = [
             'customer_id' => $_POST['customer_id'] ?? null,
             'site_id'     => $_POST['site_id'] ?? null,
@@ -32,7 +46,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['run'])) {
         ];
         $params = array_filter($params, fn($v) => $v !== null && $v !== '');
 
-        $r = bulk_execute($operation, $targets, $params, (string)($_POST['confirm'] ?? ''));
+        $r = $groupError !== null
+            ? ['ok' => false, 'error' => $groupError, 'bulk_id' => 0, 'queued' => 0, 'skipped' => 0]
+            : bulk_execute($operation, $targets, $params, (string)($_POST['confirm'] ?? ''));
+        if ($groupError === 'Group not found.') {
+            http_response_code(404);
+        }
 
         $message = $r['ok']
             ? sprintf('<div class="alert alert-success">Bulk operation #%d: %d queued, %d skipped or failed.</div>',
@@ -63,6 +82,11 @@ $q = db()->prepare("SELECT s.id, s.name, c.name AS customer_name FROM sites s
 $q->execute($cp);
 $sites = $q->fetchAll(PDO::FETCH_ASSOC);
 $history = bulk_recent(25);
+$fwGroups = fg_list();
+$rowGroups = fg_groups_for_firewalls(array_map(fn($f) => (int)$f['id'], $firewalls));
+if ($groupSel > 0 && !in_array($groupSel, array_map(fn($g) => (int)$g['id'], $fwGroups), true)) {
+    $groupSel = 0;
+}
 
 function risk_badge(string $r): string {
     return match ($r) {
@@ -159,7 +183,18 @@ include __DIR__ . '/inc/header.php';
     <div class="card mb-3">
         <div class="card-header py-2 d-flex justify-content-between align-items-center">
             <strong class="small">Targets (<span id="selCount">0</span> selected)</strong>
-            <div>
+            <div class="d-flex gap-2 align-items-center">
+                <?php if ($fwGroups): ?>
+                <label class="visually-hidden" for="bulkGroup">Target a group</label>
+                <select name="group_id" id="bulkGroup" class="form-select form-select-sm w-auto">
+                    <option value="0">Choose firewalls below</option>
+                    <?php foreach ($fwGroups as $g): ?>
+                        <option value="<?php echo (int)$g['id']; ?>" <?php echo (int)$g['id'] === $groupSel ? 'selected' : ''; ?>>
+                            Group: <?php echo htmlspecialchars($g['name'] . ($g['customer_name'] !== null ? ' (' . $g['customer_name'] . ')' : '')); ?> - <?php echo (int)$g['member_count']; ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+                <?php endif; ?>
                 <button type="button" class="btn btn-sm btn-outline-secondary" id="selNone">Clear</button>
                 <button type="submit" name="run" class="btn btn-sm btn-primary">Run operation</button>
             </div>
@@ -173,7 +208,7 @@ include __DIR__ . '/inc/header.php';
                 <tbody>
                 <?php foreach ($firewalls as $f): ?>
                     <tr>
-                        <td><input type="checkbox" name="targets[]" value="<?php echo (int)$f['id']; ?>" class="form-check-input row-sel" aria-label="Select <?php echo htmlspecialchars((string)($f['hostname'] ?? ('firewall ' . $f['id']))); ?>"></td>
+                        <td><input type="checkbox" name="targets[]" value="<?php echo (int)$f['id']; ?>" class="form-check-input row-sel" data-groups="<?php echo htmlspecialchars(implode(',', $rowGroups[(int)$f['id']] ?? [])); ?>" aria-label="Select <?php echo htmlspecialchars((string)($f['hostname'] ?? ('firewall ' . $f['id']))); ?>"></td>
                         <td class="small"><?php echo htmlspecialchars($f['hostname']); ?></td>
                         <td class="small text-muted">
                             <?php echo htmlspecialchars($f['customer_name'] ?: 'Unassigned'); ?>
@@ -256,12 +291,26 @@ include __DIR__ . '/inc/header.php';
 
   function sync() { syncParams(); syncConfirm(); }
 
+  // A chosen group ticks exactly its members and locks the rows; the server targets the group's members.
+  var grp = document.getElementById('bulkGroup');
+  function syncGroup() {
+    var g = grp ? grp.value : '0';
+    document.querySelectorAll('.row-sel').forEach(function (c) {
+      if (g !== '0') { c.checked = (c.dataset.groups || '').split(',').indexOf(g) !== -1; }
+      c.disabled = g !== '0';
+    });
+    all.disabled = g !== '0';
+    syncConfirm();
+  }
+  if (grp) { grp.addEventListener('change', syncGroup); }
+
   op.addEventListener('change', sync);
   all.addEventListener('change', function () {
     document.querySelectorAll('.row-sel').forEach(function (c) { c.checked = all.checked; });
     syncConfirm();
   });
   none.addEventListener('click', function () {
+    if (grp) { grp.value = '0'; syncGroup(); }
     document.querySelectorAll('.row-sel').forEach(function (c) { c.checked = false; });
     all.checked = false;
     syncConfirm();
@@ -270,6 +319,7 @@ include __DIR__ . '/inc/header.php';
     c.addEventListener('change', syncConfirm);
   });
   sync();
+  if (grp) { syncGroup(); }
 })();
 </script>
 

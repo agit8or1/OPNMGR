@@ -185,6 +185,90 @@ if (!function_exists('agent_first_claim_allowed')) {
     }
 }
 
+if (!function_exists('agent_enrolment_proof_hash')) {
+    /**
+     * The enrolment proof this firewall's latest redeemed token registered.
+     *
+     * Agent 1.9.5 sends the SHA-256 of a random secret with its enrolment
+     * (agent_enroll.php stores it on the token, migration 0069). Older agents and
+     * the pfSense agent send none, and their tokens hold NULL.
+     *
+     * @return string|null 64 hex, or null when the latest redeemed token carries
+     *                     no proof (or migration 0069 has not run, so none was
+     *                     ever stored). Throws on any other database error: the
+     *                     caller fails closed.
+     * @since agent 1.9.5
+     */
+    function agent_enrolment_proof_hash(int $firewallId): ?string {
+        try {
+            $stmt = db()->prepare(
+                'SELECT claim_proof_sha256 FROM enrollment_tokens
+                  WHERE firewall_id = ? AND used = 1 AND used_at IS NOT NULL
+                  ORDER BY used_at DESC, id DESC LIMIT 1'
+            );
+            $stmt->execute([$firewallId]);
+        } catch (PDOException $e) {
+            if ($e->getCode() === '42S22') {
+                return null;
+            }
+            throw $e;
+        }
+        $hash = $stmt->fetchColumn();
+        return (is_string($hash) && preg_match('/^[0-9a-f]{64}$/', $hash)) ? $hash : null;
+    }
+}
+
+if (!function_exists('agent_enrolment_proof_check')) {
+    /**
+     * Bind the first credential claim to the enrolment token (agent 1.9.5+).
+     *
+     * The hardware id is derived from the device, not a secret. Before this an
+     * agent that knew it could, inside the enrolment window, check in before the
+     * real agent and be handed the firewall's API key and signing secret. When
+     * the token this firewall was last enrolled with registered a proof, a
+     * request that does not present this firewall's API key (current or pending)
+     * must present the proof, for as long as the key is unconfirmed. Once the
+     * agent has used its key the proof is never asked for again.
+     *
+     * Tokens redeemed without a proof (agents 1.9.4 and older, pfSense 1.0.x,
+     * and every enrolment before migration 0069) keep the previous behaviour.
+     *
+     * Does not return on failure (agent_auth_fail()).
+     */
+    function agent_enrolment_proof_check(array $firewall, array $input, string $apiKey): void {
+        if ((int)($firewall['api_key_confirmed'] ?? 0) === 1) {
+            return;
+        }
+        $firewallId = (int)$firewall['id'];
+        if ($apiKey !== '') {
+            foreach (['agent_api_key', 'agent_api_key_pending'] as $col) {
+                $held = opnmgr_decrypt($firewall[$col] ?? null) ?? '';
+                if ($held !== '' && hash_equals($held, $apiKey)) {
+                    return;
+                }
+            }
+        }
+        try {
+            $hash = agent_enrolment_proof_hash($firewallId);
+        } catch (Throwable $e) {
+            error_log('OPNMGR: could not read the enrolment proof: ' . $e->getMessage());
+            agent_auth_fail(503, 'enrolment_proof_unavailable', $firewallId);
+        }
+        if ($hash === null) {
+            return;
+        }
+        $proof = strtolower(trim((string)($input['enrolment_proof'] ?? '')));
+        if ($proof === '') {
+            agent_auth_fail(401, 'enrolment_proof_missing', $firewallId, [
+                'hint' => 'This firewall was enrolled by an agent that registered an enrolment proof; only that agent can collect its credentials',
+            ]);
+        }
+        if (!preg_match('/^[0-9a-f]{64}$/', $proof) || !hash_equals($hash, hash('sha256', $proof))) {
+            agent_auth_fail(401, 'enrolment_proof_mismatch', $firewallId);
+        }
+    }
+}
+
 if (!function_exists('agent_reissue_window_open')) {
     /**
      * Whether an issued-but-unadopted credential may still be re-sent.
@@ -454,6 +538,9 @@ if (!function_exists('authenticateAgentRequest')) {
                 'hint' => 'Issue an enrolment key for this firewall and enrol it with the agent plugin',
             ]);
         }
+        // Before anything is bound or issued: an agent whose enrolment registered
+        // a proof must present it until it holds its key.
+        agent_enrolment_proof_check($firewall, $input, $apiKey);
         if ($storedHardwareId === '' && !agent_first_claim_allowed($firewallId, $hardwareId)) {
             agent_auth_fail(403, 'hardware_id_unclaimed', $firewallId, [
                 'hint' => 'Issue an enrolment token for this firewall and re-run the installer',

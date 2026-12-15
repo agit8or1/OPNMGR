@@ -1,0 +1,141 @@
+<?xml version="1.0"?>
+<!--
+  SYNTHETIC fixture for tests/vpn_ipv6_routes_test.php (vpn.ipv6_routes, 3.121.0):
+  the far side of opnsense-ipv6-hq-synthetic.xml. Documentation ranges only.
+  The OpenVPN MVC instance uses OPNsense's server_ipv6 / route elements.
+-->
+<opnsense>
+  <version>26.7</version>
+  <system>
+    <hostname>branch6</hostname>
+    <domain>example.invalid</domain>
+  </system>
+  <interfaces>
+    <wan>
+      <if>em0</if>
+      <descr>WAN</descr>
+      <enable>1</enable>
+      <ipaddr>203.0.113.20</ipaddr>
+      <subnet>24</subnet>
+      <ipaddrv6>2001:db8:0:2::20</ipaddrv6>
+      <subnetv6>64</subnetv6>
+    </wan>
+    <lan>
+      <if>em1</if>
+      <descr>LAN</descr>
+      <enable>1</enable>
+      <ipaddr>192.0.2.129</ipaddr>
+      <subnet>25</subnet>
+      <ipaddrv6>2001:db8:b::1</ipaddrv6>
+      <subnetv6>64</subnetv6>
+    </lan>
+    <opt1>
+      <if>wg0</if>
+      <descr>WG</descr>
+      <enable>1</enable>
+    </opt1>
+  </interfaces>
+  <staticroutes version="1.0.1"/>
+  <OPNsense>
+    <Gateways version="1.0.0">
+      <gateway_item uuid="00000000-0000-4000-8000-0000000001a1">
+        <name>WAN_GW</name>
+        <interface>wan</interface>
+        <ipprotocol>inet</ipprotocol>
+        <gateway>203.0.113.1</gateway>
+      </gateway_item>
+      <gateway_item uuid="00000000-0000-4000-8000-0000000001a2">
+        <name>WAN_DHCP6</name>
+        <interface>wan</interface>
+        <ipprotocol>inet6</ipprotocol>
+        <gateway>dynamic</gateway>
+      </gateway_item>
+    </Gateways>
+    <wireguard>
+      <client version="1.0.0">
+        <clients>
+          <client uuid="00000000-0000-4000-8000-0000000001b1">
+            <enabled>1</enabled>
+            <name>hq6</name>
+            <pubkey>SFE2UHViS2V5Rml4dHVyZUFBQUFBQUFBQUFBQUFBQUE=</pubkey>
+            <tunneladdress>198.51.100.1/32,2001:db8:ff::1/128,192.0.2.0/25,2001:db8:a::/64</tunneladdress>
+            <serveraddress>[2001:db8:0:1::10]</serveraddress>
+            <serverport>51820</serverport>
+            <keepalive>25</keepalive>
+          </client>
+        </clients>
+      </client>
+      <server version="1.0.0">
+        <servers>
+          <server uuid="00000000-0000-4000-8000-0000000001c1">
+            <enabled>1</enabled>
+            <name>wg-branch</name>
+            <instance>0</instance>
+            <pubkey>QnJhbmNoNlB1YktleUZpeHR1cmVBQUFBQUFBQUFBQUE=</pubkey>
+            <port>51820</port>
+            <tunneladdress>198.51.100.2/30,2001:db8:ff::2/64</tunneladdress>
+            <peers>00000000-0000-4000-8000-0000000001b1</peers>
+            <disableroutes>1</disableroutes>
+          </server>
+        </servers>
+      </server>
+    </wireguard>
+    <OpenVPN>
+      <Instances>
+        <Instance uuid="00000000-0000-4000-8000-0000000001d1">
+          <vpnid>2</vpnid>
+          <role>server</role>
+          <enabled>1</enabled>
+          <dev_type>tun</dev_type>
+          <proto>udp6</proto>
+          <port>1195</port>
+          <server>198.51.100.96/27</server>
+          <server_ipv6>2001:DB8:DD::/64</server_ipv6>
+          <route>2001:db8:a::/64,192.0.2.0/25</route>
+          <push_route>2001:db8:b::/64</push_route>
+          <description>ovpn-mvc-v6</description>
+        </Instance>
+      </Instances>
+    </OpenVPN>
+  </OPNsense>
+  <ipsec>
+    <phase1>
+      <ikeid>1</ikeid>
+      <iketype>ikev2</iketype>
+      <interface>wan</interface>
+      <remote-gateway>2001:db8:0:1:0:0:0:10</remote-gateway>
+      <descr>ipsec-v6</descr>
+    </phase1>
+    <phase2>
+      <ikeid>1</ikeid>
+      <uniqid>p2a</uniqid>
+      <mode>tunnel6</mode>
+      <localid><type>lan</type></localid>
+      <remoteid><type>network</type><address>2001:db8:a::</address><netbits>64</netbits></remoteid>
+      <descr>v6 lan to lan</descr>
+    </phase2>
+    <phase2>
+      <ikeid>1</ikeid>
+      <uniqid>p2b</uniqid>
+      <mode>tunnel</mode>
+      <localid><type>lan</type></localid>
+      <remoteid><type>network</type><address>192.0.2.0</address><netbits>25</netbits></remoteid>
+      <descr>v4 lan to lan</descr>
+    </phase2>
+  </ipsec>
+  <openvpn>
+    <openvpn-client>
+      <vpnid>1</vpnid>
+      <mode>p2p_tls</mode>
+      <protocol>UDP6</protocol>
+      <server_addr>2001:db8:0:1::10</server_addr>
+      <server_port>1194</server_port>
+      <interface>wan</interface>
+      <tunnel_network>198.51.100.64/30</tunnel_network>
+      <tunnel_networkv6>2001:db8:ee::/64</tunnel_networkv6>
+      <remote_networkv6>2001:db8:a::/64</remote_networkv6>
+      <local_networkv6>2001:db8:b::/64</local_networkv6>
+      <description>ovpn-v6</description>
+    </openvpn-client>
+  </openvpn>
+</opnsense>

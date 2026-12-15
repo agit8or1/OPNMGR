@@ -546,7 +546,7 @@ try {
     }
 
     // Check for agent updates
-    $agent_update_check = checkAgentUpdate($agent_version, $firewall_id);
+    $agent_update_check = checkAgentUpdate($agent_version, $firewall_id, $input);
 
     // Check for OPNsense update requests
     $stmt = db()->prepare('SELECT update_requested, update_requested_at FROM firewalls WHERE id = ?');
@@ -621,8 +621,23 @@ try {
         if (isset($agent_update_check['manual_reinstall_command'])) {
             $response['agent_manual_reinstall_command'] = $agent_update_check['manual_reinstall_command'];
         }
+        if (!empty($agent_update_check['update_verify'])) {
+            // Agent 1.9.5+: verify downloads/manifest.json and install from it;
+            // the update_command above is for agents that cannot.
+            $response['agent_update_verify'] = $agent_update_check['update_verify'];
+        }
     }
-    
+
+    // Agent 1.9.5+ pins this manager's release key (public) the first time it
+    // sees it, and from then on installs only manifest-verified updates.
+    if (agent_reports_manifest_verify($input)) {
+        require_once __DIR__ . '/inc/agent_update.php';
+        $release_key = release_public_key_b64();
+        if ($release_key !== null) {
+            $response['release_public_key'] = $release_key;
+        }
+    }
+
     // Include OPNsense update command if requested
     if ($opnsense_update_requested) {
         $response['opnsense_update_requested'] = true;
@@ -714,9 +729,19 @@ try {
 }
 
 /**
- * Check if agent update is available
+ * Does this check-in come from an agent that verifies the signed release
+ * manifest itself (agent 1.9.5+)?
  */
-function checkAgentUpdate($current_agent_version, $firewall_id) {
+function agent_reports_manifest_verify(array $input): bool {
+    return ($input['update_verify'] ?? '') === 'manifest-v1';
+}
+
+/**
+ * Check if agent update is available
+ *
+ * @param array $agent_caps The check-in body (update_verify, release_key_id)
+ */
+function checkAgentUpdate($current_agent_version, $firewall_id, array $agent_caps = []) {
     // Use centralized version constant from inc/agent_version.php
     require_once __DIR__ . '/inc/agent_version.php';
     $latest_agent_version = LATEST_AGENT_VERSION;
@@ -789,8 +814,34 @@ function checkAgentUpdate($current_agent_version, $firewall_id) {
                 error_log('agent_checkin.php: agent package not verified/staged; not offering an update: ' . ($ready['error'] ?? 'unknown'));
                 return ['update_available' => false, 'latest_version' => $latest_agent_version];
             }
+            // Agent 1.9.5+ verifies the signed release manifest itself and, once
+            // it has pinned a release key, installs nothing else. Offer it only an
+            // update the manifest vouches for (a stale manifest or a different
+            // pinned key would only be refused on the firewall); agents that do
+            // not verify keep the command below, unchanged apart from the key
+            // the new installer pins for them.
+            require_once __DIR__ . '/inc/agent_update.php';
+            $agent_key_id = strtolower((string)($agent_caps['release_key_id'] ?? ''));
+            if (!preg_match('/^[0-9a-f]{16}$/', $agent_key_id)) {
+                $agent_key_id = '';
+            }
+            $offer = agent_manifest_update_offer($latest_agent_version, (string)$ready['sha256'], $agent_key_id);
+            $verifies = agent_reports_manifest_verify($agent_caps);
+            if ($verifies && !$offer['ok'] && ($offer['code'] !== 'no_key' || $agent_key_id !== '')) {
+                error_log(sprintf('agent_checkin.php: agent %s not offered to fw_id=%d, which verifies the release manifest: %s',
+                    $latest_agent_version, $firewall_id, $offer['reason']));
+                return [
+                    'update_available' => false,
+                    'update_held'      => true,
+                    'rollout_stage'    => $offer['code'] === 'key_mismatch' ? 'release-key-mismatch' : 'manifest-unverified',
+                    'latest_version'   => $latest_agent_version,
+                ];
+            }
             $env = "env OPNMGR_BASE_URL=https://{$server_name} OPNMGR_AGENT_SHA256={$ready['sha256']}";
-            return [
+            if ($offer['public_key'] !== null && preg_match('#^[A-Za-z0-9+/]{43}=$#', $offer['public_key'])) {
+                $env .= " OPNMGR_RELEASE_PUBKEY={$offer['public_key']}";
+            }
+            $result = [
                 'update_available' => true,
                 'latest_version' => $latest_agent_version,
                 'update_command' => 'fetch -o - ' . "https://{$server_name}/downloads/plugins/install_opnmanager_agent.sh"
@@ -798,6 +849,10 @@ function checkAgentUpdate($current_agent_version, $firewall_id) {
                 'manual_reinstall_command' => 'fetch -o - ' . "https://{$server_name}/downloads/plugins/install_opnmanager_agent.sh"
                                     . " | {$env} sh"
             ];
+            if ($verifies && $offer['ok']) {
+                $result['update_verify'] = 'manifest-v1';
+            }
+            return $result;
         } elseif ($current_clean === '2.1.2') {
             // Special self-healing for v2.1.2 agents
             return [

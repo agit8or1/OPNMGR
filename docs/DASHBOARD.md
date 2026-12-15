@@ -123,7 +123,8 @@ untouched until you save.
 ## Filters
 
 The filter bar (the *Filters* button on screens narrower than 1600 px) narrows every widget at once: customer, site,
-group (tag), firewall, platform, favourites, problems only, and the time range for activity. The server checks every
+tag, firewall group (*Fleet > Groups*, only groups you can see), firewall, platform, favourites, problems only, and the
+time range for activity. The server checks every
 filter against your scope and drops any it does not allow, so a filter can only narrow what you see. *Saved filters*
 keeps named presets for you. A widget set to use its own filter shows *Own filter* in its header.
 

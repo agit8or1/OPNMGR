@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-15'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Rule viewer, hand-made VPN edits, vulnerable packages'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Firewall groups, IPv6 routes, agent manifest verification'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -20,7 +20,7 @@ if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Rule viewer, han
 // source bump here tells every agent to fetch a package that does not exist.
 // inc/agent_version.php aliases LATEST_AGENT_VERSION to it; do not redefine it there.
 // scripts/check_versions.php enforces this against the released artifact.
-if (!defined('AGENT_VERSION')) { define('AGENT_VERSION', '1.9.4'); }
+if (!defined('AGENT_VERSION')) { define('AGENT_VERSION', '1.9.5'); }
 if (!defined('AGENT_VERSION_DATE')) { define('AGENT_VERSION_DATE', '2026-12-15'); }
 // Oldest manager that can serve AGENT_VERSION (1.8.2 sends Ookla results, which
 // 3.80.0 was the first to accept). Written into signed agent release records;
@@ -50,6 +50,19 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.121.0',
+            'date' => '2026-12-15',
+            'type' => 'minor',
+            'title' => 'Firewall groups, IPv6 routes, agent manifest verification',
+            'changes' => [
+                'NEW: Firewall groups (Fleet > Groups): named groups of firewalls, one customer or fleet-wide, used to filter the firewall list and dashboard and to target bulk operations. New permission group.manage; groups respect customer scope (a group you cannot see answers like a missing one). Migration 0068',
+                'NEW: VPN routes page (read-only, per firewall): interface networks, static and default routes, WireGuard and OpenVPN routes and IPsec policies, IPv4 and IPv6, from the stored configuration. The VPN topology now reads IPv6 tunnel addresses and networks. Live kernel routing tables are not collected yet',
+                'SECURITY: Agent 1.9.5 verifies the signed release manifest itself (signature, no downgrade, package and installer checksums) before updating, and proves enrolment with a secret created on the firewall so a hardware id cannot be claimed by someone else first. Migration 0069',
+                'FIXED: Staging an agent package that was already on disk (adopted) did not re-sign the update manifest, and deploy.sh copied a stale development manifest over production\'s; the manifest was last signed for agent 1.7.0. Adopting now re-signs it and deploy never overwrites the manifest or local release records',
+                'NOTE: Agent 1.9.5 is published but held; nothing is offered to firewalls until it is promoted',
+            ],
+        ],
         [
             'version' => '3.120.0',
             'date' => '2026-12-15',

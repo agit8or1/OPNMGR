@@ -36,9 +36,23 @@ widened (see each item).
 - Customer scope limits staff; it is not tenant isolation (customers have no logins).
 - Remaining whole-fleet counts on informational pages (`about.php`, `features.php`, documentation and PDF generation)
   show totals only, no customer data.
-- The agent hardware id is derived from the device, not a secret; binding first claim to the enrolment token needs an
-  agent change (planned with the next agent release).
+- The agent hardware id is derived from the device, not a secret. **Partly addressed after this release by agent 1.9.5
+  (published held, not yet installed on any firewall) and migration 0069:** the plugin's enrolment now registers the
+  SHA-256 of a random enrolment proof with the token, and until that firewall's agent has confirmed its API key, a
+  request that does not present the key must present the proof (`agent_enrolment_proof_check()` in
+  `inc/agent_auth.php`), so knowing the hardware id no longer wins the first claim or a re-issue of unadopted
+  credentials, in any authentication mode. Still open: enrolments by agents 1.9.4 and older and by the pfSense agent
+  1.0.x register no proof and keep the previous rule (hardware id inside the enrolment window), as does a firewall
+  claimed through `agent_claim_window_hours = 0`; firewalls already enrolled with confirmed keys are unaffected either
+  way. Regression tests: `tests/enrollment_hardening_test.php` group 8. Not run on a device.
+- Agent updates: until agent 1.9.5 the agent ran whatever update command the check-in response carried, so update
+  integrity rested on the manager's web root and TLS. Agent 1.9.5 pins the manager's release key and verifies the
+  signed manifest, the version (no downgrade) and the package and installer checksums itself before installing
+  (roadmap `agent.manifest_verify`, `tests/agent_manifest_verify_test.php`). Agents 1.9.4 and older, operator-queued
+  update and reinstall commands, and managers without a release signing key keep the previous path. Not run on a
+  device.
 - `api/upload_backup.php` signatures cover the file hash, not the form fields (deployed agents sign only the hash;
   fields are now format- and size-checked).
 - `proxy.php` allows any role with `tunnel.open` and scope; read-only users do not hold `tunnel.open`.
-- Nothing in this release changes firewall-side behaviour; no firewall was contacted to validate it.
+- Nothing in this release changes firewall-side behaviour; no firewall was contacted to validate it. (Agent 1.9.5,
+  above, does change firewall-side behaviour and has not been validated on a firewall either.)

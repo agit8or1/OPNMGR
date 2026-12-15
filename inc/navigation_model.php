@@ -25,6 +25,7 @@ if (!function_exists('opnmgr_nav_model')) {
                 ['label' => 'Sites', 'href' => '/sites.php', 'icon' => 'fa-location-dot', 'pages' => ['sites.php'], 'cap' => 'customer.view'],
                 ['label' => 'Add firewall', 'href' => '/add_firewall_page.php', 'icon' => 'fa-plus',
                  'pages' => ['add_firewall_page.php', 'add_firewall.php', 'enroll_firewall_new.php'], 'cap' => null],
+                ['label' => 'Groups', 'href' => '/firewall_groups.php', 'icon' => 'fa-object-group', 'pages' => ['firewall_groups.php'], 'cap' => 'firewall.view'],
                 ['label' => 'Tags', 'href' => '/manage_tags_ui.php', 'icon' => 'fa-tags', 'pages' => ['manage_tags_ui.php'], 'cap' => null],
                 ['label' => 'Fleet updates', 'href' => '/fleet_updates.php', 'icon' => 'fa-arrows-rotate', 'pages' => ['fleet_updates.php'], 'cap' => 'firewall.view'],
                 ['label' => 'Bulk operations', 'href' => '/bulk_operations.php', 'icon' => 'fa-layer-group', 'pages' => ['bulk_operations.php'], 'cap' => 'bulk.operate'],
@@ -46,7 +47,7 @@ if (!function_exists('opnmgr_nav_model')) {
             ['id' => 'network', 'label' => 'Network', 'icon' => 'fa-diagram-project', 'items' => [
                 ['label' => 'Network tools', 'href' => '/network_tools.php', 'icon' => 'fa-toolbox', 'pages' => ['network_tools.php'], 'cap' => null],
                 ['label' => 'VPN topology', 'href' => '/vpn_topology.php', 'icon' => 'fa-diagram-project',
-                 'pages' => ['vpn_topology.php', 'vpn_diagnostics.php'], 'cap' => 'vpn.view'],
+                 'pages' => ['vpn_topology.php', 'vpn_diagnostics.php', 'vpn_routes.php'], 'cap' => 'vpn.view'],
                 ['label' => 'VPN designer', 'href' => '/vpn_designer.php', 'icon' => 'fa-bezier-curve', 'pages' => ['vpn_designer.php'], 'cap' => 'vpn.view'],
                 ['label' => 'Policy templates', 'href' => '/policy_templates.php', 'icon' => 'fa-file-shield',
                  'pages' => ['policy_templates.php', 'policy_template.php', 'policy_deploy.php', 'policy_compliance.php'], 'cap' => 'template.view'],

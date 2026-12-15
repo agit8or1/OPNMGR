@@ -104,6 +104,16 @@ if (!function_exists('vpn_pair_score')) {
             $m2 = $tipsA && array_intersect(array_map(fn($i) => $i . '/32', $tipsA), $b['peer_tunnel_ips']);
             if ($m1 && $m2) { $score += 30; $ev[] = "Each side's AllowedIPs contain the other side's tunnel address."; }
             elseif ($m1 || $m2) { $score += 10; $ev[] = "One side's AllowedIPs contain the other's tunnel address."; }
+            // 3.121.0: the same test on IPv6 tunnel addresses. It only adds
+            // when the IPv4 test found nothing, so a dual-stack pair is not
+            // counted twice for one piece of evidence.
+            if (!$m1 && !$m2) {
+                $t6 = fn(array $ips) => array_map(fn($i) => $i . '/128', $ips);
+                $n1 = ($a['peer_tunnel_ips6'] ?? []) && array_intersect($t6($b['tunnel_ips6'] ?? []), $a['peer_tunnel_ips6']);
+                $n2 = ($b['peer_tunnel_ips6'] ?? []) && array_intersect($t6($a['tunnel_ips6'] ?? []), $b['peer_tunnel_ips6']);
+                if ($n1 && $n2) { $score += 30; $ev[] = "Each side's AllowedIPs contain the other side's IPv6 tunnel address."; }
+                elseif ($n1 || $n2) { $score += 10; $ev[] = "One side's AllowedIPs contain the other's IPv6 tunnel address."; }
+            }
         } elseif ($a['protocol'] === 'ipsec') {
             $gwA = $a['remote_ids']['gateway'] ?? null; $gwB = $b['remote_ids']['gateway'] ?? null;
             $g1 = $gwA && in_array($gwA, $addrB, true); $g2 = $gwB && in_array($gwB, $addrA, true);
@@ -137,8 +147,13 @@ if (!function_exists('vpn_pair_score')) {
             }
             if (($c['details']['protocol'] ?? 'x') === ($s['details']['protocol'] ?? 'y')) { $score += 5; }
             if ($c['tunnel_nets'] && $c['tunnel_nets'] === $s['tunnel_nets']) { $score += 30; $ev[] = 'Same tunnel network on both instances.'; }
+            elseif (($c['tunnel_nets6'] ?? []) && $c['tunnel_nets6'] === ($s['tunnel_nets6'] ?? [])) { $score += 30; $ev[] = 'Same IPv6 tunnel network on both instances.'; }
             $mc = array_filter($c['remote_networks'], fn($n) => vpn_cidr_list_overlaps($s['local_networks'], $n));
             $ms = array_filter($s['remote_networks'], fn($n) => vpn_cidr_list_overlaps($c['local_networks'], $n));
+            if (!$mc || !$ms) {
+                $mc = array_filter($c['remote_networks6'] ?? [], fn($n) => vpn_net_list_overlaps($s['local_networks6'] ?? [], $n));
+                $ms = array_filter($s['remote_networks6'] ?? [], fn($n) => vpn_net_list_overlaps($c['local_networks6'] ?? [], $n));
+            }
             if ($mc && $ms) { $score += 25; $ev[] = 'Remote and local networks mirror.'; }
         }
         if ($contra && $score > 20) { $score = 20; $ev[] = 'Both sides know their WireGuard keys and they do not correspond: capped.'; }

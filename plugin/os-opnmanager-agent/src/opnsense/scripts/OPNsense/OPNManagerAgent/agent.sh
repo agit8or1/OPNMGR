@@ -25,7 +25,7 @@
 # POSSIBILITY OF SUCH DAMAGE.
 
 # OPNManager Agent - Centralized firewall management agent for OPNsense
-AGENT_VERSION="1.9.4"
+AGENT_VERSION="1.9.5"
 
 # Private state and scratch directory (1.9.2). Everything the agent writes lives here, root-only, instead of under
 # /tmp with fixed names: the agent runs as root, so a predictable /tmp path is one another local user can pre-create
@@ -90,6 +90,105 @@ command_summary() {
         excerpt="${excerpt}..."
     fi
     printf '%s line(s), %s byte(s): %s' "$lines" "$bytes" "$excerpt"
+}
+
+# ---------------------------------------------------------------------------
+# Verified self-update and enrolment proof (1.9.5)
+# ---------------------------------------------------------------------------
+#
+# Release key: the public half of the key the manager signs its release manifest
+# with. Pinned once - by the installer (OPNMGR_RELEASE_PUBKEY) or, failing that,
+# from the first check-in response that carries it - and never replaced by the
+# manager afterwards. While a key is pinned, an offered agent update is installed
+# only through self_update.sh, which verifies the signed manifest, refuses a
+# downgrade and checks the package and installer against it; the update command
+# in the response is no longer run. With no key pinned (a manager without a
+# release signing key) the agent falls back to that command, as 1.9.4 did.
+#
+# Enrolment proof: a random secret the plugin's enrolment created and whose
+# SHA-256 it registered with the enrolment token. It is sent with check-ins until
+# the agent holds its API key, so credentials are issued only to the device that
+# redeemed the token, not to anyone who knows its hardware id.
+RELEASE_KEY_FILE="/usr/local/etc/opnmanager_release_pubkey"
+ENROLMENT_PROOF_FILE="$AGENT_STATE_DIR/enrolment_proof"
+AGENT_SCRIPT_DIR="/usr/local/opnsense/scripts/OPNsense/OPNManagerAgent"
+UPDATE_REFUSED_FILE="$AGENT_STATE_DIR/update_refused"
+
+agent_python() {
+    if [ -x /usr/local/bin/python3 ]; then
+        echo /usr/local/bin/python3
+    else
+        command -v python3 2>/dev/null
+    fi
+}
+
+# One string field of a JSON response, or nothing.
+response_field() {
+    _rf_py=$(agent_python)
+    [ -n "$_rf_py" ] || return 0
+    printf '%s' "$1" | "$_rf_py" -I -c 'import json, sys
+try:
+    v = json.load(sys.stdin).get(sys.argv[1], "")
+except Exception:
+    v = ""
+print(v if isinstance(v, str) else "")' "$2" 2>/dev/null
+}
+
+# Key id of the pinned release key (as the manager shows it), or nothing.
+release_key_id() {
+    [ -s "$RELEASE_KEY_FILE" ] || return 0
+    _rk_py=$(agent_python)
+    [ -n "$_rk_py" ] || return 0
+    "$_rk_py" -I "$AGENT_SCRIPT_DIR/manifest_verify.py" key-id --pubkey-file "$RELEASE_KEY_FILE" 2>/dev/null
+}
+
+# Pin the manager's release key from a check-in response, if none is pinned yet.
+pin_release_key() {
+    [ -s "$RELEASE_KEY_FILE" ] && return 0
+    _pk=$(response_field "$1" release_public_key)
+    [ -n "$_pk" ] || return 0
+    _pk_py=$(agent_python)
+    [ -n "$_pk_py" ] || return 0
+    if ! "$_pk_py" -I "$AGENT_SCRIPT_DIR/manifest_verify.py" check-key "$_pk" >/dev/null 2>&1; then
+        log_message "Ignored a malformed release key in the check-in response"
+        return 0
+    fi
+    if ( umask 022; printf '%s\n' "$_pk" > "$RELEASE_KEY_FILE" ) 2>/dev/null; then
+        log_message "Pinned the manager's release key $(release_key_id): agent updates are now verified against its signed manifest"
+    fi
+}
+
+# The enrolment proof, if this agent still holds one, as a JSON fragment.
+enrolment_proof_field() {
+    [ -s "$ENROLMENT_PROOF_FILE" ] || return 0
+    _proof=$(head -c 64 "$ENROLMENT_PROOF_FILE" 2>/dev/null)
+    echo "$_proof" | grep -Eq '^[0-9a-f]{64}$' || return 0
+    printf ',"enrolment_proof":"%s"' "$_proof"
+}
+
+# Start a verified self-update in the background (self_update.sh).
+start_verified_update() {
+    _version="$1"
+    if ! echo "$_version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+        log_message "Agent update NOT started: the offered version '$_version' is not a version"
+        return 0
+    fi
+    # A refused update is retried hourly, not on every check-in.
+    if [ "$(cat "$UPDATE_REFUSED_FILE" 2>/dev/null)" = "$_version" ] \
+       && [ -n "$(find "$UPDATE_REFUSED_FILE" -mmin -60 2>/dev/null)" ]; then
+        return 0
+    fi
+    _insecure=0
+    [ "$VERIFY_SSL" != "1" ] && _insecure=1
+    log_message "Agent update available: v$_version (current: $AGENT_VERSION); verifying it against the signed release manifest"
+    log_message "Update transcript: $UPDATE_LOG_FILE"
+    (
+        echo "=== $(date '+%Y-%m-%d %H:%M:%S') verified self-update to v$_version ==="
+        if ! env OPNMGR_CURL_INSECURE="$_insecure" sh "$AGENT_SCRIPT_DIR/self_update.sh" \
+                "$SERVER_URL" "$_version" "$AGENT_VERSION"; then
+            ( umask 077; printf '%s' "$_version" > "$UPDATE_REFUSED_FILE" )
+        fi
+    ) >> "$UPDATE_LOG_FILE" 2>&1 < /dev/null &
 }
 
 # Generate hardware ID based on system identifiers
@@ -992,8 +1091,18 @@ except:
     print('')
 " 2>/dev/null)
 
-        if [ -n "$update_cmd" ]; then
+        pin_release_key "$response"
+        if [ -s "$RELEASE_KEY_FILE" ]; then
+            # A key is pinned: only a manifest-verified update is installed, and
+            # the response's update command is never run.
+            if [ "$(response_field "$response" agent_update_verify)" = "manifest-v1" ]; then
+                start_verified_update "$new_version"
+            else
+                log_message "Agent update to v$new_version NOT started: a release key is pinned but the manager offered no signed manifest (on the manager: php scripts/sign_release.php --publish)"
+            fi
+        elif [ -n "$update_cmd" ]; then
             log_message "Agent update available: v$new_version (current: $AGENT_VERSION)"
+            log_message "No release key pinned: using the manager's checksum-pinned update command"
             log_message "Executing agent update ($(command_summary "$update_cmd"))"
             log_message "Update transcript: $UPDATE_LOG_FILE"
             # This is the path that actually performs a fleet agent upgrade, and
@@ -1266,6 +1375,11 @@ adopt_credentials() {
 
     [ -n "$_key" ] && store_credential "$API_KEY_FILE" "$_key"
     [ -n "$_sec" ] && store_credential "$API_SECRET_FILE" "$_sec"
+
+    # The enrolment proof has done its job once the credentials are held.
+    if [ -f "$ENROLMENT_PROOF_FILE" ] && [ -s "$API_KEY_FILE" ] && [ -s "$API_SECRET_FILE" ]; then
+        rm -f "$ENROLMENT_PROOF_FILE" && log_message "Credentials held; enrolment proof discarded"
+    fi
 }
 
 # Signing headers for one request, or nothing if we cannot sign yet.
@@ -1437,6 +1551,11 @@ post_to_manager() {
             \{*\}) PAYLOAD=$(echo "$PAYLOAD" | sed 's/}$//'); PAYLOAD="${PAYLOAD},\"platform\":$PLATFORM_JSON}" ;;
         esac
 
+        # Verified self-update capability, pinned release key and, until the
+        # credentials are held, the enrolment proof (agent 1.9.5+)
+        PAYLOAD=$(echo "$PAYLOAD" | sed 's/}$//')
+        PAYLOAD="${PAYLOAD},\"update_verify\":\"manifest-v1\",\"release_key_id\":\"$(release_key_id)\"$(enrolment_proof_field)}"
+
         # Perform check-in
         # The path is what the signature covers, not the full URL - the server
         # signs over PATH so a rewriting proxy in front of it does not break
@@ -1458,6 +1577,9 @@ post_to_manager() {
                 # Adopt before using: credentials offered in this response are
                 # stored now and signed with from the next check-in onward.
                 adopt_credentials "$RESPONSE"
+                # Pin the release key as early as possible, not only when an
+                # update happens to be offered (no-op once a key is pinned).
+                pin_release_key "$RESPONSE"
                 process_response "$RESPONSE"
             else
                 ERROR_COUNT=$((ERROR_COUNT + 1))

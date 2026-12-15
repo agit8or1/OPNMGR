@@ -63,6 +63,7 @@ if (!function_exists('opnmgr_permission_matrix')) {
             'firewall.delete'       => $adminOnly,  // destroys history
 
             'customer.manage'       => $operators,
+            'group.manage'          => $operators,  // firewall groups: create, rename, delete, members (within customer scope)
             'site.manage'           => $operators,
 
             'command.diagnostic'    => $operators,  // LOW risk structured actions

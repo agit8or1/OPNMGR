@@ -288,8 +288,11 @@
     kv(dl, 'Role', e.role.replace('_', ' ') + ' (' + e.role_source + ')'); kv(dl, 'Interface', e.instance); kv(dl, 'Tunnel addresses', e.tunnel_addresses);
     kv(dl, 'Protected networks (' + e.local_networks_basis + ')', e.local_networks); kv(dl, 'Remote networks', e.remote_networks);
     kv(dl, 'AllowedIPs', e.allowed_ips);
+    kv(dl, 'Address families', (e.families || []).map(function (f) { return f === 'ipv6' ? 'IPv6' : 'IPv4'; }));
     e.selectors.forEach(function (s, i) { kv(dl, 'Selector ' + (i + 1), s.local.join(',') + ' → ' + s.remote.join(',') + (s.nat_local ? ' (NAT ' + s.nat_local + ')' : '')); });
-    kv(dl, 'Remote endpoint', [e.remote.host, e.remote.port].filter(Boolean).join(':')); kv(dl, 'Remote gateway', e.remote.gateway); kv(dl, 'Peer key', e.remote.public_key);
+    // An IPv6 literal is bracketed before a port, as in a URL: 2001:db8::1:51820 would be ambiguous.
+    var rhost = e.remote.host && e.remote.port && String(e.remote.host).indexOf(':') !== -1 ? '[' + e.remote.host + ']' : e.remote.host;
+    kv(dl, 'Remote endpoint', [rhost, e.remote.port].filter(Boolean).join(':')); kv(dl, 'Remote gateway', e.remote.gateway); kv(dl, 'Peer key', e.remote.public_key);
     if (e.runtime) { kv(dl, 'Agent status', e.runtime.status); kv(dl, 'Last handshake', e.runtime.latest_handshake); kv(dl, 'Received / sent', fmtBytes(e.runtime.rx_bytes) + ' / ' + fmtBytes(e.runtime.tx_bytes)); }
     if (e.details) Object.keys(e.details).forEach(function (k) { var v = e.details[k]; if (typeof v !== 'object') kv(dl, k.replace(/_/g, ' '), v); });
     kv(dl, 'Telemetry age', fmtAge(st.telemetry_age_s)); kv(dl, 'Data source', e.source.replace(/_/g, ' '));
@@ -316,6 +319,7 @@
       var name = (i === 0 ? t.a : t.b || {}).firewall_name || ('#' + fid);
       links.appendChild(el('a', { class: 'btn btn-sm btn-outline-secondary', href: t.links.health[fid] }, name + ' health'));
       links.appendChild(el('a', { class: 'btn btn-sm btn-outline-secondary', href: t.links.details[fid] }, name + ' details'));
+      if (t.links.routes && t.links.routes[fid]) links.appendChild(el('a', { class: 'btn btn-sm btn-outline-secondary', href: t.links.routes[fid] }, name + ' routes'));
     });
     if (CFG.canDiagnose) links.appendChild(el('a', { class: 'btn btn-sm btn-primary', href: t.links.diagnostics }, 'Run diagnostics'));
     p.appendChild(links);
@@ -357,6 +361,7 @@
     var links = el('div', { class: 'd-flex gap-1 mb-2' });
     links.appendChild(el('a', { class: 'btn btn-sm btn-outline-secondary', href: '/firewall_health.php?firewall=' + n.firewall_id }, 'Health'));
     links.appendChild(el('a', { class: 'btn btn-sm btn-outline-secondary', href: '/firewall_details.php?id=' + n.firewall_id }, 'Details'));
+    links.appendChild(el('a', { class: 'btn btn-sm btn-outline-secondary', href: '/vpn_routes.php?firewall=' + n.firewall_id }, 'Routes'));
     if (CFG.canDiagnose) links.appendChild(el('a', { class: 'btn btn-sm btn-primary', href: '/vpn_diagnostics.php?firewall=' + n.firewall_id }, 'Diagnostics'));
     p.appendChild(links);
     ts.forEach(function (t) { var a = el('a', { href: '#', class: 'd-block small' }); a.appendChild(stateBadge(t.state)); a.appendChild(document.createTextNode(t.name)); a.addEventListener('click', function (ev) { ev.preventDefault(); select(t.id); }); p.appendChild(a); });

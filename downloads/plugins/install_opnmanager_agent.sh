@@ -3,7 +3,7 @@
 # OPNManager Agent Plugin Installer
 # Downloads and installs the OPNManager agent plugin for OPNsense
 
-PLUGIN_VERSION="1.9.4"
+PLUGIN_VERSION="1.9.5"
 
 # Base URL of the manager this firewall belongs to. It is passed in by whatever
 # emitted the install command, because a script served as a static file cannot
@@ -50,12 +50,23 @@ WORK_DIR=$(mktemp -d "${TMPDIR:-/tmp}/opnmanager-agent.XXXXXX") || {
 trap 'rm -rf "$WORK_DIR"' EXIT
 PACKAGE="$WORK_DIR/opnmanager-agent.tar.gz"
 
-echo "Downloading plugin..."
-if ! fetch -q -o "$PACKAGE" "$PLUGIN_URL" || [ ! -s "$PACKAGE" ]; then
-    echo "ERROR: Failed to download $PLUGIN_URL"
-    echo "       The manager has not staged agent ${PLUGIN_VERSION}, or this firewall cannot reach it."
-    echo "       On the manager: php scripts/stage_agent_package.php --status"
-    exit 1
+# OPNMGR_AGENT_PACKAGE (1.9.5): a package already downloaded and checked against the
+# manager's signed release manifest by the agent's verified self-update
+# (self_update.sh). It is still checked against OPNMGR_AGENT_SHA256 below.
+if [ -n "$OPNMGR_AGENT_PACKAGE" ]; then
+    if [ ! -s "$OPNMGR_AGENT_PACKAGE" ] || ! cp "$OPNMGR_AGENT_PACKAGE" "$PACKAGE"; then
+        echo "ERROR: OPNMGR_AGENT_PACKAGE ($OPNMGR_AGENT_PACKAGE) is not a readable package"
+        exit 1
+    fi
+    echo "Using the verified package from the agent's self-update"
+else
+    echo "Downloading plugin..."
+    if ! fetch -q -o "$PACKAGE" "$PLUGIN_URL" || [ ! -s "$PACKAGE" ]; then
+        echo "ERROR: Failed to download $PLUGIN_URL"
+        echo "       The manager has not staged agent ${PLUGIN_VERSION}, or this firewall cannot reach it."
+        echo "       On the manager: php scripts/stage_agent_package.php --status"
+        exit 1
+    fi
 fi
 
 if [ -n "$OPNMGR_AGENT_SHA256" ]; then
@@ -136,6 +147,30 @@ if [ -n "$OPNMGR_HARDWARE_ID" ]; then
         echo "$OPNMGR_HARDWARE_ID" > "$HARDWARE_ID_FILE"
         chmod 600 "$HARDWARE_ID_FILE"
         echo "Identity: seeded $OPNMGR_HARDWARE_ID (this firewall had none)"
+    fi
+fi
+
+# Release key (1.9.5). OPNMGR_RELEASE_PUBKEY is the public half of the key this
+# manager signs its release manifest (downloads/manifest.json) with. Agent 1.9.5
+# and later verify every self-update against that manifest once a key is pinned
+# here, and then refuse an update the manifest does not vouch for. Like the
+# hardware id, a key already pinned is never replaced by a command: that would
+# let whoever supplies the command choose which signatures this firewall trusts.
+# Delete the file by hand to re-pin after the manager's key has been rotated.
+RELEASE_KEY_FILE=/usr/local/etc/opnmanager_release_pubkey
+if [ -n "$OPNMGR_RELEASE_PUBKEY" ]; then
+    if ! echo "$OPNMGR_RELEASE_PUBKEY" | grep -Eq '^[A-Za-z0-9+/]{43}=$'; then
+        echo "ERROR: OPNMGR_RELEASE_PUBKEY is not a base64 Ed25519 public key"
+        exit 1
+    fi
+    if [ -s "$RELEASE_KEY_FILE" ]; then
+        if [ "$(cat "$RELEASE_KEY_FILE" 2>/dev/null)" != "$OPNMGR_RELEASE_PUBKEY" ]; then
+            echo "Release key: keeping the key already pinned on this firewall; the one supplied was NOT applied."
+            echo "             Delete $RELEASE_KEY_FILE first if the manager's signing key was rotated."
+        fi
+    else
+        ( umask 022; printf '%s\n' "$OPNMGR_RELEASE_PUBKEY" > "$RELEASE_KEY_FILE" )
+        echo "Release key: pinned (agent updates are verified against the manager's signed manifest)"
     fi
 fi
 

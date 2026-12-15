@@ -25,6 +25,7 @@ $filters = dashboard_validate_filters($active['settings']['filters'] ?? [], fals
 $customers = [];
 $sites = [];
 $tags = [];
+$groups = [];
 $fwList = [];
 try {
     $q = db()->prepare("SELECT c.id, c.name FROM customers c WHERE {$sw} ORDER BY c.name");
@@ -34,6 +35,7 @@ try {
     $q->execute($sp);
     $sites = array_map(fn($r) => ['id' => (int)$r['id'], 'name' => $r['name'], 'customer_id' => (int)$r['customer_id']], $q->fetchAll(PDO::FETCH_ASSOC));
     $tags = array_map(fn($r) => ['id' => (int)$r['id'], 'name' => $r['name']], db()->query('SELECT id, name FROM tags ORDER BY name')->fetchAll(PDO::FETCH_ASSOC));
+    $groups = array_map(fn($r) => ['id' => (int)$r['id'], 'name' => $r['name'] . ($r['customer_name'] !== null ? ' (' . $r['customer_name'] . ')' : '')], fg_list());
     [$fw, $fp] = scope_sql('f.customer_id');
     $q = db()->prepare("SELECT f.id, f.hostname FROM firewalls f WHERE {$fw} ORDER BY f.hostname LIMIT 2000");
     $q->execute($fp);
@@ -64,7 +66,7 @@ $boot = [
     'active' => $active,
     'prefs' => dashboard_prefs_get($uid),
     'templates' => array_map(fn($t) => ['id' => $t['id'], 'name' => $t['name'], 'description' => $t['description']], dashboard_templates_list()),
-    'filterOptions' => ['customers' => $customers, 'sites' => $sites, 'tags' => $tags, 'firewalls' => $fwList],
+    'filterOptions' => ['customers' => $customers, 'sites' => $sites, 'tags' => $tags, 'groups' => $groups, 'firewalls' => $fwList],
     'caps' => ['acknowledge' => can('alert.acknowledge'), 'templates' => can('dashboard.templates'), 'emergency' => can('security.emergency_block'),
                'admin' => isAdmin(), 'incidents' => can('alert.view')],
     'initial' => $initial,

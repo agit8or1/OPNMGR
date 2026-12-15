@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.120.0.
+-- Generated from the reference installation for OPNManager v3.121.0.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -1093,6 +1093,7 @@ CREATE TABLE IF NOT EXISTS `enrollment_tokens` (
   `used` tinyint(1) DEFAULT 0,
   `used_at` timestamp NULL DEFAULT NULL,
   `hardware_id` varchar(64) DEFAULT NULL,
+  `claim_proof_sha256` char(64) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `token` (`token`),
   KEY `idx_token` (`token`),
@@ -1377,6 +1378,35 @@ CREATE TABLE IF NOT EXISTS `firewall_gateways` (
   UNIQUE KEY `uniq_fw_gateway` (`firewall_id`,`name`),
   KEY `idx_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `firewall_group_members` (
+  `group_id` int(11) NOT NULL,
+  `firewall_id` int(11) NOT NULL,
+  `added_by` int(11) DEFAULT NULL,
+  `added_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`group_id`,`firewall_id`),
+  KEY `idx_fw_group_member_fw` (`firewall_id`),
+  CONSTRAINT `fk_fw_group_member_fw` FOREIGN KEY (`firewall_id`) REFERENCES `firewalls` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_fw_group_member_group` FOREIGN KEY (`group_id`) REFERENCES `firewall_groups` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `firewall_groups` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `name` varchar(100) NOT NULL,
+  `description` varchar(255) NOT NULL DEFAULT '',
+  `customer_id` int(11) DEFAULT NULL COMMENT 'Customer group when set (members must belong to it), fleet-wide group when NULL',
+  `created_by` int(11) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_fw_group_name` (`customer_id`,`name`),
+  KEY `idx_fw_group_customer` (`customer_id`),
+  CONSTRAINT `fk_fw_group_customer` FOREIGN KEY (`customer_id`) REFERENCES `customers` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
@@ -3716,4 +3746,6 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0064_v
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0065_emergency_unblock_confirmation.sql', '870d763ac0194b645b7fd84f9a896cef9f6bbae6e30dbaaf6e48e61319736ef7');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0066_vpn_hand_made_secrets.sql', '54002a8a5b39e42ce6657f52c1d39cc905c59d59d6bcf65d70e7a6c09211187b');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0067_firewall_vulnerable_packages.sql', '61c16202af1f232dd43c3bb9bc7fe5960c6c9ffef2b4f48072a6fc56eaa5cdf8');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0068_firewall_groups.sql', '28a95d00be042ba339b5fe3cb26abab764197b4593a69782e3d8f35c80566181');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0069_enrolment_proof.sql', '16d3c4b437a4d4b6f8e0bc8a64a8891c9729230b9117ccf672489de994fb4bfc');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

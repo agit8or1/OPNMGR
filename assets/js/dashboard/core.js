@@ -998,7 +998,8 @@
     if (fo.customers.length > 1) { sel('customer_id', 'All customers', fo.customers); }
     var sites = fo.sites.filter(function (s) { return !f.customer_id || s.customer_id === f.customer_id; });
     if (sites.length) { sel('site_id', 'All sites', sites); }
-    if (fo.tags.length) { sel('tag_id', 'All groups', fo.tags); }
+    if (fo.tags.length) { sel('tag_id', 'All tags', fo.tags); }
+    if (fo.groups && fo.groups.length) { sel('group_id', 'All firewall groups', fo.groups); }
     if (fo.firewalls.length > 1) { sel('firewall_id', 'All firewalls', fo.firewalls); }
     sel('platform', 'All platforms', [{ id: 'opnsense', name: 'OPNsense' }, { id: 'pfsense', name: 'pfSense' }]);
     function tog(key, label, ico) {

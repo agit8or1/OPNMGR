@@ -4,11 +4,16 @@ require_once __DIR__ . '/inc/firewall_policy.php';
 require_once __DIR__ . '/inc/bootstrap.php';
 require_once __DIR__ . '/inc/timezone_selector.php';
 require_once __DIR__ . '/inc/health.php';
+require_once __DIR__ . '/inc/firewall_groups.php';
 requireLogin();
 
 // Get search and filter parameters
 $search = $_GET['search'] ?? '';
 $tag_filter = $_GET['tag'] ?? '';
+// Firewall group (inc/firewall_groups.php). A group the user may not see matches nothing, exactly like a missing one.
+$group_filter = max(0, (int)($_GET['group'] ?? 0));
+[$group_where, $group_params] = $group_filter > 0 ? fg_firewall_filter_sql($group_filter, 'f') : ['1=1', []];
+$group_qs = $group_filter > 0 ? '&group=' . $group_filter : '';
 $status_filter = $_GET['status'] ?? '';
 $sort_by = $_GET['sort'] ?? 'hostname';
 $sort_order = $_GET['order'] ?? 'ASC';
@@ -62,6 +67,12 @@ if (!empty($tag_filter)) {
     $params[] = $tag_filter;
 }
 
+// Add group filter
+if ($group_filter > 0) {
+    $query .= ' AND ' . $group_where;
+    $params = array_merge($params, $group_params);
+}
+
 // Determine the latest OPNsense major version across all firewalls for upgrade detection
 $latest_major_version = '';
 try {
@@ -102,6 +113,11 @@ if ($sort_by === 'health') {
     if (!empty($tag_filter)) {
         $health_query .= " AND EXISTS (SELECT 1 FROM firewall_tags ft JOIN tags t ON ft.tag_id = t.id WHERE ft.firewall_id = f.id AND t.name = ?)";
         $health_params[] = $tag_filter;
+    }
+
+    if ($group_filter > 0) {
+        $health_query .= ' AND ' . $group_where;
+        $health_params = array_merge($health_params, $group_params);
     }
     
     try {
@@ -145,6 +161,14 @@ if ($sort_by === 'health') {
         error_log("firewalls.php error: " . $e->getMessage());
         $error = 'An internal error occurred.';
     }
+}
+
+// Firewall groups the user may see, for the group filter
+$fw_groups = [];
+try {
+    $fw_groups = fg_list();
+} catch (PDOException $e) {
+    error_log('firewalls.php groups: ' . $e->getMessage());
 }
 
 // Get all available tags for the filter dropdown
@@ -205,6 +229,18 @@ include __DIR__ . '/inc/header.php';
                         <?php endforeach; ?>
                     </select>
                 </div>
+                <?php if ($fw_groups || $group_filter > 0): ?>
+                <div class="col-md-2">
+                    <select class="form-select form-select-sm" id="groupFilter" onchange="applyFilters()" aria-label="Group">
+                        <option value="">All Groups</option>
+                        <?php foreach ($fw_groups as $fg): ?>
+                            <option value="<?php echo (int)$fg['id']; ?>" <?php echo ((int)$fg['id'] === $group_filter) ? 'selected' : ''; ?>>
+                                <?php echo htmlspecialchars($fg['name'] . ($fg['customer_name'] !== null ? ' (' . $fg['customer_name'] . ')' : '')); ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <?php endif; ?>
                 <div class="col-md-2">
                     <select class="form-select form-select-sm" id="statusFilter" onchange="applyFilters()" aria-label="Status">
                         <option value="all" <?php echo ($status_filter === 'all' || $status_filter === '') ? 'selected' : ''; ?>>All Status</option>
@@ -241,16 +277,16 @@ include __DIR__ . '/inc/header.php';
                 <table class="table table-hover table-compact">
                     <thead>
                         <tr>
-                            <th class="col-name"><a href="?sort=hostname&order=<?php echo ($sort_by === 'hostname' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?>" class="text-decoration-none">Name <?php if($sort_by === 'hostname') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
-                            <th class="col-ip"><a href="?sort=ip_address&order=<?php echo ($sort_by === 'ip_address' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?>" class="text-decoration-none">WAN IP <?php if($sort_by === 'ip_address') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
+                            <th class="col-name"><a href="?sort=hostname&order=<?php echo ($sort_by === 'hostname' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>" class="text-decoration-none">Name <?php if($sort_by === 'hostname') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
+                            <th class="col-ip"><a href="?sort=ip_address&order=<?php echo ($sort_by === 'ip_address' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>" class="text-decoration-none">WAN IP <?php if($sort_by === 'ip_address') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
                             <th class="col-ip">IPv6</th>
                             <th class="col-ip">LAN IP</th>
-                            <th class="col-customer"><a href="?sort=customer_name&order=<?php echo ($sort_by === 'customer_name' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?>" class="text-decoration-none">Customer <?php if($sort_by === 'customer_name') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
-                            <th class="col-version"><a href="?sort=version&order=<?php echo ($sort_by === 'version' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?>" class="text-decoration-none">Version <?php if($sort_by === 'version') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
-                            <th class="col-tags"><a href="?sort=customer_group&order=<?php echo ($sort_by === 'customer_group' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?>" class="text-decoration-none">Tags <?php if($sort_by === 'customer_group') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
-                            <th class="col-checkin"><a href="?sort=agent_last_checkin&order=<?php echo ($sort_by === 'agent_last_checkin' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?>" class="text-decoration-none">Checkin <?php if($sort_by === 'agent_last_checkin') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
-                            <th class="col-uptime"><a href="?sort=uptime&order=<?php echo ($sort_by === 'uptime' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?>" class="text-decoration-none">Uptime <?php if($sort_by === 'uptime') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
-                            <th class="col-status"><a href="?sort=health&order=<?php echo ($sort_by === 'health' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?>" class="text-decoration-none">Health <?php if($sort_by === 'health') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
+                            <th class="col-customer"><a href="?sort=customer_name&order=<?php echo ($sort_by === 'customer_name' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>" class="text-decoration-none">Customer <?php if($sort_by === 'customer_name') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
+                            <th class="col-version"><a href="?sort=version&order=<?php echo ($sort_by === 'version' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>" class="text-decoration-none">Version <?php if($sort_by === 'version') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
+                            <th class="col-tags"><a href="?sort=customer_group&order=<?php echo ($sort_by === 'customer_group' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>" class="text-decoration-none">Tags <?php if($sort_by === 'customer_group') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
+                            <th class="col-checkin"><a href="?sort=agent_last_checkin&order=<?php echo ($sort_by === 'agent_last_checkin' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>" class="text-decoration-none">Checkin <?php if($sort_by === 'agent_last_checkin') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
+                            <th class="col-uptime"><a href="?sort=uptime&order=<?php echo ($sort_by === 'uptime' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>" class="text-decoration-none">Uptime <?php if($sort_by === 'uptime') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
+                            <th class="col-status"><a href="?sort=health&order=<?php echo ($sort_by === 'health' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>" class="text-decoration-none">Health <?php if($sort_by === 'health') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
                             <th class="col-status">Updates</th>
                             <th class="col-status">Status</th>
                             <th class="col-actions">Actions</th>
@@ -1025,7 +1061,7 @@ include __DIR__ . '/inc/header.php';
                         <ul class="pagination pagination-sm mb-0">
                             <?php if ($page > 1): ?>
                                 <li class="page-item">
-                                    <a class="page-link" href="?page=<?php echo $page-1; ?>&per_page=<?php echo $per_page; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?>&sort=<?php echo $sort_by; ?>&order=<?php echo $sort_order; ?>">&laquo; Previous</a>
+                                    <a class="page-link" href="?page=<?php echo $page-1; ?>&per_page=<?php echo $per_page; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>&sort=<?php echo $sort_by; ?>&order=<?php echo $sort_order; ?>">&laquo; Previous</a>
                                 </li>
                             <?php endif; ?>
                             
@@ -1035,13 +1071,13 @@ include __DIR__ . '/inc/header.php';
                             for ($i = $start_page; $i <= $end_page; $i++):
                             ?>
                                 <li class="page-item <?php echo $i == $page ? 'active' : ''; ?>">
-                                    <a class="page-link" href="?page=<?php echo $i; ?>&per_page=<?php echo $per_page; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?>&sort=<?php echo $sort_by; ?>&order=<?php echo $sort_order; ?>"><?php echo $i; ?></a>
+                                    <a class="page-link" href="?page=<?php echo $i; ?>&per_page=<?php echo $per_page; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>&sort=<?php echo $sort_by; ?>&order=<?php echo $sort_order; ?>"><?php echo $i; ?></a>
                                 </li>
                             <?php endfor; ?>
                             
                             <?php if ($page < $total_pages): ?>
                                 <li class="page-item">
-                                    <a class="page-link" href="?page=<?php echo $page+1; ?>&per_page=<?php echo $per_page; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?>&sort=<?php echo $sort_by; ?>&order=<?php echo $sort_order; ?>">Next &raquo;</a>
+                                    <a class="page-link" href="?page=<?php echo $page+1; ?>&per_page=<?php echo $per_page; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>&sort=<?php echo $sort_by; ?>&order=<?php echo $sort_order; ?>">Next &raquo;</a>
                                 </li>
                             <?php endif; ?>
                         </ul>
@@ -1166,6 +1202,8 @@ function applyFilters() {
     if (search) url += 'search=' + encodeURIComponent(search) + '&';
     if (status) url += 'status=' + encodeURIComponent(status) + '&';
     if (tag) url += 'tag=' + encodeURIComponent(tag) + '&';
+    const groupSel = document.getElementById('groupFilter');
+    if (groupSel && groupSel.value) url += 'group=' + encodeURIComponent(groupSel.value) + '&';
     url += 'sort=' + sortBy;
     
     window.location.href = url;

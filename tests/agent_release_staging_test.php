@@ -221,6 +221,10 @@ $r = stage_cli('');
 T::eq(0, $r['rc'], 'the default run adopts it when its contents match the tracked source');
 T::ok(str_contains($r['out'], 'adopted-matches-source'), 'and records how it was verified');
 T::eq($goodSha, hash_file('sha256', "{$stage}/{$PKG}"), 'without rewriting it');
+// Regression (3.121.0): adopting writes a new record, so it is a change and the signed update manifest is re-signed.
+// Before, 'changed' followed only the package bytes, the manifest was never re-signed and stayed at 1.7.0.
+$adopt = agent_package_stage_local("{$stage}/{$PKG}", ['source' => 'adopted-matches-source'], $stage);
+T::ok($adopt['ok'] && $adopt['changed'] === true, 'adopting a package already in place counts as a change (manifest re-signed)');
 
 // Built before 3.81.1 on a checkout with umask 002: same files, group-writable
 // modes, so different bytes. Its contents still match the source.

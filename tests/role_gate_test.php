@@ -200,6 +200,13 @@ $pinnedIndirect = [
         'writes' => ['connect_qc_review_open(', 'connect_qc_review_decide(', 'connect_qc_expire_stale('],
         'csrf'   => 'connect_qc_review_decide(',   // the approve/deny POST is CSRF-checked first
     ],
+    // Firewall groups (fleet.groups): viewing needs firewall.view; every POST needs group.manage, then CSRF, before the
+    // inc/firewall_groups.php writers (which check group.manage again).
+    'firewall_groups.php' => [
+        'gates'  => ['require_permission(\'firewall.view\')', 'require_permission(\'group.manage\')'],
+        'writes' => ['fg_save(', 'fg_delete(', 'fg_set_members('],
+        'csrf'   => 'fg_save(',
+    ],
     // The update's sudo calls are closures handed to sysupdate_run() (inc/system_update.php), which the analysis
     // does not follow; the admin gate and the CSRF check must both come before it.
     'api/system_update_stream.php' => [
@@ -213,7 +220,8 @@ foreach ($pinnedIndirect as $rel => $want) {
     $r = rg_analyze($src);
     check("{$rel} declares " . implode(' + ', $want['gates']), array_values(array_unique($r['gates'])) === $want['gates'],
         'found ' . implode(' + ', $r['gates'] ?: ['no gate']));
-    $gateAt = strpos($src, $want['gates'][0]);
+    // The last declared gate is the one that guards the writes (a page may first require a view capability).
+    $gateAt = strpos($src, $want['gates'][count($want['gates']) - 1]);
     foreach ($want['writes'] as $call) {
         $at = strpos($src, $call);
         check("{$rel}: {$call}...) runs after the gate", $at !== false && $gateAt !== false && $gateAt < $at);

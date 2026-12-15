@@ -55,6 +55,39 @@ if (!function_exists('vpn_protected_networks')) {
     }
 }
 
+if (!function_exists('vpn_protected_networks6')) {
+    /**
+     * The IPv6 counterpart of vpn_protected_networks(): statically addressed
+     * IPv6 prefixes on enabled LAN-kind interfaces (link-local and loopback
+     * excluded). Interfaces addressed by DHCPv6, SLAAC or tracking have no
+     * prefix in the configuration and are not guessed. @since 3.121.0
+     */
+    function vpn_protected_networks6(?array $cfg): array {
+        $out = [];
+        foreach (($cfg['interfaces'] ?? []) as $name => $if) {
+            $n = $if['network6'] ?? null;
+            if (empty($if['enabled']) || !vpn_ip6_is_routable($n)) { continue; }
+            // Kind by name, description and device only: the IPv4 "a public
+            // address means WAN" rule does not carry over, since IPv6 LANs are
+            // normally globally routed.
+            if (vpn_iface_kind((string)$name, ['ipv4' => null] + $if) !== 'lan') { continue; }
+            $out[] = ['iface' => (string)$name, 'network' => (string)vpn_net_norm($n),
+                      'address' => (string)vpn_ip_canon($if['ipv6'] ?? null), 'descr' => (string)($if['descr'] ?? $name)];
+        }
+        return $out;
+    }
+}
+
+if (!function_exists('vpn_host_canon')) {
+    /** An IP literal in canonical form ("[2001:db8::1]" too); a hostname unchanged. */
+    function vpn_host_canon(?string $h): ?string {
+        $h = trim((string)$h);
+        if ($h === '') { return null; }
+        $bare = (str_starts_with($h, '[') && str_ends_with($h, ']')) ? substr($h, 1, -1) : $h;
+        return vpn_ip_canon($bare) ?? $h;
+    }
+}
+
 if (!function_exists('vpn_device_wan_ip')) {
     function vpn_device_wan_ip(array $device): ?string {
         if (!empty($device['wan_ip']) && filter_var($device['wan_ip'], FILTER_VALIDATE_IP)) {
@@ -70,12 +103,18 @@ if (!function_exists('vpn_device_wan_ip')) {
 }
 
 if (!function_exists('vpn_device_addresses')) {
-    /** Every IPv4 address the device is known to own. */
+    /**
+     * Every address the device is known to own: IPv4, and since 3.121.0 the
+     * statically configured IPv6 addresses (canonical form; link-local and
+     * loopback left out, since they identify nothing across firewalls).
+     */
     function vpn_device_addresses(array $device): array {
         $a = [];
-        if (($w = vpn_device_wan_ip($device))) { $a[$w] = true; }
+        if (($w = vpn_device_wan_ip($device))) { $a[vpn_ip_canon($w) ?? $w] = true; }
         foreach (($device['config']['interfaces'] ?? []) as $if) {
             if (vpn_cidr($if['ipv4'] ?? '')) { $a[(string)$if['ipv4']] = true; }
+            $v6 = vpn_ip_canon($if['ipv6'] ?? null);
+            if ($v6 !== null && vpn_ip6_is_routable($v6 . '/128')) { $a[$v6] = true; }
         }
         return array_keys($a);
     }
@@ -128,6 +167,23 @@ if (!function_exists('vpn_wg_endpoints')) {
             $segments = $tunNets;
             foreach ($tunIps as $ip) { $segments[] = preg_replace('/\.\d+$/', '.0', $ip) . '/24'; }
 
+            // IPv6 (3.121.0): the same split, kept in separate fields so the
+            // IPv4 diagnostics are unchanged. The /64 around a tunnel address
+            // plays the part the /24 plays for IPv4.
+            $tunNets6 = []; $tunIps6 = []; $segments6 = [];
+            foreach (($inst['addresses'] ?? []) as $a) {
+                $n6 = vpn_net($a);
+                if (!$n6 || $n6['family'] !== 6) { continue; }
+                $tunNets6[] = $n6['text']; $tunIps6[] = $n6['addr'];
+                $segments6[] = $n6['text']; $segments6[] = (string)vpn_net_norm($n6['addr'] . '/64');
+            }
+            $allowed6 = vpn_net_list($p['allowed_ips'] ?? [], 6);
+            $peerIps6 = []; $remote6 = [];
+            foreach ($allowed6 as $n) {
+                if (vpn_net_is_host($n) && vpn_net_list_covers($segments6, $n)) { $peerIps6[] = $n; }
+                else { $remote6[] = $n; }
+            }
+
             $allowed = vpn_norm_list($p['allowed_ips'] ?? []);
             $peerIps = []; $remote = [];
             foreach ($allowed as $n) {
@@ -135,7 +191,8 @@ if (!function_exists('vpn_wg_endpoints')) {
                 if ($c['bits'] === 32 && vpn_cidr_list_covers($segments, $n)) { $peerIps[] = $n; }
                 else { $remote[] = $n; }
             }
-            $netsInRemote = array_filter($remote, fn($n) => vpn_cidr($n)['bits'] < 32);
+            $netsInRemote = array_merge(array_filter($remote, fn($n) => vpn_cidr($n)['bits'] < 32),
+                                        array_filter($remote6, fn($n) => !vpn_net_is_host($n)));
 
             $hasEndpoint = trim((string)($p['endpoint'] ?? '')) !== '';
             if ($netsInRemote) {
@@ -150,6 +207,7 @@ if (!function_exists('vpn_wg_endpoints')) {
             $iface = $inst['interface'] ?? ($p['instance'] ?? null);
             [$host, $port] = vpn_split_hostport($p['endpoint'] ?? null, $p['endpoint_port'] ?? null);
             if (($p['endpoint_port'] ?? '') !== '' && $port === null) { $port = $p['endpoint_port']; }
+            $host = vpn_host_canon($host);
             $out[] = [
                 'key' => 'fw' . $device['id'] . '|wireguard|' . ($pk !== '' ? $pk : ($p['id'] ?? $p['name'] ?? '?')),
                 'firewall_id' => $device['id'], 'protocol' => 'wireguard', 'kind' => 'wg_peer',
@@ -162,6 +220,9 @@ if (!function_exists('vpn_wg_endpoints')) {
                 'local_networks' => vpn_norm_list(array_column($lans, 'network')),
                 'local_networks_basis' => 'inferred',
                 'remote_networks' => vpn_norm_list($remote), 'allowed_ips' => $allowed, 'peer_tunnel_ips' => $peerIps,
+                'tunnel_nets6' => $tunNets6, 'tunnel_ips6' => $tunIps6,
+                'local_networks6' => array_column(vpn_protected_networks6($cfg), 'network'),
+                'remote_networks6' => $remote6, 'allowed_ips6' => $allowed6, 'peer_tunnel_ips6' => $peerIps6,
                 'local_ids' => ['public_key' => $inst['public_key'] ?? null, 'port' => $inst['listen_port'] ?? null],
                 'remote_ids' => ['public_key' => $pk !== '' ? $pk : null, 'host' => $host, 'port' => $port],
                 'selectors' => [],
@@ -188,16 +249,20 @@ if (!function_exists('vpn_ipsec_endpoints')) {
             foreach (($ip['phase2'] ?? []) as $p2) {
                 if ((string)$p2['ikeid'] !== (string)$p1['ikeid']) { continue; }
                 $l = $p2['local']['cidr'] ?? null; $r = $p2['remote']['cidr'] ?? null;
-                // Type "lan"/"wan" selectors name an interface, not a network.
+                // Type "lan"/"wan" selectors name an interface, not a network;
+                // an IPv6 phase 2 (mode tunnel6) means the interface's IPv6 prefix.
+                $netKey = ($p2['mode'] ?? '') === 'tunnel6' ? 'network6' : 'network';
                 if ($l === null) {
                     $t = $p2['local']['type'] ?? null;
-                    if ($t && isset($ifaces[$t]['network'])) { $l = $ifaces[$t]['network']; }
+                    if ($t && isset($ifaces[$t][$netKey])) { $l = $ifaces[$t][$netKey]; }
                 }
                 if ($r === null) {
                     $t = $p2['remote']['type'] ?? null;
-                    if ($t && isset($ifaces[$t]['network'])) { $r = $ifaces[$t]['network']; }
+                    if ($t && isset($ifaces[$t][$netKey])) { $r = $ifaces[$t][$netKey]; }
                 }
-                $l = vpn_cidr_norm($l); $r = vpn_cidr_norm($r);
+                // Dual-stack since 3.121.0: IPv6 selectors were dropped before,
+                // so two IPv6-only phase 2 entries "mirrored" as empty lists.
+                $l = vpn_net_norm($l); $r = vpn_net_norm($r);
                 $sel[] = ['local' => $l ? [$l] : [], 'remote' => $r ? [$r] : [],
                           'nat_local' => $p2['nat_local']['cidr'] ?? null, 'enabled' => !empty($p2['enabled']),
                           'mode' => $p2['mode'] ?? null, 'description' => $p2['description'] ?? null];
@@ -205,6 +270,7 @@ if (!function_exists('vpn_ipsec_endpoints')) {
             }
             $rg = $p1['remote_gateway'] ?? null;
             $mobile = !empty($p1['mobile']) || $rg === null || $rg === '' || $rg === '%any';
+            $rg = $mobile ? $rg : vpn_host_canon($rg);
             $wanIf = $p1['interface'] ?? null;
             $localAddr = ($wanIf && isset($ifaces[$wanIf]['ipv4']) && vpn_cidr($ifaces[$wanIf]['ipv4']))
                 ? $ifaces[$wanIf]['ipv4'] : vpn_device_wan_ip($device);
@@ -221,6 +287,9 @@ if (!function_exists('vpn_ipsec_endpoints')) {
                 'tunnel_nets' => [], 'tunnel_ips' => [],
                 'local_networks' => vpn_norm_list($loc), 'local_networks_basis' => 'configured',
                 'remote_networks' => vpn_norm_list($rem), 'allowed_ips' => [], 'peer_tunnel_ips' => [],
+                'tunnel_nets6' => [], 'tunnel_ips6' => [],
+                'local_networks6' => vpn_net_list($loc, 6), 'remote_networks6' => vpn_net_list($rem, 6),
+                'allowed_ips6' => [], 'peer_tunnel_ips6' => [],
                 'local_ids' => ['ids' => array_filter([$p1['my_id'] ?? '']), 'address' => $localAddr],
                 'remote_ids' => ['host' => $mobile ? null : $rg, 'gateway' => $mobile ? null : $rg,
                                  'ids' => array_filter([$p1['peer_id'] ?? ''])],
@@ -236,13 +305,14 @@ if (!function_exists('vpn_ipsec_endpoints')) {
             $sel = []; $loc = []; $rem = [];
             foreach (($c['children'] ?? []) as $ch) {
                 if (empty($ch['enabled'])) { continue; }
-                $l = vpn_norm_list($ch['local_ts'] ?? []); $r = vpn_norm_list($ch['remote_ts'] ?? []);
+                $l = vpn_net_list($ch['local_ts'] ?? []); $r = vpn_net_list($ch['remote_ts'] ?? []);
                 $sel[] = ['local' => $l, 'remote' => $r, 'nat_local' => null, 'enabled' => true,
                           'mode' => $ch['mode'] ?? null, 'description' => $ch['description'] ?? null];
                 $loc = array_merge($loc, $l); $rem = array_merge($rem, $r);
             }
             $rg = $c['remote_addrs'][0] ?? null;
             $mobile = $rg === null || $rg === '' || $rg === '%any' || str_contains((string)$rg, '/');
+            $rg = $mobile ? $rg : vpn_host_canon($rg);
             $out[] = [
                 'key' => 'fw' . $device['id'] . '|ipsec|' . $c['id'],
                 'firewall_id' => $device['id'], 'protocol' => 'ipsec', 'kind' => 'ipsec_conn',
@@ -256,6 +326,9 @@ if (!function_exists('vpn_ipsec_endpoints')) {
                 'tunnel_nets' => [], 'tunnel_ips' => [],
                 'local_networks' => vpn_norm_list($loc), 'local_networks_basis' => 'configured',
                 'remote_networks' => vpn_norm_list($rem), 'allowed_ips' => [], 'peer_tunnel_ips' => [],
+                'tunnel_nets6' => [], 'tunnel_ips6' => [],
+                'local_networks6' => vpn_net_list($loc, 6), 'remote_networks6' => vpn_net_list($rem, 6),
+                'allowed_ips6' => [], 'peer_tunnel_ips6' => [],
                 'local_ids' => ['ids' => array_values(array_filter($c['local_ids'] ?? [])),
                                 'address' => $c['local_addrs'][0] ?? vpn_device_wan_ip($device)],
                 'remote_ids' => ['host' => $mobile ? null : $rg, 'gateway' => $mobile ? null : $rg, 'ids' => []],
@@ -279,9 +352,10 @@ if (!function_exists('vpn_openvpn_endpoints')) {
                 $id = ($o['vpnid'] ?? '') !== '' ? $o['vpnid'] : ($o['id'] ?? '?');
                 $mode = (string)($o['mode'] ?? '');
                 $remoteNets = vpn_norm_list($o['remote_networks'] ?? []);
+                $remoteNets6 = vpn_net_list(array_merge($o['remote_networks'] ?? [], $o['remote_networks6'] ?? []), 6);
                 if ($role === 'client') {
                     $r = 'site_to_site'; $why = 'OpenVPN client instance connecting to a fixed server';
-                } elseif (str_starts_with($mode, 'p2p') || $remoteNets) {
+                } elseif (str_starts_with($mode, 'p2p') || $remoteNets || $remoteNets6) {
                     $r = 'site_to_site'; $why = 'peer-to-peer mode or remote networks configured';
                 } else {
                     $r = 'remote_access'; $why = 'OpenVPN server accepting user clients';
@@ -289,7 +363,10 @@ if (!function_exists('vpn_openvpn_endpoints')) {
                 $localNets = vpn_norm_list($o['local_networks'] ?? []);
                 $basis = 'configured';
                 if (!$localNets) { $localNets = vpn_norm_list(array_column($lans, 'network')); $basis = 'inferred'; }
+                $localNets6 = vpn_net_list(array_merge($o['local_networks'] ?? [], $o['local_networks6'] ?? []), 6);
+                if (!$localNets6 && $basis === 'inferred') { $localNets6 = array_column(vpn_protected_networks6($cfg), 'network'); }
                 [$rh, $rp] = vpn_split_hostport($o['remote'][0] ?? null, $o['port'] ?? null);
+                $rh = vpn_host_canon($rh);
                 $out[] = [
                     'key' => 'fw' . $device['id'] . '|openvpn|' . $role . '-' . $id,
                     'firewall_id' => $device['id'], 'protocol' => 'openvpn', 'kind' => 'ovpn_' . $role,
@@ -302,12 +379,16 @@ if (!function_exists('vpn_openvpn_endpoints')) {
                     'tunnel_nets' => vpn_norm_list([$o['tunnel_network'] ?? '']), 'tunnel_ips' => [],
                     'local_networks' => $localNets, 'local_networks_basis' => $basis,
                     'remote_networks' => $remoteNets, 'allowed_ips' => [], 'peer_tunnel_ips' => [],
+                    'tunnel_nets6' => vpn_net_list([$o['tunnel_network6'] ?? ''], 6), 'tunnel_ips6' => [],
+                    'local_networks6' => $localNets6, 'remote_networks6' => $remoteNets6,
+                    'allowed_ips6' => [], 'peer_tunnel_ips6' => [],
                     'local_ids' => ['port' => $role === 'server' ? ($o['port'] ?? null) : null,
                                     'address' => $role === 'server' ? vpn_device_wan_ip($device) : null],
                     'remote_ids' => ['host' => $role === 'client' ? $rh : null, 'port' => $role === 'client' ? $rp : null],
                     'selectors' => [],
                     'details' => ['mode' => $mode, 'protocol' => $o['protocol'] ?? null, 'port' => $o['port'] ?? null,
-                                  'tunnel_network' => $o['tunnel_network'] ?? null, 'vpnid' => $id],
+                                  'tunnel_network' => $o['tunnel_network'] ?? null,
+                                  'tunnel_network6' => vpn_net_norm($o['tunnel_network6'] ?? null), 'vpnid' => $id],
                     'config_present' => true,
                 ];
             }
@@ -393,7 +474,9 @@ if (!function_exists('vpn_build_endpoints')) {
                 'role_source' => 'inferred', 'instance' => null, 'tunnel_ifaces' => [], 'tunnel_nets' => [], 'tunnel_ips' => [],
                 'local_networks' => [], 'local_networks_basis' => 'none', 'remote_networks' => [], 'allowed_ips' => [],
                 'peer_tunnel_ips' => [], 'local_ids' => [],
-                'remote_ids' => ['host' => $h, 'port' => $p,
+                'tunnel_nets6' => [], 'tunnel_ips6' => [], 'local_networks6' => [], 'remote_networks6' => [],
+                'allowed_ips6' => [], 'peer_tunnel_ips6' => [],
+                'remote_ids' => ['host' => vpn_host_canon($h), 'port' => $p,
                                  'public_key' => $r['vpn_type'] === 'wireguard' ? ($r['peer'] ?? null) : null],
                 'selectors' => [], 'details' => [], 'config_present' => false,
                 'runtime' => $r, 'activity' => $act[$r['vpn_type'] . '|' . $r['name']] ?? null,
