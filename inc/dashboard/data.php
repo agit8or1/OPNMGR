@@ -1271,6 +1271,40 @@ if (!function_exists('dashboard_data')) {
                                 (int)($cfg['rows'] ?? 10), $empty);
     }
 
+    function dashboard_provider_sec_vulnerable_packages(DashCtx $ctx, array $cfg, array $params, array $filters): array
+    {
+        // secmon.firewall_cve: from the agent's pkg audit (1.9.4+). Vulnerable first, then firewalls that do not report,
+        // then the ones whose audit found nothing.
+        require_once __DIR__ . '/../firewall_vulns.php';
+        $fleet = $ctx->fleet($filters);
+        $sum = vulns_summary(array_map(fn($r) => (int)$r['id'], $fleet));
+        $rows = [];
+        foreach ($fleet as $r) {
+            $v = $sum[(int)$r['id']];
+            $href = dash_href('/firewall_details.php', ['id' => $r['id']]) . '#vulnerable-packages';
+            if (!$v['reported']) {
+                $rows[] = ['sort' => [2, 0, $r['hostname']], 'cells' => ['fw' => dash_fw_cell($r), 'state' => dash_cell(vulns_not_reported_text($r)),
+                           'pk' => dash_cell('-'), 'at' => dash_cell('-')]];
+                continue;
+            }
+            $at = substr((string)$v['checked_at'], 0, 16) . ($v['stale'] ? ' (stale)' : '');
+            if ($v['packages'] === 0) {
+                $rows[] = ['sort' => [3, 0, $r['hostname']], 'cells' => ['fw' => dash_fw_cell($r), 'state' => dash_cell('None known', 'success'),
+                           'pk' => dash_cell('-'), 'at' => dash_cell($at, $v['stale'] ? 'warning' : null)]];
+                continue;
+            }
+            $names = implode(', ', array_slice($v['names'], 0, 4)) . ($v['packages'] > 4 ? ' +' . ($v['packages'] - 4) . ' more' : '');
+            $rows[] = ['sort' => [1, -$v['packages'], $r['hostname']], 'cells' => [
+                'fw' => dash_fw_cell($r),
+                'state' => dash_cell($v['packages'] . ' vulnerable' . ($v['cves'] ? ' · ' . $v['cves'] . ' CVE' . ($v['cves'] === 1 ? '' : 's') : ''), 'danger', $href),
+                'pk' => dash_cell($names), 'at' => dash_cell($at, $v['stale'] ? 'warning' : null)]];
+        }
+        usort($rows, fn($a, $b) => $a['sort'] <=> $b['sort']);
+        return dash_fleet_table(array_map(fn($r) => ['cells' => $r['cells']], $rows),
+            [['key' => 'fw', 'label' => 'Firewall'], ['key' => 'state', 'label' => 'Packages'], ['key' => 'pk', 'label' => 'Affected'], ['key' => 'at', 'label' => 'Audited']],
+            (int)($cfg['rows'] ?? 10), 'No firewalls.');
+    }
+
     function dashboard_provider_reboots(DashCtx $ctx, array $cfg, array $params, array $filters): array
     {
         $rows = array_map(fn($r) => ['cells' => ['fw' => dash_fw_cell($r), 'cust' => dash_cell($r['customer_name'] ?: '-'), 'up' => dash_cell($r['uptime'] ?: '-')]],

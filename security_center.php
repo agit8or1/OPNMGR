@@ -75,6 +75,12 @@ try {
         }
     }
 } catch (Throwable $e) {}
+// Installed packages with a published advisory (agent 1.9.4 pkg audit, secmon.firewall_cve). Two queries for the view.
+$vulns = [];
+try {
+    require_once __DIR__ . '/inc/firewall_vulns.php';
+    $vulns = vulns_summary(array_map(fn($r) => (int)$r['id'], $secRows));
+} catch (Throwable $e) {}
 $drifted = count(array_filter($compliance, fn($c) => in_array($c, ['drifted', 'conflict', 'invalid'], true)));
 $complianceLabel = ['compliant' => ['Match', 'success'], 'exception' => ['Match (exception)', 'success'], 'drifted' => ['Drifted', 'warning'],
                     'pending' => ['Not applied yet', 'info'], 'conflict' => ['Conflict', 'danger'], 'invalid' => ['Invalid', 'danger'], 'unknown' => ['Unknown', 'neutral']];
@@ -118,7 +124,7 @@ include __DIR__ . '/inc/header.php';
     <a class="small ms-auto" href="/security_tools.php">More security tools</a></div>
   <?php if (!$secRows): ?><div class="card-body text-muted">No firewall in your view.</div><?php else: ?>
   <div class="table-responsive" role="region" aria-label="Protection by firewall" tabindex="0"><table class="table mb-0">
-    <thead><tr><th scope="col">Firewall</th><th scope="col">Risk</th><th scope="col">Security profile</th><th scope="col">Settings</th><th scope="col">Fix first</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+    <thead><tr><th scope="col">Firewall</th><th scope="col">Risk</th><th scope="col">Security profile</th><th scope="col">Settings</th><th scope="col">Vulnerable packages</th><th scope="col">Fix first</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
     <tbody>
     <?php foreach ($secRows as $r): ?>
       <tr>
@@ -130,6 +136,11 @@ include __DIR__ . '/inc/header.php';
           <a class="status-badge tone-<?= $ct ?> text-decoration-none" href="/policy_compliance.php?firewall=<?= (int)$r['id'] ?>"
              title="Whether the firewall still has the settings OPNManager applied"><?= $h($cl) ?></a>
           <?php else: ?><span class="text-muted small" title="OPNManager does not manage settings on this firewall yet">Not managed</span><?php endif; ?></td>
+        <td class="text-nowrap"><?php $vs = $vulns[(int)$r['id']] ?? null; if ($vs && $vs['reported'] && $vs['packages'] > 0): ?>
+          <a class="status-badge tone-danger text-decoration-none" href="/firewall_details.php?id=<?= (int)$r['id'] ?>#vulnerable-packages"
+             title="<?= $h(implode(', ', array_slice($vs['names'], 0, 8))) ?>"><?= (int)$vs['packages'] ?> package<?= $vs['packages'] === 1 ? '' : 's' ?></a>
+          <?php elseif ($vs && $vs['reported']): ?><span class="status-badge tone-success">None known</span>
+          <?php else: ?><span class="text-muted small" title="<?= $h($vs['not_reported'] ?? '') ?>">Not reported</span><?php endif; ?></td>
         <td class="small"><?= $r['top'] ? $h($r['top']['title']) : '<span class="text-muted">-</span>' ?></td>
         <td class="text-end text-nowrap">
           <?php if (!$r['profile'] && $canProtect): ?><a class="btn btn-sm btn-primary" href="/security_profiles.php?firewall=<?= (int)$r['id'] ?>#deploy">Protect</a><?php endif; ?>

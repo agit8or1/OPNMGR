@@ -19,6 +19,8 @@ Design rules:
   differently: absent means "unknown", empty means "none here".
 * Certificate PRIVATE KEYS ARE NEVER READ. Only the <crt> public certificate is
   parsed, for its dates, issuer and subject. The <prv> element is not touched.
+* Vulnerable packages (agent 1.9.4) come from pkg audit, refreshed in the background at most every six hours with
+  the package-update check; see refresh_audit().
 * Block telemetry (agent 1.9.0) covers only the block rules OPNManager manages:
   rules whose description carries an "[opnmgr:tpl=N:obj=KEY]" marker. Other
   rules and passed traffic are never reported.
@@ -821,6 +823,147 @@ def refresh_packages():
         _write_json(PKG_STATE, {"checked_at": int(time.time()), "source": "pkg", "packages": parse_pkg_upgrade(out)})
 
 
+# --- Vulnerable packages (agent 1.9.4) ---------------------------------------------------------------------------
+# pkg audit -F fetches FreeBSD's VuXML and matches every installed package against it: the same check as OPNsense's
+# own firmware "security audit". --raw=json (pkg 1.16+) prints
+#   {"pkg_count": N, "packages": {"<name>": {"version": "...", "issue_count": n,
+#     "issues": [{"Affected versions": ["< 1.2"], "description": "...", "cve": ["CVE-..."], "url": "https://..."}],
+#     "reverse dependencies": [...]}}}
+# and only {"pkg_count": 0} when nothing is vulnerable. It exits 1 when something is vulnerable, so the exit status is
+# not an error signal; empty or unparseable output is (the fetch failed, the database is locked): nothing is stored then,
+# and the manager keeps the previous audit rather than concluding everything was fixed.
+
+AUDIT_STATE = os.path.join(AGENT_STATE_DIR, "pkg_audit.json")
+AUDIT_MAX_PACKAGES = 200
+AUDIT_MAX_ISSUES = 25
+AUDIT_RETRY = 3600   # after a failed audit (no network, locked database), try again in an hour
+VUXML_URL = re.compile(r"vuxml\.freebsd\.org/freebsd/([0-9a-f-]{8,64})\.html", re.IGNORECASE)
+CVE_ID = re.compile(r"^CVE-\d{4}-\d{4,7}$")
+
+
+def _audit_issue(desc, cves, url, affected):
+    m = VUXML_URL.search(url or "")
+    return {
+        "id": m.group(1).lower() if m else None,
+        "description": (desc or "").strip()[:300],
+        "cves": [c for c in cves if isinstance(c, str) and CVE_ID.match(c)][:40],
+        "url": (url or "")[:300] or None,
+        "affected": [a[:60] for a in affected if isinstance(a, str)][:10],
+    }
+
+
+def parse_pkg_audit_json(output):
+    """Vulnerable packages from pkg audit --raw=json output; None when it is not an audit report."""
+    text = (output or "").strip()
+    start = text.find("{")
+    if start < 0:
+        return None
+    try:
+        data = json.loads(text[start:])
+    except ValueError:
+        return None
+    if not isinstance(data, dict) or "pkg_count" not in data:
+        return None
+    pkgs = data.get("packages") or {}
+    if not isinstance(pkgs, dict):
+        return None
+    result = []
+    for name in sorted(pkgs):
+        info = pkgs[name]
+        if not isinstance(info, dict):
+            continue
+        issues = []
+        for i in (info.get("issues") or [])[:AUDIT_MAX_ISSUES]:
+            if not isinstance(i, dict):
+                continue
+            cves = i.get("cve") or []
+            aff = i.get("Affected versions") or []
+            issues.append(_audit_issue(i.get("description"), cves if isinstance(cves, list) else [],
+                                       i.get("url") if isinstance(i.get("url"), str) else None,
+                                       aff if isinstance(aff, list) else []))
+        version = info.get("version")
+        result.append({"name": str(name)[:80], "version": version[:60] if isinstance(version, str) else "", "issues": issues})
+    return result[:AUDIT_MAX_PACKAGES]
+
+
+def parse_pkg_audit_text(output):
+    """Fallback for a pkg without --raw: "name-1.2 is vulnerable:", then "  <description>", "  CVE: ...", "  WWW: ...";
+    "0 problem(s) in 0 package(s) found." when clean. None when the output is neither."""
+    lines = (output or "").splitlines()
+    if not any(re.match(r"^\d+ problem\(s\) in \d+ (installed )?package\(s\) found\.", ln) for ln in lines):
+        return None
+    result, cur, issue = [], None, None
+
+    def close_issue():
+        if cur is not None and issue is not None:
+            cur["issues"].append(_audit_issue(issue["desc"], issue["cves"], issue["url"], []))
+
+    for ln in lines:
+        m = re.match(r"^(\S+)-([^-\s]+) is vulnerable:\s*$", ln)
+        if m:
+            close_issue()
+            cur = {"name": m.group(1)[:80], "version": m.group(2)[:60], "issues": []}
+            result.append(cur)
+            issue = None
+            continue
+        if cur is None or not ln.startswith("  "):
+            continue
+        body = ln.strip()
+        if body.startswith("CVE: ") and issue is not None:
+            issue["cves"].append(body[5:].strip())
+        elif body.startswith("WWW: ") and issue is not None:
+            issue["url"] = body[5:].strip()
+            close_issue()
+            issue = None
+        elif body.startswith("Packages that depend on") or body.startswith("Affected versions:"):
+            continue
+        elif body:
+            close_issue()
+            issue = {"desc": body, "cves": [], "url": None}
+    close_issue()
+    for p in result:
+        p["issues"] = p["issues"][:AUDIT_MAX_ISSUES]
+    return result[:AUDIT_MAX_PACKAGES]
+
+
+def refresh_audit():
+    """Run pkg audit (fetching the current VuXML) and store the result; keeps the previous one when it fails."""
+    import time
+    if not have("pkg"):
+        return
+    out = run(["pkg", "audit", "-F", "-q", "--raw=json"], timeout=180)
+    pkgs = parse_pkg_audit_json(out)
+    source = "pkg-audit"
+    if pkgs is None:
+        # A pkg that predates --raw rejects the option; the plain report says the same.
+        out = run(["pkg", "audit", "-F"], timeout=180)
+        pkgs = parse_pkg_audit_text(out)
+        source = "pkg-audit-text"
+    now = int(time.time())
+    if pkgs is not None:
+        _write_json(AUDIT_STATE, {"checked_at": now, "source": source, "packages": pkgs})
+    else:
+        # Keep the last good audit, and do not retry the download on every check-in while it keeps failing.
+        st = _read_json(AUDIT_STATE)
+        st["attempted_at"] = now
+        _write_json(AUDIT_STATE, st)
+
+
+def collect_vulns():
+    """The last stored audit (None before the first one finished); refreshed by the same detached refresher as
+    collect_packages, so a slow VuXML download never delays a check-in."""
+    import time
+    st = _read_json(AUDIT_STATE)
+    now = time.time()
+    fresh = (st.get("checked_at") and now - int(st["checked_at"]) < PKG_INTERVAL) \
+        or (st.get("attempted_at") and now - int(st["attempted_at"]) < AUDIT_RETRY)
+    if not fresh:
+        _start_refresh()
+    if isinstance(st.get("packages"), list) and st.get("checked_at"):
+        return {"checked_at": st["checked_at"], "source": st.get("source", "pkg-audit"), "packages": st["packages"]}
+    return None
+
+
 def _start_refresh():
     """Start one detached refresher unless one is running (a lock younger than 10 minutes)."""
     import time
@@ -853,7 +996,12 @@ def collect_packages():
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == "--refresh-packages":
         try:
-            refresh_packages()
+            # Each refresh is independent: a failed upgrade check must not skip the audit, and the reverse.
+            for refresh in (refresh_packages, refresh_audit):
+                try:
+                    refresh()
+                except Exception:
+                    pass
         finally:
             try:
                 os.unlink(PKG_LOCK)
@@ -873,6 +1021,7 @@ def main():
         ("cpu", collect_cpu),
         ("dns", collect_dns),
         ("packages", collect_packages),
+        ("vulns", collect_vulns),
     ):
         try:
             value = collector()

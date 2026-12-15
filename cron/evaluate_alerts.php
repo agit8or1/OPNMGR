@@ -525,6 +525,29 @@ foreach ($firewalls as $fw) {
         }
     }
 
+    // --- vulnerable packages (secmon.firewall_cve, opt-in) ------------------
+    // Installed packages with a published advisory, from the agent's pkg audit (1.9.4+). Silent unless a threshold
+    // (number of vulnerable packages) has been set; a firewall that has never reported an audit is left alone.
+    $vulnLimit = alert_policy_opt_in_threshold('security.vulnerable_packages', $id);
+    if ($vulnLimit !== null) {
+        try {
+            require_once __DIR__ . '/../inc/firewall_vulns.php';
+            $vs = vulns_summary([$id])[$id];
+            if ($vs['reported'] && $vs['packages'] >= max(1, $vulnLimit)) {
+                raise('security.vulnerable_packages', [
+                    'firewall_id' => $id,
+                    'title'  => sprintf('%s has %d vulnerable package%s', $host, $vs['packages'], $vs['packages'] === 1 ? '' : 's'),
+                    'detail' => sprintf('%s. %d advisories, %d CVEs (pkg audit, checked %s).', implode(', ', array_slice($vs['names'], 0, 10)),
+                                        $vs['advisories'], $vs['cves'], (string)$vs['checked_at']),
+                ]);
+            } elseif ($vs['reported']) {
+                resolve('security.vulnerable_packages', $id, null, 'no longer above the vulnerable package threshold');
+            }
+        } catch (Throwable $e) {
+            error_log('evaluate_alerts: vulnerable packages for firewall ' . $id . ': ' . $e->getMessage());
+        }
+    }
+
     // --- backup failure -----------------------------------------------------
     if ($fw['last_backup_status'] === 'failed') {
         raise('backup.failed', [

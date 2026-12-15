@@ -60,6 +60,9 @@ function alert_policy_catalogue(): array
         'security.blocked_surge' => ['label' => 'Blocked traffic above threshold', 'scope' => 'firewall', 'threshold' => 'packets per day'],
         // An emergency block whose removal failed on a firewall after every automatic retry (inc/security/emergency.php).
         'security.unblock_failed' => ['label' => 'Emergency block could not be removed', 'scope' => 'object', 'threshold' => null],
+        // secmon.firewall_cve: installed packages with a published advisory (agent 1.9.4 pkg audit). Opt-in like every
+        // new condition: the threshold is the number of vulnerable packages that raises it (1 = any).
+        'security.vulnerable_packages' => ['label' => 'Vulnerable packages installed', 'scope' => 'firewall', 'threshold' => 'packages'],
     ];
 }
 
@@ -161,7 +164,7 @@ function alert_policy_threshold(string $type, ?int $firewallId, ?string $objectK
  */
 function alert_policy_is_opt_in(string $type): bool
 {
-    return in_array($type, ['speedtest.slow', 'latency.high', 'security.blocked_surge'], true);
+    return in_array($type, ['speedtest.slow', 'latency.high', 'security.blocked_surge', 'security.vulnerable_packages'], true);
 }
 
 /**

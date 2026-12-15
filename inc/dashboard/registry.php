@@ -150,6 +150,8 @@ if (!function_exists('dashboard_widget_registry')) {
             'cert_timeline' => $w(['name' => 'Certificate expiry', 'category' => 'compliance', 'icon' => 'certificate', 'cap' => 'health.view',
                 'description' => 'Certificates in use that expire soonest.', 'w' => 6, 'h' => 4, 'renderer' => 'table',
                 'options' => ['rows' => $limit, 'days' => ['type' => 'enum', 'values' => [30, 60, 90, 365], 'label' => 'Within days', 'default' => 90]]]),
+            'sec_vulnerable_packages' => $w(['name' => 'Vulnerable packages', 'category' => 'security', 'icon' => 'bug', 'cap' => 'security.view', 'w' => 6, 'h' => 4,
+                'description' => 'Installed packages with a published advisory (pkg audit, agent 1.9.4), per firewall.', 'renderer' => 'table', 'options' => ['rows' => $limit]]),
             'internet_facing' => $w(['name' => 'Internet-facing services', 'category' => 'security', 'icon' => 'tower-broadcast', 'cap' => 'security.view',
                 'description' => 'Port forwards and published services found by exposure assessment.', 'w' => 6, 'h' => 4, 'renderer' => 'table', 'options' => ['rows' => $limit]]),
             'update_compliance' => $w(['name' => 'Security update compliance', 'category' => 'compliance', 'icon' => 'list-check',

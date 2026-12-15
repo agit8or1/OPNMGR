@@ -1896,6 +1896,16 @@ function connectViaOnDemandTunnel(firewallId) {
                             </div>
                             <?php endif; ?>
                         </div>
+
+                        <?php
+                        // Vulnerable packages from the agent's pkg audit (secmon.firewall_cve, agent 1.9.4).
+                        require_once __DIR__ . '/inc/firewall_vulns.php';
+                        try {
+                            echo vulns_panel_html($firewall);
+                        } catch (Throwable $e) {
+                            error_log('firewall_details: vulnerable packages for firewall ' . (int)$firewall['id'] . ': ' . $e->getMessage());
+                        }
+                        ?>
                     </div><!-- End Security Tab -->
                     
                         <!-- Alerts Tab -->

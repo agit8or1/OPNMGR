@@ -690,6 +690,11 @@ jobs:
       - name: Agent telemetry suite
         run: php tests/agent_telemetry_test.php
 
+      # secmon.firewall_cve: agent 1.9.4 pkg audit parsers and refresher, signed check-in ingestion, widget, details
+      # page, Security Center, opt-in alert condition.
+      - name: Vulnerable packages suite
+        run: php tests/firewall_vulns_test.php
+
       # 3.108.1: the remote-access popup must not exhaust PHP-FPM (session lock held across endless event streams).
       - name: Tunnel session suite
         run: php tests/tunnel_session_test.php
