@@ -65,4 +65,14 @@ T::ok($check !== false && $reuse !== false && $check < $reuse, 'an existing sess
 T::ok(str_contains($starter, "SET status = 'closed', closed_reason = 'Tunnel not running'") && str_contains($starter, '$existing = false;'),
       'a session with nothing listening is closed and a new tunnel is started');
 
+T::group('Closing a session changes nothing on the firewall (3.110.1)');
+$access = $src('scripts/manage_ssh_access.php');
+T::ok(!preg_match('/function\s+(create_temporary_ssh_rule|remove_ssh_rule|ssh_access_queue_rule_command)\s*\(/', $access),
+      'the temporary SSH rule code and its private queue writer are gone');
+$close = substr($access, (int)strpos($access, 'function close_ssh_access('), 2000);
+T::ok(!str_contains($close, 'firewall_commands') && !str_contains($close, 'remove_ssh_rule(') && !str_contains($close, 'config.xml'),
+      'closing a session queues no command that edits /conf/config.xml or reloads the filter');
+$code = (string)preg_replace('~^\s*//.*$~m', '', $access);
+T::ok(!str_contains($code, 'INSERT INTO firewall_commands'), 'manage_ssh_access.php writes nothing to the command queue');
+
 exit(T::summary());

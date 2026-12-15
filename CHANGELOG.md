@@ -6,6 +6,17 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.110.1
+**Released**: December 14, 2026 | **Agent**: v1.9.2 (published, held) | **pfSense agent**: v1.0.2 (published, held)
+
+### Security
+- Closing a remote session no longer queues a raw command that edited the firewall's `config.xml` with `sed` and
+  reloaded its filter, outside the command catalogue's gate and audit. Sessions have not used temporary SSH rules for a
+  long time; that code and its private queue writer are removed. The wider pattern of direct queue writes is now a
+  roadmap item (`security.direct_queue_writes`).
+
+---
+
 ## Version 3.110.0
 **Released**: December 14, 2026 | **Agent**: v1.9.2 (published, held) | **pfSense agent**: v1.0.2 (published, held)
 
