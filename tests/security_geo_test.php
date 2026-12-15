@@ -356,4 +356,23 @@ T::ok(!$pVnoPort['ok'] && (bool)array_filter($pVnoPort['errors'], fn($e) => str_
 $pNoCountry = policy_plan($xmlG, $ctx($mk(['countries' => []]), 'opnsense'));
 T::ok(!$pNoCountry['ok'] && (bool)array_filter($pNoCountry['errors'], fn($e) => str_contains($e, 'select at least one country')), 'outside VPN-only, countries are still required');
 
+T::group('Legacy GeoIP page retired (3.113.1)');
+$legacyBefore = (int)db()->query('SELECT COUNT(*) FROM geoip_blocks')->fetchColumn();
+if ($legacyBefore === 0) {
+    $r = call_endpoint('geoip_blocking.php', ['method' => 'GET', 'session' => $users['admin']]);
+    T::ok($r['status'] === 302 && trim($r['body']) === '', 'with no stored rules it sends people to Geographic restrictions');
+    db()->exec("INSERT INTO geoip_blocks (country_code, country_name, action, description, enabled) VALUES ('RU', 'Russia', 'block', '__gtest__', 1), ('CN', 'China', 'block', '__gtest__', 1), ('US', 'United States', 'allow', '__gtest__', 1)");
+    $r = call_endpoint('geoip_blocking.php', ['method' => 'GET', 'session' => $users['admin']]);
+    T::ok($r['status'] === 200 && str_contains($r['body'], 'never applied') && str_contains($r['body'], 'preset=custom&amp;countries%5B0%5D=CN&amp;countries%5B1%5D=RU')
+          && str_contains($r['body'], 'preset=selected&amp;countries%5B0%5D=US'), 'stored rules are listed with links that open the enforced form prefilled');
+    db()->exec("DELETE FROM geoip_blocks WHERE description = '__gtest__'");
+} else {
+    T::ok(true, 'skipped: this test database already holds legacy rules');
+}
+$r = call_endpoint('security_geo.php', ['method' => 'GET', 'session' => $users['admin'], 'get' => ['preset' => 'custom', 'countries' => ['CN', 'RU']]]);
+T::ok(str_contains($r['body'], 'value="custom" id="pr-custom" checked') && str_contains($r['body'], '<option value="CN" selected') && str_contains($r['body'], '<option value="RU" selected'),
+      'the Geographic restrictions form takes the preset and countries from the link');
+$r = call_endpoint('geoip_blocking.php', ['method' => 'GET', 'session' => $users['readonly']]);
+T::ok($r['status'] !== 200 || !str_contains($r['body'], 'Stored rules'), 'still administrators only');
+
 exit(T::summary());

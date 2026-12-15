@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-14'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Geo-IP destinations and VPN-only; published services'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Legacy GeoIP page retired'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,15 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.113.1',
+            'date' => '2026-12-14',
+            'type' => 'patch',
+            'title' => 'Legacy GeoIP page retired',
+            'changes' => [
+                'CHANGED: The old GeoIP Blocking page, which stored country rules but never applied them, now opens Geographic restrictions (the enforced Security Center feature). Where old rules exist it lists them with buttons that open the new form with those countries filled in. The settings shortcut points to the enforced page',
+            ]
+        ],
         [
             'version' => '3.113.0',
             'date' => '2026-12-14',

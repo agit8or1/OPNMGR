@@ -269,9 +269,10 @@
     },
     {
       "id": "policy.geoip", "category": "policy", "title": "GeoIP blocking",
-      "scope": "current", "development": "early", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "The page and API store country rules, but nothing applies them: not the manager and not the firewalls. The enforcement that is the point of the feature is missing, so this is early-stage, not partial. Since 3.82.0 the page says so. Enforcement needs a local GeoIP database on the manager, or agent-side support that has to be validated on a device first. Since 3.90.0 the enforced replacement is seccenter.geoip; this legacy page still stores rules without applying them.",
-      "implementation": ["geoip_blocking.php", "api/geoip_api.php"]
+      "scope": "future", "reason": "Superseded by seccenter.geoip (3.90.0), which enforces country restrictions; this legacy page only stored rules and now redirects there.", "development": "early", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "The page and API store country rules, but nothing applies them: not the manager and not the firewalls. The enforcement that is the point of the feature is missing, so this is early-stage, not partial. Since 3.82.0 the page says so. Enforcement needs a local GeoIP database on the manager, or agent-side support that has to be validated on a device first. Since 3.90.0 the enforced replacement is seccenter.geoip; this legacy page still stores rules without applying them. 3.113.1: SUPERSEDED, moved to future (not graded as built: nothing on this page enforces anything). Country blocking is delivered by seccenter.geoip (dataset, served list, block rule through the reviewed policy pipeline); this page, which only stored rules, now redirects there, and where legacy rules exist lists them with links that open the enforced form prefilled (preset and countries). Production held no legacy rules. The settings shortcut points to the enforced page.",
+      "implementation": ["geoip_blocking.php", "security_geo.php"],
+      "tests": ["tests/security_geo_test.php"]
     },
     {
       "id": "secmon.ai_review", "category": "secmon", "title": "AI configuration security review",

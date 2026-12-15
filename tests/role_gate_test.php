@@ -145,7 +145,6 @@ $pinned = [
     'firewall_proxy.php'                         => ['requireAdmin()'],
     'firewall_view.php'                          => ['require_permission(\'firewall.manage\')'],
     'generate_enrollment_token.php'              => ['requireAdmin()'],
-    'geoip_blocking.php'                         => ['requireAdmin()'],
     'integration_routes.php'                     => ['require_permission(\'integration.view\')'],
     'integrations.php'                           => ['require_permission(\'integration.view\')'],
     'manage_tags.php'                            => ['requireAdmin()'],

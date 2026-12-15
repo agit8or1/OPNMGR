@@ -104,13 +104,14 @@ include __DIR__ . '/inc/header.php';
         <div class="fw-semibold">Who may connect</div>
         <div class="d-flex flex-wrap gap-3">
           <?php foreach (SECURITY_GEO_PRESETS as $k => $pr): ?>
-          <div class="form-check"><input class="form-check-input" type="radio" name="preset" value="<?= $k ?>" id="pr-<?= $k ?>" <?= $k === 'us' ? 'checked' : '' ?>>
+          <div class="form-check"><input class="form-check-input" type="radio" name="preset" value="<?= $k ?>" id="pr-<?= $k ?>" <?= $k === (isset(SECURITY_GEO_PRESETS[$_GET['preset'] ?? '']) ? $_GET['preset'] : 'us') ? 'checked' : '' ?>>
             <label class="form-check-label" for="pr-<?= $k ?>"><?= $h($pr['label']) ?></label></div>
           <?php endforeach; ?>
         </div>
         <label class="form-label mb-0" for="countries">Countries (for "selected" and "custom"; Ctrl/Cmd-click for several)</label>
         <select class="form-select form-select-sm" id="countries" name="countries[]" multiple size="6">
-          <?php foreach (SECURITY_GEO_COUNTRIES as $cc => $cn): ?><option value="<?= $cc ?>"><?= $h($cn) ?> (<?= $cc ?>)<?= isset($present[$cc]) ? '' : ' - not in dataset' ?></option><?php endforeach; ?>
+          <?php $preCc = array_flip(array_map('strtoupper', array_filter((array)($_GET['countries'] ?? []), 'is_string')));   // prefill (3.113.1) ?>
+          <?php foreach (SECURITY_GEO_COUNTRIES as $cc => $cn): ?><option value="<?= $cc ?>" <?= isset($preCc[$cc]) ? 'selected' : '' ?>><?= $h($cn) ?> (<?= $cc ?>)<?= isset($present[$cc]) ? '' : ' - not in dataset' ?></option><?php endforeach; ?>
         </select>
         <div class="row g-2">
           <div class="col-md-6"><label class="form-label mb-0" for="ports">Limit to services (ports, optional)</label>
