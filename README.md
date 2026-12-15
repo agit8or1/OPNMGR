@@ -225,7 +225,22 @@ php scripts/generate_master_key.php
 
 php scripts/create_admin.php
 
-chown -R www-data:www-data /var/www/opnsense
+# The code stays owned by root: sudo runs scripts from this tree as root
+# (deploy/sudoers-opnsense-manager), so the web server user must not be able
+# to change it. It may write only to its data directories.
+chown -R root:root /var/www/opnsense
+chown root:www-data .env && chmod 640 .env
+for d in keys backups diagnostics logs packages downloads/plugins; do
+  install -d -o www-data -g www-data -m 0750 "$d"
+done
+chmod 0700 keys
+
+# Web server: nginx with deploy/nginx-opnmgr-hardening.conf included in the
+# server block, or Apache with the virtual host below. Both deny .env, keys/,
+# backups/ and the other data paths; without them those are downloadable.
+install -m 0644 deploy/apache-opnmanager.conf /etc/apache2/sites-available/opnmanager.conf
+# (set ServerName and the certificate paths; it includes deploy/apache-opnmgr-hardening.conf)
+a2enmod ssl headers proxy_fcgi setenvif && a2enconf php8.3-fpm
 a2ensite opnmanager && systemctl reload apache2
 
 # Scheduled jobs (alerts, backups, update campaigns, reports, retention) and the

@@ -825,7 +825,7 @@ if (!function_exists('campaign_in_scope')) {
             return true;
         }
         $s = db()->prepare("SELECT COUNT(*) FROM update_campaign_targets t JOIN firewalls f ON f.id = t.firewall_id
-                             WHERE t.campaign_id = ? AND NOT ({$sw})");
+                             WHERE t.campaign_id = ? AND NOT (f.customer_id IS NOT NULL AND {$sw})");
         $s->execute(array_merge([$campaignId], $sp));
         return (int)$s->fetchColumn() === 0;
     }

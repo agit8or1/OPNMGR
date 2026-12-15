@@ -700,6 +700,13 @@ try {
     $stmt = db()->prepare('SELECT id, tunnel_port, client_id, method, path, headers, body FROM request_queue WHERE firewall_id = ? AND status = "pending" ORDER BY created_at ASC LIMIT 10');
     $stmt->execute([$firewall_id]);
     $pending_requests = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    // Rows queued before the proxy stopped storing them may still hold an operator's manager session cookie or CSRF
+    // token; those never leave the manager (inc/request_queue.php).
+    require_once __DIR__ . '/inc/request_queue.php';
+    foreach ($pending_requests as &$pendingRequest) {
+        $pendingRequest['headers'] = request_queue_forwardable_headers_json($pendingRequest['headers']);
+    }
+    unset($pendingRequest);
     
     if (!empty($pending_requests)) {
         $response['pending_requests'] = $pending_requests;

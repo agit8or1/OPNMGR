@@ -287,8 +287,14 @@ like a missing one everywhere (groups page, firewall list, dashboard and bulk-op
 holds only that customer's firewalls, members are only added from the acting user's scope (a set with one bad target is
 refused as a whole), fleet-wide groups are for unrestricted users only, and a member that later moves to another
 customer hides the group from that customer's scoped users until it is removed. Changes need `group.manage`.
+Maintenance windows (they suppress alerts), policy deployments and update campaigns follow the same rule: a scoped user
+creates, sees, cancels or drives them only when every firewall they cover is in scope; firewalls without a customer are
+outside every scoped user's scope ([second review of 2026-12-15](docs/SECURITY_REVIEW_2026-12-15b.md)).
+`tests/endpoint_authz_test.php` fails when a staff page reads firewall rows without a scope helper, unless it is
+administrator-only or listed with its reason.
 Regression suites: `tests/scope_api_test.php`, `tests/scope_lists_test.php`, `tests/scope_pages_test.php`,
-`tests/vpn_design_isolation_test.php`, `tests/emergency_block_test.php`, `tests/firewall_groups_test.php`.
+`tests/vpn_design_isolation_test.php`, `tests/emergency_block_test.php`, `tests/firewall_groups_test.php`,
+`tests/security_review_b_test.php`.
 
 Configuration search and the drift view never display or match secret values (`inc/config_secrets.php`), for any role.
 
@@ -331,6 +337,13 @@ of include order.
 
 Without it, `scripts/` and `cron/` live inside the document root and are matched by
 `location ~ \.php$`.
+
+On Apache, `deploy/apache-opnmgr-hardening.conf` holds the same rules (included by the example virtual host
+`deploy/apache-opnmanager.conf`); without one of the two, `.env`, `keys/` and `backups/` are downloadable.
+
+**File ownership.** The application tree stays owned by root (or the administrator account), never by the web server
+user: `deploy/sudoers-opnsense-manager` lets www-data run PHP scripts from it as root. www-data writes only to its data
+directories (`keys/`, `backups/`, `diagnostics/`, `logs/`, `packages/`, `downloads/plugins/`).
 
 **Application.** `inc/cli_guard.php` refuses any request whose entry point is a
 maintenance script, applied across `scripts/` and `cron/`. It only rejects direct
