@@ -1,4 +1,4 @@
--- 0064_firewall_vulnerable_packages (roadmap secmon.firewall_cve)
+-- 0067_firewall_vulnerable_packages (roadmap secmon.firewall_cve)
 --
 -- Installed packages with published advisories, from agent 1.9.4: `pkg audit -F -q --raw=json` (FreeBSD VuXML, the
 -- same database OPNsense's own firmware "security audit" uses), refreshed at most every six hours together with the

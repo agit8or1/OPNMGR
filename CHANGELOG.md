@@ -6,6 +6,28 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.120.0
+**Released**: December 15, 2026 | **Agent**: v1.9.4 (published, held) | **pfSense agent**: v1.0.2 (published, held)
+
+### Added
+- Firewall rule viewer (`rules.php`, read-only, [docs/RULES_VIEWER.md](docs/RULES_VIEWER.md)): OPNsense MVC and legacy
+  filter rules, pfSense rules, port forwards, outbound and 1:1 NAT from the newest stored backup; aliases and interface
+  names resolved, disabled rules greyed, filter, search, audited CSV export; `config.search` plus customer scope.
+- Hand-made IPsec (Swanctl and legacy) and OpenVPN (MVC and legacy) editing through the policy pipeline with a preview
+  (`vpn_hand_made_tunnel.php`); new pre-shared keys stored encrypted (migration 0066); high impact for two-person
+  approval. OPNsense only; not applied to a real firewall yet.
+- Vulnerable packages: agent 1.9.4 runs `pkg audit -F -q --raw=json` every six hours in the background; manager table
+  `firewall_vulnerable_packages` (migration 0067), dashboard widget, firewall Security tab, Security Center column,
+  opt-in alert `security.vulnerable_packages`. pfSense agent does not report it yet.
+
+### Fixed
+- `platform_legacy_endpoint()` treated an empty `<not>0</not>` as negation and an empty `<network/>` as a network.
+
+### Agent
+- OPNsense agent 1.9.4 (pkg audit). Published and held: promote with `scripts/agent_rollout.php`.
+
+---
+
 ## Version 3.119.0
 **Released**: December 15, 2026 | **Agent**: v1.9.3 (released to the fleet) | **pfSense agent**: v1.0.2 (published, held)
 

@@ -416,7 +416,7 @@ must be IPv4, /16 to /30, and may not overlap this firewall's networks or anothe
 ### The pre-shared key
 
 A new IPsec pre-shared key is typed twice by the operator (20 to 128 printable characters), because the other side
-needs the same key. It is stored encrypted in `vpn_hand_made_secrets` (migration 0064); the revision holds only the
+needs the same key. It is stored encrypted in `vpn_hand_made_secrets` (migration 0066); the revision holds only the
 row's id and the SHA-256 of the encrypted value, and the planner decrypts it while rendering the configuration. A row
 changed after the edit is refused. The key is never shown again: not after a preview or a failed submit, not in the
 plan (the change is shown as *(hidden) -> (new key)*), not on the deployment page and not in the audit log. Only

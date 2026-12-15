@@ -1,6 +1,6 @@
 <?php
 /**
- * Vulnerable packages (roadmap secmon.firewall_cve, migration 0064, agent 1.9.4).
+ * Vulnerable packages (roadmap secmon.firewall_cve, migration 0067, agent 1.9.4).
  *
  * Agent side: health_collect.py's pkg audit parsers (--raw=json and the plain-text fallback) on synthetic output shaped
  * after FreeBSD pkg's src/audit.c (no production firewall runs 1.9.4 yet), and the detached refresher end to end with

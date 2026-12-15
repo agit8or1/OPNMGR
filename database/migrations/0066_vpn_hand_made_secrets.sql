@@ -1,4 +1,4 @@
--- 0064_vpn_hand_made_secrets (vpn.hand_made_other)
+-- 0066_vpn_hand_made_secrets (vpn.hand_made_other)
 --
 -- VPN Manager: editing IPsec tunnels that were made by hand on a firewall can rotate the tunnel's pre-shared key. The
 -- new key is typed by the operator (the other side has to be given the same key) and is never written into a policy

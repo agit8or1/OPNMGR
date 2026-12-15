@@ -1,6 +1,6 @@
 <?php
 /**
- * Vulnerable packages on a firewall (roadmap secmon.firewall_cve, migration 0064).
+ * Vulnerable packages on a firewall (roadmap secmon.firewall_cve, migration 0067).
  *
  * Agent 1.9.4 runs `pkg audit -F -q --raw=json` - FreeBSD's VuXML database, the same check as OPNsense's own firmware
  * "security audit" - at most every six hours, alongside the package-update check, and reports the result in its
@@ -159,8 +159,10 @@ if (!function_exists('vulns_summary')) {
                          'not_reported' => vulns_not_reported_text([])];
         }
         if (!$ids) { return $out; }
-        $in = implode(',', $ids);
-        foreach (db()->query("SELECT id, vulns_checked_at, platform_family, agent_flavor FROM firewalls WHERE id IN ({$in})")->fetchAll(PDO::FETCH_ASSOC) as $f) {
+        $ph = implode(',', array_fill(0, count($ids), '?'));
+        $q = db()->prepare('SELECT id, vulns_checked_at, platform_family, agent_flavor FROM firewalls WHERE id IN (' . $ph . ')');
+        $q->execute($ids);
+        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $f) {
             $id = (int)$f['id'];
             $at = $f['vulns_checked_at'];
             $out[$id]['not_reported'] = vulns_not_reported_text($f);
@@ -171,7 +173,9 @@ if (!function_exists('vulns_summary')) {
             }
         }
         $cves = [];
-        foreach (db()->query("SELECT firewall_id, package, cves FROM firewall_vulnerable_packages WHERE firewall_id IN ({$in}) ORDER BY package")->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $q = db()->prepare('SELECT firewall_id, package, cves FROM firewall_vulnerable_packages WHERE firewall_id IN (' . $ph . ') ORDER BY package');
+        $q->execute($ids);
+        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $r) {
             $f = (int)$r['firewall_id'];
             $out[$f]['advisories']++;
             $out[$f]['names'][$r['package']] = true;

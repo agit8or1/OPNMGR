@@ -151,7 +151,7 @@ if (!function_exists('health_ingest')) {
             }
         }
 
-        // Agent 1.9.4: vulnerable packages from pkg audit (roadmap secmon.firewall_cve, migration 0064).
+        // Agent 1.9.4: vulnerable packages from pkg audit (roadmap secmon.firewall_cve, migration 0067).
         if (array_key_exists('vulns', $health) && is_array($health['vulns'])) {
             require_once __DIR__ . '/firewall_vulns.php';
             try {
