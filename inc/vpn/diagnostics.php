@@ -19,6 +19,13 @@
  * 192.168.1.0/24. Overlap is reported only inside a routing domain - firewalls
  * joined by a configured tunnel - and is softened when NAT is configured.
  *
+ * IPv4 and IPv6 are judged separately (vpn.ipv6_routes): every overlap,
+ * AllowedIPs and route check runs once per family on that family's prefixes
+ * (vpn_net_overlap()/vpn_net_contains(), inet_pton bytes), so an IPv6 prefix
+ * is never compared with an IPv4 one. IPv6 checks that would need a prefix
+ * assigned at runtime (DHCPv6, SLAAC, tracking) are skipped rather than
+ * guessed, and IPv6 findings carry no probe (the VPN probe is IPv4 only).
+ *
  * Nothing here changes a firewall or proposes a rewrite of a tunnel.
  *
  * @since 3.79.0
@@ -51,6 +58,50 @@ if (!function_exists('vpn_freshness')) {
                 !empty($d['telemetry_at']) ? $d['telemetry_at'] : 'none');
         }
         return $out;
+    }
+}
+
+if (!function_exists('vpn_ep_fam')) {
+    /**
+     * One address family of an endpoint list field: 'remote_networks', 'local_networks', 'allowed_ips',
+     * 'tunnel_ips', 'tunnel_nets' or 'peer_tunnel_ips' for IPv4, the matching *6 field for IPv6.
+     * Entries are re-checked to be of that family, so a list can never mix them. @since vpn.ipv6_routes
+     */
+    function vpn_ep_fam(array $ep, string $field, int $fam): array {
+        $out = [];
+        foreach (($ep[$fam === 6 ? $field . '6' : $field] ?? []) as $v) {
+            if (is_string($v) && vpn_diag_family($v) === $fam) { $out[] = $v; }
+        }
+        return $out;
+    }
+}
+
+if (!function_exists('vpn_diag_family')) {
+    /** 4 or 6 for a valid address or prefix (inet_pton based, vpn_net()), else null. */
+    function vpn_diag_family(?string $net): ?int {
+        $n = vpn_net($net);
+        return $n ? $n['family'] : null;
+    }
+}
+
+if (!function_exists('vpn_diag_protected')) {
+    /** Protected (LAN-side) networks of one family: vpn_protected_networks() or vpn_protected_networks6(). */
+    function vpn_diag_protected(?array $cfg, int $fam): array {
+        return $fam === 6 ? vpn_protected_networks6($cfg) : vpn_protected_networks($cfg);
+    }
+}
+
+if (!function_exists('vpn_diag_runtime_ipv6')) {
+    /**
+     * Whether an enabled non-WAN interface takes its IPv6 prefix at runtime (DHCPv6, SLAAC, tracking, 6rd, 6to4):
+     * such a prefix is not in the configuration, so "this firewall has no such IPv6 network" cannot be concluded.
+     */
+    function vpn_diag_runtime_ipv6(?array $cfg): bool {
+        foreach (($cfg['interfaces'] ?? []) as $name => $if) {
+            if (empty($if['enabled']) || vpn_iface_kind((string)$name, ['ipv4' => null] + $if) !== 'lan') { continue; }
+            if (in_array(strtolower((string)($if['ipv6'] ?? '')), ['dhcp6', 'slaac', 'track6', '6rd', '6to4', 'pppoe'], true)) { return true; }
+        }
+        return false;
     }
 }
 
@@ -106,13 +157,12 @@ if (!function_exists('vpn_diagnose')) {
         }
 
         // ---- subnet overlap within routing domains --------------------------
+        // Family-aware since vpn.ipv6_routes: IPv4 and IPv6 prefixes are each
+        // compared within their own family (vpn_net_overlap(), inet_pton bytes),
+        // so an IPv6 prefix is never compared with an IPv4 one.
         $comps = vpn_diag_components($topology);
         foreach ($comps as $members) {
             if (count($members) < 2) { continue; }
-            $nets = [];
-            foreach ($members as $id) {
-                foreach (vpn_protected_networks($cfgOf($id)) as $n) { $nets[] = $n + ['fw' => $id]; }
-            }
             $custs = array_unique(array_filter(array_map(fn($id) => $byId[$id]['customer_id'] ?? null, $members)));
             if (count($custs) > 1) {
                 $F[] = vpn_finding(['type' => 'cross_customer_domain', 'severity' => 'warning', 'key' => 'cc' . implode(',', $members),
@@ -123,39 +173,46 @@ if (!function_exists('vpn_diagnose')) {
                     'next_step' => 'Confirm the link is intended and review the filter rules on the tunnel interfaces.',
                     'affected' => ['firewalls' => $members], 'freshness' => vpn_freshness($byId, $members)]);
             }
-            $cnt = count($nets);
-            for ($i = 0; $i < $cnt; $i++) {
-                for ($j = $i + 1; $j < $cnt; $j++) {
-                    $x = $nets[$i]; $y = $nets[$j];
-                    if ($x['fw'] === $y['fw'] || !vpn_cidr_overlap($x['network'], $y['network'])) { continue; }
-                    $nat = [];
-                    foreach ([$x['fw'], $y['fw']] as $fid) {
-                        foreach (($cfgOf($fid)['nat']['one_to_one'] ?? []) as $o) {
-                            if (!empty($o['enabled']) && (vpn_cidr_overlap((string)($o['internal'] ?? ''), $x['network']) || vpn_cidr_overlap((string)($o['external'] ?? ''), $x['network']))) {
-                                $nat[] = $name($fid) . ' has 1:1 NAT for ' . ($o['internal'] ?? '?') . ' -> ' . ($o['external'] ?? '?');
+            foreach ([4, 6] as $fam) {
+                $nets = [];
+                foreach ($members as $id) {
+                    foreach (vpn_diag_protected($cfgOf($id), $fam) as $n) { $nets[] = $n + ['fw' => $id]; }
+                }
+                $cnt = count($nets);
+                for ($i = 0; $i < $cnt; $i++) {
+                    for ($j = $i + 1; $j < $cnt; $j++) {
+                        $x = $nets[$i]; $y = $nets[$j];
+                        if ($x['fw'] === $y['fw'] || !vpn_net_overlap($x['network'], $y['network'])) { continue; }
+                        $nat = [];
+                        foreach ([$x['fw'], $y['fw']] as $fid) {
+                            foreach (($cfgOf($fid)['nat']['one_to_one'] ?? []) as $o) {
+                                if (!empty($o['enabled']) && (vpn_net_overlap((string)($o['internal'] ?? ''), $x['network']) || vpn_net_overlap((string)($o['external'] ?? ''), $x['network']))) {
+                                    $nat[] = $name($fid) . ' has 1:1 NAT for ' . ($o['internal'] ?? '?') . ' -> ' . ($o['external'] ?? '?');
+                                }
                             }
                         }
-                    }
-                    foreach ($topology['endpoints'] as $ep) {
-                        if (in_array($ep['firewall_id'], [$x['fw'], $y['fw']], true)) {
-                            foreach ($ep['selectors'] as $s) {
-                                if (!empty($s['nat_local'])) { $nat[] = $name($ep['firewall_id']) . ' phase 2 translates local ' . $s['nat_local']; }
+                        foreach ($topology['endpoints'] as $ep) {
+                            if (in_array($ep['firewall_id'], [$x['fw'], $y['fw']], true)) {
+                                foreach ($ep['selectors'] as $s) {
+                                    if (!empty($s['nat_local'])) { $nat[] = $name($ep['firewall_id']) . ' phase 2 translates local ' . $s['nat_local']; }
+                                }
                             }
                         }
+                        $F[] = vpn_finding(['type' => 'subnet_overlap', 'severity' => $nat ? 'info' : 'critical', 'key' => $x['fw'] . $x['network'] . $y['fw'] . $y['network'],
+                            'title' => sprintf('Overlapping subnets in one routing domain: %s %s vs %s %s', $name($x['fw']), $x['network'], $name($y['fw']), $y['network']),
+                            'explanation' => 'These firewalls are joined by tunnels, so a host in one range cannot be told apart from a host in the other when traffic is routed between sites.'
+                                . ($nat ? ' NAT is configured, which may already translate one side.' : ''),
+                            'evidence' => array_merge([
+                                sprintf('%s interface %s: %s', $name($x['fw']), $x['iface'], $x['network']),
+                                sprintf('%s interface %s: %s', $name($y['fw']), $y['iface'], $y['network']),
+                                'Routing domain: ' . implode(', ', array_map($name, $members))], $nat),
+                            'basis' => 'configured', 'confidence' => $nat ? 'low' : 'high',
+                            'limitation' => 'Only tunnels the topology matched are treated as connections; routed links through external devices are not seen.'
+                                . ($fam === 6 ? ' IPv6 prefixes assigned at runtime (DHCPv6, SLAAC, tracking) are not in the configuration and are not compared.' : ''),
+                            'next_step' => 'Run a traceroute' . ($fam === 6 ? ' (IPv6)' : '') . ' from each site to a host in the overlapping range, or plan NAT / renumbering.',
+                            'affected' => ['firewalls' => [$x['fw'], $y['fw']], 'tunnels' => []],
+                            'freshness' => vpn_freshness($byId, [$x['fw'], $y['fw']])]);
                     }
-                    $F[] = vpn_finding(['type' => 'subnet_overlap', 'severity' => $nat ? 'info' : 'critical', 'key' => $x['fw'] . $x['network'] . $y['fw'] . $y['network'],
-                        'title' => sprintf('Overlapping subnets in one routing domain: %s %s vs %s %s', $name($x['fw']), $x['network'], $name($y['fw']), $y['network']),
-                        'explanation' => 'These firewalls are joined by tunnels, so a host in one range cannot be told apart from a host in the other when traffic is routed between sites.'
-                            . ($nat ? ' NAT is configured, which may already translate one side.' : ''),
-                        'evidence' => array_merge([
-                            sprintf('%s interface %s: %s', $name($x['fw']), $x['iface'], $x['network']),
-                            sprintf('%s interface %s: %s', $name($y['fw']), $y['iface'], $y['network']),
-                            'Routing domain: ' . implode(', ', array_map($name, $members))], $nat),
-                        'basis' => 'configured', 'confidence' => $nat ? 'low' : 'high',
-                        'limitation' => 'Only tunnels the topology matched are treated as connections; routed links through external devices are not seen.',
-                        'next_step' => 'Run a traceroute from each site to a host in the overlapping range, or plan NAT / renumbering.',
-                        'affected' => ['firewalls' => [$x['fw'], $y['fw']], 'tunnels' => []],
-                        'freshness' => vpn_freshness($byId, [$x['fw'], $y['fw']])]);
                 }
             }
         }
@@ -163,21 +220,23 @@ if (!function_exists('vpn_diagnose')) {
         foreach ($topology['endpoints'] as $ep) {
             $cfg = $cfgOf($ep['firewall_id']);
             if (!$cfg || !$ep['config_present'] || !$ep['enabled']) { continue; }
-            $local = array_column(vpn_protected_networks($cfg), 'network');
-            foreach ($ep['remote_networks'] as $r) {
-                foreach ($local as $l) {
-                    if (!vpn_cidr_overlap($r, $l)) { continue; }
-                    $nat = array_filter($ep['selectors'], fn($s) => !empty($s['nat_local']));
-                    $F[] = vpn_finding(['type' => 'subnet_overlap', 'severity' => $nat ? 'info' : 'critical',
-                        'key' => $ep['key'] . $r . $l,
-                        'title' => sprintf('%s: tunnel "%s" routes %s, which overlaps local %s', $ep['firewall_name'], $ep['name'], $r, $l),
-                        'explanation' => 'The firewall would be asked to reach the same range both locally and through the tunnel.',
-                        'evidence' => [($ep['protocol'] === 'wireguard' ? 'AllowedIPs' : 'Remote network') . ' ' . $r, 'Local interface network ' . $l],
-                        'basis' => 'configured', 'confidence' => $ep['local_networks_basis'] === 'configured' ? 'high' : 'medium',
-                        'limitation' => 'The local network list is inferred from interface addresses for WireGuard/OpenVPN.',
-                        'next_step' => 'Compare against the remote site\'s actual LAN and the firewall routing table.',
-                        'affected' => ['firewalls' => [$ep['firewall_id']], 'tunnels' => array_filter([$epTunnel[$ep['key']] ?? null])],
-                        'freshness' => vpn_freshness($byId, [$ep['firewall_id']])]);
+            foreach ([4, 6] as $fam) {
+                $local = array_column(vpn_diag_protected($cfg, $fam), 'network');
+                foreach (vpn_ep_fam($ep, 'remote_networks', $fam) as $r) {
+                    foreach ($local as $l) {
+                        if (!vpn_net_overlap($r, $l)) { continue; }
+                        $nat = array_filter($ep['selectors'], fn($s) => !empty($s['nat_local']));
+                        $F[] = vpn_finding(['type' => 'subnet_overlap', 'severity' => $nat ? 'info' : 'critical',
+                            'key' => $ep['key'] . $r . $l,
+                            'title' => sprintf('%s: tunnel "%s" routes %s, which overlaps local %s', $ep['firewall_name'], $ep['name'], $r, $l),
+                            'explanation' => 'The firewall would be asked to reach the same range both locally and through the tunnel.',
+                            'evidence' => [($ep['protocol'] === 'wireguard' ? 'AllowedIPs' : 'Remote network') . ' ' . $r, 'Local interface network ' . $l],
+                            'basis' => 'configured', 'confidence' => $ep['local_networks_basis'] === 'configured' ? 'high' : 'medium',
+                            'limitation' => 'The local network list is inferred from interface addresses for WireGuard/OpenVPN.',
+                            'next_step' => 'Compare against the remote site\'s actual LAN and the firewall routing table.',
+                            'affected' => ['firewalls' => [$ep['firewall_id']], 'tunnels' => array_filter([$epTunnel[$ep['key']] ?? null])],
+                            'freshness' => vpn_freshness($byId, [$ep['firewall_id']])]);
+                    }
                 }
             }
         }
@@ -189,13 +248,16 @@ if (!function_exists('vpn_diagnose')) {
             if (!$cfg || !$ep['config_present'] || !$ep['enabled'] || $ep['role'] === 'remote_access') { continue; }
             $gw = [];
             foreach (($cfg['gateways'] ?? []) as $g) { $gw[(string)$g['name']] = $g; }
-            $routes = array_filter($cfg['routes'] ?? [], fn($r) => !empty($r['enabled']) && vpn_cidr($r['network'] ?? ''));
             $tunnelIfs = $ep['tunnel_ifaces'];
             $tid = $epTunnel[$ep['key']] ?? null;
-            foreach ($ep['remote_networks'] as $n) {
-                if (vpn_cidr($n)['bits'] === 32) { continue; }
+            foreach ([4, 6] as $fam) {
+            // Static routes of this family only: an IPv6 route is never judged against an IPv4 network.
+            $routes = array_filter($cfg['routes'] ?? [], fn($r) => !empty($r['enabled']) && vpn_diag_family($r['network'] ?? '') === $fam);
+            $v6 = $fam === 6 ? ' (IPv6)' : '';
+            foreach (vpn_ep_fam($ep, 'remote_networks', $fam) as $n) {
+                if (vpn_net_is_host($n)) { continue; }
                 foreach ($routes as $r) {
-                    if (!vpn_cidr_overlap($r['network'], $n)) { continue; }
+                    if (!vpn_net_overlap($r['network'], $n)) { continue; }
                     $g = $gw[$r['gateway']] ?? null;
                     $ifc = $g['interface'] ?? null;
                     if ($g && $ifc && !in_array($ifc, $tunnelIfs, true) && !in_array($ifc, ['wireguard', 'ipsec', 'openvpn', 'enc0'], true)) {
@@ -205,8 +267,8 @@ if (!function_exists('vpn_diagnose')) {
                             'evidence' => [sprintf('Tunnel remote network %s', $n), sprintf('Static route %s via gateway %s (interface %s)', $r['network'], $r['gateway'], $ifc)],
                             'basis' => 'configured', 'confidence' => 'high',
                             'limitation' => 'Static routes only; dynamic routing (FRR/OSPF/BGP) and policy-based routing rules are not evaluated.',
-                            'next_step' => 'Run a traceroute to a host in ' . $n . ' to see which path it takes.',
-                            'probe' => ['method' => 'traceroute', 'target' => vpn_first_host($n)],
+                            'next_step' => 'Run a traceroute' . $v6 . ' to a host in ' . $n . ' to see which path it takes.',
+                            'probe' => $fam === 4 ? ['method' => 'traceroute', 'target' => vpn_first_host($n)] : null,
                             'affected' => ['firewalls' => [$ep['firewall_id']], 'tunnels' => array_filter([$tid])],
                             'freshness' => vpn_freshness($byId, [$ep['firewall_id']])]);
                     }
@@ -215,7 +277,7 @@ if (!function_exists('vpn_diagnose')) {
                     $covered = false;
                     foreach ($routes as $r) {
                         $g = $gw[$r['gateway']] ?? null;
-                        if (vpn_cidr_contains($r['network'], $n) && $g && in_array($g['interface'] ?? '', $tunnelIfs, true)) { $covered = true; }
+                        if (vpn_net_contains($r['network'], $n) && $g && in_array($g['interface'] ?? '', $tunnelIfs, true)) { $covered = true; }
                     }
                     if (!$covered) {
                         $F[] = vpn_finding(['type' => 'route_missing', 'severity' => 'warning', 'key' => $ep['key'] . $n,
@@ -224,8 +286,8 @@ if (!function_exists('vpn_diagnose')) {
                             'evidence' => ['Instance option "disable routes" is on', 'AllowedIPs contain ' . $n, 'No static route to ' . $n . ' via a tunnel gateway'],
                             'basis' => 'configured', 'confidence' => 'medium',
                             'limitation' => 'Routes added by scripts or dynamic routing are not visible in the snapshot.',
-                            'next_step' => 'Check the live routing table (Interfaces > Diagnostics > Routes) for ' . $n . '.',
-                            'probe' => ['method' => 'traceroute', 'target' => vpn_first_host($n)],
+                            'next_step' => 'Check the live routing table (Interfaces > Diagnostics > Routes, or the Routes page when the agent reports it) for ' . $n . '.',
+                            'probe' => $fam === 4 ? ['method' => 'traceroute', 'target' => vpn_first_host($n)] : null,
                             'affected' => ['firewalls' => [$ep['firewall_id']], 'tunnels' => array_filter([$tid])],
                             'freshness' => vpn_freshness($byId, [$ep['firewall_id']])]);
                     }
@@ -236,24 +298,26 @@ if (!function_exists('vpn_diagnose')) {
                 $allowed = [];
                 foreach ($topology['endpoints'] as $o) {
                     if ($o['firewall_id'] === $ep['firewall_id'] && $o['protocol'] === 'wireguard' && $o['instance'] === $ep['instance']) {
-                        $allowed = array_merge($allowed, $o['allowed_ips']);
+                        $allowed = array_merge($allowed, vpn_ep_fam($o, 'allowed_ips', $fam));
                     }
                 }
                 foreach ($routes as $r) {
                     $g = $gw[$r['gateway']] ?? null;
-                    if ($g && in_array($g['interface'] ?? '', $tunnelIfs, true) && !vpn_cidr_list_overlaps($allowed, $r['network'])
+                    if ($g && in_array($g['interface'] ?? '', $tunnelIfs, true) && !vpn_net_list_overlaps($allowed, $r['network'])
                         && !isset($warned[$ep['firewall_id'] . $r['network']])) {
                         $warned[$ep['firewall_id'] . $r['network']] = true;
                         $F[] = vpn_finding(['type' => 'route_not_in_allowedips', 'severity' => 'warning', 'key' => $ep['firewall_id'] . $r['network'],
                             'title' => sprintf('%s: static route %s enters WireGuard but no peer allows it', $ep['firewall_name'], $r['network']),
                             'explanation' => 'WireGuard only sends a packet to a peer whose AllowedIPs contain the destination, so traffic routed here is dropped.',
-                            'evidence' => ['Static route ' . $r['network'] . ' via ' . $r['gateway'], 'AllowedIPs on instance ' . $ep['instance'] . ': ' . implode(', ', $allowed)],
+                            'evidence' => ['Static route ' . $r['network'] . ' via ' . $r['gateway'],
+                                           ($fam === 6 ? 'IPv6 AllowedIPs' : 'AllowedIPs') . ' on instance ' . $ep['instance'] . ': ' . implode(', ', $allowed)],
                             'basis' => 'configured', 'confidence' => 'high', 'limitation' => 'Based on the configuration snapshot only.',
                             'next_step' => 'Add the network to the correct peer\'s AllowedIPs (or remove the stale route) after checking with the site owner.',
                             'affected' => ['firewalls' => [$ep['firewall_id']], 'tunnels' => array_filter([$tid])],
                             'freshness' => vpn_freshness($byId, [$ep['firewall_id']])]);
                     }
                 }
+            }
             }
         }
 
@@ -265,22 +329,30 @@ if (!function_exists('vpn_diagnose')) {
             $aff = ['firewalls' => $ids, 'tunnels' => [$t['id']]];
             $fresh = vpn_freshness($byId, $ids);
             $nm = $t['name'];
-
             if ($t['protocol'] === 'wireguard') {
                 foreach ([[$a, $b], [$b, $a]] as [$x, $y]) {
+                  foreach ([4, 6] as $fam) {
+                    $v6 = $fam === 6 ? 'IPv6 ' : '';
+                    // IPv6 is judged only where Y takes part in IPv6 on this tunnel (an IPv6 tunnel address or IPv6
+                    // AllowedIPs): an IPv4-only peer next to a dual-stack one is a choice, not a fault.
+                    $yDoes = $fam === 4 || vpn_ep_fam($y, 'tunnel_ips', 6) || vpn_ep_fam($y, 'allowed_ips', 6);
                     // X's view of Y: what X sends to Y, and whether Y can answer.
-                    $own = array_filter(array_merge($y['local_networks'], array_map(fn($ip) => $ip . '/32', $y['tunnel_ips'])));
-                    foreach ($x['remote_networks'] as $n) {
-                        if (vpn_cidr($n)['bits'] === 32 && !vpn_cidr_list_covers($own, $n)) {
+                    $own = array_filter(array_merge(vpn_ep_fam($y, 'local_networks', $fam),
+                                                    array_map(fn($ip) => (string)vpn_net_norm($ip), vpn_ep_fam($y, 'tunnel_ips', $fam))));
+                    // Y's own IPv6 LAN prefix may be assigned at runtime (DHCPv6, SLAAC, tracking) and so absent from
+                    // its configuration; "Y has no such network" cannot be concluded then.
+                    $yKnown = $fam === 4 || !vpn_diag_runtime_ipv6($cfgOf($y['firewall_id']));
+                    foreach (vpn_ep_fam($x, 'remote_networks', $fam) as $n) {
+                        if (vpn_net_is_host($n) && !vpn_net_list_covers($own, $n)) {
                             // A bare host route: judged below only if network-sized.
                             continue;
                         }
-                        if (!vpn_cidr_list_overlaps($own, $n) && !vpn_cidr_list_overlaps($y['remote_networks'], $n)) {
+                        if ($yKnown && !vpn_net_list_overlaps($own, $n) && !vpn_net_list_overlaps(vpn_ep_fam($y, 'remote_networks', $fam), $n)) {
                             $F[] = vpn_finding(['type' => 'wg_allowedips_mismatch', 'severity' => 'warning', 'key' => $x['key'] . $n,
                                 'title' => sprintf('%s sends %s to %s, which has no such network', $x['firewall_name'], $n, $y['firewall_name']),
                                 'explanation' => 'The AllowedIPs entry points at a range that does not exist on the other managed firewall (by its interfaces, tunnel addresses or its own peer entries).',
-                                'evidence' => [sprintf('%s peer AllowedIPs: %s', $x['firewall_name'], implode(', ', $x['allowed_ips'])),
-                                               sprintf('%s local networks: %s', $y['firewall_name'], implode(', ', $y['local_networks']) ?: 'none inferred')],
+                                'evidence' => [sprintf('%s peer %sAllowedIPs: %s', $x['firewall_name'], $v6, implode(', ', vpn_ep_fam($x, 'allowed_ips', $fam))),
+                                               sprintf('%s %slocal networks: %s', $y['firewall_name'], $v6, implode(', ', vpn_ep_fam($y, 'local_networks', $fam)) ?: 'none inferred')],
                                 'basis' => 'configured', 'confidence' => 'medium',
                                 'limitation' => 'The far side\'s networks are inferred from its interface addresses; networks behind a further router would not show.',
                                 'next_step' => 'Confirm the intended remote network with the site, then compare AllowedIPs on both ends.',
@@ -288,29 +360,29 @@ if (!function_exists('vpn_diagnose')) {
                         }
                     }
                     // Y's AllowedIPs for X must include X's tunnel address, or replies are dropped.
-                    foreach ($x['tunnel_ips'] as $ip) {
-                        if (!vpn_cidr_list_covers($y['allowed_ips'], $ip . '/32')) {
+                    foreach ($yDoes ? vpn_ep_fam($x, 'tunnel_ips', $fam) : [] as $ip) {
+                        if (!vpn_net_list_covers(vpn_ep_fam($y, 'allowed_ips', $fam), (string)vpn_net_norm($ip))) {
                             $F[] = vpn_finding(['type' => 'wg_allowedips_mismatch', 'severity' => 'critical', 'key' => 'tip' . $y['key'] . $ip,
                                 'title' => sprintf('%s does not allow %s\'s tunnel address %s', $y['firewall_name'], $x['firewall_name'], $ip),
                                 'explanation' => 'Packets from the peer\'s tunnel address (including tunnel-IP pings and monitoring) arrive from a source the AllowedIPs do not cover, so WireGuard drops them even when the handshake succeeds.',
-                                'evidence' => [sprintf('%s peer entry for %s has AllowedIPs: %s', $y['firewall_name'], $x['firewall_name'], implode(', ', $y['allowed_ips'])),
+                                'evidence' => [sprintf('%s peer entry for %s has %sAllowedIPs: %s', $y['firewall_name'], $x['firewall_name'], $v6, implode(', ', vpn_ep_fam($y, 'allowed_ips', $fam))),
                                                sprintf('%s interface address %s', $x['firewall_name'], $ip)],
                                 'basis' => 'configured', 'confidence' => 'high', 'limitation' => 'Both configurations must be current.',
-                                'next_step' => 'Ping the peer\'s tunnel address from each side.',
-                                'probe' => ['method' => 'icmp', 'target' => $ip],
+                                'next_step' => 'Ping' . ($fam === 6 ? ' (IPv6)' : '') . ' the peer\'s tunnel address from each side.',
+                                'probe' => $fam === 4 ? ['method' => 'icmp', 'target' => $ip] : null,
                                 'affected' => $aff, 'freshness' => $fresh]);
                         }
                     }
                     // Expected symmetry: X exchanges site networks with Y, but Y's primary LAN is not allowed back.
-                    $xHasNet = array_filter($x['remote_networks'], fn($n) => vpn_cidr($n)['bits'] < 32);
+                    $xHasNet = array_filter(vpn_ep_fam($x, 'remote_networks', $fam), fn($n) => !vpn_net_is_host($n));
                     if ($xHasNet) {
-                        foreach (vpn_protected_networks($cfgOf($x['firewall_id'])) as $ln) {
+                        foreach (vpn_diag_protected($cfgOf($x['firewall_id']), $fam) as $ln) {
                             if ($ln['iface'] !== 'lan') { continue; }
-                            if (!vpn_cidr_list_overlaps($y['allowed_ips'], $ln['network']) && !vpn_cidr_list_overlaps($y['remote_networks'], $ln['network'])) {
+                            if (!vpn_net_list_overlaps(vpn_ep_fam($y, 'allowed_ips', $fam), $ln['network']) && !vpn_net_list_overlaps(vpn_ep_fam($y, 'remote_networks', $fam), $ln['network'])) {
                                 $F[] = vpn_finding(['type' => 'wg_allowedips_mismatch', 'severity' => 'warning', 'key' => 'lan' . $y['key'] . $ln['network'],
                                     'title' => sprintf('%s: %s\'s LAN %s is not in AllowedIPs', $y['firewall_name'], $x['firewall_name'], $ln['network']),
                                     'explanation' => sprintf('%s routes site networks through this tunnel, but %s does not allow %s\'s LAN back, so site-to-site traffic from that LAN would be dropped at %s.', $x['firewall_name'], $y['firewall_name'], $x['firewall_name'], $y['firewall_name']),
-                                    'evidence' => [sprintf('%s AllowedIPs: %s', $y['firewall_name'], implode(', ', $y['allowed_ips'])), 'Missing: ' . $ln['network']],
+                                    'evidence' => [sprintf('%s %sAllowedIPs: %s', $y['firewall_name'], $v6, implode(', ', vpn_ep_fam($y, 'allowed_ips', $fam))), 'Missing: ' . $ln['network']],
                                     'basis' => 'configured', 'confidence' => 'low',
                                     'limitation' => 'Whether that LAN is meant to be reachable is not recorded in the configuration; confirm intent.',
                                     'next_step' => 'Confirm whether ' . $ln['network'] . ' should be reachable from ' . $y['firewall_name'] . '.',
@@ -318,6 +390,7 @@ if (!function_exists('vpn_diagnose')) {
                             }
                         }
                     }
+                  }
                 }
             }
 
@@ -367,16 +440,17 @@ if (!function_exists('vpn_diagnose')) {
                     }
                 }
             }
-            // The far side returns via a non-tunnel gateway.
+            // The far side returns via a non-tunnel gateway (each family against its own routes).
             foreach ([[$a, $b], [$b, $a]] as [$x, $y]) {
                 $cy = $cfgOf($y['firewall_id']);
                 if (!$cy) { continue; }
                 $gw = [];
                 foreach (($cy['gateways'] ?? []) as $g) { $gw[(string)$g['name']] = $g; }
                 foreach (($cy['routes'] ?? []) as $r) {
-                    if (empty($r['enabled']) || !vpn_cidr($r['network'] ?? '')) { continue; }
-                    foreach ($x['local_networks'] as $ln) {
-                        if (!vpn_cidr_overlap($r['network'], $ln)) { continue; }
+                    $fam = vpn_diag_family($r['network'] ?? '');
+                    if (empty($r['enabled']) || $fam === null) { continue; }
+                    foreach (vpn_ep_fam($x, 'local_networks', $fam) as $ln) {
+                        if (!vpn_net_overlap($r['network'], $ln)) { continue; }
                         $ifc = $gw[$r['gateway']]['interface'] ?? null;
                         if ($ifc && !in_array($ifc, $y['tunnel_ifaces'], true) && !in_array($ifc, ['wireguard', 'ipsec', 'openvpn', 'enc0'], true)) {
                             $F[] = vpn_finding(['type' => 'asymmetric_routing', 'severity' => 'warning', 'key' => 'rt' . $y['key'] . $r['network'],
@@ -385,8 +459,8 @@ if (!function_exists('vpn_diagnose')) {
                                 'evidence' => [sprintf('%s static route %s via %s (%s)', $y['firewall_name'], $r['network'], $r['gateway'], $ifc), sprintf('%s protected network %s', $x['firewall_name'], $ln)],
                                 'basis' => 'inferred', 'confidence' => 'medium',
                                 'limitation' => 'Dynamic routing and policy routing are not evaluated.',
-                                'next_step' => 'Traceroute from ' . $y['firewall_name'] . ' to a host in ' . $ln . '.',
-                                'probe' => ['method' => 'traceroute', 'target' => vpn_first_host($ln)],
+                                'next_step' => 'Traceroute' . ($fam === 6 ? ' (IPv6)' : '') . ' from ' . $y['firewall_name'] . ' to a host in ' . $ln . '.',
+                                'probe' => $fam === 4 ? ['method' => 'traceroute', 'target' => vpn_first_host($ln)] : null,
                                 'affected' => $aff, 'freshness' => $fresh]);
                         }
                     }
@@ -491,12 +565,14 @@ if (!function_exists('vpn_diagnose')) {
             }
             foreach ($onTunnel as $r) {
                 if (strtolower((string)$r['action']) === 'pass') { break; }   // first pass ends the "blocked before any pass" window
-                $nets = array_merge($ep['remote_networks'], $ep['local_networks']);
+                // Both families: vpn_net_overlap() compares a rule's IPv6 network with IPv6 tunnel networks only.
+                $nets = array_merge($ep['remote_networks'], $ep['local_networks'],
+                                    vpn_ep_fam($ep, 'remote_networks', 6), vpn_ep_fam($ep, 'local_networks', 6));
                 $src = $r['source']['net'] ?? 'any';
                 $dstNet = $r['destination']['net'] ?? 'any';
-                $dstHit = $dstNet === 'any' || (vpn_cidr($dstNet) && vpn_cidr_list_overlaps($nets, $dstNet));
+                $dstHit = $dstNet === 'any' || (vpn_net($dstNet) && vpn_net_list_overlaps($nets, $dstNet));
                 $broad = in_array(strtolower((string)($r['protocol'] ?? 'any')), ['any', ''], true) && empty($r['destination']['port']);
-                if (($src === 'any' || vpn_cidr_list_overlaps($nets, $src)) && $dstHit && $broad) {
+                if (($src === 'any' || vpn_net_list_overlaps($nets, (string)$src)) && $dstHit && $broad) {
                     $F[] = vpn_finding(['type' => 'policy', 'severity' => 'warning', 'key' => 'blk' . $ep['key'] . ($r['id'] ?? ''),
                         'title' => sprintf('%s: a block rule precedes any pass rule on %s', $ep['firewall_name'], implode('/', $ifs)),
                         'explanation' => 'The rule "' . ($r['description'] ?? $r['id'] ?? '?') . '" can match tunnel traffic before a pass rule is reached.',

@@ -1,0 +1,1120 @@
+{
+  "summary": {
+    "axe": "4.14.1",
+    "views": 184,
+    "nodes": {
+      "critical": 0,
+      "serious": 0,
+      "moderate": 0,
+      "minor": 0
+    },
+    "viewsWithViolations": 0,
+    "exceptions": 0
+  },
+  "results": [
+    {
+      "page": "/login.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/login.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/dashboard.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/dashboard.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/search.php?q=edge",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/search.php?q=edge",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/firewalls.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/firewalls.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/firewall_details.php?id=4",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/firewall_details.php?id=4",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/firewall_edit.php?id=4",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/firewall_edit.php?id=4",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/customers.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/customers.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/sites.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/sites.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/firewall_details.php?id=4#vpn",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/firewall_details.php?id=4#vpn",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/add_firewall_page.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/add_firewall_page.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/manage_tags_ui.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/manage_tags_ui.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/fleet_updates.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/fleet_updates.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/bulk_operations.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/bulk_operations.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/customer_checks.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/customer_checks.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/platform_compatibility.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/platform_compatibility.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/alerts.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/alerts.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/alert_history.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/alert_history.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/incidents.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/incidents.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/maintenance.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/maintenance.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/firewall_health.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/firewall_health.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/config_drift.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/config_drift.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/config_search.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/config_search.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/customer_reports.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/customer_reports.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/audit_log.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/audit_log.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/network_tools.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/network_tools.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/vpn_topology.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/vpn_topology.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/policy_templates.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/policy_templates.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/security_center.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/security_center.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/security_reputation.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/security_reputation.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/security_geo.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/security_geo.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/security_feeds.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/security_feeds.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/security_scan.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/security_scan.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/security_lookup.php?q=198.51.100.7",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/security_lookup.php?q=198.51.100.7",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/users.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/users.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/integrations.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/integrations.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/connected_applications.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/connected_applications.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/settings.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/settings.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/settings_tasks.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/settings_tasks.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/logs.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/logs.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/admin_queue.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/admin_queue.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/about.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/about.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/profile.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/profile.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/twofactor_setup.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/twofactor_setup.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/ui_showcase.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/ui_showcase.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/firewall_view.php?id=4",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/firewall_view.php?id=4",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/ai_reports.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/ai_reports.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/ai_settings.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/ai_settings.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/system_backup.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/system_backup.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/system_update.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/system_update.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/nginx_logs.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/nginx_logs.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/package_builder.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/package_builder.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/fail2ban.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/fail2ban.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/smtp_settings.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/smtp_settings.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/branding.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/branding.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/health_monitor.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/health_monitor.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/approved_commands.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/approved_commands.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/acme.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/acme.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/add_user.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/add_user.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/edit_user.php?id=9",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/edit_user.php?id=9",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/agent_authentication.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/agent_authentication.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/dashboard_templates.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/dashboard_templates.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/dev_features.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/dev_features.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/diagnostics.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/diagnostics.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/doc_viewer.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/doc_viewer.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/features.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/features.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/firewall_capabilities.php?id=4",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/firewall_capabilities.php?id=4",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/firewall_groups.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/firewall_groups.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/integration_deliveries.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/integration_deliveries.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/integration_routes.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/integration_routes.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/integration_tickets.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/integration_tickets.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/log_analysis.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/log_analysis.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/policy_compliance.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/policy_compliance.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/policy_deploy.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/policy_deploy.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/policy_template.php?id=8",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/policy_template.php?id=8",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/proxy_settings.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/proxy_settings.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/rules.php?id=4",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/rules.php?id=4",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/security_dns.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/security_dns.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/security_emergency.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/security_emergency.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/security_exceptions.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/security_exceptions.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/security_exposure.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/security_exposure.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/security_exposure_report.php?customer=1",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/security_exposure_report.php?customer=1",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/security_profiles.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/security_profiles.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/security_profile.php?id=1",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/security_profile.php?id=1",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/security_tools.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/security_tools.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/ssh_access_instructions.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/ssh_access_instructions.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/support.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/support.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/support_project.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/support_project.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/update_docs_trigger.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/update_docs_trigger.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/vpn_designer.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/vpn_designer.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/vpn_diagnostics.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/vpn_diagnostics.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/vpn_routes.php?firewall=4",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/vpn_routes.php?firewall=4",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/vpn_hand_made.php?firewall_id=4",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/vpn_hand_made.php?firewall_id=4",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    }
+  ]
+}

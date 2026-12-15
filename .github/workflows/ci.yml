@@ -669,6 +669,10 @@ jobs:
       - name: Design system suite
         run: php tests/design_system_test.php
 
+      # Accessibility patterns found by the axe-core run (scripts/ui_check.js UI_AXE=1, needs a browser), pinned in source.
+      - name: Accessibility suite
+        run: php tests/accessibility_test.php
+
       # One enrolment token, one agent - with several requests racing for it.
       - name: Enrolment token concurrency suite
         run: php tests/enrollment_race_test.php
@@ -743,6 +747,10 @@ jobs:
           php tests/vpn_idle_test.php
           # 3.121.0 (vpn.ipv6_routes): IPv6 tunnel networks and the per-firewall routing view.
           php tests/vpn_ipv6_routes_test.php
+          # vpn.ipv6_routes: agent 1.9.6 kernel routing table (parsers, cadence, cap, signed ingestion, page) and
+          # family-aware IPv6 diagnostics (IPv4 findings pinned to the recorded pre-change results).
+          php tests/vpn_routes_live_test.php
+          php tests/vpn_ipv6_diagnostics_test.php
 
       - name: Customer report suites
         run: |
@@ -813,6 +821,12 @@ jobs:
 
       - name: Customer scope on id-taking API endpoints; internal catalogue actions
         run: php tests/scope_api_test.php
+
+      # Public REST API v1 (api.public): bearer tokens only (hash stored, shown once, password + 2FA to create),
+      # expiry, revocation, deactivated users, customer scope (byte-identical 404s), current role and scope per
+      # request, no session authority, no secrets in output, rate limits, pagination bounds, spec = routes.
+      - name: Public API suite
+        run: php tests/public_api_test.php
 
       - name: Branding logo is re-encoded and stored, never written to the web root (3.84.0)
         run: php tests/branding_logo_test.php

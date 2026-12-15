@@ -67,18 +67,18 @@ include __DIR__ . '/inc/header.php';
   <div class="card mb-4"><div class="card-header">Generate a report</div><div class="card-body">
     <form method="post" class="row g-3">
       <input type="hidden" name="csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="action" value="generate">
-      <div class="col-md-3"><label class="form-label">Report type</label>
+      <div class="col-md-3"><label for="rt" class="form-label">Report type</label>
         <select name="report_type" class="form-select" id="rt">
           <option value="customer">Customer summary</option><option value="site">Site</option><option value="firewall">Firewall</option>
           <?php if ($unrestricted): ?><option value="fleet">Fleet summary</option><?php endif; ?></select></div>
       <div class="col-md-3"><label class="form-label">Scope</label>
-        <select name="scope_id" class="form-select">
+        <select aria-label="Scope" name="scope_id" class="form-select">
           <optgroup label="Customers"><?php foreach ($customers as $c): ?><option value="<?= (int)$c['id'] ?>" data-t="customer"><?= $e($c['name']) ?></option><?php endforeach; ?></optgroup>
           <optgroup label="Sites"><?php foreach ($sites as $c): ?><option value="<?= (int)$c['id'] ?>" data-t="site"><?= $e($c['cname'] . ' / ' . $c['name']) ?></option><?php endforeach; ?></optgroup>
           <optgroup label="Firewalls"><?php foreach ($fws as $c): ?><option value="<?= (int)$c['id'] ?>" data-t="firewall"><?= $e($c['hostname']) ?></option><?php endforeach; ?></optgroup>
         </select><div class="form-text">Pick an entry matching the type (fleet ignores this).</div></div>
       <div class="col-md-3"><label class="form-label">Period (in the scope's timezone)</label>
-        <select name="preset" class="form-select"><option value="last_week">Last full week (Mon-Sun)</option><option value="last_month">Last calendar month</option>
+        <select aria-label="Period (in the scope&#x27;s timezone)" name="preset" class="form-select"><option value="last_week">Last full week (Mon-Sun)</option><option value="last_month">Last calendar month</option>
           <option value="last_7_days">Previous 7 days</option><option value="last_30_days">Previous 30 days</option><option value="custom">Custom dates</option></select></div>
       <div class="col-md-3"><label class="form-label">Custom from / to</label>
         <div class="input-group"><input type="date" name="from" class="form-control" aria-label="Period from"><input type="date" name="to" class="form-control" aria-label="Period to"></div></div>
@@ -100,7 +100,7 @@ include __DIR__ . '/inc/header.php';
 
   <?php if ($jobs): ?>
   <div class="card mb-4"><div class="card-header">Jobs in progress or failed</div><div class="table-responsive"><table class="table table-sm mb-0">
-    <tr><th>#</th><th>Type</th><th>Status</th><th>Attempts</th><th>Error</th><th></th></tr>
+    <tr><th scope="col">#</th><th scope="col">Type</th><th scope="col">Status</th><th scope="col">Attempts</th><th scope="col">Error</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
     <?php foreach ($jobs as $j): ?><tr><td><?= (int)$j['id'] ?></td><td><?= $e($j['report_type']) ?></td>
       <td><span class="badge bg-<?= $j['status'] === 'failed' ? 'danger' : 'secondary' ?>"><?= $e($j['status']) ?></span></td><td><?= (int)$j['attempts'] ?>/<?= (int)$j['max_attempts'] ?></td><td><?= $e($j['last_error']) ?></td>
       <td><?php if (can('report.generate')): ?><form method="post" class="d-inline"><input type="hidden" name="csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="job_id" value="<?= (int)$j['id'] ?>">
@@ -110,14 +110,14 @@ include __DIR__ . '/inc/header.php';
   <?php endif; ?>
 
   <div class="card mb-4"><div class="card-header">Generated reports (immutable)</div><div class="table-responsive"><table class="table table-sm table-hover mb-0">
-    <tr><th>#</th><th>Report</th><th>Generated</th><th>Formats</th><th>AI</th></tr>
+    <tr><th scope="col">#</th><th scope="col">Report</th><th scope="col">Generated</th><th scope="col">Formats</th><th scope="col">AI</th></tr>
     <?php foreach ($reports as $r): ?><tr><td><a href="/customer_report.php?id=<?= (int)$r['id'] ?>"><?= (int)$r['id'] ?></a></td><td><?= $e($r['title']) ?></td><td><?= $e($r['generated_at']) ?></td>
       <td>HTML, CSV<?= $r['pdf_status'] === 'ok' ? ', PDF' : ($r['pdf_status'] === 'failed' ? ' (PDF failed)' : '') ?></td><td><?= $e($r['ai_status']) ?></td></tr>
     <?php endforeach; if (!$reports): ?><tr><td colspan="5" class="text-muted">No reports yet.</td></tr><?php endif; ?></table></div></div>
 
   <?php if (can('report.manage')): ?>
   <div class="card mb-4"><div class="card-header">Schedules <span class="badge bg-<?= $on('report_schedules_enabled') ? 'success' : 'secondary' ?>">global switch <?= $on('report_schedules_enabled') ? 'on' : 'off' ?></span></div><div class="card-body">
-    <table class="table table-sm"><tr><th>Name</th><th>Type</th><th>Cadence</th><th>Next run</th><th>Deliver</th><th>State</th><th></th></tr>
+    <table class="table table-sm"><tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Cadence</th><th scope="col">Next run</th><th scope="col">Deliver</th><th scope="col">State</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
     <?php foreach ($schedules as $s): ?><tr><td><?= $e($s['name']) ?></td><td><?= $e($s['report_type']) ?></td><td><?= $e($s['cadence']) ?> d<?= (int)$s['run_day'] ?> @<?= (int)$s['run_hour'] ?>h</td><td><?= $e($s['next_run_at']) ?></td><td><?= $s['deliver'] ? 'yes' : 'no' ?></td>
       <td><span class="badge bg-<?= $s['enabled'] ? 'success' : 'secondary' ?>"><?= $s['enabled'] ? 'enabled' : 'disabled' ?></span></td>
       <td><form method="post" class="d-inline"><input type="hidden" name="csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="id" value="<?= (int)$s['id'] ?>">
@@ -127,23 +127,23 @@ include __DIR__ . '/inc/header.php';
     <?php endforeach; ?></table>
     <form method="post" class="row g-2"><input type="hidden" name="csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="action" value="save_schedule">
       <div class="col-md-2"><input name="name" class="form-control" placeholder="Name" aria-label="Schedule name"></div>
-      <div class="col-md-2"><select name="report_type" class="form-select"><option value="customer">Customer</option><option value="site">Site</option><option value="firewall">Firewall</option><?php if ($unrestricted): ?><option value="fleet">Fleet</option><?php endif; ?></select></div>
+      <div class="col-md-2"><select name="report_type" class="form-select" aria-label="Report type"><option value="customer">Customer</option><option value="site">Site</option><option value="firewall">Firewall</option><?php if ($unrestricted): ?><option value="fleet">Fleet</option><?php endif; ?></select></div>
       <div class="col-md-1"><input name="scope_id" type="number" class="form-control" placeholder="Id" title="Customer, site or firewall id" aria-label="Customer, site or firewall id"></div>
       <div class="col-md-1"><select name="cadence" class="form-select" aria-label="Cadence"><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></div>
-      <div class="col-md-1"><input name="run_day" type="number" min="1" max="28" value="1" class="form-control" title="weekly 1=Mon..7=Sun; monthly 1-28"></div>
-      <div class="col-md-1"><input name="run_hour" type="number" min="0" max="23" value="6" class="form-control" title="local hour"></div>
+      <div class="col-md-1"><input name="run_day" type="number" min="1" max="28" value="1" class="form-control" aria-label="Run on day" title="weekly 1=Mon..7=Sun; monthly 1-28"></div>
+      <div class="col-md-1"><input name="run_hour" type="number" min="0" max="23" value="6" class="form-control" aria-label="Run at hour" title="local hour"></div>
       <div class="col-md-2"><select name="contents" class="form-select" aria-label="Report contents"><option value="service">Service report</option><option value="security"<?= $presetNow === 'security' ? ' selected' : '' ?>>Security report</option><option value="all">Everything</option></select></div>
       <div class="col-md-1 form-check pt-2"><input class="form-check-input" type="checkbox" name="deliver" value="1" id="dl"><label class="form-check-label" for="dl">Email</label></div>
       <div class="col-md-1"><button class="btn btn-outline-primary">Add</button></div>
       <div class="form-text">New schedules are always created disabled.</div></form></div></div>
 
   <div class="card mb-4"><div class="card-header">Recipients (per customer; customer 0 = internal, for fleet reports)</div><div class="card-body">
-    <table class="table table-sm"><tr><th>Customer</th><th>Email</th><th>Name</th><th></th></tr>
+    <table class="table table-sm"><tr><th scope="col">Customer</th><th scope="col">Email</th><th scope="col">Name</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
     <?php foreach ($recips as $r): ?><tr><td><?= $e($r['cname'] ?? 'internal') ?></td><td><?= $e($r['email']) ?></td><td><?= $e($r['name']) ?></td>
       <td><form method="post"><input type="hidden" name="csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="id" value="<?= (int)$r['id'] ?>"><input type="hidden" name="customer_id" value="<?= (int)$r['customer_id'] ?>"><button name="action" value="delete_recipient" class="btn btn-sm btn-outline-danger">Remove</button></form></td></tr>
     <?php endforeach; ?></table>
     <form method="post" class="row g-2"><input type="hidden" name="csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="action" value="save_recipient">
-      <div class="col-md-3"><select name="customer_id" class="form-select"><?php if ($unrestricted): ?><option value="0">Internal</option><?php endif; foreach ($customers as $c): ?><option value="<?= (int)$c['id'] ?>"><?= $e($c['name']) ?></option><?php endforeach; ?></select></div>
+      <div class="col-md-3"><select name="customer_id" class="form-select" aria-label="Customer"><?php if ($unrestricted): ?><option value="0">Internal</option><?php endif; foreach ($customers as $c): ?><option value="<?= (int)$c['id'] ?>"><?= $e($c['name']) ?></option><?php endforeach; ?></select></div>
       <div class="col-md-3"><input type="email" name="email" class="form-control" placeholder="email" required></div>
       <div class="col-md-3"><input name="name" class="form-control" placeholder="name (optional)"></div>
       <div class="col-md-2"><button class="btn btn-outline-primary">Add recipient</button></div></form></div></div>

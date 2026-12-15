@@ -1,8 +1,8 @@
 /* Features and standards (dev_features.php). Tokens only; moved from the page's <style> block in ui.page_sweep. */
 .feature-section { background: var(--cs-color-bg-surface); border-radius: var(--cs-radius-lg); padding: var(--cs-space-6); margin-bottom: var(--cs-space-6); box-shadow: var(--cs-shadow-1); border: 1px solid var(--cs-color-border-subtle); }
-.feature-section h2 { font-size: var(--cs-font-size-xl); font-weight: 600; border-bottom: 1px solid var(--cs-color-border-subtle); padding-bottom: 10px; margin-bottom: var(--cs-space-5); }
-.feature-section h3 { font-size: var(--cs-font-size-lg); margin-top: var(--cs-space-5); margin-bottom: 15px; }
-.feature-section h4 { font-size: var(--cs-font-size-md); font-weight: 600; margin-top: 15px; }
+.feature-section .h2 { font-size: var(--cs-font-size-xl); font-weight: 600; border-bottom: 1px solid var(--cs-color-border-subtle); padding-bottom: 10px; margin-bottom: var(--cs-space-5); }
+.feature-section .h3 { font-size: var(--cs-font-size-lg); margin-top: var(--cs-space-5); margin-bottom: 15px; }
+.feature-section .h4 { font-size: var(--cs-font-size-md); font-weight: 600; margin-top: 15px; }
 .feature-badge { display: inline-block; padding: 4px 12px; border-radius: 12px; font-size: var(--cs-font-size-xs); font-weight: 600; margin-left: 10px; }
 .badge-production { background: var(--cs-color-status-success-subtle); color: var(--cs-color-status-success-text); }
 .badge-beta { background: var(--cs-color-status-warning-subtle); color: var(--cs-color-status-warning-text); }

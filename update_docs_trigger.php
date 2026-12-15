@@ -85,24 +85,24 @@ if (file_exists($analysisScript)) {
 <?php if ($message): ?>
 <div class="alert alert-<?php echo $messageType; ?> alert-dismissible fade show" role="alert">
     <?php echo $message; ?>
-    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
 </div>
 <?php endif; ?>
 
 <div class="card card-body mb-4">
     <div class="row">
         <div class="col-md-8">
-            <h4 class="mb-3">Release Information</h4>
+            <h2 class="h4 mb-3">Release Information</h2>
             <form method="POST" action="">
                 <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES); ?>">
                 <div class="mb-3">
                     <label class="form-label fw-bold">Current Version</label>
-                    <input type="text" class="form-control" value="<?php echo htmlspecialchars($currentVersion); ?>" readonly>
+                    <input aria-label="Current Version" type="text" class="form-control" value="<?php echo htmlspecialchars($currentVersion); ?>" readonly>
                 </div>
                 
                 <div class="mb-3">
                     <label class="form-label fw-bold">New Version <span class="text-danger">*</span></label>
-                    <input type="text" name="version" class="form-control" placeholder="e.g., <?php echo $nextPatch; ?>" value="<?php echo $nextPatch; ?>" required>
+                    <input aria-label="New Version" type="text" name="version" class="form-control" placeholder="e.g., <?php echo $nextPatch; ?>" value="<?php echo $nextPatch; ?>" required>
                     <small class="text-info">
                         Quick suggestions: 
                         <button type="button" class="btn btn-sm btn-outline-light ms-2" onclick="document.querySelector('input[name=version]').value='<?php echo $nextPatch; ?>'">
@@ -119,7 +119,7 @@ if (file_exists($analysisScript)) {
                 
                 <div class="mb-3">
                     <label class="form-label fw-bold">Release Description <span class="text-danger">*</span></label>
-                    <textarea name="description" class="form-control" rows="4" placeholder="Example: Fixed backup system database export, improved contrast on all forms, enhanced documentation system..." required><?php echo htmlspecialchars($smartDescription); ?></textarea>
+                    <textarea aria-label="Release Description" name="description" class="form-control" rows="4" placeholder="Example: Fixed backup system database export, improved contrast on all forms, enhanced documentation system..." required><?php echo htmlspecialchars($smartDescription); ?></textarea>
                     <small class="text-info">This will be added to the changelog, release notes, and user documentation.</small>
                 </div>
                 
@@ -147,10 +147,10 @@ if (file_exists($analysisScript)) {
         </div>
         
         <div class="col-md-4">
-            <h4 class="mb-3">What This Does</h4>
+            <h2 class="h4 mb-3">What This Does</h2>
             <div class="card bg-body-tertiary">
                 <div class="card-body">
-                    <h6 class="card-title"><i class="fa fa-check-circle text-success me-2"></i> Updates:</h6>
+                    <h3 class="h6 card-title"><i class="fa fa-check-circle text-success me-2"></i> Updates:</h3>
                     <ul class="small text-muted mb-0">
                         <li><strong>inc/version.php</strong> - VERSION constant</li>
                         <li><strong>CHANGELOG.md</strong> - New entry with date</li>
@@ -160,7 +160,7 @@ if (file_exists($analysisScript)) {
                     
                     <hr>
                     
-                    <h6 class="card-title"><i class="fa fa-shield-alt text-info me-2"></i> Security Assessment Includes:</h6>
+                    <h3 class="h6 card-title"><i class="fa fa-shield-alt text-info me-2"></i> Security Assessment Includes:</h3>
                     <ul class="small text-muted mb-0">
                         <li>10 Security Domains analyzed</li>
                         <li>Risk Matrix (severity/likelihood)</li>
@@ -172,7 +172,7 @@ if (file_exists($analysisScript)) {
                     
                     <hr>
                     
-                    <h6 class="card-title"><i class="fa fa-info-circle text-warning me-2"></i> Version Format:</h6>
+                    <h3 class="h6 card-title"><i class="fa fa-info-circle text-warning me-2"></i> Version Format:</h3>
                     <ul class="small text-muted mb-0">
                         <li><strong>Patch</strong> (X.X.Y) - Bug fixes, minor improvements</li>
                         <li><strong>Minor</strong> (X.Y.0) - New features, backwards compatible</li>
@@ -185,7 +185,7 @@ if (file_exists($analysisScript)) {
 </div>
 
 <div class="card card-body mb-4">
-    <h4 class="mb-3"><i class="fa fa-terminal me-2"></i> Manual Execution</h4>
+    <h2 class="h4 mb-3"><i class="fa fa-terminal me-2"></i> Manual Execution</h2>
     <p class="text-muted">You can also run the script manually from the command line:</p>
     <pre class="p-3">php /var/www/opnsense/scripts/update_release_docs.php &lt;version&gt; "&lt;description&gt;"
 

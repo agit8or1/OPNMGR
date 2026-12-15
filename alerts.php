@@ -109,14 +109,14 @@ include __DIR__ . '/inc/header.php';
             <?php if ($notice): ?>
                 <div class="alert alert-success alert-dismissible fade show" role="alert">
                     <i class="fas fa-check-circle me-2"></i><?php echo htmlspecialchars($notice); ?>
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                 </div>
             <?php endif; ?>
 
             <?php if ($error): ?>
                 <div class="alert alert-danger alert-dismissible fade show" role="alert">
                     <i class="fas fa-exclamation-triangle me-2"></i><?php echo htmlspecialchars($error); ?>
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                 </div>
             <?php endif; ?>
 
@@ -125,9 +125,9 @@ include __DIR__ . '/inc/header.php';
                 <div class="col-md-6 mb-4">
                     <div class="card h-100">
                         <div class="card-header">
-                            <h5 class="mb-0">
+                            <h2 class="h5 mb-0">
                                 <i class="fas fa-envelope me-2"></i>Email Alerts
-                            </h5>
+                            </h2>
                         </div>
                         <div class="card-body">
                             <p class="mb-3">
@@ -187,9 +187,9 @@ include __DIR__ . '/inc/header.php';
                 <div class="col-md-6 mb-4">
                     <div class="card h-100">
                         <div class="card-header">
-                            <h5 class="mb-0">
+                            <h2 class="h5 mb-0">
                                 <i class="fas fa-mobile-alt me-2"></i>Pushover Alerts
-                            </h5>
+                            </h2>
                         </div>
                         <div class="card-body">
                             <p class="mb-3">
@@ -262,9 +262,9 @@ include __DIR__ . '/inc/header.php';
                 <div class="col-md-6 mb-4">
                     <div class="card h-100">
                         <div class="card-header">
-                            <h5 class="mb-0">
+                            <h2 class="h5 mb-0">
                                 <i class="fas fa-layer-group me-2"></i>Alert Levels
-                            </h5>
+                            </h2>
                         </div>
                         <div class="card-body">
                             <p class="mb-3">
@@ -315,9 +315,9 @@ include __DIR__ . '/inc/header.php';
                 <div class="col-md-6 mb-4">
                     <div class="card h-100">
                         <div class="card-header">
-                            <h5 class="mb-0">
+                            <h2 class="h5 mb-0">
                                 <i class="fas fa-users me-2"></i>Alert Recipients
-                            </h5>
+                            </h2>
                         </div>
                         <div class="card-body">
                             <p class="mb-3">
@@ -392,9 +392,9 @@ include __DIR__ . '/inc/header.php';
                 <div class="col-12">
                     <div class="card">
                         <div class="card-header d-flex justify-content-between align-items-center">
-                            <h5 class="mb-0">
+                            <h2 class="h5 mb-0">
                                 <i class="fas fa-history me-2"></i>Recent Alert History
-                            </h5>
+                            </h2>
                             <a href="/alert_history.php" class="btn btn-sm btn-outline-light">
                                 <i class="fas fa-list me-1"></i>View Full History
                             </a>
@@ -417,13 +417,13 @@ include __DIR__ . '/inc/header.php';
                                     <table class="table table-hover">
                                         <thead>
                                             <tr>
-                                                <th>Time</th>
-                                                <th>Level</th>
-                                                <th>Type</th>
-                                                <th>Firewall</th>
-                                                <th>Subject</th>
-                                                <th>Recipients</th>
-                                                <th>Status</th>
+                                                <th scope="col">Time</th>
+                                                <th scope="col">Level</th>
+                                                <th scope="col">Type</th>
+                                                <th scope="col">Firewall</th>
+                                                <th scope="col">Subject</th>
+                                                <th scope="col">Recipients</th>
+                                                <th scope="col">Status</th>
                                             </tr>
                                         </thead>
                                         <tbody>

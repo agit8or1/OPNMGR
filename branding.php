@@ -102,7 +102,7 @@ require_once __DIR__ . '/inc/header.php';
     <div class="row">
         <div class="col-md-6">
             <div class="card">
-                <div class="card-header"><h5 class="mb-0">Branding settings</h5></div>
+                <div class="card-header"><h2 class="h5 mb-0">Branding settings</h2></div>
                 <div class="card-body">
                     <form method="post" enctype="multipart/form-data">
                         <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
@@ -148,7 +148,7 @@ require_once __DIR__ . '/inc/header.php';
 
         <div class="col-md-6">
             <div class="card">
-                <div class="card-header"><h5 class="mb-0">Current logo</h5></div>
+                <div class="card-header"><h2 class="h5 mb-0">Current logo</h2></div>
                 <div class="card-body text-center">
                     <?php if ($logoUrl !== null): ?>
                         <img src="<?php echo htmlspecialchars($logoUrl); ?>" alt="Current logo" id="branding-current-logo" class="branding-logo-preview mw-100">

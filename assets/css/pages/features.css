@@ -26,7 +26,7 @@
     color: var(--cs-color-status-info-text);
 }
 
-.feature-header h5 {
+.feature-header .h5 {
     margin: 0;
     flex: 1;
 }
@@ -49,7 +49,7 @@
     margin-bottom: 3rem;
 }
 
-.feature-section h4 {
+.feature-section .h4 {
     margin-bottom: 1.5rem;
     color: var(--cs-color-text-primary);
     border-bottom: 2px solid var(--cs-color-status-info-graphic);
@@ -71,6 +71,6 @@
     text-align: center;
 }
 
-.coming-soon-card h6 {
+.coming-soon-card .h6 {
     margin-bottom: 0.5rem;
 }

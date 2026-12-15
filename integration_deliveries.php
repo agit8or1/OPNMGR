@@ -80,14 +80,14 @@ include __DIR__ . '/inc/header.php';
             <dt class="col-sm-3">Resolved address</dt><dd class="col-sm-9"><?php echo ih($detail['resolved_ip'] ?: '-'); ?></dd>
             <dt class="col-sm-3">Last error</dt><dd class="col-sm-9"><?php echo ih($detail['last_error'] ?: $detail['suppress_reason'] ?: '-'); ?></dd>
         </dl>
-        <table class="table table-sm mb-0"><thead><tr><th>#</th><th>Started</th><th>ms</th><th>Outcome</th><th>HTTP</th><th>Error</th></tr></thead><tbody>
+        <table class="table table-sm mb-0"><thead><tr><th scope="col">#</th><th scope="col">Started</th><th scope="col">ms</th><th scope="col">Outcome</th><th scope="col">HTTP</th><th scope="col">Error</th></tr></thead><tbody>
         <?php foreach ($attempts as $a): ?><tr><td><?php echo (int)$a['attempt_no']; ?></td><td><?php echo ih($a['started_at']); ?></td><td><?php echo ih($a['duration_ms']); ?></td><td><?php echo ih($a['outcome']); ?></td><td><?php echo ih($a['http_status']); ?></td><td class="small"><?php echo ih($a['error']); ?></td></tr><?php endforeach;
         if (!$attempts): ?><tr><td colspan="6" class="text-muted">No attempts yet.</td></tr><?php endif; ?></tbody></table>
     </div></div>
     <?php endif; ?>
 
     <div class="table-responsive"><table class="table table-sm align-middle">
-        <thead><tr><th>#</th><th>When</th><th>Event</th><th>Destination</th><th>Customer</th><th>Status</th><th>Tries</th><th>Next / error</th><th></th></tr></thead><tbody>
+        <thead><tr><th scope="col">#</th><th scope="col">When</th><th scope="col">Event</th><th scope="col">Destination</th><th scope="col">Customer</th><th scope="col">Status</th><th scope="col">Tries</th><th scope="col">Next / error</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead><tbody>
         <?php foreach ($dlvRows as $dl): ?>
             <tr><td><a href="?id=<?php echo (int)$dl['id']; ?>"><?php echo (int)$dl['id']; ?></a></td><td class="small"><?php echo ih($dl['created_at']); ?></td>
                 <td class="small"><?php echo ih($dl['event_type']); echo $dl['is_test'] ? ' <span class="badge bg-info text-dark">test</span>' : ''; ?></td>

@@ -14,3 +14,4 @@ require_once __DIR__ . '/store.php';
 require_once __DIR__ . '/probe.php';
 require_once __DIR__ . '/present.php';
 require_once __DIR__ . '/routes.php';
+require_once __DIR__ . '/routes_live.php';

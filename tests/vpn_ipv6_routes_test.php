@@ -88,7 +88,7 @@ T::eq(['192.0.2.0/24', '2001:db8:a::/64', '2001:db8:b::/64'],
 T::eq(['2001:db8:a::/64'], vpn_net_list(['192.0.2.0/24', '2001:db8:a::/64'], 6), 'a family filter');
 T::ok(!vpn_ip6_is_routable('fe80::/64') && !vpn_ip6_is_routable('::1/128') && !vpn_ip6_is_routable('ff02::/16')
       && vpn_ip6_is_routable('2001:db8::/64') && vpn_ip6_is_routable('fd00:1::/64'), 'link-local, loopback and multicast are not site networks; ULA is');
-T::eq(null, vpn_cidr_norm('2001:db8::/64'), 'the IPv4 helpers the diagnostics use still refuse IPv6');
+T::eq(null, vpn_cidr_norm('2001:db8::/64'), 'the IPv4-only vpn_cidr helpers still refuse IPv6');
 
 // ===========================================================================
 T::group('Configuration model: IPv6 prefixes and OpenVPN IPv6 networks');
@@ -187,7 +187,7 @@ $sc = vpn_pair_score($wgA, $wgB, v6_dev(1, 'a', []), v6_dev(2, 'b', []));
 T::ok(in_array("Each side's AllowedIPs contain the other side's IPv6 tunnel address.", $sc['evidence'], true), 'IPv6 WireGuard tunnel addresses are evidence');
 
 $findings = vpn_diagnose($topo, [$hq, $br]);
-T::ok(is_array($findings), 'the IPv4 diagnostics run over IPv6-bearing endpoints');
+T::ok(is_array($findings), 'the diagnostics run over IPv6-bearing endpoints');
 
 $pub = vpn_endpoint_public($wg + ['state' => [], 'source' => 'config_snapshot', 'runtime' => null]);
 T::eq(['192.0.2.128/25', '2001:db8:b::/64'], $pub['remote_networks'], 'the page shows IPv4 and IPv6 remote networks together');
@@ -206,7 +206,7 @@ T::group('Routing view: derived from the configuration, IPv4 and IPv6');
 $view = vpn_routing_view($hqCfg, [['name' => 'WAN_GW6', 'status' => 'online', 'address' => '2001:DB8:0:1::1', 'is_default' => 1,
                                    'latency_ms' => '3.10', 'loss_percent' => '0.00', 'updated_at' => '2026-12-15 10:00:00']]);
 T::eq(null, $view['kernel_table'], 'no kernel routing table is presented');
-T::ok(str_contains($view['kernel_note'], 'not collected'), 'and the view says why');
+T::ok(str_contains($view['kernel_note'], 'No live kernel routing table is available'), 'and the view says why (none was given)');
 T::ok(v6_route($view, 'connected', '2001:db8:a::/64') !== null, 'connected IPv6 LAN prefix');
 T::ok(v6_route($view, 'connected', '2001:db8:0:1::/64') !== null, 'connected IPv6 WAN prefix');
 T::ok(v6_route($view, 'connected', '192.0.2.0/25') !== null, 'connected IPv4 LAN');
@@ -301,7 +301,7 @@ $p = $page($tech, $fwA);
 T::eq(200, $p['status'], 'the scoped technician opens their customer\'s routing view');
 T::ok(str_contains($p['body'], '2001:db8:c::/48') && str_contains($p['body'], '::/0') && str_contains($p['body'], '192.0.2.0/25'),
       'IPv4 and IPv6 routes are listed');
-T::ok(str_contains($p['body'], 'The live kernel routing table is not collected'), 'the page says plainly that the kernel table is not available');
+T::ok(str_contains($p['body'], 'The live kernel routing table is not reported by this firewall&#039;s agent version (unknown)'), 'the page says plainly that the kernel table is not reported by that agent version');
 T::ok(str_contains($p['body'], '&lt;img src=x onerror=alert(1)&gt;') && !str_contains($p['body'], '<img src=x'), 'a route description is escaped');
 T::ok(str_contains($p['body'], 'hq6-&lt;b&gt;acme&lt;/b&gt;') && !str_contains($p['body'], '<b>acme</b>'), 'the hostname is escaped');
 T::ok(str_contains($p['body'], 'Not installed') && str_contains($p['body'], 'IPsec policy'), 'status labels render');

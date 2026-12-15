@@ -25,13 +25,13 @@ include __DIR__ . '/inc/header.php';
             </div>
 
             <div class="alert alert-info">
-                <h5><i class="fas fa-info-circle me-2"></i>Why SSH Access?</h5>
+                <h2 class="h5"><i class="fas fa-info-circle me-2"></i>Why SSH Access?</h2>
                 <p class="mb-0">SSH access allows OPNManager to automatically repair agents, run remote commands, and manage firewalls without manual intervention.</p>
             </div>
 
             <div class="card">
                 <div class="card-header">
-                    <h5 class="mb-0"><i class="fas fa-shield-alt me-2"></i>Security Configuration</h5>
+                    <h2 class="h5 mb-0"><i class="fas fa-shield-alt me-2"></i>Security Configuration</h2>
                 </div>
                 <div class="card-body">
                     <div class="alert alert-success">
@@ -39,7 +39,7 @@ include __DIR__ . '/inc/header.php';
                         <p class="mb-0 mt-2">During enrollment, firewalls automatically receive the server's SSH public key. No password required!</p>
                     </div>
 
-                    <h6 class=" mt-4 mb-3">Server Information:</h6>
+                    <h3 class="h6  mt-4 mb-3">Server Information:</h3>
                     <div class="p-3 rounded border">
                         <div class="row">
                             <div class="col-md-4">
@@ -63,7 +63,7 @@ include __DIR__ . '/inc/header.php';
 
             <div class="card mt-4">
                 <div class="card-header bg-warning">
-                    <h5 class="mb-0"><i class="fas fa-exclamation-triangle me-2"></i>Manual Step Required</h5>
+                    <h2 class="h5 mb-0"><i class="fas fa-exclamation-triangle me-2"></i>Manual Step Required</h2>
                 </div>
                 <div class="card-body">
                     <div class="alert alert-warning">
@@ -71,7 +71,7 @@ include __DIR__ . '/inc/header.php';
                         <p class="mb-0 mt-2">For each firewall, you must create a firewall rule to allow SSH from the OPNManager server.</p>
                     </div>
 
-                    <h6 class=" mb-3">Step-by-Step Instructions:</h6>
+                    <h3 class="h6  mb-3">Step-by-Step Instructions:</h3>
 
                     <div class="accordion" id="setupAccordion">
                         <div class="accordion-item">
@@ -85,7 +85,7 @@ include __DIR__ . '/inc/header.php';
                                     <ol>
                                         <li>Log into your OPNsense firewall web UI</li>
                                         <li>Navigate to: <code class="text-info">Firewall → Rules → WAN</code></li>
-                                        <li>Click the <button class="btn btn-sm btn-success"><i class="fas fa-plus"></i></button> button to add a new rule</li>
+                                        <li>Click the <span class="btn btn-sm btn-success pe-none"><i class="fas fa-plus" aria-hidden="true"></i><span class="visually-hidden">Add</span></span> button to add a new rule</li>
                                     </ol>
                                 </div>
                             </div>
@@ -158,7 +158,7 @@ include __DIR__ . '/inc/header.php';
                     </div>
 
                     <div class="alert alert-info mt-4">
-                        <h6><i class="fas fa-lightbulb me-2"></i>Testing Connection</h6>
+                        <h3 class="h6"><i class="fas fa-lightbulb me-2"></i>Testing Connection</h3>
                         <p>After adding the rule, test SSH access from this server:</p>
                         <pre class="p-3 border rounded mb-0"><code>sudo -u www-data ssh -i /etc/opnmgr/keys/id_firewall_ID root@FIREWALL_IP 'echo "Working"'</code></pre>
                     </div>
@@ -167,10 +167,10 @@ include __DIR__ . '/inc/header.php';
 
             <div class="card mt-4">
                 <div class="card-header">
-                    <h5 class="mb-0"><i class="fas fa-question-circle me-2"></i>Troubleshooting</h5>
+                    <h3 class="h5 mb-0"><i class="fas fa-question-circle me-2"></i>Troubleshooting</h3>
                 </div>
                 <div class="card-body">
-                    <h6>Common Issues:</h6>
+                    <h4 class="h6">Common Issues:</h4>
 
                     <div class="mb-3">
                         <strong class="text-warning">Connection Timeout:</strong>

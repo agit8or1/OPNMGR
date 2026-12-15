@@ -5,6 +5,7 @@ require_once __DIR__ . '/inc/bootstrap.php';
 require_once __DIR__ . '/inc/timezone_selector.php';
 require_once __DIR__ . '/inc/health.php';
 require_once __DIR__ . '/inc/firewall_groups.php';
+require_once __DIR__ . '/inc/tag_colour.php';
 requireLogin();
 
 // Get search and filter parameters
@@ -277,19 +278,19 @@ include __DIR__ . '/inc/header.php';
                 <table class="table table-hover table-compact">
                     <thead>
                         <tr>
-                            <th class="col-name"><a href="?sort=hostname&order=<?php echo ($sort_by === 'hostname' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>" class="text-decoration-none">Name <?php if($sort_by === 'hostname') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
-                            <th class="col-ip"><a href="?sort=ip_address&order=<?php echo ($sort_by === 'ip_address' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>" class="text-decoration-none">WAN IP <?php if($sort_by === 'ip_address') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
-                            <th class="col-ip">IPv6</th>
-                            <th class="col-ip">LAN IP</th>
-                            <th class="col-customer"><a href="?sort=customer_name&order=<?php echo ($sort_by === 'customer_name' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>" class="text-decoration-none">Customer <?php if($sort_by === 'customer_name') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
-                            <th class="col-version"><a href="?sort=version&order=<?php echo ($sort_by === 'version' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>" class="text-decoration-none">Version <?php if($sort_by === 'version') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
-                            <th class="col-tags"><a href="?sort=customer_group&order=<?php echo ($sort_by === 'customer_group' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>" class="text-decoration-none">Tags <?php if($sort_by === 'customer_group') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
-                            <th class="col-checkin"><a href="?sort=agent_last_checkin&order=<?php echo ($sort_by === 'agent_last_checkin' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>" class="text-decoration-none">Checkin <?php if($sort_by === 'agent_last_checkin') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
-                            <th class="col-uptime"><a href="?sort=uptime&order=<?php echo ($sort_by === 'uptime' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>" class="text-decoration-none">Uptime <?php if($sort_by === 'uptime') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
-                            <th class="col-status"><a href="?sort=health&order=<?php echo ($sort_by === 'health' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>" class="text-decoration-none">Health <?php if($sort_by === 'health') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
-                            <th class="col-status">Updates</th>
-                            <th class="col-status">Status</th>
-                            <th class="col-actions">Actions</th>
+                            <th scope="col" class="col-name"><a href="?sort=hostname&order=<?php echo ($sort_by === 'hostname' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>" class="text-decoration-none">Name <?php if($sort_by === 'hostname') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
+                            <th scope="col" class="col-ip"><a href="?sort=ip_address&order=<?php echo ($sort_by === 'ip_address' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>" class="text-decoration-none">WAN IP <?php if($sort_by === 'ip_address') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
+                            <th scope="col" class="col-ip">IPv6</th>
+                            <th scope="col" class="col-ip">LAN IP</th>
+                            <th scope="col" class="col-customer"><a href="?sort=customer_name&order=<?php echo ($sort_by === 'customer_name' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>" class="text-decoration-none">Customer <?php if($sort_by === 'customer_name') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
+                            <th scope="col" class="col-version"><a href="?sort=version&order=<?php echo ($sort_by === 'version' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>" class="text-decoration-none">Version <?php if($sort_by === 'version') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
+                            <th scope="col" class="col-tags"><a href="?sort=customer_group&order=<?php echo ($sort_by === 'customer_group' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>" class="text-decoration-none">Tags <?php if($sort_by === 'customer_group') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
+                            <th scope="col" class="col-checkin"><a href="?sort=agent_last_checkin&order=<?php echo ($sort_by === 'agent_last_checkin' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>" class="text-decoration-none">Checkin <?php if($sort_by === 'agent_last_checkin') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
+                            <th scope="col" class="col-uptime"><a href="?sort=uptime&order=<?php echo ($sort_by === 'uptime' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>" class="text-decoration-none">Uptime <?php if($sort_by === 'uptime') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
+                            <th scope="col" class="col-status"><a href="?sort=health&order=<?php echo ($sort_by === 'health' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>" class="text-decoration-none">Health <?php if($sort_by === 'health') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
+                            <th scope="col" class="col-status">Updates</th>
+                            <th scope="col" class="col-status">Status</th>
+                            <th scope="col" class="col-actions">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -621,18 +622,8 @@ include __DIR__ . '/inc/header.php';
                                         
                                         if (!empty($firewall_tags)):
                                             foreach ($firewall_tags as $tag):
-                                                // Calculate text color based on background brightness
-                                                $bg_color = $tag["color"];
-                                                // Remove # if present
-                                                $hex = ltrim($bg_color, '#');
-                                                // Convert to RGB
-                                                $r = hexdec(substr($hex, 0, 2));
-                                                $g = hexdec(substr($hex, 2, 2));
-                                                $b = hexdec(substr($hex, 4, 2));
-                                                // Calculate perceived brightness (0-255)
-                                                $brightness = (($r * 299) + ($g * 587) + ($b * 114)) / 1000;
-                                                // Use white text for dark backgrounds, black for light
-                                                $text_class = $brightness < 128 ? 'text-white' : 'text-black';
+                                                // Black or white text, whichever is readable on the tag's colour (WCAG contrast).
+                                                $text_class = tag_text_class($tag["color"]);
                                     ?>
                                         <span class="badge me-1 <?php echo $text_class; ?>" style="background-color: <?php echo htmlspecialchars($tag["color"]); ?>;">
                                             <?php echo htmlspecialchars($tag["name"]); ?>
@@ -944,9 +935,9 @@ include __DIR__ . '/inc/header.php';
                                     <?php if (isset($firewall["reboot_required"]) && $firewall["reboot_required"] == 1
                                         && !in_array($firewall["status"], ['updating', 'update_pending'])): ?>
                                         <div class="reboot-badge-wrapper mt-1">
-                                            <span class="badge bg-danger text-white hover-tooltip cursor-pointer" role="button" data-hostname="<?php echo htmlspecialchars($firewall['hostname'], ENT_QUOTES); ?>" onclick="rebootFirewall(<?php echo (int)$firewall['id']; ?>, this.dataset.hostname)" data-tooltip="Click to reboot this firewall">
-                                                <i class="fas fa-power-off me-1"></i>Reboot Required
-                                            </span>
+                                            <button type="button" class="badge bg-danger text-white hover-tooltip cursor-pointer border-0" data-hostname="<?php echo htmlspecialchars($firewall['hostname'], ENT_QUOTES); ?>" onclick="rebootFirewall(<?php echo (int)$firewall['id']; ?>, this.dataset.hostname)" data-tooltip="Click to reboot this firewall">
+                                                <i class="fas fa-power-off me-1" aria-hidden="true"></i>Reboot Required
+                                            </button>
                                         </div>
                                     <?php endif; ?>
                                 </td>

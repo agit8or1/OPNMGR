@@ -192,8 +192,8 @@
 .run-card .run-card-text { color: var(--cs-color-text-primary); opacity: 0.9; }
 .run-card .btn-lg { min-width: 200px; }
 .scan-progress-section .progress { height: 28px; background: var(--cs-color-bg-hover); }
-.scan-types-table .badge.tone-info { background: var(--cs-color-status-info-subtle); }
-.scan-types-table .badge.tone-pending { background: var(--cs-color-status-pending-subtle); }
-.scan-types-table .badge.tone-warning { background: var(--cs-color-status-warning-subtle); }
-.scan-types-table .badge.tone-success { background: var(--cs-color-status-success-subtle); }
+.scan-types-table .badge.tone-info { background: var(--cs-color-status-info-subtle); color: var(--cs-color-status-info-text); }
+.scan-types-table .badge.tone-pending { background: var(--cs-color-status-pending-subtle); color: var(--cs-color-status-pending-text); }
+.scan-types-table .badge.tone-warning { background: var(--cs-color-status-warning-subtle); color: var(--cs-color-status-warning-text); }
+.scan-types-table .badge.tone-success { background: var(--cs-color-status-success-subtle); color: var(--cs-color-status-success-text); }
 .signup-link { color: var(--cs-color-status-warning-text); text-decoration: underline; }

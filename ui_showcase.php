@@ -50,7 +50,7 @@ include __DIR__ . '/inc/header.php';
     <div class="col-md-6 col-xl-4">
       <div class="card"><div class="card-body">
         <h3 class="h6 mb-2">Contrast (measured in this theme)</h3>
-        <table class="table table-sm mb-0" id="contrast-table"><thead><tr><th>Pair</th><th class="text-end">Ratio</th></tr></thead><tbody></tbody></table>
+        <table class="table table-sm mb-0" id="contrast-table"><thead><tr><th scope="col">Pair</th><th scope="col" class="text-end">Ratio</th></tr></thead><tbody></tbody></table>
       </div></div>
     </div>
   </div>

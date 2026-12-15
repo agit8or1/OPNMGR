@@ -79,11 +79,11 @@ include __DIR__ . '/inc/header.php';
     <?php endif; ?>
 
     <div class="card mb-3"><div class="card-body">
-        <h6>Incident email ownership</h6>
+        <h2 class="h6">Incident email ownership</h2>
         <p class="small text-muted mb-2">The existing alert mailer emails opted-in admin users. To avoid duplicates, either it keeps doing that (an email destination skips anyone it already mails) or you hand incident email to integration destinations (the existing mailer then stops).</p>
         <form method="post" class="d-flex gap-2 align-items-center">
             <input type="hidden" name="csrf" value="<?php echo ih(csrf_token()); ?>"><input type="hidden" name="action" value="legacy_owner">
-            <select name="owner" class="form-select form-select-sm w-auto" <?php echo $canManage ? '' : 'disabled'; ?>>
+            <select name="owner" class="form-select form-select-sm w-auto" aria-label="Owner" <?php echo $canManage ? '' : 'disabled'; ?>>
                 <option value="legacy" <?php echo $legacyOwner === 'legacy' ? 'selected' : ''; ?>>Existing alert mailer (default)</option>
                 <option value="integrations" <?php echo $legacyOwner === 'integrations' ? 'selected' : ''; ?>>Integration destinations</option>
             </select>
@@ -93,12 +93,12 @@ include __DIR__ . '/inc/header.php';
 
     <div class="card mb-3"><div class="card-body">
         <div class="d-flex justify-content-between mb-2">
-            <h6 class="mb-0">Destinations</h6>
+            <h2 class="h6 mb-0">Destinations</h2>
             <?php if ($canManage): ?><div class="dropdown"><button class="btn btn-sm btn-primary dropdown-toggle" data-bs-toggle="dropdown">Add destination</button>
                 <ul class="dropdown-menu"><?php foreach ($types as $t => $l): ?><li><a class="dropdown-item" href="?new=<?php echo ih($t); ?>"><?php echo ih($l); ?></a></li><?php endforeach; ?></ul></div><?php endif; ?>
         </div>
         <div class="table-responsive"><table class="table table-sm align-middle mb-0">
-            <thead><tr><th>Name</th><th>Type</th><th>Customer</th><th>Status</th><th>Endpoint</th><th></th></tr></thead><tbody>
+            <thead><tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Customer</th><th scope="col">Status</th><th scope="col">Endpoint</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead><tbody>
             <?php foreach ($destinations as $d): ?>
                 <tr>
                     <td><?php echo ih($d['name']); ?></td>
@@ -132,48 +132,48 @@ include __DIR__ . '/inc/header.php';
 
     <?php if ($canManage && $formType): ?>
     <div class="card mb-3"><div class="card-body">
-        <h6><?php echo $edit ? 'Edit' : 'New'; ?> destination: <?php echo ih($types[$formType]); ?></h6>
+        <h2 class="h6"><?php echo $edit ? 'Edit' : 'New'; ?> destination: <?php echo ih($types[$formType]); ?></h2>
         <form method="post" autocomplete="off">
             <input type="hidden" name="csrf" value="<?php echo ih(csrf_token()); ?>"><input type="hidden" name="action" value="save">
             <input type="hidden" name="id" value="<?php echo (int)($edit['id'] ?? 0); ?>"><input type="hidden" name="type" value="<?php echo ih($formType); ?>">
             <div class="row g-3">
-                <div class="col-md-4"><label class="form-label">Name</label><input class="form-control" name="name" required maxlength="100" value="<?php echo ih($edit['name'] ?? ''); ?>"></div>
+                <div class="col-md-4"><label class="form-label">Name</label><input aria-label="Name" class="form-control" name="name" required maxlength="100" value="<?php echo ih($edit['name'] ?? ''); ?>"></div>
                 <div class="col-md-4"><label class="form-label">Limit to customer</label>
-                    <select name="customer_id" class="form-select"><option value="">All customers</option>
+                    <select aria-label="Limit to customer" name="customer_id" class="form-select"><option value="">All customers</option>
                     <?php foreach ($customers as $cid => $cn): ?><option value="<?php echo (int)$cid; ?>" <?php echo ($edit['customer_id'] ?? null) == $cid ? 'selected' : ''; ?>><?php echo ih($cn); ?></option><?php endforeach; ?></select></div>
                 <div class="col-md-4 pt-4"><div class="form-check"><input class="form-check-input" type="checkbox" name="enabled" value="1" id="en" <?php echo !$edit || $edit['enabled'] ? 'checked' : ''; ?>><label class="form-check-label" for="en">Enabled</label></div></div>
 
                 <?php foreach (integration_type_fields($formType) as [$grp, $key, $label, $kind, $help]):
                     $val = $grp === 'config' ? ($edit['config'][$key] ?? '') : ''; ?>
-                    <div class="col-md-6"><label class="form-label"><?php echo ih($label); ?></label>
-                        <?php if ($kind === 'textarea'): ?><textarea class="form-control" rows="2" name="<?php echo $grp; ?>[<?php echo $key; ?>]"><?php echo ih($val); ?></textarea>
-                        <?php else: ?><input class="form-control" type="<?php echo $kind === 'secret' ? 'password' : 'text'; ?>" name="<?php echo $grp; ?>[<?php echo $key; ?>]"
+                    <div class="col-md-6"><label class="form-label" for="f-<?php echo ih($grp . '-' . $key); ?>"><?php echo ih($label); ?></label>
+                        <?php if ($kind === 'textarea'): ?><textarea class="form-control" rows="2" id="f-<?php echo ih($grp . '-' . $key); ?>" name="<?php echo $grp; ?>[<?php echo $key; ?>]"><?php echo ih($val); ?></textarea>
+                        <?php else: ?><input class="form-control" id="f-<?php echo ih($grp . '-' . $key); ?>" type="<?php echo $kind === 'secret' ? 'password' : 'text'; ?>" name="<?php echo $grp; ?>[<?php echo $key; ?>]"
                             value="<?php echo $kind === 'secret' ? '' : ih($val); ?>" autocomplete="new-password"
                             placeholder="<?php echo $kind === 'secret' && isset($masked[$key]) ? 'stored: ' . ih($masked[$key]) . ' (leave blank to keep)' : ''; ?>"><?php endif; ?>
                         <?php if ($help): ?><div class="form-text"><?php echo ih($help); ?></div><?php endif; ?></div>
                 <?php endforeach; ?>
 
-                <div class="col-12"><hr><h6 class="mb-0">Delivery and safety</h6></div>
-                <div class="col-md-3"><label class="form-label">Max attempts</label><input type="number" min="1" max="20" class="form-control" name="max_attempts" value="<?php echo (int)($edit['max_attempts'] ?? 6); ?>"></div>
-                <div class="col-md-3"><label class="form-label">Concurrent deliveries</label><input type="number" min="1" max="10" class="form-control" name="concurrency_limit" value="<?php echo (int)($edit['concurrency_limit'] ?? 2); ?>"></div>
-                <div class="col-md-3"><label class="form-label">Timeout (s)</label><input type="number" min="2" max="60" class="form-control" name="timeout_seconds" value="<?php echo (int)($edit['timeout_seconds'] ?? 10); ?>"></div>
+                <div class="col-12"><hr><h2 class="h6 mb-0">Delivery and safety</h2></div>
+                <div class="col-md-3"><label class="form-label">Max attempts</label><input aria-label="Max attempts" type="number" min="1" max="20" class="form-control" name="max_attempts" value="<?php echo (int)($edit['max_attempts'] ?? 6); ?>"></div>
+                <div class="col-md-3"><label class="form-label">Concurrent deliveries</label><input aria-label="Concurrent deliveries" type="number" min="1" max="10" class="form-control" name="concurrency_limit" value="<?php echo (int)($edit['concurrency_limit'] ?? 2); ?>"></div>
+                <div class="col-md-3"><label class="form-label">Timeout (s)</label><input aria-label="Timeout (s)" type="number" min="2" max="60" class="form-control" name="timeout_seconds" value="<?php echo (int)($edit['timeout_seconds'] ?? 10); ?>"></div>
                 <div class="col-md-3"><label class="form-label">If the endpoint address changes</label>
-                    <select name="ip_change_policy" class="form-select"><option value="warn" <?php echo ($edit['ip_change_policy'] ?? 'warn') === 'warn' ? 'selected' : ''; ?>>Warn and continue</option><option value="block" <?php echo ($edit['ip_change_policy'] ?? '') === 'block' ? 'selected' : ''; ?>>Hold until accepted</option></select></div>
+                    <select aria-label="If the endpoint address changes" name="ip_change_policy" class="form-select"><option value="warn" <?php echo ($edit['ip_change_policy'] ?? 'warn') === 'warn' ? 'selected' : ''; ?>>Warn and continue</option><option value="block" <?php echo ($edit['ip_change_policy'] ?? '') === 'block' ? 'selected' : ''; ?>>Hold until accepted</option></select></div>
                 <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" name="allow_internal" value="1" id="ai" <?php echo !empty($edit['allow_internal']) ? 'checked' : ''; ?>>
                     <label class="form-check-label" for="ai">Allow internal endpoint (private, loopback or link-local addresses; plain http). Only for an internal helpdesk you trust.</label></div></div>
 
                 <?php if ($formType === 'ticket_webhook'): ?>
-                <div class="col-12"><hr><h6 class="mb-0">Ticket policy</h6></div>
-                <div class="col-md-3"><label class="form-label">When the incident resolves</label><select name="on_resolve" class="form-select">
+                <div class="col-12"><hr><h2 class="h6 mb-0">Ticket policy</h2></div>
+                <div class="col-md-3"><label class="form-label">When the incident resolves</label><select aria-label="When the incident resolves" name="on_resolve" class="form-select">
                     <?php foreach (['resolve' => 'Resolve the ticket', 'comment' => 'Comment only', 'none' => 'Do nothing'] as $v => $l): ?><option value="<?php echo $v; ?>" <?php echo ($edit['on_resolve'] ?? 'resolve') === $v ? 'selected' : ''; ?>><?php echo $l; ?></option><?php endforeach; ?></select></div>
-                <div class="col-md-3"><label class="form-label">When the condition recurs</label><select name="on_recurrence" class="form-select">
+                <div class="col-md-3"><label class="form-label">When the condition recurs</label><select aria-label="When the condition recurs" name="on_recurrence" class="form-select">
                     <?php foreach (['new_ticket' => 'Open a new ticket', 'reopen' => 'Reopen the previous ticket'] as $v => $l): ?><option value="<?php echo $v; ?>" <?php echo ($edit['on_recurrence'] ?? 'new_ticket') === $v ? 'selected' : ''; ?>><?php echo $l; ?></option><?php endforeach; ?></select></div>
-                <div class="col-md-3"><label class="form-label">Reopen window (min)</label><input type="number" class="form-control" name="reopen_window_minutes" value="<?php echo (int)($edit['reopen_window_minutes'] ?? 1440); ?>"></div>
-                <div class="col-md-3"><label class="form-label">Ticket closed while still failing</label><select name="on_external_close" class="form-select">
+                <div class="col-md-3"><label class="form-label">Reopen window (min)</label><input aria-label="Reopen window (min)" type="number" class="form-control" name="reopen_window_minutes" value="<?php echo (int)($edit['reopen_window_minutes'] ?? 1440); ?>"></div>
+                <div class="col-md-3"><label class="form-label">Ticket closed while still failing</label><select aria-label="Ticket closed while still failing" name="on_external_close" class="form-select">
                     <?php foreach (['note' => 'Record it, leave ticket closed', 'reopen_ticket' => 'Reopen the ticket (max 1/hour)'] as $v => $l): ?><option value="<?php echo $v; ?>" <?php echo ($edit['on_external_close'] ?? 'note') === $v ? 'selected' : ''; ?>><?php echo $l; ?></option><?php endforeach; ?></select></div>
                 <div class="col-12"><span class="form-label">Accept from the helpdesk (inbound):</span>
                     <?php foreach (['inbound_ack_enabled' => 'acknowledgements', 'inbound_comment_enabled' => 'comments as notes', 'inbound_assign_enabled' => 'assignment as owner'] as $k => $l): ?>
-                        <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="<?php echo $k; ?>" value="1" <?php echo !empty($edit[$k]) ? 'checked' : ''; ?>><label class="form-check-label"><?php echo $l; ?></label></div><?php endforeach; ?>
+                        <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="<?php echo $k; ?>" id="f-<?php echo $k; ?>" value="1" <?php echo !empty($edit[$k]) ? 'checked' : ''; ?>><label class="form-check-label" for="f-<?php echo $k; ?>"><?php echo $l; ?></label></div><?php endforeach; ?>
                     <div class="form-text">Closing a ticket never marks a failing incident healthy. Inbound webhook URL: <code><?php echo ih(rtrim($serverUrl, '/') . '/api/integration_inbound.php?destination=' . (int)($edit['id'] ?? 0)); ?></code> (signed with the inbound secret).</div></div>
                 <?php endif; ?>
             </div>

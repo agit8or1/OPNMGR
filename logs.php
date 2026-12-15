@@ -200,12 +200,12 @@ include __DIR__ . '/inc/header.php';
                     <table class="table table-striped table-hover">
                         <thead>
                             <tr>
-                                <th>Timestamp</th>
-                                <th>Level</th>
-                                <th>Category</th>
-                                <th>Message</th>
-                                <th>Firewall</th>
-                                <th>IP Address</th>
+                                <th scope="col">Timestamp</th>
+                                <th scope="col">Level</th>
+                                <th scope="col">Category</th>
+                                <th scope="col">Message</th>
+                                <th scope="col">Firewall</th>
+                                <th scope="col">IP Address</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -238,7 +238,7 @@ include __DIR__ . '/inc/header.php';
                                         <td>
                                             <?php echo htmlspecialchars($log['message']); ?>
                                             <?php if (!empty($log['additional_data'])): ?>
-                                                <button class="btn btn-sm btn-outline-info ms-2" 
+                                                <button class="btn btn-sm btn-outline-info ms-2" aria-label="Show additional data" title="Additional data"
                                                         onclick="showAdditionalData(<?php echo htmlspecialchars(json_encode($log['additional_data']), ENT_QUOTES); ?>)">
                                                     <i class="fas fa-info-circle"></i>
                                                 </button>
@@ -266,12 +266,12 @@ include __DIR__ . '/inc/header.php';
 </div>
 
 <!-- Additional Data Modal -->
-<div class="modal fade" id="additionalDataModal" tabindex="-1">
+<div class="modal fade" id="additionalDataModal" tabindex="-1" aria-labelledby="additionalDataModal-title">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Additional Data</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <h2 id="additionalDataModal-title" class="h5 modal-title">Additional Data</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
                 <pre id="additionalDataContent" class="p-3 rounded"></pre>

@@ -352,7 +352,7 @@
     order.forEach(function (k, idx) {
       var c = cards[k] || { label: boot.kpiCatalog[k].label, value: '…', meta: '', tone: '' };
       var tag = U.safeHref(c.href) && !S.editing ? 'a' : 'div';
-      var el = h(tag, { class: 'kpi-tile dash-kpi' + (c.tone ? ' tone-' + c.tone : '') + (S.kpis ? '' : ' is-loading'), href: tag === 'a' ? c.href : null, role: 'listitem', title: c.tip || null },
+      var el = h(tag, { class: 'kpi-tile dash-kpi' + (c.tone ? ' tone-' + c.tone : '') + (S.kpis ? '' : ' is-loading'), href: tag === 'a' ? c.href : null, title: c.tip || null },
         h('div', { class: 'kpi-label', text: c.label }), h('div', { class: 'kpi-value', text: c.value }), h('div', { class: 'kpi-meta', text: c.meta || '' }));
       if (c.unavailable) { el.appendChild(h('span', { class: 'visually-hidden', text: 'Unavailable' })); }
       var edit = h('span', { class: 'dash-kpi-edit' });

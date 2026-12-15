@@ -1,0 +1,31 @@
+Routing tables
+
+Internet:
+Destination        Gateway            Flags     Use     Mtu      Netif Expire
+default            203.0.113.1        UGS     18234    1500        em0
+127.0.0.1          link#7             UH        112   16384        lo0
+192.0.2.0/25       link#2             U        5120    1500        em1
+192.0.2.1          link#2             UHS         0   16384        lo0
+192.0.2.128/25     link#5             US         77    1420        wg0
+198.51.100.2       link#5             UHS         3    1420        wg0
+198.51.100.128/26  203.0.113.254      UGS         0    1500        em0
+198.51.100.192/26  link#3             U          41    1500        em2
+203.0.113.0/24     link#1             U         902    1500        em0
+203.0.113.10       link#1             UHS         0   16384        lo0
+
+Internet6:
+Destination                       Gateway                       Flags     Use     Mtu      Netif Expire
+::/96                             ::1                           UGRS        0   16384        lo0
+default                           fe80::1%em0                   UG       4411    1500        em0
+::1                               link#7                        UHS         0   16384        lo0
+2001:db8:0:1::/64                 link#1                        U          12    1500        em0
+2001:db8:0:1::10                  link#1                        UHS         0   16384        lo0
+2001:db8:5::/64                   link#3                        U           6    1500        em2
+2001:db8:a::/64                   link#2                        U         230    1500        em1
+2001:db8:b::/64                   link#5                        US         19    1420        wg0
+2001:db8:d::/48                   2001:db8:0:1::1               UGS         0    1500        em0
+2001:db8:ee::/64                  link#6                        U           2    1500     ovpns1
+2001:db8:ff::/64                  link#5                        U           8    1420        wg0
+fe80::%em1/64                     link#2                        U           0    1500        em1
+fe80::%lo0/64                     link#7                        U           0   16384        lo0
+ff02::/16                         ::1                           UGRS        0   16384        lo0

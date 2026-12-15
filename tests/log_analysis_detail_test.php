@@ -79,7 +79,7 @@ check('the aggregate collapses each report before adding',
     && str_contains($page, 'GROUP BY asr.id'),
     'SUM over the raw rows multiplies by the number of logs read');
 check('scans contributing nothing are not listed as if they did',
-    (bool) preg_match("/la-panel-blocks[\s\S]{0,700}\\\$g\['blocked'\] === 0\) \{ continue; \}/", $page));
+    (bool) preg_match("/la-panel-blocks[\s\S]{0,900}\\\$g\['blocked'\] === 0\) \{ continue; \}/", $page));
 check('each row shows what the scan actually read',
     (bool) preg_match('/la-panel-blocks[\s\S]{0,1200}Logs read[\s\S]{0,600}Threat level/', $page),
     'the incident detail is which logs, how many lines and what level - not just a count');

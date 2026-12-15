@@ -29,46 +29,46 @@ include __DIR__ . '/inc/header.php';
                     <!-- Version Information -->
                     <div class="row mb-4">
                         <div class="col-md-6">
-                            <h4><i class="fas fa-code-branch me-2"></i>Version Information</h4>
+                            <h2 class="h4"><i class="fas fa-code-branch me-2"></i>Version Information</h2>
                             <table class="table table-sm">
                                 <tr>
-                                    <th width="40%">Application</th>
+                                    <th scope="row" width="40%">Application</th>
                                     <td>
                                         <strong><?= $versionInfo['app']['version'] ?></strong>
                                         <span class="badge bg-success ms-2"><?= $versionInfo['app']['codename'] ?></span>
                                     </td>
                                 </tr>
                                 <tr>
-                                    <th>Release Date</th>
+                                    <th scope="row">Release Date</th>
                                     <td><?= $versionInfo['app']['date'] ?></td>
                                 </tr>
                                 <tr>
-                                    <th>Agent Version</th>
+                                    <th scope="row">Agent Version</th>
                                     <td>
                                         <?= $versionInfo['agent']['version'] ?>
                                         <small class="text-muted">(Min: <?= $versionInfo['agent']['min_supported'] ?>)</small>
                                     </td>
                                 </tr>
                                 <tr>
-                                    <th>Tunnel Proxy</th>
+                                    <th scope="row">Tunnel Proxy</th>
                                     <td><?= $versionInfo['tunnel_proxy']['version'] ?></td>
                                 </tr>
                                 <tr>
-                                    <th>Database Schema</th>
+                                    <th scope="row">Database Schema</th>
                                     <td><?= $versionInfo['database']['version'] ?></td>
                                 </tr>
                                 <tr>
-                                    <th>API Version</th>
+                                    <th scope="row">API Version</th>
                                     <td><?= $versionInfo['api']['version'] ?></td>
                                 </tr>
                             </table>
                         </div>
 
                         <div class="col-md-6">
-                            <h4><i class="fas fa-heartbeat me-2"></i>System Health</h4>
+                            <h2 class="h4"><i class="fas fa-heartbeat me-2"></i>System Health</h2>
                             <table class="table table-sm">
                                 <tr>
-                                    <th width="40%">Overall Status</th>
+                                    <th scope="row" width="40%">Overall Status</th>
                                     <td>
                                         <?php if ($systemHealth['status'] == 'healthy'): ?>
                                             <span class="badge bg-success"><i class="fas fa-check me-1"></i>Healthy</span>
@@ -79,7 +79,7 @@ include __DIR__ . '/inc/header.php';
                                 </tr>
                                 <?php foreach ($systemHealth['checks'] as $check_name => $check): ?>
                                 <tr>
-                                    <th><?= ucwords(str_replace('_', ' ', $check_name)) ?></th>
+                                    <th scope="row"><?= ucwords(str_replace('_', ' ', $check_name)) ?></th>
                                     <td>
                                         <?php if ($check['status'] == 'ok'): ?>
                                             <i class="fas fa-check-circle text-success me-1"></i>
@@ -99,7 +99,7 @@ include __DIR__ . '/inc/header.php';
                     <!-- System Statistics -->
                     <div class="row mb-4">
                         <div class="col-md-12">
-                            <h4><i class="fas fa-chart-bar me-2"></i>System Statistics</h4>
+                            <h2 class="h4"><i class="fas fa-chart-bar me-2"></i>System Statistics</h2>
                             <div class="row">
                                 <div class="col-md-3">
                                     <div class="card bg-primary mb-3">
@@ -140,14 +140,14 @@ include __DIR__ . '/inc/header.php';
                     <!-- Key Features -->
                     <div class="row mb-4">
                         <div class="col-md-12">
-                            <h4><i class="fas fa-star me-2"></i>Key Features</h4>
+                            <h2 class="h4"><i class="fas fa-star me-2"></i>Key Features</h2>
                             <div class="row">
                                 <div class="col-md-6 mb-3">
                                     <div class="card h-100">
                                         <div class="card-body">
-                                            <h5 class="card-title">
+                                            <h3 class="h5 card-title">
                                                 <i class="fas fa-brain text-primary me-2"></i>AI-Powered Configuration Analysis
-                                            </h5>
+                                            </h3>
                                             <p class="card-text">
                                                 Intelligent AI-driven analysis of firewall configurations with automated security recommendations,
                                                 risk assessment, and actionable insights for improving your security posture.
@@ -158,9 +158,9 @@ include __DIR__ . '/inc/header.php';
                                 <div class="col-md-6 mb-3">
                                     <div class="card h-100">
                                         <div class="card-body">
-                                            <h5 class="card-title">
+                                            <h3 class="h5 card-title">
                                                 <i class="fas fa-lock text-danger me-2"></i>One-Click Emergency Lockdown
-                                            </h5>
+                                            </h3>
                                             <p class="card-text">
                                                 Instantly secure your network with emergency lockdown mode. Blocks all non-essential traffic
                                                 with a single click, perfect for responding to security incidents or threats.
@@ -171,9 +171,9 @@ include __DIR__ . '/inc/header.php';
                                 <div class="col-md-6 mb-3">
                                     <div class="card h-100">
                                         <div class="card-body">
-                                            <h5 class="card-title">
+                                            <h3 class="h5 card-title">
                                                 <i class="fas fa-shield-alt text-success me-2"></i>Security Scanner (Snyk Integration)
-                                            </h5>
+                                            </h3>
                                             <p class="card-text">
                                                 Continuous vulnerability scanning powered by Snyk. Track and remediate security issues
                                                 with detailed reports showing critical, high, medium, and low severity vulnerabilities.
@@ -184,9 +184,9 @@ include __DIR__ . '/inc/header.php';
                                 <div class="col-md-6 mb-3">
                                     <div class="card h-100">
                                         <div class="card-body">
-                                            <h5 class="card-title">
+                                            <h3 class="h5 card-title">
                                                 <i class="fas fa-network-wired text-info me-2"></i>Centralized Firewall Management
-                                            </h5>
+                                            </h3>
                                             <p class="card-text">
                                                 Monitor and manage all your OPNsense firewalls from a single interface. Real-time status,
                                                 remote command execution, automated backups, and secure on-demand tunneling.
@@ -201,7 +201,7 @@ include __DIR__ . '/inc/header.php';
                     <!-- Recent Changes -->
                     <div class="row">
                         <div class="col-md-12">
-                            <h4><i class="fas fa-history me-2"></i>Recent Changes</h4>
+                            <h2 class="h4"><i class="fas fa-history me-2"></i>Recent Changes</h2>
                             <?php foreach (getChangelogEntries(3) as $entry): ?>
                             <div class="card changelog-card mb-2">
                                 <div class="card-header">

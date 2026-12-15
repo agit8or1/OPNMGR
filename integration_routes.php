@@ -75,9 +75,9 @@ include __DIR__ . '/inc/header.php';
     <?php integration_nav('integration_routes.php'); echo $message; ?>
 
     <div class="card mb-3"><div class="card-body">
-        <h6>Routes</h6>
+        <h2 class="h6">Routes</h2>
         <div class="table-responsive"><table class="table table-sm align-middle">
-            <thead><tr><th>Name</th><th>Destination</th><th>Matches</th><th>Schedule</th><th></th></tr></thead><tbody>
+            <thead><tr><th scope="col">Name</th><th scope="col">Destination</th><th scope="col">Matches</th><th scope="col">Schedule</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead><tbody>
             <?php foreach ($routes as $r): $sch = $r['schedule_json'] ? json_decode($r['schedule_json'], true) : null; ?>
                 <tr><td><?php echo ih($r['name']); echo $r['enabled'] ? '' : ' <span class="badge bg-secondary">off</span>'; ?></td>
                     <td><?php echo ih($dests[$r['destination_id']]['name'] ?? '#' . $r['destination_id']); ?></td>
@@ -97,36 +97,36 @@ include __DIR__ . '/inc/header.php';
 
     <?php if ($canManage): ?>
     <div class="card mb-3"><div class="card-body">
-        <h6><?php echo $edit ? 'Edit route' : 'New route'; ?></h6>
+        <h2 class="h6"><?php echo $edit ? 'Edit route' : 'New route'; ?></h2>
         <form method="post">
             <input type="hidden" name="csrf" value="<?php echo ih(csrf_token()); ?>"><input type="hidden" name="action" value="save"><input type="hidden" name="id" value="<?php echo (int)($edit['id'] ?? 0); ?>">
             <div class="row g-3">
-                <div class="col-md-4"><label class="form-label">Name</label><input class="form-control" name="name" required value="<?php echo ih($edit['name'] ?? ''); ?>"></div>
-                <div class="col-md-4"><label class="form-label">Destination</label><select name="destination_id" class="form-select" required>
+                <div class="col-md-4"><label class="form-label">Name</label><input aria-label="Name" class="form-control" name="name" required value="<?php echo ih($edit['name'] ?? ''); ?>"></div>
+                <div class="col-md-4"><label class="form-label">Destination</label><select aria-label="Destination" name="destination_id" class="form-select" required>
                     <?php foreach ($dests as $d): ?><option value="<?php echo (int)$d['id']; ?>" <?php echo ($edit['destination_id'] ?? 0) == $d['id'] ? 'selected' : ''; ?>><?php echo ih($d['name']); ?></option><?php endforeach; ?></select></div>
-                <div class="col-md-4 pt-4"><div class="form-check"><input class="form-check-input" type="checkbox" name="disabled" value="1" <?php echo $edit && !$edit['enabled'] ? 'checked' : ''; ?>><label class="form-check-label">Disabled</label></div></div>
-                <div class="col-md-4"><label class="form-label">Customer</label><select name="customer_id" class="form-select"><option value="">Any</option>
+                <div class="col-md-4 pt-4"><div class="form-check"><input class="form-check-input" type="checkbox" name="disabled" value="1" id="route-disabled" <?php echo $edit && !$edit['enabled'] ? 'checked' : ''; ?>><label class="form-check-label" for="route-disabled">Disabled</label></div></div>
+                <div class="col-md-4"><label class="form-label">Customer</label><select aria-label="Customer" name="customer_id" class="form-select"><option value="">Any</option>
                     <?php foreach ($customers as $cid => $cn): ?><option value="<?php echo (int)$cid; ?>" <?php echo ($edit['customer_id'] ?? null) == $cid ? 'selected' : ''; ?>><?php echo ih($cn); ?></option><?php endforeach; ?></select></div>
-                <div class="col-md-4"><label class="form-label">Site</label><select name="site_id" class="form-select"><option value="">Any</option>
+                <div class="col-md-4"><label class="form-label">Site</label><select aria-label="Site" name="site_id" class="form-select"><option value="">Any</option>
                     <?php foreach ($sites as $st): ?><option value="<?php echo (int)$st['id']; ?>" <?php echo ($edit['site_id'] ?? null) == $st['id'] ? 'selected' : ''; ?>><?php echo ih($st['name'] . ' (' . ($customers[$st['customer_id']] ?? '#' . $st['customer_id']) . ')'); ?></option><?php endforeach; ?></select></div>
-                <div class="col-md-4"><label class="form-label">Device tags (any of)</label><select name="tag_ids[]" class="form-select" multiple size="3">
+                <div class="col-md-4"><label class="form-label">Device tags (any of)</label><select aria-label="Device tags (any of)" name="tag_ids[]" class="form-select" multiple size="3">
                     <?php foreach ($tags as $tid => $tn): ?><option value="<?php echo (int)$tid; ?>" <?php echo in_array((string)$tid, integration_csv($edit['tag_ids'] ?? ''), true) ? 'selected' : ''; ?>><?php echo ih($tn); ?></option><?php endforeach; ?></select></div>
-                <div class="col-md-4"><label class="form-label">Event types</label><select name="event_types[]" class="form-select" multiple size="6">
+                <div class="col-md-4"><label class="form-label">Event types</label><select aria-label="Event types" name="event_types[]" class="form-select" multiple size="6">
                     <?php foreach (INTEGRATION_EVENT_TYPES as $t => $l): if ($t === 'integration.test' || $t === 'incident.escalated') { continue; } ?><option value="<?php echo ih($t); ?>" <?php echo in_array($t, integration_csv($edit['event_types'] ?? ''), true) ? 'selected' : ''; ?>><?php echo ih($l); ?></option><?php endforeach; ?></select></div>
-                <div class="col-md-4"><label class="form-label">Severities</label><select name="severities[]" class="form-select" multiple size="3">
+                <div class="col-md-4"><label class="form-label">Severities</label><select aria-label="Severities" name="severities[]" class="form-select" multiple size="3">
                     <?php foreach (['critical', 'warning', 'info'] as $sv): ?><option <?php echo in_array($sv, integration_csv($edit['severities'] ?? ''), true) ? 'selected' : ''; ?>><?php echo $sv; ?></option><?php endforeach; ?></select></div>
-                <div class="col-md-4"><label class="form-label">Incident types</label><select name="incident_types[]" class="form-select" multiple size="6">
+                <div class="col-md-4"><label class="form-label">Incident types</label><select aria-label="Incident types" name="incident_types[]" class="form-select" multiple size="6">
                     <?php foreach (ALERT_TYPES as $t => $m): ?><option value="<?php echo ih($t); ?>" <?php echo in_array($t, integration_csv($edit['incident_types'] ?? ''), true) ? 'selected' : ''; ?>><?php echo ih($m['label']); ?></option><?php endforeach; ?></select></div>
                 <div class="col-12"><hr><div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="sched_enabled" value="1" id="se" <?php echo $editSched ? 'checked' : ''; ?>><label class="form-check-label" for="se">Only within a schedule (e.g. business hours)</label></div></div>
-                <div class="col-md-3"><label class="form-label">Timezone</label><input class="form-control" name="sched_timezone" value="<?php echo ih($editSched['timezone'] ?? 'America/New_York'); ?>"></div>
-                <div class="col-md-2"><label class="form-label">From</label><input class="form-control" name="sched_start" value="<?php echo ih($editSched['start'] ?? '09:00'); ?>"></div>
-                <div class="col-md-2"><label class="form-label">Until</label><input class="form-control" name="sched_end" value="<?php echo ih($editSched['end'] ?? '17:00'); ?>"></div>
+                <div class="col-md-3"><label class="form-label">Timezone</label><input aria-label="Timezone" class="form-control" name="sched_timezone" value="<?php echo ih($editSched['timezone'] ?? 'America/New_York'); ?>"></div>
+                <div class="col-md-2"><label class="form-label">From</label><input aria-label="From" class="form-control" name="sched_start" value="<?php echo ih($editSched['start'] ?? '09:00'); ?>"></div>
+                <div class="col-md-2"><label class="form-label">Until</label><input aria-label="Until" class="form-control" name="sched_end" value="<?php echo ih($editSched['end'] ?? '17:00'); ?>"></div>
                 <div class="col-md-3"><label class="form-label">Days</label><div>
                     <?php foreach ([1 => 'Mo', 2 => 'Tu', 3 => 'We', 4 => 'Th', 5 => 'Fr', 6 => 'Sa', 7 => 'Su'] as $n => $l): ?>
-                        <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="sched_days[]" value="<?php echo $n; ?>" <?php echo in_array($n, $editSched['days'] ?? [1, 2, 3, 4, 5], true) ? 'checked' : ''; ?>><label class="form-check-label"><?php echo $l; ?></label></div><?php endforeach; ?></div></div>
-                <div class="col-md-2"><label class="form-label">Outside schedule</label><select name="schedule_outside" class="form-select"><option value="skip" <?php echo ($edit['schedule_outside'] ?? 'skip') === 'skip' ? 'selected' : ''; ?>>Skip (recorded)</option><option value="defer" <?php echo ($edit['schedule_outside'] ?? '') === 'defer' ? 'selected' : ''; ?>>Defer to next window</option></select></div>
+                        <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="sched_days[]" value="<?php echo $n; ?>" id="sched-day-<?php echo $n; ?>" <?php echo in_array($n, $editSched['days'] ?? [1, 2, 3, 4, 5], true) ? 'checked' : ''; ?>><label class="form-check-label" for="sched-day-<?php echo $n; ?>"><?php echo $l; ?></label></div><?php endforeach; ?></div></div>
+                <div class="col-md-2"><label class="form-label">Outside schedule</label><select aria-label="Outside schedule" name="schedule_outside" class="form-select"><option value="skip" <?php echo ($edit['schedule_outside'] ?? 'skip') === 'skip' ? 'selected' : ''; ?>>Skip (recorded)</option><option value="defer" <?php echo ($edit['schedule_outside'] ?? '') === 'defer' ? 'selected' : ''; ?>>Defer to next window</option></select></div>
                 <div class="col-12"><hr></div>
-                <div class="col-md-4"><label class="form-label">Escalation: only if unacknowledged after (minutes)</label><input type="number" min="1" class="form-control" name="escalate_after_minutes" value="<?php echo ih($edit['escalate_after_minutes'] ?? ''); ?>">
+                <div class="col-md-4"><label class="form-label">Escalation: only if unacknowledged after (minutes)</label><input aria-label="Escalation: only if unacknowledged after (minutes)" type="number" min="1" class="form-control" name="escalate_after_minutes" value="<?php echo ih($edit['escalate_after_minutes'] ?? ''); ?>">
                     <div class="form-text">Makes this an escalation route: it fires once for an incident still open and unacknowledged after N minutes, instead of at once. Leave blank for a normal route.</div></div>
             </div>
             <div class="mt-3"><button class="btn btn-primary">Save route</button> <a class="btn btn-link" href="/integration_routes.php">Cancel</a></div>
@@ -135,21 +135,21 @@ include __DIR__ . '/inc/header.php';
     <?php endif; ?>
 
     <div class="card mb-3"><div class="card-body">
-        <h6>Routing preview</h6>
+        <h2 class="h6">Routing preview</h2>
         <p class="small text-muted">Shows what would happen to a sample event. Nothing is sent.</p>
         <form method="post" class="row g-2 align-items-end">
             <input type="hidden" name="csrf" value="<?php echo ih(csrf_token()); ?>"><input type="hidden" name="action" value="preview">
-            <div class="col-md-3"><label class="form-label">Firewall</label><select name="pv_firewall" class="form-select" required>
+            <div class="col-md-3"><label class="form-label">Firewall</label><select aria-label="Firewall" name="pv_firewall" class="form-select" required>
                 <?php foreach ($firewalls as $fid => $hn): ?><option value="<?php echo (int)$fid; ?>" <?php echo (int)($_POST['pv_firewall'] ?? 0) === (int)$fid ? 'selected' : ''; ?>><?php echo ih($hn); ?></option><?php endforeach; ?></select></div>
-            <div class="col-md-2"><label class="form-label">Event</label><select name="pv_event" class="form-select"><?php foreach (INTEGRATION_EVENT_TYPES as $t => $l): if ($t === 'integration.test') { continue; } ?><option value="<?php echo ih($t); ?>" <?php echo ($_POST['pv_event'] ?? '') === $t ? 'selected' : ''; ?>><?php echo ih($l); ?></option><?php endforeach; ?></select></div>
-            <div class="col-md-2"><label class="form-label">Incident type</label><select name="pv_type" class="form-select"><?php foreach (ALERT_TYPES as $t => $m): ?><option value="<?php echo ih($t); ?>" <?php echo ($_POST['pv_type'] ?? '') === $t ? 'selected' : ''; ?>><?php echo ih($m['label']); ?></option><?php endforeach; ?></select></div>
-            <div class="col-md-1"><label class="form-label">Severity</label><select name="pv_sev" class="form-select"><?php foreach (['critical', 'warning', 'info'] as $sv): ?><option <?php echo ($_POST['pv_sev'] ?? '') === $sv ? 'selected' : ''; ?>><?php echo $sv; ?></option><?php endforeach; ?></select></div>
-            <div class="col-md-1"><label class="form-label">Status</label><select name="pv_status" class="form-select"><?php foreach (['open', 'acknowledged', 'resolved'] as $sv): ?><option <?php echo ($_POST['pv_status'] ?? '') === $sv ? 'selected' : ''; ?>><?php echo $sv; ?></option><?php endforeach; ?></select></div>
-            <div class="col-md-2"><label class="form-label">At (UTC, optional)</label><input class="form-control" name="pv_time" placeholder="2026-11-09 03:00" value="<?php echo ih($_POST['pv_time'] ?? ''); ?>"></div>
+            <div class="col-md-2"><label class="form-label">Event</label><select aria-label="Event" name="pv_event" class="form-select"><?php foreach (INTEGRATION_EVENT_TYPES as $t => $l): if ($t === 'integration.test') { continue; } ?><option value="<?php echo ih($t); ?>" <?php echo ($_POST['pv_event'] ?? '') === $t ? 'selected' : ''; ?>><?php echo ih($l); ?></option><?php endforeach; ?></select></div>
+            <div class="col-md-2"><label class="form-label">Incident type</label><select aria-label="Incident type" name="pv_type" class="form-select"><?php foreach (ALERT_TYPES as $t => $m): ?><option value="<?php echo ih($t); ?>" <?php echo ($_POST['pv_type'] ?? '') === $t ? 'selected' : ''; ?>><?php echo ih($m['label']); ?></option><?php endforeach; ?></select></div>
+            <div class="col-md-1"><label class="form-label">Severity</label><select aria-label="Severity" name="pv_sev" class="form-select"><?php foreach (['critical', 'warning', 'info'] as $sv): ?><option <?php echo ($_POST['pv_sev'] ?? '') === $sv ? 'selected' : ''; ?>><?php echo $sv; ?></option><?php endforeach; ?></select></div>
+            <div class="col-md-1"><label class="form-label">Status</label><select aria-label="Status" name="pv_status" class="form-select"><?php foreach (['open', 'acknowledged', 'resolved'] as $sv): ?><option <?php echo ($_POST['pv_status'] ?? '') === $sv ? 'selected' : ''; ?>><?php echo $sv; ?></option><?php endforeach; ?></select></div>
+            <div class="col-md-2"><label class="form-label">At (UTC, optional)</label><input aria-label="At (UTC, optional)" class="form-control" name="pv_time" placeholder="2026-11-09 03:00" value="<?php echo ih($_POST['pv_time'] ?? ''); ?>"></div>
             <div class="col-md-1"><button class="btn btn-outline-primary w-100">Preview</button></div>
         </form>
         <?php if ($preview !== null): ?>
-        <table class="table table-sm mt-3 mb-0"><thead><tr><th>Route</th><th>Destination</th><th>Result</th></tr></thead><tbody>
+        <table class="table table-sm mt-3 mb-0"><thead><tr><th scope="col">Route</th><th scope="col">Destination</th><th scope="col">Result</th></tr></thead><tbody>
             <?php foreach ($preview as $d): $v = $d['verdict']; ?>
                 <tr><td><?php echo ih($d['route']['name']); ?></td><td><?php echo ih($d['destination']['name'] ?? '-'); ?></td>
                     <td><?php if (!$d['matched']): ?><span class="text-muted">not matched: <?php echo ih($d['reason']); ?></span>

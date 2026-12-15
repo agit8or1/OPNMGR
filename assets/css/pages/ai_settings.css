@@ -25,7 +25,7 @@
 .ai-modal .modal-content { margin: 50px auto; padding: 30px; max-width: 600px; }
 .ai-modal .modal-header { display: block; padding: 0 0 10px; margin-bottom: var(--cs-space-5); }
 .ai-modal .modal-header h3 { margin: 0; font-size: var(--cs-font-size-xl); }
-.close-modal { float: right; font-size: 28px; line-height: 1; cursor: pointer; color: var(--cs-color-text-muted); }
+.close-modal { float: right; font-size: 28px; line-height: 1; cursor: pointer; color: var(--cs-color-text-muted); background: none; border: 0; padding: 0; }
 .close-modal:hover { color: var(--cs-color-status-danger-text); }
 .info-box { background: var(--cs-color-status-info-subtle); border-left: 4px solid var(--cs-color-status-info-graphic); padding: 15px; margin: 0 0 var(--cs-space-5); border-radius: var(--cs-radius-sm); }
 .api-key-display { font-family: var(--cs-font-family-mono); background: var(--cs-color-bg-surface); padding: 10px; border-radius: var(--cs-radius-sm); border: 1px solid var(--cs-color-border-subtle); word-break: break-all; }

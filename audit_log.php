@@ -172,7 +172,7 @@ include __DIR__ . '/inc/header.php';
             <form method="get" class="row g-2 align-items-end">
                 <div class="col-md-2">
                     <label class="form-label small mb-1">Action</label>
-                    <select name="action_filter" class="form-select form-select-sm">
+                    <select aria-label="Action" name="action_filter" class="form-select form-select-sm">
                         <option value="">All actions</option>
                         <?php foreach ($actions as $a): ?>
                             <option value="<?php echo htmlspecialchars($a); ?>" <?php echo $f_action === $a ? 'selected' : ''; ?>>
@@ -183,7 +183,7 @@ include __DIR__ . '/inc/header.php';
                 </div>
                 <div class="col-md-2">
                     <label class="form-label small mb-1">User</label>
-                    <select name="user" class="form-select form-select-sm">
+                    <select aria-label="User" name="user" class="form-select form-select-sm">
                         <option value="">All users</option>
                         <?php foreach ($users as $u): ?>
                             <option value="<?php echo (int)$u['id']; ?>" <?php echo $f_user === (string)$u['id'] ? 'selected' : ''; ?>>
@@ -194,7 +194,7 @@ include __DIR__ . '/inc/header.php';
                 </div>
                 <div class="col-md-2">
                     <label class="form-label small mb-1">Firewall</label>
-                    <select name="firewall" class="form-select form-select-sm">
+                    <select aria-label="Firewall" name="firewall" class="form-select form-select-sm">
                         <option value="">All firewalls</option>
                         <?php foreach ($firewalls as $fw): ?>
                             <option value="<?php echo (int)$fw['id']; ?>" <?php echo $f_firewall === (string)$fw['id'] ? 'selected' : ''; ?>>
@@ -205,7 +205,7 @@ include __DIR__ . '/inc/header.php';
                 </div>
                 <div class="col-md-1">
                     <label class="form-label small mb-1">Result</label>
-                    <select name="result" class="form-select form-select-sm">
+                    <select aria-label="Result" name="result" class="form-select form-select-sm">
                         <option value="">Any</option>
                         <option value="success" <?php echo $f_result === 'success' ? 'selected' : ''; ?>>Success</option>
                         <option value="failure" <?php echo $f_result === 'failure' ? 'selected' : ''; ?>>Failure</option>
@@ -221,7 +221,7 @@ include __DIR__ . '/inc/header.php';
                 </div>
                 <div class="col-md-2">
                     <label class="form-label small mb-1">Search</label>
-                    <input type="text" name="q" class="form-control form-control-sm"
+                    <input aria-label="Search" type="text" name="q" class="form-control form-control-sm"
                            placeholder="message, user, IP" value="<?php echo htmlspecialchars($f_search); ?>">
                 </div>
                 <div class="col-md-1 d-grid gap-1">
@@ -237,12 +237,12 @@ include __DIR__ . '/inc/header.php';
             <table class="table table-sm table-hover align-middle mb-0">
                 <thead>
                     <tr>
-                        <th class="text-nowrap">When</th>
-                        <th>Action</th>
-                        <th>Actor</th>
-                        <th>Source IP</th>
-                        <th>Firewall</th>
-                        <th>Detail</th>
+                        <th scope="col" class="text-nowrap">When</th>
+                        <th scope="col">Action</th>
+                        <th scope="col">Actor</th>
+                        <th scope="col">Source IP</th>
+                        <th scope="col">Firewall</th>
+                        <th scope="col">Detail</th>
                     </tr>
                 </thead>
                 <tbody>

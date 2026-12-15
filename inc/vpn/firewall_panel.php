@@ -64,7 +64,7 @@ if (!function_exists('vpn_firewall_panel')) {
         $canAlert = function_exists('can') && can('alert.manage');
         ?>
         <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-          <h3 class="section-title mb-0">VPN</h3>
+          <h2 class="section-title h3 mb-0">VPN</h2>
           <?php if (!$d['error']): ?>
             <span class="status-badge tone-neutral"><?= (int)$d['counts']['total'] ?> tunnel<?= $d['counts']['total'] === 1 ? '' : 's' ?></span>
             <?php if ($d['counts']['up']): ?><span class="status-badge tone-success"><?= (int)$d['counts']['up'] ?> up</span><?php endif; ?>

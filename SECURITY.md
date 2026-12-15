@@ -292,6 +292,17 @@ Regression suites: `tests/scope_api_test.php`, `tests/scope_lists_test.php`, `te
 
 Configuration search and the drift view never display or match secret values (`inc/config_secrets.php`), for any role.
 
+## Public API tokens
+
+The read-only REST API under `api/v1/` ([docs/API.md](docs/API.md)) is off unless an administrator turns it on, and
+accepts only `Authorization: Bearer` personal access tokens: never a session cookie, so it needs no CSRF protection.
+Creating a token asks for the password and, when enrolled, a second-factor code; only its SHA-256 is stored and it is
+shown once. A token acts as its user as the user is now: an inactive account, a role change or a narrower customer
+scope applies to the next request, and out-of-scope objects are 404s identical to missing ones. Output is built from
+field allowlists (no credentials, keys, hashes, hardware ids or network addresses) and passed through a secret
+scrubber. Requests are rate-limited per token, failed authentications per address; creation, revocation and refused
+requests are audited, and tokens never are. Regression suite: `tests/public_api_test.php`.
+
 ---
 
 ## Sessions

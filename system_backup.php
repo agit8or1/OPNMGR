@@ -128,7 +128,7 @@ require_once 'inc/header.php';
 <div class="alert alert-<?php echo htmlspecialchars($messageType); ?> alert-dismissible fade show" role="alert">
     <?php echo htmlspecialchars($message); ?>
     <?php if ($manualSteps !== ''): ?><pre class="mt-2 mb-0"><code><?php echo htmlspecialchars($manualSteps); ?></code></pre><?php endif; ?>
-    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
 </div>
 <?php endif; ?>
 
@@ -136,7 +136,7 @@ require_once 'inc/header.php';
     <!-- Create Backup Card -->
     <div class="col-md-6">
         <div class="card">
-            <h4><i class="fa fa-plus-circle me-2"></i> Create New Backup</h4>
+            <h2 class="h4"><i class="fa fa-plus-circle me-2"></i> Create New Backup</h2>
             <p class="text-muted">
                 This will create a compressed backup containing:
             </p>
@@ -164,7 +164,7 @@ require_once 'inc/header.php';
     <!-- Backup Statistics Card -->
     <div class="col-md-6">
         <div class="card">
-            <h4><i class="fa fa-chart-bar me-2"></i> Backup Statistics</h4>
+            <h2 class="h4"><i class="fa fa-chart-bar me-2"></i> Backup Statistics</h2>
             
             <div class="row text-center mt-3">
                 <div class="col-6 mb-3">
@@ -203,7 +203,7 @@ require_once 'inc/header.php';
 
 <!-- Upload Backup for Restore -->
 <div class="card mt-4">
-    <h4><i class="fa fa-cloud-upload-alt me-2"></i> Upload Backup to Restore</h4>
+    <h3 class="h4"><i class="fa fa-cloud-upload-alt me-2"></i> Upload Backup to Restore</h3>
     <p class="text-muted">
         Upload a backup file from another OPNManager installation or a previously downloaded backup for disaster recovery.
     </p>
@@ -250,7 +250,7 @@ require_once 'inc/header.php';
 
 <!-- Existing Backups -->
 <div class="card mt-4">
-    <h4><i class="fa fa-list me-2"></i> Existing Backups</h4>
+    <h3 class="h4"><i class="fa fa-list me-2"></i> Existing Backups</h3>
     
     <?php if (empty($backups)): ?>
         <div class="alert alert-info">
@@ -262,10 +262,10 @@ require_once 'inc/header.php';
             <table class="table table-striped">
                 <thead>
                     <tr>
-                        <th>Filename</th>
-                        <th>Date Created</th>
-                        <th>Size</th>
-                        <th>Actions</th>
+                        <th scope="col">Filename</th>
+                        <th scope="col">Date Created</th>
+                        <th scope="col">Size</th>
+                        <th scope="col">Actions</th>
                     </tr>
                 </thead>
                 <tbody>

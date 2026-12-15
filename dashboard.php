@@ -153,8 +153,8 @@ $v = rawurlencode(APP_VERSION);
 
   <div id="dashBanners"></div>
   <div class="dash-kpi-bar" id="dashKpiBar"></div>
-  <div class="dash-kpis" id="dashKpis" role="list" aria-label="Summary"></div>
-  <div class="grid-stack dash-grid" id="dashGrid" aria-label="Dashboard widgets"></div>
+  <div class="dash-kpis" id="dashKpis" role="group" aria-label="Summary"></div>
+  <div class="grid-stack dash-grid" id="dashGrid" role="region" aria-label="Dashboard widgets"></div>
   <div class="visually-hidden" aria-live="polite" id="dashLive"></div>
 </div>
 
@@ -188,7 +188,7 @@ $v = rawurlencode(APP_VERSION);
 <div class="modal fade" id="dashDialog" tabindex="-1" aria-labelledby="dashDialogTitle" aria-hidden="true">
   <div class="modal-dialog"><div class="modal-content">
     <form id="dashDialogForm">
-      <div class="modal-header"><h2 class="modal-title h5" id="dashDialogTitle"></h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-header"><h2 class="modal-title h5" id="dashDialogTitle">Dashboard</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
       <div class="modal-body vstack gap-2" id="dashDialogBody"></div>
       <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary" id="dashDialogOk">OK</button></div>
     </form>

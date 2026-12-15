@@ -1,0 +1,321 @@
+{
+    "opnsense-26.7-edge-sanitized.xml": [],
+    "opnsense-26.7-home-sanitized.xml": [],
+    "pfsense-ce-2.7.2-synthetic.xml": [
+        [
+            "policy:b4e7dabffa",
+            "policy",
+            "warning",
+            "pfsense-ce-2.7.2-synthetic.xml: no firewall rules on tunnel interface(s) ipsec, enc0",
+            [
+                "Rules scanned: 4",
+                "Interfaces checked: ipsec, enc0"
+            ]
+        ],
+        [
+            "policy:6a57849f48",
+            "policy",
+            "warning",
+            "pfsense-ce-2.7.2-synthetic.xml: no firewall rules on tunnel interface(s) openvpn",
+            [
+                "Rules scanned: 4",
+                "Interfaces checked: openvpn"
+            ]
+        ],
+        [
+            "policy:8df6c3fd69",
+            "policy",
+            "warning",
+            "pfsense-ce-2.7.2-synthetic.xml: no firewall rules on tunnel interface(s) opt2, wireguard",
+            [
+                "Rules scanned: 4",
+                "Interfaces checked: opt2, wireguard"
+            ]
+        ]
+    ],
+    "pfsense-plus-25.07-synthetic.xml": [
+        [
+            "policy:b88ed49280",
+            "policy",
+            "warning",
+            "pfsense-plus-25.07-synthetic.xml: no firewall rules on tunnel interface(s) ipsec, enc0",
+            [
+                "Rules scanned: 4",
+                "Interfaces checked: ipsec, enc0"
+            ]
+        ],
+        [
+            "policy:699df896f3",
+            "policy",
+            "warning",
+            "pfsense-plus-25.07-synthetic.xml: no firewall rules on tunnel interface(s) openvpn",
+            [
+                "Rules scanned: 4",
+                "Interfaces checked: openvpn"
+            ]
+        ],
+        [
+            "policy:d693735abd",
+            "policy",
+            "warning",
+            "pfsense-plus-25.07-synthetic.xml: no firewall rules on tunnel interface(s) opt2, wireguard",
+            [
+                "Rules scanned: 4",
+                "Interfaces checked: opt2, wireguard"
+            ]
+        ]
+    ],
+    "opnsense-26.7-edge-sanitized.xml+opnsense-26.7-home-sanitized.xml": [],
+    "opnsense-26.7-edge-sanitized.xml+pfsense-ce-2.7.2-synthetic.xml": [
+        [
+            "policy:b4e7dabffa",
+            "policy",
+            "warning",
+            "pfsense-ce-2.7.2-synthetic.xml: no firewall rules on tunnel interface(s) ipsec, enc0",
+            [
+                "Rules scanned: 4",
+                "Interfaces checked: ipsec, enc0"
+            ]
+        ],
+        [
+            "policy:6a57849f48",
+            "policy",
+            "warning",
+            "pfsense-ce-2.7.2-synthetic.xml: no firewall rules on tunnel interface(s) openvpn",
+            [
+                "Rules scanned: 4",
+                "Interfaces checked: openvpn"
+            ]
+        ],
+        [
+            "policy:8df6c3fd69",
+            "policy",
+            "warning",
+            "pfsense-ce-2.7.2-synthetic.xml: no firewall rules on tunnel interface(s) opt2, wireguard",
+            [
+                "Rules scanned: 4",
+                "Interfaces checked: opt2, wireguard"
+            ]
+        ]
+    ],
+    "opnsense-26.7-edge-sanitized.xml+pfsense-plus-25.07-synthetic.xml": [
+        [
+            "policy:b88ed49280",
+            "policy",
+            "warning",
+            "pfsense-plus-25.07-synthetic.xml: no firewall rules on tunnel interface(s) ipsec, enc0",
+            [
+                "Rules scanned: 4",
+                "Interfaces checked: ipsec, enc0"
+            ]
+        ],
+        [
+            "policy:699df896f3",
+            "policy",
+            "warning",
+            "pfsense-plus-25.07-synthetic.xml: no firewall rules on tunnel interface(s) openvpn",
+            [
+                "Rules scanned: 4",
+                "Interfaces checked: openvpn"
+            ]
+        ],
+        [
+            "policy:d693735abd",
+            "policy",
+            "warning",
+            "pfsense-plus-25.07-synthetic.xml: no firewall rules on tunnel interface(s) opt2, wireguard",
+            [
+                "Rules scanned: 4",
+                "Interfaces checked: opt2, wireguard"
+            ]
+        ]
+    ],
+    "opnsense-26.7-home-sanitized.xml+pfsense-ce-2.7.2-synthetic.xml": [
+        [
+            "policy:b4e7dabffa",
+            "policy",
+            "warning",
+            "pfsense-ce-2.7.2-synthetic.xml: no firewall rules on tunnel interface(s) ipsec, enc0",
+            [
+                "Rules scanned: 4",
+                "Interfaces checked: ipsec, enc0"
+            ]
+        ],
+        [
+            "policy:6a57849f48",
+            "policy",
+            "warning",
+            "pfsense-ce-2.7.2-synthetic.xml: no firewall rules on tunnel interface(s) openvpn",
+            [
+                "Rules scanned: 4",
+                "Interfaces checked: openvpn"
+            ]
+        ],
+        [
+            "policy:8df6c3fd69",
+            "policy",
+            "warning",
+            "pfsense-ce-2.7.2-synthetic.xml: no firewall rules on tunnel interface(s) opt2, wireguard",
+            [
+                "Rules scanned: 4",
+                "Interfaces checked: opt2, wireguard"
+            ]
+        ]
+    ],
+    "opnsense-26.7-home-sanitized.xml+pfsense-plus-25.07-synthetic.xml": [
+        [
+            "policy:b88ed49280",
+            "policy",
+            "warning",
+            "pfsense-plus-25.07-synthetic.xml: no firewall rules on tunnel interface(s) ipsec, enc0",
+            [
+                "Rules scanned: 4",
+                "Interfaces checked: ipsec, enc0"
+            ]
+        ],
+        [
+            "policy:699df896f3",
+            "policy",
+            "warning",
+            "pfsense-plus-25.07-synthetic.xml: no firewall rules on tunnel interface(s) openvpn",
+            [
+                "Rules scanned: 4",
+                "Interfaces checked: openvpn"
+            ]
+        ],
+        [
+            "policy:d693735abd",
+            "policy",
+            "warning",
+            "pfsense-plus-25.07-synthetic.xml: no firewall rules on tunnel interface(s) opt2, wireguard",
+            [
+                "Rules scanned: 4",
+                "Interfaces checked: opt2, wireguard"
+            ]
+        ]
+    ],
+    "pfsense-ce-2.7.2-synthetic.xml+pfsense-plus-25.07-synthetic.xml": [
+        [
+            "policy:b4e7dabffa",
+            "policy",
+            "warning",
+            "pfsense-ce-2.7.2-synthetic.xml: no firewall rules on tunnel interface(s) ipsec, enc0",
+            [
+                "Rules scanned: 4",
+                "Interfaces checked: ipsec, enc0"
+            ]
+        ],
+        [
+            "policy:6a57849f48",
+            "policy",
+            "warning",
+            "pfsense-ce-2.7.2-synthetic.xml: no firewall rules on tunnel interface(s) openvpn",
+            [
+                "Rules scanned: 4",
+                "Interfaces checked: openvpn"
+            ]
+        ],
+        [
+            "policy:8df6c3fd69",
+            "policy",
+            "warning",
+            "pfsense-ce-2.7.2-synthetic.xml: no firewall rules on tunnel interface(s) opt2, wireguard",
+            [
+                "Rules scanned: 4",
+                "Interfaces checked: opt2, wireguard"
+            ]
+        ],
+        [
+            "policy:b88ed49280",
+            "policy",
+            "warning",
+            "pfsense-plus-25.07-synthetic.xml: no firewall rules on tunnel interface(s) ipsec, enc0",
+            [
+                "Rules scanned: 4",
+                "Interfaces checked: ipsec, enc0"
+            ]
+        ],
+        [
+            "policy:699df896f3",
+            "policy",
+            "warning",
+            "pfsense-plus-25.07-synthetic.xml: no firewall rules on tunnel interface(s) openvpn",
+            [
+                "Rules scanned: 4",
+                "Interfaces checked: openvpn"
+            ]
+        ],
+        [
+            "policy:d693735abd",
+            "policy",
+            "warning",
+            "pfsense-plus-25.07-synthetic.xml: no firewall rules on tunnel interface(s) opt2, wireguard",
+            [
+                "Rules scanned: 4",
+                "Interfaces checked: opt2, wireguard"
+            ]
+        ]
+    ],
+    "opnsense-26.7-edge-sanitized.xml+opnsense-26.7-home-sanitized.xml+pfsense-ce-2.7.2-synthetic.xml+pfsense-plus-25.07-synthetic.xml": [
+        [
+            "policy:b4e7dabffa",
+            "policy",
+            "warning",
+            "pfsense-ce-2.7.2-synthetic.xml: no firewall rules on tunnel interface(s) ipsec, enc0",
+            [
+                "Rules scanned: 4",
+                "Interfaces checked: ipsec, enc0"
+            ]
+        ],
+        [
+            "policy:6a57849f48",
+            "policy",
+            "warning",
+            "pfsense-ce-2.7.2-synthetic.xml: no firewall rules on tunnel interface(s) openvpn",
+            [
+                "Rules scanned: 4",
+                "Interfaces checked: openvpn"
+            ]
+        ],
+        [
+            "policy:8df6c3fd69",
+            "policy",
+            "warning",
+            "pfsense-ce-2.7.2-synthetic.xml: no firewall rules on tunnel interface(s) opt2, wireguard",
+            [
+                "Rules scanned: 4",
+                "Interfaces checked: opt2, wireguard"
+            ]
+        ],
+        [
+            "policy:b88ed49280",
+            "policy",
+            "warning",
+            "pfsense-plus-25.07-synthetic.xml: no firewall rules on tunnel interface(s) ipsec, enc0",
+            [
+                "Rules scanned: 4",
+                "Interfaces checked: ipsec, enc0"
+            ]
+        ],
+        [
+            "policy:699df896f3",
+            "policy",
+            "warning",
+            "pfsense-plus-25.07-synthetic.xml: no firewall rules on tunnel interface(s) openvpn",
+            [
+                "Rules scanned: 4",
+                "Interfaces checked: openvpn"
+            ]
+        ],
+        [
+            "policy:d693735abd",
+            "policy",
+            "warning",
+            "pfsense-plus-25.07-synthetic.xml: no firewall rules on tunnel interface(s) opt2, wireguard",
+            [
+                "Rules scanned: 4",
+                "Interfaces checked: opt2, wireguard"
+            ]
+        ]
+    ]
+}

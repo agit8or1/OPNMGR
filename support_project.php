@@ -21,7 +21,7 @@ require_once __DIR__ . '/inc/header.php';
                 <div class="text-center mb-3">
                     <i class="fas fa-heart fa-3x support-icon-pending"></i>
                 </div>
-                <h4 class="text-center">GitHub Sponsors</h4>
+                <h2 class="h4 text-center">GitHub Sponsors</h2>
                 <p class="text-center">
                     Sponsor the project directly on GitHub. Your support helps fund new features, bug fixes, and ongoing maintenance.
                 </p>
@@ -38,7 +38,7 @@ require_once __DIR__ . '/inc/header.php';
                 <div class="text-center mb-3">
                     <i class="fas fa-star fa-3x text-warning"></i>
                 </div>
-                <h4 class="text-center">Star on GitHub</h4>
+                <h2 class="h4 text-center">Star on GitHub</h2>
                 <p class="text-center">
                     Give us a star on GitHub! It helps increase visibility and shows other users this project is valuable.
                 </p>
@@ -55,7 +55,7 @@ require_once __DIR__ . '/inc/header.php';
                 <div class="text-center mb-3">
                     <i class="fas fa-briefcase fa-3x text-info"></i>
                 </div>
-                <h4 class="text-center">Support My Business</h4>
+                <h2 class="h4 text-center">Support My Business</h2>
                 <p class="text-center">
                     Need IT services, consulting, or managed solutions? Supporting the business helps fund continued development of this project.
                 </p>
@@ -73,9 +73,9 @@ require_once __DIR__ . '/inc/header.php';
         <div class="col-12">
             <div class="card card-dark">
                 <div class="card-body text-center">
-                    <h3 class="mb-3">
+                    <h2 class="h3 mb-3">
                         <i class="fas fa-heart text-danger me-2"></i>Thank You!
-                    </h3>
+                    </h2>
                     <p class="mb-0">
                         Your support makes a difference. Thank you for being part of the OPNMGR community.
                     </p>

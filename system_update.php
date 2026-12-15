@@ -136,7 +136,7 @@ include __DIR__ . '/inc/header.php';
     <div class="row mb-4">
         <div class="col-md-6">
             <div class="update-card">
-                <h5 class="mb-3"><i class="fas fa-code-branch me-2"></i>Current Version</h5>
+                <h2 class="h5 mb-3"><i class="fas fa-code-branch me-2"></i>Current Version</h2>
                 <div class="text-center">
                     <span class="version-badge bg-primary">
                         <?php echo htmlspecialchars($current_version); ?>
@@ -154,7 +154,7 @@ include __DIR__ . '/inc/header.php';
 
         <div class="col-md-6">
             <div class="update-card">
-                <h5 class="mb-3"><i class="fas fa-info-circle me-2"></i>Repository Info</h5>
+                <h2 class="h5 mb-3"><i class="fas fa-info-circle me-2"></i>Repository Info</h2>
                 <dl class="row mb-0">
                     <dt class="col-sm-4">Repository:</dt>
                     <dd class="col-sm-8">
@@ -180,7 +180,7 @@ include __DIR__ . '/inc/header.php';
 
     <?php if ($update_available): ?>
         <div class="warning-box" id="update-prompt">
-            <h5 class="text-warning mb-2"><i class="fas fa-exclamation-triangle me-2"></i>Update Available</h5>
+            <h2 class="h5 text-warning mb-2"><i class="fas fa-exclamation-triangle me-2"></i>Update Available</h2>
             <p class="mb-3">A new version is available. Before updating:</p>
             <ul class="mb-3">
                 <li>A database backup will be created automatically</li>
@@ -198,7 +198,7 @@ include __DIR__ . '/inc/header.php';
     <div class="row mb-4" id="update-progress" style="display: none;">
         <div class="col-12">
             <div class="update-card">
-                <h5 class="mb-3"><i class="fas fa-terminal me-2"></i>Update Progress</h5>
+                <h2 class="h5 mb-3"><i class="fas fa-terminal me-2"></i>Update Progress</h2>
                 <div id="progress-steps">
                     <div class="progress-step" id="step-backup_dir">
                         <i class="fas fa-circle text-muted me-2 step-icon"></i>
@@ -245,9 +245,9 @@ include __DIR__ . '/inc/header.php';
                     <div class="progress progress-sm">
                         <div class="progress-bar bg-primary update-progress-bar" id="update-progress-bar" role="progressbar" style="width: 0%;"></div>
                     </div>
-                    <small id="progress-text" class="text-muted mt-1 d-block">Starting update...</small>
+                    <small id="progress-text" class="text-muted mt-1 d-block" role="status">Starting update...</small>
                 </div>
-                <div class="mt-3" id="update-result" style="display: none;"></div>
+                <div class="mt-3" id="update-result" role="status" style="display: none;"></div>
             </div>
         </div>
     </div>
@@ -256,7 +256,7 @@ include __DIR__ . '/inc/header.php';
         <div class="row mb-4">
             <div class="col-12">
                 <div class="update-card">
-                    <h5 class="mb-3"><i class="fas fa-list me-2"></i>Recent Changes</h5>
+                    <h2 class="h5 mb-3"><i class="fas fa-list me-2"></i>Recent Changes</h2>
                     <?php foreach (array_slice($commit_log, 0, 10) as $commit): ?>
                         <div class="commit-item">
                             <div class="d-flex justify-content-between align-items-start mb-2">
@@ -307,7 +307,7 @@ include __DIR__ . '/inc/header.php';
     <div class="row">
         <div class="col-12">
             <div class="update-card">
-                <h5 class="mb-3"><i class="fas fa-question-circle me-2"></i>Manual Update</h5>
+                <h2 class="h5 mb-3"><i class="fas fa-question-circle me-2"></i>Manual Update</h2>
                 <p>If the automatic update fails, you can update manually:</p>
                 <div class="update-log">
 cd <?php echo htmlspecialchars(__DIR__); ?>

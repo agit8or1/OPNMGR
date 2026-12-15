@@ -79,9 +79,9 @@ include __DIR__ . '/inc/header.php';
             <div id="tab-table" class="d-none card"><div class="table-responsive">
                 <table class="table table-sm table-hover mb-0 align-middle">
                     <thead><tr>
-                        <th data-sort="name" role="button">Tunnel</th><th data-sort="protocol" role="button">Protocol</th>
-                        <th data-sort="kind" role="button">Type</th><th data-sort="state" role="button">State</th>
-                        <th data-sort="relationship" role="button">Relationship</th><th data-sort="activity" role="button">Last activity</th><th>Findings</th>
+                        <th scope="col" data-sort="name" role="button">Tunnel</th><th scope="col" data-sort="protocol" role="button">Protocol</th>
+                        <th scope="col" data-sort="kind" role="button">Type</th><th scope="col" data-sort="state" role="button">State</th>
+                        <th scope="col" data-sort="relationship" role="button">Relationship</th><th scope="col" data-sort="activity" role="button">Last activity</th><th scope="col">Findings</th>
                     </tr></thead>
                     <tbody id="vpn-rows"></tbody>
                 </table></div></div>

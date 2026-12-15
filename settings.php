@@ -258,7 +258,7 @@ include __DIR__ . '/inc/header.php';
         <div class="mb-2">
           <i class="fas fa-wand-magic-sparkles fa-2x text-info"></i>
         </div>
-        <h6 class="card-title">AI Analysis</h6>
+        <h2 class="h6 card-title">AI Analysis</h2>
         <p class="card-text text-muted small">
           <?php
           // Say whether it is on, because it is off by default and the page is
@@ -283,7 +283,7 @@ include __DIR__ . '/inc/header.php';
         <div class="mb-2">
           <i class="fas fa-heartbeat fa-2x text-danger"></i>
         </div>
-        <h6 class="card-title">Manager Health</h6>
+        <h2 class="h6 card-title">Manager Health</h2>
         <p class="card-text text-muted small">This server, not the fleet</p>
         <a href="health_monitor.php" class="btn btn-danger btn-sm w-100">
           <i class="fas fa-stethoscope me-1"></i>Open
@@ -319,7 +319,7 @@ include __DIR__ . '/inc/header.php';
   <div class="col-md-6" id="server_location">
     <div class="card h-100">
       <div class="card-body p-3">
-        <h6 class="card-title"><i class="fas fa-location-dot me-2 text-info"></i>Management server location</h6>
+        <h2 class="h6 card-title"><i class="fas fa-location-dot me-2 text-info"></i>Management server location</h2>
         <p class="card-text text-muted small mb-2">Where this server appears on the dashboard map.
           <?= $sl_cur ? 'Now: <strong>' . htmlspecialchars($sl_cur['label']) . '</strong> (' . htmlspecialchars(sprintf('%.4f, %.4f', $sl_cur['latitude'], $sl_cur['longitude'])) . ').'
                       : 'Now: automatic, from the server\'s public IP address (often the hosting provider\'s location).' ?></p>
@@ -353,7 +353,7 @@ include __DIR__ . '/inc/header.php';
   <div class="col-md-6" id="change_approval">
     <div class="card h-100">
       <div class="card-body p-3">
-        <h6 class="card-title"><i class="fas fa-user-check me-2 text-info"></i>Change approval</h6>
+        <h2 class="h6 card-title"><i class="fas fa-user-check me-2 text-info"></i>Change approval</h2>
         <p class="card-text text-muted small mb-2">Every change to a firewall (policies, security profiles, VPNs) is planned, then approved, then applied.
           Two-person approval stops the person who planned a change from also approving it. High impact means management restrictions,
           IP reputation or geographic blocking, site-to-site tunnels, the emergency table, block rules, or three or more firewalls at once.
@@ -377,7 +377,7 @@ include __DIR__ . '/inc/header.php';
   <div class="col-md-6" id="map_tiles">
     <div class="card h-100">
       <div class="card-body p-3">
-        <h6 class="card-title"><i class="fas fa-map me-2 text-info"></i>Dashboard map tiles</h6>
+        <h2 class="h6 card-title"><i class="fas fa-map me-2 text-info"></i>Dashboard map tiles</h2>
         <p class="card-text text-muted small mb-2">The background of the dashboard's Locations map. Now:
           <strong><?= htmlspecialchars(['osm' => 'OpenStreetMap', 'custom' => 'custom provider', 'self' => 'self-hosted tiles', 'disabled' => 'turned off (locations list)'][$mt['mode']]) ?></strong>.
           <?php if (!empty($mts['dashboard_map_last_ok'])): ?>Last tiles loaded by a browser: <?= htmlspecialchars($mts['dashboard_map_last_ok']) ?>.<?php endif; ?>
@@ -450,12 +450,12 @@ include __DIR__ . '/inc/header.php';
   <div class="col-md-6">
     <div class="card h-100">
       <div class="card-body p-3">
-        <h6 class="card-title">
+        <h2 class="h6 card-title">
           <i class="fas fa-download me-2 text-info"></i>Agent Updates
           <?php if ($ar_behind > 0): ?>
             <span class="badge bg-warning text-dark ms-1"><?= $ar_behind ?> behind</span>
           <?php endif ?>
-        </h6>
+        </h2>
         <p class="card-text text-muted small mb-2">
           Published <strong>v<?= htmlspecialchars($ar_state['version']) ?></strong>,
           stage <strong><?= htmlspecialchars($ar_state['stage']) ?></strong><?php
@@ -512,7 +512,7 @@ include __DIR__ . '/inc/header.php';
   <div class="col-md-6">
     <div class="card h-100">
       <div class="card-body p-3">
-        <h6 class="card-title"><i class="fas fa-shield-alt me-2 text-danger"></i>Security Policy</h6>
+        <h2 class="h6 card-title"><i class="fas fa-shield-alt me-2 text-danger"></i>Security Policy</h2>
         <form method="POST" class="mb-0">
           <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
           <input type="hidden" name="save_security_policy" value="1">
@@ -549,7 +549,7 @@ include __DIR__ . '/inc/header.php';
         <div class="mb-2">
           <i class="fas fa-sync-alt fa-2x text-primary"></i>
         </div>
-        <h6 class="card-title">System Update</h6>
+        <h2 class="h6 card-title">System Update</h2>
         <p class="card-text text-muted small">Update OPNManager itself</p>
         <a href="system_update.php" class="btn btn-primary btn-sm w-100">
           <i class="fas fa-download me-1"></i>Check
@@ -566,7 +566,7 @@ include __DIR__ . '/inc/header.php';
         <div class="mb-2">
           <i class="fas fa-certificate fa-2x text-success"></i>
         </div>
-        <h6 class="card-title">ACME / Certificates</h6>
+        <h2 class="h6 card-title">ACME / Certificates</h2>
         <p class="card-text text-muted small">SSL certificates</p>
         <a href="acme.php" class="btn btn-success btn-sm w-100">
           <i class="fas fa-cog me-1"></i>Configure
@@ -582,7 +582,7 @@ include __DIR__ . '/inc/header.php';
         <div class="mb-2">
           <i class="fas fa-key fa-2x text-warning"></i>
         </div>
-        <h6 class="card-title">Agent authentication</h6>
+        <h2 class="h6 card-title">Agent authentication</h2>
         <p class="card-text text-muted small">Signing mode, inventory, exemptions, rotation</p>
         <a href="agent_authentication.php" class="btn btn-warning btn-sm w-100">
           <i class="fas fa-cog me-1"></i>Configure
@@ -598,7 +598,7 @@ include __DIR__ . '/inc/header.php';
         <div class="mb-2">
           <i class="fas fa-bell fa-2x text-warning"></i>
         </div>
-        <h6 class="card-title">Alert Settings</h6>
+        <h2 class="h6 card-title">Alert Settings</h2>
         <p class="card-text text-muted small">Email alerts</p>
         <a href="alerts.php" class="btn btn-warning btn-sm w-100">
           <i class="fas fa-cog me-1"></i>Configure
@@ -614,7 +614,7 @@ include __DIR__ . '/inc/header.php';
         <div class="mb-2">
           <i class="fas fa-database fa-2x text-primary"></i>
         </div>
-        <h6 class="card-title">Backup Retention</h6>
+        <h2 class="h6 card-title">Backup Retention</h2>
         <p class="card-text text-muted small">Backup settings</p>
         <button class="btn btn-primary btn-sm w-100" data-bs-toggle="modal" data-bs-target="#backupRetentionModal">
           <i class="fas fa-cog me-1"></i>Configure
@@ -630,7 +630,7 @@ include __DIR__ . '/inc/header.php';
         <div class="mb-2">
           <i class="fas fa-palette fa-2x text-info"></i>
         </div>
-        <h6 class="card-title">Branding</h6>
+        <h2 class="h6 card-title">Branding</h2>
         <p class="card-text text-muted small">Colors & logo</p>
         <a href="branding.php" class="btn btn-info btn-sm w-100">
           <i class="fas fa-cog me-1"></i>Configure
@@ -646,7 +646,7 @@ include __DIR__ . '/inc/header.php';
         <div class="mb-2">
           <i class="fas fa-shield-alt fa-2x text-danger"></i>
         </div>
-        <h6 class="card-title">Fail2Ban</h6>
+        <h2 class="h6 card-title">Fail2Ban</h2>
         <p class="card-text text-muted small">IP blocking</p>
         <a href="fail2ban.php" class="btn btn-danger btn-sm w-100">
           <i class="fas fa-cog me-1"></i>Configure
@@ -662,7 +662,7 @@ include __DIR__ . '/inc/header.php';
         <div class="mb-2">
           <i class="fas fa-globe fa-2x text-danger"></i>
         </div>
-        <h6 class="card-title">Geographic restrictions</h6>
+        <h2 class="h6 card-title">Geographic restrictions</h2>
         <p class="card-text text-muted small">Country-based blocking (Security Center)</p>
         <a href="security_geo.php" class="btn btn-danger btn-sm w-100">
           <i class="fas fa-ban me-1"></i>Configure
@@ -678,7 +678,7 @@ include __DIR__ . '/inc/header.php';
         <div class="mb-2">
           <i class="fas fa-cog fa-2x text-secondary"></i>
         </div>
-        <h6 class="card-title">General Settings</h6>
+        <h2 class="h6 card-title">General Settings</h2>
         <p class="card-text text-muted small">Timezone & preferences</p>
         <a href="#generalSettings" data-bs-toggle="modal" class="btn btn-secondary btn-sm w-100">
           <i class="fas fa-cog me-1"></i>Configure
@@ -694,7 +694,7 @@ include __DIR__ . '/inc/header.php';
         <div class="mb-2">
           <i class="fas fa-envelope fa-2x text-info"></i>
         </div>
-        <h6 class="card-title">SMTP Settings</h6>
+        <h2 class="h6 card-title">SMTP Settings</h2>
         <?php
         // The card said only "Email server", so the page gave no hint which
         // server. This installation spent a long time pointed at a mail
@@ -735,7 +735,7 @@ include __DIR__ . '/inc/header.php';
         <div class="mb-2">
           <i class="fas fa-archive fa-2x text-success"></i>
         </div>
-        <h6 class="card-title">System Backup</h6>
+        <h2 class="h6 card-title">System Backup</h2>
         <p class="card-text text-muted small">Backup & restore</p>
         <a href="system_backup.php" class="btn btn-success btn-sm w-100">
           <i class="fas fa-cog me-1"></i>Configure
@@ -751,7 +751,7 @@ include __DIR__ . '/inc/header.php';
         <div class="mb-2">
           <i class="fas fa-network-wired fa-2x text-info"></i>
         </div>
-        <h6 class="card-title">Tunnel Management</h6>
+        <h2 class="h6 card-title">Tunnel Management</h2>
         <p class="card-text text-muted small">SSH tunnels</p>
         <button class="btn btn-info btn-sm w-100" data-bs-toggle="modal" data-bs-target="#tunnelManagementModal" onclick="loadTunnelData()">
           <i class="fas fa-network-wired me-1"></i>Manage
@@ -767,7 +767,7 @@ include __DIR__ . '/inc/header.php';
         <div class="mb-2">
           <i class="fas fa-shield-alt fa-2x text-danger"></i>
         </div>
-        <h6 class="card-title">Security Scanner</h6>
+        <h2 class="h6 card-title">Security Scanner</h2>
         <p class="card-text text-muted small">Snyk vulnerability scanning</p>
         <a href="security_scan.php" class="btn btn-danger btn-sm w-100">
           <i class="fas fa-shield-alt me-1"></i>Open Dashboard
@@ -781,14 +781,14 @@ include __DIR__ . '/inc/header.php';
 
 
 <!-- General Settings Modal -->
-<div class="modal fade" id="generalSettings" tabindex="-1">
+<div class="modal fade" id="generalSettings" tabindex="-1" aria-labelledby="generalSettings-title">
   <div class="modal-dialog modal-lg">
     <div class="modal-content border-secondary">
       <div class="modal-header border-secondary">
-        <h5 class="modal-title">
+        <h2 id="generalSettings-title" class="h5 modal-title">
           <i class="fas fa-cog me-2 text-info"></i>General Settings
-        </h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <form method="post">
         <div class="modal-body">
@@ -850,7 +850,7 @@ include __DIR__ . '/inc/header.php';
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
       <div class="modal-header border-secondary">
-        <h5 class="modal-title" id="backupRetentionModalLabel">Backup Retention Configuration</h5>
+        <h2 class="h5 modal-title" id="backupRetentionModalLabel">Backup Retention Configuration</h2>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <form method="post">
@@ -905,9 +905,9 @@ const csrfToken = '<?php echo csrf_token(); ?>';
   <div class="modal-dialog modal-xl">
     <div class="modal-content">
       <div class="modal-header border-secondary">
-        <h5 class="modal-title" id="tunnelManagementModalLabel">
+        <h2 class="h5 modal-title" id="tunnelManagementModalLabel">
           <i class="fas fa-network-wired me-2"></i>Tunnel Management
-        </h5>
+        </h2>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
@@ -922,7 +922,7 @@ const csrfToken = '<?php echo csrf_token(); ?>';
           <div class="col-md-3">
             <div class="card">
               <div class="card-body text-center">
-                <h3 id="summary-total" class="mb-0">-</h3>
+                <div id="summary-total" class="h3 mb-0">-</div>
                 <small class="text-muted">Total Sessions</small>
               </div>
             </div>
@@ -930,7 +930,7 @@ const csrfToken = '<?php echo csrf_token(); ?>';
           <div class="col-md-3">
             <div class="card bg-success">
               <div class="card-body text-center">
-                <h3 id="summary-active" class="mb-0">-</h3>
+                <div id="summary-active" class="h3 mb-0">-</div>
                 <small>Active Tunnels</small>
               </div>
             </div>
@@ -938,7 +938,7 @@ const csrfToken = '<?php echo csrf_token(); ?>';
           <div class="col-md-3">
             <div class="card bg-danger">
               <div class="card-body text-center">
-                <h3 id="summary-zombies" class="mb-0">-</h3>
+                <div id="summary-zombies" class="h3 mb-0">-</div>
                 <small>Zombie Tunnels</small>
               </div>
             </div>
@@ -946,7 +946,7 @@ const csrfToken = '<?php echo csrf_token(); ?>';
           <div class="col-md-3">
             <div class="card bg-warning">
               <div class="card-body text-center">
-                <h3 id="summary-incomplete" class="mb-0">-</h3>
+                <div id="summary-incomplete" class="h3 mb-0">-</div>
                 <small>Incomplete</small>
               </div>
             </div>
@@ -971,14 +971,14 @@ const csrfToken = '<?php echo csrf_token(); ?>';
           <table class="table table-striped table-hover">
             <thead>
               <tr>
-                <th>Session</th>
-                <th>Firewall</th>
-                <th>Ports</th>
-                <th>Status</th>
-                <th>Age</th>
-                <th>SSH</th>
-                <th>Nginx</th>
-                <th>Actions</th>
+                <th scope="col">Session</th>
+                <th scope="col">Firewall</th>
+                <th scope="col">Ports</th>
+                <th scope="col">Status</th>
+                <th scope="col">Age</th>
+                <th scope="col">SSH</th>
+                <th scope="col">Nginx</th>
+                <th scope="col">Actions</th>
               </tr>
             </thead>
             <tbody id="tunnels-table-body">

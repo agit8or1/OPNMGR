@@ -664,9 +664,9 @@
               "$description": "Text and icons on the solid fill."
             },
             "text": {
-              "$value": "{primitive.color.green.700}",
+              "$value": "{primitive.color.green.800}",
               "$type": "color",
-              "$description": "Status text and icons on page, surface and subtle grounds."
+              "$description": "Status text and icons on page, surface, sunken and subtle grounds (green.800: green.700 was 4.46:1 on sunken, found by axe-core in 3.122)."
             },
             "graphic": {
               "$value": "{primitive.color.green.700}",
@@ -3786,6 +3786,90 @@
         "bg": "text.primary",
         "min": 4.5,
         "use": "text (tooltip: inverse text on primary-text fill)"
+      },
+      {
+        "theme": "light",
+        "fg": "status.success.text",
+        "bg": "bg.sunken",
+        "min": 4.5,
+        "use": "text"
+      },
+      {
+        "theme": "light",
+        "fg": "status.warning.text",
+        "bg": "bg.sunken",
+        "min": 4.5,
+        "use": "text"
+      },
+      {
+        "theme": "light",
+        "fg": "status.danger.text",
+        "bg": "bg.sunken",
+        "min": 4.5,
+        "use": "text"
+      },
+      {
+        "theme": "light",
+        "fg": "status.info.text",
+        "bg": "bg.sunken",
+        "min": 4.5,
+        "use": "text"
+      },
+      {
+        "theme": "light",
+        "fg": "status.pending.text",
+        "bg": "bg.sunken",
+        "min": 4.5,
+        "use": "text"
+      },
+      {
+        "theme": "light",
+        "fg": "status.neutral.text",
+        "bg": "bg.sunken",
+        "min": 4.5,
+        "use": "text"
+      },
+      {
+        "theme": "dark",
+        "fg": "status.success.text",
+        "bg": "bg.sunken",
+        "min": 4.5,
+        "use": "text"
+      },
+      {
+        "theme": "dark",
+        "fg": "status.warning.text",
+        "bg": "bg.sunken",
+        "min": 4.5,
+        "use": "text"
+      },
+      {
+        "theme": "dark",
+        "fg": "status.danger.text",
+        "bg": "bg.sunken",
+        "min": 4.5,
+        "use": "text"
+      },
+      {
+        "theme": "dark",
+        "fg": "status.info.text",
+        "bg": "bg.sunken",
+        "min": 4.5,
+        "use": "text"
+      },
+      {
+        "theme": "dark",
+        "fg": "status.pending.text",
+        "bg": "bg.sunken",
+        "min": 4.5,
+        "use": "text"
+      },
+      {
+        "theme": "dark",
+        "fg": "status.neutral.text",
+        "bg": "bg.sunken",
+        "min": 4.5,
+        "use": "text"
       }
     ]
   },

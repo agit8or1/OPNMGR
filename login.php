@@ -16,7 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $csrf_ok = csrf_verify($_POST['csrf_token'] ?? '');
 
     if (!$csrf_ok) {
-        $message = '<div class="alert alert-danger"><i class="fas fa-exclamation-circle me-2"></i><strong>Session expired</strong><br>Please try signing in again.</div>';
+        $message = '<div class="alert alert-danger" role="alert"><i class="fas fa-exclamation-circle me-2" aria-hidden="true"></i><strong>Session expired</strong><br>Please try signing in again.</div>';
         error_log("SECURITY: login rejected on CSRF failure - Username: {$username}, IP: {$ip_address}");
     }
 
@@ -27,7 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Message already set above; fall through to render the form.
     } elseif ($lockout_status['locked']) {
         $remaining = $lockout_status['remaining_minutes'];
-        $message = '<div class="alert alert-danger"><i class="fas fa-lock me-2"></i><strong>Account Locked</strong><br>Too many failed login attempts. Please try again in ' . $remaining . ' minute' . ($remaining > 1 ? 's' : '') . '.</div>';
+        $message = '<div class="alert alert-danger" role="alert"><i class="fas fa-lock me-2" aria-hidden="true"></i><strong>Account Locked</strong><br>Too many failed login attempts. Please try again in ' . $remaining . ' minute' . ($remaining > 1 ? 's' : '') . '.</div>';
         error_log("SECURITY: Login attempt on locked account - Username: {$username}, IP: {$ip_address}");
     } else {
         $login_result = login($username, $password);
@@ -49,11 +49,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             $attempt_result = $bfp->record_failed_attempt($username, $ip_address);
             if ($attempt_result['locked']) {
-                $message = '<div class="alert alert-danger"><i class="fas fa-exclamation-triangle me-2"></i><strong>Account Locked</strong><br>Maximum login attempts exceeded. Your account has been locked for 15 minutes.</div>';
+                $message = '<div class="alert alert-danger" role="alert"><i class="fas fa-exclamation-triangle me-2" aria-hidden="true"></i><strong>Account Locked</strong><br>Maximum login attempts exceeded. Your account has been locked for 15 minutes.</div>';
                 error_log("SECURITY: Account locked due to failed attempts - Username: {$username}, IP: {$ip_address}, Total Attempts: {$attempt_result['attempts']}");
             } else {
                 $remaining_attempts = MAX_LOGIN_ATTEMPTS - $attempt_result['attempts'];
-                $message = '<div class="alert alert-danger"><i class="fas fa-exclamation-circle me-2"></i><strong>Login Failed</strong><br>Invalid username or password. You have ' . $remaining_attempts . ' attempt' . ($remaining_attempts > 1 ? 's' : '') . ' remaining.</div>';
+                $message = '<div class="alert alert-danger" role="alert"><i class="fas fa-exclamation-circle me-2" aria-hidden="true"></i><strong>Login Failed</strong><br>Invalid username or password. You have ' . $remaining_attempts . ' attempt' . ($remaining_attempts > 1 ? 's' : '') . ' remaining.</div>';
                 error_log("SECURITY: Failed login attempt - Username: {$username}, IP: {$ip_address}, Attempts: {$attempt_result['attempts']}");
             }
         }
@@ -88,9 +88,9 @@ try {
         </ul>
     </div>
 
-    <div class="login-wrapper">
+    <main class="login-wrapper">
         <div class="login-header">
-            <div class="brand-icon"><i class="fas fa-shield-halved"></i></div>
+            <div class="brand-icon" aria-hidden="true"><i class="fas fa-shield-halved"></i></div>
             <h1><?php echo htmlentities($loginBrand) ?></h1>
             <div class="subtitle">Sign in to continue</div>
         </div>
@@ -108,7 +108,7 @@ try {
                     <input type="password" class="form-control" id="password" name="password" required autocomplete="current-password" placeholder="Enter password">
                 </div>
                 <button type="submit" class="btn btn-login">
-                    <i class="fas fa-sign-in-alt me-2"></i>Sign In
+                    <i class="fas fa-sign-in-alt me-2" aria-hidden="true"></i>Sign In
                 </button>
             </form>
         </div>
@@ -116,7 +116,7 @@ try {
         <div class="login-footer">
             Firewall Management Platform
         </div>
-    </div>
+    </main>
 
     <script src="/assets/vendor/bootstrap-5.3.8/js/bootstrap.bundle.min.js"></script>
 </body>

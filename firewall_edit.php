@@ -328,7 +328,7 @@ include __DIR__ . '/inc/header.php';
                             <?php require_once __DIR__ . '/inc/speedtest.php'; $ookla_terms = speedtest_ookla_terms(); ?>
                             <div class="row g-2 mt-1">
                                 <div class="col-md-4">
-                                    <select class="form-select" name="speedtest_engine">
+                                    <select class="form-select" name="speedtest_engine" aria-label="Speed test engine">
                                         <option value="iperf3" <?php echo ($firewall['speedtest_engine'] ?? '') !== 'ookla' ? 'selected' : ''; ?>>Engine: iperf3 (default)</option>
                                         <option value="ookla" <?php echo ($firewall['speedtest_engine'] ?? '') === 'ookla' ? 'selected' : ''; ?> <?php echo $ookla_terms ? '' : 'disabled'; ?>>Engine: Ookla Speedtest CLI<?php echo $ookla_terms ? '' : ' (terms not accepted)'; ?></option>
                                     </select>
@@ -445,7 +445,7 @@ include __DIR__ . '/inc/header.php';
             <!-- Agent Information (Read-only) -->
             <div class="card mt-4">
                 <div class="card-header bg-info">
-                    <h6 class="mb-0"><i class="fas fa-info-circle"></i> Agent Information</h6>
+                    <h2 class="h6 mb-0"><i class="fas fa-info-circle"></i> Agent Information</h2>
                 </div>
                 <div class="card-body">
                     <div class="row">

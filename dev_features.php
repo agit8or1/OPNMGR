@@ -23,13 +23,13 @@ $changelogEntries = getChangelogEntries(5);
         <p class="page-description">Comprehensive documentation of all features, security measures, and development standards.
             <strong>Last Updated:</strong> <?= APP_VERSION_DATE ?> | <strong>Version:</strong> <?= APP_VERSION ?></p>
     </div>
-    <div id="updateStatus" class="alert" style="display: none;"></div>
+    <div id="updateStatus" class="alert" role="status" style="display: none;"></div>
 
     <!-- CURRENT FEATURES -->
     <div class="feature-section">
-        <h2><i class="fas fa-check-circle text-success"></i> Production Features</h2>
+        <h2 class="h2"><i class="fas fa-check-circle text-success"></i> Production Features</h2>
         
-        <h3>Core Firewall Management</h3>
+        <h3 class="h3">Core Firewall Management</h3>
         <ul class="feature-list">
             <li>
                 <strong>Multi-Firewall Dashboard</strong> <span class="feature-badge badge-production">PRODUCTION</span>
@@ -48,7 +48,7 @@ $changelogEntries = getChangelogEntries(5);
             </li>
         </ul>
 
-        <h3>Secure Tunnel Proxy System</h3>
+        <h3 class="h3">Secure Tunnel Proxy System</h3>
         <ul class="feature-list">
             <li>
                 <strong>SSH Tunnel with HTTPS Proxy</strong> <span class="feature-badge badge-production">PRODUCTION</span>
@@ -70,7 +70,7 @@ $changelogEntries = getChangelogEntries(5);
             </li>
         </ul>
 
-        <h3>Configuration Management</h3>
+        <h3 class="h3">Configuration Management</h3>
         <ul class="feature-list">
             <li>
                 <strong>Automated Nightly Backups</strong> <span class="feature-badge badge-production">PRODUCTION</span>
@@ -89,7 +89,7 @@ $changelogEntries = getChangelogEntries(5);
             </li>
         </ul>
 
-        <h3>Rule Management</h3>
+        <h3 class="h3">Rule Management</h3>
         <ul class="feature-list">
             <li>
                 <strong>Firewall Rule Browser</strong> <span class="feature-badge badge-production">PRODUCTION</span>
@@ -106,7 +106,7 @@ $changelogEntries = getChangelogEntries(5);
 
     <!-- UPCOMING FEATURES -->
     <div class="feature-section">
-        <h2><i class="fas fa-calendar-alt text-warning"></i> Planned Features</h2>
+        <h2 class="h2"><i class="fas fa-calendar-alt text-warning"></i> Planned Features</h2>
         
         <ul class="feature-list">
             <li>
@@ -142,10 +142,10 @@ $changelogEntries = getChangelogEntries(5);
 
     <!-- SECURITY STANDARDS -->
     <div class="feature-section">
-        <h2><i class="fas fa-shield-alt text-success"></i> Security Standards & Measures</h2>
+        <h2 class="h2"><i class="fas fa-shield-alt text-success"></i> Security Standards & Measures</h2>
         
         <div class="security-highlight">
-            <h4>Encryption & Transport Security</h4>
+            <h3 class="h4">Encryption & Transport Security</h3>
             <ul>
                 <li><strong>HTTPS Only:</strong> All web traffic encrypted with Let's Encrypt SSL certificates</li>
                 <li><strong>SSH Key Authentication:</strong> Password-less SSH access using RSA 4096-bit keys</li>
@@ -155,7 +155,7 @@ $changelogEntries = getChangelogEntries(5);
         </div>
 
         <div class="security-highlight">
-            <h4>Authentication & Session Management</h4>
+            <h3 class="h4">Authentication & Session Management</h3>
             <ul>
                 <li><strong>Password Hashing:</strong> Bcrypt with cost factor 12</li>
                 <li><strong>Session Security:</strong> HttpOnly, Secure, SameSite=Lax cookies</li>
@@ -165,7 +165,7 @@ $changelogEntries = getChangelogEntries(5);
         </div>
 
         <div class="security-highlight">
-            <h4>Access Control</h4>
+            <h3 class="h4">Access Control</h3>
             <ul>
                 <li><strong>Role-Based Access:</strong> Admin-only access to sensitive operations</li>
                 <li><strong>Zero Credential Storage:</strong> No firewall passwords stored, SSH keys only</li>
@@ -175,7 +175,7 @@ $changelogEntries = getChangelogEntries(5);
         </div>
 
         <div class="security-highlight">
-            <h4>Network Security</h4>
+            <h3 class="h4">Network Security</h3>
             <ul>
                 <li><strong>Firewall Rules:</strong> Single permanent SSH rule with source IP restriction</li>
                 <li><strong>Port Isolation:</strong> Tunnel ports (8100-8200) only accessible via HTTPS proxy</li>
@@ -187,9 +187,9 @@ $changelogEntries = getChangelogEntries(5);
 
     <!-- TECHNICAL HIGHLIGHTS -->
     <div class="feature-section">
-        <h2><i class="fas fa-cogs text-info"></i> Technical Highlights</h2>
+        <h2 class="h2"><i class="fas fa-cogs text-info"></i> Technical Highlights</h2>
         
-        <h3>Architecture</h3>
+        <h3 class="h3">Architecture</h3>
         <div class="highlight-box">
             <ul>
                 <li><strong>Stack:</strong> PHP 8.3-FPM, Nginx 1.24.0, MySQL 8.0, Ubuntu 24.04 LTS</li>
@@ -199,7 +199,7 @@ $changelogEntries = getChangelogEntries(5);
             </ul>
         </div>
 
-        <h3>Performance Optimizations</h3>
+        <h3 class="h3">Performance Optimizations</h3>
         <div class="highlight-box">
             <ul>
                 <li><strong>Direct SSH:</strong> Eliminated command queue bottleneck (instant vs 30-60s delay)</li>
@@ -209,7 +209,7 @@ $changelogEntries = getChangelogEntries(5);
             </ul>
         </div>
 
-        <h3>Reliability Features</h3>
+        <h3 class="h3">Reliability Features</h3>
         <div class="highlight-box">
             <ul>
                 <li><strong>Health Monitoring:</strong> Real-time firewall status with 5-minute check-in intervals</li>
@@ -222,7 +222,7 @@ $changelogEntries = getChangelogEntries(5);
 
     <!-- VERSION HISTORY -->
     <div class="feature-section">
-        <h2><i class="fas fa-history text-secondary"></i> Recent Version History</h2>
+        <h2 class="h2"><i class="fas fa-history text-secondary"></i> Recent Version History</h2>
         
         <ul class="feature-list">
             <?php foreach ($changelogEntries as $entry): ?>
@@ -243,7 +243,7 @@ $changelogEntries = getChangelogEntries(5);
 
     <!-- DOCUMENTATION LINKS -->
     <div class="feature-section">
-        <h2><i class="fas fa-book text-primary"></i> Documentation</h2>
+        <h2 class="h2"><i class="fas fa-book text-primary"></i> Documentation</h2>
         <ul class="feature-list">
             <li><strong><a href="/doc_viewer.php?page=documentation">User Guide</a></strong>
                 <p>The in-app guide, generated by scripts/build_user_documentation.php</p></li>
@@ -277,7 +277,7 @@ function updateDocumentation(event) {
     .then(data => {
         if (data.success) {
             statusDiv.className = "alert alert-success";
-            statusDiv.innerHTML = "<h5>✅ Documentation Updated Successfully!</h5>";
+            statusDiv.innerHTML = '<h3 class="h5">✅ Documentation Updated Successfully!</h3>';
             statusDiv.innerHTML += "<p>" + data.message + "</p>";
             if (data.output) {
                 statusDiv.innerHTML += '<pre class="p-3">' + data.output + '</pre>';
