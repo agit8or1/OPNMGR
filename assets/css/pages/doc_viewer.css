@@ -1,0 +1,14 @@
+/* doc_viewer.php (ui.page_sweep): documentation pages at a readable measure. Tokens only. */
+.doc-measure { max-width: 1140px; }
+.documentation-content h2 { color: var(--cs-color-text-link); border-bottom: 2px solid var(--cs-color-focus-ring); padding-bottom: 10px; margin-top: 30px; margin-bottom: 20px; }
+.documentation-content h3 { color: var(--cs-color-status-success-text); margin-top: 25px; margin-bottom: 15px; }
+.documentation-content h4 { color: var(--cs-color-status-warning-text); margin-top: 20px; margin-bottom: 10px; }
+.documentation-content ul, .documentation-content ol { margin-left: 20px; margin-bottom: 15px; }
+.documentation-content li { margin-bottom: 8px; }
+.documentation-content p { margin-bottom: 15px; line-height: 1.6; color: var(--cs-color-text-primary); }
+.documentation-content .lead { font-size: 1.15rem; font-weight: 300; color: var(--cs-color-text-primary); }
+.documentation-content code { background: var(--cs-color-bg-sunken); padding: 2px 6px; border-radius: var(--cs-radius-sm); color: var(--cs-color-text-link); font-weight: 500; }
+.documentation-content table { width: 100%; margin: 20px 0; }
+.documentation-content strong, .documentation-content b { color: var(--cs-color-text-primary); }
+.documentation-content a { color: var(--cs-color-text-link); text-decoration: none; border-bottom: 1px dotted var(--cs-color-text-link); }
+.documentation-content a:hover { color: var(--cs-color-status-success-text); border-bottom-color: var(--cs-color-status-success-graphic); }

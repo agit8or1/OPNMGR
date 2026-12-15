@@ -1,0 +1,199 @@
+/* Security scanner (security_scan.php); moved out of the page's <style> block in ui.page_sweep. Tokens only. */
+.security-card {
+    background: var(--card, var(--cs-color-status-info-subtle));
+    border: 1px solid var(--border, var(--cs-color-border-subtle));
+    border-radius: 8px;
+    padding: 1.5rem;
+    margin-bottom: 1rem;
+    transition: all 0.3s ease;
+}
+.security-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--accent, var(--cs-color-status-info-graphic));
+}
+.scan-output {
+    background: var(--bg-surface);
+    border: 1px solid var(--border, var(--cs-color-border-subtle));
+    border-radius: 6px;
+    padding: 1rem;
+    font-family: var(--cs-font-family-mono);
+    font-size: 0.85rem;
+    color: var(--cs-color-text-primary);
+    max-height: 600px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+}
+.config-section {
+    background: var(--card, var(--cs-color-status-info-subtle));
+    border: 1px solid var(--border, var(--cs-color-border-subtle));
+    border-radius: 8px;
+    padding: 2rem;
+}
+.card-dark-custom {
+    background: var(--card, var(--cs-color-status-info-subtle)) !important;
+    border: 1px solid var(--border, var(--cs-color-border-subtle)) !important;
+    color: var(--text, var(--cs-color-text-primary)) !important;
+}
+.card-dark-custom .card-header {
+    background: var(--cs-color-bg-sunken);
+    color: var(--text, var(--cs-color-text-primary));
+    border-bottom: 1px solid var(--border, var(--cs-color-border-subtle));
+}
+.card-dark-custom .card-header h5,
+.card-dark-custom .card-header h6 {
+    color: var(--text, var(--cs-color-text-primary));
+}
+.card-dark-custom .card-body {
+    color: var(--muted, var(--cs-color-text-primary));
+}
+.card-dark-custom .card-body dt {
+    color: var(--muted, var(--cs-color-status-info-text));
+}
+.card-dark-custom .card-body dd {
+    color: var(--text, var(--cs-color-text-primary));
+}
+
+/* Scan type toggle cards */
+.scan-type-card {
+    background: var(--card, var(--cs-color-status-info-subtle));
+    border: 2px solid var(--border, var(--cs-color-border-subtle));
+    border-radius: 10px;
+    padding: 1.25rem;
+    transition: all 0.3s ease;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+}
+.scan-type-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--cs-shadow-2);
+}
+.scan-type-card.selected {
+    border-color: var(--accent, var(--cs-color-status-info-graphic));
+    background: var(--cs-color-status-info-subtle);
+}
+.scan-type-card .scan-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+    color: var(--cs-color-text-primary);
+    margin-bottom: 0.75rem;
+}
+.scan-type-card .scan-label {
+    font-weight: 600;
+    font-size: 1rem;
+    color: var(--text, var(--cs-color-text-primary));
+    margin-bottom: 0.25rem;
+}
+.scan-type-card .scan-cmd {
+    font-family: var(--cs-font-family-mono);
+    font-size: 0.75rem;
+    color: var(--muted, var(--cs-color-status-info-text));
+    margin-bottom: 0.5rem;
+}
+.scan-type-card .scan-desc {
+    font-size: 0.85rem;
+    color: var(--muted, var(--cs-color-status-info-text));
+    line-height: 1.4;
+}
+.scan-type-card .scan-note {
+    font-size: 0.75rem;
+    color: var(--cs-color-status-warning-text);
+    margin-top: 0.5rem;
+    font-style: italic;
+}
+.scan-type-card .form-check-input {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    width: 1.25rem;
+    height: 1.25rem;
+}
+.scan-type-card .form-check-input:checked {
+    background-color: var(--accent, var(--cs-color-status-info-subtle));
+    border-color: var(--accent, var(--cs-color-status-info-graphic));
+}
+
+/* Auth status badge */
+.auth-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+.auth-status.connected {
+    background: var(--cs-color-status-success-subtle);
+    color: var(--cs-color-status-success-text);
+    border: 1px solid var(--cs-color-border-subtle);
+}
+.auth-status.disconnected {
+    background: var(--cs-color-status-danger-subtle);
+    color: var(--cs-color-status-danger-text);
+    border: 1px solid var(--cs-color-border-subtle);
+}
+
+/* Progress section */
+.scan-progress-section {
+    border: 2px solid var(--accent, var(--cs-color-status-info-graphic));
+    border-radius: 10px;
+    overflow: hidden;
+}
+.scan-progress-header {
+    background: var(--cs-color-status-info-subtle);
+    padding: 1rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+}
+.scan-step {
+    padding: 0.5rem 1rem;
+    border-bottom: 1px solid var(--border, var(--cs-color-border-subtle));
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 0.9rem;
+}
+.scan-step .step-icon {
+    width: 24px;
+    text-align: center;
+}
+.scan-step.pending { color: var(--muted, var(--cs-color-text-muted)); }
+.scan-step.running { color: var(--cs-color-status-info-text); }
+.scan-step.success { color: var(--cs-color-status-success-text); }
+.scan-step.error   { color: var(--cs-color-status-danger-text); }
+.scan-step.skipped { color: var(--muted, var(--cs-color-text-muted)); text-decoration: line-through; }
+
+.form-control-custom {
+    background: var(--cs-color-bg-hover) !important;
+    border: 1px solid var(--border, var(--cs-color-border-subtle)) !important;
+    color: var(--text, var(--cs-color-text-primary)) !important;
+}
+.form-control-custom:focus {
+    border-color: var(--accent, var(--cs-color-status-info-graphic)) !important;
+    background: var(--cs-color-bg-hover) !important;
+}
+.form-control-custom::placeholder {
+    color: var(--muted, var(--cs-color-text-muted)) !important;
+}
+
+/* Formerly inline (ui.page_sweep). */
+.scan-icon.tone-sca { background: var(--cs-color-chart-1); }
+.scan-icon.tone-code { background: var(--cs-color-chart-4); }
+.scan-icon.tone-container { background: var(--cs-color-chart-6); }
+.scan-icon.tone-iac { background: var(--cs-color-chart-3); }
+.scan-icon.tone-license { background: var(--cs-color-chart-2); }
+.security-card.run-card { background: linear-gradient(135deg, var(--cs-color-status-info-subtle) 0%, var(--cs-color-status-pending-subtle) 100%); border: none; }
+.run-card .run-card-text { color: var(--cs-color-text-primary); opacity: 0.9; }
+.run-card .btn-lg { min-width: 200px; }
+.scan-progress-section .progress { height: 28px; background: var(--cs-color-bg-hover); }
+.scan-types-table .badge.tone-info { background: var(--cs-color-status-info-subtle); }
+.scan-types-table .badge.tone-pending { background: var(--cs-color-status-pending-subtle); }
+.scan-types-table .badge.tone-warning { background: var(--cs-color-status-warning-subtle); }
+.scan-types-table .badge.tone-success { background: var(--cs-color-status-success-subtle); }
+.signup-link { color: var(--cs-color-status-warning-text); text-decoration: underline; }

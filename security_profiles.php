@@ -114,6 +114,7 @@ include __DIR__ . '/inc/header.php';
   <p class="page-description">Ready-made sets of protections for a customer or firewall. Each change is planned against the firewall's configuration,
     approved, and applied with a backup and automatic rollback. Enhanced is the recommended starting point for typical business customers.</p>
 </div>
+<?php require __DIR__ . '/inc/security_subnav.php'; ?>
 <?php if ($notice !== null): ?><div class="alert alert-<?= $h($noticeType) ?>" role="alert"><?= $h($notice) ?></div><?php endif; ?>
 <?php if (!$feedOk): ?>
 <div class="alert alert-warning" role="alert">No threat-intelligence feed can be delivered to firewalls yet, so profiles that use IP reputation cannot be published.

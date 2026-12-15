@@ -83,14 +83,8 @@ $firewalls = $stmt->fetchAll();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Manual Agent Reset - OPNManager</title>
-    <link rel="stylesheet" href="/assets/vendor/bootstrap-5.3.8/css/bootstrap.min.css">
-    <link rel="stylesheet" href="/assets/vendor/fontawesome-6.7.2/css/all.min.css">
-    <style>
-        .stale-critical { background-color: #f8d7da; }
-        .stale-warning { background-color: #fff3cd; }
-        .status-online { color: #28a745; }
-        .status-offline { color: #dc3545; }
-    </style>
+    <?php require __DIR__ . '/../inc/head_assets.php'; ?>
+    <link rel="stylesheet" href="/assets/css/pages/reset_agent.css?v=<?= rawurlencode(APP_VERSION) ?>">
 </head>
 <body>
     <?php /* inc/nav.php has never existed; this page renders its own shell. */ ?>
@@ -119,7 +113,7 @@ $firewalls = $stmt->fetchAll();
                     <strong>Reset Output</strong>
                 </div>
                 <div class="card-body">
-                    <pre class="mb-0" style="max-height: 400px; overflow-y: auto;"><?= htmlspecialchars($reset_output) ?></pre>
+                    <pre class="mb-0 scroll-y-400"><?= htmlspecialchars($reset_output) ?></pre>
                 </div>
             </div>
         <?php endif; ?>
@@ -174,7 +168,7 @@ $firewalls = $stmt->fetchAll();
                                     </td>
                                     <td><?= htmlspecialchars($fw['agent_version'] ?: 'Unknown') ?></td>
                                     <td>
-                                        <form method="POST" style="display: inline;" data-confirm="<?= htmlspecialchars('Reset agent for ' . $fw['hostname'] . '?', ENT_QUOTES) ?>" data-confirm-danger>
+                                        <form method="POST" class="d-inline" data-confirm="<?= htmlspecialchars('Reset agent for ' . $fw['hostname'] . '?', ENT_QUOTES) ?>" data-confirm-danger>
                                             <input type="hidden" name="firewall_id" value="<?= (int)$fw['id'] ?>">
                                             <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
                                             <button type="submit" class="btn btn-sm btn-warning">

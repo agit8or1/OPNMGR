@@ -1,0 +1,21 @@
+/* Features and standards (dev_features.php). Tokens only; moved from the page's <style> block in ui.page_sweep. */
+.feature-section { background: var(--cs-color-bg-surface); border-radius: var(--cs-radius-lg); padding: var(--cs-space-6); margin-bottom: var(--cs-space-6); box-shadow: var(--cs-shadow-1); border: 1px solid var(--cs-color-border-subtle); }
+.feature-section h2 { font-size: var(--cs-font-size-xl); font-weight: 600; border-bottom: 1px solid var(--cs-color-border-subtle); padding-bottom: 10px; margin-bottom: var(--cs-space-5); }
+.feature-section h3 { font-size: var(--cs-font-size-lg); margin-top: var(--cs-space-5); margin-bottom: 15px; }
+.feature-section h4 { font-size: var(--cs-font-size-md); font-weight: 600; margin-top: 15px; }
+.feature-badge { display: inline-block; padding: 4px 12px; border-radius: 12px; font-size: var(--cs-font-size-xs); font-weight: 600; margin-left: 10px; }
+.badge-production { background: var(--cs-color-status-success-subtle); color: var(--cs-color-status-success-text); }
+.badge-beta { background: var(--cs-color-status-warning-subtle); color: var(--cs-color-status-warning-text); }
+.badge-planned { background: var(--cs-color-status-neutral-subtle); color: var(--cs-color-status-neutral-text); }
+.badge-deprecated { background: var(--cs-color-status-danger-subtle); color: var(--cs-color-status-danger-text); }
+.feature-list { list-style: none; padding-left: 0; }
+.feature-list > li { padding: 10px 0; border-bottom: 1px solid var(--cs-color-border-subtle); color: var(--cs-color-text-muted); }
+.feature-list > li:last-child { border-bottom: none; }
+.feature-list li strong { color: var(--cs-color-text-primary); }
+.feature-list li p { color: var(--cs-color-text-muted); margin-top: 5px; }
+.feature-changes { color: var(--cs-color-text-muted); margin-top: 8px; }
+.feature-changes > li { padding: 4px 0; margin-left: 15px; }
+.version-tag { color: var(--cs-color-text-muted); font-size: var(--cs-font-size-xs); font-style: italic; }
+.security-highlight { background: var(--cs-color-status-success-subtle); border-left: 4px solid var(--cs-color-status-success-graphic); padding: 15px; margin: 15px 0; color: var(--cs-color-status-success-text); }
+.security-highlight ul { color: var(--cs-color-status-success-text); }
+.highlight-box { background: var(--cs-color-bg-sunken); border-left: 4px solid var(--cs-color-status-warning-graphic); padding: 15px; margin: 15px 0; color: var(--cs-color-text-primary); }

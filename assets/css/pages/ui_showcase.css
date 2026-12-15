@@ -1,0 +1,7 @@
+/* Design system showcase (ui_showcase.php). Tokens only. */
+.swatch { display: inline-block; width: 18px; height: 18px; border-radius: var(--cs-radius-sm); border: 1px solid var(--cs-color-border-default); vertical-align: middle; }
+.type-3xl { font-size: var(--cs-font-size-3xl); font-weight: 600; }
+.type-2xl { font-size: var(--cs-font-size-2xl); font-weight: 600; }
+.type-xl { font-size: var(--cs-font-size-xl); font-weight: 600; }
+.type-lg { font-size: var(--cs-font-size-lg); font-weight: 600; }
+.type-kpi { font-size: var(--cs-font-size-kpi); font-weight: 600; }

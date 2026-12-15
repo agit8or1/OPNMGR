@@ -153,6 +153,8 @@ include __DIR__ . '/inc/header.php';
     <a class="btn btn-secondary" href="/security_lookup.php">IP lookup</a></div>
   <p class="page-description">Lists of malicious addresses that OPNManager downloads and checks. Turn on the ones you want, then use
     <a href="/security_reputation.php">Protect firewalls</a> to block them. Nothing on this page changes a firewall.</p></div>
+<?php require __DIR__ . '/inc/security_subnav.php'; ?>
+<link rel="stylesheet" href="/assets/css/pages/security_feeds.css?v=<?= rawurlencode(APP_VERSION) ?>">
 <?php if ($notice !== null): ?><div class="alert alert-<?= $h($noticeType) ?>"><?= $h($notice) ?></div><?php endif; ?>
 
 <?php
@@ -172,13 +174,13 @@ $plainTerms = function (array $p): array {
       <tr id="feed-<?= $pid ?>">
         <td><span class="fw-medium"><?= $h($p['name']) ?></span><?= $p['customer_name'] ? ' <span class="status-badge tone-neutral">' . $h($p['customer_name']) . '</span>' : '' ?>
             <?= $p['list_kind'] === 'allow' ? ' <span class="status-badge tone-success">allow list</span>' : '' ?><?= (int)$p['builtin'] ? '' : ' <span class="status-badge tone-neutral">custom</span>' ?>
-            <?php if ($p['description']): ?><div class="small text-muted text-truncate" style="max-width:420px" title="<?= $h($p['description']) ?>"><?= $h($p['description']) ?></div><?php endif; ?></td>
+            <?php if ($p['description']): ?><div class="small text-muted text-truncate feed-desc" title="<?= $h($p['description']) ?>"><?= $h($p['description']) ?></div><?php endif; ?></td>
         <td class="small"><?= $h(SECURITY_FEED_CATEGORIES[$p['category']] ?? $p['category']) ?></td>
         <td class="small"><?php if (!(int)$p['enabled']): ?><span class="text-muted">Off</span>
             <?php else: ?><span class="status-badge tone-<?= ['ok' => 'success', 'failing' => 'warning', 'stale' => 'warning', 'failed' => 'danger', 'held' => 'info'][$st] ?? 'neutral' ?>"><?= $h($st === 'ok' ? 'On' : $p['health']['label']) ?></span>
               <?= $p['active'] ? number_format((int)$p['active']['entry_count']) . ' ' . (in_array('geo', explode(',', (string)$p['data_types']), true) ? 'ranges' : 'addresses') : '' ?>
               <?= $p['last_success_at'] ? '<div class="text-muted">updated ' . $h(strip_tags(timeAgo($p['last_success_at']))) . '</div>' : '' ?>
-              <?= $p['last_error'] ? '<div class="text-danger text-truncate" style="max-width:260px" title="' . $h($p['last_error']) . '">' . $h($p['last_error']) . '</div>' : '' ?><?php endif; ?></td>
+              <?= $p['last_error'] ? '<div class="text-danger text-truncate feed-error" title="' . $h($p['last_error']) . '">' . $h($p['last_error']) . '</div>' : '' ?><?php endif; ?></td>
         <td class="small"><span class="status-badge tone-<?= $tTone ?>"><?= $h($tText) ?></span>
             <?php if ($p['license_url']): ?><a class="d-block" href="<?= $h($p['license_url']) ?>" target="_blank" rel="noopener noreferrer">terms</a><?php endif; ?></td>
         <td class="text-end text-nowrap">
@@ -308,7 +310,7 @@ $plainTerms = function (array $p): array {
 <div class="row g-3">
   <div class="col-lg-7">
     <div class="card p-3 h-100" id="manual">
-      <h6>Manual block and allow entries</h6>
+      <h2 class="section-title">Manual block and allow entries</h2>
       <?php if (can('security.lists')): ?>
       <form method="post" class="row g-1 mb-2 small">
         <?= $hid('manual_add') ?>
@@ -343,7 +345,7 @@ $plainTerms = function (array $p): array {
   </div>
   <div class="col-lg-5">
     <div class="card p-3 h-100">
-      <h6>Add a custom feed</h6>
+      <h2 class="section-title">Add a custom feed</h2>
       <?php if (can('security.feeds')): ?>
       <form method="post" class="vstack gap-1 small">
         <?= $hid('custom_save') ?>

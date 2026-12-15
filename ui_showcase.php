@@ -20,6 +20,7 @@ $swatches = [
 $tones = ['success' => 'Healthy', 'warning' => 'Warning', 'danger' => 'Critical', 'info' => 'Information', 'pending' => 'Pending approval', 'neutral' => 'Unknown'];
 include __DIR__ . '/inc/header.php';
 ?>
+<link rel="stylesheet" href="/assets/css/pages/ui_showcase.css?v=<?= rawurlencode(APP_VERSION) ?>">
 <div class="page-header">
   <h1>Design system</h1>
   <div class="page-actions">
@@ -38,7 +39,7 @@ include __DIR__ . '/inc/header.php';
         <table class="table table-sm mb-0 swatch-table">
           <tbody>
           <?php foreach ($names as $n): ?>
-            <tr><td style="width:28px"><span class="swatch" style="background:var(--cs-color-<?= $n ?>)" aria-hidden="true"></span></td>
+            <tr><td class="col-w-xs"><span class="swatch" style="background:var(--cs-color-<?= $n ?>)" aria-hidden="true"></span></td>
                 <td><code>--cs-color-<?= $n ?></code></td><td class="text-end font-monospace small" data-token="--cs-color-<?= $n ?>"></td></tr>
           <?php endforeach; ?>
           </tbody>
@@ -70,14 +71,14 @@ include __DIR__ . '/inc/header.php';
 <section class="mb-4" aria-labelledby="sc-type">
   <h2 class="section-title" id="sc-type">Typography (Inter)</h2>
   <div class="card"><div class="card-body">
-    <div style="font-size:var(--cs-font-size-3xl);font-weight:600">Page title 26/32</div>
-    <div style="font-size:var(--cs-font-size-2xl);font-weight:600">Page title compact 22/28</div>
-    <div style="font-size:var(--cs-font-size-xl);font-weight:600">Dialog title 18/24</div>
-    <div style="font-size:var(--cs-font-size-lg);font-weight:600">Section heading 16/24</div>
+    <div class="type-3xl">Page title 26/32</div>
+    <div class="type-2xl">Page title compact 22/28</div>
+    <div class="type-xl">Dialog title 18/24</div>
+    <div class="type-lg">Section heading 16/24</div>
     <div>Body 14/20: fw-edge-01.example.net reported 3 open incidents.</div>
     <div class="small text-muted">Metadata 13/18: last check-in 2 minutes ago</div>
-    <div style="font-size:var(--cs-font-size-xs)" class="text-muted">Caption 12/16</div>
-    <div class="kpi-value tabular mt-2" style="font-size:var(--cs-font-size-kpi);font-weight:600">1,284</div>
+    <div class="text-xs text-muted">Caption 12/16</div>
+    <div class="kpi-value tabular mt-2 type-kpi">1,284</div>
     <code>198.51.100.24/32</code>
   </div></div>
 </section>
@@ -170,7 +171,7 @@ include __DIR__ . '/inc/header.php';
     </div>
     <div class="col-md-4"><div class="card"><div class="empty-state"><div class="empty-icon"><i class="fas fa-inbox" aria-hidden="true"></i></div><div class="empty-title">No incidents</div><div>Nothing needs attention. New alerts appear here.</div></div></div></div>
     <div class="col-md-4"><div class="error-state" role="alert"><strong>Could not load firewall health.</strong><div>The request timed out. Reloading is safe.</div></div></div>
-    <div class="col-md-4"><div class="card"><div class="card-body" aria-busy="true"><span class="visually-hidden">Loading</span><span class="skeleton mb-2" style="width:60%"></span><span class="skeleton mb-2"></span><span class="skeleton" style="width:80%"></span></div></div></div>
+    <div class="col-md-4"><div class="card"><div class="card-body" aria-busy="true"><span class="visually-hidden">Loading</span><span class="skeleton mb-2 w-50"></span><span class="skeleton mb-2"></span><span class="skeleton w-75"></span></div></div></div>
   </div>
 </section>
 
@@ -184,9 +185,7 @@ include __DIR__ . '/inc/header.php';
 <div class="toast-container position-fixed bottom-0 end-0 p-3">
   <div id="sc-toast" class="toast" role="status" aria-live="polite"><div class="toast-header"><strong class="me-auto">Saved</strong><button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button></div><div class="toast-body">Template draft saved.</div></div>
 </div>
-<style>
-.swatch { display:inline-block; width:18px; height:18px; border-radius: var(--cs-radius-sm); border: 1px solid var(--cs-color-border-default); vertical-align: middle; }
-</style>
+
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   function rgb(v) {

@@ -43,6 +43,7 @@ include __DIR__ . '/inc/header.php';
 <div class="page-header"><h1>More security tools</h1>
   <p class="page-description">Specialist tools. For everyday protection, use a <a href="/security_profiles.php">security profile</a>: it switches on the right
     protections for a customer or firewall in one step.</p></div>
+<?php require __DIR__ . '/inc/security_subnav.php'; ?>
 
 <div class="row g-3 mb-3">
   <?php foreach ($tools as [$href, $icon, $title, $desc, $cap]): if (!$may($cap)) { continue; } ?>

@@ -14,14 +14,13 @@ try {
 }
 ?>
 
+<div class="page-header"><h1>Manage Tags</h1>
+    <p class="page-description">Tags group firewalls for filtering and bulk operations.</p>
+</div>
+
 <div class="row">
     <div class="col-md-12">
         <div class="card">
-            <div class="card-header">
-                <h5 class="card-title mb-0">
-                    <i class="fas fa-tags me-2"></i>Manage Tags
-                </h5>
-            </div>
             <div class="card-body">
                 <!-- Add Tag Form -->
                 <div class="mb-4">

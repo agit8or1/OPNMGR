@@ -88,26 +88,24 @@ if (!$firewall) {
 include __DIR__ . '/inc/header.php';
 ?>
 
+<div class="page-header"><h1>Firewall Details - <?php echo htmlspecialchars($firewall['hostname']); ?></h1>
+    <div class="page-actions">
+        <button type="button" class="btn btn-primary btn-sm" onclick="toggleEditMode()">
+            <i class="fas fa-edit me-1"></i>Edit
+        </button>
+        <button type="button" class="btn btn-danger btn-sm" onclick="uninstallAgent()">
+            <i class="fas fa-trash me-1"></i>Uninstall Agent
+        </button>
+        <a href="/firewalls.php" class="btn btn-outline-light btn-sm">
+            <i class="fas fa-arrow-left me-1"></i>Back to Firewalls
+        </a>
+    </div>
+</div>
+
 <div class="row">
     <div class="col-md-12">
         <div class="card">
             <div class="card-body">
-                <div class="d-flex align-items-center gap-2 mb-3">
-                    <small class="fw-bold mb-0">
-                        <i class="fas fa-network-wired me-1"></i>Firewall Details - <?php echo htmlspecialchars($firewall['hostname']); ?>
-                    </small>
-                    <div class="ms-auto">
-                        <button type="button" class="btn btn-primary btn-sm me-2" onclick="toggleEditMode()">
-                            <i class="fas fa-edit me-1"></i>Edit
-                        </button>
-                        <button type="button" class="btn btn-danger btn-sm me-2" onclick="uninstallAgent()">
-                            <i class="fas fa-trash me-1"></i>Uninstall Agent
-                        </button>
-                        <a href="/firewalls.php" class="btn btn-outline-light btn-sm">
-                            <i class="fas fa-arrow-left me-1"></i>Back to Firewalls
-                        </a>
-                    </div>
-                </div>
 
                 <?php echo $message; ?>
 

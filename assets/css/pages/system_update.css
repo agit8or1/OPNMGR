@@ -1,0 +1,25 @@
+/* System update (system_update.php). Tokens only; moved from the page's <style> block in ui.page_sweep. */
+.update-card { background: var(--cs-color-bg-surface); border: 1px solid var(--cs-color-border-subtle); border-radius: var(--cs-radius-lg); padding: var(--cs-space-6); margin-bottom: 1rem; color: var(--cs-color-text-primary); }
+.update-card dt, .update-card dd, .config-section, .warning-box { color: var(--cs-color-text-secondary); }
+.config-section h5, .warning-box h5 { color: var(--cs-color-text-primary); }
+.warning-box { background: var(--cs-color-status-warning-subtle); border: 1px solid var(--cs-color-status-warning-border); border-left: var(--cs-border-width-indicator) solid var(--cs-color-status-warning-graphic); border-radius: var(--cs-radius-md); padding: 1rem; margin-bottom: 1rem; }
+.warning-box ul, .warning-box li, .warning-box p { color: inherit; }
+.commit-item { background: var(--cs-color-bg-sunken); border-left: 4px solid var(--cs-color-focus-ring); padding: 1rem; margin-bottom: 0.5rem; border-radius: var(--cs-radius-sm); color: var(--cs-color-text-secondary); }
+.commit-item .text-white { color: var(--cs-color-text-primary) !important; }
+.commit-subject { font-weight: 600; color: var(--cs-color-text-primary); }
+/* Collapsed by default: ten commits with full bodies is a wall of text. */
+.commit-details > summary { cursor: pointer; font-size: var(--cs-font-size-xs); color: var(--cs-color-text-muted); list-style: none; display: inline-flex; align-items: center; gap: 5px; user-select: none; }
+.commit-details > summary::-webkit-details-marker { display: none; }
+.commit-details > summary::before { content: '\25B8'; display: inline-block; transition: transform 0.15s; }
+.commit-details[open] > summary::before { transform: rotate(90deg); }
+.commit-details > summary:hover { color: var(--cs-color-text-primary); }
+.commit-body { margin: 8px 0 0; padding: 10px 12px; background: var(--cs-color-bg-surface); border: 0; border-left: 3px solid var(--cs-color-border-subtle); border-radius: 0 var(--cs-radius-sm) var(--cs-radius-sm) 0; font-size: var(--cs-font-size-xs); line-height: 1.5; white-space: pre-wrap; word-break: break-word; color: inherit; }
+.commit-sha { font-family: var(--cs-font-family-mono); background: var(--cs-color-bg-surface); color: var(--cs-color-text-primary); padding: 0.25rem 0.5rem; border-radius: var(--cs-radius-sm); font-size: var(--cs-font-size-sm); }
+.version-badge { font-size: 1.5rem; font-weight: 600; padding: 0.5rem 1rem; border-radius: var(--cs-radius-md); }
+.update-log { background: var(--cs-color-bg-sunken); color: var(--cs-color-text-primary); padding: 1rem; border-radius: var(--cs-radius-md); font-family: var(--cs-font-family-mono); font-size: var(--cs-font-size-sm); max-height: 400px; overflow-y: auto; white-space: pre-wrap; }
+.progress-step { padding: 0.6rem 0.8rem; border-left: 3px solid var(--cs-color-border-subtle); margin-left: 0.5rem; margin-bottom: 0.25rem; color: var(--cs-color-text-secondary); font-size: var(--cs-font-size-md); }
+.progress-step.active { border-left-color: var(--cs-color-status-info-graphic); color: var(--cs-color-status-info-text); background: var(--cs-color-status-info-subtle); }
+.progress-step.completed { border-left-color: var(--cs-color-status-success-graphic); color: var(--cs-color-text-primary); }
+.progress-step.failed { border-left-color: var(--cs-color-status-danger-graphic); color: var(--cs-color-status-danger-text); }
+.progress-step.warned { border-left-color: var(--cs-color-status-warning-graphic); color: var(--cs-color-status-warning-text); }
+.update-progress-bar { transition: width 0.3s ease; }

@@ -1,0 +1,5 @@
+/* admin/reset_agent.php (ui.page_sweep): moved from its <style> block. Tokens only. */
+.table tr.stale-critical > * { background-color: var(--cs-color-status-danger-subtle); }
+.table tr.stale-warning > * { background-color: var(--cs-color-status-warning-subtle); }
+.status-online { color: var(--cs-color-status-success-text); }
+.status-offline { color: var(--cs-color-status-danger-text); }

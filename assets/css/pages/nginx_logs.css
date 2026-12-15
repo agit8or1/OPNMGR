@@ -1,0 +1,19 @@
+/* Nginx log viewer (nginx_logs.php). Tokens only; moved from the page's <style> block and row styles in ui.page_sweep. */
+.card-dark { background: var(--cs-color-bg-surface); color: var(--cs-color-text-primary); border: 1px solid var(--cs-color-border-subtle); padding: var(--cs-space-6); margin-bottom: var(--cs-space-6); border-radius: var(--cs-radius-lg); }
+.log-stats { background: var(--cs-color-bg-sunken); border: 1px solid var(--cs-color-border-subtle); border-radius: var(--cs-radius-md); padding: 0.75rem; margin-bottom: 1rem; }
+.log-viewer { font-family: var(--cs-font-family-mono); font-size: var(--cs-font-size-xs); background: var(--cs-color-bg-sunken); border: 1px solid var(--cs-color-border-subtle); border-radius: var(--cs-radius-lg); padding: 1rem; max-height: 800px; overflow-y: auto; overflow-wrap: break-word; }
+.log-viewer table { margin-bottom: 0; font-family: var(--cs-font-family-mono); }
+.log-viewer thead { position: sticky; top: 0; background: var(--cs-color-bg-sunken); border-bottom: 2px solid var(--cs-color-border-subtle); }
+.log-viewer .col-time { width: 180px; }
+.log-viewer .col-level { width: 120px; }
+.log-row > td { border-bottom: 1px solid var(--cs-color-border-subtle); }
+.log-row.is-error > td { background: var(--cs-color-status-danger-subtle); }
+.log-row.is-warn > td { background: var(--cs-color-status-warning-subtle); }
+.log-row.is-info > td { background: var(--cs-color-status-info-subtle); }
+.log-row.is-plain > td { background: transparent; }
+.log-time { color: var(--cs-color-text-muted); white-space: nowrap; }
+.log-level { font-weight: 700; }
+.log-level.is-error { color: var(--cs-color-status-danger-text); }
+.log-level.is-warn { color: var(--cs-color-status-warning-text); }
+.log-level.is-info { color: var(--cs-color-status-info-text); }
+.log-detail { color: var(--cs-color-text-secondary); }

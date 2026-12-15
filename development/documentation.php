@@ -11,26 +11,15 @@ requireLogin();
 ?>
 
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <title>Development Documentation - OPNsense Manager</title>
-    <style>
-        body { font-family: monospace; background: var(--bg); color: var(--text-primary); margin: 0; padding: 20px; }
-        .container { max-width: 1200px; margin: 0 auto; }
-        h1 { color: var(--accent); border-bottom: 2px solid var(--border); padding-bottom: 10px; }
-        h2 { color: var(--accent); margin-top: 30px; }
-        h3 { color: var(--accent); }
-        .section { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 6px; padding: 15px; margin: 15px 0; }
-        .var-block { background: var(--bg); border-left: 3px solid var(--accent); padding: 10px; margin: 10px 0; }
-        .important { color: #ff7b72; font-weight: bold; }
-        .table { width: 100%; border-collapse: collapse; margin: 10px 0; }
-        .table th, .table td { border: 1px solid var(--border); padding: 8px; text-align: left; }
-        .table th { background: var(--bg-surface); }
-        code { background: var(--bg); padding: 2px 5px; border-radius: 3px; }
-        pre { background: var(--bg-surface); padding: 10px; border-radius: 6px; overflow-x: auto; }
-    </style>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <?php require __DIR__ . '/../inc/head_assets.php'; ?>
+    <link rel="stylesheet" href="/assets/css/pages/dev_documentation.css?v=<?= rawurlencode(APP_VERSION) ?>">
 </head>
-<body>
+<body class="dev-docs">
     <div class="container">
         <h1>🔧 OPNsense Manager - Development Documentation</h1>
 
@@ -275,8 +264,8 @@ Browser
             </ul>
         </div>
 
-        <div class="section" style="text-align: center; margin-top: 40px;">
-            <p style="color: #888;">Last Updated: 2025-10-27 19:15 UTC | OPNsense Manager v2.1.0</p>
+        <div class="section section-foot">
+            <p>Last Updated: 2025-10-27 19:15 UTC | OPNsense Manager v2.1.0</p>
         </div>
     </div>
 </body>

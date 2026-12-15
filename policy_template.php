@@ -170,19 +170,16 @@ $catalog = policy_component_catalog();
 include __DIR__ . '/inc/header.php';
 ?>
 <div class="container-fluid">
-    <div class="d-flex justify-content-between align-items-start mb-3">
-        <div>
-            <a href="policy_templates.php" class="small text-muted"><i class="fas fa-arrow-left me-1"></i>Templates</a>
-            <h4 class="mb-0"><?php echo $h($tpl['name']); ?></h4>
-            <?php if ($managedBy !== ''): ?><div class="alert alert-info small mt-2 mb-0">Managed by the VPN Manager: read-only here.
-                Change it from the firewall's <strong>VPN</strong> tab; deploy it from <a href="policy_deploy.php">Deployments</a> as usual.</div><?php endif; ?>
-            <?php if ($tpl['description']): ?><small class="text-muted"><?php echo $h($tpl['description']); ?></small><?php endif; ?>
-        </div>
+    <a href="policy_templates.php" class="small text-muted"><i class="fas fa-arrow-left me-1"></i>Templates</a>
+    <div class="page-header"><h1><?php echo $h($tpl['name']); ?></h1>
         <?php if ($published): ?>
-        <a class="btn btn-sm btn-primary" href="policy_deploy.php?revision=<?php echo (int)$published[0]['id']; ?>">
-            <i class="fas fa-eye me-1"></i>Preview / deploy rev <?php echo (int)$published[0]['revision']; ?></a>
+        <div class="page-actions"><a class="btn btn-sm btn-primary" href="policy_deploy.php?revision=<?php echo (int)$published[0]['id']; ?>">
+            <i class="fas fa-eye me-1"></i>Preview / deploy rev <?php echo (int)$published[0]['revision']; ?></a></div>
         <?php endif; ?>
+        <?php if ($tpl['description']): ?><p class="page-description"><?php echo $h($tpl['description']); ?></p><?php endif; ?>
     </div>
+    <?php if ($managedBy !== ''): ?><div class="alert alert-info small mb-3">Managed by the VPN Manager: read-only here.
+        Change it from the firewall's <strong>VPN</strong> tab; deploy it from <a href="policy_deploy.php">Deployments</a> as usual.</div><?php endif; ?>
 
     <?php echo $message; ?>
 

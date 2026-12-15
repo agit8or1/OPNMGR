@@ -1,0 +1,45 @@
+/* support_project.php (ui.page_sweep): moved from the page's <style> block. Tokens only. */
+
+.support-option {
+    background: var(--cs-color-bg-hover);
+    backdrop-filter: blur(10px);
+    border: 2px solid var(--cs-color-border-subtle);
+    border-radius: 10px;
+    padding: 2rem;
+    transition: all 0.3s ease;
+    height: 100%;
+}
+
+.support-option:hover {
+    background: var(--cs-color-bg-hover);
+    border-color: var(--cs-color-border-subtle);
+    transform: translateY(-5px);
+}
+
+.support-option h4 {
+    color: var(--cs-color-text-primary) !important;
+    margin-bottom: 1rem;
+}
+
+.support-option p {
+    color: var(--cs-color-text-primary) !important;
+    margin-bottom: 1.5rem;
+}
+
+.btn-support {
+    background: var(--cs-color-bg-surface);
+    color: var(--cs-color-status-info-text);
+    font-weight: bold;
+    border: none;
+    padding: 0.75rem 2rem;
+    border-radius: 50px;
+    transition: all 0.3s ease;
+}
+
+.btn-support:hover {
+    background: var(--cs-color-bg-surface);
+    transform: scale(1.05);
+    color: var(--cs-color-status-info-text);
+}
+
+.support-icon-pending { color: var(--cs-color-status-pending-text); }

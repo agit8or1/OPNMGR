@@ -100,11 +100,10 @@ include __DIR__ . '/inc/header.php';
 ?>
 
 <div class="container-fluid">
-    <div class="mb-3">
-        <h4 class="mb-0"><i class="fas fa-heart-pulse me-2"></i>Firewall Health</h4>
-        <small class="text-muted">
+    <div class="page-header"><h1>Firewall Health</h1>
+        <p class="page-description">
             Gateways, VPN tunnels, CARP/HA, services and certificate expiry, as reported by the agent.
-        </small>
+        </p>
     </div>
 
     <div class="row g-2 mb-3">
@@ -227,7 +226,7 @@ include __DIR__ . '/inc/header.php';
                         <td class="small text-muted">
                             <?php echo htmlspecialchars($a['last_update_result'] ?: '—'); ?>
                             <?php if ($a['last_update_error']): ?>
-                                <div class="text-danger" style="font-size:12px">
+                                <div class="text-danger text-xs">
                                     <?php echo htmlspecialchars(substr($a['last_update_error'], 0, 60)); ?></div>
                             <?php endif; ?>
                         </td>

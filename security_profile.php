@@ -145,6 +145,7 @@ include __DIR__ . '/inc/header.php';
   <p class="page-description"><?= $h($prof['description'] ?? '') ?>
     <?= $pub ? 'Published revision ' . (int)$pub['revision'] . '.' : 'Not published yet.' ?> <?= $draft ? 'A draft is open.' : '' ?></p>
 </div>
+<?php require __DIR__ . '/inc/security_subnav.php'; ?>
 <?php if ($notice !== null): ?><div class="alert alert-<?= $h($noticeType) ?>" role="alert"><?= $h($notice) ?></div><?php endif; ?>
 
 <form method="post" class="card mb-3" aria-labelledby="prot-title">

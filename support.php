@@ -19,134 +19,11 @@ $github_username = env('GITHUB_USERNAME', 'agit8or1');
 include __DIR__ . '/inc/header.php';
 ?>
 
-<style>
-.support-card {
-    background: var(--bg-surface);
-    border: 2px solid var(--border);
-    border-radius: 8px;
-    padding: 1.5rem;
-    margin-bottom: 1rem;
-}
 
-.issue-item {
-    background: var(--bg);
-    border-left: 4px solid var(--accent);
-    padding: 1rem;
-    margin-bottom: 0.5rem;
-    border-radius: 4px;
-    transition: all 0.2s;
-}
-
-.issue-item:hover {
-    background: var(--bg-elevated);
-    transform: translateX(5px);
-}
-
-.issue-item.closed {
-    border-left-color: var(--cs-color-status-pending-graphic);
-    opacity: 0.8;
-}
-
-.issue-number {
-    font-family: 'Courier New', monospace;
-    background: var(--bg-surface);
-    color: var(--text-primary);
-    padding: 0.25rem 0.5rem;
-    border-radius: 3px;
-    font-size: 0.85rem;
-}
-
-.category-badge {
-    padding: 0.25rem 0.75rem;
-    border-radius: 4px;
-    font-size: 0.8rem;
-    font-weight: 600;
-}
-
-.form-control-custom {
-    background: var(--input-bg);
-    border: 2px solid var(--border);
-    color: var(--text-primary);
-}
-
-.form-control-custom:focus {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 0.2rem rgba(59, 130, 246, 0.25);
-    background: var(--bg-surface);
-}
-
-.help-section {
-    background: var(--bg-surface);
-    border: 2px solid var(--accent);
-    border-radius: 6px;
-    padding: 1rem;
-    margin-bottom: 1rem;
-}
-
-.support-card .card-header {
-    background: var(--bg);
-    color: var(--text-primary);
-    border-bottom: 2px solid var(--border);
-}
-
-.support-card .card-header h5,
-.support-card .card-header h6 {
-    color: var(--text-primary);
-}
-
-.support-card .card-body {
-    color: var(--text-muted);
-}
-
-.support-card h6 {
-    color: var(--text-primary);
-}
-
-.support-card p,
-.support-card li {
-    color: var(--text-muted);
-}
-
-.form-label {
-    color: var(--text-primary);
-}
-
-.form-label strong {
-    color: var(--text-primary);
-}
-
-.help-section h6 {
-    color: var(--accent);
-}
-
-.help-section p {
-    color: var(--text-muted);
-}
-
-.help-section ol,
-.help-section li {
-    color: var(--text-muted);
-}
-
-.issue-item h6 {
-    color: var(--text-primary);
-}
-
-.issue-item a {
-    text-decoration: none;
-}
-
-.issue-item a:hover h6 {
-    color: var(--cs-color-status-info-text);
-}
-</style>
-
+<link rel="stylesheet" href="/assets/css/pages/support.css?v=<?= rawurlencode(APP_VERSION) ?>">
 <div class="container-fluid">
-    <div class="row mb-4">
-        <div class="col-12">
-            <h2><i class="fas fa-life-ring me-2 text-primary"></i>Support & Help</h2>
-            <p class="text-muted">Get help or report issues with OPNsense Manager</p>
-        </div>
+    <div class="page-header"><h1>Support & Help</h1>
+        <p class="page-description">Get help or report issues with OPNsense Manager</p>
     </div>
 
     <?php if ($message): ?>
@@ -193,11 +70,11 @@ include __DIR__ . '/inc/header.php';
         </div>
 
         <!-- Browse Issues (no longer needs PAT) -->
-        <div class="col-lg-6 mb-4" style="display: none;">
+        <div class="col-lg-6 mb-4 d-none">
             <div class="support-card">
                 <h5 class="mb-3"><i class="fas fa-plus-circle me-2"></i>REMOVED - No longer shown</h5>
 
-                <form method="post" style="display: none;">
+                <form method="post" class="d-none">
                         <div class="mb-3">
                             <label class="form-label"><strong>Category</strong></label>
                             <select name="issue_category" class="form-select form-control-custom" required>

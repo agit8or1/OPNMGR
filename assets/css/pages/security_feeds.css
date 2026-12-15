@@ -1,0 +1,3 @@
+/* Threat feeds (security_feeds.php); formerly inline widths (ui.page_sweep). */
+.feed-desc { max-width: 420px; }
+.feed-error { max-width: 260px; }

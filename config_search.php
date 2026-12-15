@@ -29,12 +29,11 @@ include __DIR__ . '/inc/header.php';
 ?>
 
 <div class="container-fluid">
-    <div class="mb-3">
-        <h4 class="mb-0"><i class="fas fa-file-magnifying-glass me-2"></i>Configuration Search</h4>
-        <small class="text-muted">
+    <div class="page-header"><h1>Configuration Search</h1>
+        <p class="page-description">
             Searches the newest stored configuration backup of every firewall. Matches configuration
             meaning rather than XML formatting.
-        </small>
+        </p>
     </div>
 
     <div class="card mb-3"><div class="card-body">

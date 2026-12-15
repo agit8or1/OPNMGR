@@ -1,0 +1,120 @@
+/* support.php (ui.page_sweep): moved from the page's <style> block. Tokens only. */
+.support-card {
+    background: var(--bg-surface);
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    padding: 1.5rem;
+    margin-bottom: 1rem;
+}
+
+.issue-item {
+    background: var(--bg);
+    border-left: 4px solid var(--accent);
+    padding: 1rem;
+    margin-bottom: 0.5rem;
+    border-radius: 4px;
+    transition: all 0.2s;
+}
+
+.issue-item:hover {
+    background: var(--bg-elevated);
+    transform: translateX(5px);
+}
+
+.issue-item.closed {
+    border-left-color: var(--cs-color-status-pending-graphic);
+    opacity: 0.8;
+}
+
+.issue-number {
+    font-family: var(--cs-font-family-mono);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    padding: 0.25rem 0.5rem;
+    border-radius: 3px;
+    font-size: 0.85rem;
+}
+
+.category-badge {
+    padding: 0.25rem 0.75rem;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.form-control-custom {
+    background: var(--input-bg);
+    border: 2px solid var(--border);
+    color: var(--text-primary);
+}
+
+.form-control-custom:focus {
+    border-color: var(--accent);
+    box-shadow: var(--om-focus);
+    background: var(--bg-surface);
+}
+
+.help-section {
+    background: var(--bg-surface);
+    border: 2px solid var(--accent);
+    border-radius: 6px;
+    padding: 1rem;
+    margin-bottom: 1rem;
+}
+
+.support-card .card-header {
+    background: var(--bg);
+    color: var(--text-primary);
+    border-bottom: 2px solid var(--border);
+}
+
+.support-card .card-header h5,
+.support-card .card-header h6 {
+    color: var(--text-primary);
+}
+
+.support-card .card-body {
+    color: var(--text-muted);
+}
+
+.support-card h6 {
+    color: var(--text-primary);
+}
+
+.support-card p,
+.support-card li {
+    color: var(--text-muted);
+}
+
+.form-label {
+    color: var(--text-primary);
+}
+
+.form-label strong {
+    color: var(--text-primary);
+}
+
+.help-section h6 {
+    color: var(--accent);
+}
+
+.help-section p {
+    color: var(--text-muted);
+}
+
+.help-section ol,
+.help-section li {
+    color: var(--text-muted);
+}
+
+.issue-item h6 {
+    color: var(--text-primary);
+}
+
+.issue-item a {
+    text-decoration: none;
+}
+
+.issue-item a:hover h6 {
+    color: var(--cs-color-status-info-text);
+}

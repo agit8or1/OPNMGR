@@ -165,13 +165,13 @@ $users = $stmt->fetchAll();
 require_once __DIR__ . '/inc/header.php';
 ?>
 
-<div class="container-fluid mt-4">
+<div class="container-fluid">
+    <div class="page-header"><h1>User Management</h1>
+        <p class="page-description">Accounts, roles and passwords.</p>
+    </div>
     <div class="row">
         <div class="col-12">
             <div class="card">
-                <div class="card-header">
-                    <h4 class="mb-0">User Management</h4>
-                </div>
                 <div class="card-body">
                     <?php echo $message; ?>
                     

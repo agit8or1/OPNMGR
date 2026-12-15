@@ -6,58 +6,18 @@ requireAdmin();
 include __DIR__ . '/inc/header.php';
 ?>
 
-<style>
-.card {
-    background-color: var(--card) !important;
-    border: 1px solid var(--border, var(--cs-color-border-subtle)) !important;
-    color: var(--text, var(--cs-color-text-primary)) !important;
-}
-.card-header {
-    background: var(--header, linear-gradient(135deg, var(--cs-color-status-info-subtle) 0%, var(--cs-color-status-info-subtle) 100%)) !important;
-    color: var(--cs-color-status-info-text) !important;
-    border-bottom: 1px solid var(--border, var(--cs-color-border-subtle)) !important;
-}
-.table {
-    color: var(--text, var(--cs-color-text-primary)) !important;
-}
-.table-striped > tbody > tr:nth-of-type(odd) > td {
-    background-color: var(--cs-color-bg-hover) !important;
-}
-.table thead th {
-    background-color: var(--card) !important;
-    color: var(--text, var(--cs-color-text-primary)) !important;
-    border-color: var(--border, var(--cs-color-border-subtle)) !important;
-}
-.table td, .table th {
-    border-color: var(--border, var(--cs-color-border-subtle)) !important;
-}
-.table > :not(caption) > * > * {
-    background-color: var(--card) !important;
-    color: var(--text, var(--cs-color-text-primary)) !important;
-}
-.nav-tabs .nav-link {
-    background-color: var(--card) !important;
-    border-color: var(--border, var(--cs-color-border-subtle)) !important;
-    color: var(--text, var(--cs-color-text-primary)) !important;
-}
-.nav-tabs .nav-link.active {
-    background-color: var(--accent, var(--cs-color-status-info-subtle)) !important;
-    border-color: var(--accent, var(--cs-color-status-info-graphic)) !important;
-    color: var(--cs-color-status-info-text) !important;
-}
-</style>
 
 <div class="container-fluid mt-4">
     <div class="row">
         <div class="col-12">
-            <div class="d-flex justify-content-between align-items-center mb-4">
-                <h2><i class="bi bi-list-task text-primary"></i> Queue Management</h2>
-                <div>
+            <div class="page-header"><h1>Queue Management</h1>
+                <div class="page-actions align-items-center">
                     <span id="lastUpdate" class="text-muted me-3"></span>
                     <button class="btn btn-outline-primary btn-sm" onclick="refreshData()">
                         <i class="bi bi-arrow-clockwise" id="refreshIcon"></i> Refresh
                     </button>
                 </div>
+                <p class="page-description">Commands queued for firewalls and their progress.</p>
             </div>
             
             <!-- Timezone Selector -->

@@ -1,0 +1,8 @@
+/* fail2ban.php (ui.page_sweep): the compact controls this page used. Tokens only. */
+.alert-sm { padding: 0.5rem 0.75rem; margin-bottom: 0.5rem; font-size: 0.8rem; }
+.badge-sm { font-size: 12px; padding: 0.2rem 0.3rem; }
+.btn-xs { padding: 0.2rem 0.3rem; font-size: 12px; line-height: 1; width: 24px; height: 24px; }
+.form-control-sm { font-size: 0.75rem; padding: 0.2rem 0.4rem; }
+.form-select-sm { font-size: 0.75rem; padding: 0.2rem 0.4rem; }
+.card-ghost { background: var(--cs-color-bg-hover); border: 1px solid var(--cs-color-border-subtle); border-radius: var(--cs-radius-md); }
+.jail-name { font-size: 0.85rem; }

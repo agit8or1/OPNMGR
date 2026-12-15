@@ -98,7 +98,7 @@ function renderTimezoneSelector() {
     echo '<div class="timezone-selector d-inline-flex align-items-center ms-3">';
     echo '<form method="post" class="d-inline-flex align-items-center">';
     echo '<label for="timezone" class="form-label me-2 mb-0 small">Timezone:</label>';
-    echo '<select name="timezone" id="timezone" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">';
+    echo '<select name="timezone" id="timezone" class="form-select form-select-sm w-auto" onchange="this.form.submit()">';
     
     foreach ($common_timezones as $tz => $label) {
         $selected = ($tz === $current_timezone) ? 'selected' : '';

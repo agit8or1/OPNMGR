@@ -95,13 +95,12 @@ $versionPrefix = preg_match('/^(\d+\.\d+)/', (string)$fw['platform_os_version'],
 include __DIR__ . '/inc/header.php';
 ?>
 <div class="container-fluid">
-    <div class="mb-3">
-        <h4 class="mb-0"><i class="fas fa-puzzle-piece me-2"></i>Capabilities: <?php echo htmlspecialchars($fw['hostname']); ?></h4>
-        <small class="text-muted">
+    <div class="page-header"><h1>Capabilities: <?php echo htmlspecialchars($fw['hostname']); ?></h1>
+        <p class="page-description">
             What OPNManager will do to this firewall, and why. Unknown platforms are read-only; implemented
             but never live-tested operations are "untested" and run only on designated lab devices.
             <a href="/platform_compatibility.php">Fleet compatibility</a>
-        </small>
+        </p>
     </div>
     <?php echo $message; ?>
 

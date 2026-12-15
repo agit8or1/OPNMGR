@@ -41,9 +41,10 @@ $links = $s->fetchAll(PDO::FETCH_ASSOC);
 
 include __DIR__ . '/inc/header.php';
 ?>
+<link rel="stylesheet" href="/assets/css/pages/integration_tickets.css?v=<?= rawurlencode(APP_VERSION) ?>">
 <div class="container-fluid">
-    <h4 class="mb-1"><i class="fas fa-ticket-alt me-2"></i>Ticket mappings</h4>
-    <p class="text-muted small">One ongoing incident maps to one external ticket per destination. The ticket state and the incident state are tracked separately: closing a ticket does not mark a failing incident healthy.</p>
+    <div class="page-header"><h1>Ticket mappings</h1>
+        <p class="page-description">One ongoing incident maps to one external ticket per destination. The ticket state and the incident state are tracked separately: closing a ticket does not mark a failing incident healthy.</p></div>
     <?php integration_nav('integration_tickets.php'); echo $message; ?>
     <div class="mb-3">
         <a class="btn btn-sm btn-<?php echo $view === 'live' ? 'secondary' : 'outline-secondary'; ?>" href="?">Live</a>
@@ -66,7 +67,7 @@ include __DIR__ . '/inc/header.php';
                 <td class="text-end">
                     <?php if ($canAct && $l['link_state'] === 'needs_reconciliation'): ?>
                         <form method="post" class="d-flex gap-1 mb-1"><input type="hidden" name="csrf" value="<?php echo ih(csrf_token()); ?>"><input type="hidden" name="id" value="<?php echo (int)$l['id']; ?>">
-                            <input class="form-control form-control-sm" name="external_id" placeholder="existing ticket id" style="width:9rem">
+                            <input class="form-control form-control-sm input-w-9" name="external_id" placeholder="existing ticket id">
                             <button class="btn btn-sm btn-outline-primary" name="action" value="link">It exists: link</button></form>
                         <form method="post" class="d-inline" data-confirm="Only confirm if you checked the helpdesk and no ticket exists for this incident."><input type="hidden" name="csrf" value="<?php echo ih(csrf_token()); ?>"><input type="hidden" name="id" value="<?php echo (int)$l['id']; ?>"><button class="btn btn-sm btn-outline-warning" name="action" value="not_created">Not created: retry</button></form>
                         <form method="post" class="d-inline" data-confirm="Stop tracking this incident at this destination?"><input type="hidden" name="csrf" value="<?php echo ih(csrf_token()); ?>"><input type="hidden" name="id" value="<?php echo (int)$l['id']; ?>"><button class="btn btn-sm btn-outline-secondary" name="action" value="abandon">Abandon</button></form>

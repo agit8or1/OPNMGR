@@ -25,9 +25,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 include __DIR__ . '/inc/header.php';
 ?>
-<h3>Add User</h3>
+<div class="page-header"><h1>Add User</h1></div>
 <?php if ($msg): ?><div class="alert alert-danger"><?php echo htmlspecialchars($msg); ?></div><?php endif; ?>
-<form method="post" style="max-width:520px">
+<form method="post" class="content-narrow">
   <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
   <div class="mb-3"><label class="form-label">Username</label><input name="username" class="form-control"></div>
   <div class="mb-3"><label class="form-label">Password</label><input name="password" type="password" class="form-control"></div>

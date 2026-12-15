@@ -1,0 +1,16 @@
+/* development/documentation.php (ui.page_sweep): moved from its <style> block, scoped to the page. Tokens only. */
+body.dev-docs { font-family: var(--cs-font-family-mono); background: var(--cs-color-bg-page); color: var(--cs-color-text-primary); margin: 0; padding: 20px; }
+.dev-docs .container { max-width: 1200px; margin: 0 auto; }
+.dev-docs h1 { color: var(--cs-color-text-link); border-bottom: 2px solid var(--cs-color-border-subtle); padding-bottom: 10px; }
+.dev-docs h2 { color: var(--cs-color-text-link); margin-top: 30px; }
+.dev-docs h3 { color: var(--cs-color-text-link); }
+.dev-docs .section { background: var(--cs-color-bg-surface); border: 1px solid var(--cs-color-border-subtle); border-radius: var(--cs-radius-md); padding: 15px; margin: 15px 0; }
+.dev-docs .section-foot { text-align: center; margin-top: 40px; }
+.dev-docs .section-foot p { color: var(--cs-color-text-muted); }
+.dev-docs .var-block { background: var(--cs-color-bg-page); border-left: 3px solid var(--cs-color-status-info-graphic); padding: 10px; margin: 10px 0; }
+.dev-docs .important { color: var(--cs-color-status-danger-text); font-weight: 700; }
+.dev-docs .table { width: 100%; border-collapse: collapse; margin: 10px 0; }
+.dev-docs .table th, .dev-docs .table td { border: 1px solid var(--cs-color-border-subtle); padding: 8px; text-align: left; }
+.dev-docs .table th { background: var(--cs-color-bg-surface); }
+.dev-docs code { background: var(--cs-color-bg-sunken); color: var(--cs-color-text-primary); padding: 2px 5px; border-radius: var(--cs-radius-sm); }
+.dev-docs pre { background: var(--cs-color-bg-surface); padding: 10px; border-radius: var(--cs-radius-md); overflow-x: auto; }

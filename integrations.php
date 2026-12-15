@@ -71,8 +71,8 @@ $serverUrl = function_exists('opnmgr_server_url') ? opnmgr_server_url() : '';
 include __DIR__ . '/inc/header.php';
 ?>
 <div class="container-fluid">
-    <h4 class="mb-1"><i class="fas fa-plug me-2"></i>Integrations</h4>
-    <p class="text-muted small">Send incident and report events to email, chat and ticketing systems. Nothing is sent until a destination and a routing rule exist.</p>
+    <div class="page-header"><h1>Integrations</h1>
+        <p class="page-description">Send incident and report events to email, chat and ticketing systems. Nothing is sent until a destination and a routing rule exist.</p></div>
     <?php integration_nav('integrations.php'); echo $message; ?>
     <?php if (!opnmgr_crypto_available()): ?>
         <div class="alert alert-warning"><?= htmlspecialchars(opnmgr_crypto_status()['message'], ENT_QUOTES) ?> Destinations cannot be saved until this is fixed.</div>

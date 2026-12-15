@@ -60,8 +60,8 @@ $dlvRows = $rows; // header.php reuses common variable names
 include __DIR__ . '/inc/header.php';
 ?>
 <div class="container-fluid">
-    <h4 class="mb-1"><i class="fas fa-paper-plane me-2"></i>Delivery history</h4>
-    <p class="text-muted small">Every attempt to send an event, including ones withheld by maintenance or acknowledgement. Errors are redacted.</p>
+    <div class="page-header"><h1>Delivery history</h1>
+        <p class="page-description">Every attempt to send an event, including ones withheld by maintenance or acknowledgement. Errors are redacted.</p></div>
     <?php integration_nav('integration_deliveries.php'); echo $message; ?>
     <div class="mb-3">
         <a class="btn btn-sm <?php echo $view === 'dead' ? 'btn-danger' : 'btn-outline-danger'; ?>" href="?view=dead">Dead letters / needs reconciliation (<?php echo ($counts['dead'] ?? 0) + ($counts['needs_reconciliation'] ?? 0); ?>)</a>

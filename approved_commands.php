@@ -86,18 +86,17 @@ $rawMode = raw_command_mode();
 include __DIR__ . '/inc/header.php';
 ?>
 
+<div class="page-header"><h1>Approved Commands Management</h1>
+    <div class="page-actions">
+        <a href="/settings.php" class="btn btn-outline-light btn-sm">
+            <i class="fas fa-arrow-left me-1"></i>Back to Settings
+        </a>
+    </div>
+    <p class="page-description">The commands OPNManager may run on firewalls, and how each one is matched and confirmed.</p>
+</div>
+
 <div class="card">
     <div class="card-body">
-        <div class="d-flex align-items-center gap-2 mb-4">
-            <small class="fw-bold mb-0">
-                <i class="fas fa-terminal me-1"></i>Approved Commands Management
-            </small>
-            <div class="ms-auto">
-                <a href="/settings.php" class="btn btn-outline-light btn-sm">
-                    <i class="fas fa-arrow-left me-1"></i>Back to Settings
-                </a>
-            </div>
-        </div>
         
         <?php if (isset($error)): ?>
             <div class="alert alert-danger"><?php echo htmlspecialchars($error); ?></div>
@@ -282,7 +281,7 @@ include __DIR__ . '/inc/header.php';
                                     <td><small class="text-muted"><?php echo (int)$cmd['timeout_seconds']; ?>s</small></td>
                                     <td><?php echo $cmd['requires_confirmation'] ? '<i class="fas fa-check text-warning"></i>' : '<i class="fas fa-times text-muted"></i>'; ?></td>
                                     <td class="text-end">
-                                        <form method="post" style="display: inline;" data-confirm="Delete this command?">
+                                        <form method="post" class="d-inline" data-confirm="Delete this command?">
                                             <input type="hidden" name="csrf" value="<?php echo csrf_token(); ?>">
                                             <input type="hidden" name="command_id" value="<?php echo (int)$cmd['id']; ?>">
                                             <button type="submit" name="delete_command" class="btn btn-sm btn-outline-danger" aria-label="Delete command" title="Delete">

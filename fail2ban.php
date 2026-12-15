@@ -108,19 +108,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 include __DIR__ . '/inc/header.php';
 ?>
 
-<style>
-.alert-sm { padding: 0.5rem 0.75rem; margin-bottom: 0.5rem; font-size: 0.8rem; }
-.badge-sm { font-size: 12px; padding: 0.2rem 0.3rem; }
-.btn-xs { padding: 0.2rem 0.3rem; font-size: 12px; line-height: 1; width: 24px; height: 24px; }
-.form-control-sm { font-size: 0.75rem; padding: 0.2rem 0.4rem; }
-.form-select-sm { font-size: 0.75rem; padding: 0.2rem 0.4rem; }
-.card-ghost { background: var(--cs-color-bg-hover); border: 1px solid var(--cs-color-border-subtle); border-radius: 6px; }
-</style>
+<link rel="stylesheet" href="/assets/css/pages/fail2ban.css?v=<?= rawurlencode(APP_VERSION) ?>">
+
+<div class="page-header"><h1>Fail2Ban</h1>
+  <p class="page-description">Jails on this management server, the addresses they have banned, and the default ban duration.</p></div>
 
 <div class="row">
   <div class="col-md-12">
     <div class="card p-3">
-      <h5 class="text-center">Fail2Ban</h5>
       <?php if (empty($fbin)): ?>
         <div class="alert alert-warning">fail2ban-client not found on the server.</div>
       <?php else: ?>
@@ -136,7 +131,7 @@ include __DIR__ . '/inc/header.php';
                 <div class="card p-2">
                   <div class="d-flex justify-content-between align-items-start">
                     <div class="flex-grow-1">
-                      <strong style="font-size: 0.85rem;"><?php echo htmlspecialchars($j); ?></strong>
+                      <strong class="jail-name"><?php echo htmlspecialchars($j); ?></strong>
                       <?php
                         $b = shell_exec(escapeshellcmd($fbin).' status '.escapeshellarg($j).' 2>/dev/null');
                         $banned_count = 0;
@@ -156,11 +151,11 @@ include __DIR__ . '/inc/header.php';
                           }
                         }
                         
-                        echo '<br><small class="text-muted" style="font-size: 12px;">Banned: ' . $banned_count . '</small>';
+                        echo '<br><small class="text-muted text-xs">Banned: ' . $banned_count . '</small>';
                         if (!empty($ips)) {
-                          echo '<br><small class="text-warning" style="font-size: 12px;">' . htmlspecialchars(implode(', ', array_slice($ips, 0, 3))) . (count($ips) > 3 ? '...' : '') . '</small>';
+                          echo '<br><small class="text-warning text-xs">' . htmlspecialchars(implode(', ', array_slice($ips, 0, 3))) . (count($ips) > 3 ? '...' : '') . '</small>';
                         } else {
-                          echo '<br><small class="text-success" style="font-size: 12px;">None</small>';
+                          echo '<br><small class="text-success text-xs">None</small>';
                         }
                       ?>
                     </div>
@@ -259,7 +254,7 @@ include __DIR__ . '/inc/header.php';
                   <input type="number" name="ban_time_minutes" class="form-control form-control-sm" value="<?php echo htmlspecialchars($ban_time_minutes); ?>" min="1" max="10080" placeholder="Ban time (minutes)">
                 </div>
               </div>
-              <small style="font-size: 12px;">Default ban duration (1-10080 minutes)</small>
+              <small class="text-xs">Default ban duration (1-10080 minutes)</small>
             </div>
             <div class="col-md-4 d-flex align-items-start">
               <button class="btn btn-primary btn-xs w-100" name="save_fail2ban_settings" type="submit" value="1">
