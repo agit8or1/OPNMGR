@@ -167,6 +167,21 @@ if (!function_exists('policy_acme_providers')) {
             $info = [];
             $a = idn_to_ascii($body, IDNA_NONTRANSITIONAL_TO_ASCII | IDNA_CHECK_BIDI | IDNA_CHECK_CONTEXTJ | IDNA_USE_STD3_RULES, INTL_IDNA_VARIANT_UTS46, $info);
             if ($a === false || !empty($info['errors'])) {
+                // Same reasons as the path without intl, so an operator sees why a name is refused on every host.
+                $e = (int)($info['errors'] ?? 0);
+                $flag = fn(string $c) => defined($c) && ($e & (int)constant($c)) !== 0;
+                if ($flag('IDNA_ERROR_EMPTY_LABEL')) { return $bad('has an empty label'); }
+                if ($flag('IDNA_ERROR_LABEL_TOO_LONG') || $flag('IDNA_ERROR_LEADING_HYPHEN') || $flag('IDNA_ERROR_TRAILING_HYPHEN')) {
+                    return $bad('has a label that is empty, longer than 63 characters, or starts or ends with a hyphen');
+                }
+                if ($flag('IDNA_ERROR_HYPHEN_3_4')) {
+                    return $bad('has a label with "--" in the third and fourth position that is not an IDNA label');
+                }
+                if ($flag('IDNA_ERROR_DOMAIN_NAME_TOO_LONG')) { return $bad('is longer than 253 characters'); }
+                if ($flag('IDNA_ERROR_DISALLOWED') || $flag('IDNA_ERROR_LEADING_COMBINING_MARK') || $flag('IDNA_ERROR_INVALID_ACE_LABEL')
+                    || $flag('IDNA_ERROR_BIDI') || $flag('IDNA_ERROR_CONTEXTJ') || $flag('IDNA_ERROR_PUNYCODE')) {
+                    return $bad('contains characters a domain name cannot have');
+                }
                 return $bad('is not a valid internationalized domain name');
             }
             $labels = explode('.', strtolower($a));

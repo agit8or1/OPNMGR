@@ -42,7 +42,7 @@ register_shutdown_function(function () use ($work) {
     else { echo "sandbox kept: {$work}\n"; }
 });
 
-function sh(string $cmd, ?string $cwd = null): array {
+function inst_sh(string $cmd, ?string $cwd = null): array {
     exec(($cwd ? 'cd ' . escapeshellarg($cwd) . ' && ' : '') . $cmd . ' 2>&1', $out, $rc);
     return ['rc' => $rc, 'out' => implode("\n", $out)];
 }
@@ -50,15 +50,15 @@ function sh(string $cmd, ?string $cwd = null): array {
 // ===========================================================================
 group('1. Static checks');
 
-$r = sh('bash -n ' . escapeshellarg($installer));
+$r = inst_sh('bash -n ' . escapeshellarg($installer));
 check('bash -n parses the installer', $r['rc'] === 0, $r['out']);
 check('the installer is executable', is_executable($installer));
-$tracked = sh('git ls-files --error-unmatch scripts/install.sh', $root);
+$tracked = inst_sh('git ls-files --error-unmatch scripts/install.sh', $root);
 check('it is tracked, so the CI ShellCheck gate (scripts/ci/shellcheck_gate.php) checks it', $tracked['rc'] === 0, $tracked['out']);
 
 $sc = getenv('OPNMGR_SHELLCHECK') ?: trim((string)shell_exec('command -v shellcheck 2>/dev/null'));
 if ($sc !== '' && is_executable($sc)) {
-    $r = sh(escapeshellarg($sc) . ' -S style ' . escapeshellarg($installer));
+    $r = inst_sh(escapeshellarg($sc) . ' -S style ' . escapeshellarg($installer));
     check('ShellCheck reports nothing, at every severity including style', $r['rc'] === 0, $r['out']);
 } else {
     echo "  note  ShellCheck not available here (set OPNMGR_SHELLCHECK); the CI ShellCheck job gates it\n";
@@ -77,10 +77,10 @@ $sb = "{$work}/root";
 $bin = "{$work}/bin";
 $state = "{$work}/state";
 foreach ([$srcDir, "{$sb}/etc", $bin, $state, "{$work}/home"] as $d) { mkdir($d, 0700, true); }
-$r = sh('git ls-files -co --exclude-standard -z | rsync -a --from0 --files-from=- ./ ' . escapeshellarg($srcDir . '/'), $root);
+$r = inst_sh('git ls-files -co --exclude-standard -z | rsync -a --from0 --files-from=- ./ ' . escapeshellarg($srcDir . '/'), $root);
 check('checkout copied (tracked and new files, as a clone would have them)', $r['rc'] === 0, $r['out']);
 if (is_file("{$root}/vendor/autoload.php")) {
-    sh('cp -a ' . escapeshellarg("{$root}/vendor") . ' ' . escapeshellarg("{$srcDir}/vendor"));
+    inst_sh('cp -a ' . escapeshellarg("{$root}/vendor") . ' ' . escapeshellarg("{$srcDir}/vendor"));
 } else {
     // Composer dependencies are not needed by the scripts this suite runs for real.
     mkdir("{$srcDir}/vendor", 0755);
@@ -91,7 +91,7 @@ file_put_contents("{$srcDir}/.env", "DB_PASS=developer-secret-not-for-install\n"
 mkdir("{$srcDir}/backups", 0700);
 file_put_contents("{$srcDir}/backups/config-1.xml", "<opnsense/>");
 $git = 'git -c user.name=installer-test -c user.email=installer-test@example.invalid -c commit.gpgsign=false';
-$r = sh("git init -q && {$git} add -A && {$git} commit -q -m checkout", $srcDir);
+$r = inst_sh("git init -q && {$git} add -A && {$git} commit -q -m checkout", $srcDir);
 check('the copy is a git checkout', $r['rc'] === 0, $r['out']);
 
 file_put_contents("{$sb}/etc/os-release", "NAME=\"Ubuntu\"\nID=ubuntu\nVERSION_ID=\"22.04\"\n");
@@ -332,9 +332,9 @@ check('next steps say the self-signed certificate blocks enrolment', str_contain
 // Agent package and manifest (real build and signature inside the sandbox).
 $pkgs = glob("{$T}/downloads/plugins/os-opnmanager-agent-*.tar.gz") ?: [];
 check('the agent package was built and staged', count($pkgs) === 1, $out1);
-$verify = sh('env -i PATH=/usr/bin:/bin ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("{$T}/scripts/sign_release.php") . ' --verify');
+$verify = inst_sh('env -i PATH=/usr/bin:/bin ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("{$T}/scripts/sign_release.php") . ' --verify');
 check('downloads/manifest.json is signed with this installation\'s key and verifies', $verify['rc'] === 0, $verify['out']);
-$status = sh('env -i PATH=/usr/bin:/bin ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("{$T}/scripts/stage_agent_package.php") . ' --status');
+$status = inst_sh('env -i PATH=/usr/bin:/bin ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("{$T}/scripts/stage_agent_package.php") . ' --status');
 check('stage_agent_package.php --status reports ready', $status['rc'] === 0, $status['out']);
 
 // ===========================================================================
@@ -349,7 +349,7 @@ file_put_contents("{$T}/logs/app.log", "runtime\n");
 file_put_contents("{$T}/keys/id_firewall_1", "key\n");
 file_put_contents("{$srcDir}/upgrade_marker.php", "<?php\n");
 unlink("{$srcDir}/LICENSE");
-sh("{$git} add -A && {$git} commit -q -m upgrade", $srcDir);
+inst_sh("{$git} add -A && {$git} commit -q -m upgrade", $srcDir);
 reset_calls();
 $r = install($common);
 $out2 = $r['out'];
