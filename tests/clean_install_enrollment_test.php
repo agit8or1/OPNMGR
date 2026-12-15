@@ -56,8 +56,17 @@ register_shutdown_function(function () use (&$servers, $work, $dbName) {
  * hand the "clean" manager this installation's APP_URL and keys.
  */
 function base_env(): array {
-    return ['PATH' => getenv('PATH') ?: '/usr/bin:/bin', 'HOME' => getenv('HOME') ?: '/tmp', 'LANG' => 'C.UTF-8',
+    $env = ['PATH' => getenv('PATH') ?: '/usr/bin:/bin', 'HOME' => getenv('HOME') ?: '/tmp', 'LANG' => 'C.UTF-8',
             'TMPDIR' => sys_get_temp_dir()];
+    // Under scripts/ci/coverage.php the copied manager's PHP processes are measured too: they keep the coverage
+    // ini directory and data directory, and the copy's files are recorded under this tree's relative paths.
+    // Neither carries anything of this installation into the clean manager.
+    if ((string)getenv('OPNMGR_COVERAGE_DIR') !== '') {
+        $env['OPNMGR_COVERAGE_DIR'] = (string)getenv('OPNMGR_COVERAGE_DIR');
+        $env['PHP_INI_SCAN_DIR'] = (string)getenv('PHP_INI_SCAN_DIR');
+        $env['OPNMGR_COVERAGE_ALIAS_ROOTS'] = $GLOBALS['mgr'];
+    }
+    return $env;
 }
 
 function sh(string $cmd, ?string $cwd = null, array $env = []): array {

@@ -909,10 +909,10 @@
     },
     {
       "id": "testing.coverage", "category": "testing", "title": "Code coverage reporting",
-      "scope": "current", "development": "complete", "testLevel": "unit", "validation": "none", "readiness": "not_ready",
-      "note": "3.119.0: a CI job runs the security-tests suites under pcov (including the PHP processes the tests start) and publishes a summary and a code-coverage artifact. Reporting only; no minimum threshold.",
-      "implementation": [".github/workflows/ci.yml", "docs/CODE_ASSURANCE.md"],
-      "tests": ["tests/code_assurance_test.php"]
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.119.0: a CI job runs the security-tests suites under pcov (including the PHP processes the tests start) and publishes a summary and a code-coverage artifact. Reporting only; no minimum threshold. Runner fix (after 3.122.0): the clean-install suite failed under coverage because the runner gave it the shared test database; each suite now gets the env of its ci.yml step (the clean-install suite its own database, dropped afterwards), its own TMPDIR and process group, cleaned up after a failure or an interrupt. Suite failures now fail the job; broken collection (pcov not loaded, no data, a suite or its PHP children with no data, a destructive suite on the shared database) fails it too. The clean-install suite's copied manager is measured. The report lists, per area, the application files no suite loads (docs/COVERAGE_GAPS.md). Still reporting only: no minimum threshold.",
+      "implementation": [".github/workflows/ci.yml", "scripts/ci/coverage.php", "scripts/ci/coverage_prepend.php", "docs/CODE_ASSURANCE.md", "docs/COVERAGE_GAPS.md"],
+      "tests": ["tests/code_assurance_test.php", "tests/coverage_runner_test.php"]
     },
     {
       "id": "seccenter.feeds", "category": "seccenter", "title": "Threat intelligence feed engine (download, screen, version, roll back)",

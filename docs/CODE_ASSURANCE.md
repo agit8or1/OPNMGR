@@ -14,7 +14,7 @@ remain. Introduced in 3.94.0 (the 2026-12-12 maintenance release); keep it curre
 | Code assurance | PHPStan 2.3.7 level 1, ESLint 10, actionlint, Gitleaks (tree, and a pull request's commits), `tests/code_assurance_test.php`, CycloneDX SBOM | a new PHPStan error or a stale baseline entry, any ESLint or actionlint finding, any secret finding |
 | Security regression tests | every database suite, including `tests/performance_test.php`; per-suite report | any failing suite |
 | Upgrade from the previous schema | migrate the previous schema forward; suites after upgrade; per-suite report | any failure |
-| Code coverage | the suites of Security regression tests, run again under pcov; line coverage report | no coverage data recorded (a suite failure is reported here, gated in Security regression tests) |
+| Code coverage | `tests/coverage_runner_test.php`; the suites of Security regression tests, run again under pcov; line coverage report and untested-file list | any failing suite, or broken collection (pcov not loaded, no data, a suite or its PHP children with no data, a destructive suite on the shared test database) |
 
 Downloaded tools are pinned to a version at least two weeks old and checked against their published SHA-256 before
 use. New actions are pinned to a commit SHA. Dependabot (`.github/dependabot.yml`) proposes Composer, npm and GitHub
@@ -27,29 +27,83 @@ Actions updates weekly, and every one runs the whole pipeline.
   step, `scripts/ci/test_report.php`, writes a table to the job summary (suite, pass / FAIL / ERROR, checks passed and
   failed, seconds) and uploads `junit-<job>.xml`. A suite that crashes without printing its counts is an **ERROR**,
   never a pass.
-- **Code coverage.** Its own job, `Code coverage`, so every other job keeps `coverage: none` and its run time; it runs
-  in parallel with them. `scripts/ci/coverage.php run` reads the `php tests/<x>_test.php` lines of the
-  `security-tests` job from `ci.yml` (so a new suite is measured as soon as it is wired in) and runs them in order
-  against a fresh test database. Each runs with an extra ini directory in `PHP_INI_SCAN_DIR` that enables pcov and
-  prepends `scripts/ci/coverage_prepend.php`, so every PHP process a suite starts (the endpoint subprocesses of
-  `tests/runner.php`, background runners, scripts) is measured, not only the suite's own process. Each process writes
-  its line data to a file; `coverage.php report` merges them (a line is covered if any process executed it) and
-  writes a table to the job summary (overall, per directory, least covered files) and `coverage.json` (per file,
-  per directory, the suites with exit codes and seconds, and the application files never loaded), uploaded as the
-  `code-coverage` artifact.
+- **Code coverage.** Coverage has its own job, `Code coverage`. Every other job keeps `coverage: none` and its run
+  time, and the coverage job runs in parallel with them.
+  - **Which suites run.** `scripts/ci/coverage.php run` reads the `php tests/<x>_test.php` lines of the
+    `security-tests` job in `ci.yml`, so a suite is measured as soon as it is wired in. The suites run in order
+    against a fresh test database.
+  - **Per-suite setup.** Each suite gets:
+    - the `env:` block of its own CI step. `tests/clean_install_enrollment_test.php` drops and recreates its
+      database, so its step names `opnsense_fw_test_clean`. The runner drops that database after the suite and
+      records that the shared test database survived. A step value is used unless the runner's own environment
+      already sets that variable. `DB_NAME` is the exception: the step value always wins.
+    - its own data directory and its own `TMPDIR`.
+    - its own process group, through `setsid`.
+    - an extra ini directory in `PHP_INI_SCAN_DIR` that enables pcov and prepends `scripts/ci/coverage_prepend.php`.
+  - **What reaches the child processes.** Every PHP process a suite starts inherits the ini directory and the data
+    directory, so these are measured as well as the suite's own process:
+    - the endpoint subprocesses of `tests/runner.php`;
+    - the requests to `php -S` servers (one record per request);
+    - scripts, and the copied manager in the clean-install suite, whose files `OPNMGR_COVERAGE_ALIAS_ROOTS` maps
+      back to this tree's paths.
+
+    Two suites that start PHP with a minimal environment now pass those two variables on:
+    `clean_install_enrollment_test.php` and `customer_probe_e2e_test.php`.
+  - **Records.** Each process writes one record: its pid, its script and its lines. It writes the record even when it
+    loaded no application file, which is how the runner can tell that the children were measured.
+    `coverage.php report` merges the records; a line counts as covered if any process executed it. The report goes to
+    the job summary (overall figures, per area, per directory, least covered files, files no suite loads). The
+    artifact `code-coverage` holds `coverage.json` (per file, area, directory and suite, with processes, child
+    processes, isolation and exit codes, plus the unloaded list), `suites.json` and `coverage-gaps.md`.
+  - **Cleanup.** After every suite, whether it passed or failed, the runner:
+    - terminates whatever is left in the suite's process group (a `php -S` server, a background job);
+    - removes the suite's `TMPDIR`;
+    - drops the suite's isolated database.
+
+    The same cleanup runs on exit, on SIGINT and on SIGTERM.
+  - **Failures.**
+    - Exit 1: a suite failed. The job fails, and the failure is never hidden.
+    - Exit 2: the collection is broken, and this wins over exit 1 because the numbers are then not a measurement.
+      It means one of these:
+      - pcov is not loaded in child processes;
+      - there are no records, or the records hold no application file;
+      - a suite left no record of its own;
+      - a suite that starts PHP children (`call_endpoint`, `PHP_BINARY`, `php scripts/...`) has no record from any
+        child;
+      - a suite that drops or recreates its database would run on the shared one;
+      - the shared test database did not survive an isolated suite.
+
+    `tests/coverage_runner_test.php` proves these rules with fixture suites. It runs in the coverage job.
   - **What the percentage means.** Executable lines covered, out of the executable lines in the application PHP files
-    the suites loaded. Files no suite loaded have no known line count without loading them, so they are not in the
-    percentage; their number is stated next to it and the list is in the JSON. `vendor/`, `tests/`, `scripts/ci/`,
-    the agents and plugins are excluded.
-  - **What it does not measure.** Processes a suite starts with an environment that drops `PHP_INI_SCAN_DIR`, shell
-    scripts (the agent, the host wrappers), JavaScript.
-  - **Failures.** No coverage data at all (pcov not loaded in child processes, the prepend file not running) fails
-    the job, so a broken setup never reports a number. A suite that fails under coverage is named in the summary but
-    does not fail this job; the same suite is gated in `Security regression tests`. A suite that fails only here (a
-    timing threshold under instrumentation, for example) is worth a look.
+    the suites loaded. A file no suite loaded has no known line count until something loads it, so it is not in the
+    percentage. Those files are counted next to the percentage and listed per area in
+    [COVERAGE_GAPS.md](COVERAGE_GAPS.md), largest first, with a 40-file priority list. `vendor/`, `tests/`,
+    `scripts/ci/`, the agents and plugins are excluded.
+  - **What it does not measure.**
+    - `php -r CODE` and `php -S` router scripts: PHP applies no `auto_prepend_file` to either. The children check
+      ignores them; tests that need coverage start a script file.
+    - Processes started with an environment that drops `PHP_INI_SCAN_DIR` or `OPNMGR_COVERAGE_DIR`. The children
+      check catches a suite that only has such children.
+    - Shell scripts (the agent, the host wrappers) and JavaScript.
+  - **Measured.** These are local figures from 2026-12-15, all 142 suites, pcov 1.0.11. Before the fix (the audit):
+    76.2%, 178 of 540 files never loaded, and the clean-install suite failing under coverage. After the fix: 76.6%
+    (37,154 of 48,475 lines) in 371 loaded files, 174 of 544 tracked files never loaded, 1,344 PHP processes, all
+    collection checks passing. Per area and the full list: [COVERAGE_GAPS.md](COVERAGE_GAPS.md).
+  - **Session warnings found during coverage runs.** `tests/twofactor_test.php` loads the web bootstrap in its own
+    CLI process after printing. `inc/bootstrap.php` then raised 10 warnings: eight `ini_set()` "Session ini settings
+    cannot be changed after headers have already been sent", plus `session_start()` and `session_regenerate_id()`.
+    The same 10 warnings appear without pcov, so the instrumentation did not cause them. It was an application bug:
+    the bootstrap started a session in a command-line process. `scripts/set_tunnel_origin.php` therefore wrote a
+    stray session file into the session save path on every run. A CLI process that is not emulating a request (no
+    `REQUEST_METHOD`) now gets an empty in-memory `$_SESSION`; `tests/runner.php` sets `REQUEST_METHOD` and keeps
+    real sessions. After the fix, neither run produced any PHP warning. The prepend is not involved: it prints
+    nothing and touches no session, header or output buffer. No warning is suppressed (no `@`, no `error_reporting`
+    change).
   - **Locally**: `DB_NAME=opnsense_fw_test php scripts/ci/coverage.php run --out=/tmp/cov --suites=tests/x_test.php`
-    (add `--extension=/path/to/pcov.so` when pcov is not installed). `tests/code_assurance_test.php` pins the job, the
-    other jobs' `coverage: none`, and the report's merge and refusal rules.
+    (use a fresh `--out`). Add `--extension=/path/to/pcov.so` when pcov is not installed. Set
+    `OPNMGR_TEST_MYSQL='sudo mysql'` on a host without a root socket client. The runner test is
+    `DB_NAME=opnsense_fw_test OPNMGR_PCOV_EXTENSION=/path/pcov.so php tests/coverage_runner_test.php`.
+    `tests/code_assurance_test.php` pins the job, the other jobs' `coverage: none` and the report's merge rules.
 - **SBOM.** `scripts/ci/sbom.php` writes CycloneDX 1.5 JSON from `composer.lock`, `assets/vendor/`,
   `lib/agit8or-connect/PIN.json` and `package-lock.json`, and uploads it as `sbom-cyclonedx`. Shipped components have
   scope `required`; npm development tools have scope `excluded`.
@@ -190,7 +244,7 @@ request's three lookups. Nothing changed in policy rendering, command approval o
 - **Not covered yet:**
   - JavaScript inside PHP pages is not linted.
   - PHPStan runs at level 1 only.
-  - Code coverage is reported, not enforced: there is no minimum percentage, and files no suite loads are counted
-    but not measured.
+  - Code coverage has no minimum percentage. Files no suite loads are counted and listed
+    ([COVERAGE_GAPS.md](COVERAGE_GAPS.md)) but not measured.
 - **`node_modules/` stays on the installation.** `deploy.sh` no longer ships it (33 MB of development tools, never
   served: HTTP 404), but an existing copy is left in place and can be removed by hand.
