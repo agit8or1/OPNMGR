@@ -351,3 +351,21 @@ The kind comes from the VPN model, where an operator's classification wins over 
 Only monitored tunnels (alert on) count as *VPN down* on the dashboard, the health page and the VPN tab. Other down
 tunnels are shown as *down, not monitored*: an offline phone or laptop is normal.
 
+
+## Added in 3.116.0
+
+All three are on each firewall's VPN tab, need `vpn.configure`, and go through the reviewed policy pipeline (plan,
+approval, apply with backup and rollback). None has been run on a real firewall yet.
+
+- **IPsec remote access** (mobile clients): IKEv2 with a server certificate and username/password (EAP-MSCHAPv2),
+  an address pool with DNS, split or full tunnel, WAN rules for UDP 500/4500. Passwords are generated and shown once.
+  Full tunnel needs a manual outbound NAT rule for the pool (the plan says so).
+- **OpenVPN site-to-site**: server instance on one side, client on the other managed firewall or an outside device
+  (profile shown once); per-link CA, tls-crypt, p2p /30, routes both ways. UDP and IPv4 only; not yet drawn by the
+  designer or topology pages.
+- **Editing hand-made WireGuard peers**: enabled, name, allowed IPs, endpoint and keepalive of a peer made by hand on
+  the firewall. Keys are never touched; OPNManager's own peers are excluded. Hand-made IPsec and OpenVPN tunnels are
+  not editable (roadmap `vpn.hand_made_other`).
+
+IPsec site-to-site links now write their own WAN rules for IKE and NAT-T and force UDP encapsulation: OPNsense's
+automatic IPsec WAN rules do not cover Swanctl connections.

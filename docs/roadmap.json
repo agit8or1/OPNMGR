@@ -409,8 +409,8 @@
     },
     {
       "id": "vpn.manage", "category": "vpn", "title": "Create and edit VPN tunnels from OPNManager",
-      "scope": "current", "development": "substantial", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "Requested 2026-12-12 as the VPN Manager; broken down into vpn.remote_access (built in 3.95.0), vpn.site_to_site (built in 3.96.0), vpn.designer (3.100.0), vpn.openvpn_remote_access (3.101.0) and vpn.ipsec_site_to_site (3.102.0). Substantial since 3.102.0: every common kind can be created and removed; still missing are editing tunnels that were made by hand, OpenVPN site-to-site and IPsec remote access. Writes go through the policy pipeline, so they are preview-only outside lab firewalls until policy.apply is validated on a real device.",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "Requested 2026-12-12 as the VPN Manager; broken down into vpn.remote_access (built in 3.95.0), vpn.site_to_site (built in 3.96.0), vpn.designer (3.100.0), vpn.openvpn_remote_access (3.101.0) and vpn.ipsec_site_to_site (3.102.0). Substantial since 3.102.0: every common kind can be created and removed; the gaps were closed in 3.116.0 by vpn.hand_made_edit (WireGuard peers made by hand), vpn.openvpn_site_to_site and vpn.ipsec_remote_access, so every kind can now be created, removed and (for the hand-made WireGuard peers the fleet uses) edited. Editing hand-made IPsec and OpenVPN tunnels is a separate future item (vpn.hand_made_other). Writes go through the policy pipeline, so they are preview-only outside lab firewalls until policy.apply is validated on a real device.",
       "implementation": ["inc/vpn/remote_access.php", "inc/vpn/site_to_site.php", "inc/policy/render.php"],
       "tests": ["tests/vpn_remote_access_test.php", "tests/vpn_site_to_site_test.php"]
     },
@@ -1045,10 +1045,40 @@
     {
       "id": "vpn.ipsec_site_to_site", "category": "vpn", "title": "IPsec site-to-site (IKEv2, pre-shared key) between managed firewalls or to an outside device",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "3.102.0, on each firewall's VPN tab: choose another verified OPNsense firewall in scope (managed pair) or a device outside OPNManager (cloud gateway, partner router). Each managed side gets a Swanctl connection (IKEv2, DPD), local and remote PSK authentication with the endpoints as identities, one tunnel-mode child between the two sites' networks, the key in IPsec preSharedKeys, IPsec enabled, aliases of both sites' networks and a rule on enc0, all through the policy pipeline. A managed pair is one all_or_nothing deployment confirmed only when both agents report the connection up; one side starts, the other traps. Two proposal sets (modern GCM/Curve25519, compatible AES/SHA-256/modp2048). The key is generated, stored encrypted and shown once for an outside device with that device's settings (no-store). Blockers: automatic IPsec rules disabled, a legacy or MVC tunnel to the same endpoint, remote networks overlapping an interface, containing the endpoint or already a remote selector, a duplicate PSK identity pair, no Swanctl section. Written against OPNsense's Swanctl 1.0.0 and IPsec models and tested on the sanitized 26.7 fixtures with simulated agents; never applied to a real firewall, so validation is none and production apply stays limited to lab firewalls. Not built: certificate authentication, routed (VTI) tunnels, several children per link, per-tunnel traffic statistics, pfSense.",
+      "note": "3.102.0, on each firewall's VPN tab: choose another verified OPNsense firewall in scope (managed pair) or a device outside OPNManager (cloud gateway, partner router). Each managed side gets a Swanctl connection (IKEv2, DPD), local and remote PSK authentication with the endpoints as identities, one tunnel-mode child between the two sites' networks, the key in IPsec preSharedKeys, IPsec enabled, aliases of both sites' networks and a rule on enc0, all through the policy pipeline. A managed pair is one all_or_nothing deployment confirmed only when both agents report the connection up; one side starts, the other traps. Two proposal sets (modern GCM/Curve25519, compatible AES/SHA-256/modp2048). The key is generated, stored encrypted and shown once for an outside device with that device's settings (no-store). Blockers: automatic IPsec rules disabled, a legacy or MVC tunnel to the same endpoint, remote networks overlapping an interface, containing the endpoint or already a remote selector, a duplicate PSK identity pair, no Swanctl section. Written against OPNsense's Swanctl 1.0.0 and IPsec models and tested on the sanitized 26.7 fixtures with simulated agents; never applied to a real firewall, so validation is none and production apply stays limited to lab firewalls. Not built: certificate authentication, routed (VTI) tunnels, several children per link, per-tunnel traffic statistics, pfSense. 3.116.0: OPNsense's automatic IPsec WAN rules turned out to cover legacy tunnels only, not Swanctl connections, so each side now writes its own WAN rules for UDP 500 and 4500 (from the other endpoint when it is an address) and the connection forces UDP encapsulation, so ESP needs no rule. Found by reading the OPNsense source, not on a device.",
       "implementation": ["inc/vpn/ipsec.php", "inc/vpn/ipsec_panel.php", "inc/policy/render_ipsec.php", "vpn_ipsec.php", "database/migrations/0050_vpn_ipsec.sql"],
       "tests": ["tests/vpn_ipsec_test.php"],
       "docs": "docs/VPN_MANAGER.md"
+    },
+    {
+      "id": "vpn.ipsec_remote_access", "category": "vpn", "title": "IPsec remote access (IKEv2, EAP-MSCHAPv2) for mobile clients",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.116.0, on each firewall's VPN tab: an IKEv2 responder with a server certificate from a per-server CA (its key stays encrypted in OPNManager) and users signing in with username and password (EAP-MSCHAPv2, what the built-in Windows, macOS, iOS and Android clients speak; PSK plus EAP is not offered because those clients refuse it). A Swanctl pool hands out addresses and DNS, the child offers the LAN networks (split) or 0.0.0.0/0 (full; the plan warns that outbound NAT for the pool must be added by hand), UDP encapsulation is forced, aliases plus an enc0 rule and WAN rules for UDP 500/4500 are written. Users are added and removed individually; passwords are generated, stored encrypted and shown once with client setup instructions. Collisions (another remote-access connection, overlapping pools, legacy mobile clients) block the plan. Writes go through the policy pipeline. Never run on a real firewall; IPv4 only.",
+      "implementation": ["inc/vpn/ipsec_remote_access.php", "inc/vpn/ipsec_ra_panel.php", "inc/policy/render_ipsec_ra.php", "vpn_ipsec_ra.php", "database/migrations/0059_vpn_ipsec_remote_access.sql"],
+      "tests": ["tests/ipsec_remote_access_test.php"],
+      "docs": "docs/VPN_MANAGER.md"
+    },
+    {
+      "id": "vpn.openvpn_site_to_site", "category": "vpn", "title": "OpenVPN site-to-site between managed firewalls or to an outside device",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.116.0, on each firewall's VPN tab: side A runs an OPNsense OpenVPN server instance, side B (another managed firewall, all-or-nothing with a link check, or an outside device whose profile is shown once) the client. TLS with a per-link CA (key encrypted in OPNManager), one client certificate, tls-crypt, tun with topology p2p on a /30 (OPNsense refuses smaller than /29 otherwise), routes both ways plus a client-specific override with side B's networks for the iroute, aliases, a pass rule on the OpenVPN group and a WAN rule for the UDP port on the server. Port, transfer network, route and override collisions block the plan; removal deletes exactly what the link created. Never run on a real firewall; unconfirmed on a device: the override's iroute path and the link check's view of a p2p server. UDP and IPv4 only; the designer and topology pages do not show OpenVPN links yet.",
+      "implementation": ["inc/vpn/openvpn_site_to_site.php", "inc/vpn/openvpn_s2s_panel.php", "inc/policy/render_openvpn_s2s.php", "vpn_openvpn_s2s.php", "database/migrations/0060_vpn_openvpn_site_to_site.sql"],
+      "tests": ["tests/openvpn_site_to_site_test.php"],
+      "docs": "docs/VPN_MANAGER.md"
+    },
+    {
+      "id": "vpn.hand_made_edit", "category": "vpn", "title": "Edit WireGuard peers that were made by hand on the firewall",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.116.0, on each firewall's VPN tab: hand-made WireGuard peers (OPNManager's own are excluded, from the database and their uuid form) get an Edit action for enabled, name, allowed IPs, endpoint address and port, and keepalive. The plan changes exactly that peer, found by uuid, and never the keys; it is refused if the uuid is gone or its public key changed since the edit was made. Newly added allowed IPs may not be a default route or overlap the firewall's networks, another enabled peer, the manager or WAN address, or the peer's endpoint; existing entries are kept. High impact for two-person approval. Server instances are not editable on purpose (a hand-made WAN rule would stay on the old port). Never run on a real firewall.",
+      "implementation": ["inc/vpn/hand_made.php", "inc/policy/render_wg_edit.php", "vpn_hand_made.php"],
+      "tests": ["tests/vpn_hand_made_test.php"],
+      "docs": "docs/VPN_MANAGER.md"
+    },
+    {
+      "id": "vpn.hand_made_other", "category": "vpn", "title": "Edit IPsec and OpenVPN tunnels that were made by hand",
+      "scope": "future", "reason": "The managed fleet uses WireGuard for hand-made tunnels; editing hand-made IPsec and OpenVPN objects is not built and is deferred until one is needed.",
+      "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
+      "note": "Not started. vpn.hand_made_edit covers WireGuard peers only."
     },
     {
       "id": "vpn.designer", "category": "vpn", "title": "Visual VPN topology designer and topology templates",

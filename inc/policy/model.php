@@ -243,6 +243,76 @@ if (!function_exists('policy_component_catalog')) {
                 ],
                 'sync' => ['ipsec', 'aliases', 'rules'],
             ],
+            // VPN Manager: an edit of ONE WireGuard peer that was made by hand on the firewall (not by OPNManager), named by
+            // its uuid. Sets enabled, name, allowed IPs, endpoint and keepalive; never the keys. Internal: written only
+            // by the hand-made VPN service (inc/vpn/hand_made.php) and rendered only on the firewall it names.
+            'wireguard_peer_edit' => [
+                'label'    => 'Edit of a hand-made WireGuard peer (VPN Manager)',
+                'internal' => true,
+                'fields'   => [
+                    'firewall_id'   => ['int', true, null],
+                    'peer_uuid'     => ['text', true, null],
+                    'pubkey_sha256' => ['text', true, null],
+                    'previous_name' => ['text', false, ''],
+                    'enabled'       => ['bool', false, true],
+                    'name'          => ['text', true, null],
+                    'tunneladdress' => ['list:network', true, null],
+                    'serveraddress' => ['text', false, ''],
+                    'serverport'    => ['text', false, ''],
+                    'keepalive'     => ['int', false, 0],
+                ],
+                'sync' => ['wireguard'],
+            ],
+            // VPN Manager: one OpenVPN site-to-site link (TLS with a per-link CA, tls-crypt, tun/p2p over a /30). Side A runs
+            // the server instance, side B (a managed firewall, or a device outside OPNManager) the client. The same content
+            // is deployed to both managed sides and each renders its role; keys are read, encrypted, at plan time. Internal.
+            'openvpn_site_to_site' => [
+                'label'    => 'OpenVPN site-to-site link (VPN Manager)',
+                'internal' => true,
+                'fields'   => [
+                    'link_id'            => ['int', true, null],
+                    'name'               => ['text', true, null],
+                    'mode'               => ['enum:managed|external', true, null],
+                    'listen_port'        => ['port', true, null],
+                    'tunnel_cidr'        => ['cidr', true, null],
+                    'client_cn'          => ['text', true, null],
+                    'ca_cert_sha256'     => ['text', true, null],
+                    'server_cert_sha256' => ['text', true, null],
+                    'client_cert_sha256' => ['text', true, null],
+                    'a_firewall_id'      => ['int', true, null],
+                    'a_endpoint'         => ['host', true, null],
+                    'a_wan_interface'    => ['interface', false, 'wan'],
+                    'a_networks'         => ['list:network', true, null],
+                    'b_firewall_id'      => ['int', false, 0],
+                    'b_networks'         => ['list:network', true, null],
+                    'removed'            => ['bool', false, false],
+                ],
+                'sync' => ['openvpn', 'certs', 'aliases', 'rules'],
+            ],
+            // VPN Manager: IPsec remote access (road warrior) on one firewall: IKEv2, server certificate, users signing in with
+            // EAP-MSCHAPv2, a virtual address pool. Internal: only the IPsec remote-access service writes it. The server key
+            // and the users' passwords are not in the content: they are read, encrypted, from vpn_ipsec_ra_* at plan time.
+            'ipsec_remote_access' => [
+                'label'    => 'IPsec remote access (VPN Manager)',
+                'internal' => true,
+                'fields'   => [
+                    'server_id'          => ['int', true, null],
+                    'name'               => ['text', true, null],
+                    'endpoint_host'      => ['host', true, null],
+                    'wan_interface'      => ['interface', false, 'wan'],
+                    'pool_cidr'          => ['cidr', true, null],
+                    'peer_dns'           => ['text', false, ''],
+                    'access_mode'        => ['enum:full|split', false, 'split'],
+                    'local_networks'     => ['list:network', false, []],
+                    'ike_proposal'       => ['text', true, null],
+                    'esp_proposal'       => ['text', true, null],
+                    'server_cert_sha256' => ['text', true, null],
+                    'users'              => ['cn_list', false, []],
+                    'users_fingerprint'  => ['text', true, null],
+                    'removed'            => ['bool', false, false],
+                ],
+                'sync' => ['ipsec', 'certs', 'aliases', 'rules'],
+            ],
             // Security Center (3.98.0): the pf table emergency blocks are added to at runtime (an OPNsense "external"
             // alias), and the rules that block it in both directions. Entries are never part of the configuration.
             'emergency_table' => [
@@ -657,6 +727,15 @@ if (!function_exists('policy_component_compat')) {
             'ipsec_site_to_site' => $family === 'opnsense'
                 ? ['supported' => true, 'reason' => '', 'target' => 'OPNsense/Swanctl (connection, local, remote, child) + IPsec pre-shared key + aliases + MVC rule']
                 : $no('IPsec links are implemented for OPNsense only (pfSense keeps IPsec in a different configuration layout)'),
+            'wireguard_peer_edit' => $family === 'opnsense'
+                ? ['supported' => true, 'reason' => '', 'target' => 'OPNsense/wireguard/client (one existing peer, by uuid)']
+                : $no('Editing hand-made WireGuard peers is implemented for OPNsense only'),
+            'openvpn_site_to_site' => $family === 'opnsense'
+                ? ['supported' => true, 'reason' => '', 'target' => 'ca + cert + OPNsense/OpenVPN (instance, tls-crypt key, override) + aliases + MVC rules']
+                : $no('OpenVPN links are implemented for OPNsense only (pfSense keeps OpenVPN in a different configuration layout)'),
+            'ipsec_remote_access' => $family === 'opnsense'
+                ? ['supported' => true, 'reason' => '', 'target' => 'ca + cert + OPNsense/Swanctl (pool, connection, local, remote, child) + IPsec EAP secrets + aliases + MVC rules']
+                : $no('IPsec remote access is implemented for OPNsense only (pfSense keeps IPsec in a different configuration layout)'),
             'emergency_table' => $family === 'opnsense' && $aliases === 'mvc'
                 ? ['supported' => true, 'reason' => '', 'target' => 'external alias OPNMGR_EMERGENCY + MVC rules']
                 : $no('Emergency blocking uses an OPNsense "External (advanced)" alias; it is not implemented for this platform'),

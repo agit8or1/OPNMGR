@@ -58,7 +58,7 @@ if (!function_exists('policy_two_person_mode')) {
     /**
      * Why a deployment is high impact, or '' when it is not. High impact: it reaches three or more firewalls, or it
      * contains a component that can cut access or connectivity broadly (management restrictions, IP reputation or
-     * geographic blocking, DNS filtering, site-to-site tunnels, the emergency table, block or reject rules).
+     * geographic blocking, DNS filtering, site-to-site tunnels, edits of hand-made tunnels, the emergency table, block or reject rules).
      */
     function policy_deployment_impact(array $content, int $targets): string
     {
@@ -66,8 +66,9 @@ if (!function_exists('policy_two_person_mode')) {
         if ($targets >= 3) { $why[] = "{$targets} firewalls"; }
         $labels = ['management_access' => 'management access restrictions', 'ip_reputation' => 'IP reputation blocking',
                    'geo_restriction' => 'geographic restrictions', 'wireguard_site_to_site' => 'a site-to-site tunnel',
-                   'ipsec_site_to_site' => 'a site-to-site tunnel', 'emergency_table' => 'the emergency block table',
-                   'dns_blocklist' => 'DNS filtering'];
+                   'ipsec_site_to_site' => 'a site-to-site tunnel', 'openvpn_site_to_site' => 'a site-to-site tunnel',
+                   'emergency_table' => 'the emergency block table',
+                   'dns_blocklist' => 'DNS filtering', 'wireguard_peer_edit' => 'a change to a hand-made VPN tunnel'];
         foreach ((array)($content['components'] ?? []) as $c) {
             $type = (string)($c['type'] ?? '');
             if (isset($labels[$type])) { $why[$labels[$type]] = $labels[$type]; }

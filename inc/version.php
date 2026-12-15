@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-14'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Separate origin for firewall web UIs'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'VPN Manager: IPsec remote access, OpenVPN links, hand-made peers'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,18 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.116.0',
+            'date' => '2026-12-14',
+            'type' => 'minor',
+            'title' => 'VPN Manager: IPsec remote access, OpenVPN links, hand-made peers',
+            'changes' => [
+                'NEW: IPsec remote access for mobile clients (IKEv2, server certificate, username and password), with users added and removed from the firewall\'s VPN tab',
+                'NEW: OpenVPN site-to-site links between two managed firewalls or to an outside device',
+                'NEW: WireGuard peers that were set up by hand on a firewall can be edited (allowed IPs, endpoint, keepalive, name, enabled); keys are never touched',
+                'FIXED: IPsec site-to-site links now open IKE and NAT-T on the WAN themselves and force UDP encapsulation; OPNsense\'s automatic IPsec rules do not cover these connections',
+            ]
+        ],
         [
             'version' => '3.115.0',
             'date' => '2026-12-14',

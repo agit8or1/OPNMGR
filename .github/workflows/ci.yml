@@ -473,6 +473,22 @@ jobs:
         run: php tests/vpn_openvpn_test.php
       - name: VPN IPsec site-to-site suite
         run: php tests/vpn_ipsec_test.php
+      # OpenVPN site-to-site: per-link PKI verified with openssl, both sides' plans (server: CA, certificate, tls-crypt
+      # key, p2p instance on a /30, override with the client's networks, WAN and OpenVPN rules; client: instance pointed
+      # at the server), all-or-nothing link check, outside device profile shown once, collisions, removal, secrets, roles.
+      - name: VPN OpenVPN site-to-site suite
+        run: php tests/openvpn_site_to_site_test.php
+
+      # Editing WireGuard peers made by hand on the firewall: hand-made listing (OPNManager's own excluded), validation,
+      # the plan changes exactly the target peer (DOM comparison), keys untouched, refusals at plan time, permissions.
+      - name: VPN hand-made peers suite
+        run: php tests/vpn_hand_made_test.php
+
+      # IPsec remote access (road warrior): validation, server certificate, the plan against the 26.7 fixtures (pool,
+      # IKEv2 responder, pubkey + EAP-MSCHAPv2, child, EAP secrets, aliases, enc0 and WAN rules), collisions, user and
+      # server removal, secrets never stored in clear, pages and roles.
+      - name: VPN IPsec remote access suite
+        run: php tests/ipsec_remote_access_test.php
 
       # Per-tunnel "tunnel down" alerts: defaults by role (site-to-site on, clients off), switches, precedence, the
       # evaluator (dry run), the VPN tab and the endpoint's permission, scope and CSRF checks.

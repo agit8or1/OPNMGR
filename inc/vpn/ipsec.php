@@ -9,7 +9,8 @@
  *
  * Each side gets a Swanctl connection, local and remote authentication (PSK, identities = the endpoints), one child
  * (tunnel mode, the two sites' networks as traffic selectors), the key in OPNsense/IPsec/preSharedKeys, aliases of both
- * sites' networks and a rule on the IPsec interface (enc0). OPNsense's automatic WAN rules for IKE and ESP must be on.
+ * sites' networks, a rule on the IPsec interface (enc0) and WAN rules for IKE and NAT-T (3.116.0: OPNsense's automatic
+ * IPsec WAN rules do not cover Swanctl connections; UDP encapsulation is forced so ESP needs no rule).
  */
 
 require_once __DIR__ . '/wireguard.php';   // shared network helpers

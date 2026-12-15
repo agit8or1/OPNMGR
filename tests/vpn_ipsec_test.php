@@ -128,6 +128,13 @@ T::ok($f($xa, '//IPsec/general/enabled') === '1', 'IPsec is switched on');
 T::ok($xa->query('//alias[name="OPNMGR_IPSEC_' . (int)$link['id'] . '_REMOTE"]')->length === 1
       && $xa->query('//OPNsense/Firewall/Filter/rules/rule[interface="enc0" and contains(description, "IPsec link HQ-Branch")]')->length === 1,
     'aliases of both sites and a rule on the IPsec interface');
+$wanRule = fn(DOMXPath $x, string $port) => $x->query('//OPNsense/Firewall/Filter/rules/rule[protocol="UDP" and destination_port="' . $port . '" and contains(description, "IPsec link HQ-Branch")]');
+T::ok($wanRule($xa, '500')->length === 1 && $wanRule($xa, '4500')->length === 1 && $wanRule($xb, '500')->length === 1 && $wanRule($xb, '4500')->length === 1,
+    'each side opens IKE and NAT-T on its WAN itself (OPNsense\'s automatic IPsec rules do not cover Swanctl connections, 3.116.0)');
+T::ok($f($xa, '(//OPNsense/Firewall/Filter/rules/rule[destination_port="500" and contains(description, "IPsec link HQ-Branch")])[1]/source_net') === '81.2.69.20'
+      && $f($xb, '(//OPNsense/Firewall/Filter/rules/rule[destination_port="4500" and contains(description, "IPsec link HQ-Branch")])[1]/source_net') === '81.2.69.10',
+    'the WAN rules accept only the other site\'s address');
+T::ok($f($xa, "//Swanctl/Connections/Connection[@uuid='{$u['conn']}']/encap") === '1', 'UDP encapsulation is forced, so ESP needs no WAN rule');
 $again = ip_plan($fA, $r['deployment_id'], $pA['xml']);
 T::ok($again['ok'] && $again['change_count'] === 0, 'planning against the applied configuration changes nothing');
 T::ok(!str_contains(json_encode(policy_plan_public($pA)), $keyA), 'the key never appears in a stored plan');
