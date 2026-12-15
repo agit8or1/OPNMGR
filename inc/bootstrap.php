@@ -71,6 +71,11 @@ if (!function_exists('db')) {
 // Legacy compat: expose $DB global so files using `global $DB; $DB->...` keep working
 $DB = db();
 
+// Separate origin for firewall web UIs (security.tunnel_origin): when one is configured, a request addressed to it is
+// served only by the tunnel proxy and its hand-over; every manager page answers 404 there.
+require_once __DIR__ . '/tunnel_origin.php';
+tunnel_origin_guard();
+
 // ---------------------------------------------------------------------------
 // 5. Secure session handling (only if not already started)
 // ---------------------------------------------------------------------------

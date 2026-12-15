@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.114.0.
+-- Generated from the reference installation for OPNManager v3.115.0.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -2871,6 +2871,23 @@ CREATE TABLE IF NOT EXISTS `todos` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `tunnel_origin_tokens` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `kind` enum('handoff','grant') NOT NULL,
+  `token_hash` char(64) NOT NULL,
+  `session_id` int(11) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `next_path` varchar(1024) NOT NULL DEFAULT '',
+  `expires_at` datetime NOT NULL,
+  `used_at` datetime DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_tunnel_origin_token` (`token_hash`),
+  KEY `idx_tunnel_origin_expiry` (`expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE IF NOT EXISTS `update_campaign_targets` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `campaign_id` int(11) NOT NULL,
@@ -3528,4 +3545,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0055_t
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0056_dashboard_telemetry.sql', '82368a9e85b86ce1eeeb545ba65701542108146f94fc26abd876e938957bf580');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0057_deployment_schedule.sql', '6a7d32c59c7a75cfd915c7c725e8a515f417671a945210131435dfd57c7fe94b');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0058_vpn_designs.sql', '360aee2988a65da7d7407fe100ba2a1563fc4b06cec316129c960a5e6d186e46');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0063_tunnel_origin_tokens.sql', '4a18975bef6ebd46e60a6960f64e93ae50118b18048036b4b8cd018f70507ef5');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

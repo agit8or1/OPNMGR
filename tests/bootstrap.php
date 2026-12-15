@@ -107,6 +107,7 @@ function call_endpoint(string $script, array $opt = []): array {
         'body'    => $body,
         'files'   => $files,
         'session' => $opt['session'] ?? null,
+        'cookies' => $opt['cookies'] ?? [],
     ];
 
     $runner = TEST_ROOT . '/tests/runner.php';

@@ -25,10 +25,23 @@ require_once __DIR__ . '/inc/logging.php';
 // A caller must now be a signed-in MSP user, and either own the session or be
 // an administrator. A per-session access_token is accepted as an alternative
 // for callers that genuinely cannot carry a login.
-requireLogin();
-
-// Get session ID from URL first
+//
+// Separate origin (security.tunnel_origin): when tunnel_origin_url is set, the firewall UI is served only on that
+// origin. On the manager origin a signed-in request is handed over there with a one-time token; on the tunnel origin
+// the request is authenticated by the host-only grant cookie that the hand-over set, never by the manager session.
 $session_id = (int)($_GET['session'] ?? 0);
+$tunnelOrigin = tunnel_origin();
+$onTunnelOrigin = $tunnelOrigin && tunnel_origin_is_request($tunnelOrigin);
+if ($onTunnelOrigin) {
+    $grantUser = $session_id ? tunnel_origin_grant_user($session_id) : null;
+    if ($grantUser === null || !tunnel_origin_become($grantUser)) {
+        http_response_code(403);
+        header('Content-Type: text/plain');
+        die('Open this firewall from OPNManager again; this browser has no valid hand-over for the session.');
+    }
+} else {
+    requireLogin();
+}
 
 if (!$session_id) {
     http_response_code(400);
@@ -78,6 +91,19 @@ if (!$token_ok
     die('This tunnel session belongs to another user');
 }
 require_firewall_scope((int)$session['firewall_id']);
+
+if ($tunnelOrigin && !$onTunnelOrigin && $session['status'] === 'active') {
+    // Hand the operator over to the tunnel origin; nothing of the firewall UI is served on the manager origin.
+    $qs = $_GET;
+    unset($qs['token']);
+    $next = '/tunnel_proxy.php?' . http_build_query($qs);
+    $to = tunnel_origin_handoff_issue($session_id, (int)$_SESSION['user_id'], $next);
+    audit_log('tunnel.origin.handoff', ['object_type' => 'ssh_session', 'object_id' => (string)$session_id,
+        'firewall_id' => (int)$session['firewall_id'], 'message' => 'Handed over to the separate tunnel origin']);
+    header('Cache-Control: no-store');
+    header('Location: ' . $to, true, 302);
+    exit;
+}
 
 // Check if session is still active
 if ($session['status'] !== 'active') {
