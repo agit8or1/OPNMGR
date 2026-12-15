@@ -10,6 +10,10 @@ $ban_time_minutes = $rows['fail2ban_ban_time'] ?? '60';
 
 // Fail2Ban status
 $fbin = '/usr/local/sbin/opnmgr-fail2ban-wrapper';
+// The wrapper runs fail2ban-client, which needs root: it is installed for sudo
+// (deploy/sudoers-opnsense-manager), as ajax/fail2ban.php calls it. Run without
+// sudo, every status, ban and unban here failed and the page showed no jails.
+$f2b = 'sudo ' . escapeshellcmd($fbin);
 $jails = [];
 $service_status = 'Unknown';
 $service_running = false;
@@ -17,7 +21,7 @@ $debug_info = 'Page loaded at: ' . date('Y-m-d H:i:s') . "
 ";
 
 if (file_exists($fbin) && is_executable($fbin)) {
-  $s = trim(shell_exec(escapeshellcmd($fbin).' status 2>/dev/null'));
+  $s = trim((string)shell_exec($f2b . ' status 2>/dev/null'));
   
   if (preg_match('/Jail list:\s*(.*)$/m',$s,$m)) {
     $list = array_map('trim',explode(',', $m[1]));
@@ -29,7 +33,7 @@ if (file_exists($fbin) && is_executable($fbin)) {
   
   // Check service status
   $service_check = shell_exec('sudo /usr/local/sbin/opnmgr-service-wrapper fail2ban status 2>/dev/null');
-  $service_status = trim($service_check);
+  $service_status = trim((string)$service_check);
   $service_running = ($service_status === 'active');
 } else {
   $debug_info .= "fail2ban wrapper not found or not executable: $fbin\n";
@@ -41,16 +45,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (!$csrf_valid) {
     $notice = "Bad CSRF";
   } else {
-    $action = $_POST["service_action"];
-        if (empty($result)) {
+    if (isset($_POST['service_action'])) {
+      // This block used to run nothing and report success for every POST: the
+      // command that set $result was missing, so start, stop and restart all
+      // said "executed successfully". The service wrapper allows restart and
+      // reload; restart also starts a stopped service. Stop is not allowed.
+      $action = (string)$_POST['service_action'];
+      $wrapperAction = ['start' => 'restart', 'restart' => 'restart', 'reload' => 'reload'][$action] ?? null;
+      if ($wrapperAction === null) {
+        $notice = 'The Fail2Ban service cannot be ' . ($action === 'stop' ? 'stopped' : 'changed that way') . ' from the web interface.';
+      } else {
+        $out = [];
+        $rc = 1;
+        exec('sudo /usr/local/sbin/opnmgr-service-wrapper fail2ban ' . escapeshellarg($wrapperAction) . ' 2>&1', $out, $rc);
+        if ($rc === 0) {
           $notice = 'Fail2Ban service ' . htmlspecialchars($action) . ' command executed successfully.';
-          // Refresh service status
           $service_check = shell_exec('sudo /usr/local/sbin/opnmgr-service-wrapper fail2ban status 2>/dev/null');
-          $service_status = trim($service_check);
+          $service_status = trim((string)$service_check);
           $service_running = ($service_status === 'active');
         } else {
-          $notice = 'Failed to ' . htmlspecialchars($action) . ' service: ' . htmlspecialchars($result);
+          $notice = 'Failed to ' . htmlspecialchars($action) . ' service: ' . htmlspecialchars(trim(implode("\n", $out)));
         }
+      }
+    }
     
     // Fail2Ban settings
   $debug_info .= "save_fail2ban_settings POST value: '" . ($_POST['save_fail2ban_settings'] ?? 'not set') . "'\n";
@@ -81,24 +98,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       elseif (!filter_var($ip, FILTER_VALIDATE_IP) && in_array($act, ['ban', 'unban'])) { $notice = 'Invalid IP address format'; }
       else {
         if ($act === 'ban') {
-          $cmd = sprintf('%s ban %s %s', escapeshellcmd($fbin), escapeshellarg($jail), escapeshellarg($ip));
-          $result = shell_exec($cmd . ' 2>&1');
+          $cmd = sprintf('%s ban %s %s', $f2b, escapeshellarg($jail), escapeshellarg($ip));
+          $result = (string)shell_exec($cmd . ' 2>&1');
           if (trim($result) === '1') {
             $notice = 'IP ' . htmlspecialchars($ip) . ' has been banned in jail ' . htmlspecialchars($jail);
           } else {
             $notice = 'Failed to ban IP. Output: ' . htmlspecialchars($result);
           }
         } elseif ($act === 'unban') {
-          $cmd = sprintf('%s unban %s %s', escapeshellcmd($fbin), escapeshellarg($jail), escapeshellarg($ip));
-          $result = shell_exec($cmd . ' 2>&1');
+          $cmd = sprintf('%s unban %s %s', $f2b, escapeshellarg($jail), escapeshellarg($ip));
+          $result = (string)shell_exec($cmd . ' 2>&1');
           if (trim($result) === '1') {
             $notice = 'IP ' . htmlspecialchars($ip) . ' has been unbanned from jail ' . htmlspecialchars($jail);
           } else {
             $notice = 'Failed to unban IP. Output: ' . htmlspecialchars($result);
           }
         } elseif ($act === 'reload') {
-          $cmd = sprintf('%s reload', escapeshellcmd($fbin));
-          $result = shell_exec($cmd . ' 2>&1');
+          $cmd = $f2b . ' reload';
+          $result = (string)shell_exec($cmd . ' 2>&1');
           $notice = 'Fail2Ban reload requested. Output: ' . htmlspecialchars($result);
         }
       }
@@ -133,7 +150,7 @@ include __DIR__ . '/inc/header.php';
                     <div class="flex-grow-1">
                       <strong class="jail-name"><?php echo htmlspecialchars($j); ?></strong>
                       <?php
-                        $b = shell_exec(escapeshellcmd($fbin).' status '.escapeshellarg($j).' 2>/dev/null');
+                        $b = (string)shell_exec($f2b . ' status ' . escapeshellarg($j) . ' 2>/dev/null');
                         $banned_count = 0;
                         $ips = [];
                         
@@ -292,13 +309,7 @@ include __DIR__ . '/inc/header.php';
                 <i class="fas fa-play"></i>
               </button>
             </form>
-            <form method="post" class="d-inline">
-              <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
-              <input type="hidden" name="service_action" value="stop">
-              <button type="submit" class="btn btn-danger btn-xs" <?php echo !$service_running ? 'disabled' : ''; ?> title="Stop">
-                <i class="fas fa-stop"></i>
-              </button>
-            </form>
+            <?php /* No Stop button: the service wrapper does not allow stopping Fail2Ban. */ ?>
             <form method="post" class="d-inline">
               <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
               <input type="hidden" name="service_action" value="restart">

@@ -97,14 +97,14 @@
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "not_ready",
       "note": "3.85.0. Fail-closed mode resolution with administrator-acknowledged legacy modes, Agent authentication page and CLI, per-firewall exemptions, enrolment-only responses under require_signed, overlapping credential rotation, a restore guard and signed helper fetches. 3.85.1 adds one-click remediation from the warning banner. Production: the maintainer's installation upgraded through migration 0037 and was switched to require_signed on 2026-12-12 with both OPNsense firewalls checking in signed. Not yet exercised in production: credential rotation, legacy exemptions, enrolment of a new firewall under require_signed, the restore guard; pfSense paths have run on fixtures only.",
       "implementation": ["inc/agent_auth_policy.php", "inc/agent_auth.php", "agent_authentication.php", "scripts/agent_auth_status.php", "database/migrations/0037_agent_auth_secure_default.sql", "docs/AGENT_AUTH_MIGRATION.md"],
-      "tests": ["tests/agent_auth_policy_test.php", "tests/secure_defaults_test.php", "tests/agent_signing_test.php"]
+      "tests": ["tests/agent_auth_policy_test.php", "tests/secure_defaults_test.php", "tests/agent_signing_test.php", "tests/pages_security_test.php"]
     },
     {
       "id": "agent.commands", "category": "agent", "title": "Structured command queue with retry and stuck-command sweep",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
-      "note": "Validated action catalogue; backup upload and firmware commands verified against both production firewalls.",
+      "note": "Validated action catalogue; backup upload and firmware commands verified against both production firewalls. Fixed 2026-12-15: the stuck-command sweep cancelled commands for a firewall offline 24 hours (now 7 days, matching the hold), and monitor_agent_health.php redelivered reboots and agent installs stuck in sent (tests/cron_jobs_test.php).",
       "implementation": ["inc/agent_commands.php", "cron/cleanup_stuck_commands.php"],
-      "tests": ["tests/agent_command_retry_test.php", "tests/command_sweep_test.php", "tests/agent_log_hygiene_test.php"]
+      "tests": ["tests/agent_command_retry_test.php", "tests/command_sweep_test.php", "tests/agent_log_hygiene_test.php", "tests/cron_jobs_test.php"]
     },
     {
       "id": "agent.autoupdate", "category": "agent", "title": "Staged agent rollout and auto-update",
@@ -187,16 +187,16 @@
     {
       "id": "backup.scheduled", "category": "backup", "title": "Scheduled configuration backups",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
-      "note": "Nightly backups of both production firewalls with integrity hashes and backup health checks. REGRESSION 2026-11-06 to 2026-12-13: from 3.79.0 the platform gate refused the nightly 'backup_upload' action (never mapped to a capability), so no scheduled backup reached disk for 37 days on either production firewall; the health check saw it but every job was recorded as ok. Fixed in 3.100.1 (action mapped to config.backup; job failures recorded) with tests/job_outcome_test.php. Confirmed on production 2026-12-14: the 01:00 nightly run stored and validated a backup for both firewalls (file sizes and SHA-256 match the recorded values), so readiness is restored.",
+      "note": "Nightly backups of both production firewalls with integrity hashes and backup health checks. REGRESSION 2026-11-06 to 2026-12-13: from 3.79.0 the platform gate refused the nightly 'backup_upload' action (never mapped to a capability), so no scheduled backup reached disk for 37 days on either production firewall; the health check saw it but every job was recorded as ok. Fixed in 3.100.1 (action mapped to config.backup; job failures recorded) with tests/job_outcome_test.php. Confirmed on production 2026-12-14: the 01:00 nightly run stored and validated a backup for both firewalls (file sizes and SHA-256 match the recorded values), so readiness is restored. Test coverage work of 2026-12-15 found the 02:00 second pass (cron/nightly_backups.php) skipped any firewall with a backups row that day, including the row the 01:00 run creates when it queues the upload, so a rejected upload was never retried; it now counts only a stored backup. tests/backup_jobs_test.php runs both jobs as processes and asserts failures are recorded as failures.",
       "implementation": ["cron/nightly_backups.php", "scripts/automated_backup.php", "inc/backup_storage.php", "inc/platform/platform.php"],
-      "tests": ["tests/fleet_test.php", "tests/job_outcome_test.php"]
+      "tests": ["tests/fleet_test.php", "tests/job_outcome_test.php", "tests/backup_jobs_test.php"]
     },
     {
       "id": "backup.retention", "category": "backup", "title": "Backup retention",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "Reports what it would prune; deletion needs --apply.",
+      "note": "Reports what it would prune; deletion needs --apply. Fixed 2026-12-15: the keep-newest floor counted rows with no stored file, so a firewall whose uploads were failing could lose its last real backup; only rows holding a backup count now (tests/backup_jobs_test.php).",
       "implementation": ["cron/prune_backups.php"],
-      "tests": ["tests/backup_retention_test.php"]
+      "tests": ["tests/backup_retention_test.php", "tests/backup_jobs_test.php"]
     },
     {
       "id": "backup.restore", "category": "backup", "title": "Restore a backup to a firewall",
@@ -481,9 +481,9 @@
     {
       "id": "ai.models", "category": "ai", "title": "Provider and model selection",
       "scope": "current", "development": "complete", "testLevel": "unit", "validation": "none", "readiness": "not_ready",
-      "note": "Suggestions, live model discovery and free-text model names.",
+      "note": "Suggestions, live model discovery and free-text model names. Fixed 2026-12-15: ai_settings.php ran toggle, key replacement, provider delete and default selection without a CSRF check, its add form had no token, and a blank key could replace a stored one (tests/pages_admin_test.php).",
       "implementation": ["ai_settings.php", "api/ai_models.php"],
-      "tests": ["tests/ai_model_selection_test.php"]
+      "tests": ["tests/ai_model_selection_test.php", "tests/pages_admin_test.php"]
     },
     {
       "id": "ai.scope", "category": "ai", "title": "AI reports and log analysis honour roles and customer scope",
@@ -640,9 +640,9 @@
     {
       "id": "api.scheduled_jobs", "category": "api", "title": "Scheduled jobs registry and status page",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "Shows each job's last run and failure. 3.100.1: a job ending with a non-zero exit code was recorded as ok (only PHP fatals counted), which hid five weeks of failed backups; jobs now end through cron_run_exit(), which records the code and a message, and a test fails any recorded job with a bare non-zero exit.",
+      "note": "Shows each job's last run and failure. 3.100.1: a job ending with a non-zero exit code was recorded as ok (only PHP fatals counted), which hid five weeks of failed backups; jobs now end through cron_run_exit(), which records the code and a message, and a test fails any recorded job with a bare non-zero exit. Fixed 2026-12-15: a job that recorded its own outcome with cron_run_finish() had a failure overwritten with ok by the exit handler; its own result now stands (tests/cron_jobs_test.php).",
       "implementation": ["settings_tasks.php", "inc/cron_runs.php"],
-      "tests": ["tests/scheduled_jobs_test.php", "tests/job_outcome_test.php"]
+      "tests": ["tests/scheduled_jobs_test.php", "tests/job_outcome_test.php", "tests/cron_jobs_test.php"]
     },
     {
       "id": "api.approved_commands", "category": "api", "title": "Approved command catalogue",
@@ -738,9 +738,9 @@
     {
       "id": "security.host_fail2ban", "category": "security", "title": "Manager host fail2ban panel",
       "scope": "current", "development": "complete", "testLevel": "unit", "validation": "none", "readiness": "not_ready",
-      "note": "Since 3.82.0 the fail2ban and service wrappers ship in deploy/ and are allowed in sudoers (3.81.3 had dropped them, so the page failed silently); the service wrapper is limited to fail2ban status, restart and reload. Argument checks are tested. Protects the manager, not the firewalls.",
+      "note": "Since 3.82.0 the fail2ban and service wrappers ship in deploy/ and are allowed in sudoers (3.81.3 had dropped them, so the page failed silently); the service wrapper is limited to fail2ban status, restart and reload. Argument checks are tested. Protects the manager, not the firewalls. Fixed 2026-12-15: fail2ban.php called the fail2ban wrapper without sudo (no jails shown, bans never worked) and its service buttons ran nothing while reporting success; restart and reload now run through the service wrapper and the Stop button is gone. Tested with stubbed sudo (tests/pages_admin_test.php).",
       "implementation": ["fail2ban.php", "ajax/fail2ban.php", "deploy/opnmgr-fail2ban-wrapper", "deploy/opnmgr-service-wrapper"],
-      "tests": ["tests/host_wrappers_test.php"]
+      "tests": ["tests/host_wrappers_test.php", "tests/pages_admin_test.php"]
     },
     {
       "id": "ui.dashboard", "category": "ui", "title": "Fleet dashboard and navigation",

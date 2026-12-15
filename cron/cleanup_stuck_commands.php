@@ -11,7 +11,7 @@ opnmgr_block_direct_web_access(__FILE__);
  *  - "pending" commands older than 1 hour → failed
  *  - "sent" commands older than 30 minutes → failed
  *  - Commands for deleted firewalls → cancelled
- *  - Commands for firewalls offline > 24h → cancelled
+ *  - Commands for firewalls offline > 7 days → cancelled (held until then)
  *
  * Phase 2 - Old record purge (data retention):
  *  - Completed commands older than 7 days → deleted
@@ -94,14 +94,18 @@ try {
     $stmt->execute();
     $counts['orphaned'] = $stmt->rowCount();
 
-    // 4. Cancel commands for firewalls offline > 24 hours
+    // 4. Cancel commands for firewalls offline for over 7 days. This was 24
+    //    hours, which undid step 1: a recovery command queued for a firewall
+    //    that had been down for a day was cancelled within the hour, so it was
+    //    never there when the firewall returned. The hold now matches the cap
+    //    in 1b.
     $stmt = db()->prepare("
         UPDATE firewall_commands fc
         JOIN firewalls f ON fc.firewall_id = f.id
-        SET fc.status = 'cancelled', fc.completed_at = NOW(), fc.result = 'Auto-cleanup: firewall offline for over 24 hours'
+        SET fc.status = 'cancelled', fc.completed_at = NOW(), fc.result = 'Auto-cleanup: firewall offline for over 7 days'
         WHERE fc.status IN ('pending', 'sent')
           AND f.status != 'online'
-          AND f.last_checkin < DATE_SUB(NOW(), INTERVAL 24 HOUR)
+          AND f.last_checkin < DATE_SUB(NOW(), INTERVAL 7 DAY)
     ");
     $stmt->execute();
     $counts['offline'] = $stmt->rowCount();

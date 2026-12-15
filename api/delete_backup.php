@@ -28,19 +28,11 @@ if (!$input) {
 $backup_id = (int)($input['backup_id'] ?? 0);
 $csrf_token = $input['csrf'] ?? '';
 
-// Debug info
-$debug = [
-    'session_id' => session_id(),
-    'session_has_token' => isset($_SESSION['csrf_token']),
-    'session_token' => isset($_SESSION['csrf_token']) ? substr($_SESSION['csrf_token'], 0, 10) . '...' : 'NOT SET',
-    'input_token' => $csrf_token ? substr($csrf_token, 0, 10) . '...' : 'EMPTY',
-    'tokens_match' => isset($_SESSION['csrf_token']) && hash_equals($_SESSION['csrf_token'], $csrf_token)
-];
-
 // Validate CSRF token
 if (!csrf_verify($csrf_token)) {
     http_response_code(403);
-    echo json_encode(['success' => false, 'message' => 'CSRF verification failed', 'debug' => $debug]);
+    // No debug block: it used to echo the session id and a prefix of the session's CSRF token.
+    echo json_encode(['success' => false, 'message' => 'CSRF verification failed']);
     exit;
 }
 
@@ -67,17 +59,26 @@ try {
         exit;
     }
     
-    // Delete backup file (if it exists)
-    $backup_dir = '/var/www/opnsense/backups';
-    $backup_path = $backup_dir . '/' . $backup['backup_file'];
-    $file_deleted = false;
-    
-    if (file_exists($backup_path)) {
-        if (unlink($backup_path)) {
-            $file_deleted = true;
-        }
+    // Delete the stored file. This used to look only in the pre-3.12 directory
+    // (/var/www/opnsense/backups + backup_file, unsanitised), so every backup
+    // stored since 3.12 - under storage_path, outside the document root - kept
+    // its bytes on disk with no row left pointing at them. Same resolution and
+    // the same rules as retention (prune_expired_backups): an unreadable file is
+    // a permissions fault, so the row stays; a file that cannot be deleted keeps
+    // its row so it is still accounted for.
+    require_once __DIR__ . '/../inc/backup_storage.php';
+    $located = resolve_backup_path_status($backup);
+    if ($located['status'] === 'unreadable') {
+        http_response_code(409);
+        echo json_encode(['success' => false, 'message' => 'The backup file cannot be read by the server; nothing was deleted']);
+        exit;
     }
-    
+    if ($located['path'] !== null && !@unlink($located['path'])) {
+        http_response_code(500);
+        echo json_encode(['success' => false, 'message' => 'The backup file could not be deleted; the record was kept']);
+        exit;
+    }
+
     // Delete database record (even if file doesn't exist)
     $stmt = db()->prepare("DELETE FROM backups WHERE id = ?");
     $stmt->execute([$backup_id]);

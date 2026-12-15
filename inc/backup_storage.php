@@ -672,14 +672,23 @@ if (!function_exists('find_expired_backups')) {
         // Rank per firewall newest-first, then keep anything within the floor
         // regardless of age. Done in SQL so the floor is applied atomically with
         // the age test rather than in two passes that could disagree.
+        //
+        // Only rows that hold a backup count towards the floor. A row is created
+        // when an upload is queued, so a firewall whose uploads have been failing
+        // has its newest rows empty; ranking those too let them fill the floor
+        // while the last real backup, older than the window, was deleted - every
+        // copy of the configuration gone exactly when uploads had stopped
+        // working. Same test as store_firewall_backup() uses for "no bytes".
+        $hasBytes = '(b.storage_path IS NOT NULL OR COALESCE(b.file_size, 0) > 0)';
         $sql = "
             SELECT id, firewall_id, backup_file, storage_path, created_at, file_size
               FROM (
-                SELECT b.*,
-                       ROW_NUMBER() OVER (PARTITION BY b.firewall_id ORDER BY b.created_at DESC, b.id DESC) AS rn
+                SELECT b.*, {$hasBytes} AS has_bytes,
+                       ROW_NUMBER() OVER (PARTITION BY b.firewall_id, {$hasBytes}
+                                          ORDER BY b.created_at DESC, b.id DESC) AS rn
                   FROM backups b
               ) ranked
-             WHERE rn > ?
+             WHERE NOT (has_bytes AND rn <= ?)
                AND created_at < DATE_SUB(NOW(), INTERVAL ? DAY)"
              . ($firewallId !== null ? " AND firewall_id = ?" : "") . "
              ORDER BY created_at ASC, id ASC";

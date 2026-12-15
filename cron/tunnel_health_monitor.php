@@ -30,9 +30,15 @@ require_once __DIR__ . '/../inc/ssh_host.php';
 require_once __DIR__ . '/../inc/agent_commands.php';
 
 require_once __DIR__ . '/../inc/secrets.php';
-// Prevent overlapping runs
-$lock_file = '/tmp/tunnel_health_monitor.lock';
-$lock_fp = fopen($lock_file, 'w');
+// Prevent overlapping runs. The lock lives in the temporary directory (TMPDIR,
+// /tmp by default); a lock that cannot be opened is a failed run, not a fatal
+// TypeError from flock(false) recorded as nothing.
+$lock_file = rtrim(sys_get_temp_dir(), '/') . '/tunnel_health_monitor.lock';
+$lock_fp = @fopen($lock_file, 'c');
+if ($lock_fp === false) {
+    echo "Cannot open the lock file {$lock_file}\n";
+    cron_run_exit(1, "cannot open lock file {$lock_file}");
+}
 if (!flock($lock_fp, LOCK_EX | LOCK_NB)) {
     exit(0); // Another instance is running
 }
@@ -102,7 +108,7 @@ foreach ($sessions as $session) {
         // Step 1: Ensure SSH key on disk
         // Try multiple key locations in order of preference
         $key_locations = [
-            "/var/www/opnsense/keys/id_firewall_{$fw_id}",
+            dirname(__DIR__) . "/keys/id_firewall_{$fw_id}",   // the installation's keys/ (/var/www/opnsense/keys in production)
             "/etc/opnmgr/keys/id_firewall_{$fw_id}",
         ];
         $key_file = $key_locations[0]; // Default to app keys dir
