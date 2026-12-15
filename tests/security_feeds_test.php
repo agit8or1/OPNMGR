@@ -4,7 +4,8 @@
  *
  * Normalisation and special-use screening, every parser, and the refresh pipeline against a simulated feed server
  * (the SECURITY_FEED_TRANSPORT seam): last-known-good kept on empty, malformed, oversized and failed refreshes;
- * unexpectedly large changes held; approve, reject and roll back; conditional GET; credentials never logged; quota;
+ * unexpectedly large changes held (a held download neither confirms the active data nor is stored twice); approve,
+ * reject and roll back; conditional GET; credentials never logged; quota; catalog safety defaults applied on insert only;
  * SSRF and redirect checks on the real transport; manual lists; lookup / block explanation.
  *
  * Run with: tests/lib/make_test_db.sh && DB_NAME=opnsense_fw_test php tests/security_feeds_test.php
@@ -148,10 +149,29 @@ $prov = security_feed_get($fid);
 T::ok((int)$prov['quota_limit'] === 5 && (int)$prov['quota_remaining'] === 0 && $prov['quota_reset_at'], 'quota headers recorded');
 T::ok(strtotime($prov['next_refresh_at']) > time() + 15 * 60, 'failures back off');
 
-$srv = ['status' => 200, 'body' => $list(100, 1000), 'headers' => [], 'truncated' => false, 'error' => ''];
+$beforeHeld = security_feed_get($fid);
+$srv = ['status' => 200, 'body' => $list(100, 1000), 'headers' => ['etag' => '"v-held"', 'last-modified' => 'Sun, 13 Dec 2026 10:00:00 GMT'], 'truncated' => false, 'error' => ''];
 $r = security_feed_refresh($fid);
 T::eq('held', $r['outcome'], 'a 200% change is held for review');
 T::eq(100, (int)security_feed_active_version($fid)['entry_count'], 'the held dataset is not used');
+// A held download must not confirm the active dataset: it keeps the active data's validators and success time.
+$afterHeld = security_feed_get($fid);
+T::ok($afterHeld['etag'] === $beforeHeld['etag'] && $afterHeld['last_modified'] === $beforeHeld['last_modified'],
+    'a held refresh does not store the held content\'s ETag / Last-Modified');
+T::eq($beforeHeld['last_success_at'], $afterHeld['last_success_at'], 'a held refresh does not count as confirming the active dataset (staleness keeps running)');
+T::eq(0, (int)$afterHeld['consecutive_failures'], 'a held refresh is not a failure');
+$r = security_feed_refresh($fid);
+$h = end($seen)['headers'];
+T::ok(!in_array('If-None-Match: "v-held"', $h, true) && in_array('If-None-Match: ' . $beforeHeld['etag'], $h, true),
+    'the next request is conditional on the active data, so the provider cannot answer 304 for the held content');
+T::ok($r['outcome'] === 'held' && str_contains($r['detail'], 'identical to held version'), 'the same held content again: reported, not stored twice');
+T::eq(1, (int)db()->query("SELECT COUNT(*) FROM security_feed_versions WHERE provider_id = {$fid} AND status = 'held'")->fetchColumn(), 'one held version, not one per refresh');
+T::eq(1, (int)db()->query("SELECT COUNT(*) FROM security_feed_events WHERE provider_id = {$fid} AND kind = 'held'")->fetchColumn(), 'one held event, not one per refresh');
+db()->exec("UPDATE security_feed_providers SET last_success_at = NOW() - INTERVAL 100 HOUR, stale_after_hours = 72, stale_action = 'suspend' WHERE id = {$fid}");
+security_feed_refresh($fid);
+$eff = security_feed_effective(security_feed_get($fid));
+T::ok(!$eff['entries'] && str_contains($eff['reason'], 'stale'), 'held for longer than the stale limit: a suspend feed stops using the unconfirmed data');
+db()->exec("UPDATE security_feed_providers SET last_success_at = NOW(), stale_action = 'keep' WHERE id = {$fid}");
 $__e = security_feed_effective(security_feed_get($fid));
 T::ok(array_key_exists('45.0.0.0/24', $__e['entries']), 'enforcement still sees the old data');
 $heldV = (int)db()->query("SELECT id FROM security_feed_versions WHERE provider_id = {$fid} AND status = 'held'")->fetchColumn();
@@ -439,6 +459,8 @@ db()->prepare('UPDATE security_feed_providers SET slug = ? WHERE id = ?')->execu
 
 // ---------------------------------------------------------------------------------------------------
 T::group('Built-in catalog');
+// Start without the NetAPI row so its insert-only defaults are exercised (a previous run changes them below).
+db()->exec("DELETE FROM security_feed_providers WHERE slug = 'netapi-compromised-ips'");
 security_feed_sync_builtins();
 security_feed_sync_builtins();
 $b = db()->query("SELECT slug, enabled, commercial_use, redistribution FROM security_feed_providers WHERE builtin = 1")->fetchAll(PDO::FETCH_ASSOC);
@@ -452,6 +474,26 @@ foreach (security_feed_builtin_catalog() as $slug => $f) {
     }
 }
 T::ok(true, 'every built-in source is https');
+// Catalog safety defaults (GitHub issue 102): applied on insert only, never over an administrator's choice.
+$np = db()->query("SELECT * FROM security_feed_providers WHERE slug = 'netapi-compromised-ips'")->fetch(PDO::FETCH_ASSOC);
+T::ok($np && !(int)$np['enabled'] && $np['format'] === 'plain' && $np['data_types'] === 'ipv4' && (int)$np['refresh_minutes'] === 60,
+    'NetAPI compromised IPs is built in, disabled, plain IPv4, hourly');
+T::ok($np && (int)$np['stale_after_hours'] === 24 && $np['stale_action'] === 'suspend' && (int)$np['max_entries'] === 200000 && (int)$np['max_change_pct'] === 50,
+    'NetAPI: a 48-hour list stops being used after 24 hours without a successful refresh');
+T::ok($np && $np['license_url'] === 'https://netapi.com/compromised-ips/' && str_contains($np['license_name'], 'CC BY 4.0')
+    && str_contains($np['attribution'], 'https://netapi.com/compromised-ips/'), 'NetAPI: CC BY 4.0 with the required link to the attribution page');
+$sp = db()->query("SELECT stale_after_hours, stale_action, max_change_pct FROM security_feed_providers WHERE slug = 'spamhaus-drop-v4'")->fetch(PDO::FETCH_ASSOC);
+T::ok($sp && (int)$sp['stale_after_hours'] === 72 && $sp['stale_action'] === 'keep' && (int)$sp['max_change_pct'] === 50, 'a feed without catalog defaults keeps the column defaults');
+db()->exec("UPDATE security_feed_providers SET stale_after_hours = 6, stale_action = 'keep', max_change_pct = 20 WHERE slug = 'netapi-compromised-ips'");
+security_feed_sync_builtins();
+$np = db()->query("SELECT stale_after_hours, stale_action, max_change_pct FROM security_feed_providers WHERE slug = 'netapi-compromised-ips'")->fetch(PDO::FETCH_ASSOC);
+T::ok((int)$np['stale_after_hours'] === 6 && $np['stale_action'] === 'keep' && (int)$np['max_change_pct'] === 20, 'catalog defaults never overwrite an administrator\'s settings');
+db()->exec("DELETE FROM security_feed_providers WHERE slug = 'netapi-compromised-ips'");
+security_feed_sync_builtins();
+// The published format (one bare IPv4 address per line, no comments, LF, final newline) through the plain parser.
+$p = security_feed_parse('plain', "45.1.2.3\n45.1.2.4\n45.1.2.3\n45.1.3.1\n", ['ipv4']);
+T::ok(array_keys($p['entries']) === ['45.1.2.3/32', '45.1.2.4/32', '45.1.3.1/32'] && $p['rejected'] === 0 && $p['lines'] === 4,
+    'NetAPI format: bare addresses become /32, a repeated line is stored once');
 
 // ---------------------------------------------------------------------------------------------------
 T::group('Manual lists and lookup');

@@ -7,7 +7,7 @@ refuses to run against anything else. Addresses are reserved documentation range
 (RFC 5737, RFC 3849) and hostnames use the reserved `.example` domain (RFC 6761).
 No live firewall is contacted, and no update, reboot or restore is triggered.
 
-**48 captures · 24 light · 24 dark · 1440×1000 at 2× · click any image for full size**
+**46 captures · 23 light · 23 dark · 1440×1000 at 2× · click any image for full size**
 
 [← Back to the README](../README.md) ·
 [Walkthrough video](#walkthrough-video) ·

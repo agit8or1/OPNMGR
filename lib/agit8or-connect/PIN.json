@@ -1,7 +1,7 @@
 {
     "upstream": "https://github.com/agit8or1/agit8or-connect",
     "commit": "88c874e408955f0f77ae2b7b267a4b4e32f87ef8",
-    "note": "Vendored copy of php/src (PHP SDK) and catalog/ (application catalog). Update with scripts/update_agit8or_connect.sh; never edit in place. tests/agit8or_connect_vendor_test.php checks these hashes.",
+    "note": "Vendored copy of php/src (PHP SDK) and catalog/ (application catalog). Update with scripts/update_agit8or_connect.sh; never edit in place. tests/agit8or_connect_test.php checks these hashes; tests/code_assurance_test.php checks that no other file is present.",
     "catalog_version": "0.2.0",
     "catalog_manifest_sha256": "ba955f4bca1c42828cfa41374747a0fa0856bf8d61f7a8954fe6f4409a6176ad",
     "files": {

@@ -188,9 +188,10 @@ be read, requires an explicit confirmation flag, and always records the
 command text, the user, the source IP, the target firewall and the timestamp in the audit
 log before the agent ever sees it.
 
-`queue_firewall_command()` is the intended path into `firewall_commands`, and records the
-audit entry. Some older endpoints still insert fixed command text directly; the agent
-check-in re-applies the platform gate at delivery, so they cannot bypass it.
+Since 3.110.2 `queue_firewall_command()` is the only code that inserts into
+`firewall_commands`, and it records the audit entry; `tests/command_queue_routing_test.php`
+scans every tracked PHP file and fails CI on any other insert. The agent check-in also
+re-applies the platform gate at delivery.
 
 ## Roles
 
@@ -235,7 +236,11 @@ Where a firewall's `openssl` cannot verify Ed25519, the installer says so explic
 relies on HTTPS plus the server-pinned SHA-256 — it never silently claims to have verified
 a signature it could not check.
 
-**Which path an update takes.** Steps 3 and 4 describe the agent from 1.9.5 on. It pins the
+**Which path an update takes.** Steps 3 and 4 describe the agent from 1.9.5 on. 1.9.5 and
+later are published *held*: CI runs the verification against a simulated firewall, but no
+real firewall has installed an update this way yet (roadmap `agent.manifest_verify`,
+validation: none). Until a firewall runs 1.9.5 or later, its updates take the older path
+described under *Not covered* below. It pins the
 manager's release public key (`/usr/local/etc/opnmanager_release_pubkey`, written by the
 installer from `OPNMGR_RELEASE_PUBKEY` or from the first check-in that carries it, and never
 replaced by the manager afterwards). Once a key is pinned, an update offered at check-in is
@@ -378,7 +383,11 @@ and similar are replaced with `[redacted]` before the row is written.
 
 ---
 
-## What to do after installing 3.12.0
+## After upgrading from a release older than 3.12.0
+
+These steps date from 3.12.0, which introduced encryption at rest and signed agent updates.
+A clean install does them through the installer; an installation upgraded from before 3.12.0
+needs them once:
 
 ```bash
 php scripts/generate_master_key.php     # back up the key it prints
@@ -386,9 +395,11 @@ php scripts/sign_release.php --generate-key
 php scripts/migrate.php
 php scripts/encrypt_secrets.php
 php scripts/cleanup_legacy_endpoints.php
-php tests/security_test.php
 ```
 
-Then install the nginx snippet, and once `php scripts/agent_auth_status.php` shows
-every firewall as `signed`, move to `require_signed` (see
-[docs/AGENT_AUTH_MIGRATION.md](docs/AGENT_AUTH_MIGRATION.md)).
+Then install the nginx snippet. Clean installs have started in `require_signed` since
+3.85.0; an older installation that stored a weaker mode keeps it, with a warning banner,
+until `php scripts/agent_auth_status.php` shows every firewall as `signed` and an
+administrator switches (see [docs/AGENT_AUTH_MIGRATION.md](docs/AGENT_AUTH_MIGRATION.md)).
+The regression suites refuse any database not named `opnsense_fw_test*`; run them against a
+test database (`tests/lib/make_test_db.sh`), never against the installation's own.

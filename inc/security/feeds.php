@@ -748,6 +748,21 @@ if (!function_exists('security_feed_request')) {
             $pct = (int)round(($added + $removed) * 100 / max(1, count($prev)));
             [$status, $reason] = ['held', "{$pct}% change (+{$added} / -{$removed}) exceeds the {$p['max_change_pct']}% limit: review before use"];
         }
+        if ($status === 'held') {
+            // A held download does not confirm the active dataset: last_success_at, which staleness is measured from, and
+            // the conditional-GET validators stay as they were for the active data. Previously a held refresh stored
+            // the new ETag, so the next refresh got HTTP 304 and reported the old dataset as current ("not modified")
+            // although the provider had moved on; a held feed also never became stale. The same held content is not
+            // stored twice: an hourly feed would otherwise fill its version history with one held copy per hour.
+            $dup = db()->prepare('SELECT version FROM security_feed_versions WHERE provider_id = ? AND status = "held" AND sha256 = ? ORDER BY id DESC LIMIT 1');
+            $dup->execute([$id, $sha]);
+            $dupV = $dup->fetchColumn();
+            db()->prepare('UPDATE security_feed_providers SET consecutive_failures = 0, last_error = NULL, next_refresh_at = ? WHERE id = ?')
+                ->execute([security_feed_schedule_next($p, false), $id]);
+            if ($dupV !== false) {
+                return ['outcome' => 'held', 'detail' => "identical to held version {$dupV}, still waiting for review; the previous dataset stays in use", 'version' => (int)$dupV];
+            }
+        }
         $versionNo = (int)db()->query('SELECT COALESCE(MAX(version), 0) + 1 FROM security_feed_versions WHERE provider_id = ' . $id)->fetchColumn();
         db()->beginTransaction();
         try {
@@ -777,8 +792,9 @@ if (!function_exists('security_feed_request')) {
             return ['outcome' => 'rejected', 'detail' => $res['detail'], 'version' => $versionNo];
         }
         if ($status === 'held') {
-            $res = $ok('held', $reason . '; the previous dataset stays in use', $versionNo);
-            return $res;
+            $detail = $reason . '; the previous dataset stays in use';
+            security_feed_event($id, 'held', $detail, $actor);
+            return ['outcome' => 'held', 'detail' => $detail, 'version' => $versionNo];
         }
         return $ok('updated', "version {$versionNo}: " . count($entries) . " entries (+{$added} / -{$removed}, {$parsed['rejected']} lines refused)", $versionNo);
     }
@@ -1325,6 +1341,19 @@ if (!function_exists('security_feed_builtin_catalog')) {
                 'commercial_use' => 'allowed', 'redistribution' => 'allowed',
                 'attribution' => 'Attribution required: "IP Geolocation by DB-IP" with a link to https://db-ip.com on pages that display or use the data.',
             ],
+            // Evaluated 2026-12-15 for GitHub issue 102 (docs/feeds/NETAPI_EVALUATION.md). The list holds only addresses seen in
+            // the last 48 hours, so its defaults differ: refreshed hourly (the provider regenerates it hourly and answers
+            // conditional requests with 304), and stale after 24 hours without a successful download, when the data stops
+            // being used instead of blocking addresses that may have been reassigned since.
+            'netapi-compromised-ips' => [
+                'name' => 'NetAPI compromised IPs (48 hours)', 'category' => 'abuse', 'risk' => 'medium', 'data_types' => 'ipv4', 'format' => 'plain',
+                'source_url' => 'https://netapi.com/api2/netapi-compromised-ips.txt', 'refresh_minutes' => 60, 'min_refresh_minutes' => 60,
+                'max_entries' => 200000, 'max_change_pct' => 50, 'stale_after_hours' => 24, 'stale_action' => 'suspend',
+                'description' => 'IPv4 addresses that attacked the honeypot sensors of NetAPI (CodeRockers LTD, Cyprus) in the last 48 hours: password guessing, exploits, malware downloads. About 36,000 single addresses; regenerated hourly. Single observations are included (about 40% were seen by one sensor only), and many entries are cloud or residential addresses that change hands, so the data stops being used when it is more than 24 hours old. Removal requests: https://netapi.com/compromised-ips/removal/',
+                'license_name' => 'Creative Commons Attribution 4.0 (CC BY 4.0), NetAPI', 'license_url' => 'https://netapi.com/compromised-ips/',
+                'commercial_use' => 'allowed', 'redistribution' => 'allowed',
+                'attribution' => 'Attribution required: credit NetAPI with an active link to https://netapi.com/compromised-ips/ wherever the data is shown or shared (OPNManager credits it in docs/SECURITY_CENTER.md and links it from this feed). No warranty of accuracy.',
+            ],
             'abuseipdb-blacklist' => [
                 'name' => 'AbuseIPDB blacklist', 'category' => 'abuse', 'risk' => 'medium', 'data_types' => 'ipv4,ipv6', 'format' => 'abuseipdb_json',
                 'source_url' => 'https://api.abuseipdb.com/api/v2/blacklist', 'refresh_minutes' => 1440, 'min_refresh_minutes' => 288,
@@ -1337,12 +1366,20 @@ if (!function_exists('security_feed_builtin_catalog')) {
         ];
     }
 
-    /** Insert missing built-ins and refresh their descriptive fields; never touches enabled, credentials or thresholds. */
+    /**
+     * Insert missing built-ins and refresh their descriptive fields; never touches enabled, credentials or thresholds.
+     *
+     * A catalog entry may give its own safety defaults (max_entries, max_change_pct, stale_after_hours, stale_action)
+     * where the column defaults do not suit the feed, for example a list that only covers the last 48 hours. They are
+     * applied when the feed is first inserted and never afterwards, so an administrator's later choice is kept.
+     */
     function security_feed_sync_builtins(): void
     {
         $ins = db()->prepare('INSERT INTO security_feed_providers (slug, builtin, name, description, category, risk, data_types, format, source_url,
-                                  refresh_minutes, min_refresh_minutes, auth_type, auth_name, license_name, license_url, commercial_use, redistribution, attribution, max_bytes)
-                              VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                  refresh_minutes, min_refresh_minutes, auth_type, auth_name, license_name, license_url, commercial_use, redistribution, attribution, max_bytes,
+                                  max_entries, max_change_pct, stale_after_hours, stale_action)
+                              VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                                  COALESCE(?, DEFAULT(max_entries)), COALESCE(?, DEFAULT(max_change_pct)), COALESCE(?, DEFAULT(stale_after_hours)), COALESCE(?, DEFAULT(stale_action)))
                               ON DUPLICATE KEY UPDATE name = VALUES(name), description = VALUES(description), category = VALUES(category), risk = VALUES(risk),
                                   data_types = VALUES(data_types), format = VALUES(format), source_url = VALUES(source_url),
                                   min_refresh_minutes = VALUES(min_refresh_minutes), refresh_minutes = GREATEST(refresh_minutes, VALUES(min_refresh_minutes)),
@@ -1352,7 +1389,8 @@ if (!function_exists('security_feed_builtin_catalog')) {
         foreach (security_feed_builtin_catalog() as $slug => $f) {
             $ins->execute([$slug, $f['name'], $f['description'], $f['category'], $f['risk'], $f['data_types'], $f['format'], $f['source_url'],
                            $f['refresh_minutes'], $f['min_refresh_minutes'], $f['auth_type'] ?? 'none', $f['auth_name'] ?? '',
-                           $f['license_name'], $f['license_url'], $f['commercial_use'], $f['redistribution'], $f['attribution'], $f['max_bytes'] ?? 16777216]);
+                           $f['license_name'], $f['license_url'], $f['commercial_use'], $f['redistribution'], $f['attribution'], $f['max_bytes'] ?? 16777216,
+                           $f['max_entries'] ?? null, $f['max_change_pct'] ?? null, $f['stale_after_hours'] ?? null, $f['stale_action'] ?? null]);
         }
     }
 }

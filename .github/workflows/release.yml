@@ -17,8 +17,9 @@ on:
         description: 'Existing release tag to build and attach (e.g. v3.81.0)'
         required: true
 
+# Read-only by default; only the job that attaches the package to the release may write (release assets).
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-agent-${{ github.event.release.tag_name || inputs.tag }}
@@ -28,14 +29,17 @@ jobs:
   agent-package:
     name: Build, sign and attach the OPNsense agent
     runs-on: ubuntu-latest
+    permissions:
+      contents: write              # gh release upload; nothing else
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ env.TAG }}
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.3'
           extensions: sodium
