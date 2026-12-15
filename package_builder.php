@@ -227,6 +227,7 @@ if (is_dir($packages_dir)) {
         </div>
         
         <form method="POST" class="mt-4">
+            <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES) ?>">
             <button type="submit" name="generate_package" class="btn btn-primary generate-btn">
                 <i class="fa fa-cogs me-2"></i> Generate Deployment Package
             </button>

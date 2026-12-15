@@ -192,7 +192,7 @@ $stats = $stats->fetch();
                                 <small class="text-muted"><?= htmlspecialchars($report['ip_address']) ?></small>
                             </td>
                             <td><?= date('Y-m-d H:i', strtotime($report['created_at'])) ?></td>
-                            <td><span class="grade-badge grade-<?= $report['overall_grade'] ?>"><?= htmlspecialchars($report['overall_grade']) ?></span></td>
+                            <td><span class="grade-badge grade-<?= htmlspecialchars((string)$report['overall_grade'], ENT_QUOTES) ?>"><?= htmlspecialchars($report['overall_grade']) ?></span></td>
                             <td>
                                 <?php
                                 $score = $report['security_score'];
@@ -204,7 +204,7 @@ $stats = $stats->fetch();
                                     </div>
                                 </div>
                             </td>
-                            <td><span class="risk-badge risk-<?= $report['risk_level'] ?>"><?= strtoupper($report['risk_level']) ?></span></td>
+                            <td><span class="risk-badge risk-<?= htmlspecialchars((string)$report['risk_level'], ENT_QUOTES) ?>"><?= htmlspecialchars(strtoupper((string)$report['risk_level'])) ?></span></td>
                             <td><?= $report['findings_count'] ?></td>
                             <td><?= htmlspecialchars(ucfirst($report['provider'])) ?></td>
                             <td><?= round($report['scan_duration'] / 1000, 1) ?>s</td>
@@ -238,7 +238,7 @@ $stats = $stats->fetch();
                     <h2 class="section-title">Report Summary</h2>
                     
                     <div class="text-center my-3">
-                        <span class="grade-badge grade-xl grade-<?= $current_report['overall_grade'] ?>">
+                        <span class="grade-badge grade-xl grade-<?= htmlspecialchars((string)$current_report['overall_grade'], ENT_QUOTES) ?>">
                             <?= htmlspecialchars($current_report['overall_grade']) ?>
                         </span>
                     </div>
@@ -258,8 +258,8 @@ $stats = $stats->fetch();
                     
                     <div class="my-3">
                         <div class="text-muted mb-1">Risk Level</div>
-                        <span class="risk-badge risk-lg risk-<?= $current_report['risk_level'] ?>">
-                            <?= strtoupper($current_report['risk_level']) ?>
+                        <span class="risk-badge risk-lg risk-<?= htmlspecialchars((string)$current_report['risk_level'], ENT_QUOTES) ?>">
+                            <?= htmlspecialchars(strtoupper((string)$current_report['risk_level'])) ?>
                         </span>
                     </div>
                     
@@ -311,11 +311,11 @@ $stats = $stats->fetch();
                             Issues, warnings, and recommendations from firewall configuration analysis
                         </div>
                         <?php foreach ($config_findings as $finding): ?>
-                            <div class="finding-card <?= $finding['severity'] ?>">
+                            <div class="finding-card <?= htmlspecialchars((string)$finding['severity'], ENT_QUOTES) ?>">
                                 <div class="d-flex justify-content-between align-items-start">
                                     <div class="finding-title"><?= htmlspecialchars($finding['title']) ?></div>
-                                    <span class="severity-badge severity-<?= $finding['severity'] ?>">
-                                        <?= $finding['severity'] ?>
+                                    <span class="severity-badge severity-<?= htmlspecialchars((string)$finding['severity'], ENT_QUOTES) ?>">
+                                        <?= htmlspecialchars((string)$finding['severity'], ENT_QUOTES) ?>
                                     </span>
                                 </div>
                                 <?php if ($finding['category']): ?>
@@ -358,11 +358,11 @@ $stats = $stats->fetch();
                             Security issues and concerns detected from firewall log analysis
                         </div>
                         <?php foreach ($log_findings as $finding): ?>
-                            <div class="finding-card <?= $finding['severity'] ?>">
+                            <div class="finding-card <?= htmlspecialchars((string)$finding['severity'], ENT_QUOTES) ?>">
                                 <div class="d-flex justify-content-between align-items-start">
                                     <div class="finding-title"><?= htmlspecialchars($finding['title']) ?></div>
-                                    <span class="severity-badge severity-<?= $finding['severity'] ?>">
-                                        <?= $finding['severity'] ?>
+                                    <span class="severity-badge severity-<?= htmlspecialchars((string)$finding['severity'], ENT_QUOTES) ?>">
+                                        <?= htmlspecialchars((string)$finding['severity'], ENT_QUOTES) ?>
                                     </span>
                                 </div>
                                 <?php if ($finding['category']): ?>
