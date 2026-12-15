@@ -1,0 +1,224 @@
+<?xml version="1.0"?>
+<!-- Synthetic OPNsense 26.x style configuration for tests/rules_viewer_test.php.
+     Rules live in the MVC section; the legacy <filter/> is empty. Documentation and RFC1918 addresses only. -->
+<opnsense>
+  <version>26.7</version>
+  <system>
+    <hostname>rv-mvc</hostname>
+    <domain>example.invalid</domain>
+  </system>
+  <interfaces>
+    <wan>
+      <if>vtnet0</if>
+      <descr>WAN</descr>
+      <enable>1</enable>
+      <ipaddr>203.0.113.2</ipaddr>
+      <subnet>24</subnet>
+    </wan>
+    <lan>
+      <if>vtnet1</if>
+      <descr>Office LAN</descr>
+      <enable>1</enable>
+      <ipaddr>192.168.10.1</ipaddr>
+      <subnet>24</subnet>
+    </lan>
+    <opt1>
+      <if>vtnet2</if>
+      <descr>Guest &lt;b&gt;WiFi&lt;/b&gt;</descr>
+      <enable>1</enable>
+      <ipaddr>10.20.0.1</ipaddr>
+      <subnet>24</subnet>
+    </opt1>
+  </interfaces>
+  <filter/>
+  <nat>
+    <outbound>
+      <mode>hybrid</mode>
+    </outbound>
+    <rule uuid="pf-b">
+      <sequence>200</sequence>
+      <disabled>1</disabled>
+      <interface>wan</interface>
+      <ipprotocol>inet</ipprotocol>
+      <protocol>tcp</protocol>
+      <source><network/><port/><not>0</not></source>
+      <destination><network>wanip</network><port>8080</port><not>0</not></destination>
+      <target>WebServers</target>
+      <local-port>80</local-port>
+      <descr>Old web forward</descr>
+    </rule>
+    <rule uuid="pf-a">
+      <sequence>100</sequence>
+      <disabled>0</disabled>
+      <interface>wan</interface>
+      <ipprotocol>inet</ipprotocol>
+      <protocol>tcp</protocol>
+      <source><network/><port/><not>0</not></source>
+      <destination><network>wanip</network><port>8443</port><not>0</not></destination>
+      <target>192.168.10.20</target>
+      <local-port>443</local-port>
+      <descr>App server HTTPS</descr>
+    </rule>
+  </nat>
+  <OPNsense>
+    <Firewall>
+      <Alias version="1.0.1">
+        <geoip><url/></geoip>
+        <aliases>
+          <alias uuid="al-1">
+            <enabled>1</enabled>
+            <name>WebServers</name>
+            <type>host</type>
+            <content>192.0.2.10
+192.0.2.11</content>
+            <description>Public web hosts</description>
+          </alias>
+          <alias uuid="al-2">
+            <enabled>1</enabled>
+            <name>WebPorts</name>
+            <type>port</type>
+            <content>80
+443</content>
+            <description>HTTP and HTTPS</description>
+          </alias>
+          <alias uuid="al-3">
+            <enabled>1</enabled>
+            <name>Trusted</name>
+            <type>network</type>
+            <content>198.51.100.0/24
+WebServers</content>
+            <description>Partner range &lt;img src=x onerror=alert(2)&gt;</description>
+          </alias>
+          <alias uuid="al-4">
+            <enabled>0</enabled>
+            <name>Blocklist</name>
+            <type>urltable</type>
+            <content>https://lists.example.invalid/drop.txt</content>
+            <description>Disabled feed</description>
+          </alias>
+        </aliases>
+      </Alias>
+      <Filter version="1.0.6">
+        <general/>
+        <rules>
+          <rule uuid="r3">
+            <enabled>1</enabled>
+            <sequence>300</sequence>
+            <action>pass</action>
+            <quick>1</quick>
+            <interface>wan</interface>
+            <direction>in</direction>
+            <ipprotocol>inet</ipprotocol>
+            <protocol>TCP</protocol>
+            <source_net>Trusted</source_net>
+            <source_not>0</source_not>
+            <destination_net>WebServers</destination_net>
+            <destination_not>0</destination_not>
+            <destination_port>WebPorts</destination_port>
+            <log>1</log>
+            <description>Allow trusted to web</description>
+          </rule>
+          <rule uuid="r1">
+            <enabled>0</enabled>
+            <sequence>100</sequence>
+            <action>block</action>
+            <quick>1</quick>
+            <interface>wan</interface>
+            <direction>in</direction>
+            <ipprotocol>inet</ipprotocol>
+            <protocol>any</protocol>
+            <source_net>any</source_net>
+            <destination_net>any</destination_net>
+            <description>Old block (disabled)</description>
+          </rule>
+          <rule uuid="r2">
+            <enabled>1</enabled>
+            <sequence>200</sequence>
+            <action>pass</action>
+            <quick>1</quick>
+            <interface>lan</interface>
+            <direction>in</direction>
+            <ipprotocol>inet</ipprotocol>
+            <protocol>any</protocol>
+            <source_net>lan</source_net>
+            <destination_net>any</destination_net>
+            <description>&lt;script&gt;alert(1)&lt;/script&gt; LAN out</description>
+          </rule>
+          <rule uuid="r4">
+            <enabled>1</enabled>
+            <sequence>50</sequence>
+            <action>pass</action>
+            <quick>0</quick>
+            <interface>wan,lan</interface>
+            <direction>any</direction>
+            <ipprotocol>inet</ipprotocol>
+            <protocol>icmp</protocol>
+            <source_net>any</source_net>
+            <destination_net>any</destination_net>
+            <log>1</log>
+            <description>Floating ICMP</description>
+          </rule>
+          <rule uuid="r5">
+            <enabled>1</enabled>
+            <sequence>400</sequence>
+            <action>pass</action>
+            <quick>1</quick>
+            <interface>wan</interface>
+            <direction>in</direction>
+            <ipprotocol>inet</ipprotocol>
+            <protocol>TCP</protocol>
+            <source_net>any</source_net>
+            <destination_net>(self)</destination_net>
+            <destination_port>443</destination_port>
+            <description>GUI</description>
+          </rule>
+          <rule uuid="r6">
+            <enabled>1</enabled>
+            <sequence>500</sequence>
+            <action>reject</action>
+            <quick>1</quick>
+            <interface>opt1</interface>
+            <direction>in</direction>
+            <ipprotocol>inet</ipprotocol>
+            <protocol>any</protocol>
+            <source_net>opt1</source_net>
+            <destination_net>lanip</destination_net>
+            <destination_not>1</destination_not>
+            <gateway>WAN_DHCP</gateway>
+            <description>=HYPERLINK("http://x.invalid")</description>
+          </rule>
+        </rules>
+        <snatrules>
+          <rule uuid="sn-1">
+            <enabled>1</enabled>
+            <sequence>10</sequence>
+            <interface>wan</interface>
+            <protocol>any</protocol>
+            <source_net>lan</source_net>
+            <destination_net>any</destination_net>
+            <target>wanip</target>
+            <nonat>0</nonat>
+            <description>Outbound office</description>
+          </rule>
+        </snatrules>
+        <npt>
+          <rule uuid="npt-1">
+            <enabled>1</enabled>
+            <interface>wan</interface>
+          </rule>
+        </npt>
+        <onetoone>
+          <rule uuid="oo-1">
+            <enabled>1</enabled>
+            <interface>wan</interface>
+            <type>binat</type>
+            <source_net>192.168.10.50</source_net>
+            <destination_net>any</destination_net>
+            <external>203.0.113.50</external>
+            <description>Mail host</description>
+          </rule>
+        </onetoone>
+      </Filter>
+    </Firewall>
+  </OPNsense>
+</opnsense>

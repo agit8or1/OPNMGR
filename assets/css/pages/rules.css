@@ -1,0 +1,10 @@
+/* rules.php: read-only firewall rule viewer (policy.rules_ui). Tokens only. */
+.rv-table td { vertical-align: top; }
+.rv-table tr.rv-disabled td { color: var(--cs-color-text-muted); background: var(--cs-color-bg-sunken); text-decoration: line-through; }
+.rv-table tr.rv-disabled td .badge, .rv-table tr.rv-disabled td details { text-decoration: none; }
+.rv-token { font-family: var(--bs-font-monospace); white-space: nowrap; }
+.rv-alias { display: inline-block; }
+.rv-alias > summary { cursor: pointer; font-family: var(--bs-font-monospace); color: var(--cs-color-accent-text); white-space: nowrap; }
+.rv-alias > summary i { margin-right: 4px; }
+.rv-alias-body { max-height: 240px; overflow-y: auto; padding: 4px 8px; margin-top: 4px; border: var(--cs-border-width-hairline) solid var(--cs-color-border-subtle); border-radius: 4px; background: var(--cs-color-bg-raised); }
+.rv-entries { max-width: 480px; word-break: break-word; }
