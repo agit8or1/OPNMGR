@@ -314,6 +314,22 @@ CREATE TABLE IF NOT EXISTS `alert_triggers` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `api_idempotency_keys` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `token_id` int(11) NOT NULL,
+  `idem_key` varchar(100) NOT NULL COMMENT 'The client Idempotency-Key header',
+  `request_sha256` char(64) NOT NULL COMMENT 'SHA-256 of method, path and canonical JSON body',
+  `status_code` smallint(6) DEFAULT NULL COMMENT 'NULL while the first request runs',
+  `response_body` mediumtext DEFAULT NULL COMMENT 'JSON body returned to the first request',
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_api_idem_token_key` (`token_id`,`idem_key`),
+  KEY `idx_api_idem_created` (`created_at`),
+  CONSTRAINT `fk_api_idem_token` FOREIGN KEY (`token_id`) REFERENCES `api_tokens` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE IF NOT EXISTS `api_rate_limits` (
   `bucket` varchar(80) NOT NULL COMMENT 'tok:<token id> or fail:<source address>',
   `window_start` int(10) unsigned NOT NULL COMMENT 'Unix time of the start of the one-minute window',
@@ -330,7 +346,7 @@ CREATE TABLE IF NOT EXISTS `api_tokens` (
   `name` varchar(100) NOT NULL,
   `token_prefix` varchar(16) NOT NULL COMMENT 'First characters of the token, shown in lists to recognise it',
   `token_sha256` char(64) NOT NULL COMMENT 'SHA-256 of the whole token, the token itself is never stored',
-  `scopes` varchar(255) NOT NULL DEFAULT 'read' COMMENT 'Comma-separated, v1 knows only read',
+  `scopes` varchar(255) NOT NULL DEFAULT 'read' COMMENT 'Comma-separated: read, or read,write',
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   `created_by` int(11) DEFAULT NULL,
   `expires_at` datetime DEFAULT NULL COMMENT 'NULL = does not expire',
@@ -3799,4 +3815,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0068_f
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0069_enrolment_proof.sql', '16d3c4b437a4d4b6f8e0bc8a64a8891c9729230b9117ccf672489de994fb4bfc');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0070_firewall_route_tables.sql', '279492442851679df521dc584c20864a2184fdf2175af177ec5ac313fdbb39bd');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0071_api_tokens.sql', 'ca1cf5c66f8f0c63dbe6a2089fdf93f275cb1dae658be31578a953c7bc475bc5');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0074_api_write.sql', 'aef97426153dfce6b7167652d16204ae814ab0572f3768ebaaf70d1a798ed59a');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

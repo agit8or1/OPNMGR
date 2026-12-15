@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/inc/bootstrap.php';
+require_once __DIR__ . '/inc/public_api.php';
 
 // Authorise before anything is emitted. requireAdmin() sends a redirect and
 // exits, but inc/header.php starts sending the page, and header('Location: ...')
@@ -77,6 +78,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ->execute([$makeActive, $userId]);
                 if (!$makeActive) {
                     auth_revoke_sessions((int) $userId, 'account deactivated');
+                    // API tokens are revoked for good: reactivating the account does not bring them back.
+                    papi_tokens_revoke_for_user((int) $userId, 'account deactivated');
                 }
 
                 if (function_exists('audit_log')) {
@@ -91,7 +94,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $message = '<div class="alert alert-success">'
                          . htmlspecialchars($targetUser['username'])
-                         . ($makeActive ? ' activated.' : ' deactivated. Its open sessions have ended.')
+                         . ($makeActive ? ' activated.' : ' deactivated. Its open sessions have ended and its API tokens are revoked.')
                          . '</div>';
             }
         }
@@ -110,6 +113,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt->execute([$hashedPassword, $_SESSION['user_id']]);
                 // Every other session of this account ends; this one continues.
                 auth_revoke_sessions((int) $_SESSION['user_id'], 'password changed', true);
+                papi_tokens_revoke_for_user((int) $_SESSION['user_id'], 'password changed');
                 $message = '<div class="alert alert-success">Password changed successfully!</div>';
             } catch (PDOException $e) {
                 error_log("users.php error: " . $e->getMessage());
@@ -135,6 +139,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $stmt->execute([$firstName, $lastName, $username, $email, $role, $hashedPassword, $userId]);
                     // A reset password must not leave the old sessions alive.
                     auth_revoke_sessions((int) $userId, 'password reset by an administrator', true);
+                    papi_tokens_revoke_for_user((int) $userId, 'password reset by an administrator');
                 } else {
                     $stmt = db()->prepare("UPDATE users SET first_name = ?, last_name = ?, username = ?, email = ?, role = ? WHERE id = ?");
                     $stmt->execute([$firstName, $lastName, $username, $email, $role, $userId]);

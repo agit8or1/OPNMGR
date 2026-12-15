@@ -294,14 +294,28 @@ Configuration search and the drift view never display or match secret values (`i
 
 ## Public API tokens
 
-The read-only REST API under `api/v1/` ([docs/API.md](docs/API.md)) is off unless an administrator turns it on, and
-accepts only `Authorization: Bearer` personal access tokens: never a session cookie, so it needs no CSRF protection.
-Creating a token asks for the password and, when enrolled, a second-factor code; only its SHA-256 is stored and it is
-shown once. A token acts as its user as the user is now: an inactive account, a role change or a narrower customer
-scope applies to the next request, and out-of-scope objects are 404s identical to missing ones. Output is built from
-field allowlists (no credentials, keys, hashes, hardware ids or network addresses) and passed through a secret
-scrubber. Requests are rate-limited per token, failed authentications per address; creation, revocation and refused
-requests are audited, and tokens never are. Regression suite: `tests/public_api_test.php`.
+The REST API under `api/v1/` ([docs/API.md](docs/API.md)) is off unless an administrator turns it on, and accepts only
+`Authorization: Bearer` personal access tokens: never a session cookie, so it needs no CSRF protection. Creating a token
+asks for the password and, when enrolled, a second-factor code; only its SHA-256 is stored and it is shown once. A
+token is read-only (`read`) or read and write (`read,write`), chosen when it is created. A token acts as its user as the
+user is now: an inactive account, a role change or a narrower customer scope applies to the next request, out-of-scope
+objects are 404s identical to missing ones, and a write token never exceeds the role (a read-only user's write token
+writes nothing). Changing the password, an administrator's password reset and deactivation revoke all of the
+account's tokens for good.
+
+Writes are few and fixed: acknowledge or resolve an incident, request a configuration backup, and queue an agent action
+from the same catalogue, validation and risk-to-capability mapping as the web interface, through
+`queue_firewall_command()` only. Manager-internal actions answer like unknown ones, raw shell is not reachable, and
+nothing changes firewall policy. Writes require `Content-Type: application/json`, a JSON object of at most 8 KiB, and
+POST; they have their own per-token rate limit, are audited (`api.write`) with their outcome, and accept an
+`Idempotency-Key` whose stored response is replayed only after every authorisation check has passed again. Backups are
+listed as metadata; the configuration file itself is returned only by a separate route gated by `backup.download` and
+customer scope, audited like the web download. Command text and output are never returned.
+
+Output is built from field allowlists (no credentials, keys, hashes, hardware ids, contact details or network
+addresses) and passed through a secret scrubber. Requests are rate-limited per token, failed authentications per
+address; creation, revocation, writes and refused requests are audited, and tokens never are. Regression suite:
+`tests/public_api_test.php`.
 
 ---
 

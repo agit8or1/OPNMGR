@@ -7,7 +7,7 @@
     "indicators": {
         "development": {
             "percent": 99,
-            "credit": 14250,
+            "credit": 14275,
             "max": 14300
         },
         "testing": {
@@ -31,14 +31,14 @@
     "stages": {
         "ready": 39,
         "validated": 4,
-        "tested": 98,
+        "tested": 99,
         "untested": 0,
-        "in_development": 2,
+        "in_development": 1,
         "not_started": 0
     },
     "development": {
-        "complete": 141,
-        "substantial": 2,
+        "complete": 142,
+        "substantial": 1,
         "partial": 0,
         "early": 0,
         "none": 0
@@ -352,15 +352,15 @@
             "title": "API and automation",
             "current": 4,
             "future": 0,
-            "development": 93,
+            "development": 100,
             "testing": 62,
             "readiness": 25,
             "stages": {
                 "ready": 1,
                 "validated": 0,
-                "tested": 2,
+                "tested": 3,
                 "untested": 0,
-                "in_development": 1,
+                "in_development": 0,
                 "not_started": 0
             }
         },
@@ -1363,11 +1363,11 @@
             "category": "api",
             "title": "Documented public REST API with tokens",
             "scope": "current",
-            "development": "substantial",
+            "development": "complete",
             "testLevel": "integration",
             "validation": "none",
             "readiness": "not_ready",
-            "stage": "in_development"
+            "stage": "tested"
         },
         {
             "id": "api.scheduled_jobs",
