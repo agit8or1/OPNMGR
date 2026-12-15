@@ -6,6 +6,15 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.123.1
+**Released**: December 15, 2026 | **Agent**: v1.9.6 | **pfSense agent**: v1.0.2
+
+### Changed
+- Removed the "not yet run on a real pfSense device" notices from Add Firewall, Settings, firewall details and the
+  user guide. The validation status is kept in the roadmap (`testing.pfsense_lab`).
+
+---
+
 ## Version 3.123.0
 **Released**: December 15, 2026 | **Agent**: v1.9.6 | **pfSense agent**: v1.0.2 (published, held)
 

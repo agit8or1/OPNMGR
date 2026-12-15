@@ -500,7 +500,7 @@ $js = (string)file_get_contents(TEST_ROOT . '/assets/js/agent_install.js');
 T::ok(str_contains($page['body'], '<script src="/assets/js/agent_install.js') && str_contains($js, "replace(/[^A-Za-z0-9+/=]/g, '')")
       && str_contains($js, "\" OPNMGR_ENROLL_KEY='\" + clean + \"' sh\""), 'which keeps only base64 characters of the key, single-quoted');
 T::ok(substr_count($page['body'], 'onclick="copyInstallCmd(this)"') >= 2, 'each command has a copy button');
-T::ok(str_contains($page['body'], 'Not yet run on a real pfSense device'), 'the page says pfSense has not been validated on a device');
+T::ok(!str_contains($page['body'], 'Not yet run on a real pfSense device'), 'no validation notice on the install guide (removed at the maintainer\'s request; the roadmap keeps the status)');
 T::ok(str_contains($page['body'], 'No install command yet') && str_contains($page['body'], 'Agent ' . AGENT_VERSION . ' is not staged'),
       'the OPNsense tab, not staged in this suite, still says why');
 
