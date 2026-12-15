@@ -22,7 +22,7 @@ opnmgr_block_direct_web_access(__FILE__);
  * credential files on the firewall and fails loudly on a non-zero curl exit.
  *
  * scripts/automated_backup.php already performs this run at 01:00. This job is
- * a second pass at 02:00: it skips any firewall that already has a backup row
+ * a second pass at 02:00: it skips any firewall that already has a stored backup
  * for today, so it produces nothing when the earlier run worked, and takes a
  * real backup when it did not.
  *
@@ -75,8 +75,15 @@ try {
 
     $queued = $skipped = $failed = 0;
 
+    // Only a backup whose bytes arrived counts. The first pass creates its row
+    // when it queues the upload, so counting every row skipped exactly the
+    // firewalls whose 01:00 upload was rejected or never arrived - the case this
+    // second pass exists for. An upload still in flight is caught by the
+    // pending-command check below.
     $hasBackupToday = db()->prepare(
-        'SELECT COUNT(*) FROM backups WHERE firewall_id = ? AND DATE(created_at) = CURDATE()'
+        'SELECT COUNT(*) FROM backups
+          WHERE firewall_id = ? AND DATE(created_at) = CURDATE()
+            AND uploaded_at IS NOT NULL AND storage_path IS NOT NULL'
     );
     $commandPending = db()->prepare(
         "SELECT COUNT(*) FROM firewall_commands
@@ -91,7 +98,7 @@ try {
         if (!$force) {
             $hasBackupToday->execute([$id]);
             if ((int)$hasBackupToday->fetchColumn() > 0) {
-                log_message("  skip {$name}: already has a backup row today");
+                log_message("  skip {$name}: already has a stored backup today");
                 $skipped++;
                 continue;
             }

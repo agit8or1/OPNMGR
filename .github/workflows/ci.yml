@@ -873,6 +873,24 @@ jobs:
         run: php tests/api_geoip_updates_backups_test.php
       - name: api/ administrative actions and settings tests
         run: php tests/api_admin_actions_test.php
+      # Coverage of pages and jobs no suite loaded (docs/COVERAGE_GAPS.md): sign-in, second factor, logout and
+      # session limits over real HTTP; agent authentication and Security Center pages per role and customer scope.
+      - name: Sign-in, session and second-factor flows
+        run: php tests/auth_flows_test.php
+      - name: Agent authentication and Security Center pages
+        run: php tests/pages_security_test.php
+      # Admin pages (alerts, AI settings secrets and CSRF, fail2ban, PDF, logs, settings) and firewall configuration
+      # pages: roles, CSRF, customer scope on ids, stubbed shell-outs.
+      - name: Admin pages suite
+        run: php tests/pages_admin_test.php
+      - name: Firewall configuration pages suite
+        run: php tests/pages_firewall_config_test.php
+      # Backup jobs run as real processes with stub binaries: failures are recorded as failures, the nightly retry,
+      # retention floor, delete/restore endpoints. Cron jobs and maintenance scripts likewise.
+      - name: Backup jobs suite
+        run: php tests/backup_jobs_test.php
+      - name: Cron jobs suite
+        run: php tests/cron_jobs_test.php
 
       # Public REST API v1 (api.public): bearer tokens only (hash stored, shown once, password + 2FA to create),
       # expiry, revocation, deactivated users, customer scope (byte-identical 404s), current role and scope per

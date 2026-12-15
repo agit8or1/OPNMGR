@@ -45,8 +45,12 @@ if (count($stuck_commands) > 0) {
     log_error('agent', $alert);
     echo $alert . "\n";
 
-    // Auto-reset commands stuck >30 minutes
-    $reset_stmt = db()->query("UPDATE firewall_commands SET status = 'pending', sent_at = NULL WHERE status = 'sent' AND sent_at < DATE_SUB(NOW(), INTERVAL 30 MINUTE)");
+    // Auto-reset commands stuck >30 minutes - except the ones that cannot report back (a reboot, an agent install or
+    // restart): handing those back to 'pending' redelivers them, and the firewall reboots or reinstalls its agent
+    // again. agent_checkin.php has excluded them since 3.47.0; this reset did not, so it reran them every time a
+    // firewall stayed down for more than half an hour after one.
+    require_once __DIR__ . '/../inc/agent_commands.php';
+    $reset_stmt = db()->query("UPDATE firewall_commands SET status = 'pending', sent_at = NULL WHERE status = 'sent' AND sent_at < DATE_SUB(NOW(), INTERVAL 30 MINUTE) AND NOT " . agent_unacknowledgeable_command_sql());
     $reset_count = $reset_stmt->rowCount();
 
     if ($reset_count > 0) {

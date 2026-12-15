@@ -14,10 +14,18 @@ $message = '';
 $message_type = '';
 
 // Handle form submissions
+// Every action below sits behind the token check. Only "add provider" used to:
+// toggling AI, replacing a key, deleting a provider and choosing the default ran
+// on any POST, token or not - and the add form carried no token, so it always failed.
+$csrfOk = $_SERVER['REQUEST_METHOD'] === 'POST' && csrf_verify($_POST['csrf'] ?? '');
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!csrf_verify($_POST['csrf'] ?? '')) {
+    if (!$csrfOk) {
         $message = 'CSRF validation failed. Please try again.';
         $message_type = 'danger';
+    } elseif (isset($_POST['save_ai_provider']) && trim((string)($_POST['api_key'] ?? '')) === '') {
+        // An empty key would have replaced a stored one with encrypted nothing.
+        $message = 'Enter the API key for the provider. Nothing was saved.';
+        $message_type = 'warning';
     } elseif (isset($_POST['save_ai_provider']) && !opnmgr_crypto_available()) {
         // API keys are only ever stored encrypted.
         $message = opnmgr_crypto_status()['message'];
@@ -59,7 +67,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $message_type = 'success';
     }
     
-    if (isset($_POST['toggle_ai'])) {
+    if ($csrfOk && isset($_POST['toggle_ai'])) {
         // Enabling AI means customer configuration leaves the building, so it
         // is an explicit acknowledgement rather than a bare toggle.
         $enable = !empty($_POST['ai_enabled']) ? '1' : '0';
@@ -80,7 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    if (isset($_POST['edit_provider'])) {
+    if ($csrfOk && isset($_POST['edit_provider'])) {
         // Editing a provider means replacing its key. The model is chosen in the
         // list at the top of the page, which spans every configured provider, so
         // carrying a model field here as well gave two places to set one value -
@@ -102,7 +110,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    if (isset($_POST['delete_provider'])) {
+    if ($csrfOk && isset($_POST['delete_provider'])) {
         $stmt = db()->prepare("DELETE FROM ai_settings WHERE id = ?");
         $stmt->execute([$_POST['provider_id']]);
         $message = "Provider deleted successfully!";
@@ -110,7 +118,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     
 
-    if (isset($_POST['set_default_provider'])) {
+    if ($csrfOk && isset($_POST['set_default_provider'])) {
         // "<provider row id>::<model id>" - the list spans providers, so the one
         // control carries both decisions. A model id may itself contain colons,
         // so split on the first separator only.
@@ -387,6 +395,7 @@ $available_providers = [
             <?php if ($active_provider): ?>
                 <div class="llm-picker">
                     <form method="POST">
+                        <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
                         <div class="d-flex gap-2 align-items-center flex-wrap">
                             <label for="active_llm" class="m-0 fw-semibold text-nowrap">
                                 <i class="fa fa-wand-magic-sparkles me-1 text-success"></i>
@@ -534,6 +543,7 @@ $available_providers = [
                     <div class="provider-actions">
                         <?php if (!$provider['is_active']): ?>
                             <form method="POST" class="d-inline">
+                                <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
                                 <input type="hidden" name="provider_id" value="<?= $provider['id'] ?>">
                                 <button type="submit" name="set_default_provider" class="btn btn-success">
                                     <i class="fa fa-check-circle me-1"></i> Set as Default
@@ -558,6 +568,7 @@ $available_providers = [
                             <i class="fa fa-edit me-1"></i> Edit
                         </button>
                         <form method="POST" class="d-inline" data-confirm="Delete this provider?">
+                            <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
                             <input type="hidden" name="provider_id" value="<?= $provider['id'] ?>">
                             <button type="submit" name="delete_provider" class="btn btn-danger">
                                 <i class="fa fa-trash me-1"></i> Delete
@@ -608,6 +619,7 @@ $available_providers = [
             <h3 id="addModal-title">Add AI Provider</h3>
         </div>
         <form method="POST">
+            <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
             <div class="form-group">
                 <label>Provider *</label>
                 <select aria-label="Provider" name="provider" class="form-control" required onchange="updateModels(this)">
@@ -660,6 +672,7 @@ $available_providers = [
             <h3 id="editModal-title">Edit AI Provider</h3>
         </div>
         <form method="POST">
+            <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
             <input type="hidden" name="provider_id" id="edit_provider_id">
             <div class="form-group">
                 <label for="edit_provider_name">Provider</label>

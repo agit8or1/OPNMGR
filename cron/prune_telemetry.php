@@ -70,6 +70,15 @@ function telemetry_setting(string $name, int $default, int $min = 7, int $max = 
     return $default;
 }
 
+// The settings are clamped to at least 7 days; a command-line override was not, so
+// --days=0 --apply deleted every telemetry row. Same floor for both.
+foreach (['--days' => $days, '--log-days' => $logDays] as $flag => $v) {
+    if ($v !== null && $v < 7) {
+        fwrite(STDERR, "{$flag} must be at least 7\n");
+        cron_run_exit(2, "{$flag}={$v} refused: below the 7-day minimum");
+    }
+}
+
 $days    = $days    ?? telemetry_setting('telemetry_retention_days', 90);
 $logDays = $logDays ?? telemetry_setting('log_retention_days', 90);
 

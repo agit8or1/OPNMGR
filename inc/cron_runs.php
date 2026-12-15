@@ -65,13 +65,25 @@ if (!function_exists('cron_run_begin')) {
             $exit = $GLOBALS['__cron_run_exit'] ?? null;
             $failed = $fatal || ($exit !== null && $exit['code'] !== 0);
 
-            cron_run_finish(
-                $job,
-                !$failed,
-                $fatal ? ($error['message'] . ' in ' . $error['file'] . ':' . $error['line'])
-                       : ($failed ? ($exit['message'] !== '' ? $exit['message'] : 'exited with code ' . $exit['code']) : ''),
-                (int) round((microtime(true) - $started) * 1000)
-            );
+            // A job that recorded its own outcome with cron_run_finish() keeps it (adding the duration), unless it
+            // then crashed or exited non-zero. This handler used to write last regardless, so an explicit failure
+            // (exposure_assess with a firewall that failed, connect_sync with failed pulls) was overwritten with ok
+            // and its summary erased.
+            $own = $GLOBALS['__cron_run_finished'][$job] ?? null;
+            $ms = (int) round((microtime(true) - $started) * 1000);
+            if ($own !== null && !$failed) {
+                cron_run_finish($job, $own['ok'], $own['message'], $ms);
+                return;
+            }
+
+            $message = '';
+            if ($fatal) {
+                $message = $error['message'] . ' in ' . $error['file'] . ':' . $error['line'];
+            } elseif ($failed) {
+                $message = $exit['message'] !== '' ? $exit['message']
+                         : (($own['message'] ?? '') !== '' ? $own['message'] : 'exited with code ' . $exit['code']);
+            }
+            cron_run_finish($job, !$failed, $message, $ms);
         });
     }
 }
@@ -93,6 +105,7 @@ if (!function_exists('cron_run_finish')) {
     /** Record the outcome of a scheduled job. Never throws. */
     function cron_run_finish(string $job, bool $ok, string $message = '', ?int $durationMs = null): void
     {
+        $GLOBALS['__cron_run_finished'][$job] = ['ok' => $ok, 'message' => $message];
         try {
             db()->prepare(
                 'UPDATE scheduled_tasks
