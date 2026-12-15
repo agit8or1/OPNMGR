@@ -2,12 +2,14 @@
 /**
  * VPN topology: address arithmetic and small shared helpers.
  *
- * The vpn_cidr*() family is IPv4 only (integer arithmetic) and is what the
- * diagnostics compare. The vpn_net*() family (3.121.0, vpn.ipv6_routes) is
- * dual-stack: addresses are validated with filter_var() and canonicalised with
- * inet_pton()/inet_ntop(), never by pattern alone, so "2001:DB8:0::1" and
- * "2001:db8::1" are one address. IPv6 tunnel networks are carried in separate
- * *6 endpoint fields; the diagnostics findings still judge IPv4 only.
+ * The vpn_cidr*() family is IPv4 only (integer arithmetic). The vpn_net*()
+ * family (3.121.0, vpn.ipv6_routes) is dual-stack: addresses are validated
+ * with filter_var() and canonicalised with inet_pton()/inet_ntop(), never by
+ * pattern alone, so "2001:DB8:0::1" and "2001:db8::1" are one address, and
+ * containment/overlap compare the packed inet_pton bytes of the first and last
+ * address of each prefix (any prefix length, 0-128). IPv6 tunnel networks are
+ * carried in separate *6 endpoint fields; the diagnostics now judge
+ * each family with the vpn_net*() helpers (vpn_ep_fam() in diagnostics.php).
  *
  * @since 3.79.0
  */

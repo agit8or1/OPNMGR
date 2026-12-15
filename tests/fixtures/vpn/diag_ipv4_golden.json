@@ -1,0 +1,162 @@
+{
+    "consistent": [],
+    "overlap_domain": [
+        {
+            "id": "subnet_overlap:26d7f1aba8",
+            "type": "subnet_overlap",
+            "severity": "critical",
+            "title": "Overlapping subnets in one routing domain: dg-a 10.31.0.0/24 vs dg-b 10.31.0.0/24",
+            "evidence": [
+                "dg-a interface lan: 10.31.0.0/24",
+                "dg-b interface lan: 10.31.0.0/24",
+                "Routing domain: dg-a, dg-b"
+            ]
+        },
+        {
+            "id": "subnet_overlap:8dc99dc7c8",
+            "type": "subnet_overlap",
+            "severity": "critical",
+            "title": "dg-a: tunnel \"to-dg-b\" routes 10.31.0.0/24, which overlaps local 10.31.0.0/24",
+            "evidence": [
+                "AllowedIPs 10.31.0.0/24",
+                "Local interface network 10.31.0.0/24"
+            ]
+        },
+        {
+            "id": "subnet_overlap:88d88fd0ca",
+            "type": "subnet_overlap",
+            "severity": "critical",
+            "title": "dg-b: tunnel \"to-dg-a\" routes 10.31.0.0/24, which overlaps local 10.31.0.0/24",
+            "evidence": [
+                "AllowedIPs 10.31.0.0/24",
+                "Local interface network 10.31.0.0/24"
+            ]
+        }
+    ],
+    "self_overlap": [
+        {
+            "id": "subnet_overlap:8dc99dc7c8",
+            "type": "subnet_overlap",
+            "severity": "critical",
+            "title": "dg-a: tunnel \"to-dg-b\" routes 10.31.0.0/24, which overlaps local 10.31.0.0/24",
+            "evidence": [
+                "AllowedIPs 10.31.0.0/24",
+                "Local interface network 10.31.0.0/24"
+            ]
+        }
+    ],
+    "allowedips_mismatch": [
+        {
+            "id": "wg_allowedips_mismatch:1fe5f452c8",
+            "type": "wg_allowedips_mismatch",
+            "severity": "critical",
+            "title": "dg-a does not allow dg-b's tunnel address 10.99.0.2",
+            "evidence": [
+                "dg-a peer entry for dg-b has AllowedIPs: 10.77.0.0/24",
+                "dg-b interface address 10.99.0.2"
+            ]
+        },
+        {
+            "id": "wg_allowedips_mismatch:a3f9a65626",
+            "type": "wg_allowedips_mismatch",
+            "severity": "warning",
+            "title": "dg-a sends 10.77.0.0/24 to dg-b, which has no such network",
+            "evidence": [
+                "dg-a peer AllowedIPs: 10.77.0.0/24",
+                "dg-b local networks: 10.32.0.0/24"
+            ]
+        },
+        {
+            "id": "wg_allowedips_mismatch:3226ad0703",
+            "type": "wg_allowedips_mismatch",
+            "severity": "warning",
+            "title": "dg-a: dg-b's LAN 10.32.0.0/24 is not in AllowedIPs",
+            "evidence": [
+                "dg-a AllowedIPs: 10.77.0.0/24",
+                "Missing: 10.32.0.0/24"
+            ]
+        }
+    ],
+    "route_conflict": [
+        {
+            "id": "asymmetric_routing:1c039ccacf",
+            "type": "asymmetric_routing",
+            "severity": "warning",
+            "title": "dg-a returns traffic for 10.32.0.0/24 via wan instead of the tunnel",
+            "evidence": [
+                "dg-a static route 10.32.0.0/24 via WAN_GW (wan)",
+                "dg-b protected network 10.32.0.0/24"
+            ]
+        },
+        {
+            "id": "route_conflict:033ef47c98",
+            "type": "route_conflict",
+            "severity": "warning",
+            "title": "dg-a: static route for 10.32.0.0/24 bypasses tunnel \"to-dg-b\"",
+            "evidence": [
+                "Tunnel remote network 10.32.0.0/24",
+                "Static route 10.32.0.0/24 via gateway WAN_GW (interface wan)"
+            ]
+        }
+    ],
+    "route_missing": [
+        {
+            "id": "route_missing:39307051eb",
+            "type": "route_missing",
+            "severity": "warning",
+            "title": "dg-a: no route to 10.32.0.0/24 through WireGuard \"to-dg-b\"",
+            "evidence": [
+                "Instance option \"disable routes\" is on",
+                "AllowedIPs contain 10.32.0.0/24",
+                "No static route to 10.32.0.0/24 via a tunnel gateway"
+            ]
+        }
+    ],
+    "route_present": [],
+    "route_not_in_allowedips": [
+        {
+            "id": "route_not_in_allowedips:7127747a2d",
+            "type": "route_not_in_allowedips",
+            "severity": "warning",
+            "title": "dg-a: static route 10.77.0.0/24 enters WireGuard but no peer allows it",
+            "evidence": [
+                "Static route 10.77.0.0/24 via WG_GW",
+                "AllowedIPs on instance wg0: 10.32.0.0/24, 10.99.0.2/32"
+            ]
+        }
+    ],
+    "route_inside_allowedips": [],
+    "asymmetric_return": [
+        {
+            "id": "asymmetric_routing:fb2c18f23d",
+            "type": "asymmetric_routing",
+            "severity": "warning",
+            "title": "dg-b returns traffic for 10.31.0.0/24 via wan instead of the tunnel",
+            "evidence": [
+                "dg-b static route 10.31.0.0/24 via WAN_GW (wan)",
+                "dg-a protected network 10.31.0.0/24"
+            ]
+        },
+        {
+            "id": "route_conflict:f499480890",
+            "type": "route_conflict",
+            "severity": "warning",
+            "title": "dg-b: static route for 10.31.0.0/24 bypasses tunnel \"to-dg-a\"",
+            "evidence": [
+                "Tunnel remote network 10.31.0.0/24",
+                "Static route 10.31.0.0/24 via gateway WAN_GW (interface wan)"
+            ]
+        }
+    ],
+    "policy_block_first": [
+        {
+            "id": "policy:09bf1d068c",
+            "type": "policy",
+            "severity": "warning",
+            "title": "dg-a: a block rule precedes any pass rule on opt2/wireguard",
+            "evidence": [
+                "Rule blk: block 10.32.0.0/24 -> 10.31.0.0/24 port any"
+            ]
+        }
+    ]
+}

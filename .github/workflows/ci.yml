@@ -743,6 +743,10 @@ jobs:
           php tests/vpn_idle_test.php
           # 3.121.0 (vpn.ipv6_routes): IPv6 tunnel networks and the per-firewall routing view.
           php tests/vpn_ipv6_routes_test.php
+          # vpn.ipv6_routes: agent 1.9.6 kernel routing table (parsers, cadence, cap, signed ingestion, page) and
+          # family-aware IPv6 diagnostics (IPv4 findings pinned to the recorded pre-change results).
+          php tests/vpn_routes_live_test.php
+          php tests/vpn_ipv6_diagnostics_test.php
 
       - name: Customer report suites
         run: |

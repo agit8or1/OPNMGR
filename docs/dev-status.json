@@ -1033,7 +1033,7 @@
             "category": "vpn",
             "title": "IPv6 tunnels and routing-table view",
             "scope": "future",
-            "development": "substantial",
+            "development": "complete",
             "testLevel": "integration",
             "validation": "none",
             "readiness": "not_ready",

@@ -7,7 +7,7 @@ state, services and certificate metadata, for the agent to include in its
 check-in payload:
 
     {"gateways": [...], "vpn": [...], "carp": {...},
-     "services": [...], "certificates": [...], "blocks": {...}}
+     "services": [...], "certificates": [...], "blocks": {...}, "routes": {...}}
 
 Design rules:
 
@@ -21,6 +21,8 @@ Design rules:
   parsed, for its dates, issuer and subject. The <prv> element is not touched.
 * Vulnerable packages (agent 1.9.4) come from pkg audit, refreshed in the background at most every six hours with
   the package-update check; see refresh_audit().
+* The kernel routing table (agent 1.9.6) comes from netstat -rn, IPv4 and IPv6, capped and reported only when it
+  changed or ten minutes passed; see collect_routes().
 * Block telemetry (agent 1.9.0) covers only the block rules OPNManager manages:
   rules whose description carries an "[opnmgr:tpl=N:obj=KEY]" marker. Other
   rules and passed traffic are never reported.
@@ -964,6 +966,135 @@ def collect_vulns():
     return None
 
 
+# --- Kernel routing table (agent 1.9.6) ---------------------------------------------------------------------------
+# What the kernel actually routes, IPv4 and IPv6, for the manager's Routes page (roadmap vpn.ipv6_routes), which
+# otherwise only knows what the configuration says. `netstat -rn -W --libxo json` (FreeBSD 11+) prints
+#   {"statistics": {"route-information": {"route-table": {"rt-family": [
+#     {"address-family": "Internet", "rt-entry": [{"destination": "default", "gateway": "192.0.2.1", "flags": "UGS",
+#                                                 "interface-name": "igc0", ...}, ...]},
+#     {"address-family": "Internet6", "rt-entry": [...]}]}}}}
+# and plain `netstat -rnW` is the fallback. Read-only, numeric (-n: no DNS lookups), with a timeout. At most
+# ROUTES_MAX entries are sent; the report says how many there were and that it was cut. It is reported when the table
+# changed (its hash) or ROUTES_INTERVAL has passed since the last report; between those the section is omitted and the
+# manager keeps the previous table. Every field is clamped here and validated again by the manager.
+
+ROUTES_STATE = os.path.join(AGENT_STATE_DIR, "routes_state.json")
+ROUTES_MAX = 2000
+ROUTES_INTERVAL = 600
+ROUTE_FAMILIES = {"internet": 4, "inet": 4, "internet6": 6, "inet6": 6}
+
+
+def _route_entry(af, dst, gw, flags, netif):
+    dst = (dst or "").strip() if isinstance(dst, str) else ""
+    if not dst:
+        return None
+    clean = lambda v, n: v.strip()[:n] if isinstance(v, str) else ""
+    return {"af": af, "dst": dst[:80], "gw": clean(gw, 80), "flags": clean(flags, 16), "if": clean(netif, 32)}
+
+
+def _find_key(obj, key, depth=0):
+    """The first value stored under key anywhere in obj (libxo nests the tables a little differently by release)."""
+    if depth > 6:
+        return None
+    if isinstance(obj, dict):
+        if key in obj:
+            return obj[key]
+        for v in obj.values():
+            found = _find_key(v, key, depth + 1)
+            if found is not None:
+                return found
+    elif isinstance(obj, list):
+        for v in obj:
+            found = _find_key(v, key, depth + 1)
+            if found is not None:
+                return found
+    return None
+
+
+def parse_netstat_json(output):
+    """Routes from netstat --libxo json; None when the output is not a routing table."""
+    text = (output or "").strip()
+    start = text.find("{")
+    if start < 0:
+        return None
+    try:
+        data = json.loads(text[start:])
+    except ValueError:
+        return None
+    fams = _find_key(data, "rt-family")
+    if isinstance(fams, dict):
+        fams = [fams]
+    if not isinstance(fams, list):
+        return None
+    routes = []
+    for fam in fams:
+        if not isinstance(fam, dict):
+            continue
+        af = ROUTE_FAMILIES.get(str(fam.get("address-family", "")).strip().lower())
+        entries = fam.get("rt-entry") or []
+        if af is None or not isinstance(entries, list):
+            continue
+        for e in entries:
+            if not isinstance(e, dict):
+                continue
+            netif = e.get("interface-name", e.get("netif", e.get("interface")))
+            r = _route_entry(af, e.get("destination"), e.get("gateway"), e.get("flags"), netif)
+            if r:
+                routes.append(r)
+    return routes
+
+
+def parse_netstat_text(output):
+    """Routes from plain `netstat -rnW`: "Internet:" / "Internet6:" sections, each with a Destination header line.
+    None when no table header is found."""
+    routes, af, cols, seen = [], None, None, False
+    for line in (output or "").splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        head = s.rstrip(":").lower()
+        if s.endswith(":") and " " not in s:
+            af, cols = ROUTE_FAMILIES.get(head), None
+            continue
+        tok = s.split()
+        if tok[0] == "Destination":
+            cols, seen = tok, True
+            continue
+        if af is None or cols is None or len(tok) < 3:
+            continue
+        ni = cols.index("Netif") if "Netif" in cols else None
+        netif = tok[ni] if ni is not None and len(tok) > ni else ""
+        r = _route_entry(af, tok[0], tok[1], tok[2], netif)
+        if r:
+            routes.append(r)
+    return routes if seen else None
+
+
+def collect_routes():
+    """The kernel routing table when it changed or ROUTES_INTERVAL passed; None otherwise (or when netstat failed)."""
+    import hashlib
+    import time
+    if not have("netstat"):
+        return None
+    routes = parse_netstat_json(run(["netstat", "-rn", "-W", "--libxo", "json"], timeout=TIMEOUT))
+    source = "netstat-json"
+    if routes is None:
+        routes = parse_netstat_text(run(["netstat", "-rnW"], timeout=TIMEOUT))
+        source = "netstat-text"
+    if routes is None:
+        return None
+    total = len(routes)
+    routes = routes[:ROUTES_MAX]
+    digest = hashlib.sha256(json.dumps(routes, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    now = int(time.time())
+    st = _read_json(ROUTES_STATE)
+    if st.get("hash") == digest and isinstance(st.get("reported_at"), int) and 0 <= now - st["reported_at"] < ROUTES_INTERVAL:
+        return None
+    _write_json(ROUTES_STATE, {"hash": digest, "reported_at": now})
+    return {"collected_at": now, "source": source, "hash": digest, "total": total,
+            "truncated": total > ROUTES_MAX, "routes": routes}
+
+
 def _start_refresh():
     """Start one detached refresher unless one is running (a lock younger than 10 minutes)."""
     import time
@@ -1022,6 +1153,7 @@ def main():
         ("dns", collect_dns),
         ("packages", collect_packages),
         ("vulns", collect_vulns),
+        ("routes", collect_routes),
     ):
         try:
             value = collector()

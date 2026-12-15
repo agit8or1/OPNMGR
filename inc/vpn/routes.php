@@ -14,10 +14,13 @@
  *   ipsec       phase 2 / child remote selectors: kernel policies, not
  *               routing-table entries, and labelled as such
  *
- * It is not the kernel routing table. The agent does not report one, so the
- * page says so instead of presenting configuration as observation. Dynamic
- * routing (FRR), DHCP/SLAAC-learned routes and routes added by scripts do not
- * appear. Every address is validated with filter_var() and canonicalised with
+ * It is not the kernel routing table. Agent 1.9.6 reports that separately
+ * (inc/vpn/routes_live.php); when it is stored, vpn_routing_view() sets it
+ * beside these routes and marks each one present, missing, covered or
+ * different there. Without it the page says why instead of presenting
+ * configuration as observation. Dynamic routing (FRR), DHCP/SLAAC-learned
+ * routes and routes added by scripts appear only in the live table. Every
+ * address is validated with filter_var() and canonicalised with
  * inet_pton()/inet_ntop() (vpn_net()); anything that fails is listed as
  * skipped with the reason, never guessed at.
  *
@@ -31,9 +34,8 @@
 require_once __DIR__ . '/util.php';
 require_once __DIR__ . '/endpoints.php';
 
-const VPN_ROUTES_KERNEL_NOTE = 'The live kernel routing table is not collected: the agent does not report it, so OPNManager has no record of it. '
-    . 'Everything below is derived from the stored configuration snapshot; routes learned from DHCP, router advertisements, '
-    . 'dynamic routing (FRR/OSPF/BGP) or scripts do not appear.';
+const VPN_ROUTES_KERNEL_NOTE = 'No live kernel routing table is available for this firewall, so everything below is derived from the stored '
+    . 'configuration snapshot; routes learned from DHCP, router advertisements, dynamic routing (FRR/OSPF/BGP) or scripts do not appear.';
 
 if (!function_exists('vpn_route_iface_label')) {
     /** "opt2 (WG)" style label for a logical interface name or a device name. */
@@ -67,15 +69,20 @@ if (!function_exists('vpn_route_gateway_family')) {
 if (!function_exists('vpn_routing_view')) {
     /**
      * @param array $cfg        the VPN config slice (vpn_slice_from_model())
-     * @param array $gatewaysRt firewall_gateways rows (agent telemetry), optional
-     * @return array{routes:array, gateways:array, skipped:array, counts:array, kernel_table:null, kernel_note:string}
+     * @param array      $gatewaysRt firewall_gateways rows (agent telemetry), optional
+     * @param array|null $kernel     the live kernel table (vpn_kroutes_for_firewall()), optional: when given, each
+     *                               route gets a 'live' status and kernel_table carries the comparison
+     * @return array{routes:array, gateways:array, skipped:array, counts:array, kernel_table:?array, kernel_note:string}
      */
-    function vpn_routing_view(array $cfg, array $gatewaysRt = []): array {
+    function vpn_routing_view(array $cfg, array $gatewaysRt = [], ?array $kernel = null): array {
         $routes = []; $skipped = [];
         $add = function (array $r) use (&$routes) {
-            $routes[] = $r + ['via' => null, 'gateway' => null, 'interface' => null, 'tunnel' => null,
+            $routes[] = $r + ['via' => null, 'gateway' => null, 'interface' => null, 'device' => null, 'tunnel' => null,
                               'installed' => 'yes', 'note' => null, 'basis' => 'configured'];
         };
+        // The kernel names devices (igc0, wg0, ovpns1), the configuration logical interfaces (wan, opt2).
+        $devOf = fn($name) => ($name !== null && isset($cfg['interfaces'][$name]['device']) && $cfg['interfaces'][$name]['device'] !== '')
+            ? (string)$cfg['interfaces'][$name]['device'] : null;
 
         // ---- gateways -----------------------------------------------------
         $rt = [];
@@ -113,12 +120,12 @@ if (!function_exists('vpn_routing_view')) {
             $label = vpn_route_iface_label($cfg, (string)$name);
             $on = !empty($if['enabled']);
             if (!empty($if['network']) && ($n = vpn_net($if['network'])) && $n['family'] === 4) {
-                $add(['family' => 4, 'destination' => $n['text'], 'source' => 'connected', 'interface' => $label,
+                $add(['family' => 4, 'destination' => $n['text'], 'source' => 'connected', 'interface' => $label, 'device' => $devOf((string)$name),
                       'installed' => $on ? 'yes' : 'disabled', 'note' => $on ? null : 'interface is disabled']);
             }
             $n6 = $if['network6'] ?? null;
             if ($n6 !== null && $n6 !== '' && ($n = vpn_net($n6)) && $n['family'] === 6 && vpn_ip6_is_routable($n['text'])) {
-                $add(['family' => 6, 'destination' => $n['text'], 'source' => 'connected', 'interface' => $label,
+                $add(['family' => 6, 'destination' => $n['text'], 'source' => 'connected', 'interface' => $label, 'device' => $devOf((string)$name),
                       'installed' => $on ? 'yes' : 'disabled', 'note' => $on ? null : 'interface is disabled']);
             } elseif (str_contains((string)($if['ipv6'] ?? ''), ':') && vpn_ip_canon($if['ipv6']) === null) {
                 $skipped[] = ['source' => 'interface ' . $name, 'value' => (string)$if['ipv6'], 'reason' => 'IPv6 address is not a valid address'];
@@ -139,7 +146,7 @@ if (!function_exists('vpn_routing_view')) {
                 foreach ($def as $i => $g) {
                     $add(['family' => $fam, 'destination' => $dest, 'source' => 'default', 'gateway' => $g['name'],
                           'via' => $g['address'] ?? 'dynamic', 'interface' => vpn_route_iface_label($cfg, $g['interface']),
-                          'installed' => $i === 0 ? 'yes' : 'unknown',
+                          'device' => $devOf($g['interface']), 'installed' => $i === 0 ? 'yes' : 'unknown',
                           'note' => count($def) > 1 ? 'several gateways are marked default; the firewall picks one at runtime' : null]);
                 }
             } else {
@@ -168,6 +175,7 @@ if (!function_exists('vpn_routing_view')) {
             $desc = trim((string)($r['description'] ?? ''));
             $add(['family' => $n['family'], 'destination' => $n['text'], 'source' => 'static', 'gateway' => $gname !== '' ? $gname : null,
                   'via' => $g ? ($g['address'] ?? 'dynamic') : null, 'interface' => $g ? vpn_route_iface_label($cfg, $g['interface']) : null,
+                  'device' => $g ? $devOf($g['interface']) : null,
                   'installed' => $installed, 'note' => $note ?? ($desc !== '' ? $desc : null)]);
         }
 
@@ -191,7 +199,7 @@ if (!function_exists('vpn_routing_view')) {
                     continue;
                 }
                 $add(['family' => $n['family'], 'destination' => $n['text'], 'source' => 'wireguard',
-                      'interface' => vpn_route_iface_label($cfg, $dev), 'tunnel' => (string)($p['name'] ?? ''),
+                      'interface' => vpn_route_iface_label($cfg, $dev), 'device' => $dev !== null ? (string)$dev : null, 'tunnel' => (string)($p['name'] ?? ''),
                       'installed' => !$on ? 'disabled' : ($noRoutes ? 'no' : 'yes'),
                       'note' => !$on ? 'peer or instance is disabled'
                           : ($noRoutes ? 'instance has "disable routes" set: WireGuard does not install this; a static route must' : null)]);
@@ -206,7 +214,7 @@ if (!function_exists('vpn_routing_view')) {
                 $dev = ($role === 'server' ? 'ovpns' : 'ovpnc') . $id;
                 $on = !empty($o['enabled']);
                 $name = ($o['description'] ?? '') !== '' ? (string)$o['description'] : 'OpenVPN ' . $role . ' ' . $id;
-                $base = ['source' => 'openvpn', 'interface' => vpn_route_iface_label($cfg, $dev), 'tunnel' => $name,
+                $base = ['source' => 'openvpn', 'interface' => vpn_route_iface_label($cfg, $dev), 'device' => $dev, 'tunnel' => $name,
                          'installed' => $on ? 'yes' : 'disabled', 'note' => $on ? null : 'instance is disabled'];
                 foreach ([$o['tunnel_network'] ?? null, $o['tunnel_network6'] ?? null] as $tn) {
                     if ($tn === null || trim((string)$tn) === '') { continue; }
@@ -293,8 +301,20 @@ if (!function_exists('vpn_routing_view')) {
         });
         $counts = ['ipv4' => 0, 'ipv6' => 0];
         foreach ($routes as $r) { $counts[$r['family'] === 6 ? 'ipv6' : 'ipv4']++; }
-        return ['routes' => $routes, 'gateways' => $gwRows, 'skipped' => $skipped, 'counts' => $counts,
-                'kernel_table' => null, 'kernel_note' => VPN_ROUTES_KERNEL_NOTE];
+        $view = ['routes' => $routes, 'gateways' => $gwRows, 'skipped' => $skipped, 'counts' => $counts,
+                 'kernel_table' => null, 'kernel_note' => VPN_ROUTES_KERNEL_NOTE];
+        if ($kernel !== null && !empty($kernel['routes'])) {
+            require_once __DIR__ . '/routes_live.php';
+            $cmp = vpn_kroutes_compare($view, $kernel);
+            foreach ($view['routes'] as $i => &$r) { $r['live'] = $cmp['configured'][$i] ?? ['status' => 'unknown', 'note' => null]; }
+            unset($r);
+            $view['kernel_table'] = ['collected_at' => $kernel['collected_at'] ?? null, 'source' => $kernel['source'] ?? null,
+                                     'total' => (int)($kernel['total'] ?? count($kernel['routes'])), 'truncated' => !empty($kernel['truncated']),
+                                     'rejected' => (int)($kernel['rejected'] ?? 0), 'stale' => !empty($kernel['stale']),
+                                     'routes' => $cmp['kernel'], 'differences' => $cmp['differences'], 'counts' => $cmp['counts']];
+            $view['kernel_note'] = 'Live kernel routing table reported by the agent' . (!empty($kernel['collected_at']) ? ' at ' . $kernel['collected_at'] : '') . '.';
+        }
+        return $view;
     }
 }
 
@@ -306,10 +326,14 @@ if (!function_exists('vpn_routing_for_firewall')) {
      *
      * @return array{ok:bool, error:string, view:?array, config_time:?string, backup_id:?int}
      */
-    function vpn_routing_for_firewall(int $firewallId): array {
+    function vpn_routing_for_firewall(int $firewallId, ?array $firewall = null): array {
+        require_once __DIR__ . '/routes_live.php';
         $cfg = vpn_config_slice($firewallId);
+        $kernel = vpn_kroutes_for_firewall($firewallId);
+        $note = $kernel ? null : vpn_kroutes_not_reported_text($firewall ?? (platform_firewall($firewallId) ?? []));
         if (!$cfg['ok']) {
-            return ['ok' => false, 'error' => $cfg['error'], 'view' => null, 'config_time' => null, 'backup_id' => null];
+            return ['ok' => false, 'error' => $cfg['error'], 'view' => null, 'config_time' => null, 'backup_id' => null,
+                    'kernel' => $kernel, 'kernel_note' => $note];
         }
         $rt = [];
         try {
@@ -318,7 +342,9 @@ if (!function_exists('vpn_routing_for_firewall')) {
             $g->execute([$firewallId]);
             $rt = $g->fetchAll(PDO::FETCH_ASSOC);
         } catch (Throwable $e) {}
-        return ['ok' => true, 'error' => '', 'view' => vpn_routing_view($cfg['slice'] ?? [], $rt),
-                'config_time' => $cfg['config_time'], 'backup_id' => $cfg['backup_id']];
+        $view = vpn_routing_view($cfg['slice'] ?? [], $rt, $kernel);
+        if ($note !== null) { $view['kernel_note'] = $note; }
+        return ['ok' => true, 'error' => '', 'view' => $view, 'config_time' => $cfg['config_time'], 'backup_id' => $cfg['backup_id'],
+                'kernel' => $kernel, 'kernel_note' => $view['kernel_note']];
     }
 }

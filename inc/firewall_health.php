@@ -161,6 +161,16 @@ if (!function_exists('health_ingest')) {
             }
         }
 
+        // Agent 1.9.6: the kernel routing table, IPv4 and IPv6 (roadmap vpn.ipv6_routes, migration 0070).
+        if (array_key_exists('routes', $health) && is_array($health['routes'])) {
+            require_once __DIR__ . '/vpn/routes_live.php';
+            try {
+                $stored['routes'] = health_ingest_routes($firewallId, $health['routes']);
+            } catch (Throwable $e) {
+                error_log("OPNMGR: routing table for firewall #{$firewallId} not stored: " . $e->getMessage());
+            }
+        }
+
         return $stored;
     }
 }
