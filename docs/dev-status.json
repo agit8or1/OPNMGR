@@ -7,24 +7,24 @@
     "indicators": {
         "development": {
             "percent": 99,
-            "credit": 14075,
-            "max": 14100
+            "credit": 14150,
+            "max": 14200
         },
         "testing": {
             "percent": 60,
-            "credit": 8475,
-            "max": 14100
+            "credit": 8525,
+            "max": 14200
         },
         "readiness": {
             "percent": 27,
             "credit": 3900,
-            "max": 14100
+            "max": 14200
         },
         "rounding": "down"
     },
     "scope": {
-        "current": 141,
-        "future": 10,
+        "current": 142,
+        "future": 9,
         "validation": 3,
         "tracked": 154
     },
@@ -33,25 +33,25 @@
         "validated": 4,
         "tested": 97,
         "untested": 0,
-        "in_development": 1,
+        "in_development": 2,
         "not_started": 0
     },
     "development": {
         "complete": 140,
-        "substantial": 1,
+        "substantial": 2,
         "partial": 0,
         "early": 0,
         "none": 0
     },
     "testLevels": {
-        "integration": 112,
+        "integration": 113,
         "unit": 29,
         "none": 0
     },
     "validations": {
         "production": 43,
         "lab": 0,
-        "none": 98
+        "none": 99
     },
     "method": {
         "development": {
@@ -350,17 +350,17 @@
         {
             "id": "api",
             "title": "API and automation",
-            "current": 3,
-            "future": 1,
-            "development": 100,
-            "testing": 66,
-            "readiness": 33,
+            "current": 4,
+            "future": 0,
+            "development": 93,
+            "testing": 62,
+            "readiness": 25,
             "stages": {
                 "ready": 1,
                 "validated": 0,
                 "tested": 2,
                 "untested": 0,
-                "in_development": 0,
+                "in_development": 1,
                 "not_started": 0
             }
         },
@@ -1362,12 +1362,12 @@
             "id": "api.public",
             "category": "api",
             "title": "Documented public REST API with tokens",
-            "scope": "future",
-            "development": "none",
-            "testLevel": "none",
+            "scope": "current",
+            "development": "substantial",
+            "testLevel": "integration",
             "validation": "none",
             "readiness": "not_ready",
-            "stage": "future"
+            "stage": "in_development"
         },
         {
             "id": "api.scheduled_jobs",

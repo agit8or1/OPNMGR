@@ -632,9 +632,10 @@
     },
     {
       "id": "api.public", "category": "api", "title": "Documented public REST API with tokens",
-      "scope": "future", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "The api/ directory is internal: session-gated AJAX for the UI and HMAC endpoints for agents.",
-      "reason": "A public, token-authenticated API is a later capability."
+      "scope": "current", "development": "substantial", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "Read-only v1 under api/v1/ (docs/API.md, OpenAPI 3.1 in docs/api/openapi.yaml): /me, /firewalls, /firewalls/{id}, /firewalls/{id}/health, /firewalls/{id}/vulnerabilities and /alerts, through the existing scope, health, vulnerability and alert libraries. Personal access tokens (migration 0071) are created on the Profile page with the password and, when enrolled, a second-factor code; only SHA-256 is stored and the token is shown once; name, expiry, read scope, last use; users revoke their own, administrators list and revoke all; create, revoke and refused requests are audited. Bearer header only, no session or cookie accepted; a token acts as its user's current active flag, role and customer scope on every request; out-of-scope objects are byte-identical 404s; output is built from field allowlists plus a secret scrubber; per-token and per-address rate limits; bounded pagination. Off until an administrator turns it on. The integration suite runs the real front controller and profile page against the database, including sabotage-checked scope, revocation, session and rate-limit guards. Substantial, not complete: there are no write endpoints, no customers, sites, backups or commands, no token scopes beyond read, and clean URLs need the optional nginx snippet (deploy/nginx-opnmgr-api.conf, not installed anywhere). Not used on the production installation.",
+      "implementation": ["api/v1/index.php", "inc/public_api.php", "profile.php", "database/migrations/0071_api_tokens.sql", "deploy/nginx-opnmgr-api.conf", "docs/API.md", "docs/api/openapi.yaml"],
+      "tests": ["tests/public_api_test.php"]
     },
     {
       "id": "api.scheduled_jobs", "category": "api", "title": "Scheduled jobs registry and status page",
