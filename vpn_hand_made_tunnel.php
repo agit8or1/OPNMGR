@@ -53,6 +53,8 @@ $t = vpn_hmo_tunnel($fw, $ref);
 if (!$t && !$depId) {
     $errors[] = 'This tunnel is not a hand-made IPsec tunnel or OpenVPN instance in the newest backup of this firewall.';
 }
+// The form's values; only rendered when the tunnel was found ($t), which fills them below.
+$v = ['enabled' => false, 'description' => '', 'remote_host' => '', 'remote_port' => '', 'tunnel_network' => '', 'remote_networks' => [], 'children' => []];
 if ($t) {
     $values = $_SERVER['REQUEST_METHOD'] === 'POST' ? vpn_hmo_input($t, $_POST) : null;
     $v = $values ?? ['enabled' => $t['enabled'], 'description' => $t['name'], 'remote_host' => $t['remote_host'], 'remote_port' => $t['remote_port'] ?? '',

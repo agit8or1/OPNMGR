@@ -231,7 +231,7 @@ foreach (['admin', 'technician'] as $role) {
                  'login_time' => time(), 'last_activity' => time(), 'last_regenerated' => time(), 'csrf_token' => str_repeat('v', 64)];
 }
 scope_set_customers($U['technician']['user_id'], [$C['Alpha']]);
-$widget = function (string $role) use (&$U, $F) {
+$widget = function (string $role) use (&$U) {
     $_SESSION = $U[$role];
     if (function_exists('scope_reset_cache')) { scope_reset_cache(); }
     $out = dashboard_provider_sec_vulnerable_packages(new DashCtx([], $U[$role]['user_id']), ['rows' => 50], [], []);
