@@ -60,6 +60,7 @@ function getChangelogEntries($limit = 10) {
                 'NEW: Edit IPsec tunnels and OpenVPN instances that were made by hand (gateway, networks, enabled, description, IPsec key rotation stored encrypted) through the normal plan and approval, with a before/after preview. Migration 0066',
                 'NEW: Vulnerable packages: agent 1.9.4 runs pkg audit every six hours in the background; dashboard widget, firewall Security tab section, Security Center column and an opt-in alert. Migration 0067',
                 'NOTE: Agent 1.9.4 is published but held; nothing is offered to firewalls until it is promoted',
+                'FIXED: Dashboard firewall inventory: the OS version column was missing at some widget widths, and the table could need a horizontal scroll; less important columns now give way so the table fits (columns you chose yourself are unchanged)',
                 'FIXED: Migrated OPNsense 26.x port forwards no longer show as negated in rule views (empty <not> and <network> elements)',
             ]
         ],

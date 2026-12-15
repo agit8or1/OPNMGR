@@ -21,6 +21,9 @@ All notable changes to OPNManager are documented here.
   opt-in alert `security.vulnerable_packages`. pfSense agent does not report it yet.
 
 ### Fixed
+- Dashboard firewall inventory: the 1250-1650 px automatic column set left out the OS version, and the automatic sets
+  could overflow the widget (horizontal scroll). The version is in every set, and low-priority columns are dropped
+  until the table fits; an explicit column choice is never changed.
 - `platform_legacy_endpoint()` treated an empty `<not>0</not>` as negation and an empty `<network/>` as a network.
 
 ### Agent
