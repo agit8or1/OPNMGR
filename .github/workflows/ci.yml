@@ -822,6 +822,12 @@ jobs:
       - name: Customer scope on id-taking API endpoints; internal catalogue actions
         run: php tests/scope_api_test.php
 
+      # Second source review of 2026-12-15 (docs/SECURITY_REVIEW_2026-12-15b.md): proxy queue credentials, GET CSRF on
+      # tunnel reset, inbound webhook replay, ssh option injection, XSS from firewall/model output, maintenance windows,
+      # policy deployments, campaigns and fleet status endpoints in customer scope, Apache deny rules.
+      - name: Security review 2026-12-15b regression suite
+        run: php tests/security_review_b_test.php
+
       # Public REST API v1 (api.public): bearer tokens only (hash stored, shown once, password + 2FA to create),
       # expiry, revocation, deactivated users, customer scope (byte-identical 404s), current role and scope per
       # request, no session authority, no secrets in output, rate limits, pagination bounds, spec = routes.

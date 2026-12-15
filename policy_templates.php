@@ -30,11 +30,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $templates = policy_template_list();
-$assignments = policy_assignment_list();
-$deployments = db()->query('SELECT d.*, t.name AS template_name, r.revision,
+// Only assignments and deployments inside the user's customer scope, as on policy_template.php and policy_deploy.php.
+$assignments = array_values(array_filter(policy_assignment_list(),
+    fn($a) => policy_assignment_target_visible((string)$a['scope_type'], (int)$a['scope_id'])));
+[$depScope, $depScopeParams] = scope_sql('f.customer_id');
+$deployments = db()->prepare("SELECT d.*, t.name AS template_name, r.revision,
         (SELECT COUNT(*) FROM policy_deployment_targets x WHERE x.deployment_id = d.id) AS targets
       FROM policy_deployments d JOIN policy_templates t ON t.id = d.template_id
-      JOIN policy_template_revisions r ON r.id = d.revision_id ORDER BY d.id DESC LIMIT 15')->fetchAll(PDO::FETCH_ASSOC);
+      JOIN policy_template_revisions r ON r.id = d.revision_id
+     WHERE EXISTS (SELECT 1 FROM policy_deployment_targets x JOIN firewalls f ON f.id = x.firewall_id
+                    WHERE x.deployment_id = d.id AND {$depScope})
+     ORDER BY d.id DESC LIMIT 15");
+$deployments->execute($depScopeParams);
+$deployments = $deployments->fetchAll(PDO::FETCH_ASSOC);
 $labIds = platform_lab_firewall_ids();
 
 include __DIR__ . '/inc/header.php';
