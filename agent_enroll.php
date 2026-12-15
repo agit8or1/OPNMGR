@@ -30,11 +30,19 @@ $token = trim($input['token'] ?? '');
 $hardware_id = trim($input['hardware_id'] ?? '');
 $hostname = trim($input['hostname'] ?? '');
 $agent_version = trim($input['agent_version'] ?? '');
+// SHA-256 of the agent's enrolment proof (agent 1.9.5+; absent from older agents
+// and the pfSense agent). See agent_enrolment_proof_check() in inc/agent_auth.php.
+$proof_sha256 = strtolower(trim((string)($input['enrolment_proof_sha256'] ?? '')));
 
 // Validate required fields
 if (empty($token) || empty($hardware_id)) {
     http_response_code(400);
     echo json_encode(['success' => false, 'message' => 'Missing required fields: token and hardware_id']);
+    exit;
+}
+if ($proof_sha256 !== '' && !preg_match('/^[0-9a-f]{64}$/', $proof_sha256)) {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'message' => 'enrolment_proof_sha256 must be a SHA-256 hex digest']);
     exit;
 }
 
@@ -72,14 +80,36 @@ try {
         $refuse(400, 'Enrollment token has expired');
     }
 
-    $claim = $pdo->prepare('
-        UPDATE enrollment_tokens
-        SET used = 1,
-            used_at = NOW(),
-            hardware_id = ?
-        WHERE id = ? AND used = 0 AND used_at IS NULL AND expires_at > NOW()
-    ');
-    $claim->execute([$hardware_id, $enrollment['id']]);
+    // The proof hash is stored with the claim, in the same statement, so a token
+    // is never redeemed without the proof its redeemer registered. Before
+    // migration 0069 the column does not exist: enrol as before, unbound, and
+    // say so, so the agent does not keep a proof nobody will ask for.
+    $proof_bound = $proof_sha256 !== '';
+    try {
+        $claim = $pdo->prepare('
+            UPDATE enrollment_tokens
+            SET used = 1,
+                used_at = NOW(),
+                hardware_id = ?,
+                claim_proof_sha256 = ?
+            WHERE id = ? AND used = 0 AND used_at IS NULL AND expires_at > NOW()
+        ');
+        $claim->execute([$hardware_id, $proof_bound ? $proof_sha256 : null, $enrollment['id']]);
+    } catch (PDOException $e) {
+        if ($e->getCode() !== '42S22') {
+            throw $e;
+        }
+        error_log('agent_enroll.php: enrolment proof not stored (run scripts/migrate.php for migration 0069)');
+        $proof_bound = false;
+        $claim = $pdo->prepare('
+            UPDATE enrollment_tokens
+            SET used = 1,
+                used_at = NOW(),
+                hardware_id = ?
+            WHERE id = ? AND used = 0 AND used_at IS NULL AND expires_at > NOW()
+        ');
+        $claim->execute([$hardware_id, $enrollment['id']]);
+    }
     if ($claim->rowCount() !== 1) {
         $refuse(400, 'Enrollment token has already been used');
     }
@@ -150,7 +180,9 @@ try {
     echo json_encode([
         'success' => true,
         'message' => 'Enrollment successful',
-        'firewall_id' => $firewall_id
+        'firewall_id' => $firewall_id,
+        // The agent keeps its proof only when this is true.
+        'enrolment_proof_bound' => $proof_bound,
     ]);
 
 } catch (Throwable $e) {

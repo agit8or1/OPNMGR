@@ -236,7 +236,10 @@ if (!function_exists('platform_norm_interfaces')) {
                 'ipv4'    => $ip,       // may be 'dhcp', 'pppoe', ...
                 'subnet'  => $bits,
                 'network' => $cidr,
-                'ipv6'    => platform_xml_text($if, 'ipaddrv6'),
+                'ipv6'    => platform_xml_text($if, 'ipaddrv6'),   // may be 'dhcp6', 'track6', 'slaac', ...
+                // 3.121.0: the IPv6 prefix of a statically addressed interface.
+                'subnet6' => platform_xml_text($if, 'subnetv6'),
+                'network6' => platform_cidr_network6((string)platform_xml_text($if, 'ipaddrv6'), (string)platform_xml_text($if, 'subnetv6')),
             ];
         }
         return $out;
@@ -252,6 +255,29 @@ if (!function_exists('platform_cidr_network')) {
         }
         $mask = $bits === 0 ? 0 : (~0 << (32 - $bits)) & 0xFFFFFFFF;
         return long2ip($long & $mask) . '/' . $bits;
+    }
+}
+
+if (!function_exists('platform_cidr_network6')) {
+    /**
+     * "2001:db8:1::1", "64" -> "2001:db8:1::/64"; null unless the address is
+     * a literal IPv6 address (validated by filter_var, canonicalised by
+     * inet_pton/inet_ntop) and the prefix length is 0-128.
+     */
+    function platform_cidr_network6(string $ip, string $bits): ?string {
+        $ip = trim($ip); $bits = trim($bits);
+        if (!ctype_digit($bits) || (int)$bits > 128
+            || filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false) {
+            return null;
+        }
+        $bin = inet_pton($ip);
+        if ($bin === false || strlen($bin) !== 16) { return null; }
+        $n = (int)$bits; $out = '';
+        for ($i = 0; $i < 16; $i++) {
+            $take = max(0, min(8, $n - $i * 8));
+            $out .= chr(ord($bin[$i]) & ($take === 0 ? 0 : (0xFF << (8 - $take)) & 0xFF));
+        }
+        return inet_ntop($out) . '/' . $n;
     }
 }
 
@@ -731,6 +757,10 @@ if (!function_exists('platform_norm_openvpn')) {
                 'port'        => platform_xml_text($i, 'port'),
                 'remote'      => platform_split_list(platform_xml_text($i, 'remote')),
                 'tunnel_network' => platform_xml_text($i, 'server'),
+                // 3.121.0: MVC instances keep the IPv6 tunnel network apart;
+                // route/push_route may hold both families.
+                'tunnel_network6' => platform_xml_text($i, 'server_ipv6'),
+                'local_networks6' => [], 'remote_networks6' => [],
                 'local_networks' => platform_split_list(platform_xml_text($i, 'push_route')),
                 'remote_networks'=> platform_split_list(platform_xml_text($i, 'route')),
                 'description' => platform_xml_text($i, 'description'),
@@ -755,8 +785,11 @@ if (!function_exists('platform_openvpn_row')) {
             'remote'      => array_filter([platform_xml_text($n, 'server_addr')]),
             'interface'   => platform_xml_text($n, 'interface'),
             'tunnel_network' => platform_xml_text($n, 'tunnel_network'),
+            'tunnel_network6' => platform_xml_text($n, 'tunnel_networkv6'),
             'local_networks' => platform_split_list(platform_xml_text($n, 'local_network')),
             'remote_networks'=> platform_split_list(platform_xml_text($n, 'remote_network')),
+            'local_networks6' => platform_split_list(platform_xml_text($n, 'local_networkv6')),
+            'remote_networks6'=> platform_split_list(platform_xml_text($n, 'remote_networkv6')),
             'description' => platform_xml_text($n, 'description'),
             'source'      => 'legacy',
         ];

@@ -11,6 +11,23 @@
 
 require_once __DIR__ . '/topology.php';
 
+if (!function_exists('vpn_endpoint_families')) {
+    /** Address families an endpoint carries: ['ipv4'], ['ipv6'] or both. @since 3.121.0 */
+    function vpn_endpoint_families(array $e): array {
+        $v4 = array_merge($e['tunnel_nets'] ?? [], $e['local_networks'] ?? [], $e['remote_networks'] ?? [], $e['allowed_ips'] ?? []);
+        $v6 = array_merge($e['tunnel_nets6'] ?? [], $e['local_networks6'] ?? [], $e['remote_networks6'] ?? [], $e['allowed_ips6'] ?? []);
+        foreach ($e['selectors'] ?? [] as $sel) {
+            foreach (array_merge($sel['local'] ?? [], $sel['remote'] ?? []) as $n) {
+                if ((vpn_net($n)['family'] ?? 4) === 6) { $v6[] = $n; } else { $v4[] = $n; }
+            }
+        }
+        $out = [];
+        if ($v4) { $out[] = 'ipv4'; }
+        if ($v6) { $out[] = 'ipv6'; }
+        return $out;
+    }
+}
+
 if (!function_exists('vpn_endpoint_public')) {
     function vpn_endpoint_public(?array $e): ?array {
         if ($e === null) { return null; }
@@ -21,9 +38,15 @@ if (!function_exists('vpn_endpoint_public')) {
             'name' => $e['name'], 'kind' => $e['kind'], 'protocol' => $e['protocol'], 'enabled' => (bool)$e['enabled'],
             'role' => $e['role'], 'role_reason' => $e['role_reason'], 'role_source' => $e['role_source'],
             'instance' => $e['instance'], 'tunnel_ifaces' => $e['tunnel_ifaces'],
-            'tunnel_addresses' => array_merge($e['tunnel_nets'] ?? [], array_map(fn($i) => $i . '/32', $e['tunnel_ips'] ?? [])),
-            'local_networks' => $e['local_networks'], 'local_networks_basis' => $e['local_networks_basis'],
-            'remote_networks' => $e['remote_networks'], 'allowed_ips' => $e['allowed_ips'],
+            // 3.121.0: IPv6 lives in separate *6 fields internally (the IPv4
+            // diagnostics read the plain ones); the page shows both, IPv4 first.
+            'tunnel_addresses' => array_merge($e['tunnel_nets'] ?? [], array_map(fn($i) => $i . '/32', $e['tunnel_ips'] ?? []),
+                                              $e['tunnel_nets6'] ?? [], array_map(fn($i) => $i . '/128', $e['tunnel_ips6'] ?? [])),
+            'local_networks' => array_merge($e['local_networks'], $e['local_networks6'] ?? []),
+            'local_networks_basis' => $e['local_networks_basis'],
+            'remote_networks' => array_merge($e['remote_networks'], $e['remote_networks6'] ?? []),
+            'allowed_ips' => array_merge($e['allowed_ips'], $e['allowed_ips6'] ?? []),
+            'families' => vpn_endpoint_families($e),
             'selectors' => $e['selectors'],
             'remote' => ['host' => $e['remote_ids']['host'] ?? null, 'port' => $e['remote_ids']['port'] ?? null,
                          'gateway' => $e['remote_ids']['gateway'] ?? null,
@@ -71,10 +94,11 @@ if (!function_exists('vpn_payload')) {
                     if ($mine) { $related[] = ['id' => (int)$i['id'], 'severity' => $i['severity'], 'title' => $i['title'], 'url' => '/incidents.php?incident=' . (int)$i['id']]; }
                 }
             }
-            $links = ['health' => [], 'details' => [], 'diagnostics' => '/vpn_diagnostics.php?firewall=' . $t['firewall_ids'][0] . '&tunnel=' . $t['id']];
+            $links = ['health' => [], 'details' => [], 'routes' => [], 'diagnostics' => '/vpn_diagnostics.php?firewall=' . $t['firewall_ids'][0] . '&tunnel=' . $t['id']];
             foreach ($t['firewall_ids'] as $fid) {
                 $links['health'][$fid] = '/firewall_health.php?firewall=' . $fid;
                 $links['details'][$fid] = '/firewall_details.php?id=' . $fid;
+                $links['routes'][$fid] = '/vpn_routes.php?firewall=' . $fid;
             }
             $tunnels[] = [
                 'id' => $t['id'], 'kind' => $t['kind'], 'protocol' => $t['protocol'], 'name' => $t['name'],

@@ -58,9 +58,10 @@
     },
     {
       "id": "fleet.groups", "category": "fleet", "title": "Firewall groups",
-      "scope": "future", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "The orphaned manage_groups.php, which deleted every firewall named temp-* when a group was added, was removed in 3.82.0.",
-      "reason": "Customers, sites and tags already group firewalls; a fourth grouping would duplicate them."
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "Named many-to-many groups (migration 0068) with a Groups page under Fleet, a group filter on the firewall list and the dashboard, and group targets for bulk operations. Changes need group.manage and CSRF. Customer scope: a customer's group holds only that customer's firewalls; a scoped user sees a group only when its customer and every member are in scope, otherwise it answers like a missing one; fleet-wide groups are for unrestricted users only. Tested in CI against the database with real page renders, including scope isolation and that no group operation deletes a firewall (the orphaned manage_groups.php, removed in 3.82.0, deleted every temp-* firewall). Not yet used on the production installation.",
+      "implementation": ["inc/firewall_groups.php", "firewall_groups.php", "database/migrations/0068_firewall_groups.sql", "firewalls.php", "bulk_operations.php", "inc/dashboard/data.php"],
+      "tests": ["tests/firewall_groups_test.php"]
     },
     {
       "id": "fleet.pfsense", "category": "fleet", "title": "pfSense CE and Plus managed alongside OPNsense",
@@ -73,8 +74,8 @@
     {
       "id": "agent.enrollment", "category": "agent", "title": "Single-use enrolment tokens and verifying installer",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "The token race, the hardware-ID binding (3.81.3) and the installer's package verification (3.81.0) are tested from a clean manager to first check-in in CI. Both production firewalls enrolled before these changes; no real firewall has run the current path. 3.119.0: the legacy one-command installer and MAC-pinned first claim are retired; re-enrolment of a firewall whose agent is active is refused.",
-      "implementation": ["agent_enroll.php", "enroll_firewall.php", "inc/enrollment_script.php"],
+      "note": "The token race, the hardware-ID binding (3.81.3) and the installer's package verification (3.81.0) are tested from a clean manager to first check-in in CI. Both production firewalls enrolled before these changes; no real firewall has run the current path. 3.119.0: the legacy one-command installer and MAC-pinned first claim are retired; re-enrolment of a firewall whose agent is active is refused. Agent 1.9.5 binds the first credential claim to the enrolment token: the plugin registers the SHA-256 of a random enrolment proof with the token (migration 0069), and until the agent has confirmed its API key a request without the key must present the proof. Enrolments by agents 1.9.4 and older and by the pfSense agent 1.0.x register no proof and keep the hardware-id-only first claim inside the enrolment window; already-enrolled firewalls with confirmed keys are unaffected. The plugin's enrolment controller and the agent's proof handling have not run on a device.",
+      "implementation": ["agent_enroll.php", "enroll_firewall.php", "inc/enrollment_script.php", "inc/agent_auth.php", "database/migrations/0069_enrolment_proof.sql"],
       "tests": ["tests/enrollment_script_test.php", "tests/enrollment_race_test.php", "tests/clean_install_enrollment_test.php", "tests/secure_defaults_test.php", "tests/enrollment_hardening_test.php"]
     },
     {
@@ -128,9 +129,10 @@
     },
     {
       "id": "agent.manifest_verify", "category": "agent", "title": "Agent verifies the signed release manifest itself",
-      "scope": "future", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "Today the manager verifies the package and passes its SHA-256 to the installer.",
-      "reason": "Needs agent 1.8.3, which auto-update would push to both production firewalls without a lab device to validate it first."
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "Agent 1.9.5 (published held, never promoted): until then the manager verified the package and the agent ran whatever update command the check-in response carried. The agent now pins the manager's Ed25519 release key (from the installer's OPNMGR_RELEASE_PUBKEY or the first check-in that carries it; never replaced afterwards) and, once pinned, installs an offered update only through self_update.sh: manifest_verify.py checks the manifest signature against the pinned key, refuses a downgrade or same-version reinstall, and checks the package and installer against the manifest before the verified installer runs on the verified package. The manager offers verifying agents only updates its published manifest covers (held as manifest-unverified or release-key-mismatch otherwise); agents 1.9.4 and older keep the update command, which now passes the key for the new installer to pin; a manager without a signing key keeps the old behaviour, and an agent with nothing pinned falls back to it. Not covered: operator-queued update and reinstall commands (they run manager-built shell like every queued command), key rotation (delete the pinned file on the firewall), fresh installs pin on the first check-in rather than in the install command, and an older signed manifest is refused only through the version check. The production manager's downloads/manifest.json is dated 2026-09-18 and lists no 1.9.x package, so it must be re-signed before verifying agents are offered anything. Tested in CI with the real verifier, the real installer in verify-only mode and the real check-in endpoint; never run on an OPNsense device.",
+      "implementation": ["plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/manifest_verify.py", "plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/self_update.sh", "plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh", "inc/agent_update.php", "agent_checkin.php", "downloads/plugins/install_opnmanager_agent.sh"],
+      "tests": ["tests/agent_manifest_verify_test.php"]
     },
     {
       "id": "agent.pfsense", "category": "agent", "title": "pfSense agent package",
@@ -414,9 +416,11 @@
     },
     {
       "id": "vpn.ipv6_routes", "category": "vpn", "title": "IPv6 tunnels and routing-table view",
-      "scope": "future", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "Topology is IPv4 only and has no view of routing tables.",
-      "reason": "Extends the topology view to IPv6 and routing tables; a later release."
+      "scope": "future", "development": "substantial", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "Built in 3.121.0, manager-side only (the agent is unchanged). IPv6 tunnel endpoints and networks are parsed from the stored config.xml and canonicalised with filter_var + inet_pton/inet_ntop (vpn_net()): WireGuard instance addresses and AllowedIPs, IPsec phase 2 / Swanctl selectors (mode tunnel6 interface selectors resolve to the interface's IPv6 prefix), OpenVPN tunnel_networkv6 / local_networkv6 / remote_networkv6 and MVC server_ipv6, interface ipaddrv6/subnetv6. They are carried in separate *6 endpoint fields, used as matching evidence (IPv6 gateways, tunnel addresses, tunnel networks, mirrored selectors), shown on the topology page and API (merged lists plus an address-family label), and the cached slice is re-parsed when its shape revision is older. New read-only page vpn_routes.php?firewall=N (vpn.view + require_firewall_scope; out of scope answers like a missing firewall): connected IPv4/IPv6 prefixes, default and static routes with gateways resolved (family mismatches flagged), WireGuard AllowedIPs routes (disable routes honoured), OpenVPN tunnel/remote networks, IPsec selectors labelled as policies, gateway telemetry; invalid entries are listed as skipped, not guessed. Substantial, not complete: the live kernel routing table is not collected (the agent does not report it; the page says so), and the IPv4 diagnostics findings (overlaps, AllowedIPs mismatches, route conflicts) do not yet judge IPv6. Tests: tests/vpn_ipv6_routes_test.php (synthetic fixtures, documentation ranges only; renders the page and the topology API as a scoped technician). Not validated on an IPv6 tunnel on a real firewall: neither production firewall has one (their stored configurations, checked 2026-12-15, carry no IPv6 tunnel, selector or static route).",
+      "implementation": ["inc/vpn/util.php", "inc/vpn/endpoints.php", "inc/vpn/routes.php", "vpn_routes.php", "inc/platform/config_model.php"],
+      "tests": ["tests/vpn_ipv6_routes_test.php"],
+      "reason": "Extends the topology view to IPv6 and routing tables; an enhancement outside the current release's scope, built ahead of it. Kernel routing tables need agent support."
     },
     {
       "id": "vpn.manage", "category": "vpn", "title": "Create and edit VPN tunnels from OPNManager",

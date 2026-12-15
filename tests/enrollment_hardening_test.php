@@ -379,4 +379,96 @@ if ($readOnly) {
     T::eq(405, $r['status'], 'POST is refused');
 }
 
+// ===========================================================================
+T::group('8. First claim bound to the enrolment token (agent 1.9.5 enrolment proof)');
+
+// The hardware id is derived from the device and is not a secret. An impostor
+// who knows it races the real agent to the first check-in after enrolment.
+$pf = eh_fw('proof', ['hw' => null, 'key' => false]);
+$tok = eh_token($pf['id']);
+$hw = md5('ehard-proof-' . random_bytes(4));
+$proof = bin2hex(random_bytes(32));
+$r = call_endpoint('agent_enroll.php', ['body' => ['token' => $tok, 'hardware_id' => $hw, 'hostname' => '__ehard_proof__',
+    'agent_version' => '1.1.7', 'enrolment_proof_sha256' => hash('sha256', $proof)]]);
+T::ok($r['status'] === 200 && ($r['json']['enrolment_proof_bound'] ?? null) === true,
+      "a 1.9.5 enrolment registers its proof and the manager confirms it ({$r['status']})");
+$s = db()->prepare('SELECT claim_proof_sha256 FROM enrollment_tokens WHERE token = ?');
+$s->execute([$tok]);
+T::eq(hash('sha256', $proof), (string)$s->fetchColumn(), 'only the SHA-256 of the proof is stored, on the redeemed token');
+
+$impostor = json_encode(['firewall_id' => $pf['id'], 'hardware_id' => $hw, 'agent_version' => '1.9.5']);
+$r = call_endpoint('agent_checkin.php', ['body' => $impostor]);
+T::ok($r['status'] === 401 && !str_contains($r['body'], 'api_secret'), "a check-in with the hardware id but no proof is refused ({$r['status']})");
+$r = call_endpoint('agent_checkin.php', ['body' => json_encode(['firewall_id' => $pf['id'], 'hardware_id' => $hw,
+    'agent_version' => '1.9.5', 'enrolment_proof' => bin2hex(random_bytes(32))])]);
+T::ok($r['status'] === 401 && !str_contains($r['body'], 'api_secret'), "so is one with a wrong proof ({$r['status']})");
+$r = call_endpoint('agent_checkin.php', ['body' => json_encode(['hardware_id' => $hw, 'agent_version' => '1.9.5',
+    'enrolment_proof' => hash('sha256', $proof)])]);
+T::eq(401, $r['status'], 'and one presenting the stored hash instead of the proof');
+T::ok(empty(eh_col($pf['id'], 'agent_api_key')), 'no credentials were provisioned by any of them');
+
+$compat = test_set_agent_auth_mode('compatibility');
+$r = call_endpoint('agent_checkin.php', ['body' => $impostor]);
+T::ok($r['status'] === 401 && !str_contains($r['body'], 'api_secret') && empty(eh_col($pf['id'], 'agent_api_key')),
+      "compatibility mode does not relax it ({$r['status']})");
+$compat();
+$restoreMode = test_set_agent_auth_mode('require_signed');
+
+$real = json_encode(['firewall_id' => $pf['id'], 'hardware_id' => $hw, 'agent_version' => '1.9.5', 'enrolment_proof' => $proof]);
+$r = call_endpoint('agent_checkin.php', ['body' => $real]);
+$creds = $r['json']['agent_credentials'] ?? [];
+T::ok($r['status'] === 200 && !empty($creds['api_key']) && !empty($creds['api_secret']),
+      "the agent holding the proof receives its credentials ({$r['status']})");
+$r = call_endpoint('agent_checkin.php', ['body' => $impostor]);
+T::ok($r['status'] === 401 && !str_contains($r['body'], 'api_secret'),
+      "an impostor cannot collect the re-issued, not yet adopted credentials either ({$r['status']})");
+
+$body = json_encode(['firewall_id' => $pf['id'], 'hardware_id' => $hw, 'agent_version' => '1.9.5']);
+$h = ['X-OPNMGR-API-Key' => $creds['api_key'] ?? ''] + eh_sig($creds['api_secret'] ?? '', 'POST', '/agent_checkin.php', hash('sha256', $body));
+$r = call_endpoint('agent_checkin.php', ['body' => $body, 'headers' => $h]);
+T::ok($r['status'] === 200 && empty($r['json']['enrolment_only']) && (int)eh_col($pf['id'], 'api_key_confirmed') === 1,
+      "with its key the agent needs no proof, and the key is confirmed ({$r['status']})");
+$r = call_endpoint('agent_checkin.php', ['body' => $body, 'headers' => ['X-OPNMGR-API-Key' => $creds['api_key'] ?? '']
+    + eh_sig($creds['api_secret'] ?? '', 'POST', '/agent_checkin.php', hash('sha256', $body))]);
+T::eq(200, $r['status'], 'and every later signed check-in works without it');
+
+// Compatibility: an agent that registers no proof (1.9.4 and older, pfSense 1.0.x).
+$old = eh_fw('noproof', ['hw' => null, 'key' => false]);
+$tok = eh_token($old['id']);
+$ohw = md5('ehard-noproof-' . random_bytes(4));
+$r = call_endpoint('agent_enroll.php', ['body' => ['token' => $tok, 'hardware_id' => $ohw, 'hostname' => '__ehard_noproof__', 'agent_version' => '1.1.7']]);
+T::ok($r['status'] === 200 && ($r['json']['enrolment_proof_bound'] ?? null) === false,
+      "an enrolment without a proof still succeeds and says nothing was bound ({$r['status']})");
+$r = call_endpoint('agent_checkin.php', ['body' => json_encode(['firewall_id' => $old['id'], 'hardware_id' => $ohw, 'agent_version' => '1.9.4'])]);
+T::ok($r['status'] === 200 && !empty($r['json']['agent_credentials']['api_key']),
+      "and its first check-in receives credentials as before ({$r['status']})");
+$r = call_endpoint('agent_enroll.php', ['body' => ['token' => eh_token($old['id']), 'hardware_id' => $ohw, 'agent_version' => '1.1.7',
+    'enrolment_proof_sha256' => 'not-a-digest']]);
+T::eq(400, $r['status'], 'a malformed proof digest is refused');
+
+// Already-enrolled firewalls (1.9.3/1.9.4 with confirmed keys) never see the check.
+$fleet = eh_fw('enrolled', ['last_checkin' => 'NOW()']);
+db()->prepare('INSERT INTO enrollment_tokens (token, firewall_id, expires_at, used, used_at, hardware_id, claim_proof_sha256)
+               VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 1 DAY), 1, NOW(), ?, ?)')
+    ->execute([$made['tok'][] = bin2hex(random_bytes(32)), $fleet['id'], $fleet['hw'], hash('sha256', 'x')]);
+$body = json_encode(['firewall_id' => $fleet['id'], 'hardware_id' => $fleet['hw'], 'agent_version' => '1.9.4']);
+$r = call_endpoint('agent_checkin.php', ['body' => $body, 'headers' => ['X-OPNMGR-API-Key' => $fleet['key']]
+    + eh_sig($fleet['secret'], 'POST', '/agent_checkin.php', hash('sha256', $body))]);
+T::eq(200, $r['status'], 'a firewall whose key is confirmed checks in without any proof');
+
+// Files deployed before migrate.php: without the column nothing breaks and nothing is claimed to be bound.
+db()->exec('ALTER TABLE enrollment_tokens DROP COLUMN claim_proof_sha256');
+try {
+    $pre = eh_fw('premigration', ['hw' => null, 'key' => false]);
+    $phw = md5('ehard-pre-' . random_bytes(4));
+    $r = call_endpoint('agent_enroll.php', ['body' => ['token' => eh_token($pre['id']), 'hardware_id' => $phw, 'agent_version' => '1.1.7',
+        'enrolment_proof_sha256' => hash('sha256', 'p')]]);
+    T::ok($r['status'] === 200 && ($r['json']['enrolment_proof_bound'] ?? null) === false,
+          "before migration 0069 a 1.9.5 enrolment succeeds, unbound ({$r['status']})");
+    $r = call_endpoint('agent_checkin.php', ['body' => json_encode(['firewall_id' => $pre['id'], 'hardware_id' => $phw, 'agent_version' => '1.9.5'])]);
+    T::ok($r['status'] === 200 && !empty($r['json']['agent_credentials']['api_key']), "and its first check-in works as before ({$r['status']})");
+} finally {
+    db()->exec('ALTER TABLE enrollment_tokens ADD COLUMN IF NOT EXISTS claim_proof_sha256 CHAR(64) NULL DEFAULT NULL AFTER hardware_id');
+}
+
 exit(T::summary());

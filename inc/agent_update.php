@@ -240,3 +240,81 @@ if (!function_exists('latest_agent_artifact')) {
         return ['ok' => true, 'error' => '', 'artifact' => $best['artifact'], 'version' => $best['version']];
     }
 }
+
+if (!function_exists('agent_release_downloads_dir')) {
+    /** The directory downloads/manifest.json and its artifacts live in. OPNMGR_DOWNLOADS_DIR overrides it (tests). */
+    function agent_release_downloads_dir(): string {
+        $env = getenv('OPNMGR_DOWNLOADS_DIR');
+        return ($env !== false && $env !== '') ? rtrim($env, '/') : dirname(__DIR__) . '/downloads';
+    }
+}
+
+if (!function_exists('agent_release_key_id_b64')) {
+    /** Key id of a base64 Ed25519 public key, as agent 1.9.5 reports it (release_key_id): 16 hex. */
+    function agent_release_key_id_b64(string $publicKeyB64): string {
+        return substr(hash('sha256', (string)base64_decode($publicKeyB64, true)), 0, 16);
+    }
+}
+
+if (!function_exists('agent_manifest_update_offer')) {
+    /**
+     * Can an agent that verifies the signed release manifest itself (agent 1.9.5+,
+     * check-in field update_verify = manifest-v1) be offered this update?
+     *
+     * The agent downloads downloads/manifest.json, the package and the installer,
+     * and installs only if all three verify against the release key it pinned
+     * (plugin/.../manifest_verify.py). Offering an update the manifest does not
+     * cover would only make it refuse, so the manager checks the same things
+     * first: its own key, the manifest signature, the package entry for exactly
+     * this version with the staged package's checksum, and the installer entry
+     * with the served installer's checksum.
+     *
+     * @param string $version    The agent version being offered
+     * @param string $stagedSha  SHA-256 of the staged package (agent_package_readiness())
+     * @param string $agentKeyId Key id the agent reports pinned ('' = none yet)
+     * @return array{ok:bool, code:string, reason:string, public_key:?string}
+     *         code: no_key (no release signing key here: the legacy update path),
+     *               key_mismatch (the agent pinned another key), manifest_invalid, manifest_stale
+     */
+    function agent_manifest_update_offer(string $version, string $stagedSha, string $agentKeyId = ''): array {
+        $publicKey = release_public_key_b64();
+        $no = static function (string $code, string $reason) use ($publicKey): array {
+            return ['ok' => false, 'code' => $code, 'reason' => $reason, 'public_key' => $publicKey];
+        };
+        if ($publicKey === null) {
+            return $no('no_key', 'No release signing key is configured (php scripts/sign_release.php --generate-key)');
+        }
+        $keyId = agent_release_key_id_b64($publicKey);
+        if ($agentKeyId !== '' && !hash_equals($keyId, $agentKeyId)) {
+            return $no('key_mismatch', "The agent pinned release key {$agentKeyId}, but this manager signs with {$keyId}; "
+                . 'delete /usr/local/etc/opnmanager_release_pubkey on the firewall only if the key was rotated on purpose');
+        }
+
+        $dir = agent_release_downloads_dir();
+        $raw = @file_get_contents($dir . '/manifest.json');
+        $envelope = is_string($raw) ? json_decode($raw, true) : null;
+        $verified = is_array($envelope)
+            ? verify_release_manifest($envelope, $publicKey)
+            : ['ok' => false, 'error' => 'downloads/manifest.json is missing or not JSON', 'manifest' => []];
+        if (!$verified['ok']) {
+            return $no('manifest_invalid', 'The published release manifest does not verify: ' . $verified['error']
+                . ' (php scripts/sign_release.php --publish)');
+        }
+
+        $artifacts = is_array($verified['manifest']['artifacts'] ?? null) ? $verified['manifest']['artifacts'] : [];
+        $pkg = $artifacts['plugins/os-opnmanager-agent-' . $version . '.tar.gz'] ?? null;
+        if (!is_array($pkg) || ($pkg['version'] ?? null) !== $version
+            || !hash_equals($stagedSha, (string)($pkg['sha256'] ?? ''))) {
+            return $no('manifest_stale', "The signed release manifest does not list the staged agent {$version} package "
+                . '(php scripts/sign_release.php --publish)');
+        }
+        $installer = $dir . '/plugins/install_opnmanager_agent.sh';
+        $inst = $artifacts['plugins/install_opnmanager_agent.sh'] ?? null;
+        if (!is_array($inst) || !is_file($installer)
+            || !hash_equals((string)($inst['sha256'] ?? ''), (string)hash_file('sha256', $installer))) {
+            return $no('manifest_stale', 'The signed release manifest does not match the served installer '
+                . '(php scripts/sign_release.php --publish)');
+        }
+        return ['ok' => true, 'code' => '', 'reason' => '', 'public_key' => $publicKey];
+    }
+}

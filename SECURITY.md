@@ -91,7 +91,14 @@ The bootstrap window is the weak point. Since 3.80.1 it is bounded in two ways:
 
 Since 3.85.0 the window is closed by default: under `require_signed` an unsigned
 request is accepted only as an enrolment check-in inside the enrolment window, and that
-response carries nothing but the agent's credentials. The full workflow is in
+response carries nothing but the agent's credentials.
+
+Inside the window the hardware id alone still named the device entitled to the credentials,
+and it is not a secret. Agent 1.9.5 closes that for its own enrolments: the plugin creates a
+random enrolment proof, registers only its SHA-256 with the token (migration 0069), and sends
+the proof with its check-ins until it holds its key. While the key is unconfirmed, a request
+that does not present the key must present the proof, in every mode. Tokens redeemed by
+agents 1.9.4 and older and by the pfSense agent 1.0.x carry no proof and keep the rule above. The full workflow is in
 [docs/AGENT_AUTH_MIGRATION.md](docs/AGENT_AUTH_MIGRATION.md).
 
 ### Modes
@@ -228,6 +235,25 @@ Where a firewall's `openssl` cannot verify Ed25519, the installer says so explic
 relies on HTTPS plus the server-pinned SHA-256 — it never silently claims to have verified
 a signature it could not check.
 
+**Which path an update takes.** Steps 3 and 4 describe the agent from 1.9.5 on. It pins the
+manager's release public key (`/usr/local/etc/opnmanager_release_pubkey`, written by the
+installer from `OPNMGR_RELEASE_PUBKEY` or from the first check-in that carries it, and never
+replaced by the manager afterwards). Once a key is pinned, an update offered at check-in is
+installed only through `self_update.sh`: `manifest_verify.py` (pure-Python RFC 8032 Ed25519,
+no dependency on the firewall's openssl) checks the manifest signature against the pinned
+key, refuses a version that is not newer than the running one, and checks the package and the
+installer against the manifest; then the verified installer runs on the verified package. The
+update command in the check-in response is not run. The manager offers such agents only
+updates its published manifest covers, so re-sign after staging a package
+(`php scripts/sign_release.php --publish`; `stage_agent_package.php` does it).
+
+Not covered, by design of compatibility: agents 1.9.4 and older (they run the manager's
+update command, which carries the SHA-256 the manager verified and, now, the key for the new
+installer to pin); a manager with no release signing key (no key is ever pinned, and agents
+keep that path); and update or reinstall commands an operator queues, which run
+manager-built shell like every queued command. A rotated signing key is refused by every
+agent that pinned the old one until the pinned file is deleted on the firewall.
+
 ---
 
 ## Roles
@@ -255,8 +281,14 @@ policy assignment or variable) with `require_firewall_scope()` / `scope_firewall
 count, dashboard widget and the audit log with `scope_sql()`. An out-of-scope object answers exactly like a missing one
 (404 or "not found"), so ids cannot be probed. Objects that span customers (saved VPN designs, multi-customer emergency
 blocks) are readable in full only by users whose scope covers all their customers; a partially covered emergency block
-shows only the in-scope firewalls. Regression suites: `tests/scope_api_test.php`, `tests/scope_lists_test.php`,
-`tests/scope_pages_test.php`, `tests/vpn_design_isolation_test.php`, `tests/emergency_block_test.php`.
+shows only the in-scope firewalls. Firewall groups (`inc/firewall_groups.php`) are visible to a scoped user only when
+the group belongs to one of their customers and every member firewall is in their scope; otherwise the group answers
+like a missing one everywhere (groups page, firewall list, dashboard and bulk-operation filters). A customer's group
+holds only that customer's firewalls, members are only added from the acting user's scope (a set with one bad target is
+refused as a whole), fleet-wide groups are for unrestricted users only, and a member that later moves to another
+customer hides the group from that customer's scoped users until it is removed. Changes need `group.manage`.
+Regression suites: `tests/scope_api_test.php`, `tests/scope_lists_test.php`, `tests/scope_pages_test.php`,
+`tests/vpn_design_isolation_test.php`, `tests/emergency_block_test.php`, `tests/firewall_groups_test.php`.
 
 Configuration search and the drift view never display or match secret values (`inc/config_secrets.php`), for any role.
 

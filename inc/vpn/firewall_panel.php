@@ -74,6 +74,7 @@ if (!function_exists('vpn_firewall_panel')) {
           <div class="ms-auto d-flex gap-2">
             <?php if (function_exists('can') && can('vpn.diagnose')): ?><a class="btn btn-sm btn-secondary" href="/vpn_diagnostics.php?firewall=<?= $id ?>"><i class="fas fa-stethoscope" aria-hidden="true"></i>Diagnostics</a><?php endif; ?>
             <a class="btn btn-sm btn-secondary" href="/vpn_topology.php"><i class="fas fa-diagram-project" aria-hidden="true"></i>Topology</a>
+            <?php if (!function_exists('can') || can('vpn.view')): ?><a class="btn btn-sm btn-secondary" href="/vpn_routes.php?firewall=<?= (int)$id ?>"><i class="fas fa-route" aria-hidden="true"></i>Routes</a><?php endif; ?>
           </div>
         </div>
         <?php if ($d['error']): ?>

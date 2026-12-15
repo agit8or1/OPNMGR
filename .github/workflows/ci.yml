@@ -675,9 +675,16 @@ jobs:
 
       # Legacy installer retired, no MAC-derived claim, no re-pin of a live
       # agent, atomic restore-token burn, upload bounds, Gemini key header,
-      # read-only get_ssh_public_key.
+      # read-only get_ssh_public_key, first claim bound to the enrolment token
+      # (agent 1.9.5 enrolment proof).
       - name: Enrolment and agent endpoint hardening suite
         run: php tests/enrollment_hardening_test.php
+
+      # Agent 1.9.5 verifies the signed release manifest itself: the Python
+      # verifier against libsodium, self_update.sh through the real installer
+      # (verify-only, local fixtures), and the per-capability update offer.
+      - name: Agent manifest verification suite
+        run: php tests/agent_manifest_verify_test.php
 
       # No secret is stored in plaintext because the master key is unusable.
       - name: Master key refusal suite
@@ -729,11 +736,13 @@ jobs:
           php tests/policy_deploy_test.php
           php tests/policy_device_test.php
 
-      - name: VPN topology, probe and idle suites
+      - name: VPN topology, probe, idle and IPv6 routes suites
         run: |
           php tests/vpn_topology_test.php
           php tests/vpn_probe_test.php
           php tests/vpn_idle_test.php
+          # 3.121.0 (vpn.ipv6_routes): IPv6 tunnel networks and the per-firewall routing view.
+          php tests/vpn_ipv6_routes_test.php
 
       - name: Customer report suites
         run: |
@@ -793,6 +802,11 @@ jobs:
       # shown or searchable.
       - name: Scoped lists and masked configuration secrets
         run: php tests/scope_lists_test.php
+
+      # Firewall groups (fleet.groups): customer scope (out-of-scope groups answer like missing ones), group.manage,
+      # CSRF, validation, the fleet list, dashboard and bulk-operation group filters; groups never touch firewalls.
+      - name: Firewall groups suite
+        run: php tests/firewall_groups_test.php
 
       - name: Approved command catalogue gates the raw shell (3.83.0)
         run: php tests/approved_commands_test.php

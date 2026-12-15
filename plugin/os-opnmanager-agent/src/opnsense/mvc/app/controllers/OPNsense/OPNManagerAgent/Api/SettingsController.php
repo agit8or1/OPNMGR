@@ -120,13 +120,23 @@ class SettingsController extends ApiMutableModelControllerBase
                 chmod($hwIdFile, 0600);
             }
 
+            // Enrolment proof (agent 1.9.5). The hardware id is derived from the
+            // device - anyone who can read its MAC can compute it - so it cannot
+            // be what entitles a check-in to this firewall's API key and signing
+            // secret. A random secret is created here, only its SHA-256 is sent
+            // with the token, and the agent presents the secret on its check-ins
+            // until it holds its credentials. A manager without enrolment proofs ignores
+            // the field and does not confirm it; the secret is then discarded.
+            $enrolmentProof = bin2hex(random_bytes(32));
+
             // Call server to complete enrollment
             $enrollUrl = $serverUrl . '/agent_enroll.php';
             $postData = json_encode([
                 'token' => $token,
                 'hardware_id' => $hardwareId,
                 'hostname' => gethostname(),
-                'agent_version' => '1.1.7'
+                'agent_version' => '1.1.7',
+                'enrolment_proof_sha256' => hash('sha256', $enrolmentProof)
             ]);
 
             $ch = curl_init($enrollUrl);
@@ -150,6 +160,26 @@ class SettingsController extends ApiMutableModelControllerBase
             if (!$serverResponse || !isset($serverResponse['success']) || !$serverResponse['success']) {
                 $msg = $serverResponse['message'] ?? 'Unknown server error';
                 return ['status' => 'error', 'message' => 'Enrollment rejected: ' . $msg];
+            }
+
+            // Keep the proof where the agent reads it (root only), before the
+            // configuration that starts the agent is saved.
+            $proofDir = '/var/db/opnmanager_agent';
+            $proofFile = $proofDir . '/enrolment_proof';
+            if (!empty($serverResponse['enrolment_proof_bound'])) {
+                if (!is_dir($proofDir)) {
+                    @mkdir($proofDir, 0700, true);
+                }
+                $old = umask(0077);
+                $written = @file_put_contents($proofFile, $enrolmentProof);
+                umask($old);
+                if ($written === false) {
+                    return ['status' => 'error', 'message' => 'Enrolled, but the enrolment proof could not be stored in '
+                        . $proofDir . '; the agent cannot collect its credentials. Issue a new key and enrol again.'];
+                }
+                @chmod($proofFile, 0600);
+            } elseif (file_exists($proofFile)) {
+                @unlink($proofFile);
             }
 
             // Enrollment successful - save ALL settings from enrollment key

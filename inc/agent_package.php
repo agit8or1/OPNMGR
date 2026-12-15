@@ -573,8 +573,10 @@ if (!function_exists('agent_package_stage_local')) {
             return agent_package_error('stage_failed', "Cannot write {$recPath}", []);
         }
         @chmod($recPath, 0644);
+        // A new record is a change even when the package bytes were already in place (adopting a package): the
+        // signed update manifest must be re-signed to cover it, or agents that verify it (1.9.5+) are held.
         return ['ok' => true, 'code' => '', 'error' => '', 'remediation' => [], 'version' => $version,
-                'sha256' => $sha, 'source' => $record['source'], 'changed' => $pkg['changed']];
+                'sha256' => $sha, 'source' => $record['source'], 'changed' => true];
     }
 }
 

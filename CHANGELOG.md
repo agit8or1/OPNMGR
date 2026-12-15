@@ -6,6 +6,33 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.121.0
+**Released**: December 15, 2026 | **Agent**: v1.9.5 (published, held) | **pfSense agent**: v1.0.2 (published, held)
+
+### Added
+- Firewall groups (`firewall_groups.php`, Fleet > Groups): per-customer or fleet-wide groups; filter on the firewall
+  list, dashboard and bulk operations; permission `group.manage`; customer scope enforced, invisible groups answer like
+  missing ones (migration 0068). Roadmap `fleet.groups`.
+- VPN routes (`vpn_routes.php`, read-only): routes and IPsec policies from the stored configuration, IPv4 and IPv6;
+  VPN topology reads IPv6 endpoints and tunnel networks. Live kernel routing tables and IPv6 diagnostics are not done
+  (`vpn.ipv6_routes` stays substantial).
+
+### Security
+- Agent 1.9.5 verifies the signed release manifest itself before self-updating (Ed25519 signature, pinned release key,
+  no downgrade, package and installer checksums) and binds the first claim of its hardware id to an enrolment secret
+  (migration 0069). Roadmap `agent.manifest_verify`. Compatible with agents 1.9.3/1.9.4 and pfSense 1.0.x, which keep
+  the previous behaviour. Not validated on a device yet.
+
+### Fixed
+- The signed agent update manifest (`downloads/manifest.json`) had not been re-signed since agent 1.7.0: adopting a
+  package already on disk did not count as a change, and `scripts/deploy.sh` copied a stale development copy over
+  production's. Adopting now re-signs it, and deploy excludes the manifest and local release records.
+
+### Agent
+- OPNsense agent 1.9.5. Published and held: promote with `scripts/agent_rollout.php`.
+
+---
+
 ## Version 3.120.0
 **Released**: December 15, 2026 | **Agent**: v1.9.4 (published, held) | **pfSense agent**: v1.0.2 (published, held)
 
