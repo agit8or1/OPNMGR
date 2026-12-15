@@ -220,17 +220,6 @@ function find_available_tunnel_port() {
     return null;
 }
 
-// Its own queue writer for the temporary SSH firewall-rule commands. It used to share the name of the shared
-// queue_firewall_command() (guarded by function_exists, which never matched here), so readers and static analysis
-// took it for the shared one. Renamed in 3.98.0; behaviour unchanged. Roadmap: security.ssh_rule_queue.
-if (!function_exists('ssh_access_queue_rule_command')) {
-function ssh_access_queue_rule_command($firewall_id, $command, $description) {
-        $stmt = db()->prepare("INSERT INTO firewall_commands (firewall_id, command, description, status) VALUES (?, ?, ?, 'pending')");
-    $stmt->execute([$firewall_id, $command, $description]);
-    return db()->lastInsertId();
-}
-}
-
 if (!function_exists('wait_for_command')) {
 function wait_for_command($command_id, $timeout = 120) {
         $start = time();
@@ -251,84 +240,11 @@ function wait_for_command($command_id, $timeout = 120) {
 }
 }
 
-function create_temporary_ssh_rule($firewall_id, $source_ip, $duration_minutes = SSH_ACCESS_DURATION_MINUTES) {
-    $firewall = get_firewall_by_id($firewall_id);
-    if (!$firewall) {
-        return ['success' => false, 'error' => 'Firewall not found'];
-    }
-    
-    // Generate unique rule label
-    $rule_label = sprintf("ssh_temp_%s_%s", $firewall_id, substr(md5(time() . $source_ip), 0, 8));
-    
-    // Create rule XML
-    $rule_xml = sprintf(
-        '    <rule>
-      <type>pass</type>
-      <interface>wan</interface>
-      <ipprotocol>inet</ipprotocol>
-      <protocol>tcp</protocol>
-      <source>
-        <address>%s</address>
-      </source>
-      <destination>
-        <network>(self)</network>
-        <port>22</port>
-      </destination>
-      <descr>Temporary SSH access - Expires in %d min - %s</descr>
-      <statetype>keep state</statetype>
-    </rule>',
-        $source_ip,
-        $duration_minutes,
-        $rule_label
-    );
-    
-    // Command to add rule
-    $command = sprintf(
-        'cat > /tmp/ssh_temp_rule.xml << \'RULEEOF\'
-%s
-RULEEOF
-cp /conf/config.xml /conf/config.xml.backup_ssh_temp
-FILTER_LINE=$(grep -n "</filter>" /conf/config.xml | head -1 | cut -d: -f1)
-head -n $((FILTER_LINE - 1)) /conf/config.xml > /tmp/config.xml.new
-cat /tmp/ssh_temp_rule.xml >> /tmp/config.xml.new
-tail -n +${FILTER_LINE} /conf/config.xml >> /tmp/config.xml.new
-mv /tmp/config.xml.new /conf/config.xml
-/usr/local/etc/rc.filter_configure
-echo RULE_ADDED_%s',
-        $rule_xml,
-        $rule_label
-    );
-    
-    $cmd_id = ssh_access_queue_rule_command($firewall_id, $command, "Add temporary SSH rule: {$rule_label}");
-    error_log("Queued temporary SSH rule creation command {$cmd_id} for firewall {$firewall_id}");
-    
-    // DON'T wait for command - let it execute in background
-    // The rule will be active within 5-10 seconds, and the session is already created in the DB
-    // $result = wait_for_command($cmd_id);
-    
-    // if (!$result['success']) {
-    //     return ['success' => false, 'error' => 'Failed to create firewall rule: ' . $result['result']];
-    // }
-    
-    return ['success' => true, 'rule_label' => $rule_label];
-}
-
-function remove_ssh_rule($firewall_id, $rule_label) {
-    // Command to remove rule by description
-    $command = sprintf(
-        'cp /conf/config.xml /conf/config.xml.backup_remove_temp
-sed -i.bak "/Temporary SSH access.*%s/,/<\\/rule>/d" /conf/config.xml
-/usr/local/etc/rc.filter_configure
-echo RULE_REMOVED_%s',
-        preg_quote($rule_label, '/'),
-        $rule_label
-    );
-    
-    $cmd_id = ssh_access_queue_rule_command($firewall_id, $command, "Remove temporary SSH rule: {$rule_label}");
-    error_log("Queued temporary SSH rule removal command {$cmd_id} for firewall {$firewall_id}");
-    
-    return wait_for_command($cmd_id);
-}
+// Temporary per-session SSH firewall rules were retired (3.110.1, roadmap security.ssh_rule_queue). Sessions rely on the
+// permanent "SSH from OPNManager" rule and never create a rule (rule_label is always NULL), yet closing a session still
+// queued a raw command that sed-edited /conf/config.xml and reloaded the filter, outside the command catalogue's
+// platform gate, risk classification and audit, then waited up to two minutes for it. The rule code and its private
+// queue writer are removed rather than routed through the shared queue: nothing needs them.
 
 function request_ssh_access($firewall_id, $duration_minutes = SSH_ACCESS_DURATION_MINUTES) {
         
@@ -442,9 +358,6 @@ function close_ssh_access($session_id) {
     exec($kill_cmd, $output, $return_code);
     // Return code 123 means xargs found no processes (already dead), which is fine
     $tunnel_killed = ($return_code === 0 || $return_code === 123);
-    
-    // Remove firewall rule
-    $result = remove_ssh_rule($session['firewall_id'], $session['rule_label']);
     
     // Update session status
     $stmt = db()->prepare("UPDATE ssh_access_sessions SET status = 'closed', closed_reason = 'Manual close' WHERE id = ?");
