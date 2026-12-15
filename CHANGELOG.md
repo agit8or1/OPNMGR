@@ -6,6 +6,18 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.114.0
+**Released**: December 14, 2026 | **Agent**: v1.9.3 (published, held) | **pfSense agent**: v1.0.2 (published, held)
+
+### Added
+- VPN designer: hub designs can let spokes reach each other through the hub (overlapping spoke networks are conflicts).
+- VPN designer: save, reopen and delete designs, including the diagram layout (migration 0058).
+- VPN designer: drag sites on the diagram; in a partial mesh, select two sites to add or remove their link.
+- VPN designer: pairs that are already linked show each side's status, latest handshake and traffic, with a link to
+  VPN diagnostics.
+
+---
+
 ## Version 3.113.1
 **Released**: December 14, 2026 | **Agent**: v1.9.3 (published, held) | **pfSense agent**: v1.0.2 (published, held)
 
