@@ -18,7 +18,7 @@ Machine-readable: [docs/dev-status.json](docs/dev-status.json). Source of truth:
 | Indicator | Value | Credit | How it is calculated |
 |---|---|---|---|
 | Development | 99% | 14350 / 14400 | Per current item: complete 100, substantial 75, partial 50, early 25, not started 0. Testing is not a factor. |
-| Testing & validation | 60% | 8650 / 14400 | Per current item: CI integration tests 50 or unit/fixture tests 25, plus 50 for validation on a real firewall or installation. |
+| Testing & validation | 60% | 8700 / 14400 | Per current item: CI integration tests 50 or unit/fixture tests 25, plus 50 for validation on a real firewall or installation. |
 | Production readiness | 27% | 3900 / 14400 | Share of current items that are complete, tested in CI, validated for real and not blocked. |
 
 Every figure is rounded down.
@@ -34,7 +34,7 @@ Every figure is rounded down.
 | In development | 2 | Substantially, partially or early implemented. |
 | Not started | 0 | In the current release scope, no working code yet. |
 
-Development levels: Complete 142, Substantially implemented 2, Partially implemented 0, Early implementation 0, Not started 0. Tests: CI integration 116, Unit or fixture 28, No automated test 0. Validation: Production 43, Lab device 0, Not validated 101.
+Development levels: Complete 142, Substantially implemented 2, Partially implemented 0, Early implementation 0, Not started 0. Tests: CI integration 118, Unit or fixture 26, No automated test 0. Validation: Production 43, Lab device 0, Not validated 101.
 
 **What "validated" means here.** Two OPNsense 26.7 firewalls in the maintainer's own production, both running agent 1.8.2. No pfSense device, no CARP pair and no separate lab firewall has been available, so nothing that needs one of those has real validation.
 
@@ -57,7 +57,7 @@ Development levels: Complete 142, Substantially implemented 2, Partially impleme
 | [AI-assisted log analysis](#cat-ai) | 5 | 100% | 70% | 60% | 0 |
 | [Incident management and alerting](#cat-incident) | 6 | 100% | 62% | 50% | 0 |
 | [MSP customer and site management](#cat-msp) | 5 | 100% | 50% | 20% | 1 |
-| [Clientst0r and m0nitor integrations](#cat-integ) | 7 | 100% | 42% | 0% | 1 |
+| [Clientst0r and m0nitor integrations](#cat-integ) | 7 | 100% | 50% | 0% | 1 |
 | [API and automation](#cat-api) | 4 | 93% | 62% | 25% | 0 |
 | [Security and access control](#cat-security) | 13 | 100% | 69% | 46% | 1 |
 | [User interface and experience](#cat-ui) | 10 | 100% | 62% | 20% | 1 |
@@ -291,12 +291,12 @@ Development levels: Complete 142, Substantially implemented 2, Partially impleme
 <a id="cat-integ"></a>
 ## Clientst0r and m0nitor integrations
 
-7 current items: development 100%, testing & validation 42%, production ready 0%.
+7 current items: development 100%, testing & validation 50%, production ready 0%.
 
 | Item | Development | Tests | Validation | Ready | Notes | Test suites |
 |---|---|---|---|---|---|---|
-| Connector framework for MSPReboot products <sub>`integ.framework`</sub> | Complete | Unit or fixture | Not validated | No | Event routing, outbox and connector base class exist; no MSPReboot product has a connector yet. ([docs](docs/INTEGRATIONS.md)) | [integration_pipeline_test](tests/integration_pipeline_test.php) |
-| Two-way ticket sync over a signed webhook <sub>`integ.tickets`</sub> | Complete | Unit or fixture | Not validated | No | Generic ticketing webhook with HMAC, nonce and a 300-second window; tested against a mock server. ([docs](docs/INTEGRATIONS.md)) | [integration_tickets_test](tests/integration_tickets_test.php) |
+| Connector framework for MSPReboot products <sub>`integ.framework`</sub> | Complete | CI integration | Not validated | No | Event routing, outbox and connector base class exist; no MSPReboot product has a connector yet. Integration level since tests/integrations_pages_test.php: the operator pages (integrations.php, integration_routes.php, integration_deliveries.php), api/integration_test.php and cron/integration_dispatch.php run against the test database with a local endpoint (role, CSRF and customer scope per action, secret masking, validation, retries and dead letters). It found that accepting a changed endpoint address under the hold-until-accepted policy never released deliveries, because the old address stayed the known one; fixed. No real chat or helpdesk system has been used. ([docs](docs/INTEGRATIONS.md)) | [integration_pipeline_test](tests/integration_pipeline_test.php), [integrations_pages_test](tests/integrations_pages_test.php) |
+| Two-way ticket sync over a signed webhook <sub>`integ.tickets`</sub> | Complete | CI integration | Not validated | No | Generic ticketing webhook with HMAC, nonce and a 300-second window; tested against a mock server. Integration level since tests/integrations_pages_test.php runs integration_tickets.php, the inbound endpoint and cron/integration_poll.php against the test database. The poll cron died with a fatal error on its first ticket destination (connector classes not loaded); fixed. Not used against a real helpdesk. ([docs](docs/INTEGRATIONS.md)) | [integration_tickets_test](tests/integration_tickets_test.php), [integrations_pages_test](tests/integrations_pages_test.php) |
 | Close tickets when an incident is swept as orphaned <sub>`integ.ticket_close`</sub> | Complete | CI integration | Not validated | No | Since 3.82.0 the orphan sweep resolves through the normal path, emitting incident.resolved (and acknowledged incidents are swept too). No ticketing destination exists in production. | [carp_split_brain_test](tests/carp_split_brain_test.php), [integration_tickets_test](tests/integration_tickets_test.php) |
 | Clientst0r connector over Agit8or Connect (pairing, alerts, ticket status) <sub>`integ.clientst0r`</sub> | Complete | CI integration | Not validated | No | 3.86.0, preview, off by default. Code-flow pairing in both directions with SAS and administrator approval, customer mapping, private_key_jwt + DPoP tokens, endorsed JWKS, Test connection, signed opnmgr-clientst0r/1 alerts through the existing routing/outbox, inbound Clientst0r ticket events shown on incidents (never resolving them), suspend/resume/rotate/revoke and a kill switch. Tested against a simulated Clientst0r built from the same SDK; never run against a real Clientst0r, and the protocol has not been independently reviewed. ([docs](docs/AGIT8OR_CONNECT.md)) | [agit8or_connect_test](tests/agit8or_connect_test.php) |
 | Clientst0r: firewall inventory, health, VPN, posture and drift sync <sub>`integ.clientst0r_inventory`</sub> | Complete | CI integration | Not validated | No | 3.87.0. Per-connection opt-in per kind; changes plus daily reconciliation; removals; monotonic revisions; unknown values sent as null (CPU, risk score, hardware, reputation/GeoIP/DNS/exposure controls are not measured). Simulated-peer tests only. ([docs](docs/AGIT8OR_CONNECT.md)) | [agit8or_connect_test](tests/agit8or_connect_test.php) |

@@ -79,7 +79,7 @@
 <text x="856" y="682" font-size="12" fill="#59636e" text-anchor="end">100% / 50% / 20%</text>
 <text x="24" y="706" font-size="13" fill="#1f2328">Clientst0r and m0nitor integrations</text>
 <rect x="370.0" y="697.0" width="330.0" height="10.0" rx="2" fill="#eaeef2"/><rect x="370.0" y="697.0" width="330.0" height="10.0" fill="#8250df"></rect>
-<text x="856" y="706" font-size="12" fill="#59636e" text-anchor="end">100% / 42% / 0%</text>
+<text x="856" y="706" font-size="12" fill="#59636e" text-anchor="end">100% / 50% / 0%</text>
 <text x="24" y="730" font-size="13" fill="#1f2328">API and automation</text>
 <rect x="370.0" y="721.0" width="330.0" height="10.0" rx="2" fill="#eaeef2"/><rect x="370.0" y="721.0" width="82.5" height="10.0" fill="#1a7f37"></rect><rect x="452.5" y="721.0" width="165.0" height="10.0" fill="#8250df"></rect><rect x="617.5" y="721.0" width="82.5" height="10.0" fill="#0969da"></rect>
 <text x="856" y="730" font-size="12" fill="#59636e" text-anchor="end">93% / 62% / 25%</text>

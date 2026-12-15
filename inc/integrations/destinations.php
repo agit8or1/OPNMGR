@@ -133,9 +133,23 @@ if (!function_exists('integration_destination_delete')) {
 }
 
 if (!function_exists('integration_destination_accept_ip')) {
-    /** Operator accepts the new resolved address of an endpoint. */
+    /**
+     * Operator accepts the new resolved address of an endpoint.
+     *
+     * With ip_change_policy=block the held attempt never updated last_ip, so clearing the flag alone left the old
+     * address as the known one: the next delivery saw the same change, flagged it again and was held again, and
+     * accepting could never let deliveries through. The address the held attempt resolved to becomes the known one.
+     */
     function integration_destination_accept_ip(int $id, string $actor): void {
-        db()->prepare('UPDATE integration_destinations SET ip_change_pending = 0 WHERE id = ?')->execute([$id]);
+        $s = db()->prepare('SELECT a.resolved_ip FROM integration_delivery_attempts a JOIN integration_deliveries d ON d.id = a.delivery_id
+                             WHERE d.destination_id = ? AND a.resolved_ip IS NOT NULL ORDER BY a.id DESC LIMIT 1');
+        $s->execute([$id]);
+        $seen = $s->fetchColumn();
+        if (is_string($seen) && $seen !== '') {
+            db()->prepare('UPDATE integration_destinations SET ip_change_pending = 0, last_ip = ? WHERE id = ?')->execute([$seen, $id]);
+        } else {
+            db()->prepare('UPDATE integration_destinations SET ip_change_pending = 0 WHERE id = ?')->execute([$id]);
+        }
         audit_log('integration.endpoint_ip_accepted', ['object_type' => 'integration_destination', 'object_id' => (string)$id,
             'message' => "Endpoint address change accepted by {$actor}"]);
     }

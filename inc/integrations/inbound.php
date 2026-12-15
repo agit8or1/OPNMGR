@@ -206,6 +206,8 @@ if (!function_exists('integration_poll_destination')) {
     function integration_poll_destination(array $dest, int $limit = 50): int {
         if ($dest['type'] !== 'ticket_webhook' || empty($dest['secrets']['poll_url']) || !$dest['enabled']) { return 0; }
         require_once __DIR__ . '/tickets.php';
+        // tickets.php does not load the connector classes; without this the poll cron died on its first destination.
+        integration_load_connectors();
         $c = new OpnmgrConnectorTicketWebhook();
         $closed = array_map('strtolower', integration_csv($dest['config']['poll_closed_values'] ?? ''));
         $acked = array_map('strtolower', integration_csv($dest['config']['poll_ack_values'] ?? ''));
