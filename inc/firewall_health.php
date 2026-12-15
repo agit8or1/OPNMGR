@@ -150,6 +150,16 @@ if (!function_exists('health_ingest')) {
             }
         }
 
+        // Agent 1.9.4: vulnerable packages from pkg audit (roadmap secmon.firewall_cve, migration 0064).
+        if (array_key_exists('vulns', $health) && is_array($health['vulns'])) {
+            require_once __DIR__ . '/firewall_vulns.php';
+            try {
+                $stored['vulns'] = health_ingest_vulns($firewallId, $health['vulns']);
+            } catch (Throwable $e) {
+                error_log("OPNMGR: package audit for firewall #{$firewallId} not stored: " . $e->getMessage());
+            }
+        }
+
         return $stored;
     }
 }

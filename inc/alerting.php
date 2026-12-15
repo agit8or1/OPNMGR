@@ -51,6 +51,8 @@ if (!defined('ALERT_TYPES')) {
         'agent.outdated'         => ['severity' => 'info',     'label' => 'Agent outdated'],
         'agent.auth_failures'    => ['severity' => 'critical', 'label' => 'Repeated agent authentication failures'],
         'job.stale'              => ['severity' => 'warning',  'label' => 'Scheduled job not running'],
+        'security.blocked_surge' => ['severity' => 'warning',  'label' => 'Blocked traffic above threshold'],
+        'security.vulnerable_packages' => ['severity' => 'warning', 'label' => 'Vulnerable packages installed'],
     ]);
 }
 

@@ -62,7 +62,8 @@ T::ok(str_contains($src, 'start_new_session=True') && str_contains($src, '"--ref
 // End to end: no stored list -> the collector reports nothing yet and starts the detached refresher, which runs (a fake)
 // pkg; the next collection reports the packages. A second collection while the refresher holds the lock starts no other.
 @mkdir("{$TMP}/bin", 0700);
-file_put_contents("{$TMP}/bin/pkg", "#!/bin/sh\necho run >> {$TMP}/pkg.calls\nsleep 1\ncat " . escapeshellarg("{$fx}/pkg-upgrade-n.txt") . "\n");
+// Only "pkg upgrade" is counted: since agent 1.9.4 the same refresher also runs pkg audit (tests/firewall_vulns_test.php).
+file_put_contents("{$TMP}/bin/pkg", "#!/bin/sh\n[ \"\$1\" = upgrade ] || exit 1\necho run >> {$TMP}/pkg.calls\nsleep 1\ncat " . escapeshellarg("{$fx}/pkg-upgrade-n.txt") . "\n");
 chmod("{$TMP}/bin/pkg", 0700);
 @mkdir("{$TMP}/state", 0700);
 $collect = fn() => json_decode((string)shell_exec('OPNMGR_AGENT_STATE_DIR=' . escapeshellarg("{$TMP}/state") . ' PATH=' . escapeshellarg("{$TMP}/bin:/usr/bin:/bin")

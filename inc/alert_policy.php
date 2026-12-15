@@ -58,6 +58,9 @@ function alert_policy_catalogue(): array
         // 3.112.0: blocked-traffic surge on OPNManager-managed block rules (IP reputation and other protections), from
         // agent block telemetry. Opt-in: what counts as a surge depends entirely on the site.
         'security.blocked_surge' => ['label' => 'Blocked traffic above threshold', 'scope' => 'firewall', 'threshold' => 'packets per day'],
+        // secmon.firewall_cve: installed packages with a published advisory (agent 1.9.4 pkg audit). Opt-in like every
+        // new condition: the threshold is the number of vulnerable packages that raises it (1 = any).
+        'security.vulnerable_packages' => ['label' => 'Vulnerable packages installed', 'scope' => 'firewall', 'threshold' => 'packages'],
     ];
 }
 
@@ -159,7 +162,7 @@ function alert_policy_threshold(string $type, ?int $firewallId, ?string $objectK
  */
 function alert_policy_is_opt_in(string $type): bool
 {
-    return in_array($type, ['speedtest.slow', 'latency.high', 'security.blocked_surge'], true);
+    return in_array($type, ['speedtest.slow', 'latency.high', 'security.blocked_surge', 'security.vulnerable_packages'], true);
 }
 
 /**
