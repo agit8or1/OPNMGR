@@ -7,24 +7,24 @@
     "indicators": {
         "development": {
             "percent": 99,
-            "credit": 14250,
-            "max": 14300
+            "credit": 14325,
+            "max": 14400
         },
         "testing": {
             "percent": 59,
-            "credit": 8575,
-            "max": 14300
+            "credit": 8625,
+            "max": 14400
         },
         "readiness": {
             "percent": 27,
             "credit": 3900,
-            "max": 14300
+            "max": 14400
         },
         "rounding": "down"
     },
     "scope": {
-        "current": 143,
-        "future": 8,
+        "current": 144,
+        "future": 7,
         "validation": 3,
         "tracked": 154
     },
@@ -33,25 +33,25 @@
         "validated": 4,
         "tested": 98,
         "untested": 0,
-        "in_development": 2,
+        "in_development": 3,
         "not_started": 0
     },
     "development": {
         "complete": 141,
-        "substantial": 2,
+        "substantial": 3,
         "partial": 0,
         "early": 0,
         "none": 0
     },
     "testLevels": {
-        "integration": 114,
+        "integration": 115,
         "unit": 29,
         "none": 0
     },
     "validations": {
         "production": 43,
         "lab": 0,
-        "none": 100
+        "none": 101
     },
     "method": {
         "development": {
@@ -367,17 +367,17 @@
         {
             "id": "security",
             "title": "Security and access control",
-            "current": 13,
-            "future": 1,
-            "development": 100,
-            "testing": 69,
-            "readiness": 46,
+            "current": 14,
+            "future": 0,
+            "development": 98,
+            "testing": 67,
+            "readiness": 42,
             "stages": {
                 "ready": 6,
                 "validated": 0,
                 "tested": 7,
                 "untested": 0,
-                "in_development": 0,
+                "in_development": 1,
                 "not_started": 0
             }
         },
@@ -1517,12 +1517,12 @@
             "id": "security.sso",
             "category": "security",
             "title": "Single sign-on (OIDC, SAML or LDAP)",
-            "scope": "future",
-            "development": "none",
-            "testLevel": "none",
+            "scope": "current",
+            "development": "substantial",
+            "testLevel": "integration",
             "validation": "none",
             "readiness": "not_ready",
-            "stage": "future"
+            "stage": "in_development"
         },
         {
             "id": "security.host_fail2ban",

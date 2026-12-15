@@ -72,7 +72,7 @@ if (!function_exists('opnmgr_nav_model')) {
                  'pages' => ['integrations.php', 'integration_routes.php', 'integration_deliveries.php', 'integration_tickets.php'], 'cap' => 'integration.view'],
                 ['label' => 'Connected applications', 'href' => '/connected_applications.php', 'icon' => 'fa-link', 'pages' => ['connected_applications.php'], 'cap' => 'connect.view'],
                 ['label' => 'Settings', 'href' => '/settings.php', 'icon' => 'fa-sliders',
-                 'pages' => ['settings.php', 'branding.php', 'smtp_settings.php', 'proxy_settings.php', 'ai_settings.php', 'health_monitor.php', 'system_update.php', 'system_backup.php'],
+                 'pages' => ['settings.php', 'branding.php', 'sso_settings.php', 'smtp_settings.php', 'proxy_settings.php', 'ai_settings.php', 'health_monitor.php', 'system_update.php', 'system_backup.php'],
                  'cap' => 'settings.manage'],
                 ['label' => 'Dashboard templates', 'href' => '/dashboard_templates.php', 'icon' => 'fa-layer-group', 'pages' => ['dashboard_templates.php'], 'cap' => 'dashboard.templates'],
                 ['label' => 'Scheduled jobs', 'href' => '/settings_tasks.php', 'icon' => 'fa-clock', 'pages' => ['settings_tasks.php'], 'cap' => 'settings.manage'],

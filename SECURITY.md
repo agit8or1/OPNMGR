@@ -305,6 +305,32 @@ requests are audited, and tokens never are. Regression suite: `tests/public_api_
 
 ---
 
+## Single sign-on (OpenID Connect)
+
+Off unless an administrator enables it on Settings > Single sign-on ([docs/SSO.md](docs/SSO.md)). One OpenID
+Connect provider, authorization code flow with PKCE (S256), a fresh state and nonce per sign-in held in the session
+and usable once. The ID token is verified in `inc/sso_oidc.php` with OpenSSL against the provider's JWK set
+(RS256/384/512, ES256/384/512; `none`, HMAC and RSA keys under 2048 bits are refused), then `iss`, `aud`, `azp`,
+`exp`, `iat`, `nbf` and `nonce` are checked with a clock-skew allowance capped at 5 minutes, and every accepted token
+is recorded so it is never accepted twice. Provider requests are HTTPS only with certificate verification,
+SSRF-checked and DNS-pinned, without redirects; private addresses only when the administrator says the provider is
+internal. The client secret is stored encrypted like other secrets.
+
+- **Accounts**: an identity signs in as the account linked to its issuer and `sub`; otherwise, when allowed, as the
+  one account whose address matches a *verified* e-mail address (and the link is recorded). A deactivated account is
+  never linked and never signed in. Auto-provisioning is **off** by default; when on, the role comes from a group
+  claim mapping (most privileged match) or an explicit default role, never by assumption.
+- **Second factor**: by default single sign-on replaces the password, **not** the second factor: an account with
+  local TOTP still enters it (`verify2fa.php`), and `require_mfa_for_admins` still sends an un-enrolled administrator
+  to enrol. Only in the `idp_amr` mode, and only when the ID token's `amr` contains `mfa`, does the provider's
+  multi-factor sign-in count instead. That trusts the provider's assertion.
+- **Break-glass**: turning local sign-in off refuses passwords for everyone except administrators, who always keep it.
+- Session id regenerated on success; sign-in success, failure, linking, provisioning and role changes are audited;
+  failures count toward a per-address lockout. Regression suite: `tests/sso_oidc_test.php`.
+- Not built: SAML and LDAP; front- or back-channel logout; reading claims from the userinfo endpoint.
+
+---
+
 ## Sessions
 
 - Session id regenerated on login and rotated every 15 minutes
