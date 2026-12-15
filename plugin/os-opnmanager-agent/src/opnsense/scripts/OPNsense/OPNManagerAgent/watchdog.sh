@@ -47,6 +47,16 @@ if [ "$enabled" = "0" ]; then
     exit 0
 fi
 
+# An agent update that was interrupted (1.9.7, update_apply.sh) is finished or rolled back before anything else: the
+# files on disk may be half old, half new, and an agent that cannot start would otherwise be restarted forever. The
+# journal's own copy of the updater runs it; it does nothing while a live update holds the lock.
+UPDATE_STATE="/var/db/opnmanager_agent/update"
+if [ -f "$UPDATE_STATE/journal" ] && [ -f "$UPDATE_STATE/txn/update_apply.sh" ]; then
+    log_message "Agent update journal found; running update recovery"
+    sh "$UPDATE_STATE/txn/update_apply.sh" recover >> /var/log/opnmanager_agent_update.log 2>&1
+    exit 0
+fi
+
 restart_agent() {
     log_message "$1"
     /usr/sbin/service opnmanager_agent restart >/dev/null 2>&1

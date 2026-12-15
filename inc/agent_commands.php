@@ -706,6 +706,23 @@ function agent_unacknowledgeable_command_sql(): string {
 }
 
 /**
+ * Keeps agent update commands out of the stuck-command sweeps (GitHub issue #77).
+ *
+ * An agent update's text restarts the agent, so the sweep above settled an
+ * unanswered one as completed, and an update that is installed but not yet
+ * confirmed is deliberately left 'sent'. Neither is "done" nor "to be
+ * redelivered": inc/agent_update_result.php (agent_update_settle()) decides
+ * them from the new agent's own report, or fails them after
+ * AGENT_UPDATE_CONFIRM_MINUTES.
+ *
+ * @return string A parenthesised SQL boolean over the `action` column
+ * @since agent 1.9.7 (GitHub issue #77)
+ */
+function agent_update_sweep_exclusion_sql(): string {
+    return "(action IS NULL OR action <> 'agent_update')";
+}
+
+/**
  * PHP counterpart of agent_unacknowledgeable_command_sql().
  *
  * @param string|null $command The queued shell text
@@ -753,7 +770,8 @@ function settle_unacknowledgeable_commands(int $firewall_id, int $timeout_mins =
              WHERE firewall_id = ?
                AND status = 'sent'
                AND sent_at < DATE_SUB(NOW(), INTERVAL {$mins} MINUTE)
-               AND " . agent_unacknowledgeable_command_sql();
+               AND " . agent_unacknowledgeable_command_sql() . "
+               AND " . agent_update_sweep_exclusion_sql();
 
     $stmt = db()->prepare($sql);
     $stmt->execute([$firewall_id]);

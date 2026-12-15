@@ -29,6 +29,41 @@ management. It provides:
 fetch -o - https://your-opnmanager-server/plugins/install.sh | sh
 ```
 
+The manual (official) installer extracts the plugin archive and copies its files into
+`/usr/local`; it does not register a FreeBSD package, so `pkg info os-opnmanager-agent`
+reports nothing on such a firewall. That is expected.
+
+### Updating
+
+Upgrades - automatic (rollout), or **Update Agent** in OPNManager - go through
+`update_apply.sh` (agent 1.9.7+), called by the verified installer:
+
+- the package and installer are checked against the signed release manifest
+  (`manifest_verify.py`) and the checksums the manager pinned; downgrades and reinstalls of the
+  same version are refused;
+- the exact files being replaced are backed up to `/var/db/opnmanager_agent/update/`, each new
+  file is staged next to its destination and renamed into place, `agent.sh` first;
+- the agent is restarted detached (about 25 seconds later) and the update is committed only
+  when the pid file names a running agent that reports the new version
+  (`/var/db/opnmanager_agent/agent.running`); otherwise the previous files are restored and
+  the previous agent restarted. The result is in `/var/db/opnmanager_agent/update_result` and
+  is reported to the manager, which records the update as completed only then;
+- an update interrupted part-way (power loss, kill) is finished or rolled back by
+  `update_apply.sh recover`, which the agent runs when it starts, the watchdog runs every five
+  minutes, and the next update runs first. One update runs at a time.
+
+The agent's identity and credentials (`/usr/local/etc/opnmanager_hardware_id`,
+`opnmanager_api_key`, `opnmanager_api_secret`), the pinned release key
+(`opnmanager_release_pubkey`), the enrolment proof and other state in `/var/db/opnmanager_agent`,
+and its settings in `/conf/config.xml` are never touched by an update. A transcript of every
+update is in `/var/log/opnmanager_agent_update.log`; `sh
+/usr/local/opnsense/scripts/OPNsense/OPNManagerAgent/update_apply.sh status` shows the journal,
+lock and last result.
+
+An agent registered with `pkg` (built through the OPNsense plugins framework) is not updated
+by the manager: the manager publishes the archive, and overwriting a registered package's files
+would leave the package database wrong. Update it with **System > Firmware > Plugins**.
+
 ## Configuration
 
 1. Navigate to **Services > OPNManager Agent**

@@ -443,7 +443,9 @@ if (!function_exists('bulk_handle_agent_update')) {
         $q = queue_firewall_command(
             $firewallId, $built['command'],
             'Bulk verified agent update to v' . $target['version'],
-            ['is_raw' => false, 'action' => 'agent_update', 'risk' => 'HIGH']
+            ['is_raw' => false, 'action' => 'agent_update', 'risk' => 'HIGH',
+             'parameters' => ['artifact' => $target['artifact'], 'version' => $target['version'],
+                              'update_id' => $built['update_id']]]
         );
         return ['ok' => $q['ok'], 'detail' => $q['ok'] ? 'queued' : $q['error'],
                 'command_id' => $q['command_id'] ?? null];
