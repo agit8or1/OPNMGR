@@ -740,8 +740,10 @@
     },
     {
       "id": "ui.dashboard_telemetry", "category": "ui", "title": "Dashboard widgets waiting for telemetry (CPU, DNS health, blocked traffic, package updates)",
-      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "3.103.0: registered in the widget catalog as unavailable, with the reason, instead of drawing zeros: CPU utilisation (agents report memory and disk, not CPU), DNS health (no resolver checks), top blocked countries and services and blocked-connection counts (no firewall-log statistics), package updates per package (agents report one update flag per firewall). Each needs agent collection first."
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.103.0 registered these widgets as unavailable instead of drawing zeros. 3.107.0 added blocked-traffic telemetry. 3.111.0 (agent 1.9.3, migration 0056): CPU utilisation from kern.cp_time between check-ins (inventory CPU column, n/a when older than 15 minutes); DNS health from timed lookups through the firewall's own Unbound (DNS health widget, failing resolvers first, failing_since); package updates per package from pkg upgrade -n, refreshed at most every six hours by a detached refresher so a check-in never waits (Package updates widget). Parsers tested on output captured from both production firewalls; agent 1.9.3 released held, so no firewall reports these yet.",
+      "implementation": ["plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/health_collect.py", "inc/firewall_health.php", "inc/dashboard/data.php", "inc/dashboard/registry.php", "database/migrations/0056_dashboard_telemetry.sql"],
+      "tests": ["tests/agent_telemetry_test.php", "tests/dashboard_test.php"]
     },
     {
       "id": "ui.theme", "category": "ui", "title": "Light and dark themes",

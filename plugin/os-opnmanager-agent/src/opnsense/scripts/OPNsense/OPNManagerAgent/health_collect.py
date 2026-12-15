@@ -697,7 +697,170 @@ def collect_blocks():
     return result
 
 
+# --- CPU utilisation, DNS health, package updates (agent 1.9.3) --------------------------------------------------
+
+AGENT_STATE_DIR = os.environ.get("OPNMGR_AGENT_STATE_DIR") or "/var/db/opnmanager_agent"   # override: tests only
+CPU_STATE = os.path.join(AGENT_STATE_DIR, "cpu_state.json")
+PKG_STATE = os.path.join(AGENT_STATE_DIR, "pkg_updates.json")
+PKG_INTERVAL = 6 * 3600
+DNS_TARGETS = ("opnsense.org", "pkg.opnsense.org")
+
+
+def _read_json(path):
+    try:
+        with open(path, "r") as f:
+            v = json.load(f)
+            return v if isinstance(v, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _write_json(path, value):
+    try:
+        os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+        tmp = path + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(value, f)
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+
+def cp_time():
+    """kern.cp_time: cumulative ticks user, nice, system, interrupt, idle (all CPUs)."""
+    out = run(["/sbin/sysctl", "-n", "kern.cp_time"])
+    parts = [int(x) for x in (out or "").split() if x.isdigit()]
+    return parts if len(parts) == 5 else None
+
+
+def cpu_busy_percent(prev, cur):
+    """Share of non-idle ticks between two kern.cp_time samples, or None when no time passed."""
+    if not prev or not cur or len(prev) != 5 or len(cur) != 5:
+        return None
+    delta = [c - p for c, p in zip(cur, prev)]
+    total = sum(delta)
+    if total <= 0 or any(d < 0 for d in delta):
+        return None
+    return round(100.0 * (total - delta[4]) / total, 1)
+
+
+def collect_cpu():
+    """Utilisation since the previous check-in (the load average is not utilisation); a short sample on first run."""
+    cur = cp_time()
+    if cur is None:
+        return None
+    prev = _read_json(CPU_STATE).get("cp_time")
+    pct = cpu_busy_percent(prev, cur)
+    if pct is None:
+        import time
+        time.sleep(1)
+        later = cp_time()
+        pct = cpu_busy_percent(cur, later)
+        cur = later or cur
+    _write_json(CPU_STATE, {"cp_time": cur})
+    if pct is None:
+        return None
+    ncpu = (run(["/sbin/sysctl", "-n", "hw.ncpu"]) or "").strip()
+    return {"percent": pct, "cores": int(ncpu) if ncpu.isdigit() else None}
+
+
+def parse_drill(output):
+    """rcode and query time (ms) from drill's output; (None, None) when it did not answer."""
+    rcode = re.search(r"rcode:\s*([A-Z]+)", output or "")
+    ms = re.search(r"Query time:\s*(\d+)\s*msec", output or "")
+    return (rcode.group(1) if rcode else None), (int(ms.group(1)) if ms else None)
+
+
+def collect_dns():
+    """Can the firewall's own resolver (Unbound on 127.0.0.1) answer? Two well-known names, timed."""
+    if not have("drill"):
+        return None
+    results = []
+    for name in DNS_TARGETS:
+        out = run(["drill", "@127.0.0.1", name, "A"], timeout=8)
+        rcode, ms = parse_drill(out)
+        results.append({"name": name, "rcode": rcode, "ms": ms, "ok": rcode == "NOERROR"})
+    ok = [r for r in results if r["ok"]]
+    return {
+        "resolver": "127.0.0.1",
+        "ok": bool(ok),
+        "ms": min(r["ms"] for r in ok if r["ms"] is not None) if any(r["ms"] is not None for r in ok) else None,
+        "checks": results,
+    }
+
+
+def parse_pkg_upgrade(output):
+    """Packages pkg would upgrade: lines like "\tname: 1.0 -> 1.1" under "to be UPGRADED"."""
+    pkgs = []
+    section = False
+    for line in (output or "").splitlines():
+        if re.match(r"^\s*Installed packages to be UPGRADED", line):
+            section = True
+            continue
+        if section:
+            m = re.match(r"^\s+([A-Za-z0-9_.+@-]+):\s+(\S+)\s+->\s+(\S+)", line)
+            if m:
+                pkgs.append({"name": m.group(1)[:80], "from": m.group(2)[:40], "to": m.group(3)[:40]})
+            elif line.strip() == "" or not line.startswith((" ", "\t")):
+                section = False
+    return pkgs[:300]
+
+
+PKG_LOCK = os.path.join(AGENT_STATE_DIR, "pkg_refresh.lock")
+
+
+def refresh_packages():
+    """Run pkg upgrade -n and store the result (the detached refresher; can take a minute)."""
+    import time
+    # pkg itself, not /tmp/pkg_upgrade.json: that file is only as fresh as the last check someone ran in the GUI
+    # (on one production firewall it was four days old and listed none of three pending updates).
+    if not have("pkg"):
+        return
+    out = run(["pkg", "upgrade", "-n"], timeout=120)
+    if out:
+        _write_json(PKG_STATE, {"checked_at": int(time.time()), "source": "pkg", "packages": parse_pkg_upgrade(out)})
+
+
+def _start_refresh():
+    """Start one detached refresher unless one is running (a lock younger than 10 minutes)."""
+    import time
+    try:
+        if os.path.exists(PKG_LOCK) and time.time() - os.path.getmtime(PKG_LOCK) < 600:
+            return
+        os.makedirs(AGENT_STATE_DIR, mode=0o700, exist_ok=True)
+        with open(PKG_LOCK, "w") as f:
+            f.write(str(os.getpid()))
+        subprocess.Popen([sys.executable, "-I", os.path.abspath(__file__), "--refresh-packages"],
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True, close_fds=True)
+    except OSError:
+        pass
+
+
+def collect_packages():
+    """Packages with updates. Refreshed at most every six hours, in the background, so a slow pkg run never delays a
+    check-in: this reports the last stored list (None before the first refresh has finished)."""
+    import time
+    st = _read_json(PKG_STATE)
+    fresh = st.get("checked_at") and time.time() - int(st["checked_at"]) < PKG_INTERVAL
+    if not fresh:
+        _start_refresh()
+    if isinstance(st.get("packages"), list) and st.get("checked_at"):
+        return {"checked_at": st["checked_at"], "source": st.get("source", "pkg"), "packages": st["packages"]}
+    return None
+
+
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "--refresh-packages":
+        try:
+            refresh_packages()
+        finally:
+            try:
+                os.unlink(PKG_LOCK)
+            except OSError:
+                pass
+        return
+
     health = {}
 
     for key, collector in (
@@ -707,6 +870,9 @@ def main():
         ("services", collect_services),
         ("certificates", collect_certificates),
         ("blocks", collect_blocks),
+        ("cpu", collect_cpu),
+        ("dns", collect_dns),
+        ("packages", collect_packages),
     ):
         try:
             value = collector()

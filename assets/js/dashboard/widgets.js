@@ -168,7 +168,8 @@
       return h('a', { class: 'scan-badge ' + (r.scan.old ? 'neutral' : t), href: '/ai_reports.php?report_id=' + encodeURIComponent(r.scan.report_id),
         title: 'Security score ' + r.scan.score + ', risk ' + r.scan.risk + ', scanned ' + r.scan.at, text: r.scan.grade + (r.scan.old ? ' (old)' : '') });
     } },
-    cpu: { label: 'CPU', cell: function () { return tip('n/a', 'Not measured: agents do not report CPU utilisation yet.'); } },
+    // 3.111.0: utilisation since the previous check-in (agent 1.9.3); n/a for older agents or a stale reading.
+    cpu: { label: 'CPU', sort: 'cpu', cell: function (r) { return r.cpu === null || r.cpu === undefined ? tip('n/a', 'Not reported: needs agent 1.9.3 or later.') : pctCell(r.cpu); } },
     memory: { label: 'Memory', sort: 'memory', cell: function (r) { return pctCell(r.memory); } },
     disk: { label: 'Disk', sort: 'disk', cell: function (r) { return pctCell(r.disk); } },
     gateway: { label: 'Gateway', cell: function (r) {

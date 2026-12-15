@@ -70,6 +70,7 @@ if (!class_exists('DashCtx')) {
                                f.status, f.wan_ip, f.wan_interface_stats, f.lan_ip, f.version, f.current_version, f.available_version, f.opnsense_version,
                                f.platform_family, f.platform_os_version, f.updates_available, f.reboot_required, f.last_checkin, f.agent_version, f.uptime,
                                f.latitude, f.longitude, f.location_label, f.last_backup_at, f.last_backup_status, f.last_backup_error,
+                               f.cpu_percent, f.cpu_at,
                                fa.last_checkin AS agent_last_checkin,
                                r.overall_grade AS scan_grade, r.security_score AS scan_score, r.risk_level AS scan_risk, r.created_at AS scan_at, r.id AS scan_report_id
                           FROM firewalls f
@@ -596,7 +597,7 @@ if (!function_exists('dashboard_data')) {
             return true;
         });
         $sorts = ['firewall' => 'hostname', 'customer' => 'customer_name', 'site' => 'site_name', 'health' => 'health', 'seen' => 'seen', 'status' => 'live',
-                  'memory' => 'memory', 'disk' => 'disk', 'alerts' => 'incidents', 'version' => 'current_version', 'platform' => 'platform_family'];
+                  'memory' => 'memory', 'disk' => 'disk', 'cpu' => 'cpu_percent', 'alerts' => 'incidents', 'version' => 'current_version', 'platform' => 'platform_family'];
         $sort = isset($sorts[$params['sort'] ?? '']) ? $params['sort'] : 'attention';
         $dir = ($params['dir'] ?? 'asc') === 'desc' ? -1 : 1;
         $statusRank = ['offline' => 0, 'unknown' => 1, 'stale' => 2, 'online' => 3];
@@ -626,7 +627,9 @@ if (!function_exists('dashboard_data')) {
                 'wan' => $ctx->presentation ? '' : $r['wan'], 'health' => $r['health'], 'health_grade' => $r['health_grade'], 'health_tip' => $r['health_tip'],
                 'scan' => $grade ? ['grade' => $grade, 'old' => (time() - strtotime($r['scan_at'])) / 86400 > 30, 'score' => (int)$r['scan_score'],
                                     'risk' => (string)$r['scan_risk'], 'at' => substr((string)$r['scan_at'], 0, 10), 'report_id' => (int)$r['scan_report_id']] : null,
-                'memory' => $r['memory'], 'disk' => $r['disk'], 'cpu' => null,
+                'memory' => $r['memory'], 'disk' => $r['disk'],
+                // 3.111.0: utilisation from agent 1.9.3 when it is recent; null ("n/a") otherwise.
+                'cpu' => isset($r['cpu_percent'], $r['cpu_at']) && $r['cpu_percent'] !== null && strtotime((string)$r['cpu_at']) > time() - 900 ? (float)$r['cpu_percent'] : null,
                 'gateway' => ['total' => $r['gw_total'], 'down' => $r['gw_down']], 'vpn' => ['total' => $r['vpn_total'], 'down' => $r['vpn_down'], 'monitored_down' => $r['vpn_monitored_down']],
                 'updates' => (int)$r['updates_available'] === 1, 'reboot' => (int)$r['reboot_required'] === 1, 'available_version' => $r['available_version'] ?: '',
                 'backup' => ['status' => $r['last_backup_status'] ?: '', 'at' => dash_ts($r['last_backup_at'])], 'drift' => $r['drift'],
@@ -1211,6 +1214,67 @@ if (!function_exists('dashboard_data')) {
                          array_values(array_filter($ctx->fleet($filters), fn($r) => (int)$r['updates_available'] === 1)));
         return dash_fleet_table($rows, [['key' => 'fw', 'label' => 'Firewall'], ['key' => 'cur', 'label' => 'Running'], ['key' => 'new', 'label' => 'Available'], ['key' => 'reboot', 'label' => 'Reboot']],
                                 (int)($cfg['rows'] ?? 10), 'Every firewall is up to date.');
+    }
+
+    // --- 3.111.0 (agent 1.9.3 telemetry, roadmap ui.dashboard_telemetry) ----------------------------------------------
+
+    function dashboard_provider_dns_health(DashCtx $ctx, array $cfg, array $params, array $filters): array
+    {
+        $fleet = $ctx->fleet($filters);
+        $ids = array_map(fn($r) => (int)$r['id'], $fleet);
+        $dns = [];
+        if ($ids) {
+            $q = db()->query('SELECT firewall_id, ok, response_ms, failing_since, checked_at FROM firewall_dns_health WHERE firewall_id IN (' . implode(',', $ids) . ')');
+            foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $d) { $dns[(int)$d['firewall_id']] = $d; }
+        }
+        $rows = [];
+        foreach ($fleet as $r) {
+            $d = $dns[(int)$r['id']] ?? null;
+            if (!$d) {
+                $rows[] = ['sort' => 2, 'cells' => ['fw' => dash_fw_cell($r), 'state' => dash_cell('Not reported', null), 'ms' => dash_cell('-'), 'at' => dash_cell('Agent 1.9.3 or later')]];
+                continue;
+            }
+            $stale = strtotime($d['checked_at']) < time() - 1800;
+            $rows[] = ['sort' => (int)$d['ok'] ? 1 : 0, 'cells' => [
+                'fw' => dash_fw_cell($r),
+                'state' => (int)$d['ok'] ? dash_cell($stale ? 'Answering (stale)' : 'Answering', $stale ? 'warning' : 'success')
+                                        : dash_cell('Failing' . ($d['failing_since'] ? ' since ' . substr((string)$d['failing_since'], 0, 16) : ''), 'danger'),
+                'ms' => dash_cell($d['response_ms'] !== null ? $d['response_ms'] . ' ms' : '-', $d['response_ms'] !== null && (int)$d['response_ms'] > 500 ? 'warning' : null),
+                'at' => dash_cell(substr((string)$d['checked_at'], 0, 16)),
+            ]];
+        }
+        usort($rows, fn($a, $b) => $a['sort'] <=> $b['sort']);
+        return dash_fleet_table(array_map(fn($r) => ['cells' => $r['cells']], $rows),
+            [['key' => 'fw', 'label' => 'Firewall'], ['key' => 'state', 'label' => 'Resolver'], ['key' => 'ms', 'label' => 'Response'], ['key' => 'at', 'label' => 'Checked']],
+            (int)($cfg['rows'] ?? 10), 'No firewalls.');
+    }
+
+    function dashboard_provider_package_updates(DashCtx $ctx, array $cfg, array $params, array $filters): array
+    {
+        $fleet = $ctx->fleet($filters);
+        $ids = array_map(fn($r) => (int)$r['id'], $fleet);
+        $pk = []; $checked = [];
+        if ($ids) {
+            foreach (db()->query('SELECT firewall_id, name, current_version, new_version FROM firewall_package_updates WHERE firewall_id IN (' . implode(',', $ids) . ') ORDER BY name')->fetchAll(PDO::FETCH_ASSOC) as $p) {
+                $pk[(int)$p['firewall_id']][] = $p;
+            }
+            foreach (db()->query('SELECT id, packages_checked_at FROM firewalls WHERE id IN (' . implode(',', $ids) . ')')->fetchAll(PDO::FETCH_KEY_PAIR) as $id => $at) {
+                $checked[(int)$id] = $at;
+            }
+        }
+        $rows = [];
+        foreach ($fleet as $r) {
+            $list = $pk[(int)$r['id']] ?? [];
+            if (!$list) { continue; }
+            $names = implode(', ', array_map(fn($p) => $p['name'] . ' ' . $p['new_version'], array_slice($list, 0, 4))) . (count($list) > 4 ? ' +' . (count($list) - 4) . ' more' : '');
+            $rows[] = ['cells' => ['fw' => dash_fw_cell($r), 'n' => dash_cell((string)count($list), 'warning'), 'pk' => dash_cell($names),
+                                   'at' => dash_cell(substr((string)($checked[(int)$r['id']] ?? ''), 0, 16))]];
+        }
+        $reported = count(array_filter($checked));
+        $empty = $reported === 0 ? 'No firewall reports package updates yet (agent 1.9.3 or later).'
+               : 'No package updates on the ' . $reported . ' firewall' . ($reported === 1 ? '' : 's') . ' that report them.';
+        return dash_fleet_table($rows, [['key' => 'fw', 'label' => 'Firewall'], ['key' => 'n', 'label' => 'Updates'], ['key' => 'pk', 'label' => 'Packages'], ['key' => 'at', 'label' => 'Checked']],
+                                (int)($cfg['rows'] ?? 10), $empty);
     }
 
     function dashboard_provider_reboots(DashCtx $ctx, array $cfg, array $params, array $filters): array

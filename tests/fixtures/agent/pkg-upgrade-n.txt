@@ -1,0 +1,13 @@
+Updating OPNsense repository catalogue...
+OPNsense repository is up to date.
+All repositories are up to date.
+Checking for upgrades (60 candidates): .......... done
+Processing candidates (60 candidates): . done
+The following 3 package(s) will be affected (of 0 checked):
+
+Installed packages to be UPGRADED:
+	opnsense: 26.7.11 -> 26.7.11p1 [OPNsense]
+	unbound: 1.26.2_1 -> 1.26.3 [OPNsense]
+	vectorscan: 5.4.14 -> 5.4.14_1 [OPNsense]
+
+Number of packages to be upgraded: 3

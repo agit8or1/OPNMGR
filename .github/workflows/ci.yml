@@ -633,6 +633,10 @@ jobs:
       - name: Bandwidth test suite
         run: php tests/speedtest_test.php
 
+      # 3.111.0: agent 1.9.3 CPU / DNS / package telemetry - parsers on production output, background pkg refresher.
+      - name: Agent telemetry suite
+        run: php tests/agent_telemetry_test.php
+
       # 3.108.1: the remote-access popup must not exhaust PHP-FPM (session lock held across endless event streams).
       - name: Tunnel session suite
         run: php tests/tunnel_session_test.php

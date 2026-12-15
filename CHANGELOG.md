@@ -6,6 +6,22 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.111.0
+**Released**: December 14, 2026 | **Agent**: v1.9.3 (published, held) | **pfSense agent**: v1.0.2 (published, held)
+
+### Added
+- Agent 1.9.3 reports CPU utilisation (since the previous check-in, not the load average), whether the firewall's own
+  resolver answers and how fast, and the packages with an update (`pkg upgrade -n`, at most every six hours, in the
+  background so a check-in never waits).
+- Dashboard: the firewall list's CPU column shows utilisation; the **DNS health** and **Package updates** widgets are
+  available (failing resolvers first, with since when; packages per firewall). Firewalls on older agents say *not
+  reported*. Migration 0056.
+
+### Notes
+- Agent 1.9.3 includes 1.9.2 (secrets off the command line, ShellCheck clean); published but held.
+
+---
+
 ## Version 3.110.2
 **Released**: December 14, 2026 | **Agent**: v1.9.2 (published, held) | **pfSense agent**: v1.0.2 (published, held)
 
