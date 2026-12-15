@@ -6,6 +6,16 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.117.0
+**Released**: December 14, 2026 | **Agent**: v1.9.3 (published, held) | **pfSense agent**: v1.0.2 (published, held)
+
+### Added
+- Quick Connect responder: another application can start a pairing with OPNManager without a pairing code
+  (`qc_authorize` review page, `qc_exchange` with PKCE, DPoP and source binding, temporary source allowlist; migration
+  0062). The nginx Connect snippet gains `/agit8or-connect/qc-authorize`. Connect stays off unless enabled.
+
+---
+
 ## Version 3.116.0
 **Released**: December 14, 2026 | **Agent**: v1.9.3 (published, held) | **pfSense agent**: v1.0.2 (published, held)
 

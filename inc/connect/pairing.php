@@ -189,6 +189,8 @@ if (!function_exists('connect_create_invitation')) {
             if ($c['role'] === 'initiator') {
                 connect_wipe_keys($connectionId);
             }
+            require_once __DIR__ . '/qc_responder.php';
+            connect_qc_remove_rules($connectionId);   // a rejected Quick Connect attempt keeps no source rule
             connect_audit('connect.pairing.local_rejected', $connectionId, "Pairing with {$c['peer_display_name']} rejected by {$actor}");
             return;
         }

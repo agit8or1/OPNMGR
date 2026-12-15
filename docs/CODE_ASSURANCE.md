@@ -39,7 +39,7 @@ New findings fail CI; existing ones are recorded and should only go down.
 | PHPStan | `phpstan-baseline.neon`, **153** (176 in 3.94.0) | `arguments.count`: different test scripts define global helpers with the same name (`checkin`, `check`, `row`). The 23 entries caused by `scripts/manage_ssh_access.php` defining its own `queue_firewall_command` went in 3.98.0, when that private copy was renamed. 42 `function.void`: test helpers' results compared. The rest: unused closure `use` variables, `??` on always-set variables, a few "might not be defined" in legacy include files. |
 | ShellCheck | `scripts/ci/shellcheck-baseline.json`, **172** | All in `agent.sh`: 87 SC2046 (unquoted command substitution), 85 SC2155 (declare and assign together). Tracked as roadmap item `agent.shell_quality`. |
 | ESLint | none | The tree is clean. |
-| Gitleaks | 2 line-shape allowlists, 1 fingerprint | See [secret scanning](#secret-scanning). |
+| Gitleaks | 3 line-shape allowlists, 1 fingerprint | See [secret scanning](#secret-scanning). |
 
 Regenerate a baseline only to remove fixed entries:
 `php phpstan.phar analyse -c phpstan.neon.dist --generate-baseline phpstan-baseline.neon` and
@@ -100,6 +100,15 @@ recorded here only by shape:
 | `lib/agit8or-connect/PIN.json` | 5 | SHA-256 hashes of vendored files (`Keys.php`, `Tokens.php`, ...) | Allowlisted by line shape: `"<path>.<ext>": "<64 hex>"` |
 | `tests/ai_redaction_test.php:32` | 1 | Private-key rule on a decoded `<prv>` stub in a sample `config.xml`: 36 base64 characters (27 bytes), too short to hold any key | Fingerprint in `.gitleaksignore` (it fails again if the line moves) |
 | `tests/` (5 files) | 6 | Synthetic tokens used to test redaction and integration secrets | `gitleaks:allow` on the line |
+
+### Review of the 2026-12-14 findings (3.117.0)
+
+76 `jwt` findings in `tests/fixtures/agit8or-connect-qc/` (`qc-exchange.json` 52, `qc-invitation.json` 21,
+`qc-transcript.json` 3): the published agit8or-connect Quick Connect test vectors, copied byte-identical or trimmed
+(hashes in the fixture README). Each is a signed JWS test message (invitation, accept, DPoP proof, exchange) made with
+TEST-ONLY keys; a JWS carries a signature, not a secret. Allowlisted by line shape: one of the vector member names
+(`accept_jws`, `dpop`, `exchange`, `exchange_jws`, `invitation_jws`, `jws`) holding exactly one compact JWS. The
+vector files hold no private keys in other shapes, and a secret in any other shape in those files is still reported.
 
 Git history adds 29 matches in documentation deleted in February 2026:
 - an `X-Agent-Key` value used by the 2.x agent;

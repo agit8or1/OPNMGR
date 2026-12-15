@@ -1,4 +1,4 @@
-# Gitleaks configuration (3.94.0). The default rule set, plus two line-shape allowlists and one fingerprint for reviewed false positives.
+# Gitleaks configuration (3.94.0). The default rule set, plus three line-shape allowlists and one fingerprint for reviewed false positives.
 #
 # Each allowlist matches one exact line shape (regexTarget = "line"), never a whole file, so a real secret added to
 # the same file is still reported. Gitleaks 8.30 treated a `paths` entry as a file-wide exclusion even with
@@ -21,3 +21,8 @@ regexes = ['''^\s*INSERT IGNORE INTO `schema_migrations` \(`migration`, `checksu
 description = "Vendored agit8or-connect PIN.json: SHA-256 hashes keyed by a file path with an extension"
 regexTarget = "line"
 regexes = ['''^\s*"[A-Za-z0-9_-]+(/[A-Za-z0-9_.-]+)*\.(php|json|md|ts|js|sql|txt)": "[0-9a-f]{64}",?\s*$''']
+
+[[allowlists]]
+description = "Vendored agit8or-connect Quick Connect test vectors (3.117.0): signed JWS test messages (public, made with TEST-ONLY keys) under the vector files' own member names"
+regexTarget = "line"
+regexes = ['''^\s*"(accept_jws|dpop|exchange|exchange_jws|invitation_jws|jws)": "eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+",?\s*$''']
