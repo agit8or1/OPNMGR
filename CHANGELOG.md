@@ -6,6 +6,16 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.113.1
+**Released**: December 14, 2026 | **Agent**: v1.9.3 (published, held) | **pfSense agent**: v1.0.2 (published, held)
+
+### Changed
+- The old GeoIP Blocking page, which stored country rules but never applied them, now opens Geographic restrictions
+  (the enforced Security Center feature). Where old rules exist it lists them with buttons that open the new form with
+  those countries filled in. The settings shortcut points to the enforced page.
+
+---
+
 ## Version 3.113.0
 **Released**: December 14, 2026 | **Agent**: v1.9.3 (published, held) | **pfSense agent**: v1.0.2 (published, held)
 

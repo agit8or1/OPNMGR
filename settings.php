@@ -660,9 +660,9 @@ include __DIR__ . '/inc/header.php';
         <div class="mb-2">
           <i class="fas fa-globe fa-2x text-danger"></i>
         </div>
-        <h6 class="card-title">GeoIP Blocking</h6>
-        <p class="card-text text-muted small">Country-based blocking</p>
-        <a href="geoip_blocking.php" class="btn btn-danger btn-sm w-100">
+        <h6 class="card-title">Geographic restrictions</h6>
+        <p class="card-text text-muted small">Country-based blocking (Security Center)</p>
+        <a href="security_geo.php" class="btn btn-danger btn-sm w-100">
           <i class="fas fa-ban me-1"></i>Configure
         </a>
       </div>

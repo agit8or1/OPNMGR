@@ -1,334 +1,46 @@
 <?php
+/**
+ * Legacy GeoIP blocking (roadmap policy.geoip), retired in 3.113.1.
+ *
+ * This page stored country rules in geoip_blocks but nothing ever applied them - not the manager, not the firewalls. The
+ * enforced replacement is Security Center > Geographic restrictions (security_geo.php, 3.90.0): a country list served
+ * to each firewall as a URL-table alias plus a block rule, through the reviewed policy pipeline. This page now sends
+ * people there, and, where old rules exist, lists them with a link that opens the enforced form prefilled.
+ */
 require_once __DIR__ . '/inc/bootstrap.php';
 requireLogin();
 requireAdmin();
 
-$notice = '';
-
-// Handle POST actions
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!csrf_verify($_POST['csrf'] ?? '')) {
-        $notice = 'Bad CSRF';
-    } else {
-        // Add country block
-        if (!empty($_POST['add_block'])) {
-            $country_code = strtoupper(trim($_POST['country_code'] ?? ''));
-            $country_name = trim($_POST['country_name'] ?? '');
-            $action = $_POST['action'] ?? 'block';
-            $description = trim($_POST['description'] ?? '');
-
-            if (strlen($country_code) === 2 && !empty($country_name)) {
-                try {
-                    $stmt = db()->prepare('INSERT INTO geoip_blocks (country_code, country_name, action, description, enabled) VALUES (?, ?, ?, ?, 1)');
-                    $stmt->execute([$country_code, $country_name, $action, $description]);
-                    $notice = 'Country block added successfully.';
-                } catch (PDOException $e) {
-                    if ($e->getCode() == 23000) {
-                        $notice = 'This country is already in the list.';
-                    } else {
-                        error_log("geoip_blocking.php error: " . $e->getMessage());
-                        $notice = 'An internal error occurred.';
-                    }
-                }
-            } else {
-                $notice = 'Invalid country code or name.';
-            }
-        }
-
-        // Toggle enabled status
-        if (!empty($_POST['toggle_block'])) {
-            $id = (int)$_POST['block_id'];
-            $stmt = db()->prepare('UPDATE geoip_blocks SET enabled = NOT enabled WHERE id = ?');
-            $stmt->execute([$id]);
-            $notice = 'Block status updated.';
-        }
-
-        // Delete block
-        if (!empty($_POST['delete_block'])) {
-            $id = (int)$_POST['block_id'];
-            $stmt = db()->prepare('DELETE FROM geoip_blocks WHERE id = ?');
-            $stmt->execute([$id]);
-            $notice = 'Country block removed.';
-        }
-    }
+$legacy = [];
+try {
+    $legacy = db()->query('SELECT country_code, country_name, action, description, enabled FROM geoip_blocks ORDER BY action, country_code')->fetchAll(PDO::FETCH_ASSOC);
+} catch (Throwable $e) {
+    $legacy = [];
 }
+if (!$legacy) {
+    header('Location: /security_geo.php', true, 302);
+    exit;
+}
+$h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+$block = array_values(array_filter($legacy, fn($r) => $r['action'] !== 'allow'));
+$allow = array_values(array_filter($legacy, fn($r) => $r['action'] === 'allow'));
+$link = fn(string $preset, array $rows) => '/security_geo.php?' . http_build_query(['preset' => $preset, 'countries' => array_column($rows, 'country_code')]);
 
-// Load existing blocks
-$blocks = db()->query('SELECT * FROM geoip_blocks ORDER BY country_name ASC')->fetchAll(PDO::FETCH_ASSOC);
-
-// Common countries list
-$common_countries = [
-    'CN' => 'China',
-    'RU' => 'Russia',
-    'KP' => 'North Korea',
-    'IR' => 'Iran',
-    'IN' => 'India',
-    'BR' => 'Brazil',
-    'VN' => 'Vietnam',
-    'BD' => 'Bangladesh',
-    'PK' => 'Pakistan',
-    'UA' => 'Ukraine',
-    'TR' => 'Turkey',
-    'ID' => 'Indonesia',
-    'TH' => 'Thailand',
-    'PH' => 'Philippines',
-    'RO' => 'Romania',
-    'BG' => 'Bulgaria',
-    'MX' => 'Mexico',
-    'CO' => 'Colombia',
-    'AR' => 'Argentina',
-    'ZA' => 'South Africa',
-    'EG' => 'Egypt',
-    'NG' => 'Nigeria',
-    'KE' => 'Kenya',
-    'MA' => 'Morocco',
-    'US' => 'United States',
-    'CA' => 'Canada',
-    'GB' => 'United Kingdom',
-    'DE' => 'Germany',
-    'FR' => 'France',
-    'IT' => 'Italy',
-    'ES' => 'Spain',
-    'NL' => 'Netherlands',
-    'AU' => 'Australia',
-    'JP' => 'Japan',
-    'KR' => 'South Korea',
-    'SG' => 'Singapore',
-];
-
+$page_title = 'GeoIP blocking (retired)';
 include __DIR__ . '/inc/header.php';
 ?>
-
-<style>
-.quick-add-section {
-  margin-top: 1rem;
-}
-
-.badge-enabled {
-  background-color: var(--cs-color-status-success-subtle);
-}
-
-.badge-disabled {
-  background-color: var(--cs-color-bg-sunken);
-}
-
-.country-flag {
-  font-size: 1.5rem;
-  margin-right: 0.5rem;
-}
-
-.quick-add-btn {
-  margin: 2px;
-  font-size: 0.8rem;
-  padding: 0.25rem 0.5rem;
-}
-</style>
-
-<div class="container-fluid">
-    <div class="row mb-3">
-        <div class="col-md-12">
-            <h4><i class="fas fa-globe me-2"></i>GeoIP Blocking for OPNManager</h4>
-            <div class="alert alert-danger">
-                <i class="fas fa-exclamation-triangle me-2"></i>
-                <strong>Not enforced.</strong> The country rules on this page are stored, but nothing applies them yet:
-                not this management panel and not your firewalls. Restrict access with your firewall or web server until
-                enforcement ships (roadmap item <code>policy.geoip</code>).
-            </div>
-        </div>
-    </div>
-
-    <?php if ($notice): ?>
-        <div class="alert alert-info alert-dismissible fade show" role="alert">
-            <?php echo htmlspecialchars($notice); ?>
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    <?php endif; ?>
-
-    <div class="row">
-        <!-- Add Country Block Form -->
-        <div class="col-md-4">
-            <div class="card card">
-                <div class="card-header">
-                    <h5 class="card-title mb-0"><i class="fas fa-plus-circle me-2"></i>Add Country Block</h5>
-                </div>
-                <div class="card-body">
-                    <form method="post">
-                        <input type="hidden" name="csrf" value="<?php echo csrf_token(); ?>">
-
-                        <div class="mb-3">
-                            <label for="country_select" class="form-label">Quick Select</label>
-                            <select id="country_select" class="form-select" onchange="selectCountry(this.value)">
-                                <option value="">-- Select a country --</option>
-                                <?php foreach ($common_countries as $code => $name): ?>
-                                    <option value="<?php echo $code . '|' . $name; ?>"><?php echo htmlspecialchars($name); ?> (<?php echo $code; ?>)</option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="country_code" class="form-label">Country Code (ISO 3166-1 alpha-2)</label>
-                            <input type="text" class="form-control" id="country_code" name="country_code"
-                                   placeholder="e.g., CN" maxlength="2" required style="text-transform: uppercase;">
-                            <small class="form-text text-muted">2-letter country code (e.g., CN for China, RU for Russia)</small>
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="country_name" class="form-label">Country Name</label>
-                            <input type="text" class="form-control" id="country_name" name="country_name"
-                                   placeholder="e.g., China" required>
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="action" class="form-label">Action</label>
-                            <select class="form-select" id="action" name="action">
-                                <option value="block">Block (Deny traffic)</option>
-                                <option value="allow">Allow (Whitelist)</option>
-                            </select>
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="description" class="form-label">Description (Optional)</label>
-                            <textarea class="form-control" id="description" name="description"
-                                      rows="2" placeholder="Reason for this block..."></textarea>
-                        </div>
-
-                        <button type="submit" name="add_block" class="btn btn-danger w-100">
-                            <i class="fas fa-ban me-2"></i>Add Block
-                        </button>
-                    </form>
-
-                    <hr class="my-3">
-
-                    <div>
-                        <h6 class="mb-2">Quick Add Common Blocks</h6>
-                        <div class="d-flex flex-wrap">
-                            <?php
-                            $quick_blocks = ['CN' => 'China', 'RU' => 'Russia', 'KP' => 'N. Korea', 'IR' => 'Iran', 'IN' => 'India', 'VN' => 'Vietnam'];
-                            foreach ($quick_blocks as $code => $name):
-                            ?>
-                                <button type="button" class="btn btn-sm btn-outline-danger quick-add-btn"
-                                        onclick="quickAdd('<?php echo $code; ?>', '<?php echo $name; ?>')">
-                                    <?php echo $name; ?>
-                                </button>
-                            <?php endforeach; ?>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Current Blocks List -->
-        <div class="col-md-8">
-            <div class="card card">
-                <div class="card-header">
-                    <h5 class="card-title mb-0"><i class="fas fa-list me-2"></i>Active Country Blocks (<?php echo count($blocks); ?>)</h5>
-                </div>
-                <div class="card-body">
-                    <?php if (empty($blocks)): ?>
-                        <div class="alert alert-info">
-                            <i class="fas fa-info-circle me-2"></i>No country blocks configured. Add countries to block using the form.
-                        </div>
-                    <?php else: ?>
-                        <div class="table-responsive">
-                            <table class="table table-striped table-hover">
-                                <thead>
-                                    <tr>
-                                        <th>Country</th>
-                                        <th>Code</th>
-                                        <th>Action</th>
-                                        <th>Status</th>
-                                        <th>Description</th>
-                                        <th>Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <?php foreach ($blocks as $block): ?>
-                                        <tr class="<?php echo $block['enabled'] ? '' : 'table-secondary'; ?>">
-                                            <td>
-                                                <strong><?php echo htmlspecialchars($block['country_name']); ?></strong>
-                                            </td>
-                                            <td>
-                                                <span class="badge bg-secondary"><?php echo htmlspecialchars($block['country_code']); ?></span>
-                                            </td>
-                                            <td>
-                                                <?php if ($block['action'] === 'block'): ?>
-                                                    <span class="badge bg-danger"><i class="fas fa-ban me-1"></i>Block</span>
-                                                <?php else: ?>
-                                                    <span class="badge bg-success"><i class="fas fa-check me-1"></i>Allow</span>
-                                                <?php endif; ?>
-                                            </td>
-                                            <td>
-                                                <?php if ($block['enabled']): ?>
-                                                    <span class="badge badge-enabled"><i class="fas fa-check-circle me-1"></i>Enabled</span>
-                                                <?php else: ?>
-                                                    <span class="badge badge-disabled"><i class="fas fa-pause-circle me-1"></i>Disabled</span>
-                                                <?php endif; ?>
-                                            </td>
-                                            <td>
-                                                <small class="text-muted"><?php echo htmlspecialchars($block['description'] ?: '-'); ?></small>
-                                            </td>
-                                            <td>
-                                                <form method="post" class="d-inline">
-                                                    <input type="hidden" name="csrf" value="<?php echo csrf_token(); ?>">
-                                                    <input type="hidden" name="block_id" value="<?php echo $block['id']; ?>">
-                                                    <button type="submit" name="toggle_block" class="btn btn-sm btn-warning"
-                                                            title="<?php echo $block['enabled'] ? 'Disable' : 'Enable'; ?>">
-                                                        <i class="fas fa-<?php echo $block['enabled'] ? 'pause' : 'play'; ?>"></i>
-                                                    </button>
-                                                </form>
-                                                <form method="post" class="d-inline" data-confirm="Delete this country block?">
-                                                    <input type="hidden" name="csrf" value="<?php echo csrf_token(); ?>">
-                                                    <input type="hidden" name="block_id" value="<?php echo $block['id']; ?>">
-                                                    <button type="submit" name="delete_block" class="btn btn-sm btn-danger" title="Delete">
-                                                        <i class="fas fa-trash"></i>
-                                                    </button>
-                                                </form>
-                                            </td>
-                                        </tr>
-                                    <?php endforeach; ?>
-                                </tbody>
-                            </table>
-                        </div>
-                    <?php endif; ?>
-                </div>
-            </div>
-
-            <!-- Information Card -->
-            <div class="card card mt-3">
-                <div class="card-body">
-                    <h6><i class="fas fa-info-circle me-2"></i>How GeoIP Blocking Works for OPNManager</h6>
-                    <ul class="mb-0">
-                        <li><strong>OPNManager Access Only:</strong> These rules control access to THIS management panel, NOT your firewall clients</li>
-                        <li><strong>Geolocation:</strong> Uses IP address geolocation databases to identify traffic origin</li>
-                        <li><strong>Enforcement:</strong> Blocks are enforced on the OPNManager server using iptables/nftables</li>
-                        <li><strong>Block Action:</strong> Denies access to OPNManager from specified countries</li>
-                        <li><strong>Allow Action:</strong> Whitelists a country (overrides global blocks)</li>
-                        <li><strong>Firewall GeoIP:</strong> To block countries on your OPNsense firewalls, use the firewall's own GeoIP settings</li>
-                    </ul>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<script>
-function selectCountry(value) {
-    if (value) {
-        const [code, name] = value.split('|');
-        document.getElementById('country_code').value = code;
-        document.getElementById('country_name').value = name;
-    }
-}
-
-function quickAdd(code, name) {
-    document.getElementById('country_code').value = code;
-    document.getElementById('country_name').value = name;
-    document.getElementById('action').value = 'block';
-    document.getElementById('description').value = 'Common threat source - automatically added';
-
-    // Scroll to form
-    document.getElementById('country_code').focus();
-}
-</script>
-
+<div class="page-header"><h1>GeoIP blocking (retired)</h1>
+  <div class="page-actions"><a class="btn btn-primary" href="/security_geo.php">Open Geographic restrictions</a></div>
+  <p class="page-description">These country rules were stored here but never applied to any firewall. Geographic restrictions in the Security Center
+    apply them, after review and approval. Use the buttons to open the new form with these countries filled in.</p></div>
+<section class="card" aria-labelledby="lg-title"><div class="card-header"><h2 class="section-title mb-0" id="lg-title">Stored rules</h2></div>
+  <div class="table-responsive"><table class="table table-sm mb-0">
+    <thead><tr><th scope="col">Country</th><th scope="col">Rule</th><th scope="col">Description</th></tr></thead><tbody>
+    <?php foreach ($legacy as $r): ?><tr><td><?= $h($r['country_name']) ?> (<?= $h($r['country_code']) ?>)</td>
+      <td><?= $r['action'] === 'allow' ? 'Allow' : 'Block' ?><?= (int)$r['enabled'] ? '' : ' <span class="text-muted">(off)</span>' ?></td><td class="small"><?= $h($r['description']) ?></td></tr><?php endforeach; ?>
+  </tbody></table></div>
+  <div class="card-body d-flex gap-2 flex-wrap">
+    <?php if ($block): ?><a class="btn btn-secondary btn-sm" href="<?= $h($link('custom', $block)) ?>">Convert the <?= count($block) ?> blocked countr<?= count($block) === 1 ? 'y' : 'ies' ?></a><?php endif; ?>
+    <?php if ($allow): ?><a class="btn btn-secondary btn-sm" href="<?= $h($link('selected', $allow)) ?>">Convert the <?= count($allow) ?> allowed countr<?= count($allow) === 1 ? 'y' : 'ies' ?></a><?php endif; ?>
+  </div></section>
 <?php include __DIR__ . '/inc/footer.php'; ?>
