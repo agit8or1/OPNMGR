@@ -707,9 +707,11 @@
     },
     {
       "id": "security.tunnel_origin", "category": "security", "title": "Serve tunnelled firewall UIs from a separate origin",
-      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "tunnel_proxy.php serves the firewall's web UI on the manager's own origin. Not started.",
-      "blockedBy": "Needs a dedicated hostname with its own DNS record and certificate."
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.115.0: with the setting tunnel_origin_url (scripts/set_tunnel_origin.php; https DNS name only) the firewall UI is served only on that origin. The manager origin checks login, ownership and scope as before, then hands over with a one-time token (60 s, bound to session, user and path, stored hashed, audited); the tunnel origin redeems it once into a host-only Secure/HttpOnly grant cookie valid while the tunnel session is, accepts only that cookie (never the manager session), and answers 404 for every other page, API and agent endpoint. Off by default; nothing changes while off. Production is not configured: it needs a DNS name, certificate and web server block (docs/TUNNEL_ORIGIN.md), so it is not validated.",
+      "blockedBy": "Needs a dedicated hostname with its own DNS record and certificate before it can be turned on in production.",
+      "implementation": ["inc/tunnel_origin.php", "tunnel_origin_handoff.php", "tunnel_proxy.php", "scripts/set_tunnel_origin.php", "docs/TUNNEL_ORIGIN.md"],
+      "tests": ["tests/tunnel_origin_test.php"]
     },
     {
       "id": "security.sso", "category": "security", "title": "Single sign-on (OIDC, SAML or LDAP)",

@@ -6,6 +6,19 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.115.0
+**Released**: December 14, 2026 | **Agent**: v1.9.3 (published, held) | **pfSense agent**: v1.0.2 (published, held)
+
+### Added
+- Separate origin for firewall web UIs: with a tunnel origin configured, remote access serves the firewall UI only on
+  that DNS name after a one-time hand-over, and no OPNManager page answers there. Off until configured; see
+  docs/TUNNEL_ORIGIN.md (migration 0063).
+
+### Changed
+- `scripts/deploy.sh` no longer copies `.claude/` (local tool folders) to the live installation.
+
+---
+
 ## Version 3.114.0
 **Released**: December 14, 2026 | **Agent**: v1.9.3 (published, held) | **pfSense agent**: v1.0.2 (published, held)
 

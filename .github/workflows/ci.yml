@@ -641,6 +641,10 @@ jobs:
       - name: Tunnel session suite
         run: php tests/tunnel_session_test.php
 
+      # 3.115.0: separate origin for firewall web UIs (security.tunnel_origin): hand-over, grant cookie, 404 elsewhere.
+      - name: Tunnel origin suite
+        run: php tests/tunnel_origin_test.php
+
       # Until 2026-11-30 these 34 suites existed but no workflow ran them, so
       # policy templates, VPN topology, customer reports, integrations and the
       # agent lifecycle had no CI coverage at all. docs/roadmap.json may only

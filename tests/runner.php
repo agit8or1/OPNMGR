@@ -27,6 +27,9 @@ if (!empty($job['session']) && is_array($job['session'])) {
     $_SESSION = $job['session'];
 }
 
+// Cookies the browser would send (tunnel origin grant, 3.115.0).
+$_COOKIE = is_array($job['cookies'] ?? null) ? $job['cookies'] : [];
+
 // php://input is not writable from CLI, so provide the raw body through a
 // stream wrapper that endpoints reach via file_get_contents('php://input').
 if (!empty($job['body'])) {

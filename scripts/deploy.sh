@@ -35,16 +35,17 @@ sudo rsync -a --delete \
     --exclude='logs/' \
     --exclude='node_modules/' \
     --exclude='.phpstan-cache/' \
+    --exclude='.claude/' \
     "$SRC" "$DEST"
 
 echo "deployed $(cat "${SRC}VERSION" 2>/dev/null || echo '?') to ${DEST}"
 
 # Anything left differing, excluding the paths above, is drift worth seeing.
-if diff -rq --exclude='.git' --exclude='keys' --exclude='.env' --exclude='logs' --exclude='node_modules' --exclude='.phpstan-cache' \
+if diff -rq --exclude='.git' --exclude='keys' --exclude='.env' --exclude='logs' --exclude='node_modules' --exclude='.phpstan-cache' --exclude='.claude' \
         "$SRC" "$DEST" >/dev/null 2>&1; then
     echo "drift: none"
 else
     echo "drift:"
-    diff -rq --exclude='.git' --exclude='keys' --exclude='.env' --exclude='logs' --exclude='node_modules' --exclude='.phpstan-cache' \
+    diff -rq --exclude='.git' --exclude='keys' --exclude='.env' --exclude='logs' --exclude='node_modules' --exclude='.phpstan-cache' --exclude='.claude' \
         "$SRC" "$DEST" 2>/dev/null | head -20
 fi
