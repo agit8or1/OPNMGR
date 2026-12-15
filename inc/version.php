@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-14'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'CPU, DNS and package telemetry'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Security Center: compliance, scheduling, narrower reputation'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,17 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.112.0',
+            'date' => '2026-12-14',
+            'type' => 'minor',
+            'title' => 'Security Center: compliance, scheduling, narrower reputation',
+            'changes' => [
+                'NEW: Security overview: a Settings column shows whether each firewall still matches what OPNManager applied (match, drifted, not applied yet, conflict), and the profile tile counts drifted firewalls',
+                'NEW: Scheduled deployments: an approved profile or template deployment can be given a start time (for example a maintenance window). A fresh backup is requested 15 minutes before, and at the time it is applied with every check of an immediate apply; a refused start is recorded. Migration 0057',
+                'NEW: IP reputation: a minimum confidence per policy, inbound blocking limited to selected destinations and services, and an opt-in alert when managed block rules block more than a set number of packets a day',
+            ]
+        ],
         [
             'version' => '3.111.0',
             'date' => '2026-12-14',

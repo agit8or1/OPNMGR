@@ -193,5 +193,27 @@ foreach ($raisable as $type) {
         'a condition absent from the catalogue cannot be turned off in the UI');
 }
 
+// --- blocked-traffic surge (3.112.0): opt-in, from managed block-rule telemetry ---------------------------
+db()->prepare("INSERT INTO firewalls (hostname, ip_address, hardware_id, status, last_checkin, alerts_enabled) VALUES (?, '10.9.9.9', ?, 'online', NOW(), 1)")
+    ->execute(['__surge_' . bin2hex(random_bytes(3)), md5(random_bytes(8))]);
+$surgeFw = (int)db()->lastInsertId();
+db()->prepare("INSERT INTO firewall_block_daily (firewall_id, day, template_id, obj_key, packets, bytes, log_hits) VALUES (?, CURDATE(), 1, 'ip_reputation__in', 5000, 300000, 40)")->execute([$surgeFw]);
+$runEval = function () use ($surgeFw): array {
+    $o = [];
+    exec('DB_NAME=' . escapeshellarg((string)getenv('DB_NAME')) . ' ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__) . '/cron/evaluate_alerts.php') . ' --dry-run 2>&1', $o);
+    return array_values(array_filter($o, fn($l) => str_contains($l, 'security.blocked_surge') && str_contains($l, "fw={$surgeFw} ")));
+};
+check('blocked surge: opt-in, silent without a threshold', $runEval() === [] && alert_policy_is_opt_in('security.blocked_surge'));
+alert_policy_set('security.blocked_surge', $surgeFw, '', true, '1000', 'test');
+alert_policy_flush_cache();
+$lines = $runEval();
+check('blocked surge: 5,000 blocked today against a 1,000 threshold raises', (bool)array_filter($lines, fn($l) => str_contains($l, 'RAISE') && str_contains($l, '5,000')), implode("\n", $lines));
+alert_policy_set('security.blocked_surge', $surgeFw, '', true, '10000', 'test');
+alert_policy_flush_cache();
+check('blocked surge: below a 10,000 threshold it does not', !array_filter($runEval(), fn($l) => str_contains($l, 'RAISE')));
+alert_policy_clear('security.blocked_surge', $surgeFw, '');
+db()->prepare('DELETE FROM firewall_block_daily WHERE firewall_id = ?')->execute([$surgeFw]);
+db()->prepare('DELETE FROM firewalls WHERE id = ?')->execute([$surgeFw]);
+
 echo "\n{$passed} passed, {$failed} failed\n";
 exit($failed === 0 ? 0 : 1);

@@ -55,6 +55,9 @@ function alert_policy_catalogue(): array
         'gateway.down'          => ['label' => 'Gateway down',                  'scope' => 'object',   'threshold' => null],
         'gateway.degraded'      => ['label' => 'Gateway degraded',              'scope' => 'object',   'threshold' => null],
         'gateway.flapping'      => ['label' => 'Gateway flapping',              'scope' => 'object',   'threshold' => 'count'],
+        // 3.112.0: blocked-traffic surge on OPNManager-managed block rules (IP reputation and other protections), from
+        // agent block telemetry. Opt-in: what counts as a surge depends entirely on the site.
+        'security.blocked_surge' => ['label' => 'Blocked traffic above threshold', 'scope' => 'firewall', 'threshold' => 'packets per day'],
     ];
 }
 
@@ -156,7 +159,7 @@ function alert_policy_threshold(string $type, ?int $firewallId, ?string $objectK
  */
 function alert_policy_is_opt_in(string $type): bool
 {
-    return in_array($type, ['speedtest.slow', 'latency.high'], true);
+    return in_array($type, ['speedtest.slow', 'latency.high', 'security.blocked_surge'], true);
 }
 
 /**

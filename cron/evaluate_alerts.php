@@ -502,6 +502,29 @@ foreach ($firewalls as $fw) {
         }
     }
 
+    // --- blocked-traffic surge (3.112.0, opt-in) ----------------------------
+    // Packets blocked today by OPNManager-managed block rules (agent 1.9.0+ block telemetry). Silent unless a
+    // threshold has been set for this firewall, its customer or the fleet.
+    $surgeLimit = alert_policy_opt_in_threshold('security.blocked_surge', $id);
+    if ($surgeLimit !== null) {
+        try {
+            $bq = db()->prepare('SELECT COALESCE(SUM(packets), 0) FROM firewall_block_daily WHERE firewall_id = ? AND day = CURDATE()');
+            $bq->execute([$id]);
+            $blockedToday = (int)$bq->fetchColumn();
+            if ($blockedToday >= $surgeLimit) {
+                raise('security.blocked_surge', [
+                    'firewall_id' => $id,
+                    'title'  => sprintf('%s blocked %s packets today', $host, number_format($blockedToday)),
+                    'detail' => sprintf('Threshold %s packets per day, managed block rules only.', number_format($surgeLimit)),
+                ]);
+            } else {
+                resolve('security.blocked_surge', $id, null, 'blocked traffic back below threshold');
+            }
+        } catch (Throwable $e) {
+            error_log('evaluate_alerts: blocked surge for firewall ' . $id . ': ' . $e->getMessage());
+        }
+    }
+
     // --- backup failure -----------------------------------------------------
     if ($fw['last_backup_status'] === 'failed') {
         raise('backup.failed', [

@@ -6,6 +6,20 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.112.0
+**Released**: December 14, 2026 | **Agent**: v1.9.3 (published, held) | **pfSense agent**: v1.0.2 (published, held)
+
+### Added
+- Security overview: a **Settings** column shows whether each firewall still matches what OPNManager applied (match,
+  drifted, not applied yet, conflict), and the profile tile counts drifted firewalls.
+- Scheduled deployments: an approved profile or template deployment can be given a start time (for example a
+  maintenance window). A fresh backup is requested 15 minutes before, and at the time it is applied with every check of
+  an immediate apply; a refused start is recorded and not retried. Migration 0057.
+- IP reputation: a minimum confidence per policy, inbound blocking limited to selected destinations and services, and
+  an opt-in alert when managed block rules block more than a set number of packets a day.
+
+---
+
 ## Version 3.111.0
 **Released**: December 14, 2026 | **Agent**: v1.9.3 (published, held) | **pfSense agent**: v1.0.2 (published, held)
 

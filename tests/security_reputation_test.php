@@ -310,4 +310,39 @@ T::ok(!(int)security_feed_get($fUnclear)['enabled'] && str_contains($r['body'], 
 $r = call_endpoint('security_feeds.php', ['method' => 'GET', 'session' => $users['admin']]);
 T::ok(str_contains($r['body'], 'Not for serving to firewalls') && str_contains($r['body'], '>Turn on<') && !str_contains($r['body'], 'redistribution: not allowed'), 'the feeds page states terms in plain words with a Turn on button');
 
+T::group('Minimum confidence, protected destinations and services (3.112.0)');
+// A scored feed: entries with confidence values, as AbuseIPDB provides.
+db()->prepare('INSERT INTO security_feed_providers (slug, name, builtin, redistribution, list_kind, data_types, enabled, category, risk, source_url, last_success_at)
+               VALUES ("rtest-scored", "rtest scored", 0, "own_terms", "block", "ipv4", 1, "reputation", "high", "https://feeds.example.org/s", NOW())')->execute();
+$scoredId = (int)db()->lastInsertId();
+$scored = security_feed_serialize(['60.0.0.1/32' => 95, '60.0.0.2/32' => 60, '60.0.0.3/32' => 20, '60.0.0.4/32' => null]);
+db()->prepare('INSERT INTO security_feed_versions (provider_id, version, status, entry_count, sha256, data, fetched_at, activated_at)
+               VALUES (?, 1, "active", 4, ?, ?, NOW(), NOW())')->execute([$scoredId, hash('sha256', $scored), gzcompress($scored)]);
+$e0 = security_rep_compose($fw, ['feeds' => ['rtest-scored'], 'include_manual' => false]);
+$e75 = security_rep_compose($fw, ['feeds' => ['rtest-scored'], 'include_manual' => false, 'min_confidence' => '75']);
+T::eq(4, count($e0['entries']), 'no minimum: every entry');
+T::ok(in_array('60.0.0.1/32', $e75['entries'], true) && in_array('60.0.0.4/32', $e75['entries'], true) && count($e75['entries']) === 2 && $e75['below_confidence'] === 2,
+      'minimum 75: scored entries below it are dropped and counted; unscored entries are kept');
+$xmlH = file_get_contents("{$FIX}/opnsense-26.7-home-sanitized.xml");
+$objs = function (array $over) use ($mkContent, $ctxFor, $xmlH) {
+    $p = policy_plan($xmlH, $ctxFor($mkContent(array_merge(['direction' => 'inbound', 'lan_interfaces' => []], $over)), 'opnsense'));
+    return [$p, array_values(array_filter($p['changes'] ?? [], fn($c) => in_array($c['kind'] ?? '', ['rule', 'alias'], true)))];
+};
+[$p1, $c1] = $objs([]);
+$in1 = array_values(array_filter($c1, fn($c) => ($c['kind'] ?? '') === 'rule'))[0]['object'] ?? [];
+T::ok($p1['ok'] && ($in1['destination'] ?? '') === 'any' && ($in1['destination_port'] ?? 'x') === '' && ($in1['protocol'] ?? '') === 'any', 'nothing selected: the inbound rule covers everything, as before');
+[$p2, $c2] = $objs(['protect_networks' => ['10.0.0.20'], 'ports' => ['443'], 'protocol' => 'tcp']);
+$in2 = array_values(array_filter($c2, fn($c) => ($c['kind'] ?? '') === 'rule'))[0]['object'] ?? [];
+T::ok($p2['ok'] && $in2['destination'] === '10.0.0.20' && $in2['destination_port'] === '443' && $in2['protocol'] === 'tcp', 'one destination and one port go straight into the rule');
+[$p3, $c3] = $objs(['protect_networks' => ['10.0.0.20', '10.0.5.0/24'], 'ports' => ['443', '8000-8100']]);
+$aliases = array_column(array_map(fn($c) => $c['object'], array_filter($c3, fn($c) => ($c['kind'] ?? '') === 'alias')), 'type', 'name');
+$in3 = array_values(array_filter($c3, fn($c) => ($c['kind'] ?? '') === 'rule'))[0]['object'] ?? [];
+T::ok($p3['ok'] && ($aliases['OPNMGR_REP_DST'] ?? '') === 'network' && ($aliases['OPNMGR_REP_PORTS'] ?? '') === 'port'
+      && $in3['destination'] === 'OPNMGR_REP_DST' && $in3['destination_port'] === 'OPNMGR_REP_PORTS' && $in3['protocol'] === 'tcp/udp',
+      'several destinations and ports become a network alias and a port alias');
+T::eq(0, policy_plan($p3['xml'], $ctxFor($mkContent(['direction' => 'inbound', 'lan_interfaces' => [], 'protect_networks' => ['10.0.0.20', '10.0.5.0/24'], 'ports' => ['443', '8000-8100']]), 'opnsense'))['change_count'],
+      're-planning converges');
+[$pBad] = $objs(['protect_networks' => ['10.0.0.0/33'], 'ports' => ['70000']]);
+T::ok(!$pBad['ok'] && $pBad['errors'], 'an invalid network or port stops the plan with the reason');
+
 exit(T::summary());

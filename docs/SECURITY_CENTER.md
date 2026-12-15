@@ -186,12 +186,25 @@ To unblock, add a manual allow entry. It takes effect at the firewall's next lis
 
 ### Limits
 
-- Blocked-connection counts are not collected: agents do not report pf table hits or firewall logs yet.
-- Feed-specific confidence per policy, selected networks or services, time-based exceptions and alert thresholds are
-  not built.
+- Blocked-connection counts come from agent 1.9.0 block telemetry (3.107.0); per-policy confidence, selected
+  destinations and services, and the blocked-traffic alert from 3.112.0 (above). Time-based exceptions are manual allow
+  entries with an expiry.
 - Never applied to a real firewall yet. Rendering is tested against the four sanitised or synthetic configuration
   fixtures (OPNsense 26.7, pfSense CE 2.7.2, pfSense Plus 25.07); the endpoint and composition against the test
   database.
+
+### Narrowing a policy (3.112.0)
+
+Under *More options* on the IP reputation page:
+
+- **Minimum confidence**: for feeds that score their entries (AbuseIPDB), entries below the chosen score are left out of
+  the list served to the firewall. Entries without a score are always kept.
+- **Protect only these destinations / services**: inbound blocking applies only to traffic towards the listed internal
+  addresses or networks, and the listed ports (with a protocol). Several of either become an alias next to the list
+  alias. Empty means everything, as before. Outbound blocking is not narrowed: it protects clients whatever they reach.
+- **Alert**: *Blocked traffic above threshold* (`security.blocked_surge`) is an opt-in alert condition. Set a number of
+  packets per day for a firewall, customer or the fleet under Alerts; it compares today's packets blocked by
+  OPNManager-managed rules against it.
 
 ## Geographic restrictions (3.90.0)
 
