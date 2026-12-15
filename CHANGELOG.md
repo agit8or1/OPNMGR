@@ -23,6 +23,13 @@ All notable changes to OPNManager are documented here.
 - One-command installer `scripts/install.sh` (`install.installer`) for Ubuntu 22.04/24.04; `sign_release.php` no
   longer needs the database.
 
+### Agent installation
+- Add Firewall: "Install the agent" guide per platform (OPNsense, pfSense CE, pfSense Plus) before and after
+  creating a firewall; one command per platform with the key embedded; OPNsense installs and enrols in one step
+  (`OPNMGR_ENROLL_KEY`); pending firewalls can issue a fresh key. Correct uninstall steps and `--uninstall`.
+- pfSense agent staged and signed like OPNsense (`--platform pfsense`); installer verifies the pinned SHA-256;
+  `check_versions.php` covers the pfSense version references. Not run on a real pfSense device.
+
 ### Removed
 - The fleet-wide Platform compatibility page (`platform_compatibility.php`) and its menu entry; per-firewall
   Capabilities (`firewall_capabilities.php`) stays.

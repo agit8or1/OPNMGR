@@ -229,7 +229,13 @@ T::ok($again['rc'] === 0 && str_contains($again['out'], 'already staged'), 'runn
 T::group('6. Add Firewall: the command, the firewall and its key');
 
 $page = mgr_call($mgr, 'add_firewall_page.php', ['method' => 'GET', 'session' => $admin], $env);
-T::ok(!str_contains($page['body'], 'No install command yet'), 'the warning is gone');
+// Since 3.123.0 the page also has pfSense tabs. Only the OPNsense package is staged here, so any warning left must be
+// the pfSense one (it names the pfSense package and how to stage it); the OPNsense warning is gone.
+preg_match_all('#No install command yet\.</strong>(.*?)</div>#s', $page['body'], $warns);
+$opnWarn = array_filter($warns[1], fn($w) => !str_contains($w, 'pfSense') && !str_contains($w, 'pfsense'));
+T::ok($opnWarn === [], 'the OPNsense warning is gone' . ($opnWarn ? ': ' . strip_tags(reset($opnWarn)) : ''));
+T::ok(count($warns[1]) === 0 || array_filter($warns[1], fn($w) => str_contains($w, '--platform pfsense')) !== [],
+      'what is left is the pfSense package warning, with the staging command');
 $cmd = '';
 if (preg_match('#<code class="d-block p-2 my-1 border rounded">(fetch -o - [^<]+)</code>#', $page['body'], $m)) {
     $cmd = html_entity_decode($m[1], ENT_QUOTES);
