@@ -10,14 +10,14 @@
     'use strict';
 
     function sanitiseKey(key) {
-        return String(key || '').replace(/[^A-Za-z0-9+\/=]/g, '');
+        return String(key || '').replace(/[^A-Za-z0-9+/=]/g, '');
     }
 
     /** Fill every [data-install-fetch] element under root with its command for this key. */
     function fillInstallCommands(root, key) {
         var clean = sanitiseKey(key);
         (root || document).querySelectorAll('[data-install-fetch]').forEach(function (el) {
-            var env = [];
+            var env;
             try { env = JSON.parse(el.getAttribute('data-install-env') || '[]'); } catch (e) { env = []; }
             var target = el.tagName === 'CODE' ? el : el.querySelector('code');
             if (!target) { return; }
