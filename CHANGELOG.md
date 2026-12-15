@@ -23,6 +23,10 @@ All notable changes to OPNManager are documented here.
 - One-command installer `scripts/install.sh` (`install.installer`) for Ubuntu 22.04/24.04; `sign_release.php` no
   longer needs the database.
 
+### Removed
+- The fleet-wide Platform compatibility page (`platform_compatibility.php`) and its menu entry; per-firewall
+  Capabilities (`firewall_capabilities.php`) stays.
+
 ### Not built
 - `integ.m0nitor`: the pinned agit8or-connect catalog defines no m0nitor protocol, events or schemas, so there is
   nothing to build against yet.

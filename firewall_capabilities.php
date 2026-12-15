@@ -99,7 +99,6 @@ include __DIR__ . '/inc/header.php';
         <p class="page-description">
             What OPNManager will do to this firewall, and why. Unknown platforms are read-only; implemented
             but never live-tested operations are "untested" and run only on designated lab devices.
-            <a href="/platform_compatibility.php">Fleet compatibility</a>
         </p>
     </div>
     <?php echo $message; ?>

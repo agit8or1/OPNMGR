@@ -30,8 +30,6 @@ if (!function_exists('opnmgr_nav_model')) {
                 ['label' => 'Fleet updates', 'href' => '/fleet_updates.php', 'icon' => 'fa-arrows-rotate', 'pages' => ['fleet_updates.php'], 'cap' => 'firewall.view'],
                 ['label' => 'Bulk operations', 'href' => '/bulk_operations.php', 'icon' => 'fa-layer-group', 'pages' => ['bulk_operations.php'], 'cap' => 'bulk.operate'],
                 ['label' => 'Customer checks', 'href' => '/customer_checks.php', 'icon' => 'fa-clipboard-check', 'pages' => ['customer_checks.php'], 'cap' => 'customer.view'],
-                ['label' => 'Platform compatibility', 'href' => '/platform_compatibility.php', 'icon' => 'fa-puzzle-piece',
-                 'pages' => ['platform_compatibility.php'], 'cap' => 'platform.view'],
             ]],
             ['id' => 'operations', 'label' => 'Operations', 'icon' => 'fa-bell', 'items' => [
                 ['label' => 'Alerts', 'href' => '/alerts.php', 'icon' => 'fa-bell', 'pages' => ['alerts.php', 'alert_history.php'], 'cap' => null],

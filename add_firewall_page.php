@@ -112,8 +112,7 @@ $customer_names = db()->query('SELECT name FROM customers ORDER BY name')->fetch
                                     <strong>Diagnostics &rarr; Command Prompt</strong> or an SSH shell (option 8):</p>
                                 <code class="d-block p-2 my-1 border rounded" id="pfsenseInstallCmd"></code>
                                 <p class="small text-muted mb-0">The firewall is read-only in OPNManager until its agent has reported the platform.
-                                    pfSense operations are implemented but not yet live-validated; see
-                                    <a href="/platform_compatibility.php">Compatibility</a>.</p>
+                                    pfSense operations are implemented but not yet validated on a real pfSense device.</p>
                                 </div>
                                 </div>
                                 <p class="mt-2 mb-0"><a id="agentEnrollLink" href="#">Open the firewall's page</a> &mdash; it shows as pending until the agent enrolls.</p>

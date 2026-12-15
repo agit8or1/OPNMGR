@@ -60,6 +60,7 @@ function getChangelogEntries($limit = 10) {
                 'NEW: Single sign-on with OpenID Connect (off by default): PKCE, signed ID tokens checked against the provider\'s keys, account linking by verified email, optional provisioning with group-to-role mapping. Local two-factor stays required unless configured otherwise; administrators always keep password sign-in. SAML and LDAP are not built. Migration 0073',
                 'NEW: Firewall certificates through the OPNsense ACME client plugin (HTTP-01 or DNS-01 with encrypted provider credentials), planned and approved like other policy changes; lab firewalls only; never changes the web GUI certificate on its own. Migration 0076',
                 'NEW: Public API completed: customers, sites, backups (with a permission-gated download), command history, acknowledging and resolving alerts, requesting backups and queuing the same agent actions the interface allows, with read-only or read-and-write tokens, idempotency keys and write rate limits. Changing a password or deactivating an account revokes its tokens. Migration 0074',
+                'REMOVED: The fleet-wide Platform compatibility page and its menu entry. Each firewall\'s own Capabilities page is unchanged',
                 'NEW: One-command installer for Ubuntu 22.04 and 24.04 (scripts/install.sh) with a dry run; re-running repairs without replacing secrets or data. Not yet run on a real fresh host',
             ],
         ],

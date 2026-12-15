@@ -67,7 +67,7 @@
       "id": "fleet.pfsense", "category": "fleet", "title": "pfSense CE and Plus managed alongside OPNsense",
       "scope": "current", "development": "complete", "testLevel": "unit", "validation": "none", "readiness": "not_ready",
       "note": "Platform detection, a per-capability matrix and dispatch are implemented and tested with fixtures and stubs. No pfSense device has ever been enrolled; every pfSense capability shows as untested and writes run only on designated lab firewalls.",
-      "implementation": ["inc/platform/adapters.php", "firewall_capabilities.php", "platform_compatibility.php"],
+      "implementation": ["inc/platform/adapters.php", "firewall_capabilities.php"],
       "tests": ["tests/platform_test.php", "tests/platform_checkin_test.php"],
       "docs": "docs/PLATFORMS.md"
     },
