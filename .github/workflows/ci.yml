@@ -504,6 +504,12 @@ jobs:
       - name: VPN hand-made peers suite
         run: php tests/vpn_hand_made_test.php
 
+      # Editing IPsec tunnels and OpenVPN instances made by hand on the firewall (Swanctl and legacy phase 1/2, MVC and
+      # legacy OpenVPN): discovery, validation, the plan changes exactly the edited objects (XPath, C14N), pre-shared key
+      # rotation encrypted and never in a plan, page or log, refusals at plan time, preview, CSRF, permissions.
+      - name: VPN hand-made IPsec and OpenVPN suite
+        run: php tests/vpn_hand_made_other_test.php
+
       # IPsec remote access (road warrior): validation, server certificate, the plan against the 26.7 fixtures (pool,
       # IKEv2 responder, pubkey + EAP-MSCHAPv2, child, EAP secrets, aliases, enc0 and WAN rules), collisions, user and
       # server removal, secrets never stored in clear, pages and roles.
@@ -684,6 +690,11 @@ jobs:
       - name: Agent telemetry suite
         run: php tests/agent_telemetry_test.php
 
+      # secmon.firewall_cve: agent 1.9.4 pkg audit parsers and refresher, signed check-in ingestion, widget, details
+      # page, Security Center, opt-in alert condition.
+      - name: Vulnerable packages suite
+        run: php tests/firewall_vulns_test.php
+
       # 3.108.1: the remote-access popup must not exhaust PHP-FPM (session lock held across endless event streams).
       - name: Tunnel session suite
         run: php tests/tunnel_session_test.php
@@ -744,6 +755,9 @@ jobs:
           php tests/log_analysis_detail_test.php
           php tests/scheduled_scan_test.php
           php tests/dashboard_scan_grade_test.php
+
+      - name: Firewall rule viewer suite (policy.rules_ui)
+        run: php tests/rules_viewer_test.php
 
       - name: Alerting detail suites (policies, certificates, SMTP delivery)
         run: |

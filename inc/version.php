@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-15'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Authorisation hardening'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Rule viewer, hand-made VPN edits, vulnerable packages'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -20,8 +20,8 @@ if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Authorisation ha
 // source bump here tells every agent to fetch a package that does not exist.
 // inc/agent_version.php aliases LATEST_AGENT_VERSION to it; do not redefine it there.
 // scripts/check_versions.php enforces this against the released artifact.
-if (!defined('AGENT_VERSION')) { define('AGENT_VERSION', '1.9.3'); }
-if (!defined('AGENT_VERSION_DATE')) { define('AGENT_VERSION_DATE', '2026-12-14'); }
+if (!defined('AGENT_VERSION')) { define('AGENT_VERSION', '1.9.4'); }
+if (!defined('AGENT_VERSION_DATE')) { define('AGENT_VERSION_DATE', '2026-12-15'); }
 // Oldest manager that can serve AGENT_VERSION (1.8.2 sends Ookla results, which
 // 3.80.0 was the first to accept). Written into signed agent release records;
 // a manager older than this refuses to stage the package.
@@ -50,6 +50,20 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.120.0',
+            'date' => '2026-12-15',
+            'type' => 'minor',
+            'title' => 'Rule viewer, hand-made VPN edits, vulnerable packages',
+            'changes' => [
+                'NEW: Firewall rule viewer (read-only): filter, port forward, outbound and 1:1 NAT rules from the newest backup, with aliases and interface names resolved, filter, search and audited CSV export (Rules link on the firewall page)',
+                'NEW: Edit IPsec tunnels and OpenVPN instances that were made by hand (gateway, networks, enabled, description, IPsec key rotation stored encrypted) through the normal plan and approval, with a before/after preview. Migration 0066',
+                'NEW: Vulnerable packages: agent 1.9.4 runs pkg audit every six hours in the background; dashboard widget, firewall Security tab section, Security Center column and an opt-in alert. Migration 0067',
+                'NOTE: Agent 1.9.4 is published but held; nothing is offered to firewalls until it is promoted',
+                'FIXED: Dashboard firewall inventory: the OS version column was missing at some widget widths, and the table could need a horizontal scroll; less important columns now give way so the table fits (columns you chose yourself are unchanged)',
+                'FIXED: Migrated OPNsense 26.x port forwards no longer show as negated in rule views (empty <not> and <network> elements)',
+            ]
+        ],
         [
             'version' => '3.119.0',
             'date' => '2026-12-15',

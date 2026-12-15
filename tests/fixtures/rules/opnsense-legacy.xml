@@ -1,0 +1,98 @@
+<?xml version="1.0"?>
+<!-- Synthetic OPNsense configuration with legacy <filter> rules and an empty MVC rules section. -->
+<opnsense>
+  <system>
+    <hostname>rv-legacy</hostname>
+    <domain>example.invalid</domain>
+  </system>
+  <interfaces>
+    <wan><if>igb0</if><descr>Internet</descr><enable>1</enable><ipaddr>dhcp</ipaddr></wan>
+    <lan><if>igb1</if><descr>LAN</descr><enable>1</enable><ipaddr>172.16.5.1</ipaddr><subnet>24</subnet></lan>
+  </interfaces>
+  <ifgroups>
+    <ifgroupentry><ifname>Internal</ifname><members>lan</members></ifgroupentry>
+  </ifgroups>
+  <aliases>
+    <alias><name>MgmtHosts</name><type>host</type><address>192.0.2.40 192.0.2.41</address><descr>Admin workstations</descr></alias>
+  </aliases>
+  <filter>
+    <rule uuid="l1">
+      <type>pass</type>
+      <interface>wan</interface>
+      <ipprotocol>inet</ipprotocol>
+      <protocol>tcp</protocol>
+      <source><address>MgmtHosts</address></source>
+      <destination><network>wanip</network><port>22</port></destination>
+      <descr>SSH from admins</descr>
+    </rule>
+    <rule uuid="l2">
+      <type>block</type>
+      <interface>wan</interface>
+      <ipprotocol>inet</ipprotocol>
+      <protocol>any</protocol>
+      <source><any/></source>
+      <destination><any/></destination>
+      <disabled>1</disabled>
+      <descr>Disabled catch-all</descr>
+    </rule>
+    <rule uuid="l3">
+      <type>pass</type>
+      <interface>lan,wan</interface>
+      <floating>yes</floating>
+      <quick>yes</quick>
+      <direction>out</direction>
+      <ipprotocol>inet</ipprotocol>
+      <protocol>udp</protocol>
+      <source><any/></source>
+      <destination><any/><port>53</port></destination>
+      <descr>Floating DNS out</descr>
+    </rule>
+    <rule uuid="l4">
+      <type>pass</type>
+      <interface>Internal</interface>
+      <ipprotocol>inet</ipprotocol>
+      <protocol>any</protocol>
+      <source><network>lan</network></source>
+      <destination><any/></destination>
+      <descr>Group allow</descr>
+    </rule>
+  </filter>
+  <nat>
+    <outbound>
+      <mode>advanced</mode>
+      <rule>
+        <interface>wan</interface>
+        <source><network>172.16.5.0/24</network></source>
+        <sourceport/>
+        <destination><any/></destination>
+        <target/>
+        <descr>LAN to internet</descr>
+      </rule>
+      <rule>
+        <interface>wan</interface>
+        <source><network>172.16.9.0/24</network></source>
+        <destination><any/></destination>
+        <nonat>1</nonat>
+        <disabled>1</disabled>
+        <descr>No NAT lab</descr>
+      </rule>
+    </outbound>
+    <onetoone>
+      <interface>wan</interface>
+      <external>198.51.100.77</external>
+      <source><address>172.16.5.77</address></source>
+      <destination><any/></destination>
+      <descr>Camera NVR</descr>
+    </onetoone>
+  </nat>
+  <OPNsense>
+    <Firewall>
+      <Filter>
+        <rules/>
+        <snatrules/>
+        <npt/>
+        <onetoone/>
+      </Filter>
+    </Firewall>
+  </OPNsense>
+</opnsense>

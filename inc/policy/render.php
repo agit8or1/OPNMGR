@@ -62,6 +62,7 @@ require_once __DIR__ . '/assignment.php';
 require_once __DIR__ . '/render_openvpn.php';
 require_once __DIR__ . '/render_ipsec.php';
 require_once __DIR__ . '/render_wg_edit.php';
+require_once __DIR__ . '/render_vpn_edit.php';
 require_once __DIR__ . '/render_openvpn_s2s.php';
 require_once __DIR__ . '/render_ipsec_ra.php';
 
@@ -721,6 +722,12 @@ if (!function_exists('policy_concrete_objects')) {
                 case 'wireguard_peer_edit':
                     $objects = array_merge($objects, policy_wg_peer_edit_objects($c, $s, $ctx, $errors, $where));
                     break;
+                case 'ipsec_tunnel_edit':
+                    $objects = array_merge($objects, policy_ipsec_tunnel_edit_objects($c, $s, $ctx, $errors, $where));
+                    break;
+                case 'openvpn_instance_edit':
+                    $objects = array_merge($objects, policy_openvpn_instance_edit_objects($c, $s, $ctx, $errors, $where));
+                    break;
                 case 'openvpn_site_to_site':
                     $objects = array_merge($objects, policy_ovpns2s_objects($c, $ctx, $checkIface, $errors, $where));
                     break;
@@ -1046,6 +1053,7 @@ if (!function_exists('policy_plan')) {
                          'ovpn_server' => 'openvpn_remote_access', 'ovpn_remove' => 'openvpn_remote_access',
                          'ipsec_conn' => 'ipsec_site_to_site', 'ipsec_remove' => 'ipsec_site_to_site',
                          'wg_peer_edit' => 'wireguard_peer_edit',
+                         'ipsec_edit' => 'ipsec_tunnel_edit', 'ovpn_edit' => 'openvpn_instance_edit',
                          'ovpns2s_instance' => 'openvpn_site_to_site', 'ovpns2s_remove' => 'openvpn_site_to_site',
                          'ipsec_ra' => 'ipsec_remote_access', 'ipsec_ra_remove' => 'ipsec_remote_access',
                          'dnsbl' => 'dns_blocklist', 'dnsbl_cron' => 'dns_blocklist', 'upnp_off' => 'upnp_disable'][$o['kind']];
@@ -1119,6 +1127,8 @@ if (!function_exists('policy_plan')) {
             policy_plan_openvpn($doc, $root, $tpl, $objects, $plan);
             policy_plan_ipsec($doc, $root, $tpl, $objects, $plan);
             policy_plan_wg_peer_edit($root, $objects, $plan, $ctx);
+            policy_plan_ipsec_tunnel_edit($root, $objects, $plan, $ctx);
+            policy_plan_openvpn_instance_edit($root, $objects, $plan, $ctx);
             policy_plan_ovpn_s2s($doc, $root, $tpl, $objects, $plan);
             policy_plan_ipsec_ra($doc, $root, $tpl, $objects, $plan);
         }

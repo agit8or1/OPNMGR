@@ -145,7 +145,7 @@ if (!function_exists('vpn_hm_peers')) {
         $tid = (int)$q->fetchColumn();
         if (!$tid) {
             db()->prepare("INSERT INTO policy_templates (name, description, created_by, managed_by) VALUES (?,?,?, 'vpn_hand_made')")
-                ->execute([$name, 'Edits of hand-made WireGuard peers on ' . $fw['hostname'] . '. Made from the firewall\'s VPN tab; not edited here.', policy_actor()]);
+                ->execute([$name, 'Edits of hand-made VPN tunnels (WireGuard peers, IPsec, OpenVPN) on ' . $fw['hostname'] . '. Made from the firewall\'s VPN tab; not edited here.', policy_actor()]);
             $tid = (int)db()->lastInsertId();
         }
         return $tid;

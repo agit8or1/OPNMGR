@@ -241,8 +241,26 @@
     ctx.state.wide = w >= 1250;
     if (w < 560) { return COLS_NARROW; }
     if (w < 1250) { return COLS_DEFAULT; }
-    if (w < 1650) { return ['status', 'firewall', 'customer', 'site', 'health', 'scan', 'gateway', 'vpn', 'updates', 'backup', 'seen', 'alerts']; }
+    if (w < 1650) { return ['status', 'firewall', 'customer', 'site', 'version', 'health', 'scan', 'gateway', 'vpn', 'updates', 'backup', 'seen', 'alerts']; }
     return COLS_WIDE;
+  }
+  // 3.120.0: the automatic column sets are chosen by width, but real cell widths (names, buttons, meters) vary, so the
+  // table could still need a horizontal scroll. After rendering, the least important automatic columns are dropped,
+  // in this order, until the table fits. Status, firewall, OS version and health are never dropped; columns the user
+  // chose explicitly are never touched.
+  var INV_DROP_ORDER = ['alerts', 'drift', 'agent', 'backup', 'scan', 'site', 'platform', 'disk', 'memory', 'cpu', 'gateway', 'updates', 'vpn', 'seen', 'customer'];
+  function invFit(ctx, wrap, table, cols) {
+    var chosen = (ctx.item.config && ctx.item.config.columns) || [];
+    ctx.state.dropped = 0;
+    ctx.state.renderWidth = ctx.width || 0;
+    if (chosen.length || !table || !wrap.clientWidth) { return; }
+    for (var i = 0; i < INV_DROP_ORDER.length && wrap.scrollWidth > wrap.clientWidth + 1; i++) {
+      var idx = cols.indexOf(INV_DROP_ORDER[i]);
+      if (idx < 0) { continue; }
+      Array.prototype.forEach.call(table.rows, function (tr) { if (tr.cells[idx]) { tr.removeChild(tr.cells[idx]); } });
+      cols.splice(idx, 1);
+      ctx.state.dropped++;
+    }
   }
   R.inventory = {
     render: function (ctx) {
@@ -312,6 +330,7 @@
       var sc = ctx.body.querySelector('.inv-wrap'), top = sc ? sc.scrollTop : 0;
       var hadFocus = st.focusSearch;
       swap(ctx, root);
+      invFit(ctx, wrap, table || null, cols.slice());
       if (st.keepScroll !== false) { wrap.scrollTop = top; }
       if (hadFocus) { search.focus(); search.setSelectionRange(search.value.length, search.value.length); st.focusSearch = false; }
       var from = d.total ? (d.page - 1) * d.page_size + 1 : 0, to = Math.min(d.total, d.page * d.page_size);
@@ -327,7 +346,10 @@
     resize: function (ctx) {
       var before = (ctx.state.lastCols || []).join(',');
       var now = invColumns(ctx).join(',');
-      if (before !== now && ctx.data) { ctx.state.lastCols = now.split(','); R.inventory.render(ctx); }
+      // Re-render on a new column set, or when columns were dropped to fit and the width changed (they may fit again,
+      // or more may need to go).
+      var moved = ctx.state.dropped !== undefined && Math.abs((ctx.width || 0) - (ctx.state.renderWidth || 0)) > 40;
+      if ((before !== now || moved) && ctx.data) { ctx.state.lastCols = now.split(','); R.inventory.render(ctx); }
     },
     params: function (state) { return state.params || {}; }
   };

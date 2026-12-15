@@ -365,7 +365,70 @@ approval, apply with backup and rollback). None has been run on a real firewall 
   designer or topology pages.
 - **Editing hand-made WireGuard peers**: enabled, name, allowed IPs, endpoint and keepalive of a peer made by hand on
   the firewall. Keys are never touched; OPNManager's own peers are excluded. Hand-made IPsec and OpenVPN tunnels are
-  not editable (roadmap `vpn.hand_made_other`).
+  edited from their own section (below, roadmap `vpn.hand_made_other`).
 
 IPsec site-to-site links now write their own WAN rules for IKE and NAT-T and force UDP encapsulation: OPNsense's
 automatic IPsec WAN rules do not cover Swanctl connections.
+
+
+## Editing hand-made IPsec and OpenVPN tunnels
+
+Roadmap `vpn.hand_made_other`. The firewall's **VPN** tab lists the IPsec tunnels and OpenVPN instances that were set
+up by hand on the firewall, read from its newest configuration backup, with an **Edit** action for users with
+`vpn.configure` (customer scope applies, as everywhere). OPNManager's own tunnels (deterministic version-5 uuids) are
+not listed; they change from their own sections. OPNManager never writes the legacy sections, so every legacy tunnel
+there counts as hand-made.
+
+| Found in the backup | What can be edited |
+| --- | --- |
+| IPsec, `OPNsense/Swanctl` (connection, locals, remotes, children) | enabled, description, remote gateway (`remote_addrs`, when it is a single address or name), each child's local and remote networks (`local_ts`, `remote_ts`), a new pre-shared key (`OPNsense/IPsec/preSharedKeys`, the one entry for the connection's pair of identities) |
+| IPsec, legacy `ipsec/phase1` + `phase2` | enabled (`disabled`), description, remote gateway, each tunnel-mode phase 2's local and remote network when it is a network or address (an interface subnet such as *lan subnet* is shown, not editable; one network per side), a new pre-shared key (`pre-shared-key`) |
+| OpenVPN, `OPNsense/OpenVPN/Instances` | enabled, description, remote host and port (clients with one server), tunnel network (`server`, server role), remote networks (`route`) |
+| OpenVPN, legacy `openvpn/openvpn-server`, `openvpn-client` | enabled (`disable`), description, server address and port (clients), tunnel network, remote networks |
+
+Never changed: identities, authentication methods, proposals, certificates and certificate authorities, OpenVPN
+static keys, listen ports and protocols (a hand-made tunnel usually has a hand-made WAN rule for its port, which
+OPNManager would not move with it), other tunnels, rules and aliases.
+
+### How an edit is made
+
+1. The form is filled from the newest backup. **Preview the changes** validates the edit by running the planner on a
+   copy of that backup and shows each changed field before and after; nothing is saved.
+2. **Plan the edit** stores a new revision of the firewall's hand-made template (the one WireGuard peer edits use,
+   `managed_by = 'vpn_hand_made'`) with one `ipsec_tunnel_edit` or `openvpn_instance_edit` component, and a
+   deployment for that firewall only. Each edit is its own revision; an earlier edit is not re-applied.
+3. The deployment goes through the normal pipeline: plan against the newest backup, approval (an edit of a hand-made
+   tunnel counts as high impact for two-person approval), apply with a fresh backup, automatic rollback and read-back
+   verification. Live apply stays limited to lab firewalls until the feature is validated on a real device.
+
+### What stops an edit
+
+At plan time the planner refuses when the tunnel is no longer in the backup, was created by OPNManager, belongs to
+another firewall, or when what identifies it changed after the edit was made (IPsec: identities, authentication,
+the set of children or phase 2 entries; OpenVPN: role, certificate and CA references, static key, vpnid). A network
+that is added is blocked when it is a default route, overlaps one of this firewall's interface networks, overlaps a
+network another tunnel already routes (WireGuard peers, IPsec children and phase 2 entries, OpenVPN routes), contains
+the manager's or the WAN address, or contains the tunnel's own remote gateway. Networks that were already there are
+kept. A new remote gateway that another enabled IPsec tunnel already uses is blocked; when the other side's identity
+is still the old gateway address, the plan warns that it may need changing on the firewall. An OpenVPN tunnel network
+must be IPv4, /16 to /30, and may not overlap this firewall's networks or another OpenVPN tunnel network.
+
+### The pre-shared key
+
+A new IPsec pre-shared key is typed twice by the operator (20 to 128 printable characters), because the other side
+needs the same key. It is stored encrypted in `vpn_hand_made_secrets` (migration 0066); the revision holds only the
+row's id and the SHA-256 of the encrypted value, and the planner decrypts it while rendering the configuration. A row
+changed after the edit is refused. The key is never shown again: not after a preview or a failed submit, not in the
+plan (the change is shown as *(hidden) -> (new key)*), not on the deployment page and not in the audit log. Only
+tunnels that authenticate with a pre-shared key, and (Swanctl) have exactly one key entry for their identities, offer
+this field.
+
+### Limits
+
+- OPNsense only; pfSense is refused.
+- Identities are not edited: if the other side identifies itself by its address and the gateway changes, change the
+  identity on the firewall as well.
+- Child (phase 2) entries cannot be added or removed, and a legacy phase 2 keeps one network per side.
+- An OpenVPN client with several remote servers, or a server's listen port, cannot be changed here.
+- Written against OPNsense's Swanctl, IPsec and OpenVPN models and tested against a synthetic configuration built
+  from the sanitized 26.7 fixture (`tests/vpn_hand_made_other_test.php`). It has not been applied to a real firewall.

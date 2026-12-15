@@ -1,0 +1,50 @@
+{
+    "pkg_count": 2,
+    "packages": {
+        "curl": {
+            "version": "8.10.1",
+            "issue_count": 2,
+            "issues": [
+                {
+                    "Affected versions": [
+                        "< 8.11.0"
+                    ],
+                    "description": "curl -- synthetic advisory one",
+                    "cve": [
+                        "CVE-2099-00001"
+                    ],
+                    "url": "https://vuxml.FreeBSD.org/freebsd/00000000-1111-2222-3333-444444444444.html"
+                },
+                {
+                    "Affected versions": [
+                        ">= 7.0 : < 8.11.1"
+                    ],
+                    "description": "curl -- synthetic advisory two",
+                    "cve": [
+                        "CVE-2099-00002",
+                        "CVE-2099-00003"
+                    ],
+                    "url": "https://vuxml.FreeBSD.org/freebsd/55555555-6666-7777-8888-999999999999.html"
+                }
+            ],
+            "reverse dependencies": [
+                "py311-pycurl"
+            ]
+        },
+        "py311-cryptography": {
+            "version": "41.0.7_1,1",
+            "issue_count": 1,
+            "issues": [
+                {
+                    "Affected versions": [
+                        "< 42.0.0,1"
+                    ],
+                    "description": "py-cryptography -- synthetic advisory without a CVE",
+                    "url": "https://vuxml.FreeBSD.org/freebsd/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.html"
+                }
+            ],
+            "reverse dependencies": [
+            ]
+        }
+    }
+}

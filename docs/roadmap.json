@@ -263,10 +263,18 @@
       "tests": ["tests/firewall_policy_test.php"]
     },
     {
-      "id": "policy.rules_ui", "category": "policy", "title": "Firewall rule viewer and editor",
+      "id": "policy.rules_ui", "category": "policy", "title": "Firewall rule viewer (read-only)",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.120.0: read-only viewer of filter (OPNsense MVC and legacy, pfSense), port forward, outbound and 1:1 NAT rules from the newest stored backup; aliases and interface names resolved, filter, search, audited CSV export, config.search plus customer scope. Not live state; MVC destination NAT and NPTv6 are reported, not shown; pfSense tested on synthetic fixtures only; not yet viewed against a production backup. Editing is policy.rules_editor.",
+      "implementation": ["rules.php", "inc/rules_viewer.php"],
+      "tests": ["tests/rules_viewer_test.php"],
+      "docs": "docs/RULES_VIEWER.md"
+    },
+    {
+      "id": "policy.rules_editor", "category": "policy", "title": "Firewall rule editor",
       "scope": "future", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "There is no rules page. Rules are visible only through config search and the AI rule digest.",
-      "reason": "A new capability (rule viewer and editor), not part of the current release."
+      "note": "Editing rules from OPNManager; the viewer (policy.rules_ui) is read-only.",
+      "reason": "Editing firewall rules needs the policy pipeline and lab validation; planned after the read-only viewer."
     },
     {
       "id": "policy.geoip", "category": "policy", "title": "GeoIP blocking",
@@ -306,9 +314,10 @@
     },
     {
       "id": "secmon.firewall_cve", "category": "secmon", "title": "Firewall package and firmware vulnerability checks",
-      "scope": "future", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "Match installed OPNsense packages and firmware against published advisories.",
-      "reason": "A new capability (advisory matching for firewall packages), not part of the current release."
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.120.0: agent 1.9.4 (published, held) runs pkg audit -F -q --raw=json every six hours in the background; migration 0067; dashboard widget, firewall Security tab section, Security Center column, opt-in alert security.vulnerable_packages. Parsers tested on synthetic output shaped after pkg's source; no firewall runs 1.9.4 yet; base system and kernel are probably not covered; the pfSense agent does not report it.",
+      "implementation": ["inc/firewall_vulns.php", "database/migrations/0067_firewall_vulnerable_packages.sql", "plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/health_collect.py"],
+      "tests": ["tests/firewall_vulns_test.php"]
     },
     {
       "id": "updates.single", "category": "updates", "title": "Single-firewall OPNsense firmware update",
@@ -1080,9 +1089,11 @@
     },
     {
       "id": "vpn.hand_made_other", "category": "vpn", "title": "Edit IPsec and OpenVPN tunnels that were made by hand",
-      "scope": "future", "reason": "The managed fleet uses WireGuard for hand-made tunnels; editing hand-made IPsec and OpenVPN objects is not built and is deferred until one is needed.",
-      "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "Not started. vpn.hand_made_edit covers WireGuard peers only."
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.120.0: edit hand-made Swanctl/legacy IPsec (gateway, child networks, enabled, description, PSK rotation stored encrypted, migration 0066) and MVC/legacy OpenVPN (remote host/port, tunnel/remote networks, enabled, description) through the policy pipeline with a before/after preview; high impact for two-person approval. OPNsense only; field names from the models without a live device check; not applied to a real firewall; live apply lab-only.",
+      "implementation": ["inc/vpn/hand_made_other.php", "inc/policy/render_vpn_edit.php", "vpn_hand_made_tunnel.php", "database/migrations/0066_vpn_hand_made_secrets.sql"],
+      "tests": ["tests/vpn_hand_made_other_test.php"],
+      "docs": "docs/VPN_MANAGER.md"
     },
     {
       "id": "vpn.designer", "category": "vpn", "title": "Visual VPN topology designer and topology templates",

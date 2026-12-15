@@ -93,6 +93,16 @@ foreach ($reg as $id => $d) {
     if (!isset(dashboard_categories()[$d['category']])) { $missing[] = "{$id}: unknown category"; }
 }
 T::ok(!$missing, 'every widget has a provider, a renderer, sane sizes, a known capability and category: ' . implode('; ', $missing));
+// 3.120.0: the inventory's automatic column sets all include the OS version (the 1250-1650 px set left it out), and
+// columns that do not fit are dropped by priority instead of scrolling; the version is never one of them.
+$wjs = (string)file_get_contents(TEST_ROOT . '/assets/js/dashboard/widgets.js');
+preg_match('/function invColumns\(ctx\)\s*\{(.*?)\n  \}/s', $wjs, $ic);
+preg_match_all("/\[('status'[^\]]*)\]/", ($ic[1] ?? '') . (preg_match("/var COLS_DEFAULT = \[[^\]]*\]/", $wjs, $cd) ? $cd[0] : '') . (preg_match("/var COLS_WIDE = \[[^\]]*\]/", $wjs, $cw) ? $cw[0] : ''), $sets);
+$noVersion = array_filter($sets[1], fn($set) => str_contains($set, "'customer'") && !str_contains($set, "'version'"));
+T::ok(count($sets[1]) >= 3 && !$noVersion, 'every automatic inventory column set with a customer column also shows the OS version');
+preg_match("/var INV_DROP_ORDER = \[([^\]]*)\]/", $wjs, $drop);
+T::ok(isset($drop[1]) && !preg_match("/'(version|status|firewall|health)'/", $drop[1]) && str_contains($wjs, 'invFit(ctx, wrap,'),
+    'the inventory drops low-priority columns to fit (never status, firewall, OS version or health) instead of scrolling');
 T::ok(count($reg) >= 40, 'the catalog offers ' . count($reg) . ' widgets');
 // 3.111.0: DNS health and package updates are backed by agent 1.9.3 telemetry; anything still unavailable says why.
 T::ok($reg['dns_health']['available'] && $reg['package_updates']['available'], 'DNS health and package updates are available (agent 1.9.3 telemetry)');

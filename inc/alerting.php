@@ -59,6 +59,8 @@ if (!defined('ALERT_TYPES')) {
         // Raised by emergency_reconcile() (inc/security/emergency.php) when undoing an emergency block failed on a
         // firewall after every automatic retry: the address may still be blocked there. Resolved when it confirms.
         'security.unblock_failed' => ['severity' => 'critical', 'label' => 'Emergency block could not be removed'],
+        // secmon.firewall_cve (3.120.0): opt-in, threshold = number of vulnerable packages.
+        'security.vulnerable_packages' => ['severity' => 'warning', 'label' => 'Vulnerable packages installed'],
     ]);
 }
 

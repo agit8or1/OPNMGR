@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.119.0.
+-- Generated from the reference installation for OPNManager v3.120.0.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -1577,6 +1577,26 @@ CREATE TABLE IF NOT EXISTS `firewall_vpn_tunnels` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `firewall_vulnerable_packages` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `firewall_id` int(11) NOT NULL,
+  `package` varchar(80) NOT NULL,
+  `version` varchar(60) NOT NULL DEFAULT '',
+  `advisory_key` varchar(64) NOT NULL,
+  `advisory_id` varchar(64) DEFAULT NULL,
+  `description` varchar(300) NOT NULL DEFAULT '',
+  `cves` varchar(600) NOT NULL DEFAULT '',
+  `url` varchar(300) DEFAULT NULL,
+  `affected` varchar(300) NOT NULL DEFAULT '',
+  `first_seen_at` datetime NOT NULL,
+  `checked_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_fw_pkg_adv` (`firewall_id`,`package`,`advisory_key`),
+  CONSTRAINT `fk_vuln_pkgs_fw` FOREIGN KEY (`firewall_id`) REFERENCES `firewalls` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE IF NOT EXISTS `firewall_wan_interfaces` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `firewall_id` int(11) NOT NULL,
@@ -1738,6 +1758,7 @@ CREATE TABLE IF NOT EXISTS `firewalls` (
   `cpu_cores` smallint(6) DEFAULT NULL,
   `cpu_at` datetime DEFAULT NULL,
   `packages_checked_at` datetime DEFAULT NULL,
+  `vulns_checked_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `hardware_id` (`hardware_id`),
   UNIQUE KEY `uuid` (`uuid`),
@@ -3145,6 +3166,19 @@ CREATE TABLE IF NOT EXISTS `vpn_diagnostic_runs` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `vpn_hand_made_secrets` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `firewall_id` int(11) NOT NULL,
+  `tunnel_ref` varchar(80) NOT NULL COMMENT 'Swanctl connection uuid or legacy ikeid:N',
+  `secret_enc` text NOT NULL COMMENT 'Encrypted pre-shared key',
+  `created_by` varchar(64) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_vpn_hm_secret_fw` (`firewall_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE IF NOT EXISTS `vpn_ipsec_links` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `template_id` int(11) DEFAULT NULL,
@@ -3680,4 +3714,6 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0062_c
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0063_tunnel_origin_tokens.sql', '4a18975bef6ebd46e60a6960f64e93ae50118b18048036b4b8cd018f70507ef5');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0064_vpn_design_ownership.sql', '77c3d227e4089753f73e26f884120d73e98e744c023611459c0ab4678b742d4f');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0065_emergency_unblock_confirmation.sql', '870d763ac0194b645b7fd84f9a896cef9f6bbae6e30dbaaf6e48e61319736ef7');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0066_vpn_hand_made_secrets.sql', '54002a8a5b39e42ce6657f52c1d39cc905c59d59d6bcf65d70e7a6c09211187b');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0067_firewall_vulnerable_packages.sql', '61c16202af1f232dd43c3bb9bc7fe5960c6c9ffef2b4f48072a6fc56eaa5cdf8');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

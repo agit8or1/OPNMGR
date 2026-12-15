@@ -97,11 +97,14 @@ if (!function_exists('platform_legacy_endpoint')) {
         if ($node === null) {
             return ['net' => 'any', 'kind' => 'any', 'port' => null, 'not' => false];
         }
-        if (isset($node->network)) {
-            $net = (string)$node->network;
+        // OPNsense writes empty placeholders (<network/>, <not>0</not>) into
+        // migrated NAT rules: an empty network is "any", and <not>0</not> is
+        // not a negation (found while building the rules viewer).
+        if (isset($node->network) && trim((string)$node->network) !== '') {
+            $net = trim((string)$node->network);
             $kind = 'network';
-        } elseif (isset($node->address)) {
-            $net = (string)$node->address;
+        } elseif (isset($node->address) && trim((string)$node->address) !== '') {
+            $net = trim((string)$node->address);
             $kind = 'address';
         } else {
             $net = 'any';
@@ -111,7 +114,7 @@ if (!function_exists('platform_legacy_endpoint')) {
             'net'  => $net,
             'kind' => $kind,
             'port' => platform_xml_text($node, 'port'),
-            'not'  => isset($node->not),
+            'not'  => platform_xml_flag($node, 'not'),
         ];
     }
 }

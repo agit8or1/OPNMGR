@@ -80,6 +80,14 @@ reports. Agent 1.9.3 (3.111.0) adds:
 - **Package updates**: packages with an update per firewall, from `pkg upgrade -n` (not the GUI's possibly stale
   `/tmp/pkg_upgrade.json`), refreshed at most every six hours by a detached process so a check-in never waits.
 
+Agent 1.9.4 adds **Vulnerable packages** (security): installed packages with a published advisory, from
+`pkg audit -F` (FreeBSD VuXML, the same check as OPNsense's firmware security audit), run by the same six-hourly
+refresher. Vulnerable firewalls first with packages and CVE counts, then *Not reported (agent 1.9.4 or later)*, then
+*None known*; an audit older than a day is marked stale. The same data is on each firewall's Security tab and in the
+Security Center, and the opt-in alert condition *Vulnerable packages installed* (threshold: number of packages) raises
+an incident. pkg audit sees only what is registered in pkg's database; the base system and kernel, which OPNsense ships
+as sets, are probably not covered (not yet verified on a firewall).
+
 Every widget header has *Refresh*, *Full screen* (Escape closes it), *Collapse* and *Settings* (title, own refresh
 interval, its own customer or site filter instead of the dashboard's, and options of that widget). Removing a widget
 never deletes any data.
