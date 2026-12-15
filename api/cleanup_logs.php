@@ -22,10 +22,14 @@ if (!csrf_verify($csrf_token)) {
 }
 
 try {
-    $deleted_count = cleanup_old_logs(30);
-    
-    log_info('system', "Admin manually triggered log cleanup", $_SESSION['user_id'] ?? null, null, [
-        'deleted_count' => $deleted_count
+    // Deleted here with db(): cleanup_old_logs() (inc/logging.php) works on a global $DB that is never set, so it
+    // returned 0 and removed nothing while this endpoint reported success.
+    $stmt = db()->prepare('DELETE FROM system_logs WHERE timestamp < DATE_SUB(NOW(), INTERVAL ? DAY)');
+    $stmt->execute([30]);
+    $deleted_count = $stmt->rowCount();
+    audit_log('system.logs.cleanup', [
+        'message'  => "Removed {$deleted_count} system log entries older than 30 days",
+        'metadata' => ['deleted_count' => $deleted_count, 'days' => 30],
     ]);
     
     echo json_encode([
@@ -34,8 +38,8 @@ try {
         'message' => "Successfully cleaned up $deleted_count old log entries"
     ]);
 } catch (Exception $e) {
-    log_error('system', "Log cleanup failed: " . $e->getMessage(), $_SESSION['user_id'] ?? null);
-    
+    error_log('cleanup_logs.php: ' . $e->getMessage());
+    http_response_code(500);
     echo json_encode([
         'success' => false,
         'message' => 'Internal server error'

@@ -43,25 +43,38 @@ try {
 $authenticated_firewall = authenticateAgentRequest($input);
 $firewall_id = (int)$authenticated_firewall['id'];
 
-    $download_mbps = (float)($input['download_mbps'] ?? 0);
-    $upload_mbps = (float)($input['upload_mbps'] ?? 0);
-    $ping_ms = (float)($input['ping_ms'] ?? 0);
+    // Numbers only, within what a link can carry (10 Tbit/s), and a short text location: a string, a negative, an
+    // absurd value or a non-text location used to be cast and stored, or ended in a database error.
+    $num = static function ($v, float $max): ?float {
+        if (!(is_int($v) || is_float($v) || (is_string($v) && is_numeric($v)))) {
+            return null;
+        }
+        $f = (float)$v;
+        return is_finite($f) && $f >= 0 && $f <= $max ? $f : null;
+    };
+    $download_mbps = $num($input['download_mbps'] ?? null, 10000000);
+    $upload_mbps = $num($input['upload_mbps'] ?? 0, 10000000);
+    $ping_ms = $num($input['ping_ms'] ?? 0, 60000);
     $server_location = $input['server_location'] ?? 'Unknown';
-    $test_duration = (int)($input['test_duration_seconds'] ?? 0);
-    
+
     // Validate required fields
     if (!$firewall_id) {
         http_response_code(400);
         echo json_encode(['success' => false, 'error' => 'Missing firewall_id']);
         exit;
     }
-    
-    if ($download_mbps <= 0 || $upload_mbps < 0) {
+
+    if ($download_mbps === null || $download_mbps <= 0 || $upload_mbps === null || $ping_ms === null) {
         http_response_code(400);
         echo json_encode(['success' => false, 'error' => 'Invalid speed values']);
         exit;
     }
-    
+    if (!is_string($server_location) || mb_strlen($server_location) > 255) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'error' => 'Invalid server_location']);
+        exit;
+    }
+
     // Verify firewall exists
     $verify_stmt = db()->prepare('SELECT id FROM firewalls WHERE id = ?');
     $verify_stmt->execute([$firewall_id]);

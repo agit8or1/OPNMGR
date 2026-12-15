@@ -51,7 +51,8 @@ try {
             'exists' => true,
             'firewall_id' => intval($firewall['id']),
             'hostname' => $firewall['hostname'],
-            'ip_address' => $ip_address ?: $firewall['ip_address']
+            // The address on record: an invalid one sent by the agent is not stored, so it is not echoed back as if it were.
+            'ip_address' => (!empty($ip_address) && filter_var($ip_address, FILTER_VALIDATE_IP)) ? $ip_address : $firewall['ip_address']
         ]);
     } else {
         echo json_encode(['success' => true, 'exists' => false]);

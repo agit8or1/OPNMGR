@@ -48,9 +48,17 @@ $firewall_id = (int)$authenticated_firewall['id'];
 
 $tunnel_port = (int)($input['tunnel_port'] ?? 443);
 $auth_token = trim($input['auth_token'] ?? '');
-$tunnel_type = trim($input['tunnel_type'] ?? 'request_queue');
+$tunnel_type = is_string($input['tunnel_type'] ?? null) ? trim($input['tunnel_type']) : (isset($input['tunnel_type']) ? '' : 'request_queue');
 
 // Validate inputs
+// The two tunnel kinds this endpoint allocates for. Anything else (a non-string, or text longer than the column) was
+// stored as given or ended in a database error.
+if (!in_array($tunnel_type, ['request_queue', 'ssh'], true)) {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'message' => 'Invalid tunnel_type']);
+    exit;
+}
+
 if (!$firewall_id || !$tunnel_port) {
     http_response_code(400);
     echo json_encode(['success' => false, 'message' => 'Missing required fields']);

@@ -31,7 +31,13 @@ try {
     $deleted_count = $stmt->rowCount();
     
     // Log this action (will be the first entry in the fresh log)
-    log_event('warning', 'System Management', 'All system logs cleared by admin user: ' . ($_SESSION['username'] ?? 'unknown'), '', $_SERVER['REMOTE_ADDR'] ?? 'unknown');
+    // Recorded in the audit log, which this deletion does not touch. The log_event() call it replaces passed the
+    // client address as the firewall id and wrote nothing (inc/logging.php's $DB is never set), so clearing every
+    // log left no trace at all.
+    audit_log('system.logs.cleared', [
+        'message'  => 'All system logs cleared',
+        'metadata' => ['deleted_count' => $deleted_count],
+    ]);
     
     echo json_encode([
         'success' => true,

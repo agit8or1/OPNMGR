@@ -350,6 +350,15 @@ function requireLogin() {
 function requireAdmin() {
     requireLogin();
     if (!isAdmin()) {
+        // An API caller gets a refusal it can read, as requireLogin() and require_permission() give: a redirect to the
+        // dashboard answered a JSON request with a 302 and an HTML page.
+        if (strpos($_SERVER['REQUEST_URI'] ?? '', '/api/') !== false
+            || strpos($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json') !== false) {
+            http_response_code(403);
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Administrator access required']);
+            exit;
+        }
         header('Location: /dashboard.php');
         exit;
     }

@@ -85,6 +85,7 @@ $pinned = [
     'api/check_updater_commands.php'             => ['agent-auth'],
     'api/check_updates.php'                      => ['requireAdmin()'],
     'api/clear_all_logs.php'                     => ['requireAdmin()'],
+    'api/cleanup_logs.php'                       => ['requireAdmin()'],
     'api/clear_update_flag.php'                  => ['agent-auth'],
     'api/create_backup.php'                      => ['require_permission(\'backup.create\')'],
     'api/create_firewall_for_enrollment.php'     => ['if (!isAdmin()) exit'],

@@ -73,13 +73,20 @@ try {
                 break;
             }
 
-            $country_code = strtoupper(trim($_POST['country_code'] ?? ''));
-            $country_name = trim($_POST['country_name'] ?? '');
+            $country_code = strtoupper(trim((string)($_POST['country_code'] ?? '')));
+            $country_name = trim((string)($_POST['country_name'] ?? ''));
             $action_type = $_POST['action_type'] ?? 'block';
             $description = trim($_POST['description'] ?? '');
 
-            if (strlen($country_code) !== 2) {
+            // Two letters (ISO 3166-1 alpha-2): the length check alone let "1!" or "<s" through.
+            if (!preg_match('/^[A-Z]{2}$/D', $country_code)) {
                 $response['error'] = 'Invalid country code';
+                break;
+            }
+
+            // The column is ENUM('block','allow'); anything else failed in the database as an unexplained error.
+            if (!is_string($action_type) || !in_array($action_type, ['block', 'allow'], true)) {
+                $response['error'] = 'Invalid action (block or allow)';
                 break;
             }
 

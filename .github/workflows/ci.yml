@@ -860,6 +860,20 @@ jobs:
       - name: Security review 2026-12-15b regression suite
         run: php tests/security_review_b_test.php
 
+      # api/ endpoint coverage (docs/COVERAGE_GAPS.md): each endpoint driven anonymously, per role and in customer scope,
+      # with CSRF, input validation, output shape and no secrets in output. Agent endpoints are signed as the agent
+      # signs (replay, stale clock, wrong secret, another firewall's id). Host programs are PATH stand-ins.
+      - name: api/ agent-facing endpoints
+        run: php tests/api_agent_endpoints_test.php
+      - name: api/ administration queue and staff readers
+        run: php tests/api_admin_queue_test.php
+      - name: api/ host-command endpoints (tunnels, SSH install, nginx)
+        run: php tests/api_host_commands_test.php
+      - name: api/ GeoIP, updates and backups
+        run: php tests/api_geoip_updates_backups_test.php
+      - name: api/ administrative actions and settings tests
+        run: php tests/api_admin_actions_test.php
+
       # Public REST API v1 (api.public): bearer tokens only (hash stored, shown once, password + 2FA to create),
       # expiry, revocation, deactivated users, customer scope (byte-identical 404s), current role and scope per
       # request, no session authority, no secrets in output, rate limits, pagination bounds, spec = routes.
