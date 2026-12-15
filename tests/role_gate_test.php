@@ -213,6 +213,13 @@ $pinnedIndirect = [
         'writes' => ['save_secret_setting(', 'save_setting(', 'sso_oidc_unlink('],
         'csrf'   => 'sso_oidc_unlink(',
     ],
+    // Firewall certificates through ACME (cert.firewall_acme): every request needs cert.manage, and a POST is
+    // CSRF-checked before inc/cert/firewall_acme.php stores credentials, a revision and a deployment.
+    'firewall_acme.php' => [
+        'gates'  => ['require_permission(\'cert.manage\')'],
+        'writes' => ['firewall_acme_save('],
+        'csrf'   => 'firewall_acme_save(',
+    ],
     // The update's sudo calls are closures handed to sysupdate_run() (inc/system_update.php), which the analysis
     // does not follow; the admin gate and the CSRF check must both come before it.
     'api/system_update_stream.php' => [

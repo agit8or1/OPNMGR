@@ -40,9 +40,9 @@ organisation and hostname is fictitious.</sub>
   <img alt="Development status: development 99%, testing and validation 59%, production readiness 26%; the current release by verification stage and by category" src="docs/dev-status.svg" width="880">
 </picture></a>
 
-**Development 99%** · **Testing & validation 59%** · **Production readiness 26%** — current release, 145 items.
+**Development 99%** · **Testing & validation 59%** · **Production readiness 26%** — current release, 146 items.
 
-Stages: Production ready **39** · Validated, no CI test **4** · Tested, not validated **100** · Implemented, untested **0** · In development **2** · Not started **0**. Not counted: 6 future items and 3 validation prerequisites.
+Stages: Production ready **39** · Validated, no CI test **4** · Tested, not validated **100** · Implemented, untested **0** · In development **3** · Not started **0**. Not counted: 5 future items and 3 validation prerequisites.
 
 Development measures what is built, weighted by stage; untested work still counts as built. Testing & validation measures CI tests and real use separately. Validation means two OPNsense 26.7 production firewalls: pfSense, CARP pairs and firewall restores have not been run on real hardware.
 

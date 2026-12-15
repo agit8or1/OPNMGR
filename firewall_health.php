@@ -64,7 +64,7 @@ try {
 
 $detail = null;
 if ($focus > 0) {
-    $stmt = db()->prepare('SELECT id, hostname, agent_version FROM firewalls WHERE id = ?');
+    $stmt = db()->prepare('SELECT id, hostname, agent_version, platform_family FROM firewalls WHERE id = ?');
     $stmt->execute([$focus]);
     $fw = $stmt->fetch(PDO::FETCH_ASSOC);
     if ($fw) {
@@ -480,6 +480,11 @@ include __DIR__ . '/inc/header.php';
             </div>
             <p class="small text-muted mt-2 mb-0">
                 Certificate metadata only. Private key material is never collected or stored.
+            </p>
+            <?php endif; ?>
+            <?php if (can('cert.manage') && ($detail['firewall']['platform_family'] ?? 'opnsense') !== 'pfsense'): ?>
+            <p class="small mt-2 mb-0">
+                <a href="/firewall_acme.php?firewall_id=<?php echo (int)$detail['firewall']['id']; ?>"><i class="fas fa-certificate" aria-hidden="true"></i> Issue and renew this firewall's certificate with ACME</a>
             </p>
             <?php endif; ?>
         </div>

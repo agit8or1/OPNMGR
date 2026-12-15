@@ -454,9 +454,10 @@
     },
     {
       "id": "cert.firewall_acme", "category": "cert", "title": "Issue and renew firewall certificates",
-      "scope": "future", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "OPNManager reports certificates; it does not issue or deploy them.",
-      "reason": "Issuing firewall certificates is a new capability, not part of the current release."
+      "scope": "current", "development": "substantial", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "OPNManager configures the OPNsense ACME client plugin (os-acme-client) through the policy pipeline instead of speaking ACME itself, so the key is made on the firewall and renewal does not depend on the manager (page firewall_acme.php, capability cert.manage). One acme_certificate component per firewall (template managed_by cert_acme) renders the plugin's account (Let's Encrypt production or staging), HTTP-01 or DNS-01 validation (Cloudflare, Route 53, Hetzner, DigitalOcean; credentials encrypted in firewall_acme_secrets, migration 0076, masked in every plan, page and audit entry), an optional web GUI restart action, the certificate with its names (IDNA to A-labels, wildcards only with DNS-01) and a daily renewal job. Plugin presence is read from the newest backup (system/firmware/plugins and the plugin's section); when it is missing the page and the planner say so and nothing is saved; no package is installed. pfSense is not supported. High impact for two-person approval; applied only through the gated path (lab firewall ids, recovery timer, read-back). It never changes the web GUI's certificate choice, the agent or tunnels. The page shows the reported certificates and their expiry next to the configuration. Substantial, not complete: the account, validation, certificate and action field names follow the plugin's documented model but have not been compared with a real export (the 26.7 fixture only has the plugin's empty section), and the first issue waits for the plugin's renewal job (there is no issue-now command). Never applied to a real firewall.",
+      "implementation": ["inc/cert/firewall_acme.php", "inc/policy/render_acme.php", "firewall_acme.php", "database/migrations/0076_firewall_acme_secrets.sql"],
+      "tests": ["tests/firewall_acme_test.php"]
     },
     {
       "id": "ai.scan", "category": "ai", "title": "On-demand AI configuration and log analysis",

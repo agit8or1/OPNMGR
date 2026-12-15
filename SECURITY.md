@@ -141,7 +141,7 @@ Values the application must read back are encrypted with XChaCha20-Poly1305
 `enc:v1:<base64(nonce||ciphertext)>`.
 
 Encrypted: agent API keys and signing secrets, firewall SSH private keys, SMTP
-credentials, AI provider keys, webhook and integration credentials, MFA secrets and
+credentials, AI provider keys, webhook and integration credentials, DNS provider credentials for firewall ACME certificates, MFA secrets and
 recovery codes.
 
 **Not encrypted:** user passwords. Those are hashed with `password_hash()` and verified

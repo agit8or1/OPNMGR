@@ -376,6 +376,30 @@ if (!function_exists('policy_component_catalog')) {
                 ],
                 'sync' => ['ipsec', 'certs', 'aliases', 'rules'],
             ],
+            // Firewall certificates (roadmap cert.firewall_acme): the os-acme-client plugin's account, validation, restart action,
+            // certificate and renewal job for ONE firewall. Internal: written only by inc/cert/firewall_acme.php and rendered
+            // only on the firewall it names. DNS provider credentials are not in the content: they are read, encrypted, from
+            // firewall_acme_secrets at plan time. No HA sync item is claimed (not verified for the plugin's section).
+            'acme_certificate' => [
+                'label'    => 'Firewall certificate through ACME (os-acme-client)',
+                'internal' => true,
+                'fields'   => [
+                    'firewall_id'   => ['int', true, null],
+                    'environment'   => ['enum:production|staging', false, 'production'],
+                    'email'         => ['text', false, ''],
+                    'domains'       => ['json', false, []],
+                    'validation'    => ['enum:http01|dns01', false, 'http01'],
+                    'dns_provider'  => ['text', false, ''],
+                    'dns_sleep'     => ['int', false, 0],
+                    'secret_id'     => ['int', false, 0],
+                    'secret_sha256' => ['text', false, ''],
+                    'key_type'      => ['enum:ec256|ec384|rsa2048|rsa4096', false, 'ec256'],
+                    'renew_days'    => ['int', false, 60],
+                    'restart_gui'   => ['bool', false, false],
+                    'removed'       => ['bool', false, false],
+                ],
+                'sync' => [],
+            ],
             // Security Center (3.98.0): the pf table emergency blocks are added to at runtime (an OPNsense "external"
             // alias), and the rules that block it in both directions. Entries are never part of the configuration.
             'emergency_table' => [
@@ -808,6 +832,9 @@ if (!function_exists('policy_component_compat')) {
             'ipsec_remote_access' => $family === 'opnsense'
                 ? ['supported' => true, 'reason' => '', 'target' => 'ca + cert + OPNsense/Swanctl (pool, connection, local, remote, child) + IPsec EAP secrets + aliases + MVC rules']
                 : $no('IPsec remote access is implemented for OPNsense only (pfSense keeps IPsec in a different configuration layout)'),
+            'acme_certificate' => $family === 'opnsense'
+                ? ['supported' => true, 'reason' => '', 'target' => 'OPNsense/AcmeClient (account, validation, action, certificate, settings) + cron job (os-acme-client)']
+                : $no('Firewall certificates through ACME are implemented for OPNsense (os-acme-client) only; pfSense is not supported'),
             'emergency_table' => $family === 'opnsense' && $aliases === 'mvc'
                 ? ['supported' => true, 'reason' => '', 'target' => 'external alias OPNMGR_EMERGENCY + MVC rules']
                 : $no('Emergency blocking uses an OPNsense "External (advanced)" alias; it is not implemented for this platform'),
