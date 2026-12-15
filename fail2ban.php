@@ -16,7 +16,8 @@ $service_running = false;
 $debug_info = 'Page loaded at: ' . date('Y-m-d H:i:s') . "
 ";
 
-if (file_exists($fbin) && is_executable($fbin)) {
+$fbin_available = file_exists($fbin) && is_executable($fbin);
+if ($fbin_available) {
   $s = trim(shell_exec(escapeshellcmd($fbin).' status 2>/dev/null'));
   
   if (preg_match('/Jail list:\s*(.*)$/m',$s,$m)) {
@@ -116,7 +117,7 @@ include __DIR__ . '/inc/header.php';
 <div class="row">
   <div class="col-md-12">
     <div class="card p-3">
-      <?php if (empty($fbin)): ?>
+      <?php if (!$fbin_available): ?>
         <div class="alert alert-warning">fail2ban-client not found on the server.</div>
       <?php else: ?>
         <div>

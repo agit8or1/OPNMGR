@@ -101,7 +101,7 @@ foreach (['opnsense-26.7-home-sanitized.xml', 'opnsense-26.7-edge-sanitized.xml'
     T::ok(in_array('dnsresolver', $p['sync_items'], true), "[{$file}] HA sync item is the DNS resolver");
     $doc = new DOMDocument(); $doc->loadXML($p['xml']);
     $job = (new DOMXPath($doc))->query('//OPNsense/cron/jobs/job[command="unbound dnsbl"]');
-    T::ok($job->length === 1 && str_contains($job->item(0)->textContent, 'Refresh DNS blocklists') && $job->item(0)->getElementsByTagName('enabled')->item(0)->textContent === '1',
+    T::ok($job->length === 1 && $job->item(0) instanceof DOMElement && str_contains($job->item(0)->textContent, 'Refresh DNS blocklists') && $job->item(0)->getElementsByTagName('enabled')->item(0)->textContent === '1',
           "[{$file}] a daily cron job refreshes the blocklists");
     T::eq(['unbound_dnsbl'], policy_post_actions_for_plan($p), "[{$file}] the apply runs Unbound's blocklist update after installing");
     T::ok((bool)array_filter($p['warnings'], fn($w) => str_contains($w, 'Force DNS through the firewall')), "[{$file}] the plan says clients must use the firewall for DNS");

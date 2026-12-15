@@ -46,7 +46,7 @@ if ($firewall_id) {
     $params[] = $firewall_id;
 }
 
-$where_clause = !empty($where) ? "WHERE " . implode(" AND ", $where) : "";
+$where_clause = "WHERE " . implode(" AND ", $where);
 
 // Get all reports
 $reports = db()->prepare("

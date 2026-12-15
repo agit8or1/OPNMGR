@@ -123,7 +123,9 @@ function http_json(string $url, array $body): array {
         'header' => "Content-Type: application/json\r\n", 'content' => json_encode($body)]]);
     $raw = @file_get_contents($url, false, $ctx);
     $status = 0;
-    foreach ($http_response_header ?? [] as $h) {
+    // False positive: PHPStan assumes file_get_contents() always defines $http_response_header, but a failed
+    // connection leaves it unset (checked on PHP 8.3: isset() is false after a refused connection).
+    foreach ($http_response_header ?? [] as $h) { // @phpstan-ignore nullCoalesce.variable (unset when the connection fails)
         if (preg_match('#^HTTP/\S+\s+(\d{3})#', $h, $m)) { $status = (int)$m[1]; }
     }
     return ['status' => $status, 'json' => json_decode((string)$raw, true), 'raw' => (string)$raw];

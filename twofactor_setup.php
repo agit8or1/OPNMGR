@@ -23,6 +23,8 @@ $user = getUserById($userId);
 
 // Handle 2FA setup
 $message = '';
+$showQR = false;
+$qrCodeUrl = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // None of these branches verified anything. disable_2fa is the one that
     // matters: a logged-in operator loading an attacker's page was enough to
@@ -112,7 +114,7 @@ require_once __DIR__ . '/inc/header.php';
                             </button>
                         </form>
                     <?php else: ?>
-                        <?php if (isset($showQR) && $showQR): ?>
+                        <?php if ($showQR): ?>
                             <div class="text-center mb-4">
                                 <?php
                                 // Rendered here, on this server. This used to be an

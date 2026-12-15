@@ -54,7 +54,7 @@ if (isset($options['threshold'])) {
 /**
  * Log message to stdout and system log
  */
-function log_message($level, $message, $firewall_id = null) {
+function stale_log($level, $message, $firewall_id = null) {
     global $VERBOSE;
 
     $timestamp = date('Y-m-d H:i:s');
@@ -125,7 +125,7 @@ function queue_emergency_reset($firewall_id, string $reinstall_host) {
                            AND status IN ('pending', 'sent') ORDER BY created_at DESC LIMIT 1");
     $stmt->execute([(int)$firewall_id]);
     if ($stmt->fetch()) {
-        log_message('INFO', "Agent restart already queued for firewall $firewall_id");
+        stale_log('INFO', "Agent restart already queued for firewall $firewall_id");
         return true;
     }
     $built = build_structured_command('agent_restart', [], platform_firewall((int)$firewall_id));
@@ -145,7 +145,7 @@ function ssh_reset_agent($hostname, $wan_ip, $firewall_id, $ssh_key_path, $timeo
     global $DRY_RUN;
 
     if ($DRY_RUN) {
-        log_message('INFO', "DRY RUN: Would attempt SSH reset for $hostname ($wan_ip)", $firewall_id);
+        stale_log('INFO', "DRY RUN: Would attempt SSH reset for $hostname ($wan_ip)", $firewall_id);
         return false;
     }
 
@@ -159,14 +159,14 @@ function ssh_reset_agent($hostname, $wan_ip, $firewall_id, $ssh_key_path, $timeo
     }
 
     foreach ($targets as $target) {
-        log_message('INFO', "Attempting SSH connection to $target...", $firewall_id);
+        stale_log('INFO', "Attempting SSH connection to $target...", $firewall_id);
 
         // The hostname and WAN address come from what the agent reported, so
         // they are validated as a host/IP and every argument is escaped; the
         // previous version interpolated them into the shell line verbatim.
         if (!filter_var($target, FILTER_VALIDATE_IP)
             && !preg_match('/^(?!-)[A-Za-z0-9-]{1,63}(?<!-)(\.(?!-)[A-Za-z0-9-]{1,63}(?<!-))*$/D', (string)$target)) {
-            log_message('WARNING', "Skipping SSH target that is not a valid host or IP", $firewall_id);
+            stale_log('WARNING', "Skipping SSH target that is not a valid host or IP", $firewall_id);
             continue;
         }
 
@@ -183,10 +183,10 @@ function ssh_reset_agent($hostname, $wan_ip, $firewall_id, $ssh_key_path, $timeo
         exec($ssh_command, $output, $return_code);
 
         if ($return_code === 0) {
-            log_message('INFO', "Successfully executed SSH reset on $target", $firewall_id);
+            stale_log('INFO', "Successfully executed SSH reset on $target", $firewall_id);
             return true;
         } else {
-            log_message('WARNING', "SSH reset failed for $target: " . implode(' ', $output), $firewall_id);
+            stale_log('WARNING', "SSH reset failed for $target: " . implode(' ', $output), $firewall_id);
         }
     }
 
@@ -213,18 +213,18 @@ function main() {
     global $STALE_THRESHOLD_HOURS, $OFFLINE_THRESHOLD_HOURS,
            $SSH_KEY_PATH, $SSH_TIMEOUT, $DRY_RUN, $FORCE_FIREWALL_ID, $reinstall_host;
 
-    log_message('INFO', "=== Starting Stale Agent Auto-Reset Script ===");
-    log_message('INFO', "Threshold: $STALE_THRESHOLD_HOURS hours | Dry Run: " . ($DRY_RUN ? 'YES' : 'NO'));
+    stale_log('INFO', "=== Starting Stale Agent Auto-Reset Script ===");
+    stale_log('INFO', "Threshold: $STALE_THRESHOLD_HOURS hours | Dry Run: " . ($DRY_RUN ? 'YES' : 'NO'));
 
     // Get stale agents
     $stale_agents = get_stale_agents($STALE_THRESHOLD_HOURS, $FORCE_FIREWALL_ID);
 
     if (empty($stale_agents)) {
-        log_message('INFO', "No stale agents found");
+        stale_log('INFO', "No stale agents found");
         return;
     }
 
-    log_message('INFO', "Found " . count($stale_agents) . " stale agent(s)");
+    stale_log('INFO', "Found " . count($stale_agents) . " stale agent(s)");
 
     foreach ($stale_agents as $agent) {
         $firewall_id = $agent['id'];
@@ -232,16 +232,16 @@ function main() {
         $wan_ip = $agent['wan_ip'];
         $hours_stale = $agent['hours_since_checkin'];
 
-        log_message('WARNING', "Stale agent detected: $hostname (ID: $firewall_id) - Last check-in: {$hours_stale}h ago", $firewall_id);
+        stale_log('WARNING', "Stale agent detected: $hostname (ID: $firewall_id) - Last check-in: {$hours_stale}h ago", $firewall_id);
 
         // Mark as offline if past offline threshold
         if ($hours_stale >= $OFFLINE_THRESHOLD_HOURS) {
             if (!$DRY_RUN) {
                 if (mark_as_offline($firewall_id)) {
-                    log_message('INFO', "Marked firewall $firewall_id as offline", $firewall_id);
+                    stale_log('INFO', "Marked firewall $firewall_id as offline", $firewall_id);
                 }
             } else {
-                log_message('INFO', "DRY RUN: Would mark firewall $firewall_id as offline", $firewall_id);
+                stale_log('INFO', "DRY RUN: Would mark firewall $firewall_id as offline", $firewall_id);
             }
         }
 
@@ -252,7 +252,7 @@ function main() {
         // auto_reset_stale_agents_enabled on. A reset an operator asked for
         // (--force-firewall-id, from admin/reset_agent.php) always proceeds.
         if (!$FORCE_FIREWALL_ID && !auto_reset_enabled()) {
-            log_message('INFO', "Automatic reset is disabled (auto_reset_stale_agents_enabled=0); not resetting $hostname", $firewall_id);
+            stale_log('INFO', "Automatic reset is disabled (auto_reset_stale_agents_enabled=0); not resetting $hostname", $firewall_id);
             echo "\n";
             continue;
         }
@@ -260,10 +260,10 @@ function main() {
         // Queue emergency reset command (for when agent comes back online)
         if (!$DRY_RUN) {
             if (queue_emergency_reset($firewall_id, $reinstall_host)) {
-                log_message('INFO', "Queued emergency reset command for firewall $firewall_id", $firewall_id);
+                stale_log('INFO', "Queued emergency reset command for firewall $firewall_id", $firewall_id);
             }
         } else {
-            log_message('INFO', "DRY RUN: Would queue emergency reset for firewall $firewall_id", $firewall_id);
+            stale_log('INFO', "DRY RUN: Would queue emergency reset for firewall $firewall_id", $firewall_id);
         }
 
         // Attempt SSH reset if we have connection info
@@ -271,18 +271,18 @@ function main() {
             $ssh_success = ssh_reset_agent($hostname, $wan_ip, $firewall_id, $SSH_KEY_PATH, $SSH_TIMEOUT, $reinstall_host);
 
             if ($ssh_success) {
-                log_message('INFO', "SSH reset successful for $hostname", $firewall_id);
+                stale_log('INFO', "SSH reset successful for $hostname", $firewall_id);
             } else {
-                log_message('ERROR', "Failed to reset agent via SSH for $hostname. Emergency command queued.", $firewall_id);
+                stale_log('ERROR', "Failed to reset agent via SSH for $hostname. Emergency command queued.", $firewall_id);
             }
         } else {
-            log_message('WARNING', "Cannot attempt SSH reset - missing key or connection info", $firewall_id);
+            stale_log('WARNING', "Cannot attempt SSH reset - missing key or connection info", $firewall_id);
         }
 
         echo "\n";
     }
 
-    log_message('INFO', "=== Stale Agent Auto-Reset Script Complete ===");
+    stale_log('INFO', "=== Stale Agent Auto-Reset Script Complete ===");
 }
 
 // Run the script
@@ -290,7 +290,7 @@ try {
     main();
     exit(0);
 } catch (Exception $e) {
-    log_message('ERROR', "Fatal error: " . $e->getMessage());
+    stale_log('ERROR', "Fatal error: " . $e->getMessage());
     cron_run_exit(1);
 }
 ?>

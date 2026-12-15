@@ -11,7 +11,7 @@ remain. Introduced in 3.94.0 (the 2026-12-12 maintenance release); keep it curre
 | PHP compatibility (8.1, 8.2, 8.4, 8.5) | `php -l` on every first-party PHP file | any error |
 | Composer validate and audit | `composer validate --strict`, both lockfiles install (`composer install --dry-run`, `npm ci`), Composer and npm advisories | invalid or stale lockfile, an advisory, a scanner that cannot run |
 | ShellCheck | `scripts/ci/shellcheck_gate.php`, ShellCheck 0.10.0 (pinned, SHA-256 verified) | a finding above the baseline, a parse error, ShellCheck not running |
-| Code assurance | PHPStan 2.3.7 level 1, ESLint 10, actionlint, Gitleaks (tree, and a pull request's commits), `tests/code_assurance_test.php`, CycloneDX SBOM | a new PHPStan error or a stale baseline entry, any ESLint or actionlint finding, any secret finding |
+| Code assurance | PHPStan 2.3.7 level 2, ESLint 10, actionlint, Gitleaks (tree, and a pull request's commits), `tests/code_assurance_test.php`, CycloneDX SBOM | a new PHPStan error or a stale baseline entry, any ESLint or actionlint finding, any secret finding |
 | Security regression tests | every database suite, including `tests/performance_test.php`; per-suite report | any failing suite |
 | Upgrade from the previous schema | migrate the previous schema forward; suites after upgrade; per-suite report | any failure |
 | Code coverage | the suites of Security regression tests, run again under pcov; line coverage report | no coverage data recorded (a suite failure is reported here, gated in Security regression tests) |
@@ -60,7 +60,7 @@ New findings fail CI; existing ones are recorded and should only go down.
 
 | Tool | Baseline | Contents |
 |---|---|---|
-| PHPStan | `phpstan-baseline.neon`, **153** (176 in 3.94.0) | `arguments.count`: different test scripts define global helpers with the same name (`checkin`, `check`, `row`). The 23 entries caused by `scripts/manage_ssh_access.php` defining its own `queue_firewall_command` went in 3.98.0, when that private copy was renamed. 42 `function.void`: test helpers' results compared. The rest: unused closure `use` variables, `??` on always-set variables, a few "might not be defined" in legacy include files. |
+| PHPStan | `phpstan-baseline.neon`, **0** (176 in 3.94.0, 153 in 3.98.0) | Empty. The 153 were fixed in the code, not suppressed: same-named global helpers in different scripts (`check`, `checkin`, `fw`, `mkfw`, `row`, `campaign`, `session_as`, `log_message`) renamed per file, two `integration_emit` test stubs given the real `?string` signature, unused closure `use` variables removed, redundant `empty()`/`??`/`isset()` on always-set variables simplified, and "might not be defined" variables initialised or declared. One was a real bug: `fail2ban.php` tested `empty($fbin)`, a constant path, so a host without the wrapper never showed its "not found" warning (regression test in `tests/design_system_test.php`). The level was then raised from 1 to 2 after its 8 further findings were fixed. One verified false positive carries a narrow inline ignore with its reason: `$http_response_header` in `tests/clean_install_enrollment_test.php` is unset when a connection fails. |
 | ShellCheck | `scripts/ci/shellcheck-baseline.json`, **172** | All in `agent.sh`: 87 SC2046 (unquoted command substitution), 85 SC2155 (declare and assign together). Tracked as roadmap item `agent.shell_quality`. |
 | ESLint | none | The tree is clean. |
 | Gitleaks | 3 line-shape allowlists, 1 fingerprint | See [secret scanning](#secret-scanning). |
@@ -189,7 +189,8 @@ request's three lookups. Nothing changed in policy rendering, command approval o
   enrolment; Dependabot will propose it for a reviewed upgrade.
 - **Not covered yet:**
   - JavaScript inside PHP pages is not linted.
-  - PHPStan runs at level 1 only.
+  - PHPStan runs at level 2. Level 3 reports 30 findings, mostly `@return array{...}` shapes that omit keys the code
+    sets (two in `inc/public_api.php`); raise it when those docblocks are corrected.
   - Code coverage is reported, not enforced: there is no minimum percentage, and files no suite loads are counted
     but not measured.
 - **`node_modules/` stays on the installation.** `deploy.sh` no longer ships it (33 MB of development tools, never

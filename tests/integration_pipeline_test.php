@@ -62,13 +62,13 @@ db()->prepare('INSERT INTO customers (name) VALUES (?)')->execute(['__int_cust_A
 db()->prepare('INSERT INTO customers (name) VALUES (?)')->execute(['__int_cust_B__']); $custB = (int)db()->lastInsertId();
 db()->prepare('INSERT INTO sites (customer_id, name) VALUES (?,?)')->execute([$custA, 'Site A1']); $siteA = (int)db()->lastInsertId();
 db()->prepare('INSERT INTO tags (name) VALUES (?)')->execute(['__int_tag_' . bin2hex(random_bytes(3))]); $tagId = (int)db()->lastInsertId();
-function mkfw(string $name, int $cust, ?int $site): int {
+function pipeline_mkfw(string $name, int $cust, ?int $site): int {
     db()->prepare('INSERT INTO firewalls (hostname, ip_address, hardware_id, status, customer_id, site_id) VALUES (?,?,?,"online",?,?)')
         ->execute([$name, '198.51.100.' . random_int(2, 250), md5($name . random_bytes(4)), $cust, $site]);
     return (int)db()->lastInsertId();
 }
-$fwA = mkfw('__int_fw_A__', $custA, $siteA);
-$fwB = mkfw('__int_fw_B__', $custB, null);
+$fwA = pipeline_mkfw('__int_fw_A__', $custA, $siteA);
+$fwB = pipeline_mkfw('__int_fw_B__', $custB, null);
 db()->prepare('INSERT INTO firewall_tags (firewall_id, tag_id) VALUES (?,?)')->execute([$fwA, $tagId]);
 
 function mkdest(string $type, array $secrets, array $over = []): int {

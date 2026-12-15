@@ -270,6 +270,26 @@ foreach (['login.php', 'verify2fa.php'] as $p) {
 }
 
 // ---------------------------------------------------------------------------------------------------
+T::group('Fail2Ban page: missing wrapper is reported');
+// The page used to test empty($fbin) - a constant path, never empty - so a host without the root-run wrapper showed
+// an empty jail list instead of the warning. The warning must follow whether the wrapper can actually be run.
+$f2b = call_endpoint('fail2ban.php', ['method' => 'GET', 'session' => $users['admin']]);
+$f2bWrapper = '/usr/local/sbin/opnmgr-fail2ban-wrapper';
+$f2bUsable = file_exists($f2bWrapper) && is_executable($f2bWrapper);
+T::ok($f2b['status'] === 200 && str_contains($f2b['body'], '<h1>Fail2Ban</h1>'), 'the Fail2Ban page renders for administrators');
+T::eq(!$f2bUsable, str_contains($f2b['body'], 'fail2ban-client not found on the server'),
+    'the "not found" warning is shown only when the wrapper is missing (this host: ' . ($f2bUsable ? 'present' : 'missing') . ')');
+T::eq($f2bUsable, str_contains($f2b['body'], 'fa-shield-alt me-1"></i>Jails'), 'the jail list is shown only when the wrapper can be run');
+// The same page with the wrapper path pointed somewhere that does not exist, so the missing case runs on every host.
+$f2bSrc = (string)file_get_contents(TEST_ROOT . '/fail2ban.php');
+$f2bCopy = '.f2b_missing_wrapper_' . getmypid() . '.php';
+file_put_contents(TEST_ROOT . '/' . $f2bCopy, str_replace($f2bWrapper, '/nonexistent/opnmgr-fail2ban-wrapper', $f2bSrc));
+$f2bMissing = call_endpoint($f2bCopy, ['method' => 'GET', 'session' => $users['admin']]);
+@unlink(TEST_ROOT . '/' . $f2bCopy);
+T::ok(substr_count($f2bSrc, $f2bWrapper) >= 1 && str_contains($f2bMissing['body'], 'fail2ban-client not found on the server')
+    && !str_contains($f2bMissing['body'], 'fa-shield-alt me-1"></i>Jails'), 'without the wrapper the page says so instead of listing no jails');
+
+// ---------------------------------------------------------------------------------------------------
 T::group('Confirmation dialog (3.92.0)');
 $footer = (string)file_get_contents("{$R}/inc/footer.php");
 T::ok(str_contains($footer, '/assets/js/confirm.js') && strpos($footer, 'bootstrap.bundle') < strpos($footer, 'confirm.js'), 'the shared dialog loads on every shell page, after Bootstrap');
