@@ -225,6 +225,13 @@ T::eq($goodSha, hash_file('sha256', "{$stage}/{$PKG}"), 'without rewriting it');
 // Before, 'changed' followed only the package bytes, the manifest was never re-signed and stayed at 1.7.0.
 $adopt = agent_package_stage_local("{$stage}/{$PKG}", ['source' => 'adopted-matches-source'], $stage);
 T::ok($adopt['ok'] && $adopt['changed'] === true, 'adopting a package already in place counts as a change (manifest re-signed)');
+// Regression (3.121.1): the CLI's adopt path called stage_done($r, false), so the manifest was still not re-signed on
+// production after 3.121.0. The CLI skips re-signing whenever the package directory is overridden (as in these tests),
+// so check the script itself: every success path must hand the --no-manifest decision through.
+$stageSrc = (string)file_get_contents(dirname(__DIR__) . '/scripts/stage_agent_package.php');
+preg_match_all('/stage_done\(\$r,\s*([^)]+)\)/', $stageSrc, $calls);
+T::ok(count($calls[1]) >= 4 && array_unique($calls[1]) === ['$republish'],
+    'every stage_agent_package.php success path (adopt included) re-signs the manifest unless --no-manifest');
 
 // Built before 3.81.1 on a checkout with umask 002: same files, group-writable
 // modes, so different bytes. Its contents still match the source.
