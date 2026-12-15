@@ -6,6 +6,18 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.113.0
+**Released**: December 14, 2026 | **Agent**: v1.9.3 (published, held) | **pfSense agent**: v1.0.2 (published, held)
+
+### Added
+- Geographic restrictions can protect a selected address or system, always allow trusted networks, and make a service
+  reachable over VPN only (every internet source blocked for it, except trusted networks).
+- Exposure: each firewall lists its published services with where they are hosted and what restricts them
+  (country-restricted, VPN only, or open to the internet), with *Restrict by country* and *VPN only* buttons that open
+  the restriction form prefilled.
+
+---
+
 ## Version 3.112.1
 **Released**: December 14, 2026 | **Agent**: v1.9.3 (published, held) | **pfSense agent**: v1.0.2 (published, held)
 

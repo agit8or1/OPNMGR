@@ -155,6 +155,7 @@ if (!function_exists('exposure_checks')) {
             }
             return false;
         };
+        $services = [];
         $linked = [];
         foreach ($x->query('/*/filter/rule[associated-rule-id]') as $fr) {
             if (!$x->query('disabled', $fr)->length) { $linked[$t('associated-rule-id', $fr)] = true; }
@@ -189,6 +190,8 @@ if (!function_exists('exposure_checks')) {
             $port = $t('destination/port', $n);
             $label = ($port !== '' ? $port : 'any port') . '/' . ($t('protocol', $n) ?: 'any') . ' to ' . ($target ?: '?');
             $svc = exposure_port_hits($port);
+            $services[] = ['port' => $port, 'protocol' => $t('protocol', $n) ?: 'any', 'target' => $target, 'sensitive' => $svc,
+                           'description' => mb_substr($t('descr', $n), 0, 80)];
             if ($svc) { $add('port_forward_sensitive', implode(', ', $svc) . " ({$label})"); }
             else { $add('port_forward_any', $label); }
         }
@@ -236,7 +239,33 @@ if (!function_exists('exposure_checks')) {
         if ($syslog === 0) {
             $add('no_remote_syslog', 'No enabled remote syslog destination');
         }
-        return ['ok' => true, 'results' => $r];
+        // 3.113.0: inventory of published services, each with what restricts it on the firewall: an OPNManager country
+        // restriction (block rule whose source is an OPNMGR_GEO list), VPN-only (an OPNManager block-from-any rule for
+        // the service), or nothing. Read from the configuration, so it describes what is applied, not what is planned.
+        $portAliasHas = function (string $alias, string $port) use ($x): bool {
+            foreach ($x->query('//OPNsense/Firewall/Alias/aliases/alias | /*/aliases/alias') as $al) {
+                if (strcasecmp(trim((string)$x->query('name', $al)->item(0)?->textContent), $alias) !== 0) { continue; }
+                $content = (string)($x->query('content', $al)->item(0)?->textContent ?? $x->query('address', $al)->item(0)?->textContent ?? '');
+                foreach (preg_split('/[\s,]+/', $content) ?: [] as $e) {
+                    if ($e === $port) { return true; }
+                    if (preg_match('/^(\d+)[:-](\d+)$/', $e, $m) && ctype_digit($port) && (int)$port >= (int)$m[1] && (int)$port <= (int)$m[2]) { return true; }
+                }
+            }
+            return false;
+        };
+        foreach ($services as &$sv) {
+            $sv['restriction'] = null;
+            foreach ($rules as $rl) {
+                if (!$rl['enabled'] || $rl['action'] !== 'block' || !preg_match('/(^|,)wan(,|$)/', $rl['if']) || !str_contains($rl['descr'], '[opnmgr:')) { continue; }
+                $portHit = $rl['port'] === '' || $rl['port'] === $sv['port'] || ($sv['port'] !== '' && $portAliasHas($rl['port'], $sv['port']));
+                $dstHit = $rl['dst'] === 'any' || $rl['dst'] === $sv['target'] || ($sv['target'] !== '' && $aliasHas($rl['dst'], $sv['target']));
+                if (!$portHit || !$dstHit) { continue; }
+                if (stripos($rl['src'], 'OPNMGR_GEO') === 0) { $sv['restriction'] = 'country'; }
+                elseif ($rl['src'] === 'any' && str_contains($rl['descr'], 'VPN only')) { $sv['restriction'] = 'vpn_only'; break; }
+            }
+        }
+        unset($sv);
+        return ['ok' => true, 'results' => $r, 'services' => $services];
     }
 
     /** Checks from OPNManager's own records (protections, feeds, updates, backups, drift, certificates). */
@@ -380,7 +409,7 @@ if (!function_exists('exposure_checks')) {
                     : (($coverage >= 60 && ($fresh || $backupAge !== null)) ? 'medium' : 'low');
         $s = (int)min(100, round($score));
         return ['score' => $s, 'band' => exposure_band($s), 'coverage_pct' => $coverage, 'confidence' => $confidence, 'findings' => $findings,
-                'unknown' => $unknown, 'accepted' => $acceptedOut, 'clear' => $clear, 'assessed_at' => date('Y-m-d H:i:s')];
+                'unknown' => $unknown, 'accepted' => $acceptedOut, 'clear' => $clear, 'assessed_at' => date('Y-m-d H:i:s'), 'services' => $cfg['services'] ?? []];
     }
 
     function exposure_store(int $firewallId): array
@@ -388,7 +417,7 @@ if (!function_exists('exposure_checks')) {
         $a = exposure_assess($firewallId);
         db()->prepare('INSERT INTO exposure_assessments (firewall_id, score, band, coverage_pct, confidence, findings) VALUES (?,?,?,?,?,?)')
             ->execute([$firewallId, $a['score'], $a['band'], $a['coverage_pct'], $a['confidence'],
-                       json_encode(['findings' => $a['findings'], 'unknown' => $a['unknown'], 'accepted' => $a['accepted']], JSON_UNESCAPED_SLASHES)]);
+                       json_encode(['findings' => $a['findings'], 'unknown' => $a['unknown'], 'accepted' => $a['accepted'], 'services' => $a['services'] ?? []], JSON_UNESCAPED_SLASHES)]);
         return $a;
     }
 

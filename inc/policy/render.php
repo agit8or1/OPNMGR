@@ -855,7 +855,8 @@ if (!function_exists('policy_geo_objects')) {
         foreach ($countries as $cc) {
             if (!isset(SECURITY_GEO_COUNTRIES[$cc])) { $errors[] = "{$where}: '{$cc}' is not a country code"; }
         }
-        if (!$countries) { $errors[] = "{$where}: select at least one country"; }
+        $vpnOnly = !empty($s['vpn_only']);
+        if (!$countries && !$vpnOnly) { $errors[] = "{$where}: select at least one country"; }
         $mode = (string)$s['mode'];
         $dir = (string)$s['direction'];
         if ($mode === 'allow' && $dir !== 'inbound') {
@@ -878,6 +879,45 @@ if (!function_exists('policy_geo_objects')) {
             $errors[] = "{$where}: limiting to ports needs protocol tcp, udp or tcp/udp";
         }
         $desc = (string)$s['description'];
+        $dests = array_values(array_map('strval', (array)($s['destinations'] ?? [])));
+        $trusted = array_values(array_map('strval', (array)($s['trusted_networks'] ?? [])));
+        if ($vpnOnly) {
+            // Reachable over VPN only: every internet source is blocked for the service. Without a port that would be
+            // every service on the interface - including the VPN endpoint itself and the manager's path - so a
+            // VPN-only restriction must name its service.
+            if ($dir !== 'inbound') { $errors[] = "{$where}: VPN-only applies to inbound traffic"; }
+            if (!$ports) { $errors[] = "{$where}: VPN-only needs the service's port (blocking every port would cut off the VPN itself)"; }
+        }
+        $netAlias = function (string $suffix, array $nets, string $label) use ($c, $name, $desc, &$out): string {
+            if (count($nets) === 1) { return $nets[0]; }
+            $alias = substr($name, 0, 31 - strlen($suffix)) . $suffix;
+            $out[] = ['kind' => 'alias', 'key' => $c['key'] . strtolower('__' . trim($suffix, '_')), 'origin' => $c['key'], 'name' => $alias,
+                      'alias_type' => 'network', 'content' => $nets, 'description' => $desc . " ({$label})"];
+            return $alias;
+        };
+        $out = [];
+        if ($vpnOnly) {
+            if (!empty($s['monitor'])) { return $out; }
+            $portAliasV = '';
+            if (count($ports) > 1) {
+                $portAliasV = substr($name, 0, 25) . '_PORTS';
+                $out[] = ['kind' => 'alias', 'key' => $c['key'] . '__ports', 'origin' => $c['key'], 'name' => $portAliasV, 'alias_type' => 'port',
+                          'content' => $ports, 'description' => $desc . ' (ports)'];
+            }
+            $dportV = $portAliasV !== '' ? $portAliasV : ($ports[0] ?? '');
+            $dstV = $dests ? $netAlias('_DST', $dests, 'protected destinations') : 'any';
+            if ($trusted) {
+                $out[] = ['kind' => 'rule', 'key' => $c['key'] . '__trust', 'origin' => $c['key'], 'action' => 'pass', 'interfaces' => $ifs,
+                          'direction' => 'in', 'ipprotocol' => 'inet46', 'protocol' => $proto, 'source' => $netAlias('_TRUST', $trusted, 'trusted networks'),
+                          'source_port' => '', 'destination' => $dstV, 'destination_port' => $dportV, 'log' => false,
+                          'floating' => count($ifs) > 1, 'position' => 'top', 'description' => $desc . ': allow trusted networks'];
+            }
+            $out[] = ['kind' => 'rule', 'key' => $c['key'] . '__rule', 'origin' => $c['key'], 'action' => 'block', 'interfaces' => $ifs,
+                      'direction' => 'in', 'ipprotocol' => 'inet46', 'protocol' => $proto, 'source' => 'any', 'source_port' => '',
+                      'destination' => $dstV, 'destination_port' => $dportV, 'log' => (bool)$s['log'], 'floating' => count($ifs) > 1,
+                      'position' => 'top', 'description' => $desc . ': reachable over VPN only'];
+            return $out;
+        }
         $out = [['kind' => 'alias', 'key' => $c['key'] . '__list', 'origin' => $c['key'], 'name' => $name, 'alias_type' => 'urltable',
                  'content' => [security_rep_url($fw, $tpl, (string)$c['key'])], 'updatefreq_days' => round((int)$s['update_hours'] / 24, 4),
                  'description' => $desc . ' (' . ($mode === 'allow' ? 'addresses outside the allowed countries' : 'blocked countries') . ')',
@@ -893,10 +933,13 @@ if (!function_exists('policy_geo_objects')) {
         }
         $dport = $portAlias !== '' ? $portAlias : ($ports[0] ?? '');
         $inbound = $dir === 'inbound';
+        // 3.113.0: an inbound restriction can protect selected destinations only; trusted networks are left out of the
+        // served list (security_geo_compose), so the block rule never matches them.
+        $dstIn = ($inbound && $dests) ? $netAlias('_DST', $dests, 'protected destinations') : 'any';
         $out[] = ['kind' => 'rule', 'key' => $c['key'] . '__rule', 'origin' => $c['key'], 'action' => 'block', 'interfaces' => $ifs,
                   'direction' => 'in', 'ipprotocol' => 'inet46', 'protocol' => $ports ? $proto : 'any',
                   'source' => $inbound ? $name : 'any', 'source_port' => '',
-                  'destination' => $inbound ? 'any' : $name, 'destination_port' => $dport, 'log' => (bool)$s['log'],
+                  'destination' => $inbound ? $dstIn : $name, 'destination_port' => $dport, 'log' => (bool)$s['log'],
                   'floating' => count($ifs) > 1, 'position' => 'top',
                   'description' => $desc . ': ' . ($mode === 'allow' ? 'block sources outside the allowed countries' : ($inbound ? 'block sources in listed countries' : 'block destinations in listed countries'))];
         return $out;

@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-14'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Header variable fix'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Geo-IP destinations and VPN-only; published services'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,16 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.113.0',
+            'date' => '2026-12-14',
+            'type' => 'minor',
+            'title' => 'Geo-IP destinations and VPN-only; published services',
+            'changes' => [
+                'NEW: Geographic restrictions can protect a selected address or system, always allow trusted networks, and make a service reachable over VPN only (every internet source blocked for it, except trusted networks)',
+                'NEW: Exposure: each firewall lists its published services with where they are hosted and what restricts them (country-restricted, VPN only, or open to the internet), with Restrict by country and VPN only buttons that open the restriction form prefilled',
+            ]
+        ],
         [
             'version' => '3.112.1',
             'date' => '2026-12-14',

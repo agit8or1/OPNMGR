@@ -453,7 +453,10 @@ if (!function_exists('security_geo_provider')) {
         $m = db()->prepare('SELECT value FROM security_manual_entries WHERE list_kind = "allow" AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > NOW())
                             AND (customer_id IS NULL OR customer_id <=> ?)');
         $m->execute([$cust]);
-        $holes = array_values(array_unique(array_merge(security_rep_protected_addresses($firewallId), array_map('strval', $m->fetchAll(PDO::FETCH_COLUMN)))));
+        // 3.113.0: the restriction's own trusted networks are never blocked either.
+        $trusted = array_values(array_filter(array_map('strval', (array)($component['trusted_networks'] ?? [])), fn($n) => policy_valid_cidr($n) || policy_valid_ip($n)));
+        $trusted = array_map(fn($n) => str_contains($n, '/') ? strtolower($n) : $n . (str_contains($n, ':') ? '/128' : '/32'), $trusted);
+        $holes = array_values(array_unique(array_merge(security_rep_protected_addresses($firewallId), array_map('strval', $m->fetchAll(PDO::FETCH_COLUMN)), $trusted)));
         if (($component['mode'] ?? 'allow') === 'block') {
             $nets = security_geo_cidrs((int)$active['id'], $res['countries']);
             $res['entries'] = $holes ? security_rep_subtract_all($nets, $holes) : $nets;
@@ -517,9 +520,11 @@ if (!function_exists('security_geo_save_template')) {
         $mode = $preset === 'custom' ? 'block' : 'allow';
         $countries = $preset === 'us' || $preset === 'us_ca' ? SECURITY_GEO_PRESETS[$preset]['countries']
             : array_values(array_filter(array_map('strtoupper', (array)($in['countries'] ?? [])), fn($c) => isset(SECURITY_GEO_COUNTRIES[$c])));
-        if (!$countries) {
+        $vpnOnly = !empty($in['vpn_only']);
+        if (!$countries && !$vpnOnly) {
             return ['ok' => false, 'error' => 'select at least one country'];
         }
+        $splitNets = fn($v) => array_values(array_filter(array_map('trim', preg_split('/[\s,]+/', (string)$v, -1, PREG_SPLIT_NO_EMPTY) ?: [])));
         $ifs = array_values(array_filter(array_map('trim', explode(',', (string)($in['interfaces'] ?? 'wan'))), fn($i) => policy_valid_iface_key($i)));
         $ports = array_values(array_filter(array_map('trim', explode(',', (string)($in['ports'] ?? ''))), fn($p) => $p !== ''));
         $key = 'geo_' . substr(preg_replace('/[^a-z0-9_]/', '', strtolower((string)($in['service_key'] ?? 'main'))) ?: 'main', 0, 40);
@@ -531,6 +536,8 @@ if (!function_exists('security_geo_save_template')) {
             'interfaces' => $ifs ?: ['wan'], 'ports' => $ports,
             'protocol' => $ports ? 'tcp/udp' : 'any',
             'monitor' => !empty($in['monitor']), 'log' => !empty($in['log']),
+            'destinations' => $splitNets($in['destinations'] ?? ''), 'trusted_networks' => $splitNets($in['trusted_networks'] ?? ''),
+            'vpn_only' => $vpnOnly,
             'update_hours' => '24', 'purpose' => $purpose,
             'owner' => mb_substr(trim((string)($in['owner'] ?? '')), 0, 100),
             'review_date' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($in['review_date'] ?? '')) ? $in['review_date'] : '',

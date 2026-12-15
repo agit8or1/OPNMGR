@@ -330,4 +330,30 @@ $r = security_feed_refresh((int)$gp['id'], 'tester', true);
 T::ok($r['outcome'] === 'skipped' && str_contains($r['detail'], 'enable'), 'a disabled dataset says to enable it first');
 db()->prepare('UPDATE security_feed_providers SET enabled = 1 WHERE id = ?')->execute([(int)$gp['id']]);
 
+T::group('Destinations, trusted networks and VPN-only (3.113.0)');
+$xmlG = file_get_contents("{$FIX}/opnsense-26.7-home-sanitized.xml");
+$rules = fn(array $p) => array_values(array_map(fn($c) => $c['object'], array_filter($p['changes'] ?? [], fn($c) => ($c['kind'] ?? '') === 'rule')));
+$aliasesOf = fn(array $p) => array_column(array_map(fn($c) => $c['object'], array_filter($p['changes'] ?? [], fn($c) => ($c['kind'] ?? '') === 'alias')), 'type', 'name');
+// Trusted networks are left out of the served list, in both modes.
+$trustAllow = security_geo_compose($fw, ['mode' => 'allow', 'countries' => ['US'], 'trusted_networks' => ['5.1.9.0/24']]);
+$trustBlock = security_geo_compose($fw, ['mode' => 'block', 'countries' => ['DE'], 'trusted_networks' => ['5.1.9.9']]);
+T::ok(!$in($trustAllow['entries'], '5.1.9.9/32') && $in($trustAllow['entries'], '5.1.8.1/32'), 'allow mode: a trusted network is not blocked; its neighbour is');
+T::ok(!$in($trustBlock['entries'], '5.1.9.9/32') && $in($trustBlock['entries'], '5.1.9.10/32'), 'block mode: a trusted address is not blocked; its neighbour is');
+$pD = policy_plan($xmlG, $ctx($mk(['destinations' => ['10.0.0.20']]), 'opnsense'));
+$rD = $rules($pD)[0] ?? [];
+T::ok($pD['ok'] && $rD['destination'] === '10.0.0.20' && $rD['source'] === 'OPNMGR_GEO_RDP', 'one protected destination goes straight into the rule');
+$pD2 = policy_plan($xmlG, $ctx($mk(['destinations' => ['10.0.0.20', '10.0.5.0/24']]), 'opnsense'));
+T::ok($pD2['ok'] && ($aliasesOf($pD2)['OPNMGR_GEO_RDP_DST'] ?? '') === 'network' && ($rules($pD2)[0]['destination'] ?? '') === 'OPNMGR_GEO_RDP_DST', 'several become a network alias');
+// VPN only: every internet source blocked for the service; trusted networks passed first; no country list needed.
+$pV = policy_plan($xmlG, $ctx($mk(['countries' => [], 'vpn_only' => true, 'ports' => ['3389'], 'trusted_networks' => ['203.0.113.0/24'], 'destinations' => ['10.0.0.20']]), 'opnsense'));
+$rv = $rules($pV);
+T::ok($pV['ok'] && count($rv) === 2, 'VPN only: a pass rule for trusted networks and a block rule' . ($pV['errors'] ? ': ' . implode('; ', $pV['errors']) : ''));
+T::ok(($rv[0]['action'] ?? '') === 'pass' && $rv[0]['source'] === '203.0.113.0/24' && ($rv[1]['action'] ?? '') === 'block' && $rv[1]['source'] === 'any'
+      && $rv[1]['destination'] === '10.0.0.20' && $rv[1]['destination_port'] === '3389', 'trusted first, then every other source blocked for that service');
+T::ok(!isset($aliasesOf($pV)['OPNMGR_GEO_RDP']), 'VPN only serves no country list');
+$pVnoPort = policy_plan($xmlG, $ctx($mk(['countries' => [], 'vpn_only' => true, 'ports' => []]), 'opnsense'));
+T::ok(!$pVnoPort['ok'] && (bool)array_filter($pVnoPort['errors'], fn($e) => str_contains($e, 'cut off the VPN itself')), 'VPN only without a port is refused (it would cut off the VPN itself)');
+$pNoCountry = policy_plan($xmlG, $ctx($mk(['countries' => []]), 'opnsense'));
+T::ok(!$pNoCountry['ok'] && (bool)array_filter($pNoCountry['errors'], fn($e) => str_contains($e, 'select at least one country')), 'outside VPN-only, countries are still required');
+
 exit(T::summary());
