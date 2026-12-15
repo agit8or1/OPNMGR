@@ -473,6 +473,11 @@ jobs:
         run: php tests/vpn_openvpn_test.php
       - name: VPN IPsec site-to-site suite
         run: php tests/vpn_ipsec_test.php
+      # IPsec remote access (road warrior): validation, server certificate, the plan against the 26.7 fixtures (pool,
+      # IKEv2 responder, pubkey + EAP-MSCHAPv2, child, EAP secrets, aliases, enc0 and WAN rules), collisions, user and
+      # server removal, secrets never stored in clear, pages and roles.
+      - name: VPN IPsec remote access suite
+        run: php tests/ipsec_remote_access_test.php
 
       # Per-tunnel "tunnel down" alerts: defaults by role (site-to-site on, clients off), switches, precedence, the
       # evaluator (dry run), the VPN tab and the endpoint's permission, scope and CSRF checks.

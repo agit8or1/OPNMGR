@@ -243,6 +243,30 @@ if (!function_exists('policy_component_catalog')) {
                 ],
                 'sync' => ['ipsec', 'aliases', 'rules'],
             ],
+            // VPN Manager: IPsec remote access (road warrior) on one firewall: IKEv2, server certificate, users signing in with
+            // EAP-MSCHAPv2, a virtual address pool. Internal: only the IPsec remote-access service writes it. The server key
+            // and the users' passwords are not in the content: they are read, encrypted, from vpn_ipsec_ra_* at plan time.
+            'ipsec_remote_access' => [
+                'label'    => 'IPsec remote access (VPN Manager)',
+                'internal' => true,
+                'fields'   => [
+                    'server_id'          => ['int', true, null],
+                    'name'               => ['text', true, null],
+                    'endpoint_host'      => ['host', true, null],
+                    'wan_interface'      => ['interface', false, 'wan'],
+                    'pool_cidr'          => ['cidr', true, null],
+                    'peer_dns'           => ['text', false, ''],
+                    'access_mode'        => ['enum:full|split', false, 'split'],
+                    'local_networks'     => ['list:network', false, []],
+                    'ike_proposal'       => ['text', true, null],
+                    'esp_proposal'       => ['text', true, null],
+                    'server_cert_sha256' => ['text', true, null],
+                    'users'              => ['cn_list', false, []],
+                    'users_fingerprint'  => ['text', true, null],
+                    'removed'            => ['bool', false, false],
+                ],
+                'sync' => ['ipsec', 'certs', 'aliases', 'rules'],
+            ],
             // Security Center (3.98.0): the pf table emergency blocks are added to at runtime (an OPNsense "external"
             // alias), and the rules that block it in both directions. Entries are never part of the configuration.
             'emergency_table' => [
@@ -657,6 +681,9 @@ if (!function_exists('policy_component_compat')) {
             'ipsec_site_to_site' => $family === 'opnsense'
                 ? ['supported' => true, 'reason' => '', 'target' => 'OPNsense/Swanctl (connection, local, remote, child) + IPsec pre-shared key + aliases + MVC rule']
                 : $no('IPsec links are implemented for OPNsense only (pfSense keeps IPsec in a different configuration layout)'),
+            'ipsec_remote_access' => $family === 'opnsense'
+                ? ['supported' => true, 'reason' => '', 'target' => 'ca + cert + OPNsense/Swanctl (pool, connection, local, remote, child) + IPsec EAP secrets + aliases + MVC rules']
+                : $no('IPsec remote access is implemented for OPNsense only (pfSense keeps IPsec in a different configuration layout)'),
             'emergency_table' => $family === 'opnsense' && $aliases === 'mvc'
                 ? ['supported' => true, 'reason' => '', 'target' => 'external alias OPNMGR_EMERGENCY + MVC rules']
                 : $no('Emergency blocking uses an OPNsense "External (advanced)" alias; it is not implemented for this platform'),
