@@ -469,6 +469,14 @@ include __DIR__ . '/inc/header.php';
                                 <i class="fas fa-bell me-2"></i>Alerts
                             </button>
                         </li>
+                        <?php if (can('config.search')): ?>
+                        <li class="nav-item" role="presentation">
+                            <!-- policy.rules_ui: read-only rule viewer, a page of its own (parsing a backup on every details load is wasted work). -->
+                            <a class="nav-link" id="rules-tab" href="/rules.php?id=<?php echo (int)$firewall['id']; ?>" title="Filter and NAT rules from the newest configuration backup (read-only)">
+                                <i class="fas fa-list-ol me-2"></i>Rules
+                            </a>
+                        </li>
+                        <?php endif; ?>
                     </ul>
 
                     <!-- Tab Content -->

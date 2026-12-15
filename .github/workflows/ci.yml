@@ -719,6 +719,9 @@ jobs:
           php tests/scheduled_scan_test.php
           php tests/dashboard_scan_grade_test.php
 
+      - name: Firewall rule viewer suite (policy.rules_ui)
+        run: php tests/rules_viewer_test.php
+
       - name: Alerting detail suites (policies, certificates, SMTP delivery)
         run: |
           php tests/alert_policy_test.php
