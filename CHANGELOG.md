@@ -6,6 +6,23 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.116.0
+**Released**: December 14, 2026 | **Agent**: v1.9.3 (published, held) | **pfSense agent**: v1.0.2 (published, held)
+
+### Added
+- IPsec remote access for mobile clients: IKEv2 with a server certificate and username/password (EAP-MSCHAPv2),
+  address pool with DNS, split or full tunnel (migration 0059).
+- OpenVPN site-to-site links between managed firewalls or to an outside device (migration 0060).
+- Editing WireGuard peers that were set up by hand on a firewall; keys are never touched.
+
+### Fixed
+- IPsec site-to-site links write their own WAN rules for IKE and NAT-T and force UDP encapsulation, because OPNsense's
+  automatic IPsec WAN rules do not cover Swanctl connections.
+
+None of these has been applied to a real firewall yet (live apply stays limited to lab firewalls).
+
+---
+
 ## Version 3.115.0
 **Released**: December 14, 2026 | **Agent**: v1.9.3 (published, held) | **pfSense agent**: v1.0.2 (published, held)
 

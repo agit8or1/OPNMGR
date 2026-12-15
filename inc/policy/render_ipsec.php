@@ -84,7 +84,18 @@ if (!function_exists('policy_ipsec_uuids')) {
         $label = 'IPsec link ' . $name;
         $local = 'OPNMGR_IPSEC_' . (int)$l['id'] . '_LOCAL';
         $remote = 'OPNMGR_IPSEC_' . (int)$l['id'] . '_REMOTE';
-        return [
+        // 3.116.0: OPNsense's automatic IPsec WAN rules cover legacy tunnels only, not Swanctl connections, so the link
+        // opens IKE (UDP 500) and NAT-T (UDP 4500) itself - from the other endpoint when that is an address - and the
+        // connection forces UDP encapsulation, so ESP (protocol 50, which the rule model does not offer) is never needed.
+        $peer = (string)$c["{$them}_endpoint"];
+        $wanRules = [];
+        foreach (['500' => 'IKE', '4500' => 'NAT-T'] as $port => $what) {
+            $wanRules[] = ['kind' => 'rule', 'key' => $key . '__wan' . $port, 'origin' => $key, 'action' => 'pass', 'interfaces' => [$wan], 'direction' => 'in',
+                           'ipprotocol' => 'inet', 'protocol' => 'udp', 'source' => policy_valid_ip($peer) ? $peer : 'any', 'source_port' => '',
+                           'destination' => 'self', 'destination_port' => $port, 'log' => false, 'floating' => false, 'position' => 'top',
+                           'description' => $label . ": other site connects ({$what})"];
+        }
+        return array_merge($wanRules, [
             ['kind' => 'ipsec_conn', 'key' => $key, 'origin' => $key, 'name' => $name, 'local_id' => (string)$c["{$me}_endpoint"],
              'remote_id' => (string)$c["{$them}_endpoint"], 'remote_addr' => (string)$c["{$them}_endpoint"], 'local_nets' => $mine, 'remote_nets' => $theirs,
              'ike' => (string)$c['ike_proposal'], 'esp' => (string)$c['esp_proposal'], 'psk' => $psk,
@@ -96,7 +107,7 @@ if (!function_exists('policy_ipsec_uuids')) {
             ['kind' => 'rule', 'key' => $key . '__in', 'origin' => $key, 'action' => 'pass', 'interfaces' => ['enc0'], 'direction' => 'in',
              'ipprotocol' => 'inet', 'protocol' => 'any', 'source' => $remote, 'source_port' => '', 'destination' => $local,
              'destination_port' => '', 'log' => false, 'floating' => false, 'position' => 'top', 'description' => $label . ': other site to this site'],
-        ];
+        ]);
     }
 
     function policy_plan_ipsec(DOMDocument $doc, DOMElement $root, int $tpl, array $objects, array &$plan): void
@@ -188,7 +199,7 @@ if (!function_exists('policy_ipsec_uuids')) {
                     'ike' => $o['ike'], 'esp' => $o['esp']];
             policy_ovpn_upsert_item($doc, $cBox, 'Connection', $u['conn'], [
                 'enabled' => '1', 'proposals' => $o['ike'], 'unique' => 'replace', 'aggressive' => '0', 'version' => '2', 'mobike' => '0',
-                'local_addrs' => '', 'local_port' => '', 'remote_addrs' => $o['remote_addr'], 'remote_port' => '', 'encap' => '0',
+                'local_addrs' => '', 'local_port' => '', 'remote_addrs' => $o['remote_addr'], 'remote_port' => '', 'encap' => '1',
                 'reauth_time' => '', 'rekey_time' => '', 'over_time' => '', 'dpd_delay' => '30', 'dpd_timeout' => '', 'pools' => '',
                 'send_certreq' => '1', 'send_cert' => '', 'keyingtries' => '', 'description' => $o['name'], 'local_ts' => '', 'remote_ts' => '',
             ], 'ipsec_connection', $o['key'], $o['name'], $sum, $plan);
