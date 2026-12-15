@@ -554,7 +554,7 @@ $available_providers = [
                         $provider_js = $provider;
                         unset($provider_js['api_key']);
                         ?>
-                        <button onclick='showEditModal(<?= json_encode($provider_js) ?>)' class="btn btn-primary">
+                        <button onclick="showEditModal(<?= htmlspecialchars(json_encode($provider_js, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT), ENT_QUOTES) ?>)" class="btn btn-primary">
                             <i class="fa fa-edit me-1"></i> Edit
                         </button>
                         <form method="POST" class="d-inline" data-confirm="Delete this provider?">
@@ -693,7 +693,7 @@ const providerModels = <?= json_encode($available_providers, JSON_UNESCAPED_SLAS
 // from the catalogue for whichever provider is selected.
 const configuredProviders = <?= json_encode(array_map(static function (array $row): array {
     return ['id' => (int)$row['id'], 'provider' => $row['provider'], 'model' => $row['model']];
-}, $providers), JSON_UNESCAPED_SLASHES) ?>;
+}, $providers), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
 const csrfToken = '<?= htmlspecialchars(csrf_token(), ENT_QUOTES) ?>';
 
 // The list is rendered server side now - one group per configured provider, with

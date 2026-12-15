@@ -141,6 +141,8 @@ function getSystemHealthApi() {
 
 function getFirewallStatus() {
     try {
+        // Only firewalls in the user's customer scope (inc/scope.php).
+        [$sw, $sp] = scope_sql('customer_id');
         $stmt = db()->prepare("
             SELECT 
                 id, hostname as name, ip_address, customer_name as customer_id,
@@ -152,10 +154,11 @@ function getFirewallStatus() {
                     ELSE 'offline'
                 END as status,
                 TIMESTAMPDIFF(MINUTE, last_checkin, NOW()) as minutes_since_checkin
-            FROM firewalls 
+            FROM firewalls
+            WHERE {$sw}
             ORDER BY last_checkin DESC
         ");
-        $stmt->execute();
+        $stmt->execute($sp);
         $firewalls = $stmt->fetchAll(PDO::FETCH_ASSOC);
         
         echo json_encode([
@@ -274,6 +277,8 @@ function getPerformanceMetrics() {
 
 function getRecentAlerts() {
     try {
+        // Offline firewalls are named only within the user's customer scope (inc/scope.php).
+        [$sw, $sp] = scope_sql('customer_id');
         // Generate alerts based on system conditions
         $alerts = [];
         
@@ -298,10 +303,10 @@ function getRecentAlerts() {
         // Check for offline firewalls
         $offline_fw = db()->prepare("
             SELECT hostname as name, TIMESTAMPDIFF(MINUTE, last_checkin, NOW()) as minutes_offline
-            FROM firewalls 
-            WHERE last_checkin < DATE_SUB(NOW(), INTERVAL 1 HOUR)
+            FROM firewalls
+            WHERE last_checkin < DATE_SUB(NOW(), INTERVAL 1 HOUR) AND {$sw}
         ");
-        $offline_fw->execute();
+        $offline_fw->execute($sp);
         $offline_firewalls = $offline_fw->fetchAll(PDO::FETCH_ASSOC);
         
         foreach ($offline_firewalls as $fw) {

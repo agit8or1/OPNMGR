@@ -8,6 +8,7 @@
 // operator, not by an agent, so it needs the session and auth helpers.
 require_once __DIR__ . '/inc/bootstrap.php';
 require_once __DIR__ . '/inc/logging.php';
+require_once __DIR__ . '/inc/request_queue.php';
 
 // This queues arbitrary HTTP requests into a managed firewall's own web UI over
 // the tunnel. It had no authentication at all, and defaulted to a hardcoded
@@ -68,6 +69,8 @@ if (function_exists('getallheaders')) {
         }
     }
 }
+// Never the operator's manager session cookie, CSRF token or other credentials (inc/request_queue.php).
+$headers = request_queue_forwardable_headers($headers);
 $body = file_get_contents('php://input');
 
 // Generate unique client ID
@@ -134,10 +137,8 @@ while ($waited < $max_wait) {
         
         $response_headers = json_decode($response_data['response_headers'], true);
         if ($response_headers) {
-            foreach ($response_headers as $name => $value) {
-                if (strtolower($name) !== 'content-length') {
-                    header("$name: $value");
-                }
+            foreach (request_queue_response_headers(is_array($response_headers) ? $response_headers : []) as $name => $value) {
+                header("$name: $value");
             }
         }
         

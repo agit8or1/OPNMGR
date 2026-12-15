@@ -143,5 +143,71 @@ sort($noCsrf);
 check('every browser-driven writer verifies a CSRF token', $noCsrf === [],
     implode("\n      ", $noCsrf));
 
+// ---------------------------------------------------------------------------
+// A CSRF check that only runs for POST does not protect an action chosen by
+// the query string: a cross-site GET (a link, an <img>) carries the
+// SameSite=Lax session cookie. api/tunnel_reset.php?action=reset_all ran that
+// way until the 2026-12-15b review. Files listed here check the method again
+// inside every writing action.
+// ---------------------------------------------------------------------------
+$postOnlyCsrfOk = [
+    'api/geoip_api.php' => 'add, toggle and delete each refuse anything but POST before writing',
+];
+$postOnlyCsrf = [];
+foreach ($all as $rel) {
+    if (preg_match('#^(inc/|tests/|scripts/|cron/|plugin/|development/|vendor/)#', $rel) || !is_file($root . '/' . $rel)) { continue; }
+    $code = preg_replace(['~//[^\n]*~', '~/\*.*?\*/~s'], '', (string)file_get_contents($root . '/' . $rel));
+    if (!preg_match('/\$_(GET|REQUEST)\s*\[\s*[\'"]action[\'"]\s*\]/', $code) || !preg_match($writes, $code . (preg_match('/\b(exec|shell_exec)\s*\(/', $code) ? ' DELETE FROM x' : ''))) { continue; }
+    if (preg_match('/if\s*\(\s*\$_SERVER\s*\[\s*[\'"]REQUEST_METHOD[\'"]\s*\]\s*===?\s*[\'"]POST[\'"]\s*\)\s*\{\s*(\$\w+\s*=[^;]*;\s*)?if\s*\(\s*!\s*csrf_verify/', $code)
+        && !isset($postOnlyCsrfOk[$rel])) {
+        $postOnlyCsrf[] = $rel;
+    }
+}
+check('no action chosen by the query string is CSRF-checked only on POST', $postOnlyCsrf === [], implode("\n      ", $postOnlyCsrf));
+$tr = preg_replace(['~//[^\n]*~', '~/\*.*?\*/~s'], '', (string)@file_get_contents($root . '/api/tunnel_reset.php'));
+check('api/tunnel_reset.php checks its token for every action but status, whatever the method',
+    str_contains($tr, "if (\$action !== 'status')") && !preg_match('/if\s*\(\s*\$_SERVER\s*\[\s*[\'"]REQUEST_METHOD[\'"]\s*\]\s*===\s*[\'"]POST[\'"]\s*\)\s*\{\s*if\s*\(\s*!\s*csrf_verify/', $tr));
+
+// ---------------------------------------------------------------------------
+// Customer scope: a page or endpoint used by signed-in staff that reads
+// firewall rows must apply the user's customer scope (inc/scope.php), be for
+// administrators only (they are unrestricted), or be listed here with the
+// reason. api/tunnel_status.php, api/get_update_status.php and
+// api/health_monitor.php listed every customer's firewalls to any role until
+// the 2026-12-15b review.
+// ---------------------------------------------------------------------------
+require_once $root . '/inc/permissions.php';
+$fleetReadOk = [
+    'about.php'                              => 'fleet totals only, no customer data',
+    'features.php'                           => 'fleet totals only, no customer data',
+    'doc_viewer.php'                         => 'fleet totals only, no customer data',
+    'generate_pdf.php'                       => 'fleet totals only, no customer data',
+    'api/system_info.php'                    => 'fleet totals only, no customer data',
+    'api/create_firewall_for_enrollment.php' => 'isAdmin() gate: administrators are unrestricted',
+    'customers.php'                          => 'customers_scope_allows() on every customer and site',
+    'security_center.php'                    => 'rows come from exposure_fleet(), which applies scope_sql()',
+    'vpn_diagnostics.php'                    => 'rows limited to vpn_allowed_firewall_ids()',
+];
+$matrix = opnmgr_permission_matrix();
+$unscopedReads = [];
+$readersExamined = 0;
+foreach ($all as $rel) {
+    if (preg_match('#^(inc/|tests/|scripts/|cron/|plugin/|development/|vendor/|database/|src/|lib/|agent/)#', $rel) || !is_file($root . '/' . $rel)) { continue; }
+    $code = preg_replace(['~//[^\n]*~', '~/\*.*?\*/~s'], '', (string)file_get_contents($root . '/' . $rel));
+    if (!preg_match('/\b(FROM|JOIN)\s+firewalls\b/i', $code)) { continue; }
+    if (preg_match($machine, $code) || preg_match('/PHP_SAPI|opnmgr_block_direct_web_access|cli_guard/', $code)) { continue; }
+    if (!preg_match($browser, $code)) { continue; }
+    $readersExamined++;
+    if (preg_match('/\b(scope_sql|integration_scope_sql|require_firewall_scope|scope_firewall_denied|scope_can_firewall|scope_can_customer|scope_customer_ids)\s*\(/', $code)) { continue; }
+    if (preg_match('/\brequireAdmin\s*\(\s*\)/', $code)) { continue; }
+    if (preg_match_all('/require_permission\(\s*[\'"]([a-z_.]+)[\'"]/', $code, $caps) && $caps[1]
+        && !array_filter($caps[1], fn($c) => ($matrix[$c] ?? []) !== ['admin'])) { continue; }   // administrator-only capabilities
+    if (isset($fleetReadOk[$rel])) { continue; }
+    $unscopedReads[] = $rel;
+}
+check('staff pages reading firewalls were found', $readersExamined > 60, "{$readersExamined} examined");
+sort($unscopedReads);
+check('every staff page that reads firewall rows applies customer scope', $unscopedReads === [], implode("\n      ", $unscopedReads));
+
 echo "\n{$passed} passed, {$failed} failed\n";
 exit($failed === 0 ? 0 : 1);

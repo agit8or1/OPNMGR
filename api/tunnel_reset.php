@@ -33,9 +33,11 @@ if (scope_customer_ids() !== null) {
     exit;
 }
 
-// CSRF validation for POST requests
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!csrf_verify($_POST['csrf_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? ''))) {
+// Every action but reading status changes state, whatever the method: the token was only checked on POST, so a
+// cross-site GET (a link or an <img>, which carries the SameSite=Lax session cookie) could reset every tunnel.
+if ($action !== 'status') {
+    $token = $_POST['csrf_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !is_string($token) || !csrf_verify($token)) {
         http_response_code(403);
         echo json_encode(['success' => false, 'message' => 'Invalid CSRF token']);
         exit;
