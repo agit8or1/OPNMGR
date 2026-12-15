@@ -83,7 +83,9 @@ T::ok($dnsId && $vpnOk && $vpnBad, 'checks approved through the same validation 
 $port = (function () { $s = stream_socket_server('tcp://127.0.0.1:0'); $n = (int)substr(strrchr(stream_socket_get_name($s, false), ':'), 1); fclose($s); return $n; })();
 $procs[] = proc_open([PHP_BINARY, '-S', "127.0.0.1:{$port}", '-t', TEST_ROOT],
     [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pp, TEST_ROOT,
-    ['PATH' => getenv('PATH'), 'DB_NAME' => getenv('DB_NAME')]);
+    // Plus, under scripts/ci/coverage.php, the coverage ini and data directories, so the manager is measured.
+    ['PATH' => getenv('PATH'), 'DB_NAME' => getenv('DB_NAME')]
+        + array_filter(['PHP_INI_SCAN_DIR' => getenv('PHP_INI_SCAN_DIR'), 'OPNMGR_COVERAGE_DIR' => getenv('OPNMGR_COVERAGE_DIR')], 'is_string'));
 for ($i = 0; $i < 50 && !@fsockopen('127.0.0.1', $port, $e, $es, 0.1); $i++) { usleep(100000); }
 
 $runProbe = function (string $tok) use ($port): array {

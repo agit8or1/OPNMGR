@@ -949,8 +949,17 @@ jobs:
             | mysql
           php scripts/migrate.php
 
+      # The runner itself: broken collection fails, the clean-install suite gets its own database, cleanup runs
+      # when a suite fails or the runner is interrupted, child PHP processes are measured.
+      - name: Coverage runner suite
+        env:
+          OPNMGR_TEST_MYSQL: mysql
+        run: php tests/coverage_runner_test.php
+
+      # Exit 1: a suite failed. Exit 2: the collection is broken (pcov not loaded, no data, a suite or its PHP
+      # children left none, a destructive suite on the shared database). Either fails the job.
       - name: Run the suites under pcov
-        run: php scripts/ci/coverage.php run --out="$RUNNER_TEMP/coverage" --job=security-tests --summary="$GITHUB_STEP_SUMMARY"
+        run: php scripts/ci/coverage.php run --out="$RUNNER_TEMP/coverage" --job=security-tests --summary="$GITHUB_STEP_SUMMARY" --gaps="$RUNNER_TEMP/coverage/coverage-gaps.md"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -959,6 +968,7 @@ jobs:
           path: |
             ${{ runner.temp }}/coverage/coverage.json
             ${{ runner.temp }}/coverage/suites.json
+            ${{ runner.temp }}/coverage/coverage-gaps.md
           if-no-files-found: ignore
           retention-days: 30
 

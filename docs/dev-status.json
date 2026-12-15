@@ -11,8 +11,8 @@
             "max": 14300
         },
         "testing": {
-            "percent": 59,
-            "credit": 8575,
+            "percent": 60,
+            "credit": 8600,
             "max": 14300
         },
         "readiness": {
@@ -44,8 +44,8 @@
         "none": 0
     },
     "testLevels": {
-        "integration": 114,
-        "unit": 29,
+        "integration": 115,
+        "unit": 28,
         "none": 0
     },
     "validations": {
@@ -421,7 +421,7 @@
             "current": 7,
             "future": 0,
             "development": 100,
-            "testing": 57,
+            "testing": 60,
             "readiness": 42,
             "stages": {
                 "ready": 3,
@@ -1794,7 +1794,7 @@
             "title": "Code coverage reporting",
             "scope": "current",
             "development": "complete",
-            "testLevel": "unit",
+            "testLevel": "integration",
             "validation": "none",
             "readiness": "not_ready",
             "stage": "tested"
