@@ -184,7 +184,7 @@ function sso_reset(): void
     $_SERVER['REMOTE_ADDR'] = TEST_IP;
 }
 
-function mk_user(string $role, array $extra = []): array
+function sso_mk_user(string $role, array $extra = []): array
 {
     global $made;
     $name = '__sso_' . $role . '_' . bin2hex(random_bytes(3));
@@ -265,7 +265,7 @@ T::ok(sso_oidc_b64url_decode('ab+c') === null && sso_oidc_b64url_decode('abc=') 
 T::group('Valid sign-in (RS256 and ES256)');
 
 sso_reset();
-$tech = mk_user('technician');
+$tech = sso_mk_user('technician');
 db()->prepare('UPDATE users SET oidc_issuer = ?, oidc_subject = ?, oidc_link_key = ? WHERE id = ?')
     ->execute([ISS, 'sub-tech', sso_oidc_link_key(ISS, 'sub-tech'), $tech['id']]);
 if (session_status() !== PHP_SESSION_ACTIVE) { @session_start(); }
@@ -427,7 +427,7 @@ $idp->discovery['token_endpoint_auth_methods_supported'] = ['client_secret_basic
 T::group('Accounts: linking, disabled users, auto-provisioning, roles');
 
 sso_reset();
-$byMail = mk_user('readonly', ['email' => 'Pat.Smith@corp.example.com']);
+$byMail = sso_mk_user('readonly', ['email' => 'Pat.Smith@corp.example.com']);
 $r = sso_flow(['sub' => 'sub-pat', 'email' => 'pat.smith@corp.example.com', 'email_verified' => true]);
 $row = user_row($byMail['id']);
 T::ok($r['ok'] && (int)$r['user_id'] === $byMail['id'], 'a verified e-mail address links the existing account');
@@ -436,20 +436,20 @@ T::ok(last_audit('auth.sso.link') !== null && (int)last_audit('auth.sso.link')['
 $r = sso_flow(['sub' => 'sub-pat', 'email' => 'changed@corp.example.com', 'email_verified' => true]);
 T::ok($r['ok'] && (int)$r['user_id'] === $byMail['id'], 'once linked, the sub decides (the e-mail may change)');
 
-$unverified = mk_user('technician', ['email' => 'unverified@corp.example.com']);
+$unverified = sso_mk_user('technician', ['email' => 'unverified@corp.example.com']);
 $r = sso_flow(['sub' => 'sub-unv', 'email' => 'unverified@corp.example.com', 'email_verified' => false]);
 T::ok(!$r['ok'] && $r['code'] === 'no_account' && user_row($unverified['id'])['oidc_link_key'] === null, 'an unverified e-mail address links nothing');
-$other = mk_user('technician', ['email' => 'taken@corp.example.com']);
+$other = sso_mk_user('technician', ['email' => 'taken@corp.example.com']);
 db()->prepare('UPDATE users SET oidc_issuer = ?, oidc_subject = ?, oidc_link_key = ? WHERE id = ?')->execute([ISS, 'sub-a', sso_oidc_link_key(ISS, 'sub-a'), $other['id']]);
 $r = sso_flow(['sub' => 'sub-b', 'email' => 'taken@corp.example.com', 'email_verified' => true]);
 T::ok(!$r['ok'] && $r['code'] === 'linked', 'an account linked to another identity is not re-linked by e-mail');
 sso_set(['link_by_email' => 0]);
-$plain = mk_user('technician', ['email' => 'nolink@corp.example.com']);
+$plain = sso_mk_user('technician', ['email' => 'nolink@corp.example.com']);
 $r = sso_flow(['sub' => 'sub-nolink', 'email' => 'nolink@corp.example.com', 'email_verified' => true]);
 T::ok(!$r['ok'] && user_row($plain['id'])['oidc_link_key'] === null, 'e-mail linking can be turned off');
 
 sso_reset();
-$off = mk_user('technician', ['email' => 'gone@corp.example.com', 'is_active' => 0]);
+$off = sso_mk_user('technician', ['email' => 'gone@corp.example.com', 'is_active' => 0]);
 $r = sso_flow(['sub' => 'sub-gone', 'email' => 'gone@corp.example.com', 'email_verified' => true]);
 T::ok(!$r['ok'] && $r['code'] === 'inactive' && user_row($off['id'])['oidc_link_key'] === null, 'a disabled account is never linked');
 db()->prepare('UPDATE users SET is_active = 0 WHERE id = ?')->execute([$tech['id']]);
@@ -497,7 +497,7 @@ T::ok($r['ok'], 'allowed domains: an address in the domain signs in');
 T::group('Second factor');
 
 sso_reset();
-$admin2fa = mk_user('admin', ['totp_secret' => 'enc:v1:test-fixture-enrolled']);
+$admin2fa = sso_mk_user('admin', ['totp_secret' => 'enc:v1:test-fixture-enrolled']);
 db()->prepare('UPDATE users SET oidc_issuer = ?, oidc_subject = ?, oidc_link_key = ? WHERE id = ?')->execute([ISS, 'sub-adm', sso_oidc_link_key(ISS, 'sub-adm'), $admin2fa['id']]);
 $r = sso_flow(['sub' => 'sub-adm', 'amr' => ['pwd']]);
 T::ok($r['ok'] && $r['redirect'] === '/verify2fa.php', 'default: an account with local TOTP still has to enter it');
@@ -511,7 +511,7 @@ T::ok($r['ok'] && $r['redirect'] === '/dashboard.php' && !empty($_SESSION['mfa_v
 $r = sso_flow(['sub' => 'sub-adm', 'amr' => ['pwd']]);
 T::ok($r['redirect'] === '/verify2fa.php', 'idp_amr mode: without mfa in amr, local TOTP is still required');
 
-$adminNo2fa = mk_user('admin');
+$adminNo2fa = sso_mk_user('admin');
 db()->prepare('UPDATE users SET oidc_issuer = ?, oidc_subject = ?, oidc_link_key = ? WHERE id = ?')->execute([ISS, 'sub-adm2', sso_oidc_link_key(ISS, 'sub-adm2'), $adminNo2fa['id']]);
 sso_set(['mfa_mode' => 'local_totp']);
 db()->exec("INSERT INTO settings (name, value) VALUES ('require_mfa_for_admins', '1') ON DUPLICATE KEY UPDATE value = '1'");
@@ -531,9 +531,9 @@ T::ok(mfa_enrolment_required(), 'idp_amr mode without mfa in amr: enrolment stil
 T::group('Break-glass local sign-in');
 
 sso_reset();
-$techPw = mk_user('technician');
-$adminPw = mk_user('admin', ['totp_secret' => 'enc:v1:test-fixture-enrolled']);
-$adminPlain = mk_user('admin');
+$techPw = sso_mk_user('technician');
+$adminPw = sso_mk_user('admin', ['totp_secret' => 'enc:v1:test-fixture-enrolled']);
+$adminPlain = sso_mk_user('admin');
 $_SESSION = [];
 T::ok(login($techPw['username'], 'correct horse') === true, 'local sign-in allowed (default): a technician signs in with a password');
 sso_set(['local_login' => 0]);

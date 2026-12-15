@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.122.0.
+-- Generated from the reference installation for OPNManager v3.123.0.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -1199,6 +1199,19 @@ CREATE TABLE IF NOT EXISTS `features` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `unique_feature` (`name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `firewall_acme_secrets` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `firewall_id` int(11) NOT NULL,
+  `provider` varchar(32) NOT NULL COMMENT 'DNS provider id, for example cloudflare',
+  `secret_enc` text NOT NULL COMMENT 'Encrypted JSON of the provider credentials',
+  `created_by` varchar(64) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_fw_acme_secret_fw` (`firewall_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
@@ -2966,6 +2979,15 @@ CREATE TABLE IF NOT EXISTS `ssh_tunnels` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `sso_oidc_replay` (
+  `token_sha256` char(64) NOT NULL COMMENT 'SHA-256 of an accepted ID token',
+  `expires_at` datetime NOT NULL COMMENT 'The token exp claim, after which the row is purged',
+  PRIMARY KEY (`token_sha256`),
+  KEY `idx_sso_replay_expires` (`expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE IF NOT EXISTS `system_logs` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `timestamp` timestamp NULL DEFAULT current_timestamp(),
@@ -3157,8 +3179,13 @@ CREATE TABLE IF NOT EXISTS `users` (
   `updated_at` timestamp NULL DEFAULT NULL ON UPDATE current_timestamp(),
   `session_version` int(11) NOT NULL DEFAULT 0 COMMENT 'Bumped to revoke every existing session for this account',
   `totp_last_counter` bigint(20) DEFAULT NULL,
+  `oidc_issuer` varchar(255) DEFAULT NULL COMMENT 'OIDC provider (issuer) this account is linked to, NULL = not linked',
+  `oidc_subject` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL COMMENT 'OIDC sub claim of the linked identity',
+  `oidc_link_key` char(64) DEFAULT NULL COMMENT 'SHA-256 of issuer and subject, unique per provider identity',
+  `oidc_linked_at` datetime DEFAULT NULL COMMENT 'When the OIDC link was recorded',
   PRIMARY KEY (`id`),
   UNIQUE KEY `username` (`username`),
+  UNIQUE KEY `uq_users_oidc_link` (`oidc_link_key`),
   KEY `idx_role` (`role`),
   KEY `idx_is_active` (`is_active`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
@@ -3815,5 +3842,7 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0068_f
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0069_enrolment_proof.sql', '16d3c4b437a4d4b6f8e0bc8a64a8891c9729230b9117ccf672489de994fb4bfc');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0070_firewall_route_tables.sql', '279492442851679df521dc584c20864a2184fdf2175af177ec5ac313fdbb39bd');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0071_api_tokens.sql', 'ca1cf5c66f8f0c63dbe6a2089fdf93f275cb1dae658be31578a953c7bc475bc5');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0073_sso_oidc.sql', 'f38383f0bb70ac856db1a2a6e42d67af1d3ee30a7aa4bad1c04a8e3266bd8b13');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0074_api_write.sql', 'aef97426153dfce6b7167652d16204ae814ab0572f3768ebaaf70d1a798ed59a');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0076_firewall_acme_secrets.sql', '77f70f810f4b1669d5217b9976d0da7b0290ea5d9bb263ddf003b25f37a5cfcd');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');
