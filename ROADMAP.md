@@ -4,7 +4,7 @@
 
 Version 3.122.0, roadmap as of 2026-12-12. **Development 99%** · **Testing & validation 59%** · **Production readiness 27%**.
 
-The current release has 143 items; 8 future items and 3 validation prerequisites are listed below but not counted. The three figures are independent: a feature that is built but untested is fully developed and scores nothing for testing; only real use on a firewall or the real installation counts as validation. Method: [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md).
+The current release has 144 items; 7 future items and 3 validation prerequisites are listed below but not counted. The three figures are independent: a feature that is built but untested is fully developed and scores nothing for testing; only real use on a firewall or the real installation counts as validation. Method: [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg">
@@ -17,9 +17,9 @@ Machine-readable: [docs/dev-status.json](docs/dev-status.json). Source of truth:
 
 | Indicator | Value | Credit | How it is calculated |
 |---|---|---|---|
-| Development | 99% | 14275 / 14300 | Per current item: complete 100, substantial 75, partial 50, early 25, not started 0. Testing is not a factor. |
-| Testing & validation | 59% | 8575 / 14300 | Per current item: CI integration tests 50 or unit/fixture tests 25, plus 50 for validation on a real firewall or installation. |
-| Production readiness | 27% | 3900 / 14300 | Share of current items that are complete, tested in CI, validated for real and not blocked. |
+| Development | 99% | 14375 / 14400 | Per current item: complete 100, substantial 75, partial 50, early 25, not started 0. Testing is not a factor. |
+| Testing & validation | 59% | 8625 / 14400 | Per current item: CI integration tests 50 or unit/fixture tests 25, plus 50 for validation on a real firewall or installation. |
+| Production readiness | 27% | 3900 / 14400 | Share of current items that are complete, tested in CI, validated for real and not blocked. |
 
 Every figure is rounded down.
 
@@ -29,12 +29,12 @@ Every figure is rounded down.
 |---|---|---|
 | Production ready | 39 | Complete, tested in CI and validated on a real firewall or installation. |
 | Validated, no CI test | 4 | Complete and proven in real use, but no automated test guards it (or a known issue holds it back). |
-| Tested, not validated | 99 | Complete and tested in CI; never proven on a real firewall. |
+| Tested, not validated | 100 | Complete and tested in CI; never proven on a real firewall. |
 | Implemented, untested | 0 | Complete; no automated test and no real validation. |
 | In development | 1 | Substantially, partially or early implemented. |
 | Not started | 0 | In the current release scope, no working code yet. |
 
-Development levels: Complete 142, Substantially implemented 1, Partially implemented 0, Early implementation 0, Not started 0. Tests: CI integration 114, Unit or fixture 29, No automated test 0. Validation: Production 43, Lab device 0, Not validated 100.
+Development levels: Complete 143, Substantially implemented 1, Partially implemented 0, Early implementation 0, Not started 0. Tests: CI integration 115, Unit or fixture 29, No automated test 0. Validation: Production 43, Lab device 0, Not validated 101.
 
 **What "validated" means here.** Two OPNsense 26.7 firewalls in the maintainer's own production, both running agent 1.8.2. No pfSense device, no CARP pair and no separate lab firewall has been available, so nothing that needs one of those has real validation.
 
@@ -47,7 +47,7 @@ Development levels: Complete 142, Substantially implemented 1, Partially impleme
 | [Firewall health and availability](#cat-health) | 6 | 100% | 79% | 50% | 0 |
 | [Configuration backups and restoration](#cat-backup) | 4 | 100% | 62% | 25% | 0 |
 | [Configuration drift detection](#cat-drift) | 4 | 100% | 56% | 25% | 0 |
-| [Firewall rules and policy management](#cat-policy) | 4 | 93% | 37% | 0% | 2 |
+| [Firewall rules and policy management](#cat-policy) | 5 | 95% | 40% | 0% | 1 |
 | [Security monitoring and vulnerability detection](#cat-secmon) | 5 | 100% | 65% | 40% | 0 |
 | [Security Center (threat intelligence and protections)](#cat-seccenter) | 16 | 100% | 50% | 0% | 0 |
 | [Firmware and staged update management](#cat-updates) | 4 | 100% | 62% | 25% | 0 |
@@ -138,7 +138,7 @@ Development levels: Complete 142, Substantially implemented 1, Partially impleme
 <a id="cat-policy"></a>
 ## Firewall rules and policy management
 
-4 current items: development 93%, testing & validation 37%, production ready 0%.
+5 current items: development 95%, testing & validation 40%, production ready 0%.
 
 | Item | Development | Tests | Validation | Ready | Notes | Test suites |
 |---|---|---|---|---|---|---|
@@ -146,7 +146,7 @@ Development levels: Complete 142, Substantially implemented 1, Partially impleme
 | Policy deploy, apply and rollback <sub>`policy.deploy`</sub> | Substantially implemented | Unit or fixture | Not validated | No | Apply runs only on firewalls listed in policy_apply_lab_firewall_ids, which is empty again, and (3.108.0) only on agents that keep the recovery timer alive (OPNsense 1.9.1, pfSense 1.0.1). Device-side scripts run against a stubbed shell. First live apply 2026-12-14 (IP reputation on a production OPNsense 26.7.4_1 firewall, with the owner's agreement): the configuration installed exactly as planned and the manager's rollback later reinstalled the previous one correctly, but each full reload set off a legacy OPNManager start hook on that firewall (99-opnmanager-ssh, from 2026-02, which piped one SSH rule into 'pfctl -f' and so replaced the whole ruleset and NAT), cutting it off; the hook was removed. The on-device 15-minute recovery timer did not fire because the agent's timeout(1) reaped and killed it at 300 s; fixed in agent 1.9.1 / pfSense 1.0.1 (timeout --foreground) with the apply gated on those versions. Graded substantial until recovery is proven on a lab device with the fixed agent. ([docs](docs/POLICY_TEMPLATES.md)) | [policy_deploy_test](tests/policy_deploy_test.php), [policy_device_test](tests/policy_device_test.php) |
 | Web GUI restriction and outbound lockdown policies <sub>`policy.lockdown`</sub> | Complete | CI integration | Not validated | No | The generated shell is run against a sample config.xml with backup, validation and rollback. Never applied to a live firewall. | [firewall_policy_test](tests/firewall_policy_test.php) |
 | Firewall rule viewer (read-only) <sub>`policy.rules_ui`</sub> | Complete | CI integration | Not validated | No | 3.120.0: read-only viewer of filter (OPNsense MVC and legacy, pfSense), port forward, outbound and 1:1 NAT rules from the newest stored backup; aliases and interface names resolved, filter, search, audited CSV export, config.search plus customer scope. Not live state; MVC destination NAT and NPTv6 are reported, not shown; pfSense tested on synthetic fixtures only; not yet viewed against a production backup. Editing is policy.rules_editor. ([docs](docs/RULES_VIEWER.md)) | [rules_viewer_test](tests/rules_viewer_test.php) |
-| Firewall rule editor <sub>`policy.rules_editor`</sub> | Future (not counted) | No automated test | Not validated | No | Editing rules from OPNManager; the viewer (policy.rules_ui) is read-only. **Future:** Editing firewall rules needs the policy pipeline and lab validation; planned after the read-only viewer. | — |
+| Firewall rule editor <sub>`policy.rules_editor`</sub> | Complete | CI integration | Not validated | No | Add, edit, enable/disable, delete and move OPNsense filter rules (MVC section by uuid, legacy section by uuid or tracker) from the rule viewer, as policy plans: a before/after preview against the newest backup, then one internal filter_rule_edit revision of the firewall's own template (managed_by rules_editor) and a deployment for that firewall only. Approval and apply are the unchanged pipeline: high impact for two-person approval, approvable only on policy_apply_lab_firewall_ids with an agent that keeps the recovery timer alive, backup first, read-back verification (planning again on the result changes nothing), automatic rollback. Every field validated server-side against the stored configuration (interfaces, groups, aliases, addresses via filter_var/inet_pton, network-aligned CIDRs, IP versions, protocols, ports and ranges); template-managed rules refused; a rule changed since the form or since planning refused. Anti-lockout: the manager's path (policy_manager_source_ips to the firewall on 22/80/443 and the configured GUI and SSH ports, and the check-in to the manager on 443) is evaluated before and after the change with pf order, quick/last match, both section orders, the implicit anti-lockout rule and default deny; a change that could newly block it is a blocker, and without manager addresses only description/log edits pass. template.manage, CSRF, customer scope (404), audit log policy.rules_edit. pfSense not supported (read-only). NAT rules not edited. Never applied to a real firewall; MVC field names follow the 26.x model and a synthetic fixture, not a live device. ([docs](docs/RULES_VIEWER.md)) | [rules_editor_test](tests/rules_editor_test.php) |
 | GeoIP blocking <sub>`policy.geoip`</sub> | Future (not counted) · Early implementation | CI integration | Not validated | No | The page and API store country rules, but nothing applies them: not the manager and not the firewalls. The enforcement that is the point of the feature is missing, so this is early-stage, not partial. Since 3.82.0 the page says so. Enforcement needs a local GeoIP database on the manager, or agent-side support that has to be validated on a device first. Since 3.90.0 the enforced replacement is seccenter.geoip; this legacy page still stores rules without applying them. 3.113.1: SUPERSEDED, moved to future (not graded as built: nothing on this page enforces anything). Country blocking is delivered by seccenter.geoip (dataset, served list, block rule through the reviewed policy pipeline); this page, which only stored rules, now redirects there, and where legacy rules exist lists them with links that open the enforced form prefilled (preset and countries). Production held no legacy rules. The settings shortcut points to the enforced page. **Future:** Superseded by seccenter.geoip (3.90.0), which enforces country restrictions; this legacy page only stored rules and now redirects there. | [security_geo_test](tests/security_geo_test.php) |
 
 <a id="cat-secmon"></a>

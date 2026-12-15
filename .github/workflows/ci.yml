@@ -510,6 +510,12 @@ jobs:
       - name: VPN hand-made IPsec and OpenVPN suite
         run: php tests/vpn_hand_made_other_test.php
 
+      # Firewall rule editor (policy.rules_editor): add/edit/enable/disable/delete/move OPNsense filter rules as policy
+      # plans (MVC and legacy), field validation against the stored configuration, the anti-lockout guard, read-back
+      # idempotence, two-person impact, lab-only apply, pfSense refused, permission, CSRF, customer scope, audit.
+      - name: Firewall rule editor suite (policy.rules_editor)
+        run: php tests/rules_editor_test.php
+
       # IPsec remote access (road warrior): validation, server certificate, the plan against the 26.7 fixtures (pool,
       # IKEv2 responder, pubkey + EAP-MSCHAPv2, child, EAP secrets, aliases, enc0 and WAN rules), collisions, user and
       # server removal, secrets never stored in clear, pages and roles.
