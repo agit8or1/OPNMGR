@@ -220,10 +220,42 @@ before it runs:
    (`OPNMGR_RELEASE_SIGNING_KEY`).
 3. The agent fetches the manifest over HTTPS, verifies the signature against a pinned
    public key, then verifies the artifact's SHA-256 against the manifest.
-4. Installation is atomic, keeps the previous package, verifies the resulting version and
-   that the agent starts, and rolls back if either check fails.
+4. Installation of an upgrade (agent 1.9.7+, `update_apply.sh`) backs up the exact files it
+   replaces (bytes, modes, owners), swaps each file atomically, restarts the agent detached,
+   and commits only when the new agent is running and reports the new version; otherwise it
+   restores the backup. A journal lets an interrupted update or rollback be finished or rolled
+   back at the next agent start, watchdog run or update. One update runs at a time (lock).
 
 Every verification failure is fatal. There is no fallback to installing unverified bytes.
+
+**Officially installed agents are not FreeBSD packages (GitHub issue #77).** The official
+installer extracts the plugin archive and copies it into `/usr/local`; nothing is registered
+with `pkg`. Until the fix for issue #77 (agent 1.9.7) the manager's update command (Update Agent on the firewall page, bulk
+agent update) installed with `pkg add`, verified with `pkg query` and rolled back with
+`pkg create`/`pkg add`, so it failed on every officially installed agent, and the failure was
+recorded as completed. It now detects the installed format: a tar-installed agent is upgraded
+through the verified installer and `update_apply.sh` (the same path the automatic self-update
+uses); an agent registered with `pkg` is refused with the reason and left unchanged, because the
+manager publishes the archive, not a package. The command verifies the package and installer
+against the SHA-256 the manager pinned into it, then the signed manifest with
+`manifest_verify.py` - the agent's own copy (1.9.5+) against the release key pinned on the
+firewall, or, for older agents, the copy inside the checksum-verified package against the
+manager's public key carried in the command (the trust anchor is then the manager-pinned
+checksum and the manager's key, not a key pinned on the device). Without `python3` it says so
+and relies on HTTPS and the pinned checksum. Downgrades and same-version reinstalls are refused.
+
+The command is recorded as **completed only after a verified start**: the update prints a final
+`OPNMGR_AGENT_UPDATE:` marker; `FAILED` (or no marker) is recorded as failed, `STAGED` keeps the
+command open, and the restarted agent (1.9.7+) reports the finaliser's result at check-in
+(`agent_update_result`). `committed` for that command's update id completes it; a rollback, or no
+confirmation within 20 minutes, fails it (`inc/agent_update_result.php`). Agent update commands
+are excluded from the reboot/agent-restart settlement and from redelivery. Tested by
+`tests/agent_update_tar_test.php`, which runs the generated command and the agent scripts with
+`sh` against a fake firewall root with FreeBSD tools stubbed; not yet run on an OPNsense device.
+Files the update never touches: `/usr/local/etc/opnmanager_hardware_id`,
+`opnmanager_api_key`, `opnmanager_api_secret`, `opnmanager_release_pubkey`, everything under
+`/var/db/opnmanager_agent` other than its update journal, and the agent's settings in
+`/conf/config.xml` and `rc.conf`.
 
 ```bash
 php scripts/sign_release.php --generate-key   # one-time
@@ -231,9 +263,9 @@ php scripts/sign_release.php --publish        # after changing artifacts
 php scripts/sign_release.php --verify
 ```
 
-Where a firewall's `openssl` cannot verify Ed25519, the installer says so explicitly and
-relies on HTTPS plus the server-pinned SHA-256 — it never silently claims to have verified
-a signature it could not check.
+Where a firewall cannot verify Ed25519 (no `python3` for `manifest_verify.py`), the update
+says so explicitly and relies on HTTPS plus the server-pinned SHA-256 — it never silently
+claims to have verified a signature it could not check.
 
 **Which path an update takes.** Steps 3 and 4 describe the agent from 1.9.5 on. It pins the
 manager's release public key (`/usr/local/etc/opnmanager_release_pubkey`, written by the
@@ -251,7 +283,9 @@ Not covered, by design of compatibility: agents 1.9.4 and older (they run the ma
 update command, which carries the SHA-256 the manager verified and, now, the key for the new
 installer to pin); a manager with no release signing key (no key is ever pinned, and agents
 keep that path); and update or reinstall commands an operator queues, which run
-manager-built shell like every queued command. A rotated signing key is refused by every
+manager-built shell like every queued command (since agent 1.9.7 the operator's agent update
+verifies the signed manifest on the firewall as described above, but the script that does so is
+still the manager's). A rotated signing key is refused by every
 agent that pinned the old one until the pinned file is deleted on the firewall.
 
 ---

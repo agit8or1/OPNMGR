@@ -545,6 +545,17 @@ try {
         $checkin_interval = (int)($firewall_data['checkin_interval'] ?? 120);
     }
 
+    // Agent update commands that were installed on disk wait for the restarted
+    // agent to confirm it runs the new version (agent 1.9.7+ reports the
+    // finaliser's result); settle them before anything else reads the queue.
+    // inc/command_results.php loads inc/agent_update_result.php.
+    try {
+        $ur = $input['agent_update_result'] ?? null;
+        agent_update_settle($firewall_id, $agent_version, is_string($ur) ? $ur : null);
+    } catch (Throwable $e) {
+        error_log("Agent update settlement failed for firewall $firewall_id: " . $e->getMessage());
+    }
+
     // Check for agent updates
     $agent_update_check = checkAgentUpdate($agent_version, $firewall_id, $input);
 
@@ -893,7 +904,7 @@ function checkQueuedCommands($firewall_id) {
         settle_unacknowledgeable_commands($firewall_id, 10);
 
         // Reset commands stuck in 'sent' status for more than 10 minutes back to 'pending'
-        $timeout_stmt = db()->prepare("UPDATE firewall_commands SET status = 'pending', sent_at = NULL WHERE firewall_id = ? AND status = 'sent' AND sent_at < DATE_SUB(NOW(), INTERVAL 10 MINUTE) AND NOT " . agent_unacknowledgeable_command_sql());
+        $timeout_stmt = db()->prepare("UPDATE firewall_commands SET status = 'pending', sent_at = NULL WHERE firewall_id = ? AND status = 'sent' AND sent_at < DATE_SUB(NOW(), INTERVAL 10 MINUTE) AND NOT " . agent_unacknowledgeable_command_sql() . ' AND ' . agent_update_sweep_exclusion_sql());
         $timeout_stmt->execute([$firewall_id]);
         $reset_count = $timeout_stmt->rowCount();
         if ($reset_count > 0) {
@@ -931,7 +942,7 @@ function checkQueuedCommandsForUpdateAgent($firewall_id) {
         settle_unacknowledgeable_commands($firewall_id, 10);
 
         // Reset commands stuck in 'sent' status for more than 10 minutes back to 'pending'
-        $timeout_stmt = db()->prepare("UPDATE firewall_commands SET status = 'pending', sent_at = NULL WHERE firewall_id = ? AND status = 'sent' AND is_update_command = 1 AND sent_at < DATE_SUB(NOW(), INTERVAL 10 MINUTE) AND NOT " . agent_unacknowledgeable_command_sql());
+        $timeout_stmt = db()->prepare("UPDATE firewall_commands SET status = 'pending', sent_at = NULL WHERE firewall_id = ? AND status = 'sent' AND is_update_command = 1 AND sent_at < DATE_SUB(NOW(), INTERVAL 10 MINUTE) AND NOT " . agent_unacknowledgeable_command_sql() . ' AND ' . agent_update_sweep_exclusion_sql());
         $timeout_stmt->execute([$firewall_id]);
         $reset_count = $timeout_stmt->rowCount();
         if ($reset_count > 0) {

@@ -387,6 +387,13 @@ php scripts/sign_release.php --publish
 Required before verified agent updates will run. Without it, `api/trigger_agent_update.php`
 returns 503 rather than queueing an unverified update.
 
+The **Update Agent** button and bulk agent updates need agent 1.9.7 or later staged and in the
+signed manifest (GitHub issue #77): earlier packages have no `update_apply.sh`, and the manager
+refuses to queue a GUI update to them. Such an update is recorded as completed only when the
+restarted agent confirms the new version; see "Agent update integrity" in
+[SECURITY.md](../SECURITY.md). Agent update commands still queued from before this change run the
+old `pkg add` script, which cannot work on an officially installed agent: cancel and re-queue them.
+
 ### 5. Remove the legacy endpoints
 
 ```bash

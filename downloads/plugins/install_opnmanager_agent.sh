@@ -3,7 +3,7 @@
 # OPNManager Agent Plugin Installer
 # Downloads and installs the OPNManager agent plugin for OPNsense
 
-PLUGIN_VERSION="1.9.6"
+PLUGIN_VERSION="1.9.7"
 
 # Base URL of the manager this firewall belongs to. It is passed in by whatever
 # emitted the install command, because a script served as a static file cannot
@@ -23,7 +23,9 @@ fi
 
 OPNMGR_BASE_URL="${OPNMGR_BASE_URL%/}"
 PLUGIN_URL="${OPNMGR_BASE_URL}/downloads/plugins/os-opnmanager-agent-${PLUGIN_VERSION}.tar.gz"
-INSTALL_DIR="/usr/local"
+# OPNMGR_ROOT prefixes every path this script writes (empty on a firewall; a scratch directory in tests).
+ROOT="${OPNMGR_ROOT:-}"
+INSTALL_DIR="${ROOT}/usr/local"
 
 echo "=========================================="
 echo "OPNManager Agent Plugin Installer v${PLUGIN_VERSION}"
@@ -114,7 +116,7 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 
 # Check if OPNsense
-if [ ! -f /usr/local/etc/inc/config.inc ]; then
+if [ ! -f "${INSTALL_DIR}/etc/inc/config.inc" ]; then
     echo "ERROR: This script must be run on OPNsense"
     exit 1
 fi
@@ -127,7 +129,7 @@ fi
 # /usr/local/etc files were lost. An id already on the firewall is never
 # overwritten, so reinstalling on a working firewall cannot change what it
 # reports or detach it from its history.
-HARDWARE_ID_FILE=/usr/local/etc/opnmanager_hardware_id
+HARDWARE_ID_FILE="${INSTALL_DIR}/etc/opnmanager_hardware_id"
 if [ -n "$OPNMGR_HARDWARE_ID" ]; then
     if ! echo "$OPNMGR_HARDWARE_ID" | grep -Eq '^[0-9a-f]{32}$'; then
         echo "ERROR: OPNMGR_HARDWARE_ID is not a 32 character hex id"
@@ -157,7 +159,7 @@ fi
 # hardware id, a key already pinned is never replaced by a command: that would
 # let whoever supplies the command choose which signatures this firewall trusts.
 # Delete the file by hand to re-pin after the manager's key has been rotated.
-RELEASE_KEY_FILE=/usr/local/etc/opnmanager_release_pubkey
+RELEASE_KEY_FILE="${INSTALL_DIR}/etc/opnmanager_release_pubkey"
 if [ -n "$OPNMGR_RELEASE_PUBKEY" ]; then
     if ! echo "$OPNMGR_RELEASE_PUBKEY" | grep -Eq '^[A-Za-z0-9+/]{43}=$'; then
         echo "ERROR: OPNMGR_RELEASE_PUBKEY is not a base64 Ed25519 public key"
@@ -176,81 +178,107 @@ fi
 
 cd "$WORK_DIR" || exit 1
 
-echo "Installing plugin files..."
+# Upgrade of an installed agent (1.9.7): delegated to the package's update_apply.sh, which backs up the exact files
+# it replaces, swaps each one atomically, restarts the agent detached and commits only once the new agent has
+# started, rolling back otherwise. It also refuses a downgrade and an agent registered with pkg(8) (GitHub issue #77:
+# the manager's update used pkg on files this installer copies). A first install, a reinstall of the same version,
+# and a package without update_apply.sh keep the plain copy below, unless OPNMGR_REQUIRE_TRANSACTIONAL=1 (the
+# manager's update command) asks for the transactional path only.
+ENGINE="$WORK_DIR/opnsense/scripts/OPNsense/OPNManagerAgent/update_apply.sh"
+INSTALLED_VERSION=$(grep '^AGENT_VERSION=' "${INSTALL_DIR}/opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh" 2>/dev/null \
+                    | head -1 | cut -d'"' -f2)
+TRANSACTIONAL=0
+if [ -n "$INSTALLED_VERSION" ] && [ -f "$ENGINE" ] && [ "$INSTALLED_VERSION" != "$PLUGIN_VERSION" ] \
+   && [ "$(printf '%s\n%s\n' "$INSTALLED_VERSION" "$PLUGIN_VERSION" | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)" = "$PLUGIN_VERSION" ]; then
+    echo "Upgrading the installed agent ${INSTALLED_VERSION} to ${PLUGIN_VERSION} (transactional)..."
+    if ! sh "$ENGINE" apply --tree "$WORK_DIR" --version "$PLUGIN_VERSION" --update-id "${OPNMGR_UPDATE_ID:-}"; then
+        echo "ERROR: the agent update was refused or rolled back (reason above). The previous agent is in place."
+        exit 1
+    fi
+    TRANSACTIONAL=1
+elif [ "${OPNMGR_REQUIRE_TRANSACTIONAL:-0}" = "1" ]; then
+    echo "ERROR: a transactional upgrade is not possible here (installed: ${INSTALLED_VERSION:-none}, package: ${PLUGIN_VERSION}). Nothing was changed."
+    echo "OPNMGR_AGENT_UPDATE: FAILED id=${OPNMGR_UPDATE_ID:-} from=${INSTALLED_VERSION:-none} to=${PLUGIN_VERSION} format=tar reason=no_transactional_upgrade_from_${INSTALLED_VERSION:-none}"
+    exit 1
+fi
 
-# Create directories if they don't exist
-mkdir -p ${INSTALL_DIR}/opnsense/mvc/app/controllers/OPNsense/OPNManagerAgent/Api
-mkdir -p ${INSTALL_DIR}/opnsense/mvc/app/controllers/OPNsense/OPNManagerAgent/forms
-mkdir -p ${INSTALL_DIR}/opnsense/mvc/app/models/OPNsense/OPNManagerAgent/Menu
-mkdir -p ${INSTALL_DIR}/opnsense/mvc/app/models/OPNsense/OPNManagerAgent/ACL
-mkdir -p ${INSTALL_DIR}/opnsense/mvc/app/views/OPNsense/OPNManagerAgent
-mkdir -p ${INSTALL_DIR}/opnsense/scripts/OPNsense/OPNManagerAgent
-mkdir -p ${INSTALL_DIR}/opnsense/service/conf/actions.d
-mkdir -p /usr/local/etc/inc/plugins.inc.d
-mkdir -p /usr/local/etc/rc.d
+if [ "$TRANSACTIONAL" != "1" ]; then
+    echo "Installing plugin files..."
 
-# Install files - Controllers
-cp -f opnsense/mvc/app/controllers/OPNsense/OPNManagerAgent/*.php ${INSTALL_DIR}/opnsense/mvc/app/controllers/OPNsense/OPNManagerAgent/ 2>/dev/null
-cp -f opnsense/mvc/app/controllers/OPNsense/OPNManagerAgent/Api/*.php ${INSTALL_DIR}/opnsense/mvc/app/controllers/OPNsense/OPNManagerAgent/Api/ 2>/dev/null
-cp -f opnsense/mvc/app/controllers/OPNsense/OPNManagerAgent/forms/*.xml ${INSTALL_DIR}/opnsense/mvc/app/controllers/OPNsense/OPNManagerAgent/forms/ 2>/dev/null
+    # Create directories if they don't exist
+    mkdir -p ${INSTALL_DIR}/opnsense/mvc/app/controllers/OPNsense/OPNManagerAgent/Api
+    mkdir -p ${INSTALL_DIR}/opnsense/mvc/app/controllers/OPNsense/OPNManagerAgent/forms
+    mkdir -p ${INSTALL_DIR}/opnsense/mvc/app/models/OPNsense/OPNManagerAgent/Menu
+    mkdir -p ${INSTALL_DIR}/opnsense/mvc/app/models/OPNsense/OPNManagerAgent/ACL
+    mkdir -p ${INSTALL_DIR}/opnsense/mvc/app/views/OPNsense/OPNManagerAgent
+    mkdir -p ${INSTALL_DIR}/opnsense/scripts/OPNsense/OPNManagerAgent
+    mkdir -p ${INSTALL_DIR}/opnsense/service/conf/actions.d
+    mkdir -p ${INSTALL_DIR}/etc/inc/plugins.inc.d
+    mkdir -p ${INSTALL_DIR}/etc/rc.d
 
-# Install files - Models (including Menu and ACL - critical for UI)
-cp -f opnsense/mvc/app/models/OPNsense/OPNManagerAgent/*.php ${INSTALL_DIR}/opnsense/mvc/app/models/OPNsense/OPNManagerAgent/ 2>/dev/null
-cp -f opnsense/mvc/app/models/OPNsense/OPNManagerAgent/*.xml ${INSTALL_DIR}/opnsense/mvc/app/models/OPNsense/OPNManagerAgent/ 2>/dev/null
-cp -f opnsense/mvc/app/models/OPNsense/OPNManagerAgent/Menu/*.xml ${INSTALL_DIR}/opnsense/mvc/app/models/OPNsense/OPNManagerAgent/Menu/
-cp -f opnsense/mvc/app/models/OPNsense/OPNManagerAgent/ACL/*.xml ${INSTALL_DIR}/opnsense/mvc/app/models/OPNsense/OPNManagerAgent/ACL/
+    # Install files - Controllers
+    cp -f opnsense/mvc/app/controllers/OPNsense/OPNManagerAgent/*.php ${INSTALL_DIR}/opnsense/mvc/app/controllers/OPNsense/OPNManagerAgent/ 2>/dev/null
+    cp -f opnsense/mvc/app/controllers/OPNsense/OPNManagerAgent/Api/*.php ${INSTALL_DIR}/opnsense/mvc/app/controllers/OPNsense/OPNManagerAgent/Api/ 2>/dev/null
+    cp -f opnsense/mvc/app/controllers/OPNsense/OPNManagerAgent/forms/*.xml ${INSTALL_DIR}/opnsense/mvc/app/controllers/OPNsense/OPNManagerAgent/forms/ 2>/dev/null
 
-# Install files - Views
-cp -f opnsense/mvc/app/views/OPNsense/OPNManagerAgent/*.volt ${INSTALL_DIR}/opnsense/mvc/app/views/OPNsense/OPNManagerAgent/ 2>/dev/null
+    # Install files - Models (including Menu and ACL - critical for UI)
+    cp -f opnsense/mvc/app/models/OPNsense/OPNManagerAgent/*.php ${INSTALL_DIR}/opnsense/mvc/app/models/OPNsense/OPNManagerAgent/ 2>/dev/null
+    cp -f opnsense/mvc/app/models/OPNsense/OPNManagerAgent/*.xml ${INSTALL_DIR}/opnsense/mvc/app/models/OPNsense/OPNManagerAgent/ 2>/dev/null
+    cp -f opnsense/mvc/app/models/OPNsense/OPNManagerAgent/Menu/*.xml ${INSTALL_DIR}/opnsense/mvc/app/models/OPNsense/OPNManagerAgent/Menu/
+    cp -f opnsense/mvc/app/models/OPNsense/OPNManagerAgent/ACL/*.xml ${INSTALL_DIR}/opnsense/mvc/app/models/OPNsense/OPNManagerAgent/ACL/
 
-# Install files - Scripts
-cp -f opnsense/scripts/OPNsense/OPNManagerAgent/*.sh ${INSTALL_DIR}/opnsense/scripts/OPNsense/OPNManagerAgent/
-# Health collector (agent 1.6.0+). Without it the agent sends no health section
-# and the firewall shows as "not reporting health" in the fleet view.
-cp -f opnsense/scripts/OPNsense/OPNManagerAgent/*.py ${INSTALL_DIR}/opnsense/scripts/OPNsense/OPNManagerAgent/ 2>/dev/null
+    # Install files - Views
+    cp -f opnsense/mvc/app/views/OPNsense/OPNManagerAgent/*.volt ${INSTALL_DIR}/opnsense/mvc/app/views/OPNsense/OPNManagerAgent/ 2>/dev/null
 
-# Install files - Service config
-cp -f opnsense/service/conf/actions.d/actions_opnmanager_agent.conf ${INSTALL_DIR}/opnsense/service/conf/actions.d/
+    # Install files - Scripts
+    cp -f opnsense/scripts/OPNsense/OPNManagerAgent/*.sh ${INSTALL_DIR}/opnsense/scripts/OPNsense/OPNManagerAgent/
+    # Health collector (agent 1.6.0+). Without it the agent sends no health section
+    # and the firewall shows as "not reporting health" in the fleet view.
+    cp -f opnsense/scripts/OPNsense/OPNManagerAgent/*.py ${INSTALL_DIR}/opnsense/scripts/OPNsense/OPNManagerAgent/ 2>/dev/null
 
-# Install files - Plugin include and rc.d
-cp -f etc/inc/plugins.inc.d/opnmanageragent.inc /usr/local/etc/inc/plugins.inc.d/
-cp -f etc/rc.d/opnmanager_agent /usr/local/etc/rc.d/
+    # Install files - Service config
+    cp -f opnsense/service/conf/actions.d/actions_opnmanager_agent.conf ${INSTALL_DIR}/opnsense/service/conf/actions.d/
 
-# Set permissions - CRITICAL: web server needs to read these files
-echo "Setting permissions..."
-chmod 755 ${INSTALL_DIR}/opnsense/mvc/app/controllers/OPNsense/OPNManagerAgent
-chmod 755 ${INSTALL_DIR}/opnsense/mvc/app/controllers/OPNsense/OPNManagerAgent/Api
-chmod 755 ${INSTALL_DIR}/opnsense/mvc/app/controllers/OPNsense/OPNManagerAgent/forms
-chmod 755 ${INSTALL_DIR}/opnsense/mvc/app/models/OPNsense/OPNManagerAgent
-chmod 755 ${INSTALL_DIR}/opnsense/mvc/app/models/OPNsense/OPNManagerAgent/Menu
-chmod 755 ${INSTALL_DIR}/opnsense/mvc/app/models/OPNsense/OPNManagerAgent/ACL
-chmod 755 ${INSTALL_DIR}/opnsense/mvc/app/views/OPNsense/OPNManagerAgent
-chmod 755 ${INSTALL_DIR}/opnsense/scripts/OPNsense/OPNManagerAgent
+    # Install files - Plugin include and rc.d
+    cp -f etc/inc/plugins.inc.d/opnmanageragent.inc ${INSTALL_DIR}/etc/inc/plugins.inc.d/
+    cp -f etc/rc.d/opnmanager_agent ${INSTALL_DIR}/etc/rc.d/
 
-chmod 644 ${INSTALL_DIR}/opnsense/mvc/app/controllers/OPNsense/OPNManagerAgent/*.php
-chmod 644 ${INSTALL_DIR}/opnsense/mvc/app/controllers/OPNsense/OPNManagerAgent/Api/*.php
-chmod 644 ${INSTALL_DIR}/opnsense/mvc/app/controllers/OPNsense/OPNManagerAgent/forms/*.xml
-chmod 644 ${INSTALL_DIR}/opnsense/mvc/app/models/OPNsense/OPNManagerAgent/*.php
-chmod 644 ${INSTALL_DIR}/opnsense/mvc/app/models/OPNsense/OPNManagerAgent/*.xml
-chmod 644 ${INSTALL_DIR}/opnsense/mvc/app/models/OPNsense/OPNManagerAgent/Menu/*.xml
-chmod 644 ${INSTALL_DIR}/opnsense/mvc/app/models/OPNsense/OPNManagerAgent/ACL/*.xml
-chmod 644 ${INSTALL_DIR}/opnsense/mvc/app/views/OPNsense/OPNManagerAgent/*.volt
-chmod 755 ${INSTALL_DIR}/opnsense/scripts/OPNsense/OPNManagerAgent/*.sh
-chmod 755 ${INSTALL_DIR}/opnsense/scripts/OPNsense/OPNManagerAgent/*.py 2>/dev/null
-chmod 644 ${INSTALL_DIR}/opnsense/service/conf/actions.d/actions_opnmanager_agent.conf
-chmod 644 /usr/local/etc/inc/plugins.inc.d/opnmanageragent.inc
-chmod 755 /usr/local/etc/rc.d/opnmanager_agent
+    # Set permissions - CRITICAL: web server needs to read these files
+    echo "Setting permissions..."
+    chmod 755 ${INSTALL_DIR}/opnsense/mvc/app/controllers/OPNsense/OPNManagerAgent
+    chmod 755 ${INSTALL_DIR}/opnsense/mvc/app/controllers/OPNsense/OPNManagerAgent/Api
+    chmod 755 ${INSTALL_DIR}/opnsense/mvc/app/controllers/OPNsense/OPNManagerAgent/forms
+    chmod 755 ${INSTALL_DIR}/opnsense/mvc/app/models/OPNsense/OPNManagerAgent
+    chmod 755 ${INSTALL_DIR}/opnsense/mvc/app/models/OPNsense/OPNManagerAgent/Menu
+    chmod 755 ${INSTALL_DIR}/opnsense/mvc/app/models/OPNsense/OPNManagerAgent/ACL
+    chmod 755 ${INSTALL_DIR}/opnsense/mvc/app/views/OPNsense/OPNManagerAgent
+    chmod 755 ${INSTALL_DIR}/opnsense/scripts/OPNsense/OPNManagerAgent
 
-# Verify critical files
-echo "Verifying installation..."
-MISSING=""
-[ ! -f "${INSTALL_DIR}/opnsense/mvc/app/models/OPNsense/OPNManagerAgent/Menu/Menu.xml" ] && MISSING="${MISSING} Menu.xml"
-[ ! -f "${INSTALL_DIR}/opnsense/mvc/app/controllers/OPNsense/OPNManagerAgent/IndexController.php" ] && MISSING="${MISSING} IndexController.php"
-[ ! -f "/usr/local/etc/inc/plugins.inc.d/opnmanageragent.inc" ] && MISSING="${MISSING} opnmanageragent.inc"
-[ ! -f "${INSTALL_DIR}/opnsense/scripts/OPNsense/OPNManagerAgent/health_collect.py" ] && MISSING="${MISSING} health_collect.py"
+    chmod 644 ${INSTALL_DIR}/opnsense/mvc/app/controllers/OPNsense/OPNManagerAgent/*.php
+    chmod 644 ${INSTALL_DIR}/opnsense/mvc/app/controllers/OPNsense/OPNManagerAgent/Api/*.php
+    chmod 644 ${INSTALL_DIR}/opnsense/mvc/app/controllers/OPNsense/OPNManagerAgent/forms/*.xml
+    chmod 644 ${INSTALL_DIR}/opnsense/mvc/app/models/OPNsense/OPNManagerAgent/*.php
+    chmod 644 ${INSTALL_DIR}/opnsense/mvc/app/models/OPNsense/OPNManagerAgent/*.xml
+    chmod 644 ${INSTALL_DIR}/opnsense/mvc/app/models/OPNsense/OPNManagerAgent/Menu/*.xml
+    chmod 644 ${INSTALL_DIR}/opnsense/mvc/app/models/OPNsense/OPNManagerAgent/ACL/*.xml
+    chmod 644 ${INSTALL_DIR}/opnsense/mvc/app/views/OPNsense/OPNManagerAgent/*.volt
+    chmod 755 ${INSTALL_DIR}/opnsense/scripts/OPNsense/OPNManagerAgent/*.sh
+    chmod 755 ${INSTALL_DIR}/opnsense/scripts/OPNsense/OPNManagerAgent/*.py 2>/dev/null
+    chmod 644 ${INSTALL_DIR}/opnsense/service/conf/actions.d/actions_opnmanager_agent.conf
+    chmod 644 ${INSTALL_DIR}/etc/inc/plugins.inc.d/opnmanageragent.inc
+    chmod 755 ${INSTALL_DIR}/etc/rc.d/opnmanager_agent
 
-if [ -n "$MISSING" ]; then
-    echo "WARNING: Missing files:${MISSING}"
+    # Verify critical files
+    echo "Verifying installation..."
+    MISSING=""
+    [ ! -f "${INSTALL_DIR}/opnsense/mvc/app/models/OPNsense/OPNManagerAgent/Menu/Menu.xml" ] && MISSING="${MISSING} Menu.xml"
+    [ ! -f "${INSTALL_DIR}/opnsense/mvc/app/controllers/OPNsense/OPNManagerAgent/IndexController.php" ] && MISSING="${MISSING} IndexController.php"
+    [ ! -f "${INSTALL_DIR}/etc/inc/plugins.inc.d/opnmanageragent.inc" ] && MISSING="${MISSING} opnmanageragent.inc"
+    [ ! -f "${INSTALL_DIR}/opnsense/scripts/OPNsense/OPNManagerAgent/health_collect.py" ] && MISSING="${MISSING} health_collect.py"
+
+    if [ -n "$MISSING" ]; then
+        echo "WARNING: Missing files:${MISSING}"
+    fi
 fi
 
 # Enable service in rc.conf
@@ -274,8 +302,8 @@ CRON_LINE="*/5 * * * * ${WATCHDOG} >/dev/null 2>&1"
 echo "Reloading services and flushing caches..."
 
 # Clear OPNsense menu cache - THIS IS THE KEY
-rm -f /var/lib/php/tmp/opnsense_menu_cache.xml
-rm -rf /var/lib/php/cache/*
+rm -f "${ROOT}/var/lib/php/tmp/opnsense_menu_cache.xml"
+rm -rf "${ROOT}"/var/lib/php/cache/*
 
 # Restart configd to pick up new actions
 service configd restart
@@ -289,12 +317,19 @@ service configd restart
 # the result. Every install command queued to a live agent was recorded as
 # failed for exactly this reason. nohup outlives the agent's own pkill, and the
 # delay leaves time for the result to be posted first.
-echo "Scheduling agent restart..."
-nohup sh -c 'sleep 25; service opnmanager_agent restart' >/dev/null 2>&1 &
+#
+# A transactional upgrade has already handed the restart to update_apply.sh's detached finaliser, which verifies the
+# new agent starts and rolls back if it does not; a second restart here would race it.
+if [ "$TRANSACTIONAL" = "1" ]; then
+    echo "Agent restart and start-up check are scheduled by the transactional update."
+else
+    echo "Scheduling agent restart..."
+    nohup sh -c 'sleep 25; service opnmanager_agent restart' >/dev/null 2>&1 &
+fi
 
 # Restart web GUI to pick up new menu
 echo "Restarting web GUI..."
-/usr/local/etc/rc.restart_webgui >/dev/null 2>&1 || true
+"${INSTALL_DIR}/etc/rc.restart_webgui" >/dev/null 2>&1 || true
 
 echo ""
 echo "=========================================="

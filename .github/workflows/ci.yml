@@ -690,6 +690,13 @@ jobs:
       - name: Agent manifest verification suite
         run: php tests/agent_manifest_verify_test.php
 
+      # GitHub issue #77: the GUI agent update on officially installed (tar) agents. Runs the generated update
+      # command, the real installer and update_apply.sh with sh against a fake firewall root (FreeBSD tools stubbed):
+      # upgrade, pkg-registered refusal, rollback to exact bytes and modes, bad signature, checksum mismatch,
+      # downgrade, interrupted install and rollback, concurrency, and FAILED/COMPLETED recording via agent_checkin.php.
+      - name: Agent update (tar install, transactional) suite
+        run: php tests/agent_update_tar_test.php
+
       # No secret is stored in plaintext because the master key is unusable.
       - name: Master key refusal suite
         run: php tests/crypto_refusal_test.php

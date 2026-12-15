@@ -25,7 +25,7 @@
 # POSSIBILITY OF SUCH DAMAGE.
 
 # OPNManager Agent - Centralized firewall management agent for OPNsense
-AGENT_VERSION="1.9.6"
+AGENT_VERSION="1.9.7"
 
 # Private state and scratch directory (1.9.2). Everything the agent writes lives here, root-only, instead of under
 # /tmp with fixed names: the agent runs as root, so a predictable /tmp path is one another local user can pre-create
@@ -164,6 +164,15 @@ enrolment_proof_field() {
     _proof=$(head -c 64 "$ENROLMENT_PROOF_FILE" 2>/dev/null)
     echo "$_proof" | grep -Eq '^[0-9a-f]{64}$' || return 0
     printf ',"enrolment_proof":"%s"' "$_proof"
+}
+
+# The last transactional update's result line (update_apply.sh), as a JSON fragment. update_apply.sh writes it from
+# a restricted character set; anything else is not sent.
+update_result_field() {
+    [ -s "$AGENT_STATE_DIR/update_result" ] || return 0
+    _ur=$(head -c 600 "$AGENT_STATE_DIR/update_result" 2>/dev/null | head -1)
+    echo "$_ur" | grep -Eq '^result=[a-z_]+ [A-Za-z0-9._:,/+= -]*$' || return 0
+    printf ',"agent_update_result":"%s"' "$_ur"
 }
 
 # Start a verified self-update in the background (self_update.sh).
@@ -1295,6 +1304,15 @@ main() {
     # Write PID file
     echo $$ > "$PID_FILE"
 
+    # Agent 1.9.7: announce which version this process runs, for update_apply.sh's start-up check (it commits an
+    # update only once the pid file names a live process that wrote the new version here), and finish or roll back an
+    # update that was interrupted (power loss, kill) - detached, because a rollback restarts the agent.
+    ( umask 077; echo "$$ $AGENT_VERSION" > "$AGENT_STATE_DIR/agent.running" ) 2>/dev/null
+    if [ -f "$AGENT_STATE_DIR/update/journal" ] && [ -f "$AGENT_STATE_DIR/update/txn/update_apply.sh" ]; then
+        log_message "An agent update journal is present; running update recovery (transcript: $UPDATE_LOG_FILE)"
+        nohup sh "$AGENT_STATE_DIR/update/txn/update_apply.sh" recover < /dev/null >> "$UPDATE_LOG_FILE" 2>&1 &
+    fi
+
     # Load configuration
     load_config
 
@@ -1555,6 +1573,12 @@ post_to_manager() {
         # credentials are held, the enrolment proof (agent 1.9.5+)
         PAYLOAD=$(echo "$PAYLOAD" | sed 's/}$//')
         PAYLOAD="${PAYLOAD},\"update_verify\":\"manifest-v1\",\"release_key_id\":\"$(release_key_id)\"$(enrolment_proof_field)}"
+
+        # Outcome of the last transactional agent update (1.9.7+, update_apply.sh): the manager records an agent
+        # update command as completed only when this says the new agent started (committed), and as failed when it
+        # was rolled back.
+        PAYLOAD=$(echo "$PAYLOAD" | sed 's/}$//')
+        PAYLOAD="${PAYLOAD}$(update_result_field)}"
 
         # Perform check-in
         # The path is what the signature covers, not the full URL - the server
