@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-14'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'VPN Manager: IPsec remote access, OpenVPN links, hand-made peers'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Quick Connect responder'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,15 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.117.0',
+            'date' => '2026-12-14',
+            'type' => 'minor',
+            'title' => 'Quick Connect responder',
+            'changes' => [
+                'NEW: Another application can start a Quick Connect pairing with OPNManager (no pairing code): an administrator reviews and approves it on a dedicated page; the exchange checks PKCE, DPoP and the declared source addresses, and a temporary source allowlist lasts at most 15 minutes. Connect stays off unless enabled',
+            ]
+        ],
         [
             'version' => '3.116.0',
             'date' => '2026-12-14',

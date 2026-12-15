@@ -597,10 +597,10 @@
     },
     {
       "id": "integ.connect_quick_connect", "category": "integ", "title": "Agit8or Connect Quick Connect (browser-mediated pairing) in OPNManager",
-      "scope": "current", "development": "substantial", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "3.87.0: OPNManager as initiator (invitation with egress, session-bound callback, accept and discovery checks, exchange with PKCE and DPoP, SAS). Not a responder: no qc_authorize / qc_exchange / source-binding rule, so a peer starting the pairing uses a pairing code. Simulated-peer tests only.",
-      "implementation": ["inc/connect/quick_connect.php", "connect_qc_callback.php"],
-      "tests": ["tests/agit8or_connect_test.php"]
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.87.0: OPNManager as initiator (invitation with egress, session-bound callback, accept and discovery checks, exchange with PKCE and DPoP, SAS). 3.117.0 adds the responder: qc_authorize (connect.manage, 404 while Connect is off, invitation verified in spec order, review bound to the admin session, CSRF-checked single decision, rate-limited, one-time code stored hashed), qc_exchange (source check first against the declared egress, then PKCE, DPoP bound to the invitation key with replay storage, expiry and single use in one transaction; credentials issued by the existing pairing code path), and a temporary source allowlist (at most 900 s, also binding the first status/token/API calls, removed on expiry, rejection and revocation; migration 0062). Discovery advertises qc-bootstrap/1 and qc-source-binding/1. All 20 invitation and 17 exchange test vectors give the expected results; a local run against the Python reference peer as initiator passed 9/9 (not in CI). Deviations from the spec, deliberate or for lack of a workflow: no fresh re-authentication before approval (OPNManager has no step-up login; normal sign-in with 2FA applies), approvals for an already-connected installation are refused instead of going to a second administrator, no permanent source policy (no installation-wide default-deny), on rejection OPNManager keeps its own key to sign the result the peer polls for, no SAS on the review page (it exists only after the exchange; shown at approval), qc-diagnostics not served. Simulated peers and the reference peer only; no production pairing (Connect is off in production).",
+      "implementation": ["inc/connect/quick_connect.php", "connect_qc_callback.php", "inc/connect/qc_responder.php", "connect_qc_authorize.php", "database/migrations/0062_connect_qc_responder.sql"],
+      "tests": ["tests/agit8or_connect_test.php", "tests/connect_qc_responder_test.php"]
     },
     {
       "id": "integ.connect_routing_templates", "category": "integ", "title": "Starter alert routing templates for connected applications",

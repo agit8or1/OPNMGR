@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.116.0.
+-- Generated from the reference installation for OPNManager v3.117.0.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -731,6 +731,46 @@ CREATE TABLE IF NOT EXISTS `connect_pairing` (
   PRIMARY KEY (`id`),
   KEY `idx_kind` (`kind`,`expires_at`),
   KEY `idx_attempt` (`attempt`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `connect_qc_reviews` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `review_hash` char(64) NOT NULL COMMENT 'SHA-256 of the review id put in the form',
+  `invitation_hash` char(64) NOT NULL COMMENT 'SHA-256 of the invitation JWS (re-display without re-verifying)',
+  `user_id` int(11) NOT NULL COMMENT 'The administrator who opened it',
+  `session_binding` char(64) NOT NULL COMMENT 'Keyed hash of that administrator''s session token',
+  `invitation` text NOT NULL COMMENT 'The invitation JWS as received (public: signed by the initiator key)',
+  `initiator_jwk` varchar(500) NOT NULL,
+  `browser_state` varchar(128) NOT NULL COMMENT 'The initiator''s state, returned on the redirect',
+  `expires_at` int(11) NOT NULL COMMENT 'Invitation exp + skew',
+  `decision` enum('approved','denied') DEFAULT NULL,
+  `decided_at` datetime DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_review` (`review_hash`),
+  KEY `idx_invitation` (`invitation_hash`,`user_id`),
+  KEY `idx_expires` (`expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `connect_qc_source_rules` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `connection_id` int(11) NOT NULL,
+  `pairing_id` int(11) NOT NULL COMMENT 'connect_pairing row (kind qc_responder) of the attempt',
+  `purpose` enum('pairing') NOT NULL DEFAULT 'pairing',
+  `nets` varchar(1000) NOT NULL COMMENT 'JSON list of canonical networks from the signed invitation egress',
+  `expires_at` int(11) NOT NULL COMMENT 'At most authorisation + 900 s',
+  `removed_at` datetime DEFAULT NULL COMMENT 'Set when the attempt failed, was rejected or revoked',
+  `observed_source` varchar(45) DEFAULT NULL COMMENT 'Source address of the successful exchange',
+  `first_seen_at` datetime DEFAULT NULL,
+  `last_seen_at` datetime DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_conn` (`connection_id`,`expires_at`),
+  KEY `idx_pairing` (`pairing_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -3626,5 +3666,6 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0057_d
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0058_vpn_designs.sql', '360aee2988a65da7d7407fe100ba2a1563fc4b06cec316129c960a5e6d186e46');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0059_vpn_ipsec_remote_access.sql', '22536d1f1afd940a0aad1b007cc422647536b633698b8735ff3e6733b3d5fa5d');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0060_vpn_openvpn_site_to_site.sql', '8892beeb3b0461120d7d9ab5cb02a54e79e563aa69a6f7264863235a1eb0fb4e');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0062_connect_qc_responder.sql', '984a65f318fd88c3192c82039046323c00a42c3d74702209c3160eeabcadcf9d');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0063_tunnel_origin_tokens.sql', '4a18975bef6ebd46e60a6960f64e93ae50118b18048036b4b8cd018f70507ef5');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');
