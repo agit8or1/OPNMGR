@@ -205,9 +205,9 @@ include __DIR__ . '/inc/header.php';
 
 <div class="page-header"><h1>Firewalls</h1>
     <div class="page-actions">
-        <button class="btn btn-warning btn-sm" onclick="updateAllFirewalls()" title="Update All Firewalls">
-            <i class="fas fa-sync-alt me-1"></i>Update All
-        </button>
+        <a class="btn btn-warning btn-sm" href="/fleet_updates.php" title="Update firewalls in rings with Fleet updates">
+            <i class="fas fa-sync-alt me-1"></i>Update firewalls
+        </a>
     </div>
     <p class="page-description">Every managed firewall with its addresses, version, check-in, health and pending updates. Search, filter and sort, then open a firewall for details.</p>
 </div>
@@ -1286,45 +1286,6 @@ function deleteFirewall(id) {
     });
 }
 
-async function updateAllFirewalls() {
-    // The click event, captured before the confirmation dialog (window.event is gone after an await).
-    const event = window.event;
-    if (!(await opnmgrConfirm("This will trigger updates on all firewalls. This may take several minutes. Continue?"))) {
-        return;
-    }
-    
-    const button = event.target;
-    const originalText = button.innerHTML;
-    button.disabled = true;
-    button.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Updating...';
-    
-    fetch('/api/update_all_firewalls.php', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-            csrf: "<?php echo csrf_token(); ?>"
-        })
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            alert(`Update initiated for ${data.count} firewalls. Check individual firewall status for progress.`);
-            location.reload();
-        } else {
-            alert('Error: ' + (data.message || 'Failed to initiate updates'));
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error);
-        alert('Error initiating updates');
-    })
-    .finally(() => {
-        button.disabled = false;
-        button.innerHTML = originalText;
-    });
-}
 
 async function updateFirewall(firewallId) {
     // The click event, captured before the confirmation dialog (window.event is gone after an await).

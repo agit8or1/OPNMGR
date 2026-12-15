@@ -14,7 +14,17 @@ require_once __DIR__ . '/db.php';
  */
 function log_event($level, $category, $message, $user_id = null, $firewall_id = null, $additional_data = null, $ip_address = null) {
     global $DB;
-    
+
+    // Pages that load inc/bootstrap.php have $DB; scripts and endpoints that load only inc/db.php, or the bootstrap
+    // from inside a function, do not, and their events used to be dropped with only an error_log() line.
+    if (!$DB instanceof PDO && function_exists('db')) {
+        try {
+            $DB = db();
+        } catch (Throwable $e) {
+            $DB = null;
+        }
+    }
+
     if (!$DB) {
         error_log("Cannot log event - database connection not available: $message");
         return false;

@@ -23,7 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 
 // If no input or missing firewall_id, try to identify by IP address
 $firewall_id = (int)($input['firewall_id'] ?? 0);
-$hardware_id = trim($input['hardware_id'] ?? '');
+$hardware_id = trim(is_string($input['hardware_id'] ?? null) ? $input['hardware_id'] : '');
 $client_ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
 
 // If no firewall_id provided, try to find it by WAN IP

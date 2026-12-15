@@ -99,11 +99,15 @@ case "${1:-}" in
 
     sync)
         # The case's exit status used to be that of the last chmod below, so a
-        # failed rsync was reported as a successful sync.
+        # failed rsync was reported as a successful sync. Exclusions match scripts/deploy.sh: the signed agent
+        # manifest and local release records are made on production (an untracked development copy is stale), and
+        # .claude/ (agent worktrees) and the PHPStan cache never belong in the web root.
         if ! rsync -a --delete \
             --exclude=".git" --exclude="backups" --exclude=".env" \
             --exclude="keys" --exclude="COMMIT" --exclude="logs" \
-            --exclude="node_modules" \
+            --exclude="node_modules" --exclude=".claude" --exclude=".phpstan-cache" \
+            --exclude="/downloads/manifest.json" --exclude="/downloads/plugins/*.local.json" \
+            --exclude="/downloads/pfsense/*.local.json" \
             "$GIT_DIR/" "$PROD_DIR/" 2>&1; then
             echo "rsync to ${PROD_DIR} failed"
             exit 1

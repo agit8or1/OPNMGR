@@ -205,6 +205,19 @@ file_put_contents("$prod/logs/app.log", "log\n");
 file_put_contents("$prod/stale.php", "<?php // not in git\n");
 @mkdir("$prod/backups", 0777);
 file_put_contents("$co/.env", "DB_PASS=checkout-value\n");   // a checkout .env must never reach production
+// Made on production and never in git: the signed agent manifest and local release records. A stale development
+// copy must not replace them, and agent worktrees and the PHPStan cache must not be copied into the web root.
+@mkdir("$prod/downloads/plugins", 0755, true);
+@mkdir("$prod/downloads/pfsense", 0755, true);
+file_put_contents("$prod/downloads/manifest.json", "{\"signed\":\"prod\"}");
+file_put_contents("$prod/downloads/plugins/os-opnmanager-agent-9.9.9.local.json", "{\"prod\":1}");
+file_put_contents("$prod/downloads/pfsense/opnmgr-agent-pfsense-9.9.9.local.json", "{\"prod\":1}");
+@mkdir("$co/downloads/plugins", 0755, true);
+file_put_contents("$co/downloads/manifest.json", "{\"signed\":\"stale-dev\"}");
+@mkdir("$co/.claude/worktrees/agent-x", 0755, true);
+file_put_contents("$co/.claude/worktrees/agent-x/index.php", "<?php // worktree\n");
+@mkdir("$co/.phpstan-cache", 0755, true);
+file_put_contents("$co/.phpstan-cache/x", "cache");
 
 [$rc, $out] = $wrap('sync');
 T::eq(0, $rc, 'sync exits 0');
@@ -222,6 +235,10 @@ T::eq('750', $mode("$prod/backups"), 'backups/ is 750, never 777');
 T::eq('644', $mode("$prod/index.php"), 'files are 644');
 T::eq('755', $mode("$prod/scripts"), 'directories are 755');
 T::ok(file_exists("$prod/COMMIT"), 'COMMIT exists for the updater to write');
+T::eq('{"signed":"prod"}', @file_get_contents("$prod/downloads/manifest.json"), "production's signed agent manifest is kept, not replaced by a development copy");
+T::ok(file_exists("$prod/downloads/plugins/os-opnmanager-agent-9.9.9.local.json") && file_exists("$prod/downloads/pfsense/opnmgr-agent-pfsense-9.9.9.local.json"),
+    'local release records (OPNsense and pfSense) are kept');
+T::ok(!file_exists("$prod/.claude") && !file_exists("$prod/.phpstan-cache"), 'agent worktrees and the PHPStan cache are not copied into the web root');
 
 $broken = sandbox_wrapper($tmp, 'wrapper-badsrc', "$tmp/no-such-checkout", $prod);
 [$rc, $out] = su_sh('bash ' . escapeshellarg($broken) . ' sync');

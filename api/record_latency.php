@@ -20,7 +20,7 @@ if (!$input) {
 }
 
 $firewall_id = (int)($input['firewall_id'] ?? 0);
-$hardware_id = trim($input['hardware_id'] ?? '');
+$hardware_id = trim(is_string($input['hardware_id'] ?? null) ? $input['hardware_id'] : '');
 
 
 // Centralised agent authentication: identity resolution, hardware_id

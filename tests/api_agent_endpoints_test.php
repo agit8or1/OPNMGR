@@ -294,4 +294,21 @@ T::ok(($r['json']['agent_restart_required'] ?? false) === true && str_contains($
 $r = api_agent_req('api/tunnel_keep_alive.php', $fwA, ['json' => [], 'sign' => false]);
 T::eq(401, $r['status'], 'unsigned keep-alive: refused');
 
+// ---------------------------------------------------------------------------------------------------------------------
+T::group('A non-string hardware_id is refused, never a crash');
+// trim() on an array threw a TypeError before authentication: the request died with an empty HTTP 200 body. An array
+// now counts as a missing id and gets the endpoint's normal refusal (a 4xx, or "0" / success:false on the legacy
+// updater endpoints).
+foreach (['api/firewall_status.php', 'api/check_update_flag.php', 'api/clear_update_flag.php', 'api/report_updater_completion.php',
+          'api/check_updater_commands.php', 'api/agent_config.php'] as $ep) {
+    $r = api_req($ep, null, ['get' => ['hardware_id' => ['x']], 'csrf' => false]);
+    T::ok($r['status'] < 500 && trim($r['body']) !== '' && !str_contains($r['body'], '"success":true'), "{$ep}: GET hardware_id[] refused (HTTP {$r['status']})");
+}
+foreach (['api/tunnel_connect.php', 'api/queue_updater_command.php', 'api/record_latency.php', 'api/check_firewall.php',
+          'api/update_status.php', 'api/check_update_request.php', 'api/update_complete.php', 'api/update_tunnel_status.php',
+          'agent_enroll.php'] as $ep) {
+    $r = api_req($ep, null, ['json' => ['hardware_id' => ['x']], 'csrf' => false]);
+    T::ok($r['status'] < 500 && trim($r['body']) !== '' && !str_contains($r['body'], '"success":true'), "{$ep}: JSON hardware_id array refused (HTTP {$r['status']})");
+}
+
 exit(T::summary());

@@ -11,7 +11,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $input = json_decode(file_get_contents('php://input'), true);
 $firewall_id = $input['firewall_id'] ?? null;
-$hardware_id = trim($input['hardware_id'] ?? '');
+$hardware_id = trim(is_string($input['hardware_id'] ?? null) ? $input['hardware_id'] : '');
 $status = $input['status'] ?? null;
 $message = $input['message'] ?? null;
 

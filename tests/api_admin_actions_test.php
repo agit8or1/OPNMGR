@@ -63,10 +63,22 @@ $r = api_req('api/delete_firewall.php', $admin, ['post' => ['delete_id' => 0]]);
 T::eq('Invalid firewall ID', $r['json']['message'] ?? null, 'id 0 refused');
 $r = api_req('api/delete_firewall.php', $admin, ['post' => ['delete_id' => 2000000000]]);
 T::eq('Firewall not found', $r['json']['message'] ?? null, 'unknown id: not found');
+T::eq(400, api_req('api/delete_firewall.php', $admin, ['post' => ['delete_id' => 0]])['status'], 'id 0: HTTP 400, not 200');
+T::eq(404, api_req('api/delete_firewall.php', $admin, ['post' => ['delete_id' => 2000000000]])['status'], 'unknown id: HTTP 404');
+// A configuration backup blocks the delete (ON DELETE RESTRICT, kept on purpose): 409 with the reason, firewall kept.
+db()->prepare("INSERT INTO backups (firewall_id, backup_file, created_at) VALUES (?, 'apicov-keep.xml', NOW())")->execute([$victim['id']]);
+$r = api_req('api/delete_firewall.php', $admin, ['post' => ['delete_id' => $victim['id']]]);
+T::ok($r['status'] === 409 && ($r['json']['backups'] ?? 0) === 1 && $exists($victim['id']), 'a firewall with a backup: 409, firewall and backup kept');
+db()->prepare("DELETE FROM backups WHERE firewall_id = ?")->execute([$victim['id']]);
+// Speed test and latency history (RESTRICT foreign keys) no longer make the delete fail with a database error.
 db()->prepare("INSERT INTO firewall_agents (firewall_id, agent_version, agent_type, status) VALUES (?, '1.9.3', 'primary', 'online')")->execute([$victim['id']]);
+db()->prepare("INSERT INTO firewall_latency (firewall_id, latency_ms) VALUES (?, 12.5)")->execute([$victim['id']]);
+$auditMax = (int)db()->query('SELECT COALESCE(MAX(id), 0) FROM audit_log')->fetchColumn();
 $r = api_req('api/delete_firewall.php', $admin, ['post' => ['delete_id' => $victim['id']]]);
 T::ok(($r['json']['success'] ?? false) === true && !$exists($victim['id']), 'an administrator deletes the firewall');
 T::eq(0, (int)db()->query("SELECT COUNT(*) FROM firewall_agents WHERE firewall_id = {$victim['id']}")->fetchColumn(), 'with its agent rows');
+T::eq(0, (int)db()->query("SELECT COUNT(*) FROM firewall_latency WHERE firewall_id = {$victim['id']}")->fetchColumn(), 'and its latency history');
+T::eq(1, (int)db()->query("SELECT COUNT(*) FROM audit_log WHERE id > {$auditMax} AND action = 'firewall.delete'")->fetchColumn(), 'audited');
 
 // ---------------------------------------------------------------------------------------------------------------------
 T::group('delete_ai_report.php');
@@ -190,11 +202,12 @@ $r = api_req('api/update_all_firewalls.php', null, ['json' => []]);
 T::eq(401, $r['status'], 'anonymous: 401');
 $r = api_req('api/update_all_firewalls.php', $tech, ['json' => []]);
 T::ok($noSuccess($r), 'technician: refused');
-$r = api_req('api/update_all_firewalls.php', $admin, ['method' => 'GET']);
-T::eq(405, $r['status'], 'GET: 405');
-$r = api_req('api/update_all_firewalls.php', $admin, ['json' => [], 'csrf' => false]);
-T::eq(403, $r['status'], 'no CSRF token: 403');
-T::eq($agentCmdMax, (int)db()->query('SELECT COALESCE(MAX(id), 0) FROM agent_commands')->fetchColumn(), 'no refused request queued anything');
+// Retired (it queued into agent_commands, which no agent reads, and reported success): an administrator now gets
+// 410 pointing at Fleet updates, and nothing is queued.
+$r = api_req('api/update_all_firewalls.php', $admin, ['json' => []]);
+T::eq(410, $r['status'], 'administrator: 410, retired');
+T::ok(!str_contains($r['body'], '"success":true') && str_contains((string)($r['json']['message'] ?? ''), 'fleet_updates.php'), 'and pointed at Fleet updates');
+T::eq($agentCmdMax, (int)db()->query('SELECT COALESCE(MAX(id), 0) FROM agent_commands')->fetchColumn(), 'nothing was queued');
 
 // ---------------------------------------------------------------------------------------------------------------------
 T::group('check_updates.php');

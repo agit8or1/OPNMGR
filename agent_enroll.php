@@ -27,7 +27,7 @@ if (!$input) {
 }
 
 $token = trim($input['token'] ?? '');
-$hardware_id = trim($input['hardware_id'] ?? '');
+$hardware_id = trim(is_string($input['hardware_id'] ?? null) ? $input['hardware_id'] : '');
 $hostname = trim($input['hostname'] ?? '');
 $agent_version = trim($input['agent_version'] ?? '');
 // SHA-256 of the agent's enrolment proof (agent 1.9.5+; absent from older agents

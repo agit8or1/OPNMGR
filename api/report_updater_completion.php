@@ -5,7 +5,7 @@ require_once __DIR__ . '/../inc/agent_auth.php';
 header('Content-Type: application/json');
 // Get parameters
 $firewall_id = (int)($_GET['firewall_id'] ?? 0);
-$hardware_id = trim($_GET['hardware_id'] ?? '');
+$hardware_id = trim(is_string($_GET['hardware_id'] ?? null) ? $_GET['hardware_id'] : '');
 $status = $_GET['status'] ?? null;
 $result = $_GET['result'] ?? null;
 
