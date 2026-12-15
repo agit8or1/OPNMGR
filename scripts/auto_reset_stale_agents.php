@@ -112,40 +112,30 @@ function mark_as_offline($firewall_id) {
 }
 
 /**
- * Queue emergency reset command for firewall
+ * Queue an agent restart for a stale firewall (3.110.2, roadmap security.direct_queue_writes).
+ *
+ * This used to insert a raw "emergency reset" that killed every process whose name contained "agent" (not only
+ * OPNManager's), deleted /usr/local/bin/*agent* and reinstalled from the network. It is now the catalogue's narrow
+ * agent_restart action, with platform gate, risk and audit; reinstalling stays the SSH path below and the operator's
+ * Update/Repair Agent button.
  */
 function queue_emergency_reset($firewall_id, string $reinstall_host) {
-    // Generate emergency reset command
-    $reset_command = 'killall -9 tunnel_agent opnsense_agent 2>/dev/null; ' .
-                     'ps aux | grep -i agent | grep -v grep | awk \'{print $2}\' | xargs kill -9 2>/dev/null; ' .
-                     'rm -rf /tmp/*agent* /usr/local/bin/*agent* /usr/local/opnsense_agent 2>/dev/null; ' .
-                     'sleep 5; ' .
-                     buildAgentReinstallCommand($reinstall_host, (int)$firewall_id) .
-                     ' > /var/log/opnmanager_agent_reinstall.log 2>&1 &';
-
-    // Check if command already queued
-    $check_sql = "SELECT id FROM firewall_commands
-                  WHERE firewall_id = :firewall_id
-                    AND command_type = 'emergency_reset'
-                    AND status IN ('pending', 'queued')
-                  ORDER BY created_at DESC LIMIT 1";
-    $stmt = db()->prepare($check_sql);
-    $stmt->execute(['firewall_id' => $firewall_id]);
-
+    require_once __DIR__ . '/../inc/agent_commands.php';
+    $stmt = db()->prepare("SELECT id FROM firewall_commands WHERE firewall_id = ? AND action = 'agent_restart'
+                           AND status IN ('pending', 'sent') ORDER BY created_at DESC LIMIT 1");
+    $stmt->execute([(int)$firewall_id]);
     if ($stmt->fetch()) {
-        log_message('INFO', "Emergency reset command already queued for firewall $firewall_id");
+        log_message('INFO', "Agent restart already queued for firewall $firewall_id");
         return true;
     }
-
-    // Queue new command
-    $sql = "INSERT INTO firewall_commands (firewall_id, command, command_type, status, description, created_at)
-            VALUES (:firewall_id, :command, 'emergency_reset', 'pending', 'Auto-reset for stale agent', NOW())";
-    $stmt = db()->prepare($sql);
-
-    return $stmt->execute([
-        'firewall_id' => $firewall_id,
-        'command' => $reset_command
-    ]);
+    $built = build_structured_command('agent_restart', [], platform_firewall((int)$firewall_id));
+    if (!$built['ok']) {
+        log_message('WARN', "Agent restart not queued for firewall $firewall_id: {$built['error']}", (int)$firewall_id);
+        return false;
+    }
+    $q = queue_firewall_command((int)$firewall_id, $built['command'], 'Auto-restart for stale agent',
+        ['is_raw' => false, 'action' => 'agent_restart', 'parameters' => [], 'risk' => $built['risk']]);
+    return $q['ok'];
 }
 
 /**

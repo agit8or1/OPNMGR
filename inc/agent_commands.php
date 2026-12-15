@@ -185,6 +185,25 @@ if (!function_exists('agent_command_catalog')) {
                     escapeshellarg($p['type'] ?? 'A')
                 ),
             ],
+            // 3.110.2 (roadmap security.direct_queue_writes): actions for commands that used to be inserted as raw shell.
+            'ssh_key_deploy' => [
+                'label'    => 'Install the manager\'s SSH public key',
+                'category' => 'agent',
+                'risk'     => 'MEDIUM',
+                'params'   => ['public_key' => ['type' => 'ssh_pubkey', 'required' => true]],
+                'build'    => function (array $p) {
+                    require_once __DIR__ . '/ssh_authorized_key.php';
+                    return (string)opnmgr_authorized_key_command($p['public_key'], 'SSH_KEY_DEPLOYED');
+                },
+            ],
+            'ssh_host_keys' => [
+                'label'    => 'Report SSH host key fingerprints',
+                'category' => 'agent',
+                'risk'     => 'LOW',
+                'params'   => [],
+                'build'    => fn(array $p) => 'for f in /conf/sshd/ssh_host_*_key.pub /usr/local/etc/ssh/ssh_host_*_key.pub /etc/ssh/ssh_host_*_key.pub; '
+                                            . 'do [ -f "$f" ] && ssh-keygen -lf "$f"; done',
+            ],
             'speedtest_servers' => [
                 'label'    => 'List nearby Ookla speed test servers',
                 'category' => 'network',
@@ -389,6 +408,15 @@ if (!function_exists('validate_action_params')) {
                     }
                     break;
 
+                case 'ssh_pubkey':
+                    // One well-formed public key line (3.110.2, ssh_key_deploy); the builder quotes it again.
+                    require_once __DIR__ . '/ssh_authorized_key.php';
+                    if (!is_string($value) || !opnmgr_valid_public_key($value)) {
+                        return ['ok' => false, 'error' => "Parameter '{$name}' must be one SSH public key line", 'params' => []];
+                    }
+                    $value = trim($value);
+                    break;
+
                 case 'host':
                     $value = trim((string)$value);
                     $isIp   = filter_var($value, FILTER_VALIDATE_IP) !== false;
@@ -521,7 +549,9 @@ if (!function_exists('queue_firewall_command')) {
         )->execute([
             $firewallId,
             $command,
-            $isRaw ? 'shell' : 'structured',
+            // command_type may be named by the caller (3.110.2: speed tests keep 'speedtest', which the scheduler's
+            // duplicate check and the result handler read); otherwise it follows is_raw.
+            in_array($opts['command_type'] ?? '', ['speedtest'], true) ? $opts['command_type'] : ($isRaw ? 'shell' : 'structured'),
             substr($description, 0, 255),
             $action,
             $params,

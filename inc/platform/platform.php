@@ -78,6 +78,8 @@ if (!function_exists('platform_action_capability')) {
             'retrieve_config', 'backup_upload'  => 'config.backup',
             'restore_config'                    => 'config.restore',
             'agent_restart', 'agent_update'     => 'agent.update',
+            'ssh_key_deploy', 'ssh_host_keys'   => 'remote.tunnel',
+            'speedtest_run'                     => 'diagnostics.network',
             'policy_apply', 'policy_confirm',
             'policy_rollback'                   => 'policy.apply',
             'emergency_block', 'emergency_unblock' => 'firewall.emergency_block',

@@ -26,13 +26,6 @@ function update_firewall_ssh_key($firewall_id, $private_key_base64, $public_key)
     return $stmt->execute([opnmgr_encrypt($private_key_base64), $public_key, $firewall_id]);
 }
 
-if (!function_exists('queue_command')) {
-function queue_command($firewall_id, $command, $description) {
-        $stmt = db()->prepare("INSERT INTO firewall_commands (firewall_id, command, description, status) VALUES (?, ?, ?, 'pending')");
-    $stmt->execute([$firewall_id, $command, $description]);
-    return db()->lastInsertId();
-}
-}
 
 if (!function_exists('wait_for_command')) {
 function wait_for_command($command_id, $timeout = 120) {
@@ -109,19 +102,24 @@ function generate_ssh_keypair($firewall_id) {
 }
 
 function deploy_ssh_key_to_firewall($firewall_id, $public_key) {
-    // Queue command to deploy public key to firewall
-    // FIXED: Append to authorized_keys instead of overwriting (preserves existing keys)
-    require_once __DIR__ . '/../inc/ssh_authorized_key.php';
-    $command = opnmgr_authorized_key_command((string)$public_key);
-    if ($command === null) {
-        error_log("Refusing to deploy a malformed public key to firewall {$firewall_id}");
-        return ['success' => false, 'error' => 'Malformed public key'];
+    // Through the catalogue's ssh_key_deploy action (3.110.2, roadmap security.direct_queue_writes): the key is validated
+    // as one public key line and quoted by opnmgr_authorized_key_command(); the command carries an action, risk and an
+    // audit entry instead of being inserted as raw shell.
+    require_once __DIR__ . '/../inc/agent_commands.php';
+    $built = build_structured_command('ssh_key_deploy', ['public_key' => (string)$public_key], platform_firewall((int)$firewall_id));
+    if (!$built['ok']) {
+        error_log("Refusing to deploy an SSH key to firewall {$firewall_id}: {$built['error']}");
+        return ['success' => false, 'error' => $built['error']];
     }
-    
-    $cmd_id = queue_command($firewall_id, $command, 'Deploy new SSH public key');
-    
+    $queued = queue_firewall_command((int)$firewall_id, $built['command'], 'Deploy new SSH public key',
+        ['is_raw' => false, 'action' => 'ssh_key_deploy', 'parameters' => [], 'risk' => $built['risk']]);
+    if (!$queued['ok']) {
+        return ['success' => false, 'error' => $queued['error']];
+    }
+    $cmd_id = $queued['command_id'];
+
     error_log("Queued SSH key deployment command {$cmd_id} for firewall {$firewall_id}");
-    
+
     // Wait for deployment to complete
     $result = wait_for_command($cmd_id);
     

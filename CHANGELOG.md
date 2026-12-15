@@ -6,6 +6,27 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.110.2
+**Released**: December 14, 2026 | **Agent**: v1.9.2 (published, held) | **pfSense agent**: v1.0.2 (published, held)
+
+### Security
+- Every firewall command now goes through the shared command queue, with a catalogue action, platform gate, risk and
+  audit entry. Converted: reboot, agent reset, SSH key deployment and re-deployment, host-key pinning and speed tests.
+  New catalogue actions `ssh_key_deploy` (validated public key) and `ssh_host_keys` (read-only).
+
+### Fixed
+- The hourly reset for stale agents no longer kills every process with "agent" in its name and deletes
+  `/usr/local/bin/*agent*`; it queues a narrow agent restart. The manual agent reset now restarts the agent (its old
+  script targeted a process and path that do not exist).
+- The tunnel monitor re-deploys an SSH key at most once every 30 minutes (it queued one every two minutes while a key
+  failed), with the key validated and quoted safely.
+
+### Removed
+- Unused legacy writers: the onboarding script, the old OS-update and tunnel-close endpoints, the firewall health
+  auto-restart, `cleanup_agents.php` and six CLI debug scripts.
+
+---
+
 ## Version 3.110.1
 **Released**: December 14, 2026 | **Agent**: v1.9.2 (published, held) | **pfSense agent**: v1.0.2 (published, held)
 
