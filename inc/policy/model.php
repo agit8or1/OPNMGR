@@ -107,6 +107,12 @@ if (!function_exists('policy_component_catalog')) {
                     'log'            => ['bool', false, true],
                     'include_manual' => ['bool', false, true],
                     'update_hours'   => ['enum:1|6|24', false, '6'],
+                    // 3.112.0: per-policy minimum confidence (feeds that score entries, such as AbuseIPDB; unscored entries
+                    // are kept), and inbound blocking limited to selected internal destinations and services.
+                    'min_confidence'   => ['enum:0|25|50|75|90|100', false, '0'],
+                    'protect_networks' => ['list:network', false, []],
+                    'ports'            => ['list:port', false, []],
+                    'protocol'         => ['enum:tcp|udp|tcp/udp', false, 'tcp/udp'],
                     'description'    => ['text', false, 'IP reputation'],
                 ],
                 'sync' => ['aliases', 'rules'],

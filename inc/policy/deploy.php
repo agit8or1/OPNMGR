@@ -471,6 +471,84 @@ if (!function_exists('policy_deployment_execute')) {
     }
 }
 
+if (!function_exists('policy_deployment_schedule')) {
+    /**
+     * Start an approved deployment at a later time (3.112.0, migration 0057); null clears the schedule.
+     * The time must be between one minute and 30 days ahead. Nothing about the plan or approval changes: at the time,
+     * policy_scheduled_step() runs policy_deployment_execute() with all its checks.
+     */
+    function policy_deployment_schedule(int $deploymentId, ?string $when): array {
+        $dep = policy_deployment_get($deploymentId);
+        if (!$dep || $dep['status'] !== 'approved') {
+            return ['ok' => false, 'error' => 'Only an approved deployment can be scheduled'];
+        }
+        if ($when === null || trim($when) === '') {
+            db()->prepare('UPDATE policy_deployments SET scheduled_for = NULL, scheduled_by = NULL, schedule_backup_requested_at = NULL WHERE id = ?')->execute([$deploymentId]);
+            audit_log('policy.deployment.unschedule', ['object_type' => 'policy_deployment', 'object_id' => (string)$deploymentId,
+                'message' => "Deployment #{$deploymentId}: schedule cleared"]);
+            return ['ok' => true, 'error' => '', 'scheduled_for' => null];
+        }
+        $ts = strtotime($when);
+        if ($ts === false) {
+            return ['ok' => false, 'error' => 'Not a valid date and time'];
+        }
+        if ($ts < time() + 60 || $ts > time() + 30 * 86400) {
+            return ['ok' => false, 'error' => 'Choose a time between one minute and 30 days from now'];
+        }
+        $at = date('Y-m-d H:i:00', $ts);
+        db()->prepare('UPDATE policy_deployments SET scheduled_for = ?, scheduled_by = ?, schedule_backup_requested_at = NULL WHERE id = ?')
+            ->execute([$at, policy_actor(), $deploymentId]);
+        audit_log('policy.deployment.schedule', ['object_type' => 'policy_deployment', 'object_id' => (string)$deploymentId,
+            'message' => "Deployment #{$deploymentId} scheduled for {$at}", 'metadata' => ['scheduled_for' => $at]]);
+        return ['ok' => true, 'error' => '', 'scheduled_for' => $at];
+    }
+}
+
+if (!function_exists('policy_scheduled_step')) {
+    /**
+     * Run by the reconciler (3.112.0): fifteen minutes before a scheduled start, request a fresh backup of each approved
+     * target (once); at the time, start the deployment. A start that fails (stale base, gate) is recorded and the
+     * schedule cleared, so it is never retried silently.
+     *
+     * @return array{backups:int, started:int, failed:int}
+     */
+    function policy_scheduled_step(?int $now = null): array {
+        $now ??= time();
+        $out = ['backups' => 0, 'started' => 0, 'failed' => 0];
+        $soon = db()->prepare("SELECT id FROM policy_deployments WHERE status = 'approved' AND scheduled_for IS NOT NULL
+                                  AND scheduled_for <= ? AND scheduled_for > ? AND schedule_backup_requested_at IS NULL");
+        $soon->execute([date('Y-m-d H:i:s', $now + 900), date('Y-m-d H:i:s', $now)]);
+        foreach ($soon->fetchAll(PDO::FETCH_COLUMN) as $depId) {
+            $dep = policy_deployment_get((int)$depId);
+            foreach ($dep['targets'] ?? [] as $t) {
+                if ($t['status'] === 'approved') {
+                    $r = policy_request_backup((int)$t['firewall_id'], 'Fresh backup before the scheduled deployment #' . (int)$depId);
+                    $out['backups'] += !empty($r['ok']) ? 1 : 0;
+                }
+            }
+            db()->prepare('UPDATE policy_deployments SET schedule_backup_requested_at = NOW() WHERE id = ?')->execute([(int)$depId]);
+        }
+        $due = db()->prepare("SELECT id FROM policy_deployments WHERE status = 'approved' AND scheduled_for IS NOT NULL AND scheduled_for <= ?");
+        $due->execute([date('Y-m-d H:i:s', $now)]);
+        foreach ($due->fetchAll(PDO::FETCH_COLUMN) as $depId) {
+            db()->prepare('UPDATE policy_deployments SET scheduled_for = NULL WHERE id = ?')->execute([(int)$depId]);
+            $r = policy_deployment_execute((int)$depId);
+            if (!empty($r['ok'])) {
+                $out['started']++;
+                audit_log('policy.deployment.scheduled_start', ['object_type' => 'policy_deployment', 'object_id' => (string)$depId,
+                    'message' => "Scheduled deployment #{$depId} started"]);
+            } else {
+                $out['failed']++;
+                db()->prepare('UPDATE policy_deployments SET detail = ? WHERE id = ?')
+                    ->execute(['Scheduled start refused: ' . substr((string)($r['error'] ?? 'unknown'), 0, 400), (int)$depId]);
+                audit_log('policy.deployment.scheduled_start', ['success' => false, 'object_type' => 'policy_deployment', 'object_id' => (string)$depId,
+                    'message' => "Scheduled deployment #{$depId} not started: " . substr((string)($r['error'] ?? 'unknown'), 0, 300)]);
+            }
+        }
+        return $out;
+    }
+}
+
 if (!function_exists('policy_deployment_cancel')) {
     function policy_deployment_cancel(int $deploymentId): array {
         $active = db()->prepare('SELECT COUNT(*) FROM policy_deployment_targets WHERE deployment_id = ?

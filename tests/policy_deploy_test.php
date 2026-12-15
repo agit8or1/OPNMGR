@@ -393,6 +393,49 @@ T::eq(0, count(commands($fwB, 'policy_apply')) + count(commands($fwB, 'policy_co
 T::eq('completed', policy_deployment_get($d['id'])['status'], 'deployment completed');
 
 // ===========================================================================
+T::group('Scheduled deployments (3.112.0)');
+
+$fwS = mkfw('opnsense');
+add_backup($fwS, $homeXml);
+set_setting('policy_apply_lab_firewall_ids', (string)$fwS);
+$dS = policy_deployment_create($rev, [$fwS]);
+T::ok(!policy_deployment_schedule($dS['id'], date('Y-m-d H:i', time() + 3600))['ok'], 'a deployment that is not approved cannot be scheduled');
+policy_deployment_approve($dS['id']);
+T::ok(!policy_deployment_schedule($dS['id'], date('Y-m-d H:i', time() - 60))['ok'], 'a time in the past is refused');
+T::ok(!policy_deployment_schedule($dS['id'], date('Y-m-d H:i', time() + 31 * 86400))['ok'], 'more than 30 days ahead is refused');
+T::ok(!policy_deployment_schedule($dS['id'], 'not a date at all')['ok'], 'text that is not a date is refused');
+$at = time() + 3600;
+$sc = policy_deployment_schedule($dS['id'], date('Y-m-d H:i', $at));
+T::ok($sc['ok'] && $sc['scheduled_for'] === date('Y-m-d H:i:00', $at), 'an approved deployment is scheduled');
+$backupsBefore = count(commands($fwS, 'retrieve_config'));
+$st = policy_scheduled_step($at - 3000);
+T::eq(['backups' => 0, 'started' => 0, 'failed' => 0], $st, 'nothing happens 50 minutes before');
+$st = policy_scheduled_step($at - 600);
+T::ok($st['backups'] === 1 && count(commands($fwS, 'retrieve_config')) === $backupsBefore + 1, 'ten minutes before: a fresh backup is requested');
+T::eq(0, policy_scheduled_step($at - 300)['backups'], 'only once');
+T::eq('approved', policy_deployment_get($dS['id'])['status'], 'still waiting before its time');
+$st = policy_scheduled_step($at + 30);
+T::ok($st['started'] === 1 && policy_deployment_get($dS['id'])['status'] === 'running' && policy_deployment_get($dS['id'])['scheduled_for'] === null,
+      'at its time it starts through the normal apply path, and the schedule is cleared');
+T::eq('applying', target($dS['id'], $fwS)['status'], 'the target is being applied');
+// A scheduled start whose firewall is no longer allowed is refused, recorded and not retried.
+$fwR = mkfw('opnsense');
+add_backup($fwR, $homeXml);
+set_setting('policy_apply_lab_firewall_ids', (string)$fwR);
+$dR = policy_deployment_create($rev, [$fwR]);
+policy_deployment_approve($dR['id']);
+policy_deployment_schedule($dR['id'], date('Y-m-d H:i', time() + 120));
+db()->prepare("UPDATE firewalls SET agent_version = '1.9.0' WHERE id = ?")->execute([$fwR]);
+db()->prepare('UPDATE policy_deployments SET scheduled_for = NOW() - INTERVAL 1 MINUTE WHERE id = ?')->execute([$dR['id']]);
+$st = policy_scheduled_step();
+$depR = policy_deployment_get($dR['id']);
+T::ok($depR['scheduled_for'] === null && (str_contains((string)$depR['detail'], 'Scheduled start refused') || $st['failed'] === 1 || target($dR['id'], $fwR)['status'] === 'failed'),
+      'a scheduled start the gates refuse is recorded, and the schedule is cleared rather than retried');
+T::eq(0, policy_scheduled_step()['started'], 'and it is not started later');
+set_setting('policy_apply_lab_firewall_ids', '');
+$aud = db()->query("SELECT COUNT(*) FROM audit_log WHERE action IN ('policy.deployment.schedule', 'policy.deployment.scheduled_start')")->fetchColumn();
+T::ok((int)$aud >= 3, 'scheduling and scheduled starts are audited');
+
 T::group('Agent must keep the recovery timer alive (3.108.0)');
 
 // The first live apply (2026-12-14) ran on agent 1.9.0, whose timeout(1) reaped and killed the 15-minute recovery

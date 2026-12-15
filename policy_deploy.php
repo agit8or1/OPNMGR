@@ -47,6 +47,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 require_permission('template.apply');
                 $out = policy_deployment_execute($depId);
                 break;
+            case 'schedule':
+                // 3.112.0: start an approved deployment later (maintenance window); empty clears the schedule.
+                require_permission('template.apply');
+                $out = policy_deployment_schedule($depId, ($_POST['clear'] ?? '') === '1' ? null : (string)($_POST['scheduled_for'] ?? ''));
+                if ($out['ok']) { $out['msg'] = $out['scheduled_for'] ? 'Scheduled for ' . $out['scheduled_for'] . '.' : 'Schedule cleared.'; }
+                break;
             case 'cancel':
                 require_permission('template.manage');
                 $out = policy_deployment_cancel($depId);
@@ -172,6 +178,22 @@ include __DIR__ . '/inc/header.php';
             <form method="post" data-confirm="Apply to the approved firewalls, one at a time in ring order? Each is re-checked first.">
                 <input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>"><input type="hidden" name="action" value="execute">
                 <button class="btn btn-sm btn-danger"><i class="fas fa-play me-1"></i>Apply</button></form>
+            <?php if (!empty($dep['scheduled_for'])): ?>
+            <form method="post" class="d-flex align-items-center gap-1"><input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>">
+                <input type="hidden" name="action" value="schedule"><input type="hidden" name="clear" value="1">
+                <span class="status-badge tone-info" title="Started automatically then, with every check of an immediate apply"><i class="fas fa-clock me-1" aria-hidden="true"></i>Scheduled <?php echo $h(substr((string)$dep['scheduled_for'], 0, 16)); ?></span>
+                <button class="btn btn-sm btn-outline-secondary">Unschedule</button></form>
+            <?php else: ?>
+            <form method="post" class="d-flex align-items-center gap-1"><input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>">
+                <input type="hidden" name="action" value="schedule">
+                <label class="visually-hidden" for="sched-at">Apply at</label>
+                <input type="datetime-local" class="form-control form-control-sm" id="sched-at" name="scheduled_for" required
+                       min="<?php echo $h(date('Y-m-d\\TH:i', time() + 120)); ?>" max="<?php echo $h(date('Y-m-d\\TH:i', time() + 30 * 86400)); ?>">
+                <button class="btn btn-sm btn-outline-danger" title="Apply automatically at this time (for example a maintenance window)"><i class="fas fa-clock me-1"></i>Schedule</button></form>
+            <?php endif; ?>
+            <?php if (!empty($dep['detail']) && str_starts_with((string)$dep['detail'], 'Scheduled start refused')): ?>
+            <span class="small text-danger"><?php echo $h($dep['detail']); ?></span>
+            <?php endif; ?>
             <?php endif; ?>
             <?php if (in_array($dep['status'], ['planned', 'approved', 'running', 'stopped'], true) && can('template.manage')): ?>
             <form method="post"><input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>"><input type="hidden" name="action" value="cancel">

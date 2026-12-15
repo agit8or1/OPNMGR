@@ -60,6 +60,22 @@ try {
     require_once __DIR__ . '/inc/security/telemetry.php';
     $blockedT = security_block_dashboard(array_map(fn($r) => (int)$r['id'], $secRows), 7);
 } catch (Throwable $e) {}
+// Do the firewalls still match what was applied? (3.112.0) The worst compliance state across each firewall's templates,
+// from policy_firewall_state (evaluated by cron/policy_compliance.php). No row: OPNManager manages nothing there.
+$compliance = [];
+try {
+    $ids = array_map(fn($r) => (int)$r['id'], $secRows);
+    if ($ids) {
+        $rank = ['conflict' => 0, 'invalid' => 0, 'drifted' => 1, 'pending' => 2, 'unknown' => 3, 'exception' => 4, 'compliant' => 5];
+        foreach (db()->query('SELECT firewall_id, compliance FROM policy_firewall_state WHERE firewall_id IN (' . implode(',', $ids) . ')')->fetchAll(PDO::FETCH_ASSOC) as $c) {
+            $fid = (int)$c['firewall_id'];
+            if (!isset($compliance[$fid]) || ($rank[$c['compliance']] ?? 3) < ($rank[$compliance[$fid]] ?? 3)) { $compliance[$fid] = $c['compliance']; }
+        }
+    }
+} catch (Throwable $e) {}
+$drifted = count(array_filter($compliance, fn($c) => in_array($c, ['drifted', 'conflict', 'invalid'], true)));
+$complianceLabel = ['compliant' => ['Match', 'success'], 'exception' => ['Match (exception)', 'success'], 'drifted' => ['Drifted', 'warning'],
+                    'pending' => ['Not applied yet', 'info'], 'conflict' => ['Conflict', 'danger'], 'invalid' => ['Invalid', 'danger'], 'unknown' => ['Unknown', 'neutral']];
 $canProtect = can('security.profiles');
 // Worst first: at risk, then without a profile, then by score.
 usort($secRows, fn($a, $b) => [-(int)in_array($a['band'], ['high', 'critical'], true), $a['profile'] !== null, -(int)$a['score'], $a['hostname']]
@@ -83,7 +99,7 @@ include __DIR__ . '/inc/header.php';
   <div class="col-md-6 col-xl-3"><div class="kpi-tile<?= $atRisk ? ' tone-danger' : ' tone-success' ?>"><div class="kpi-label">At high or critical risk</div>
     <div class="kpi-value"><?= $atRisk ?></div><div class="kpi-meta">of <?= $total ?> firewall<?= $total === 1 ? '' : 's' ?></div></div></div>
   <div class="col-md-6 col-xl-3"><div class="kpi-tile<?= $withProfile < $total ? ' tone-warning' : ' tone-success' ?>"><div class="kpi-label">Protected by a profile</div>
-    <div class="kpi-value"><?= $withProfile ?> / <?= $total ?></div><div class="kpi-meta"><?= $total - $withProfile ?> without one</div></div></div>
+    <div class="kpi-value"><?= $withProfile ?> / <?= $total ?></div><div class="kpi-meta"><?= $total - $withProfile ?> without one<?= $drifted ? ' · ' . $drifted . ' drifted' : '' ?></div></div></div>
   <div class="col-md-6 col-xl-3"><a class="kpi-tile d-block text-reset text-decoration-none" href="/security_emergency.php"><div class="kpi-label">Emergency blocks in force</div>
     <div class="kpi-value"><?= $blocks ?></div><div class="kpi-meta">expire on the firewalls themselves</div></a></div>
   <div class="col-md-6 col-xl-3"><div class="kpi-tile"><div class="kpi-label">Blocked in the last 7 days</div>
@@ -99,7 +115,7 @@ include __DIR__ . '/inc/header.php';
     <a class="small ms-auto" href="/security_tools.php">More security tools</a></div>
   <?php if (!$secRows): ?><div class="card-body text-muted">No firewall in your view.</div><?php else: ?>
   <div class="table-responsive" role="region" aria-label="Protection by firewall" tabindex="0"><table class="table mb-0">
-    <thead><tr><th scope="col">Firewall</th><th scope="col">Risk</th><th scope="col">Security profile</th><th scope="col">Fix first</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+    <thead><tr><th scope="col">Firewall</th><th scope="col">Risk</th><th scope="col">Security profile</th><th scope="col">Settings</th><th scope="col">Fix first</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
     <tbody>
     <?php foreach ($secRows as $r): ?>
       <tr>
@@ -107,6 +123,10 @@ include __DIR__ . '/inc/header.php';
         <td class="text-nowrap"><?php if ($r['score'] !== null): ?><span class="status-badge tone-<?= $bandTone[$r['band']] ?? 'neutral' ?>"><?= $h(ucfirst((string)$r['band'])) ?></span>
           <span class="small text-muted"><?= (int)$r['score'] ?></span><?php else: ?><span class="text-muted small">Not assessed yet</span><?php endif; ?></td>
         <td><?= $r['profile'] ? $h($r['profile']['name']) : '<span class="status-badge tone-warning">None</span>' ?></td>
+        <td class="text-nowrap"><?php $cs = $compliance[(int)$r['id']] ?? null; if ($cs !== null): [$cl, $ct] = $complianceLabel[$cs] ?? ['Unknown', 'neutral']; ?>
+          <a class="status-badge tone-<?= $ct ?> text-decoration-none" href="/policy_compliance.php?firewall=<?= (int)$r['id'] ?>"
+             title="Whether the firewall still has the settings OPNManager applied"><?= $h($cl) ?></a>
+          <?php else: ?><span class="text-muted small" title="OPNManager does not manage settings on this firewall yet">Not managed</span><?php endif; ?></td>
         <td class="small"><?= $r['top'] ? $h($r['top']['title']) : '<span class="text-muted">-</span>' ?></td>
         <td class="text-end text-nowrap">
           <?php if (!$r['profile'] && $canProtect): ?><a class="btn btn-sm btn-primary" href="/security_profiles.php?firewall=<?= (int)$r['id'] ?>#deploy">Protect</a><?php endif; ?>

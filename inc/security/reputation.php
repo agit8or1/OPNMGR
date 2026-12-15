@@ -301,6 +301,7 @@ if (!function_exists('security_rep_deployed_component')) {
         $set = [];
         $feeds = [];
         $excluded = [];
+        $belowConf = 0;
         foreach ((array)($component['feeds'] ?? []) as $slug) {
             $p = security_rep_feed_by_slug((string)$slug);
             if (!$p) {
@@ -321,10 +322,12 @@ if (!function_exists('security_rep_deployed_component')) {
                 $excluded[] = ['feed' => $p['name'], 'reason' => $eff['reason']];
                 continue;
             }
-            foreach ($eff['entries'] as $e => $_c) {
-                if (str_contains($e, '/')) {   // IP entries only (canonical CIDR)
-                    $set[$e] = true;
-                }
+            // 3.112.0: the policy's minimum confidence drops scored entries below it; unscored entries are kept.
+            $minConf = (int)($component['min_confidence'] ?? 0);
+            foreach ($eff['entries'] as $e => $conf) {
+                if (!str_contains($e, '/')) { continue; }   // IP entries only (canonical CIDR)
+                if ($minConf > 0 && $conf !== null && (int)$conf < $minConf) { $belowConf++; continue; }
+                $set[$e] = true;
             }
             $feeds[] = ['feed' => $p['name'], 'version' => $eff['version'], 'entries' => count($eff['entries'])];
         }
@@ -366,7 +369,8 @@ if (!function_exists('security_rep_deployed_component')) {
         }));
         $entries = security_rep_subtract_all($entries, array_values(array_unique($holes)));
         return ['entries' => $entries, 'feeds' => $feeds, 'excluded_feeds' => $excluded, 'manual' => $manual,
-                'allow_holes' => count(array_unique($holes)), 'protected_removed' => $removed, 'customer_id' => $cust];
+                'allow_holes' => count(array_unique($holes)), 'protected_removed' => $removed, 'customer_id' => $cust,
+                'below_confidence' => $belowConf];
     }
 
     /** Record that a firewall fetched its list (evidence that the data reached it). */
@@ -529,6 +533,11 @@ if (!function_exists('security_rep_confirm_redistribution')) {
             'log' => !empty($in['log']),
             'include_manual' => !empty($in['include_manual']),
             'update_hours' => in_array((string)($in['update_hours'] ?? ''), ['1', '6', '24'], true) ? (string)$in['update_hours'] : '6',
+            // 3.112.0: minimum confidence, protected destinations and services (validated by the policy model).
+            'min_confidence' => in_array((string)($in['min_confidence'] ?? '0'), ['0', '25', '50', '75', '90', '100'], true) ? (string)($in['min_confidence'] ?? '0') : '0',
+            'protect_networks' => array_values(array_filter(array_map('trim', preg_split('/[\s,]+/', (string)($in['protect_networks'] ?? ''), -1, PREG_SPLIT_NO_EMPTY) ?: []))),
+            'ports' => array_values(array_filter(array_map('trim', preg_split('/[\s,]+/', (string)($in['ports'] ?? ''), -1, PREG_SPLIT_NO_EMPTY) ?: []))),
+            'protocol' => in_array((string)($in['protocol'] ?? ''), ['tcp', 'udp', 'tcp/udp'], true) ? (string)$in['protocol'] : 'tcp/udp',
             'description' => 'Security Center IP reputation',
         ];
         if (!$feeds) {

@@ -791,13 +791,39 @@ if (!function_exists('policy_reputation_objects')) {
         if ((string)$s['mode'] === 'monitor') {
             return $out;
         }
-        $rule = fn(string $suffix, array $ifs, string $src, string $dst, string $label) => [
+        // 3.112.0: inbound blocking can be limited to selected internal destinations and services. Empty: everything
+        // (the behaviour before). Outbound rules are unaffected: they protect clients, whatever they connect to.
+        $nets = array_values(array_map('strval', (array)($s['protect_networks'] ?? [])));
+        $ports = [];
+        foreach ((array)($s['ports'] ?? []) as $p) {
+            if (!policy_valid_port((string)$p)) { $errors[] = "{$where}: port '{$p}' is invalid"; }
+            $ports[] = str_replace('-', ':', (string)$p);
+        }
+        $proto = $ports ? (string)($s['protocol'] ?? 'tcp/udp') : 'any';
+        $inDst = 'any';
+        if ($nets) {
+            $inDst = count($nets) === 1 ? $nets[0] : substr($name, 0, 26) . '_DST';
+            if (count($nets) > 1) {
+                $out[] = ['kind' => 'alias', 'key' => $c['key'] . '__dst', 'origin' => $c['key'], 'name' => $inDst, 'alias_type' => 'network',
+                          'content' => $nets, 'description' => $desc . ' (protected destinations)'];
+            }
+        }
+        $inPort = '';
+        if ($ports) {
+            $inPort = count($ports) === 1 ? $ports[0] : substr($name, 0, 25) . '_PORTS';
+            if (count($ports) > 1) {
+                $out[] = ['kind' => 'alias', 'key' => $c['key'] . '__ports', 'origin' => $c['key'], 'name' => $inPort, 'alias_type' => 'port',
+                          'content' => $ports, 'description' => $desc . ' (protected services)'];
+            }
+        }
+        $rule = fn(string $suffix, array $ifs, string $src, string $dst, string $label, string $protocol = 'any', string $dport = '') => [
             'kind' => 'rule', 'key' => $c['key'] . $suffix, 'origin' => $c['key'], 'action' => 'block', 'interfaces' => $ifs,
-            'direction' => 'in', 'ipprotocol' => 'inet46', 'protocol' => 'any', 'source' => $src, 'source_port' => '',
-            'destination' => $dst, 'destination_port' => '', 'log' => (bool)$s['log'], 'floating' => count($ifs) > 1,
+            'direction' => 'in', 'ipprotocol' => 'inet46', 'protocol' => $protocol, 'source' => $src, 'source_port' => '',
+            'destination' => $dst, 'destination_port' => $dport, 'log' => (bool)$s['log'], 'floating' => count($ifs) > 1,
             'position' => 'top', 'description' => $desc . ': ' . $label];
         if (in_array($dir, ['inbound', 'both'], true) && $wan) {
-            $out[] = $rule('__in', $wan, $name, 'any', 'block inbound from listed addresses');
+            $out[] = $rule('__in', $wan, $name, $inDst, ($nets || $ports) ? 'block inbound from listed addresses to protected services' : 'block inbound from listed addresses',
+                           $proto, $inPort);
         }
         if (in_array($dir, ['outbound', 'both'], true) && $lan) {
             $out[] = $rule('__out', $lan, 'any', $name, 'block outbound to listed addresses');

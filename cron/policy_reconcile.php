@@ -25,7 +25,9 @@ require_once __DIR__ . '/../inc/cron_runs.php';
 cron_run_begin('policy_reconcile');
 require_once __DIR__ . '/../inc/policy/policy.php';
 
+$sch = policy_scheduled_step();   // 3.112.0: scheduled starts
 $r = policy_reconcile();
-$msg = sprintf('advanced %d, succeeded %d, failed %d', $r['advanced'], $r['succeeded'], $r['failed']);
+$msg = sprintf('advanced %d, succeeded %d, failed %d; scheduled: %d backups requested, %d started, %d refused',
+               $r['advanced'], $r['succeeded'], $r['failed'], $sch['backups'], $sch['started'], $sch['failed']);
 echo date('c') . ' ' . $msg . "\n";
 cron_run_finish('policy_reconcile', true, $msg);

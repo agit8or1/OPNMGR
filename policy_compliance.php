@@ -38,6 +38,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $rows = policy_compliance_overview();
+// ?firewall=N narrows the list to one firewall (3.112.0: linked from the Security overview's Settings column).
+$onlyFw = (int)($_GET['firewall'] ?? 0);
+if ($onlyFw > 0) {
+    $rows = array_values(array_filter($rows, fn($r) => (int)$r['firewall_id'] === $onlyFw));
+}
 $counts = array_count_values(array_column($rows, 'compliance'));
 
 include __DIR__ . '/inc/header.php';

@@ -150,6 +150,19 @@ include __DIR__ . '/inc/header.php';
             <select class="form-select form-select-sm" id="upd" name="update_hours"><option value="1">1 hour</option><option value="6" selected>6 hours</option><option value="24">24 hours</option></select></div>
           <div class="col-md-4"><label class="form-label mb-0" for="an">Alias name</label>
             <input class="form-control form-control-sm" id="an" name="alias_name" value="OPNMGR_REPUTATION" maxlength="31"></div>
+          <div class="col-md-6"><label class="form-label mb-0" for="mc">Minimum confidence</label>
+            <select class="form-select form-select-sm" id="mc" name="min_confidence">
+              <?php foreach (['0' => 'Any (all entries)', '25' => '25%', '50' => '50%', '75' => '75%', '90' => '90%', '100' => '100%'] as $v => $l): ?>
+              <option value="<?= $v ?>"><?= $h($l) ?></option><?php endforeach; ?></select>
+            <div class="text-muted">Only for feeds that score their entries (for example AbuseIPDB); unscored entries are always kept.</div></div>
+          <div class="col-md-6"><label class="form-label mb-0" for="pn">Protect only these destinations</label>
+            <input class="form-control form-control-sm" id="pn" name="protect_networks" placeholder="everything">
+            <div class="text-muted">Inbound blocking only to these internal addresses or networks (for example 10.0.0.20, 10.0.5.0/24). Empty: all.</div></div>
+          <div class="col-md-6"><label class="form-label mb-0" for="pp">Protect only these services</label>
+            <input class="form-control form-control-sm" id="pp" name="ports" placeholder="all ports">
+            <div class="text-muted">Ports or ranges, for example 443, 3389, 8000-8100. Empty: all traffic.</div></div>
+          <div class="col-md-6"><label class="form-label mb-0" for="pr">Protocol for those services</label>
+            <select class="form-select form-select-sm" id="pr" name="protocol"><option value="tcp/udp">TCP and UDP</option><option value="tcp">TCP</option><option value="udp">UDP</option></select></div>
           <div class="col-md-4"><label class="form-label mb-0" for="tn">Template</label>
             <input class="form-control form-control-sm" id="tn" name="template_name" value="Security Center: IP reputation" maxlength="128"></div>
           <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" name="log" value="1" id="lg" checked>
