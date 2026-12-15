@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.121.0.
+-- Generated from the reference installation for OPNManager v3.121.1.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -311,6 +311,38 @@ CREATE TABLE IF NOT EXISTS `alert_triggers` (
   KEY `idx_enabled` (`enabled`),
   KEY `idx_trigger_type` (`trigger_type`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `api_rate_limits` (
+  `bucket` varchar(80) NOT NULL COMMENT 'tok:<token id> or fail:<source address>',
+  `window_start` int(10) unsigned NOT NULL COMMENT 'Unix time of the start of the one-minute window',
+  `hits` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`bucket`,`window_start`),
+  KEY `idx_api_rate_window` (`window_start`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `api_tokens` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `user_id` int(11) NOT NULL,
+  `name` varchar(100) NOT NULL,
+  `token_prefix` varchar(16) NOT NULL COMMENT 'First characters of the token, shown in lists to recognise it',
+  `token_sha256` char(64) NOT NULL COMMENT 'SHA-256 of the whole token, the token itself is never stored',
+  `scopes` varchar(255) NOT NULL DEFAULT 'read' COMMENT 'Comma-separated, v1 knows only read',
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  `created_by` int(11) DEFAULT NULL,
+  `expires_at` datetime DEFAULT NULL COMMENT 'NULL = does not expire',
+  `last_used_at` datetime DEFAULT NULL,
+  `last_used_ip` varchar(45) DEFAULT NULL,
+  `revoked_at` datetime DEFAULT NULL,
+  `revoked_by` int(11) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_api_token_sha256` (`token_sha256`),
+  KEY `idx_api_token_user` (`user_id`),
+  CONSTRAINT `fk_api_token_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
@@ -3748,4 +3780,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0066_v
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0067_firewall_vulnerable_packages.sql', '61c16202af1f232dd43c3bb9bc7fe5960c6c9ffef2b4f48072a6fc56eaa5cdf8');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0068_firewall_groups.sql', '28a95d00be042ba339b5fe3cb26abab764197b4593a69782e3d8f35c80566181');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0069_enrolment_proof.sql', '16d3c4b437a4d4b6f8e0bc8a64a8891c9729230b9117ccf672489de994fb4bfc');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0071_api_tokens.sql', 'ca1cf5c66f8f0c63dbe6a2089fdf93f275cb1dae658be31578a953c7bc475bc5');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

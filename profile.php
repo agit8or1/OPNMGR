@@ -1,10 +1,13 @@
 <?php
 require_once __DIR__ . '/inc/bootstrap.php';
+require_once __DIR__ . '/inc/public_api.php';
+require_once __DIR__ . '/inc/secrets.php';
 requireLogin();
 
 $page_title = "User Profile";
 $message = '';
 $message_type = '';
+$new_api_token = null;   // shown once, on the response that created it
 
 // Get current user info
 $current_user = $_SESSION['username'] ?? null;
@@ -83,6 +86,72 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 }
             }
             break;
+
+        // Personal API tokens (api.public). Creating one needs the password again and, when enrolled, a fresh
+        // second-factor code: a token outlives the session it was made in.
+        case 'api_token_create':
+            $pw   = (string)($_POST['current_password'] ?? '');
+            $code = preg_replace('/\s+/', '', (string)($_POST['totp_code'] ?? ''));
+            $exp  = (string)($_POST['expires_days'] ?? '90');
+            $expiresDays = $exp === 'never' ? null : (ctype_digit($exp) ? (int)$exp : -1);
+            if (!$user_data || $pw === '' || !password_verify($pw, $user_data['password'])) {
+                audit_log('api_token.create', ['success' => false, 'object_type' => 'user', 'object_id' => (string)($user_data['id'] ?? ''),
+                    'message' => 'API access not created: password confirmation failed']);
+                $message = 'Your password was not correct. No token was created.';
+                $message_type = 'danger';
+            } elseif (!empty($user_data['totp_secret']) && !auth_totp_consume((int)$user_data['id'], (string)$user_data['totp_secret'], $code)) {
+                audit_log('api_token.create', ['success' => false, 'object_type' => 'user', 'object_id' => (string)$user_data['id'],
+                    'message' => 'API access not created: two-factor confirmation failed']);
+                $message = 'The two-factor code was not accepted. No token was created.';
+                $message_type = 'danger';
+            } else {
+                $res = papi_token_create((int)$user_data['id'], (string)($_POST['token_name'] ?? ''), $expiresDays, ['read']);
+                if ($res['ok']) {
+                    $new_api_token = $res['token'];
+                    header('Cache-Control: no-store');
+                    $message = 'Token created. Copy it now: it is not shown again.';
+                    $message_type = 'success';
+                } else {
+                    $message = $res['error'];
+                    $message_type = 'danger';
+                }
+            }
+            break;
+
+        case 'api_token_revoke':
+            if ($user_data && papi_token_revoke((int)($_POST['token_id'] ?? 0), (int)$user_data['id'])) {
+                $message = 'Token revoked.';
+                $message_type = 'success';
+            } else {
+                $message = 'No such active token.';
+                $message_type = 'danger';
+            }
+            break;
+
+        case 'api_token_admin_revoke':
+            require_permission('user.manage');
+            if (papi_token_revoke((int)($_POST['token_id'] ?? 0), null)) {
+                $message = 'Token revoked.';
+                $message_type = 'success';
+            } else {
+                $message = 'No such active token.';
+                $message_type = 'danger';
+            }
+            break;
+
+        case 'api_settings':
+            require_permission('settings.manage');
+            $rate = (string)($_POST['api_rate_limit_per_minute'] ?? '120');
+            if (!ctype_digit($rate) || (int)$rate < 10 || (int)$rate > 10000) {
+                $message = 'The rate limit must be between 10 and 10000 requests per minute.';
+                $message_type = 'danger';
+            } else {
+                save_setting('public_api_enabled', !empty($_POST['public_api_enabled']) ? '1' : '0');
+                save_setting('api_rate_limit_per_minute', (string)(int)$rate);
+                $message = 'API settings saved.';
+                $message_type = 'success';
+            }
+            break;
     }
     } // end CSRF check
 }
@@ -92,7 +161,7 @@ require_once __DIR__ . '/inc/header.php';
 
 <div class="container-fluid">
     <div class="page-header"><h1>User Profile</h1>
-        <p class="page-description">Your account details and password.</p>
+        <p class="page-description">Your account details, password and API tokens.</p>
     </div>
 
     <?php if ($message): ?>
@@ -114,6 +183,7 @@ require_once __DIR__ . '/inc/header.php';
                     <?php if ($user_data): ?>
                         <form method="post">
                             <input type="hidden" name="action" value="update_profile">
+                            <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
 
                             <div class="mb-3">
                                 <label for="username" class="form-label">Username</label>
@@ -184,6 +254,7 @@ require_once __DIR__ . '/inc/header.php';
                 <div class="card-body">
                     <form method="post">
                         <input type="hidden" name="action" value="change_password">
+                        <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
 
                         <div class="mb-3">
                             <label for="current_password" class="form-label">Current Password</label>
@@ -238,6 +309,177 @@ require_once __DIR__ . '/inc/header.php';
             </div>
         </div>
     </div>
+    <?php
+    $h = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+    $fmt = fn($v) => $v ? date('Y-m-d H:i', strtotime((string)$v)) : '-';
+    $stateBadge = ['active' => 'success', 'expired' => 'secondary', 'revoked' => 'danger'];
+    $my_tokens = $user_data ? papi_tokens_list((int)$user_data['id']) : [];
+    ?>
+    <!-- API tokens (api.public) -->
+    <div class="row" id="api-tokens">
+        <div class="col-12 mb-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-plug me-2"></i>API Tokens</h5>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted">
+                        Personal tokens for the read-only REST API (see docs/API.md).
+                        A token acts as you: it sees exactly what your role and customer access allow at the time of
+                        each request, and stops working when your account is deactivated.
+                        <?php if (!papi_enabled()): ?>
+                            <span class="badge bg-warning ms-1">The API is turned off on this installation</span>
+                        <?php endif; ?>
+                    </p>
+
+                    <?php if ($new_api_token !== null): ?>
+                        <div class="alert alert-success">
+                            <label for="new_api_token" class="form-label fw-semibold">Your new token. It is shown only this once:</label>
+                            <input type="text" readonly class="form-control font-monospace" id="new_api_token" value="<?php echo $h($new_api_token); ?>" autocomplete="off">
+                            <small class="text-muted">Send it as <code>Authorization: Bearer &lt;token&gt;</code>.</small>
+                        </div>
+                    <?php endif; ?>
+
+                    <?php if ($my_tokens): ?>
+                        <div class="table-responsive mb-3">
+                            <table class="table table-sm align-middle">
+                                <thead><tr><th>Name</th><th>Token</th><th>Scopes</th><th>Created</th><th>Expires</th><th>Last used</th><th>State</th><th></th></tr></thead>
+                                <tbody>
+                                <?php foreach ($my_tokens as $t): ?>
+                                    <tr>
+                                        <td><?php echo $h($t['name']); ?></td>
+                                        <td><code><?php echo $h($t['token_prefix']); ?>&hellip;</code></td>
+                                        <td><?php echo $h($t['scopes']); ?></td>
+                                        <td><?php echo $h($fmt($t['created_at'])); ?></td>
+                                        <td><?php echo $t['expires_at'] ? $h($fmt($t['expires_at'])) : 'Never'; ?></td>
+                                        <td><?php echo $h($fmt($t['last_used_at'])); ?><?php if ($t['last_used_ip']): ?> <small class="text-muted">from <?php echo $h($t['last_used_ip']); ?></small><?php endif; ?></td>
+                                        <td><span class="badge bg-<?php echo $stateBadge[$t['state']]; ?>"><?php echo $h(ucfirst($t['state'])); ?></span></td>
+                                        <td class="text-end">
+                                            <?php if ($t['state'] === 'active'): ?>
+                                                <form method="post" class="d-inline" data-confirm="Revoke this token? Anything using it stops working." data-confirm-danger>
+                                                    <input type="hidden" name="action" value="api_token_revoke">
+                                                    <input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>">
+                                                    <input type="hidden" name="token_id" value="<?php echo (int)$t['id']; ?>">
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger">Revoke</button>
+                                                </form>
+                                            <?php endif; ?>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    <?php else: ?>
+                        <p>You have no API tokens.</p>
+                    <?php endif; ?>
+
+                    <form method="post" class="row g-3" autocomplete="off">
+                        <input type="hidden" name="action" value="api_token_create">
+                        <input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>">
+                        <div class="col-md-4">
+                            <label for="token_name" class="form-label">Name</label>
+                            <input type="text" class="form-control" id="token_name" name="token_name" maxlength="100" required placeholder="e.g. Monitoring export">
+                        </div>
+                        <div class="col-md-2">
+                            <label for="expires_days" class="form-label">Expires</label>
+                            <select class="form-select" id="expires_days" name="expires_days">
+                                <option value="30">In 30 days</option>
+                                <option value="90" selected>In 90 days</option>
+                                <option value="365">In 1 year</option>
+                                <option value="never">Never</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <span class="form-label d-block">Scope</span>
+                            <div class="form-check mt-2">
+                                <input class="form-check-input" type="checkbox" id="scope_read" checked disabled>
+                                <label class="form-check-label" for="scope_read">read</label>
+                            </div>
+                        </div>
+                        <div class="col-md-2">
+                            <label for="token_password" class="form-label">Your password</label>
+                            <input type="password" class="form-control" id="token_password" name="current_password" required autocomplete="current-password">
+                        </div>
+                        <?php if (!empty($user_data['totp_secret'])): ?>
+                            <div class="col-md-2">
+                                <label for="token_totp" class="form-label">Two-factor code</label>
+                                <input type="text" class="form-control" id="token_totp" name="totp_code" inputmode="numeric" pattern="[0-9 ]{6,8}" required autocomplete="one-time-code">
+                            </div>
+                        <?php endif; ?>
+                        <div class="col-12">
+                            <button type="submit" class="btn btn-primary"><i class="fas fa-plus me-1"></i>Create token</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <?php if (can('user.manage')): ?>
+        <?php $all_tokens = papi_tokens_list(null); ?>
+        <div class="row" id="api-tokens-all">
+            <div class="col-12 mb-4">
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="mb-0"><i class="fas fa-users-cog me-2"></i>All API Tokens</h5>
+                    </div>
+                    <div class="card-body">
+                        <?php if (can('settings.manage')): ?>
+                            <form method="post" class="row g-3 align-items-end mb-3">
+                                <input type="hidden" name="action" value="api_settings">
+                                <input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>">
+                                <div class="col-md-4">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" id="public_api_enabled" name="public_api_enabled" value="1" <?php echo papi_enabled() ? 'checked' : ''; ?>>
+                                        <label class="form-check-label" for="public_api_enabled">Public API turned on</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="api_rate_limit_per_minute" class="form-label">Requests per token per minute</label>
+                                    <input type="number" class="form-control" id="api_rate_limit_per_minute" name="api_rate_limit_per_minute" min="10" max="10000" value="<?php echo papi_rate_limit(); ?>">
+                                </div>
+                                <div class="col-md-4">
+                                    <button type="submit" class="btn btn-outline-primary">Save API settings</button>
+                                </div>
+                            </form>
+                        <?php endif; ?>
+                        <?php if ($all_tokens): ?>
+                            <div class="table-responsive">
+                                <table class="table table-sm align-middle">
+                                    <thead><tr><th>User</th><th>Name</th><th>Token</th><th>Created</th><th>Expires</th><th>Last used</th><th>State</th><th></th></tr></thead>
+                                    <tbody>
+                                    <?php foreach ($all_tokens as $t): ?>
+                                        <tr>
+                                            <td><?php echo $h($t['username']); ?></td>
+                                            <td><?php echo $h($t['name']); ?></td>
+                                            <td><code><?php echo $h($t['token_prefix']); ?>&hellip;</code></td>
+                                            <td><?php echo $h($fmt($t['created_at'])); ?></td>
+                                            <td><?php echo $t['expires_at'] ? $h($fmt($t['expires_at'])) : 'Never'; ?></td>
+                                            <td><?php echo $h($fmt($t['last_used_at'])); ?></td>
+                                            <td><span class="badge bg-<?php echo $stateBadge[$t['state']]; ?>"><?php echo $h(ucfirst($t['state'])); ?></span></td>
+                                            <td class="text-end">
+                                                <?php if ($t['state'] === 'active'): ?>
+                                                    <form method="post" class="d-inline" data-confirm="Revoke <?php echo $h($t['username']); ?>'s token <?php echo $h($t['name']); ?>?" data-confirm-danger>
+                                                        <input type="hidden" name="action" value="api_token_admin_revoke">
+                                                        <input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>">
+                                                        <input type="hidden" name="token_id" value="<?php echo (int)$t['id']; ?>">
+                                                        <button type="submit" class="btn btn-sm btn-outline-danger">Revoke</button>
+                                                    </form>
+                                                <?php endif; ?>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <?php else: ?>
+                            <p class="mb-0">No user has an API token.</p>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            </div>
+        </div>
+    <?php endif; ?>
 </div>
 
 <?php require_once __DIR__ . '/inc/footer.php'; ?>

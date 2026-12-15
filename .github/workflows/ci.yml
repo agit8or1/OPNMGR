@@ -814,6 +814,12 @@ jobs:
       - name: Customer scope on id-taking API endpoints; internal catalogue actions
         run: php tests/scope_api_test.php
 
+      # Public REST API v1 (api.public): bearer tokens only (hash stored, shown once, password + 2FA to create),
+      # expiry, revocation, deactivated users, customer scope (byte-identical 404s), current role and scope per
+      # request, no session authority, no secrets in output, rate limits, pagination bounds, spec = routes.
+      - name: Public API suite
+        run: php tests/public_api_test.php
+
       - name: Branding logo is re-encoded and stored, never written to the web root (3.84.0)
         run: php tests/branding_logo_test.php
 
