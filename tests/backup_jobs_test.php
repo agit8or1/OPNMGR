@@ -290,6 +290,11 @@ $admin = job_session(bj_user('admin'), 'admin', $csrf);
 $tech  = job_session(bj_user('technician'), 'technician', $csrf);
 $del = fn(array $session, array $body, string $method = 'POST') => call_endpoint('api/delete_backup.php', ['method' => $method, 'session' => $session, 'body' => $body]);
 
+// The endpoint only ever unlinks a file inside the backup storage root (or the legacy directory), whatever a row's
+// storage_path says, so these files live under a storage root configured for this group.
+$prevRoot = db()->query("SELECT `value` FROM settings WHERE `name` = 'backup_storage_path'")->fetchColumn();
+db()->prepare("INSERT INTO settings (`name`, `value`) VALUES ('backup_storage_path', ?) ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)")
+    ->execute([$tmp]);
 $victim = bj_stored_backup($fwStale, 5, "{$tmp}/del");
 $r = $del($tech, ['backup_id' => $victim['id'], 'csrf' => $csrf]);
 T::ok(bj_exists_row($victim['id']) && is_file($victim['path']), 'a technician cannot delete a backup');
@@ -313,6 +318,11 @@ if (!$asRoot) {
     $r = $del($admin, ['backup_id' => $hidden['id'], 'csrf' => $csrf]);
     chmod("{$tmp}/hidden", 0700);
     T::ok($r['status'] === 409 && bj_exists_row($hidden['id']) && is_file($hidden['path']), 'a file the server cannot read keeps its row (409), as retention does');
+}
+if ($prevRoot === false) {
+    db()->exec("DELETE FROM settings WHERE `name` = 'backup_storage_path'");
+} else {
+    db()->prepare("UPDATE settings SET `value` = ? WHERE `name` = 'backup_storage_path'")->execute([$prevRoot]);
 }
 
 // ---------------------------------------------------------------------------------------------------------------

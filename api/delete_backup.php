@@ -81,17 +81,15 @@ try {
                 $inside = true;
             }
         }
-        if (!$inside) {
-            http_response_code(409);
-            echo json_encode(['success' => false, 'message' => 'The backup file is outside the backup storage directories; nothing was deleted']);
-            exit;
+        // A row pointing outside the storage directories loses its row; the file it names is never touched.
+        if ($inside) {
+            if (!@unlink((string)$real)) {
+                http_response_code(500);
+                echo json_encode(['success' => false, 'message' => 'The backup file could not be deleted; the record was kept']);
+                exit;
+            }
+            $file_deleted = true;
         }
-        if (!@unlink((string)$real)) {
-            http_response_code(500);
-            echo json_encode(['success' => false, 'message' => 'The backup file could not be deleted; the record was kept']);
-            exit;
-        }
-        $file_deleted = true;
     }
 
     // Delete database record (even if file doesn't exist)
