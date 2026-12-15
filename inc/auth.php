@@ -490,3 +490,26 @@ function logout() {
     header('Location: /login.php');
     exit;
 }
+
+if (!function_exists('auth_totp_consume')) {
+    /**
+     * Accept a two-factor code once (3.109.2). The code must be valid for a time step later than the last accepted one;
+     * the check and the record are one UPDATE, so the same code cannot pass twice, even in two concurrent requests.
+     */
+    function auth_totp_consume(int $userId, string $storedSecret, string $code, ?int $now = null): bool {
+        require_once __DIR__ . '/../src/TwoFactorAuth.php';
+        $step = TwoFactorAuth::matchStored($storedSecret, $code, 1, $now);
+        if ($step === null) {
+            return false;
+        }
+        $u = db()->prepare('UPDATE users SET totp_last_counter = ? WHERE id = ? AND (totp_last_counter IS NULL OR totp_last_counter < ?)');
+        $u->execute([$step, $userId, $step]);
+        if ($u->rowCount() !== 1) {
+            audit_log('auth.totp_replay', ['success' => false, 'object_type' => 'user', 'object_id' => (string)$userId,
+                'message' => 'A two-factor code that was already used was refused']);
+            return false;
+        }
+        return true;
+    }
+}
+

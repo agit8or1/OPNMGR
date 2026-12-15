@@ -51,6 +51,24 @@ class TwoFactorAuth {
      * login code was rejected even straight after a successful enrolment.
      * Anything that is not hex is still treated as base32.
      */
+    /**
+     * The time step (30-second counter) a code is valid for, or null (3.109.2). Replay protection records the step
+     * of each accepted code and refuses that step or an earlier one again.
+     */
+    public static function matchStored($stored, $code, $window=1, ?int $now=null) {
+        $stored = trim((string) $stored);
+        $code = preg_replace('/[^0-9]/', '', (string) $code);
+        if ($stored === '' || $code === '') return null;
+        $key = (ctype_xdigit($stored) && strlen($stored) % 2 === 0)
+            ? hex2bin($stored)
+            : self::base32Decode($stored);
+        $t = (int) floor(($now ?? time()) / 30);
+        for ($i=$window;$i>=-$window;$i--) {
+            if (hash_equals(self::totpRaw($key, $t+$i), $code)) return $t + $i;
+        }
+        return null;
+    }
+
     public static function verifyStored($stored, $code, $window=1) {
         $stored = trim((string) $stored);
         $code = preg_replace('/[^0-9]/', '', (string) $code);

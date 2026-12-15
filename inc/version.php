@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-14'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Screenshots refreshed'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Two-factor replay protection'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,15 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.109.2',
+            'date' => '2026-12-14',
+            'type' => 'patch',
+            'title' => 'Two-factor replay protection',
+            'changes' => [
+                'SECURITY: A two-factor code is accepted only once. Each account records the time step of its last accepted code and refuses that step or an earlier one, in one database update so concurrent requests cannot both use a code; the enrolment code is recorded too. Refused replays are audited. Migration 0055',
+            ]
+        ],
         [
             'version' => '3.109.1',
             'date' => '2026-12-14',

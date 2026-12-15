@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.109.0.
+-- Generated from the reference installation for OPNManager v3.109.2.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -2945,6 +2945,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `mfa_enforced_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL ON UPDATE current_timestamp(),
   `session_version` int(11) NOT NULL DEFAULT 0 COMMENT 'Bumped to revoke every existing session for this account',
+  `totp_last_counter` bigint(20) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `username` (`username`),
   KEY `idx_role` (`role`),
@@ -3476,4 +3477,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0051_d
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0052_two_person_approval.sql', '8626c23085b602e403f300ee97362a62b96b7b677e7554b05fdc96c96738578f');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0053_block_telemetry.sql', '8d33b04b20e008203c0c2165a1dc6ffcfdefbbff2e4cc028b9c7eba034b09aa0');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0054_speedtest_sites.sql', '7b1894f366948ba16de63d9a18e7673e52b46710bea1b5f41810e0124aedf65e');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0055_totp_replay.sql', 'b1b706f1ab04402b07e4d1ddfb2a69c86c288037b8a0f8ce3f144c35c3834bbc');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

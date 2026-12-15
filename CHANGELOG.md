@@ -6,6 +6,16 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.109.2
+**Released**: December 14, 2026 | **Agent**: v1.9.1 | **pfSense agent**: v1.0.1
+
+### Security
+- A two-factor code is accepted only once. Each account records the time step of its last accepted code and refuses
+  that step or an earlier one, in one database update so concurrent requests cannot both use a code; the enrolment
+  code is recorded too. Refused replays are audited. Migration 0055 (`users.totp_last_counter`).
+
+---
+
 ## Version 3.109.1
 **Released**: December 14, 2026 | **Agent**: v1.9.1 | **pfSense agent**: v1.0.1
 

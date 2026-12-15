@@ -692,8 +692,10 @@
     },
     {
       "id": "security.totp_replay", "category": "security", "title": "TOTP replay protection",
-      "scope": "current", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
-      "note": "A code can be reused within its 30-second window. A deficiency in shipped two-factor; not started."
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.109.2: users.totp_last_counter records the time step of the last accepted code; auth_totp_consume() accepts a code only for a later step in one UPDATE (no double use under concurrency), used by login and by disabling two-factor; the enrolment code is recorded. Refusals are audited. Tested against the test database; not yet exercised on production.",
+      "implementation": ["src/TwoFactorAuth.php", "inc/auth.php", "verify2fa.php", "twofactor_setup.php", "database/migrations/0055_totp_replay.sql"],
+      "tests": ["tests/twofactor_test.php"]
     },
     {
       "id": "security.agent_secrets", "category": "security", "title": "Agent secrets out of argv; private temporary files in agent.sh",
