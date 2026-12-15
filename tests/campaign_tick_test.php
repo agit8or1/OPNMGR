@@ -56,7 +56,7 @@ function finish_commands(int $campaignId, string $status = 'completed'): void {
         ->execute([$status, $campaignId]);
     // A finished ring must have soaked; with soak 0 any completion qualifies.
 }
-function campaign(int $id): array {
+function campaign_row(int $id): array {
     $s = db()->prepare('SELECT * FROM update_campaigns WHERE id = ?');
     $s->execute([$id]);
     return $s->fetch(PDO::FETCH_ASSOC);
@@ -81,13 +81,13 @@ T::eq(['pending'], targets($cid, 'pilot'), 'pilot is untouched while canary is i
 finish_commands($cid);
 $t2 = campaign_tick($cid);
 T::eq('pilot', $t2['advanced'], 'a clean, soaked canary advances to pilot unattended');
-T::eq('pilot', campaign($cid)['current_ring'], 'current ring is pilot');
+T::eq('pilot', campaign_row($cid)['current_ring'], 'current ring is pilot');
 T::eq(['dispatched'], targets($cid, 'pilot'), 'and the pilot target is dispatched in the same tick');
 finish_commands($cid);
 $t3 = campaign_tick($cid);
 T::ok($t3['completed'], 'the last ring finishing completes the campaign');
-T::eq('completed', campaign($cid)['status'], 'status is completed');
-T::ok(campaign($cid)['completed_at'] !== null, 'completed_at is recorded');
+T::eq('completed', campaign_row($cid)['status'], 'status is completed');
+T::ok(campaign_row($cid)['completed_at'] !== null, 'completed_at is recorded');
 T::eq('not running', campaign_tick($cid)['note'], 'a completed campaign is left alone');
 
 T::group('Without auto-progress the tick never advances');
@@ -98,8 +98,8 @@ finish_commands($c2['id']);
 $m = campaign_tick($c2['id']);
 T::eq(null, $m['advanced'], 'no automatic advance');
 T::ok(str_contains($m['note'], 'waiting for an operator'), 'it says it is waiting for an operator');
-T::eq('canary', campaign($c2['id'])['current_ring'], 'still on canary');
-T::eq('running', campaign($c2['id'])['status'], 'not completed while a ring is unstarted');
+T::eq('canary', campaign_row($c2['id'])['current_ring'], 'still on canary');
+T::eq('running', campaign_row($c2['id'])['status'], 'not completed while a ring is unstarted');
 
 T::group('A failed ring never auto-progresses');
 $c3 = campaign_create(['name' => '__test_tick_fail__', 'operation' => 'install', 'auto_progress' => 1, 'respect_maintenance' => 0], [$canary, $pilot]);

@@ -461,7 +461,7 @@ try {
         }
 
         // Sanity check: if current and available versions match, no updates needed
-        if ($updates_available == 1 && !empty($current_version) && $current_version !== 'Unknown'
+        if ($updates_available == 1 && $current_version !== 'Unknown'
             && !empty($latest_stable_version) && $current_version === $latest_stable_version) {
             $updates_available = 0;
             error_log("Firewall $firewall_id: Cleared stale updates_available (current=$current_version matches available=$latest_stable_version)");

@@ -101,9 +101,9 @@ function updateDocumentationPage($pageKey, $content, $updatedBy = 'system') {
 /**
  * Render documentation page with standard layout
  * @param string $pageKey Page identifier
- * @param array $additionalData Additional data to display above content
+ * @param string $additionalData HTML to display above the content (version info, stats, etc.)
  */
-function renderDocumentationPage($pageKey, $additionalData = []) {
+function renderDocumentationPage($pageKey, string $additionalData = '') {
     $page = getDocumentationPage($pageKey);
     
     if (!$page) {

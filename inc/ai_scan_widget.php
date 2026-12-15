@@ -1,3 +1,4 @@
+<?php /** @var int $firewall_id set by the including firewall page */ ?>
 <!-- AI Scan Widget for Firewall Detail Pages (styles: assets/css/pages/ai_scan_widget.css) -->
 <link rel="stylesheet" href="/assets/css/pages/ai_scan_widget.css?v=<?= rawurlencode(defined('APP_VERSION') ? APP_VERSION : '1') ?>">
 <div class="ai-scan-widget mt-3">

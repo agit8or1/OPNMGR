@@ -176,8 +176,8 @@ jobs:
           tar -xzf gitleaks.tgz gitleaks
           tar -xzf actionlint.tgz actionlint
 
-      # Level 1 (undefined functions, classes, variables, wrong argument counts). Existing findings are in
-      # phpstan-baseline.neon; a new one fails, and so does a baseline entry that no longer matches.
+      # Level 2 (undefined functions, classes, variables, methods, wrong argument counts, invalid operations on known
+      # types). phpstan-baseline.neon is empty; a new finding fails, and so does a baseline entry that no longer matches.
       - name: PHPStan
         run: php -d memory_limit=2G "$RUNNER_TEMP/phpstan.phar" analyse -c phpstan.neon.dist --no-progress --error-format=github
 

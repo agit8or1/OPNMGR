@@ -247,7 +247,7 @@ curl_setopt_array($ch, [
     CURLOPT_POSTFIELDS => ($post_data = file_get_contents('php://input')),
     
     // Capture and forward headers
-    CURLOPT_HEADERFUNCTION => function($ch, $header) use (&$response_headers, &$content_type, $session_id, $cookie_jar) {
+    CURLOPT_HEADERFUNCTION => function($ch, $header) use (&$response_headers, &$content_type, $cookie_jar) {
         $len = strlen($header);
         $header = trim($header);
         
@@ -505,7 +505,7 @@ while ($redirect_count < $max_redirects && in_array($http_code, [301, 302, 303, 
         CURLOPT_TCP_NODELAY => true,
         CURLOPT_SSL_VERIFYPEER => false,
         CURLOPT_SSL_VERIFYHOST => false,
-        CURLOPT_HEADERFUNCTION => function($ch, $header) use (&$response_headers, &$content_type, $session_id, $cookie_jar) {
+        CURLOPT_HEADERFUNCTION => function($ch, $header) use (&$response_headers, &$content_type, $cookie_jar) {
             $len = strlen($header);
             $header = trim($header);
             if (empty($header)) return $len;
@@ -1018,7 +1018,7 @@ SCRIPT;
             // Also rewrite standalone import() statements with complete paths
             $response_body = preg_replace_callback(
                 '/import\s*\(\s*([\'"`])([^\'"`]+)\1\s*\)/i',
-                function($matches) use ($proxy_url) {
+                function($matches) {
                     $quote = $matches[1];
                     $url = $matches[2];
                     

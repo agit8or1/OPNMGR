@@ -26,7 +26,7 @@ if (strpos((string)db()->query('SELECT DATABASE()')->fetchColumn(), 'opnsense_fw
 
 $EVENTS = [];
 if (!function_exists('integration_emit')) {
-    function integration_emit(string $event, array $ctx): void { $GLOBALS['EVENTS'][] = [$event, $ctx]; }
+    function integration_emit(string $event, array $ctx): ?string { $GLOBALS['EVENTS'][] = [$event, $ctx]; return null; }
 }
 
 $_SESSION = ['user_id' => 1, 'username' => 'policy-deploy-test', 'role' => 'admin'];
@@ -62,7 +62,7 @@ function set_setting(string $k, string $v): void {
     db()->prepare('INSERT INTO settings (name, value) VALUES (?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)')->execute([$k, $v]);
 }
 
-function mkfw(string $family, string $ring = 'production', array $extra = []): int {
+function deploy_mkfw(string $family, string $ring = 'production', array $extra = []): int {
     global $FWS;
     $cols = array_merge([
         'hostname' => 'pd-' . $family . '-' . bin2hex(random_bytes(3)), 'ip_address' => '198.51.100.50',
@@ -106,7 +106,7 @@ function complete_cmd(?int $cmdId, string $result, string $status = 'completed')
     db()->prepare('UPDATE firewall_commands SET status = ?, result = ?, completed_at = NOW() WHERE id = ?')->execute([$status, $result, $cmdId]);
 }
 
-function checkin(int $fwId): void {
+function deploy_checkin(int $fwId): void {
     db()->prepare('UPDATE firewalls SET last_checkin = DATE_ADD(NOW(), INTERVAL 5 SECOND), status = "online" WHERE id = ?')->execute([$fwId]);
 }
 
@@ -137,7 +137,7 @@ function succeed_target(int $depId, int $fwId, int $revisionId): void {
     policy_reconcile();
     $t = target($depId, $fwId);
     fulfil_backup((int)$t['verify_backup_id'], $art);
-    checkin($fwId);
+    deploy_checkin($fwId);
     policy_reconcile();
     $t = target($depId, $fwId);
     complete_cmd((int)$t['confirm_command_id'], 'OPNMGR_POLICY_CONFIRM=ok');
@@ -169,7 +169,7 @@ $pfXml = file_get_contents("{$FIX}/pfsense-ce-2.7.2-synthetic.xml");
 // ===========================================================================
 T::group('Preview only outside lab firewalls; freshness');
 
-$fwP = mkfw('opnsense');
+$fwP = deploy_mkfw('opnsense');
 add_backup($fwP, $homeXml);
 $pv = policy_preview_firewall(platform_firewall($fwP), $rev);
 T::ok($pv['plan']['change_count'] > 0, 'the preview still shows the semantic changes');
@@ -180,7 +180,7 @@ $d = policy_deployment_create($rev, [$fwP]);
 T::eq('blocked', target($d['id'], $fwP)['status'], 'the deployment target is blocked');
 T::ok(!policy_deployment_approve($d['id'])['ok'], 'nothing can be approved');
 
-$fwOld = mkfw('opnsense');
+$fwOld = deploy_mkfw('opnsense');
 add_backup($fwOld, $homeXml, 180);
 set_setting('policy_apply_lab_firewall_ids', (string)$fwOld);
 $pv = policy_preview_firewall(platform_firewall($fwOld), $rev);
@@ -192,9 +192,9 @@ T::ok($req['ok'] && count(commands($fwOld, 'retrieve_config')) === 1, 'a fresh b
 // ===========================================================================
 T::group('Rings, one target at a time, verify before confirm, failure stops later targets');
 
-$fwC = mkfw('opnsense', 'canary');
-$fwPi = mkfw('opnsense', 'pilot');
-$fwPr = mkfw('opnsense', 'production');
+$fwC = deploy_mkfw('opnsense', 'canary');
+$fwPi = deploy_mkfw('opnsense', 'pilot');
+$fwPr = deploy_mkfw('opnsense', 'production');
 foreach ([$fwC, $fwPi, $fwPr] as $f) { add_backup($f, $homeXml); }
 set_setting('policy_apply_lab_firewall_ids', implode(',', [$fwC, $fwPi, $fwPr]));
 
@@ -231,7 +231,7 @@ T::eq('verifying', target($d['id'], $fwC)['status'], 'without the read-back noth
 fulfil_backup((int)$t['verify_backup_id'], artifact_for($fwC, $rev));
 policy_reconcile();
 T::eq('verifying', target($d['id'], $fwC)['status'], 'read-back alone is not enough: the agent must check in after the apply');
-checkin($fwC);
+deploy_checkin($fwC);
 policy_reconcile();
 $t = target($d['id'], $fwC);
 T::eq('confirming', $t['status'], 'read-back exact and agent back: confirm queued');
@@ -250,7 +250,8 @@ complete_cmd((int)$t['apply_command_id'], 'OPNMGR_POLICY_APPLY=ok deadline=1');
 policy_reconcile();
 $t = target($d['id'], $fwPi);
 fulfil_backup((int)$t['verify_backup_id'], $homeXml);
-checkin($fwPi);
+deploy_checkin($fwPi);
+/** @var list<array{0: string, 1: array<string, mixed>}> $EVENTS the integration_emit stub above appends through $GLOBALS */
 $EVENTS = [];
 policy_reconcile();
 T::eq('rolled_back', target($d['id'], $fwPi)['status'], 'a read-back mismatch is rolled back, not confirmed');
@@ -267,7 +268,7 @@ $lk->execute([$fwC, $fwPi]);
 T::eq(0, (int)$lk->fetchColumn(), 'locks released on success and on failure');
 
 // No outcome marker: never confirmed.
-$fwM = mkfw('opnsense');
+$fwM = deploy_mkfw('opnsense');
 add_backup($fwM, $homeXml);
 set_setting('policy_apply_lab_firewall_ids', (string)$fwM);
 $d = policy_deployment_create($rev, [$fwM]);
@@ -287,7 +288,7 @@ T::ok(target($d2['id'], $fwM)['status'] === 'failed' && str_contains(target($d2[
 // ===========================================================================
 T::group('Stale plan: approval invalidated when the configuration changes');
 
-$fwS = mkfw('opnsense');
+$fwS = deploy_mkfw('opnsense');
 add_backup($fwS, $homeXml);
 set_setting('policy_apply_lab_firewall_ids', (string)$fwS);
 $d = policy_deployment_create($rev, [$fwS]);
@@ -311,7 +312,7 @@ policy_variable_set('global', 0, $tpl['id'], 'dns', 'list:ip', '9.9.9.9');
 // ===========================================================================
 T::group('Per-firewall deployment lock');
 
-$fwL = mkfw('opnsense');
+$fwL = deploy_mkfw('opnsense');
 add_backup($fwL, $homeXml);
 set_setting('policy_apply_lab_firewall_ids', (string)$fwL);
 $dA = policy_deployment_create($rev, [$fwL]);
@@ -356,8 +357,8 @@ policy_variable_set('global', 0, $tplH['id'], 'lan_if', 'interface', 'lan');
 policy_variable_set('global', 0, $tplH['id'], 'dns', 'list:ip', '9.9.9.9');
 $revH = $tplH['revision_id'];
 
-$fwA = mkfw('pfsense', 'production', ['carp_enabled' => 1, 'carp_state' => 'MASTER', 'updates_available' => 0]);
-$fwB = mkfw('pfsense', 'production', ['carp_enabled' => 1, 'carp_state' => 'BACKUP', 'updates_available' => 0,
+$fwA = deploy_mkfw('pfsense', 'production', ['carp_enabled' => 1, 'carp_state' => 'MASTER', 'updates_available' => 0]);
+$fwB = deploy_mkfw('pfsense', 'production', ['carp_enabled' => 1, 'carp_state' => 'BACKUP', 'updates_available' => 0,
                                       'ha_peer_firewall_id' => $fwA]);
 db()->prepare('UPDATE firewalls SET ha_peer_firewall_id = ? WHERE id = ?')->execute([$fwB, $fwA]);
 add_backup($fwA, $pfXml);   // synchronizetoip set; syncs rules and aliases
@@ -386,7 +387,7 @@ T::eq('verifying', $tb['status'], 'secondary now verifying by read-back');
 // What config sync would have delivered: the primary's managed objects in the secondary's config.
 $synced = policy_plan($bXml, policy_context(platform_firewall($fwB), $revH)['ctx'])['xml'] ?? null;
 fulfil_backup((int)$tb['verify_backup_id'], $synced);
-checkin($fwB);
+deploy_checkin($fwB);
 policy_reconcile();
 T::eq('succeeded', target($d['id'], $fwB)['status'], 'secondary verified without ever being written');
 T::eq(0, count(commands($fwB, 'policy_apply')) + count(commands($fwB, 'policy_confirm')), 'no apply or confirm ever went to the secondary');
@@ -395,7 +396,7 @@ T::eq('completed', policy_deployment_get($d['id'])['status'], 'deployment comple
 // ===========================================================================
 T::group('Scheduled deployments (3.112.0)');
 
-$fwS = mkfw('opnsense');
+$fwS = deploy_mkfw('opnsense');
 add_backup($fwS, $homeXml);
 set_setting('policy_apply_lab_firewall_ids', (string)$fwS);
 $dS = policy_deployment_create($rev, [$fwS]);
@@ -419,7 +420,7 @@ T::ok($st['started'] === 1 && policy_deployment_get($dS['id'])['status'] === 'ru
       'at its time it starts through the normal apply path, and the schedule is cleared');
 T::eq('applying', target($dS['id'], $fwS)['status'], 'the target is being applied');
 // A scheduled start whose firewall is no longer allowed is refused, recorded and not retried.
-$fwR = mkfw('opnsense');
+$fwR = deploy_mkfw('opnsense');
 add_backup($fwR, $homeXml);
 set_setting('policy_apply_lab_firewall_ids', (string)$fwR);
 $dR = policy_deployment_create($rev, [$fwR]);
@@ -445,7 +446,7 @@ T::eq(true, policy_agent_apply_ready(['platform_family' => 'opnsense', 'agent_ve
 T::eq(false, policy_agent_apply_ready(['platform_family' => 'pfsense', 'agent_version' => '1.0.0'])['ok'], 'pfSense agent 1.0.0 may not apply');
 T::eq(true, policy_agent_apply_ready(['platform_family' => 'pfsense', 'agent_version' => '1.0.1'])['ok'], 'pfSense agent 1.0.1 may apply');
 T::eq(false, policy_agent_apply_ready(['platform_family' => 'opnsense', 'agent_version' => ''])['ok'], 'an unknown agent version may not apply');
-$fwAg = mkfw('opnsense');
+$fwAg = deploy_mkfw('opnsense');
 db()->prepare("UPDATE firewalls SET agent_version = '1.9.0' WHERE id = ?")->execute([$fwAg]);
 add_backup($fwAg, $homeXml);
 set_setting('policy_apply_lab_firewall_ids', (string)$fwAg);

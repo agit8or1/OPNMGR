@@ -191,7 +191,7 @@ T::eq('inferred', $pairs[0]['relationship'], 'no telemetry: inferred');
 // Operator pairing overrides the automatic result, and is persisted.
 $hqEp = 'fw201|wireguard|' . $KB1; $b2Ep = 'fw203|wireguard|' . $KHQ; $b1Ep = 'fw202|wireguard|' . $KHQ;
 $known = vpn_build_topology([$hqA($KB1), $b1, $b2])['endpoints'];
-T::ok(isset($known[$hqEp], $b2Ep, $known[$b2Ep]) || (isset($known[$hqEp]) && isset($known[$b2Ep])), 'endpoint keys are stable and derived from firewall, protocol and peer key');
+T::ok(isset($known[$hqEp], $known[$b2Ep]), 'endpoint keys are stable and derived from firewall, protocol and peer key');
 $r = vpn_pairing_apply('pair', ['a' => $hqEp, 'b' => $b2Ep, 'note' => 'behind same NAT'], 'vpn-test', $known);
 T::ok($r['ok'], 'an operator can pair two endpoints');
 $t = vpn_build_topology([$hqA($KB1), $b1, $b2], vpn_pairings_load());

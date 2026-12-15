@@ -165,6 +165,7 @@ if ($headRoadmap !== null && ($headRoadmap['schema'] ?? 1) === SCHEMA) {
     $gone = array_shift($removed['items']);
     check('removing an item fails reconciliation', has(reconcile('HEAD', 'HEAD', $removed), "item {$gone['id']} was removed"));
     $rescoped = $headRoadmap;
+    $moved = '';
     foreach ($rescoped['items'] as &$it) {
         if ($it['scope'] === 'current' && $it['development'] !== 'complete') { $it['scope'] = 'future'; $it['reason'] = 'moved'; $moved = $it['id']; break; }
     }

@@ -343,7 +343,7 @@ T::eq(1, $d['dispatched'], 'a fresh pair still gets exactly one member at a time
 // ===========================================================================
 T::group('Customer Checks page: roles and tenant scope');
 
-function session_as(string $role, ?int $scopeCustomer = null): array {
+function customer_session_as(string $role, ?int $scopeCustomer = null): array {
     global $made;
     db()->prepare('INSERT INTO users (username, password, role, is_active, totp_secret) VALUES (?,?,?,1,"enc:v1:test-fixture-enrolled")')
         ->execute(['__cc_' . $role . bin2hex(random_bytes(3)), 'x', $role]);
@@ -359,14 +359,14 @@ $create = fn(array $sess, int $cust, int $fwId) => call_endpoint('customer_check
     'post' => ['csrf' => $csrf, 'action' => 'create_probe', 'customer_id' => $cust, 'firewall_id' => $fwId, 'name' => '__cc page probe']]);
 $count = fn() => (int)db()->query("SELECT COUNT(*) FROM customer_probes WHERE name = '__cc page probe'")->fetchColumn();
 
-$ro = session_as('readonly');
+$ro = customer_session_as('readonly');
 $r = call_endpoint('customer_checks.php', ['method' => 'GET', 'session' => $ro]);
 T::ok($r['status'] === 200 && str_contains($r['body'], 'Acme office PC'), 'readonly can see probes and their state');
 T::ok(!str_contains($r['body'], 'name="action" value="create_probe"'), 'but is offered no controls');
 $r = $create($ro, $acme, $acmeFw);
 T::ok(in_array($r['status'], [302, 403], true) && $count() === 0, "readonly cannot create a probe (denied with {$r['status']}, nothing written)");
 
-$scopedTech = session_as('technician', $other);
+$scopedTech = customer_session_as('technician', $other);
 $r = call_endpoint('customer_checks.php', ['method' => 'GET', 'session' => $scopedTech]);
 T::ok(!str_contains($r['body'], 'Acme office PC') && str_contains($r['body'], 'Other office PC'), 'a technician scoped to one customer sees only that customer\'s probes');
 $r = $create($scopedTech, $acme, $acmeFw);
@@ -375,7 +375,7 @@ $r = call_endpoint('customer_checks.php', ['session' => $scopedTech,
     'post' => ['csrf' => $csrf, 'action' => 'delete_probe', 'probe_id' => $acmeProbe]]);
 T::ok(cc_get_probe($acmeProbe) !== null, 'or delete another customer\'s probe');
 
-$admin = session_as('admin');
+$admin = customer_session_as('admin');
 $r = $create($admin, $acme, $acmeFw);
 T::ok($count() === 1 && preg_match('/opp_[0-9a-f]{48}/', $r['body']) === 1, 'an administrator creates one and sees its token once');
 $r = call_endpoint('customer_checks.php', ['method' => 'GET', 'session' => $admin]);

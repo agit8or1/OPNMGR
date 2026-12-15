@@ -175,7 +175,7 @@ T::ok($t($xa, $ca, 'tunneladdress') === '10.255.7.2/32,192.168.23.0/24' && $t($x
     "each side routes the other's transfer address and networks into the tunnel");
 T::ok($t($xa, $ca, 'serveraddress') === '203.0.113.13' && $t($xa, $ca, 'serverport') === '51900' && $t($xb, $cb, 'serveraddress') === 'hq.example.net',
     'each side connects to the other\'s endpoint');
-T::ok(in_array($sa->getAttribute('uuid') === '' ? '' : $ca->getAttribute('uuid'), explode(',', $t($xa, $sa, 'peers')), true), 'the peer is attached to the instance');
+T::ok($sa instanceof DOMElement && $ca instanceof DOMElement && in_array($sa->getAttribute('uuid') === '' ? '' : $ca->getAttribute('uuid'), explode(',', $t($xa, $sa, 'peers')), true), 'the peer is attached to the instance');
 T::ok(str_contains($pa['xml'], 'OPNMGR_WG_S2S_' . $link['id'] . '_REMOTE') && str_contains($pa['xml'], '<interface>wireguard</interface>'),
     'aliases for both sites and a rule letting the other site in on the WireGuard group');
 T::eq(1, $xb->query('//OPNsense/wireguard/server/servers/server[name="example.net"]')->length, 'the existing instance on the edge firewall is untouched');

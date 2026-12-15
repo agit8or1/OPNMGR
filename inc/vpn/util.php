@@ -89,6 +89,7 @@ if (!function_exists('vpn_net')) {
         $addr = vpn_ip_canon($s);
         if ($addr === null) { return null; }
         $bin = inet_pton($addr);
+        if ($bin === false) { return null; }
         $len = strlen($bin);              // 4 or 16
         $max = $len * 8;
         $bits = $bits ?? $max;
