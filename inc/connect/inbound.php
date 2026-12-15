@@ -227,6 +227,8 @@ if (!function_exists('connect_catalog')) {
         }
         connect_update($connectionId, ['state' => 'revoked', 'tokens_not_before' => time()]);
         connect_wipe_keys($connectionId);
+        require_once __DIR__ . '/qc_responder.php';
+        connect_qc_remove_rules($connectionId);
         db()->prepare('UPDATE connect_tenant_grants SET active = 0 WHERE connection_id = ?')->execute([$connectionId]);
         $dest = connect_destination_for($connectionId);
         if ($dest) {

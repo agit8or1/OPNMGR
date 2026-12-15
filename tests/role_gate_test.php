@@ -193,6 +193,30 @@ foreach (array_merge(array_keys($pinned), array_keys($openToAllRoles), array_key
         'remove it from the list in tests/role_gate_test.php');
 }
 
+// Pages whose writes happen in inc/ functions the analysis cannot see into (so
+// $pinned cannot list them): their gate is pinned here, and must come before
+// the first call that changes state.
+$pinnedIndirect = [
+    'connect_qc_authorize.php' => [
+        'gates'  => ['require_permission(\'connect.manage\')'],
+        'writes' => ['connect_qc_review_open(', 'connect_qc_review_decide(', 'connect_qc_expire_stale('],
+        'csrf'   => 'connect_qc_review_decide(',   // the approve/deny POST is CSRF-checked first
+    ],
+];
+foreach ($pinnedIndirect as $rel => $want) {
+    $src = (string) @file_get_contents("$root/$rel");
+    $r = rg_analyze($src);
+    check("{$rel} declares " . implode(' + ', $want['gates']), array_values(array_unique($r['gates'])) === $want['gates'],
+        'found ' . implode(' + ', $r['gates'] ?: ['no gate']));
+    $gateAt = strpos($src, $want['gates'][0]);
+    foreach ($want['writes'] as $call) {
+        $at = strpos($src, $call);
+        check("{$rel}: {$call}...) runs after the gate", $at !== false && $gateAt !== false && $gateAt < $at);
+    }
+    $csrfAt = strpos($src, 'csrf_verify(');
+    check("{$rel}: CSRF is verified before {$want['csrf']}...)", $csrfAt !== false && $csrfAt < (int) strpos($src, $want['csrf']));
+}
+
 // ---------------------------------------------------------------------------
 // The analysis itself: shapes that must fail, so a regression in it is caught.
 // ---------------------------------------------------------------------------

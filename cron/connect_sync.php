@@ -17,6 +17,10 @@ require_once __DIR__ . '/../inc/bootstrap_agent.php';
 require_once __DIR__ . '/../inc/cron_runs.php';
 cron_run_begin('connect_sync');
 require_once __DIR__ . '/../inc/connect/sync.php';
+require_once __DIR__ . '/../inc/connect/qc_responder.php';
+if (connect_enabled()) {
+    connect_qc_expire_stale();   // Quick Connect attempts whose code expired: temporary rule removed, key wiped
+}
 
 $t = connect_sync_run();
 $msg = "sent {$t['sent']}, unchanged {$t['unchanged']}, failed {$t['failed']}, skipped {$t['skipped']}";

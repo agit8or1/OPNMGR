@@ -71,7 +71,7 @@ class T {
  * pre-seeded, captures the body, and recovers the HTTP status the script set.
  *
  * @param string $script Path relative to the project root
- * @param array  $opt    method, body (string|array), get, post, headers, files
+ * @param array  $opt    method, body (string|array), get, post, headers, files, session, remote_addr, server
  * @return array{status:int, body:string, json:array|null}
  */
 function call_endpoint(string $script, array $opt = []): array {
@@ -97,6 +97,10 @@ function call_endpoint(string $script, array $opt = []): array {
     ];
     foreach ($headers as $k => $v) {
         $server['HTTP_' . strtoupper(str_replace('-', '_', $k))] = $v;
+    }
+    // Raw request values a page reads itself (QUERY_STRING, a REQUEST_URI with a query).
+    foreach (($opt['server'] ?? []) as $k => $v) {
+        $server[$k] = $v;
     }
 
     $payload = [

@@ -583,6 +583,11 @@ jobs:
       - name: Agit8or Connect suite
         run: php tests/agit8or_connect_test.php
 
+      # Quick Connect with OPNManager as the responder (qc_authorize page, qc_exchange, temporary source rule)
+      # against a simulated initiator and the published qc-*.json vectors.
+      - name: Agit8or Connect Quick Connect responder suite
+        run: php tests/connect_qc_responder_test.php
+
       # Security Center threat-intelligence engine against a simulated feed server.
       - name: Security feeds suite
         run: php tests/security_feeds_test.php
