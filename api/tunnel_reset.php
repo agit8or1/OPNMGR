@@ -167,9 +167,11 @@ function resetAllTunnels() {
     $count = $stmt->fetch(PDO::FETCH_ASSOC)['count'];
     
     if ($count > 0) {
-        db()->exec("UPDATE ssh_access_sessions 
-                   SET status = 'closed', 
-                       closed_at = NOW() 
+        // ssh_access_sessions has no closed_at column: writing one failed the whole reset after every tunnel
+        // process had already been killed, leaving the sessions marked active.
+        db()->exec("UPDATE ssh_access_sessions
+                   SET status = 'closed',
+                       closed_reason = 'Tunnel system reset'
                    WHERE status = 'active'");
         $log[] = "  ✓ Closed $count active session(s)";
     } else {
@@ -254,7 +256,9 @@ function resetAllTunnels() {
  * Kill a specific tunnel by PID
  */
 function killTunnel($pid) {
-    if (!$pid || !is_numeric($pid)) {
+    // Digits only: is_numeric() also accepted "1e3", " 12" and "12.0", and the value is interpolated into the grep
+    // pattern below.
+    if (!is_string($pid) || !ctype_digit($pid) || (int)$pid < 1) {
         http_response_code(400);
         echo json_encode(['success' => false, 'error' => 'Invalid PID']);
         return;

@@ -56,11 +56,34 @@ switch ($action) {
         echo json_encode(['error' => 'Invalid action']);
 }
 
+/** A refusal the caller can act on: 400 for a bad request, 404 for a row that is not there. */
+function aq_refuse(int $status, string $message): void {
+    http_response_code($status);
+    echo json_encode(['success' => false, 'error' => $message]);
+}
+
+/** Rows to list: 1..500, so a negative or huge limit is not an SQL error or an unbounded read. */
+function aq_limit(): int {
+    return max(1, min(500, (int)($_GET['limit'] ?? 50)));
+}
+
+/** A status filter: 'all' or a value of the queue's status column; anything else is refused. */
+function aq_status_filter($status, array $allowed): ?string {
+    if ($status === 'all' || (is_string($status) && in_array($status, $allowed, true))) {
+        return $status;
+    }
+    return null;
+}
+
 function getCommandQueue() {
     try {
         $firewall_id = (int)($_GET['firewall_id'] ?? 21);
-        $status = $_GET['status'] ?? 'all';
-        $limit = (int)($_GET['limit'] ?? 50);
+        $status = aq_status_filter($_GET['status'] ?? 'all', ['pending', 'sent', 'completed', 'failed', 'cancelled']);
+        if ($status === null) {
+            aq_refuse(400, 'Invalid status');
+            return;
+        }
+        $limit = aq_limit();
         
         $where_clause = "WHERE firewall_id = ?";
         $params = [$firewall_id];
@@ -113,8 +136,12 @@ function getCommandQueue() {
 function getRequestQueue() {
     try {
         $firewall_id = (int)($_GET['firewall_id'] ?? 21);
-        $status = $_GET['status'] ?? 'all';
-        $limit = (int)($_GET['limit'] ?? 50);
+        $status = aq_status_filter($_GET['status'] ?? 'all', ['pending', 'processing', 'completed', 'failed', 'timeout', 'cancelled']);
+        if ($status === null) {
+            aq_refuse(400, 'Invalid status');
+            return;
+        }
+        $limit = aq_limit();
         
         $where_clause = "WHERE firewall_id = ?";
         $params = [$firewall_id];
@@ -180,12 +207,13 @@ function cancelCommand() {
         $firewall_id = (int)($input['firewall_id'] ?? 21);
         
         if (!$command_id) {
-            throw new Exception('Missing command ID');
+            aq_refuse(400, 'Missing command ID');
+            return;
         }
         
         $stmt = db()->prepare("
             UPDATE firewall_commands 
-            SET status = 'cancelled', updated_at = NOW() 
+            SET status = 'cancelled', completed_at = NOW() 
             WHERE id = ? AND firewall_id = ? AND status = 'pending'
         ");
         $stmt->execute([$command_id, $firewall_id]);
@@ -193,7 +221,7 @@ function cancelCommand() {
         if ($stmt->rowCount() > 0) {
             echo json_encode(['success' => true, 'message' => 'Command cancelled successfully']);
         } else {
-            throw new Exception('Command not found, already processed, or access denied');
+            aq_refuse(404, 'Command not found or already processed');
         }
         
     } catch (Exception $e) {
@@ -220,7 +248,8 @@ function cancelRequest() {
         $firewall_id = (int)($input['firewall_id'] ?? 21);
         
         if (!$request_id) {
-            throw new Exception('Missing request ID');
+            aq_refuse(400, 'Missing request ID');
+            return;
         }
         
         $stmt = db()->prepare("
@@ -233,7 +262,7 @@ function cancelRequest() {
         if ($stmt->rowCount() > 0) {
             echo json_encode(['success' => true, 'message' => 'Request cancelled successfully']);
         } else {
-            throw new Exception('Request not found, already processed, or access denied');
+            aq_refuse(404, 'Request not found or already processed');
         }
         
     } catch (Exception $e) {
@@ -260,7 +289,8 @@ function deleteCommand() {
         $firewall_id = (int)($input['firewall_id'] ?? 21);
         
         if (!$command_id) {
-            throw new Exception('Missing command ID');
+            aq_refuse(400, 'Missing command ID');
+            return;
         }
         
         $stmt = db()->prepare("
@@ -272,7 +302,7 @@ function deleteCommand() {
         if ($stmt->rowCount() > 0) {
             echo json_encode(['success' => true, 'message' => 'Command deleted successfully']);
         } else {
-            throw new Exception('Command not found or access denied');
+            aq_refuse(404, 'Command not found');
         }
         
     } catch (Exception $e) {
@@ -299,7 +329,8 @@ function deleteRequest() {
         $firewall_id = (int)($input['firewall_id'] ?? 21);
         
         if (!$request_id) {
-            throw new Exception('Missing request ID');
+            aq_refuse(400, 'Missing request ID');
+            return;
         }
         
         $stmt = db()->prepare("
@@ -311,7 +342,7 @@ function deleteRequest() {
         if ($stmt->rowCount() > 0) {
             echo json_encode(['success' => true, 'message' => 'Request deleted successfully']);
         } else {
-            throw new Exception('Request not found or access denied');
+            aq_refuse(404, 'Request not found');
         }
         
     } catch (Exception $e) {
@@ -335,7 +366,11 @@ function clearCommandQueue() {
         }
 
         $firewall_id = (int)($input['firewall_id'] ?? 21);
-        $status = $input['status'] ?? 'all';
+        $status = aq_status_filter($input['status'] ?? 'all', ['pending', 'sent', 'completed', 'failed', 'cancelled']);
+        if ($status === null) {
+            aq_refuse(400, 'Invalid status');
+            return;
+        }
         
         if ($status === 'all') {
             $stmt = db()->prepare("DELETE FROM firewall_commands WHERE firewall_id = ?");
@@ -374,7 +409,11 @@ function clearRequestQueue() {
         }
 
         $firewall_id = (int)($input['firewall_id'] ?? 21);
-        $status = $input['status'] ?? 'all';
+        $status = aq_status_filter($input['status'] ?? 'all', ['pending', 'processing', 'completed', 'failed', 'timeout', 'cancelled']);
+        if ($status === null) {
+            aq_refuse(400, 'Invalid status');
+            return;
+        }
         
         if ($status === 'all') {
             $stmt = db()->prepare("DELETE FROM request_queue WHERE firewall_id = ?");
@@ -412,7 +451,8 @@ function retryCommand() {
         $firewall_id = (int)($_POST['firewall_id'] ?? 21);
         
         if (!$command_id) {
-            throw new Exception('Missing command ID');
+            aq_refuse(400, 'Missing command ID');
+            return;
         }
         
         $stmt = db()->prepare("
@@ -425,7 +465,7 @@ function retryCommand() {
         if ($stmt->rowCount() > 0) {
             echo json_encode(['success' => true, 'message' => 'Command reset to pending status']);
         } else {
-            throw new Exception('Command not found or access denied');
+            aq_refuse(404, 'Command not found');
         }
         
     } catch (Exception $e) {

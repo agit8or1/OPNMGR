@@ -5,6 +5,24 @@
 [CODE_ASSURANCE.md](CODE_ASSURANCE.md#reports-and-artifacts) explains how coverage is measured and what it cannot see.
 This file is the work queue for coverage tests: it records the gaps and closes none of them.
 
+## Update: api/ closed (after 3.122.0)
+
+Five suites (`tests/api_agent_endpoints_test.php`, `tests/api_admin_queue_test.php`, `tests/api_host_commands_test.php`,
+`tests/api_geoip_updates_backups_test.php`, `tests/api_admin_actions_test.php`) now load every api/ file. A local run
+of the fixed runner on the same host gave:
+
+| | Before | After |
+|---|---:|---:|
+| api/ files loaded / not loaded | 62 / 43 | 105 / 0 |
+| api/ line coverage | 43.5% | 59.5% |
+| Application files no test loads | 166 of 545 | 114 of 545 |
+| Overall line coverage | 76.5% | 77.2% |
+
+The "before" column was measured after `fix/security-review-b`, which already loaded some api/ files, so it differs
+from the tables below. In both runs `clean_install_enrollment_test.php` failed on this host only because its ci.yml
+step sets `OPNMGR_TEST_MYSQL: mysql` (no root socket access here); with `OPNMGR_TEST_MYSQL='sudo -n mysql'` it passes
+under coverage. The api/ lists below are kept as the record of the gap and are no longer a work queue.
+
 ## Measurement
 
 The measurement is a local run on 2026-12-15:

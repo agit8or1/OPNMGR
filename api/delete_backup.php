@@ -28,19 +28,11 @@ if (!$input) {
 $backup_id = (int)($input['backup_id'] ?? 0);
 $csrf_token = $input['csrf'] ?? '';
 
-// Debug info
-$debug = [
-    'session_id' => session_id(),
-    'session_has_token' => isset($_SESSION['csrf_token']),
-    'session_token' => isset($_SESSION['csrf_token']) ? substr($_SESSION['csrf_token'], 0, 10) . '...' : 'NOT SET',
-    'input_token' => $csrf_token ? substr($csrf_token, 0, 10) . '...' : 'EMPTY',
-    'tokens_match' => isset($_SESSION['csrf_token']) && hash_equals($_SESSION['csrf_token'], $csrf_token)
-];
-
 // Validate CSRF token
 if (!csrf_verify($csrf_token)) {
     http_response_code(403);
-    echo json_encode(['success' => false, 'message' => 'CSRF verification failed', 'debug' => $debug]);
+    // No session id or token material in the answer (it used to carry both, as "debug").
+    echo json_encode(['success' => false, 'message' => 'CSRF verification failed']);
     exit;
 }
 
@@ -67,17 +59,24 @@ try {
         exit;
     }
     
-    // Delete backup file (if it exists)
-    $backup_dir = '/var/www/opnsense/backups';
-    $backup_path = $backup_dir . '/' . $backup['backup_file'];
+    // Delete the backup's file wherever it is stored. Only the pre-3.12 directory inside the document root was
+    // tried, so every backup kept in backup_storage_root() stayed on disk after its row was deleted.
+    // Only a file inside the storage root or the legacy directory is removed, whatever a row says.
+    require_once __DIR__ . '/../inc/backup_storage.php';
+    $resolved = resolve_backup_path_status($backup);
     $file_deleted = false;
-    
-    if (file_exists($backup_path)) {
-        if (unlink($backup_path)) {
-            $file_deleted = true;
+    $real = $resolved['path'] !== null ? realpath($resolved['path']) : false;
+    $inside = false;
+    foreach ([backup_storage_root(), BACKUP_LEGACY_DIR] as $root) {
+        $rootReal = realpath($root);
+        if ($real !== false && $rootReal !== false && str_starts_with($real, rtrim($rootReal, '/') . '/')) {
+            $inside = true;
         }
     }
-    
+    if ($inside && is_file((string)$real)) {
+        $file_deleted = @unlink((string)$real);
+    }
+
     // Delete database record (even if file doesn't exist)
     $stmt = db()->prepare("DELETE FROM backups WHERE id = ?");
     $stmt->execute([$backup_id]);
@@ -91,7 +90,8 @@ try {
     
     echo json_encode([
         'success' => true,
-        'message' => 'Backup deleted successfully'
+        'message' => 'Backup deleted successfully',
+        'file_deleted' => $file_deleted
     ]);
     
 } catch (Exception $e) {

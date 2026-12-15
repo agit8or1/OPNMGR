@@ -29,12 +29,14 @@ $user = trim($_POST['user'] ?? 'root');
 $password = $_POST['password'] ?? '';
 
 if (empty($host) || empty($password)) {
+    http_response_code(400);
     echo json_encode(['success' => false, 'error' => 'Missing required fields (host and password)']);
     exit;
 }
 
 // Validate host (basic sanitation)
 if (!filter_var($host, FILTER_VALIDATE_IP) && !preg_match('/^[a-zA-Z0-9][a-zA-Z0-9\-\.]+[a-zA-Z0-9]$/', $host)) {
+    http_response_code(400);
     echo json_encode(['success' => false, 'error' => 'Invalid hostname or IP address']);
     exit;
 }
@@ -49,6 +51,7 @@ if (!preg_match('/^[a-z_][a-z0-9_.-]{0,31}$/D', $user)) {
 
 // Validate port
 if ($port < 1 || $port > 65535) {
+    http_response_code(400);
     echo json_encode(['success' => false, 'error' => 'Invalid port number']);
     exit;
 }

@@ -39,6 +39,14 @@ if (!$input || !isset($input['instance_id']) || !isset($input['update_id'])) {
 $instance_id = $input['instance_id'];
 $update_id = $input['update_id'];
 
+// update_id names a version (update_3_122_0) and ends up in a file path; anything else is refused before use.
+if (!is_string($update_id) || !preg_match('/^update_[A-Za-z0-9_-]+$/D', $update_id) || !is_scalar($instance_id)) {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'error' => 'Invalid parameters']);
+    exit;
+}
+$instance_id = substr(preg_replace('/[^A-Za-z0-9_.-]/', '', (string)$instance_id), 0, 64);
+
 try {
     // Log the download request
     error_log("Update download for instance: $instance_id, update: $update_id");
@@ -67,23 +75,29 @@ try {
         exit;
     }
     
+    // Names and SQL come from the stored version, never from the request, and every value in the SQL is quoted:
+    // a description containing a quote produced a broken (or a different) statement for the caller to run.
+    $canonical_id = 'update_' . preg_replace('/[^A-Za-z0-9-]/', '_', (string)$update_info['version']);
+    $q_version = db()->quote((string)$update_info['version']);
+    $q_description = db()->quote((string)($update_info['description'] ?? ''));
+
     // For now, provide a basic update package
     // In a real system, this would contain actual files and database changes
     $update_package = [
-        'id' => $update_id,
+        'id' => $canonical_id,
         'version' => $update_info['version'],
         'description' => $update_info['description'],
         'files' => [
             // Example: Add a simple update marker file
             [
-                'path' => 'updates/applied/' . $update_id . '.txt',
+                'path' => 'updates/applied/' . $canonical_id . '.txt',
                 'content' => base64_encode("Update {$update_info['version']} applied on " . date('Y-m-d H:i:s')),
                 'permissions' => '644'
             ]
         ],
         'sql' => [
             // Mark this update as applied in the database
-            "INSERT INTO change_log (version, change_type, component, title, description, author, created_at) VALUES ('{$update_info['version']}', 'update_applied', 'system', 'Platform Update', '{$update_info['description']}', 'system', NOW()) ON DUPLICATE KEY UPDATE description = VALUES(description)"
+            "INSERT INTO change_log (version, change_type, component, title, description, author, created_at) VALUES ({$q_version}, 'update_applied', 'system', 'Platform Update', {$q_description}, 'system', NOW()) ON DUPLICATE KEY UPDATE description = VALUES(description)"
         ],
         'requires_restart' => false
     ];

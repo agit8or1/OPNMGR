@@ -51,51 +51,47 @@ $firewall_id = (int)$authenticated_firewall['id'];
         exit;
     }
     
-    if (empty($ping_results)) {
+    if (empty($ping_results) || !is_array($ping_results)) {
         http_response_code(400);
         echo json_encode(['success' => false, 'error' => 'Missing ping_results']);
         exit;
     }
-    
-    // Verify agent token (basic validation - could be expanded with token table)
-    // For now, just verify firewall exists and is registered
-    $verify_stmt = db()->prepare('SELECT id FROM firewalls WHERE id = ?');
-    $verify_stmt->execute([$firewall_id]);
-    if (!$verify_stmt->fetch()) {
-        http_response_code(401);
-        echo json_encode(['success' => false, 'error' => 'Invalid firewall']);
+    if (count($ping_results) > 100) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'error' => 'Too many ping_results']);
         exit;
     }
-    
-    // Calculate average latency from ping results
-    $latencies = array_filter(array_map(function($r) { 
-        return isset($r['latency_ms']) ? (float)$r['latency_ms'] : null; 
-    }, $ping_results));
-    
+
+    // Keep only real measurements: a number from 0 to 60 s. A string, a negative or an absurd value used to be cast
+    // and stored (and a 0.0 was stored but left out of the average); a non-list ping_results ended in a fatal error.
+    $latencies = [];
+    foreach ($ping_results as $r) {
+        $v = is_array($r) ? ($r['latency_ms'] ?? null) : null;
+        if ((is_int($v) || is_float($v) || (is_string($v) && is_numeric($v))) && is_finite((float)$v)
+            && (float)$v >= 0 && (float)$v <= 60000) {
+            $latencies[] = (float)$v;
+        }
+    }
+
     if (empty($latencies)) {
         http_response_code(400);
         echo json_encode(['success' => false, 'error' => 'No valid latency data']);
         exit;
     }
-    
+
     $average_latency = array_sum($latencies) / count($latencies);
-    
-    // Store each ping result in the database
+
     $insert_stmt = db()->prepare('
         INSERT INTO firewall_agent_pings (firewall_id, latency_ms, ping_number, created_at)
         VALUES (?, ?, ?, NOW())
     ');
-    
+
     $stored_count = 0;
-    $ping_num = 1;
-    foreach ($ping_results as $result) {
-        if (isset($result['latency_ms'])) {
-            $insert_stmt->execute([$firewall_id, (float)$result['latency_ms'], $ping_num]);
-            $stored_count++;
-            $ping_num++;
-        }
+    foreach ($latencies as $i => $latency) {
+        $insert_stmt->execute([$firewall_id, $latency, $i + 1]);
+        $stored_count++;
     }
-    
+
     echo json_encode([
         'success' => true,
         'message' => "Stored $stored_count ping results",

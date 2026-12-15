@@ -30,6 +30,14 @@ try {
     exit;
 }
 
+// updater_commands.status takes success or failed here; any other value was a database error (a 500), and a
+// non-text result was stored as "Array".
+if (!in_array($status, ['success', 'failed'], true) || ($result !== null && !is_string($result))) {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'error' => 'Invalid status or result']);
+    exit;
+}
+
 try {
     // Update the most recent sent command for this firewall
     $stmt = db()->prepare("

@@ -5,6 +5,7 @@ header('Content-Type: application/json');
 
 // Check if user is logged in
 if (!isset($_SESSION['user_id'])) {
+    http_response_code(401);
     echo json_encode(['success' => false, 'error' => 'Not authenticated']);
     exit;
 }
@@ -13,6 +14,7 @@ require_permission('tunnel.open');
 
 // Validate CSRF token
 if (!csrf_verify($_POST['csrf_token'] ?? '')) {
+    http_response_code(403);
     echo json_encode(['success' => false, 'error' => 'Invalid CSRF token']);
     exit;
 }
