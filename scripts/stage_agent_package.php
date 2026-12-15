@@ -205,7 +205,7 @@ if ($ready['code'] === 'unverified') {
     if ($have !== null && hash_equals($have, (string)agent_package_content_digest($b['path']))) {
         $r = agent_package_stage_local($existing, ['source' => 'adopted-matches-source', 'source_commit' => $b['commit']]);
         stage_cleanup($b['tmp']);
-        $r['ok'] ? stage_done($r, false) : stage_fail($r);
+        $r['ok'] ? stage_done($r, $republish) : stage_fail($r);
     }
     stage_cleanup($b['tmp']);
     stage_fail(agent_package_error('unverified', sprintf(

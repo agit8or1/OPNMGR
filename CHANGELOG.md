@@ -6,6 +6,16 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.121.1
+**Released**: December 15, 2026 | **Agent**: v1.9.5 | **pfSense agent**: v1.0.2 (published, held)
+
+### Fixed
+- `scripts/stage_agent_package.php` adopted an on-disk package without re-signing `downloads/manifest.json` (the adopt
+  path hard-coded "do not re-sign"; 3.121.0 fixed only the library flag). Every success path now honours
+  `--no-manifest` only. Regression test in `tests/agent_release_staging_test.php`.
+
+---
+
 ## Version 3.121.0
 **Released**: December 15, 2026 | **Agent**: v1.9.5 (published, held) | **pfSense agent**: v1.0.2 (published, held)
 

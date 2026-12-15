@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-15'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Firewall groups, IPv6 routes, agent manifest verification'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Agent manifest re-signed when adopting a package'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,15 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.121.1',
+            'date' => '2026-12-15',
+            'type' => 'patch',
+            'title' => 'Agent manifest re-signed when adopting a package',
+            'changes' => [
+                'FIXED: scripts/stage_agent_package.php still did not re-sign downloads/manifest.json when it adopted a package already on disk: the adopt path passed a hard-coded false instead of the --no-manifest decision (3.121.0 fixed only the library side). Found while staging agent 1.9.5 on production; the manifest was re-signed by hand there',
+            ],
+        ],
         [
             'version' => '3.121.0',
             'date' => '2026-12-15',
