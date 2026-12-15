@@ -24,12 +24,8 @@ require_once TEST_ROOT . '/inc/tag_colour.php';
 
 $R = TEST_ROOT;
 
-// Changed on other branches at the time of the accessibility pass; their axe findings are listed in docs/ACCESSIBILITY.md.
-$deferred = [
-    'vpn_routes.php' => 'VPN routes page, being changed on another branch',
-    'profile.php' => 'profile and API token page, being changed on another branch',
-    'inc/vpn/' => 'VPN panels and designer, being changed on another branch',
-];
+// Files temporarily outside the source checks (none since 3.122.0 integrated the parallel branches).
+$deferred = [];
 
 exec('cd ' . escapeshellarg($R) . ' && git ls-files --cached --others --exclude-standard "*.php" "assets/js/*.js" "assets/js/**/*.js"', $all);
 $sources = [];

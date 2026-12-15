@@ -112,7 +112,7 @@ include __DIR__ . '/inc/header.php';
 
     <div class="card mb-3"><div class="table-responsive">
         <table class="table table-sm table-hover mb-0 align-middle" id="routes-table">
-            <thead><tr><th>Family</th><th>Destination</th><th>Source</th><th>Gateway / via</th><th>Interface</th><th>Tunnel</th><th>Status</th><?= $kt ? '<th>Kernel</th>' : '' ?><th>Note</th></tr></thead>
+            <thead><tr><th scope="col">Family</th><th scope="col">Destination</th><th scope="col">Source</th><th scope="col">Gateway / via</th><th scope="col">Interface</th><th scope="col">Tunnel</th><th scope="col">Status</th><?= $kt ? '<th scope="col">Kernel</th>' : '' ?><th scope="col">Note</th></tr></thead>
             <tbody>
             <?php if (!$routes): ?>
                 <tr><td colspan="<?= $kt ? 9 : 8 ?>" class="text-muted">The configuration defines no routes<?= $fam ? ' for IPv' . (int)$fam : '' ?>.</td></tr>
@@ -141,7 +141,7 @@ include __DIR__ . '/inc/header.php';
     <p class="small text-muted">As reported by the agent (netstat -rn<?= $kt['source'] === 'netstat-text' ? ', plain-text fallback' : '' ?>); includes routes learned at runtime that the configuration does not show.</p>
     <div class="card mb-3"><div class="table-responsive">
         <table class="table table-sm table-hover mb-0 align-middle" id="kernel-table">
-            <thead><tr><th>Family</th><th>Destination</th><th>Gateway</th><th>Flags</th><th>Interface</th><th>In configuration</th></tr></thead>
+            <thead><tr><th scope="col">Family</th><th scope="col">Destination</th><th scope="col">Gateway</th><th scope="col">Flags</th><th scope="col">Interface</th><th scope="col">In configuration</th></tr></thead>
             <tbody>
             <?php if (!$kroutes): ?>
                 <tr><td colspan="6" class="text-muted">No kernel routes<?= $fam ? ' for IPv' . (int)$fam : '' ?>.</td></tr>
@@ -165,7 +165,7 @@ include __DIR__ . '/inc/header.php';
     <p class="small text-muted">Address and family from the configuration; status, latency and loss from the agent's last report.</p>
     <div class="card mb-3"><div class="table-responsive">
         <table class="table table-sm mb-0 align-middle" id="gateways-table">
-            <thead><tr><th>Name</th><th>Family</th><th>Address</th><th>Interface</th><th>Default</th><th>Status (agent)</th><th>Latency / loss</th><th>Reported</th></tr></thead>
+            <thead><tr><th scope="col">Name</th><th scope="col">Family</th><th scope="col">Address</th><th scope="col">Interface</th><th scope="col">Default</th><th scope="col">Status (agent)</th><th scope="col">Latency / loss</th><th scope="col">Reported</th></tr></thead>
             <tbody>
             <?php if (!$view['gateways']): ?>
                 <tr><td colspan="8" class="text-muted">The configuration defines no gateways.</td></tr>

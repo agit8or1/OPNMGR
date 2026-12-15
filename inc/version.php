@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-15'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Agent manifest re-signed when adopting a package'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Public API, live routing tables, accessibility'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,20 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.122.0',
+            'date' => '2026-12-15',
+            'type' => 'minor',
+            'title' => 'Public API, live routing tables, accessibility',
+            'changes' => [
+                'NEW: Public REST API v1 (read-only, off by default): /api/v1 firewalls, health, vulnerabilities and alerts with personal access tokens (Profile > API Tokens; password and two-factor confirmation, shown once, stored hashed, revocable, expiry). A token acts as its user with current role and customer scope; bearer header only, per-token rate limit. docs/API.md and an OpenAPI 3.1 document. Migration 0071',
+                'NEW: Live routing table: agent 1.9.6 reports the kernel routing table (IPv4 and IPv6, capped at 2000 routes), and the VPN routes page shows it beside the configured routes and lists the differences. Migration 0070',
+                'NEW: VPN diagnostics judge IPv6 as well as IPv4 (overlaps, AllowedIPs mismatches, route conflicts, return routes); IPv4 results are unchanged',
+                'IMPROVED: Accessibility: axe-core finds no violations on any page in either theme (693 serious or critical before). Every form control and dialog is named, table headers have scopes, heading levels are in order, status changes are announced, links in text are underlined, and a few colours were darkened for contrast',
+                'FIXED: The Profile page\'s profile and password forms did not send the CSRF token their handler checks, so saving them always failed',
+                'NOTE: Agent 1.9.6 is published but held; nothing is offered to firewalls until it is promoted',
+            ],
+        ],
         [
             'version' => '3.121.1',
             'date' => '2026-12-15',

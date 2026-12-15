@@ -6,6 +6,32 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.122.0
+**Released**: December 15, 2026 | **Agent**: v1.9.6 (published, held) | **pfSense agent**: v1.0.2 (published, held)
+
+### Added
+- Public REST API v1 (`api/v1/`, read-only, disabled until an administrator enables it): firewalls, health, vulnerable
+  packages and alerts; personal access tokens (hashed, shown once, password + two-factor confirmation, expiry,
+  revocation, audit); token = its user's current role and customer scope; bearer only; per-token rate limit;
+  [docs/API.md](docs/API.md), `docs/api/openapi.yaml`. Migration 0071. Roadmap `api.public` (substantial).
+- Live kernel routing table (agent 1.9.6, `netstat -rn -W --libxo json`, capped at 2000) on `vpn_routes.php` beside the
+  configured routes, with differences listed; every field re-validated by the manager. Migration 0070.
+- IPv6-aware VPN diagnostics; IPv4 findings pinned to the previous results. Roadmap `vpn.ipv6_routes` complete.
+
+### Accessibility
+- axe-core 4.14.1 scanning of every page (`UI_AXE=1 node scripts/ui_check.js`): 0 violations in 184 views (693
+  serious/critical before). Named controls and dialogs, table header scopes, heading order, live regions, underlined
+  links in text, contrast fixes. `tests/accessibility_test.php` in CI. [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md).
+  No human screen-reader test yet (`ui.accessibility` substantial).
+
+### Fixed
+- `profile.php` profile and password forms never sent the CSRF token their handler requires, so they always failed.
+
+### Agent
+- OPNsense agent 1.9.6 (routing table). Published and held: promote with `scripts/agent_rollout.php`.
+
+---
+
 ## Version 3.121.1
 **Released**: December 15, 2026 | **Agent**: v1.9.5 | **pfSense agent**: v1.0.2 (published, held)
 

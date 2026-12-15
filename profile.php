@@ -168,7 +168,7 @@ require_once __DIR__ . '/inc/header.php';
         <div class="alert alert-<?php echo $message_type; ?> alert-dismissible fade show">
             <i class="fas fa-<?php echo $message_type === 'success' ? 'check-circle' : 'exclamation-triangle'; ?> me-2"></i>
             <?php echo htmlspecialchars($message); ?>
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
     <?php endif; ?>
 
@@ -177,7 +177,7 @@ require_once __DIR__ . '/inc/header.php';
         <div class="col-md-6 mb-4">
             <div class="card">
                 <div class="card-header">
-                    <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>Profile Information</h5>
+                    <h2 class="h5 mb-0"><i class="fas fa-info-circle me-2"></i>Profile Information</h2>
                 </div>
                 <div class="card-body">
                     <?php if ($user_data): ?>
@@ -249,7 +249,7 @@ require_once __DIR__ . '/inc/header.php';
         <div class="col-md-6 mb-4">
             <div class="card">
                 <div class="card-header">
-                    <h5 class="mb-0"><i class="fas fa-key me-2"></i>Change Password</h5>
+                    <h2 class="h5 mb-0"><i class="fas fa-key me-2"></i>Change Password</h2>
                 </div>
                 <div class="card-body">
                     <form method="post">
@@ -286,7 +286,7 @@ require_once __DIR__ . '/inc/header.php';
         <div class="col-12 mb-4">
             <div class="card">
                 <div class="card-header">
-                    <h5 class="mb-0"><i class="fas fa-clock me-2"></i>Account Details</h5>
+                    <h2 class="h5 mb-0"><i class="fas fa-clock me-2"></i>Account Details</h2>
                 </div>
                 <div class="card-body">
                     <?php if ($user_data): ?>
@@ -320,7 +320,7 @@ require_once __DIR__ . '/inc/header.php';
         <div class="col-12 mb-4">
             <div class="card">
                 <div class="card-header">
-                    <h5 class="mb-0"><i class="fas fa-plug me-2"></i>API Tokens</h5>
+                    <h2 class="h5 mb-0"><i class="fas fa-plug me-2"></i>API Tokens</h2>
                 </div>
                 <div class="card-body">
                     <p class="text-muted">
@@ -343,7 +343,7 @@ require_once __DIR__ . '/inc/header.php';
                     <?php if ($my_tokens): ?>
                         <div class="table-responsive mb-3">
                             <table class="table table-sm align-middle">
-                                <thead><tr><th>Name</th><th>Token</th><th>Scopes</th><th>Created</th><th>Expires</th><th>Last used</th><th>State</th><th></th></tr></thead>
+                                <thead><tr><th scope="col">Name</th><th scope="col">Token</th><th scope="col">Scopes</th><th scope="col">Created</th><th scope="col">Expires</th><th scope="col">Last used</th><th scope="col">State</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
                                 <tbody>
                                 <?php foreach ($my_tokens as $t): ?>
                                     <tr>
@@ -421,7 +421,7 @@ require_once __DIR__ . '/inc/header.php';
             <div class="col-12 mb-4">
                 <div class="card">
                     <div class="card-header">
-                        <h5 class="mb-0"><i class="fas fa-users-cog me-2"></i>All API Tokens</h5>
+                        <h2 class="h5 mb-0"><i class="fas fa-users-cog me-2"></i>All API Tokens</h2>
                     </div>
                     <div class="card-body">
                         <?php if (can('settings.manage')): ?>
@@ -446,7 +446,7 @@ require_once __DIR__ . '/inc/header.php';
                         <?php if ($all_tokens): ?>
                             <div class="table-responsive">
                                 <table class="table table-sm align-middle">
-                                    <thead><tr><th>User</th><th>Name</th><th>Token</th><th>Created</th><th>Expires</th><th>Last used</th><th>State</th><th></th></tr></thead>
+                                    <thead><tr><th scope="col">User</th><th scope="col">Name</th><th scope="col">Token</th><th scope="col">Created</th><th scope="col">Expires</th><th scope="col">Last used</th><th scope="col">State</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
                                     <tbody>
                                     <?php foreach ($all_tokens as $t): ?>
                                         <tr>

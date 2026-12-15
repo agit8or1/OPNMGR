@@ -49,10 +49,12 @@ There are **none**. The six remaining findings (below) are reported, not excepte
 | | critical | serious | moderate | minor | views with a finding |
 |---|---|---|---|---|---|
 | Before (main at 3.121.1) | 324 | 369 | 174 | 66 | 184 of 184 |
-| After | 0 | 0 | 6 | 0 | 6 of 184 |
+| After (feat/accessibility alone) | 0 | 0 | 6 | 0 | 6 of 184 |
+| After 3.122.0 integration | 0 | 0 | 0 | 0 | 0 of 184 |
 
-The six remaining nodes are `heading-order` in files that other work is changing (see Deferred): the VPN tab's `h3`
-heading in `inc/vpn/firewall_panel.php` (firewall details, both themes, reached twice), and `profile.php`'s card heading.
+The six nodes left on the accessibility branch were `heading-order` in files other work was changing at the time
+(`inc/vpn/firewall_panel.php`'s VPN tab heading and `profile.php`'s card headings). They were fixed when 3.122.0
+integrated the branches; the integrated scan (same script, same demo data) reports no violations at any impact.
 
 The "before" run used the same script on a pristine copy of main at 3.121.1 against the same demo data.
 
@@ -129,15 +131,8 @@ Read against each concern a screen-reader user meets, on the shared templates an
 
 ## Deferred: files other work is changing
 
-Left untouched here and excluded by name from `tests/accessibility_test.php` (`$deferred`); to fix when that work lands:
-
-| File | Found |
-|---|---|
-| `vpn_routes.php` | 16 header cells without `scope` (axe: clean after the shell fixes). |
-| `profile.php` | axe `heading-order` (its card heading is `h5` after the `h1`); one alert close button without a name. |
-| `inc/vpn/` | axe `heading-order`: `inc/vpn/firewall_panel.php` opens the VPN tab with an `h3` (should be `h2`). |
-
-`api/v1/` and the agent are not pages; `generate_enrollment_token.php` passes the static checks.
+None. The three files deferred during the accessibility pass (`vpn_routes.php`, `profile.php`,
+`inc/vpn/firewall_panel.php`) were fixed in the 3.122.0 integration and are covered by `tests/accessibility_test.php`.
 
 ## Not done
 

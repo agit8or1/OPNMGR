@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.121.1.
+-- Generated from the reference installation for OPNManager v3.122.0.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -1462,6 +1462,23 @@ CREATE TABLE IF NOT EXISTS `firewall_package_updates` (
   `checked_at` datetime NOT NULL,
   PRIMARY KEY (`firewall_id`,`name`),
   CONSTRAINT `fk_pkg_updates_fw` FOREIGN KEY (`firewall_id`) REFERENCES `firewalls` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `firewall_route_tables` (
+  `firewall_id` int(11) NOT NULL,
+  `collected_at` datetime NOT NULL,
+  `received_at` datetime NOT NULL,
+  `source` varchar(16) NOT NULL,
+  `table_hash` char(64) DEFAULT NULL,
+  `total_reported` int(11) NOT NULL DEFAULT 0,
+  `stored_count` int(11) NOT NULL DEFAULT 0,
+  `truncated` tinyint(1) NOT NULL DEFAULT 0,
+  `rejected_count` int(11) NOT NULL DEFAULT 0,
+  `routes` mediumtext NOT NULL,
+  PRIMARY KEY (`firewall_id`),
+  CONSTRAINT `fk_route_tables_fw` FOREIGN KEY (`firewall_id`) REFERENCES `firewalls` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -3780,5 +3797,6 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0066_v
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0067_firewall_vulnerable_packages.sql', '61c16202af1f232dd43c3bb9bc7fe5960c6c9ffef2b4f48072a6fc56eaa5cdf8');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0068_firewall_groups.sql', '28a95d00be042ba339b5fe3cb26abab764197b4593a69782e3d8f35c80566181');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0069_enrolment_proof.sql', '16d3c4b437a4d4b6f8e0bc8a64a8891c9729230b9117ccf672489de994fb4bfc');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0070_firewall_route_tables.sql', '279492442851679df521dc584c20864a2184fdf2175af177ec5ac313fdbb39bd');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0071_api_tokens.sql', 'ca1cf5c66f8f0c63dbe6a2089fdf93f275cb1dae658be31578a953c7bc475bc5');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

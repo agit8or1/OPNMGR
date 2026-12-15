@@ -5,10 +5,10 @@
     "nodes": {
       "critical": 0,
       "serious": 0,
-      "moderate": 6,
+      "moderate": 0,
       "minor": 0
     },
-    "viewsWithViolations": 6,
+    "viewsWithViolations": 0,
     "exceptions": 0
   },
   "results": [
@@ -63,31 +63,13 @@
     {
       "page": "/firewall_details.php?id=4",
       "theme": "light",
-      "violations": [
-        {
-          "id": "heading-order",
-          "impact": "moderate",
-          "help": "Heading levels should only increase by one",
-          "targets": [
-            ".flex-wrap.gap-2.d-flex > h3"
-          ]
-        }
-      ],
+      "violations": [],
       "excepted": 0
     },
     {
       "page": "/firewall_details.php?id=4",
       "theme": "dark",
-      "violations": [
-        {
-          "id": "heading-order",
-          "impact": "moderate",
-          "help": "Heading levels should only increase by one",
-          "targets": [
-            ".flex-wrap.gap-2.d-flex > h3"
-          ]
-        }
-      ],
+      "violations": [],
       "excepted": 0
     },
     {
@@ -129,31 +111,13 @@
     {
       "page": "/firewall_details.php?id=4#vpn",
       "theme": "light",
-      "violations": [
-        {
-          "id": "heading-order",
-          "impact": "moderate",
-          "help": "Heading levels should only increase by one",
-          "targets": [
-            ".flex-wrap.gap-2.d-flex > h3"
-          ]
-        }
-      ],
+      "violations": [],
       "excepted": 0
     },
     {
       "page": "/firewall_details.php?id=4#vpn",
       "theme": "dark",
-      "violations": [
-        {
-          "id": "heading-order",
-          "impact": "moderate",
-          "help": "Heading levels should only increase by one",
-          "targets": [
-            ".flex-wrap.gap-2.d-flex > h3"
-          ]
-        }
-      ],
+      "violations": [],
       "excepted": 0
     },
     {
@@ -543,31 +507,13 @@
     {
       "page": "/profile.php",
       "theme": "light",
-      "violations": [
-        {
-          "id": "heading-order",
-          "impact": "moderate",
-          "help": "Heading levels should only increase by one",
-          "targets": [
-            ".col-md-6.mb-4:nth-child(1) > .card > .card-header > h5"
-          ]
-        }
-      ],
+      "violations": [],
       "excepted": 0
     },
     {
       "page": "/profile.php",
       "theme": "dark",
-      "violations": [
-        {
-          "id": "heading-order",
-          "impact": "moderate",
-          "help": "Heading levels should only increase by one",
-          "targets": [
-            ".col-md-6.mb-4:nth-child(1) > .card > .card-header > h5"
-          ]
-        }
-      ],
+      "violations": [],
       "excepted": 0
     },
     {

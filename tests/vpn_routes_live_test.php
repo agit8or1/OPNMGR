@@ -300,7 +300,7 @@ T::ok(str_contains($p['body'], 'id="route-differences"') && str_contains($p['bod
       && str_contains($p['body'], 'Different path'), 'differences are flagged by kind');
 T::ok(str_contains($p['body'], '198.51.100.64/30 should be routed into OpenVPN'), 'the VPN-implied route missing is named');
 T::ok(str_contains($p['body'], '2001:db8:c::/48 (static route) is configured but not in the kernel routing table'), 'the configured route missing is named');
-T::ok(str_contains($p['body'], '<th>Kernel</th>') && str_contains($p['body'], 'In kernel') && str_contains($p['body'], 'Covered'), 'each configured route shows its kernel status');
+T::ok(str_contains($p['body'], '<th scope="col">Kernel</th>') && str_contains($p['body'], 'In kernel') && str_contains($p['body'], 'Covered'), 'each configured route shows its kernel status');
 T::ok(str_contains($p['body'], '<code>fe80::/64</code> <span class="small text-muted">%em1</span>'), 'scoped link-local rows show their zone');
 T::ok(str_contains($p['body'], 'hq6-&lt;b&gt;kr&lt;/b&gt;') && !str_contains($p['body'], '<b>kr</b>'), 'the hostname is escaped');
 T::ok(!str_contains($p['body'], 'not reported by this firewall'), 'no "not reported" note when a table exists');
