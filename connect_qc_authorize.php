@@ -72,9 +72,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
 include __DIR__ . '/inc/header.php';
 ?>
-<div class="d-flex align-items-center mb-3 flex-wrap gap-2">
-  <h4 class="mb-0 me-3">Quick Connect request</h4>
-  <span class="small text-muted ms-auto">Preview: the Agit8or Connect protocol has not been independently security-reviewed.</span>
+<div class="page-header"><h1>Quick Connect request</h1>
+  <p class="page-description">Another application asks to connect to OPNManager. Preview: the Agit8or Connect protocol has not been independently security-reviewed.</p>
 </div>
 <?php if ($error !== null): ?>
   <div class="alert alert-danger" id="qc-error">Quick Connect refused: <?= $h($error) ?></div>
