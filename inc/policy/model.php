@@ -263,6 +263,32 @@ if (!function_exists('policy_component_catalog')) {
                 ],
                 'sync' => ['wireguard'],
             ],
+            // VPN Manager: one OpenVPN site-to-site link (TLS with a per-link CA, tls-crypt, tun/p2p over a /30). Side A runs
+            // the server instance, side B (a managed firewall, or a device outside OPNManager) the client. The same content
+            // is deployed to both managed sides and each renders its role; keys are read, encrypted, at plan time. Internal.
+            'openvpn_site_to_site' => [
+                'label'    => 'OpenVPN site-to-site link (VPN Manager)',
+                'internal' => true,
+                'fields'   => [
+                    'link_id'            => ['int', true, null],
+                    'name'               => ['text', true, null],
+                    'mode'               => ['enum:managed|external', true, null],
+                    'listen_port'        => ['port', true, null],
+                    'tunnel_cidr'        => ['cidr', true, null],
+                    'client_cn'          => ['text', true, null],
+                    'ca_cert_sha256'     => ['text', true, null],
+                    'server_cert_sha256' => ['text', true, null],
+                    'client_cert_sha256' => ['text', true, null],
+                    'a_firewall_id'      => ['int', true, null],
+                    'a_endpoint'         => ['host', true, null],
+                    'a_wan_interface'    => ['interface', false, 'wan'],
+                    'a_networks'         => ['list:network', true, null],
+                    'b_firewall_id'      => ['int', false, 0],
+                    'b_networks'         => ['list:network', true, null],
+                    'removed'            => ['bool', false, false],
+                ],
+                'sync' => ['openvpn', 'certs', 'aliases', 'rules'],
+            ],
             // Security Center (3.98.0): the pf table emergency blocks are added to at runtime (an OPNsense "external"
             // alias), and the rules that block it in both directions. Entries are never part of the configuration.
             'emergency_table' => [
@@ -680,6 +706,9 @@ if (!function_exists('policy_component_compat')) {
             'wireguard_peer_edit' => $family === 'opnsense'
                 ? ['supported' => true, 'reason' => '', 'target' => 'OPNsense/wireguard/client (one existing peer, by uuid)']
                 : $no('Editing hand-made WireGuard peers is implemented for OPNsense only'),
+            'openvpn_site_to_site' => $family === 'opnsense'
+                ? ['supported' => true, 'reason' => '', 'target' => 'ca + cert + OPNsense/OpenVPN (instance, tls-crypt key, override) + aliases + MVC rules']
+                : $no('OpenVPN links are implemented for OPNsense only (pfSense keeps OpenVPN in a different configuration layout)'),
             'emergency_table' => $family === 'opnsense' && $aliases === 'mvc'
                 ? ['supported' => true, 'reason' => '', 'target' => 'external alias OPNMGR_EMERGENCY + MVC rules']
                 : $no('Emergency blocking uses an OPNsense "External (advanced)" alias; it is not implemented for this platform'),
