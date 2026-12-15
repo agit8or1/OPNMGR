@@ -17,7 +17,7 @@ Machine-readable: [docs/dev-status.json](docs/dev-status.json). Source of truth:
 
 | Indicator | Value | Credit | How it is calculated |
 |---|---|---|---|
-| Development | 99% | 14250 / 14300 | Per current item: complete 100, substantial 75, partial 50, early 25, not started 0. Testing is not a factor. |
+| Development | 99% | 14275 / 14300 | Per current item: complete 100, substantial 75, partial 50, early 25, not started 0. Testing is not a factor. |
 | Testing & validation | 59% | 8575 / 14300 | Per current item: CI integration tests 50 or unit/fixture tests 25, plus 50 for validation on a real firewall or installation. |
 | Production readiness | 27% | 3900 / 14300 | Share of current items that are complete, tested in CI, validated for real and not blocked. |
 
@@ -29,12 +29,12 @@ Every figure is rounded down.
 |---|---|---|
 | Production ready | 39 | Complete, tested in CI and validated on a real firewall or installation. |
 | Validated, no CI test | 4 | Complete and proven in real use, but no automated test guards it (or a known issue holds it back). |
-| Tested, not validated | 98 | Complete and tested in CI; never proven on a real firewall. |
+| Tested, not validated | 99 | Complete and tested in CI; never proven on a real firewall. |
 | Implemented, untested | 0 | Complete; no automated test and no real validation. |
-| In development | 2 | Substantially, partially or early implemented. |
+| In development | 1 | Substantially, partially or early implemented. |
 | Not started | 0 | In the current release scope, no working code yet. |
 
-Development levels: Complete 141, Substantially implemented 2, Partially implemented 0, Early implementation 0, Not started 0. Tests: CI integration 114, Unit or fixture 29, No automated test 0. Validation: Production 43, Lab device 0, Not validated 100.
+Development levels: Complete 142, Substantially implemented 1, Partially implemented 0, Early implementation 0, Not started 0. Tests: CI integration 114, Unit or fixture 29, No automated test 0. Validation: Production 43, Lab device 0, Not validated 100.
 
 **What "validated" means here.** Two OPNsense 26.7 firewalls in the maintainer's own production, both running agent 1.8.2. No pfSense device, no CARP pair and no separate lab firewall has been available, so nothing that needs one of those has real validation.
 
@@ -58,7 +58,7 @@ Development levels: Complete 141, Substantially implemented 2, Partially impleme
 | [Incident management and alerting](#cat-incident) | 6 | 100% | 62% | 50% | 0 |
 | [MSP customer and site management](#cat-msp) | 5 | 100% | 50% | 20% | 1 |
 | [Clientst0r and m0nitor integrations](#cat-integ) | 7 | 100% | 42% | 0% | 1 |
-| [API and automation](#cat-api) | 4 | 93% | 62% | 25% | 0 |
+| [API and automation](#cat-api) | 4 | 100% | 62% | 25% | 0 |
 | [Security and access control](#cat-security) | 13 | 100% | 69% | 46% | 1 |
 | [User interface and experience](#cat-ui) | 10 | 100% | 62% | 20% | 1 |
 | [Installation and upgrades](#cat-install) | 4 | 100% | 68% | 25% | 1 |
@@ -306,11 +306,11 @@ Development levels: Complete 141, Substantially implemented 2, Partially impleme
 <a id="cat-api"></a>
 ## API and automation
 
-4 current items: development 93%, testing & validation 62%, production ready 25%.
+4 current items: development 100%, testing & validation 62%, production ready 25%.
 
 | Item | Development | Tests | Validation | Ready | Notes | Test suites |
 |---|---|---|---|---|---|---|
-| Documented public REST API with tokens <sub>`api.public`</sub> | Substantially implemented | CI integration | Not validated | No | Read-only v1 under api/v1/ (docs/API.md, OpenAPI 3.1 in docs/api/openapi.yaml): /me, /firewalls, /firewalls/{id}, /firewalls/{id}/health, /firewalls/{id}/vulnerabilities and /alerts, through the existing scope, health, vulnerability and alert libraries. Personal access tokens (migration 0071) are created on the Profile page with the password and, when enrolled, a second-factor code; only SHA-256 is stored and the token is shown once; name, expiry, read scope, last use; users revoke their own, administrators list and revoke all; create, revoke and refused requests are audited. Bearer header only, no session or cookie accepted; a token acts as its user's current active flag, role and customer scope on every request; out-of-scope objects are byte-identical 404s; output is built from field allowlists plus a secret scrubber; per-token and per-address rate limits; bounded pagination. Off until an administrator turns it on. The integration suite runs the real front controller and profile page against the database, including sabotage-checked scope, revocation, session and rate-limit guards. Substantial, not complete: there are no write endpoints, no customers, sites, backups or commands, no token scopes beyond read, and clean URLs need the optional nginx snippet (deploy/nginx-opnmgr-api.conf, not installed anywhere). Not used on the production installation. | [public_api_test](tests/public_api_test.php) |
+| Documented public REST API with tokens <sub>`api.public`</sub> | Complete | CI integration | Not validated | No | v1 under api/v1/ (docs/API.md, OpenAPI 3.1 in docs/api/openapi.yaml, whose operations a test matches to the routes exactly). Reads: /me, /firewalls, /firewalls/{id}, /firewalls/{id}/health, /firewalls/{id}/vulnerabilities, /alerts (real total and any offset through alert_incident_page()/alert_incident_count(), which share the Alerts page's filter and scope; no 500 window), /alerts/{id}, /customers, /sites, /backups (metadata only), /backups/{id}/download (the file, gated by backup.download and scope and audited like the web download), /commands (never command text or output) and /actions. Writes (3.122.0 follow-up, migration 0074): acknowledge and resolve an incident, request a configuration backup, and queue an agent action from the web interface's catalogue with the same validation and risk-to-capability mapping, through queue_firewall_command() only; internal actions answer like unknown ones, raw shell and firewall policy are not reachable. Tokens are read or read,write, chosen on the Profile page (existing tokens stay read); created with the password and, when enrolled, a second-factor code; only SHA-256 stored, shown once. A token acts as its user's current active flag, role and customer scope on every request, and a write token never exceeds the role. A password change (own or an administrator's reset) and deactivation revoke all the account's tokens for good. Writes need the write scope, the route's and the action's capability and customer scope at request time, POST with Content-Type application/json and a JSON object of at most 8 KiB, have their own per-token rate limit, accept an Idempotency-Key (24 h, per token, replayed only after every check passes again) and are audited as api.write. Bearer header only, no session or cookie; out-of-scope objects are byte-identical 404s; output from field allowlists plus a secret scrubber. Off until an administrator turns it on. The integration suite runs the real front controller, profile page and users page against the database: scope isolation on every new route, permission inheritance, read tokens refused, internal actions refused, write rate limits, audit entries, idempotency, revocation and paging totals, with sabotage runs showing each guard is load-bearing. Clean URLs need the optional nginx snippet (deploy/nginx-opnmgr-api.conf, not installed anywhere). Not used on the production installation and no external client has been run against it, so validation is none. | [public_api_test](tests/public_api_test.php), [role_gate_test](tests/role_gate_test.php) |
 | Scheduled jobs registry and status page <sub>`api.scheduled_jobs`</sub> | Complete | CI integration | Not validated | No | Shows each job's last run and failure. 3.100.1: a job ending with a non-zero exit code was recorded as ok (only PHP fatals counted), which hid five weeks of failed backups; jobs now end through cron_run_exit(), which records the code and a message, and a test fails any recorded job with a bare non-zero exit. | [scheduled_jobs_test](tests/scheduled_jobs_test.php), [job_outcome_test](tests/job_outcome_test.php) |
 | Approved command catalogue <sub>`api.approved_commands`</sub> | Complete | CI integration | Not validated | No | Since 3.83.0 the catalogue gates the raw shell when Settings > Security policy is set to 'Approved commands only': api/queue_command.php refuses anything that matches no entry and applies the entry's risk, confirmation and timeout (enforced on the firewall with timeout(1)). A wildcard is one plain argument and cannot carry shell syntax; the old SQL LIKE validator, under which 'ping -c 4 %' approved 'ping -c 4 x; rm -rf /', is gone. Tested against the real endpoints in CI. Not validated: the raw shell is off on the maintainer's installation, so no approved command has run on a real firewall. | [approved_commands_test](tests/approved_commands_test.php) |
 | Audited raw shell, off by default <sub>`api.raw_shell`</sub> | Complete | CI integration | Production | Yes | Off on clean installs and on the maintainer's installation; when on, administrator-only and audited. Since 3.83.0 it has three modes: off, approved commands only (api.approved_commands) and unrestricted. | [secure_defaults_test](tests/secure_defaults_test.php), [security_test](tests/security_test.php) |

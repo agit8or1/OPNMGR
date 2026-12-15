@@ -230,6 +230,34 @@ foreach ($pinnedIndirect as $rel => $want) {
     check("{$rel}: CSRF is verified before {$want['csrf']}...)", $csrfAt !== false && $csrfAt < (int) strpos($src, $want['csrf']));
 }
 
+// The public REST API (api/v1/index.php -> inc/public_api.php) writes through library functions the analysis does
+// not follow. Its write routes and the capability each declares are pinned here; papi_handle() must check the
+// token's write scope and can($cap) before papi_post() runs, and papi_post() must check the action's risk capability
+// before queue_firewall_command(). Behaviour: tests/public_api_test.php.
+$papi = (string) @file_get_contents("$root/inc/public_api.php");
+preg_match_all("~^\s*'POST (/[^']+)'\s*=>\s*'([a-z_.]+)',~m", $papi, $pm, PREG_SET_ORDER);
+$papiWrites = [];
+foreach ($pm as $m) { $papiWrites[$m[1]] = $m[2]; }
+check('public API write routes are pinned', $papiWrites === [
+    '/firewalls/{id}/backups'  => 'backup.create',
+    '/firewalls/{id}/actions'  => 'command.diagnostic',
+    '/alerts/{id}/acknowledge' => 'alert.acknowledge',
+    '/alerts/{id}/resolve'     => 'alert.manage',
+], 'found ' . var_export($papiWrites, true));
+$matrix = (string) @file_get_contents("$root/inc/permissions.php");
+foreach ($papiWrites as $route => $capability) {
+    check("public API {$route}: {$capability} is a capability in inc/permissions.php", str_contains($matrix, "'{$capability}'"));
+}
+$handleAt = strpos($papi, 'function papi_handle(');
+$scopeAt  = $handleAt === false ? false : strpos($papi, '$need = $isWrite ? \'write\' : \'read\';', $handleAt);
+$canAt    = $scopeAt === false ? false : strpos($papi, '!can($cap)', $scopeAt);
+$postAt   = $canAt === false ? false : strpos($papi, 'papi_post($route', $canAt);
+check('public API: write scope, then can($cap), then papi_post()', $scopeAt !== false && $canAt !== false && $postAt !== false);
+$riskAt  = strpos($papi, '$need = risk_to_capability(');
+$queueAt = strpos($papi, 'queue_firewall_command($id, $built[');
+check('public API: the action\'s risk capability is checked before it is queued', $riskAt !== false && $queueAt !== false && $riskAt < $queueAt
+    && str_contains($papi, 'agent_action_is_internal($action)'));
+
 // ---------------------------------------------------------------------------
 // The analysis itself: shapes that must fail, so a regression in it is caught.
 // ---------------------------------------------------------------------------
