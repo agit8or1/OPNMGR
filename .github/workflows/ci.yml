@@ -353,6 +353,11 @@ jobs:
       - name: Two-factor enrolment suite
         run: php tests/twofactor_test.php
 
+      # security.sso: OpenID Connect sign-in against a fake identity provider built in the suite (real JWS verifier,
+      # RFC 7515 vectors, claim checks, state/PKCE/replay, linking, disabled accounts, break-glass local sign-in).
+      - name: Single sign-on (OIDC) suite
+        run: php tests/sso_oidc_test.php
+
       # A gated page that emits the header first cannot redirect, so its access
       # decision degrades into a 200 carrying a truncated page.
       - name: Auth ordering suite

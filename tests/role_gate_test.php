@@ -207,6 +207,12 @@ $pinnedIndirect = [
         'writes' => ['fg_save(', 'fg_delete(', 'fg_set_members('],
         'csrf'   => 'fg_save(',
     ],
+    // Single sign-on settings (security.sso): settings.manage, then CSRF, before any setting is saved or a link removed.
+    'sso_settings.php' => [
+        'gates'  => ['require_permission(\'settings.manage\')'],
+        'writes' => ['save_secret_setting(', 'save_setting(', 'sso_oidc_unlink('],
+        'csrf'   => 'sso_oidc_unlink(',
+    ],
     // The update's sudo calls are closures handed to sysupdate_run() (inc/system_update.php), which the analysis
     // does not follow; the admin gate and the CSRF check must both come before it.
     'api/system_update_stream.php' => [

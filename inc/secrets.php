@@ -33,6 +33,7 @@ if (!function_exists('opnmgr_secret_settings')) {
             'twilio_auth_token',
             'webhook_secret',
             'snyk_token',
+            'sso_oidc_client_secret',
         ];
     }
 }

@@ -66,6 +66,17 @@ try {
     $rows = db()->query('SELECT `name`,`value` FROM settings')->fetchAll(PDO::FETCH_KEY_PAIR);
     if (!empty($rows['brand_name'])) $loginBrand = $rows['brand_name'];
 } catch (Exception $e) {}
+
+// Single sign-on (security.sso): the button appears only when it is enabled; ?sso_error= selects one of a fixed set of
+// messages, nothing from the request is shown.
+require_once __DIR__ . '/inc/sso_oidc.php';
+$sso = sso_oidc_config();
+$ssoOn = $sso['enabled'] && $sso['issuer'] !== '' && $sso['client_id'] !== '';
+$ssoError = (string)($_GET['sso_error'] ?? '');
+if ($message === '' && isset(SSO_OIDC_ERRORS[$ssoError])) {
+    $message = '<div class="alert alert-danger" role="alert"><i class="fas fa-exclamation-circle me-2" aria-hidden="true"></i>'
+        . htmlspecialchars(SSO_OIDC_ERRORS[$ssoError]) . '</div>';
+}
 ?>
 <!DOCTYPE html>
 <html lang="en" data-theme="dark" data-bs-theme="dark" data-cs-theme="system">
@@ -111,6 +122,18 @@ try {
                     <i class="fas fa-sign-in-alt me-2" aria-hidden="true"></i>Sign In
                 </button>
             </form>
+            <?php if ($ssoOn): ?>
+                <div class="auth-divider"><span>or</span></div>
+                <form method="post" action="/sso_login.php">
+                    <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(csrf_token()); ?>">
+                    <button type="submit" class="btn btn-outline-secondary w-100" id="sso-sign-in">
+                        <i class="fas fa-right-to-bracket me-2" aria-hidden="true"></i>Sign in with <?php echo htmlspecialchars($sso['label']); ?>
+                    </button>
+                </form>
+                <?php if (!$sso['local_login']): ?>
+                    <p class="auth-help mt-3 mb-0">Password sign-in is kept for administrators only.</p>
+                <?php endif; ?>
+            <?php endif; ?>
         </div>
 
         <div class="login-footer">
