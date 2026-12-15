@@ -50,12 +50,13 @@ $openToAllRoles = [
     'api/system_info.php'       => 'read-only status probes of this server',
 ];
 // Called by a firewall, not a person: no session and no role. Each is gated by
-// a single-use enrolment token (tests/enrollment_race_test.php).
+// a single-use enrolment token (tests/enrollment_race_test.php). The legacy
+// installer's callbacks (api/enroll.php, enroll_firewall.php,
+// enroll_firewall_new.php) and its token pages (add_firewall_page.php's token,
+// generate_enrollment_token.php) no longer write anything: they are retired
+// (tests/enrollment_hardening_test.php).
 $notSessionEndpoints = [
     'agent_enroll.php'          => 'enrolment token',
-    'api/enroll.php'            => 'enrolment token',
-    'enroll_firewall.php'       => 'enrolment token',
-    'enroll_firewall_new.php'   => 'enrolment token',
 ];
 
 // Every page that writes, queues or executes, and the gate(s) it declares, in
@@ -67,7 +68,6 @@ $pinned = [
     'connected_applications.php'                 => ['require_permission($need)'],
     'security_geo.php'                           => ['require_permission($need)'],
     'add_firewall.php'                           => ['requireAdmin()'],
-    'add_firewall_page.php'                      => ['requireAdmin()'],
     'add_user.php'                               => ['require_permission(\'user.manage\')'],
     'admin/reset_agent.php'                      => ['requireAdmin()'],
     'agent_checkin.php'                          => ['agent-auth'],
@@ -112,7 +112,6 @@ $pinned = [
     'api/save_ai_settings.php'                   => ['require_permission(\'firewall.manage\')'],
     'api/ssh_install_agent.php'                  => ['require_permission(\'agent.update\')'],
     'api/start_ssh_tunnel.php'                   => ['require_permission(\'tunnel.open\')'],
-    'api/system_update_stream.php'               => ['requireAdmin()'],
     'api/speedtest_servers.php'                  => ['require_permission(\'firewall.manage\')', 'if (!can(\'command.diagnostic\')) exit'],
     'api/test_email.php'                         => ['require_permission(\'settings.manage\')'],
     'api/test_nginx.php'                         => ['require_permission(\'system.maintenance\')'],
@@ -122,8 +121,8 @@ $pinned = [
     'api/tunnel_connect.php'                     => ['agent-auth'],
     'api/tunnel_health_check.php'                => ['requireAdmin()'],
     'api/tunnel_keep_alive.php'                  => ['agent-auth'],
-    'api/tunnel_management.php'                  => ['require_permission(in_array($action, [\'reset_all\', \'kill_tunnel\', \'cleanup_zombies\'], true) ? \'tunnel.close\' : \'firewall.view\')'],
-    'api/tunnel_reset.php'                       => ['require_permission($action === \'status\' ? \'firewall.view\' : \'tunnel.close\')'],
+    'api/tunnel_management.php'                  => ['require_permission(in_array($action, [\'reset_all\', \'kill_tunnel\', \'cleanup_zombies\'], true) ? \'tunnel.close\' : \'firewall.view\')', 'if ($action === \'reset_all\' && !isAdmin()) exit'],
+    'api/tunnel_reset.php'                       => ['require_permission($action === \'status\' ? \'firewall.view\' : \'tunnel.close\')', 'if ($action === \'reset_all\' && !isAdmin()) exit'],
     'api/update_all_firewalls.php'               => ['requireAdmin()'],
     'api/update_complete.php'                    => ['agent-auth'],
     'api/update_docs.php'                        => ['require_permission(\'system.maintenance\')'],
@@ -144,7 +143,6 @@ $pinned = [
     'firewall_edit.php'                          => ['require_permission(\'firewall.manage\')'],
     'firewall_proxy.php'                         => ['requireAdmin()'],
     'firewall_view.php'                          => ['require_permission(\'firewall.manage\')'],
-    'generate_enrollment_token.php'              => ['requireAdmin()'],
     'integration_routes.php'                     => ['require_permission(\'integration.view\')'],
     'integrations.php'                           => ['require_permission(\'integration.view\')'],
     'manage_tags.php'                            => ['requireAdmin()'],
@@ -201,6 +199,13 @@ $pinnedIndirect = [
         'gates'  => ['require_permission(\'connect.manage\')'],
         'writes' => ['connect_qc_review_open(', 'connect_qc_review_decide(', 'connect_qc_expire_stale('],
         'csrf'   => 'connect_qc_review_decide(',   // the approve/deny POST is CSRF-checked first
+    ],
+    // The update's sudo calls are closures handed to sysupdate_run() (inc/system_update.php), which the analysis
+    // does not follow; the admin gate and the CSRF check must both come before it.
+    'api/system_update_stream.php' => [
+        'gates'  => ['requireAdmin()'],
+        'writes' => ['sysupdate_run('],
+        'csrf'   => 'sysupdate_run(',
     ],
 ];
 foreach ($pinnedIndirect as $rel => $want) {

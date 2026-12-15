@@ -16,6 +16,7 @@ if (!$firewall_id) {
     echo json_encode(['error' => 'Missing firewall_id']);
     exit;
 }
+require_firewall_scope($firewall_id);
 
 // Determine date range
 $interval = '24 HOUR';

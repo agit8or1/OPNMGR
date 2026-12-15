@@ -19,6 +19,7 @@ if ($firewall_id <= 0) {
     echo json_encode(['success' => false, 'error' => 'Invalid firewall_id']);
     exit;
 }
+require_firewall_scope($firewall_id);
 
 try {
     // Downsample based on time range to keep chart readable

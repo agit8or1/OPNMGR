@@ -27,6 +27,7 @@ if ($firewall_id <= 0) {
     echo json_encode(['success' => false, 'error' => 'Invalid firewall_id']);
     exit;
 }
+require_firewall_scope($firewall_id);
 
 try {
     // tested_at is a TIMESTAMP returned in the server's named time zone

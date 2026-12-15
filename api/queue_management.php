@@ -15,6 +15,20 @@ $action = $_GET['action'] ?? '';
 require_permission(in_array($action, ['cleanup_old_requests', 'clear_completed_requests'], true)
     ? 'system.maintenance' : 'dashboard.view');
 
+// The cleanup actions change data: POST with a CSRF token, never a GET link.
+if (in_array($action, ['cleanup_old_requests', 'clear_completed_requests'], true)) {
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+        http_response_code(405);
+        echo json_encode(['error' => 'Method not allowed']);
+        exit;
+    }
+    if (!csrf_verify($_POST['csrf_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? ''))) {
+        http_response_code(403);
+        echo json_encode(['error' => 'Invalid CSRF token']);
+        exit;
+    }
+}
+
 switch ($action) {
     case 'cleanup_old_requests':
         cleanupOldRequests();
@@ -137,6 +151,7 @@ function getQueueStatus() {
         ");
         
         $firewall_id = (int)($_GET['firewall_id'] ?? 21);
+        require_firewall_scope($firewall_id);
         $stats_stmt->execute([$firewall_id]);
         $stats = $stats_stmt->fetchAll(PDO::FETCH_ASSOC);
         
@@ -169,7 +184,8 @@ function getQueueStatus() {
 function getFailedRequests() {
     try {
         $firewall_id = (int)($_GET['firewall_id'] ?? 21);
-        $limit = (int)($_GET['limit'] ?? 50);
+        require_firewall_scope($firewall_id);
+        $limit = max(1, min((int)($_GET['limit'] ?? 50), 200));
         
         $stmt = db()->prepare("
             SELECT id, client_id, method, path, status, created_at, completed_at,
@@ -241,7 +257,8 @@ function getRequestStats() {
 
 function clearCompletedRequests() {
     try {
-        $firewall_id = (int)($_GET['firewall_id'] ?? 21);
+        $firewall_id = (int)($_POST['firewall_id'] ?? $_GET['firewall_id'] ?? 21);
+        require_firewall_scope($firewall_id);
         
         $stmt = db()->prepare("
             DELETE FROM request_queue 

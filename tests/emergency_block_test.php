@@ -9,6 +9,10 @@
  * refused; allow-list conflicts reported); scope limits; durations (permanent only for administrators); a block is
  * only "enforced" after the firewall confirms; not-ready firewalls are not sent anything; undo; expiry; and on the
  * device: add, persist, test, undo with two blocks on one address, timed expiry, and restore after a reboot.
+ * Regressions: a technician scoped to one customer sees another customer's targets nowhere (list, get, dashboard,
+ * Security Center count, duplicate check, audit view) and cannot undo, retry or create there; the library refuses
+ * roles without security.emergency_block; undo keeps the block 'removing' until every firewall confirms, failed
+ * removals are retried with bounded backoff, an incident is raised when they run out and resolved on success.
  *
  *   DB_NAME=opnsense_fw_test php tests/emergency_block_test.php
  */
@@ -19,6 +23,9 @@ require_once TEST_ROOT . '/inc/auth.php';
 require_once TEST_ROOT . '/inc/permissions.php';
 require_once TEST_ROOT . '/inc/policy/policy.php';
 require_once TEST_ROOT . '/inc/security/emergency.php';
+require_once TEST_ROOT . '/inc/dashboard/data.php';
+require_once TEST_ROOT . '/inc/alerting.php';
+require_once TEST_ROOT . '/inc/alert_policy.php';   // loads inc/bootstrap.php: before any output
 
 if (strpos((string)db()->query('SELECT DATABASE()')->fetchColumn(), 'opnsense_fw_test') !== 0) {
     fwrite(STDERR, "Refusing: not connected to a test database\n");
@@ -49,7 +56,8 @@ register_shutdown_function(function () use (&$FWS, &$CUST, &$TPL, $TMP, $saved, 
     }
     if ($FWS) {
         $ids = implode(',', $FWS);
-        foreach (['backups', 'audit_log', 'firewall_commands'] as $t) { db()->exec("DELETE FROM {$t} WHERE firewall_id IN ({$ids})"); }
+        db()->exec("DELETE e FROM alert_incident_events e JOIN alert_incidents i ON i.id = e.incident_id WHERE i.firewall_id IN ({$ids})");
+        foreach (['alert_incidents', 'backups', 'audit_log', 'firewall_commands'] as $t) { db()->exec("DELETE FROM {$t} WHERE firewall_id IN ({$ids})"); }
         db()->exec("DELETE FROM firewalls WHERE id IN ({$ids})");
     }
     foreach ($CUST as $c) { db()->exec("DELETE FROM user_customer_scopes WHERE customer_id = {$c}"); db()->exec("DELETE FROM security_manual_entries WHERE customer_id = {$c}"); db()->exec("DELETE FROM customers WHERE id = {$c}"); }
@@ -244,5 +252,181 @@ T::eq($n + 1, (int)db()->query('SELECT COUNT(*) FROM emergency_blocks')->fetchCo
 foreach (['dashboard.php', 'security_center.php', 'security_lookup.php', 'incidents.php', 'firewall_details.php', 'customers.php'] as $pg) {
     T::ok(str_contains((string)file_get_contents(TEST_ROOT . '/' . $pg), '/security_emergency.php'), "{$pg} links to emergency blocking");
 }
+
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Regressions (3.118.x): customer scope on every read and change, and removal that waits for the firewalls.
+// Functions added by the fix are called through $fn so this section still runs (and fails) against older code.
+$fn = fn(string $name, ...$args) => function_exists($name) ? $name(...$args) : null;
+db()->exec("DELETE FROM alert_policies WHERE alert_type = 'security.unblock_failed'");
+alert_policy_flush_cache();
+
+T::group('Customer scope: a technician of customer A never sees or changes what reaches only customer B');
+$_SESSION = $U['admin'];
+$fwN = eb_fw($cA, $ready, '81.2.69.85');
+db()->exec("UPDATE firewalls SET customer_id = NULL WHERE id = {$fwN}");
+eb_setting('policy_apply_lab_firewall_ids', "{$fw1},{$fw2},{$fwB},{$plain},{$fwN}");
+$hostB = (string)db()->query("SELECT hostname FROM firewalls WHERE id = {$fwB}")->fetchColumn();
+$hostN = (string)db()->query("SELECT hostname FROM firewalls WHERE id = {$fwN}")->fetchColumn();
+$host1 = (string)db()->query("SELECT hostname FROM firewalls WHERE id = {$fw1}")->fetchColumn();
+$mc = emergency_block_create(['value' => '185.220.110.5', 'scope_type' => 'customers', 'scope_ids' => [$cA, $cB]] + $base);
+$bo = emergency_block_create(['value' => '185.220.111.5', 'scope_type' => 'customer', 'scope_ids' => [$cB]] + $base);
+$bf = emergency_block_create(['value' => '185.220.112.5', 'scope_type' => 'firewall', 'scope_ids' => [$fwB]] + $base);
+$nn = emergency_block_create(['value' => '185.220.113.5', 'scope_type' => 'firewall', 'scope_ids' => [$fwN]] + $base);
+T::ok($mc['ok'] && $bo['ok'] && $bf['ok'] && $nn['ok'], 'an administrator blocks across customers, on customer B only, and on a firewall without a customer');
+$_SESSION = $U['technician'];   // scoped to customer A
+$list = emergency_block_list(false, 200);
+$ids = array_map(fn($b) => (int)$b['id'], $list);
+$mcRow = current(array_filter($list, fn($b) => (int)$b['id'] === $mc['id'])) ?: [];
+T::ok(in_array($mc['id'], $ids, true), "the list shows a multi-customer block that reaches the technician's firewalls");
+T::ok(!in_array($bo['id'], $ids, true) && !in_array($bf['id'], $ids, true) && !in_array($nn['id'], $ids, true),
+    "the list hides blocks that reach only customer B's firewalls or a firewall without a customer");
+T::ok($mcRow && !array_diff(array_map(fn($t) => (int)$t['firewall_id'], $mcRow['targets']), [$fw1, $fw2, $plain]),
+    "the list returns only the technician's own targets of a multi-customer block");
+T::ok(!str_contains(json_encode($list), $hostB) && !str_contains(json_encode($list), $hostN), "customer B's hostnames appear nowhere in the list");
+T::ok(($mcRow['can_manage'] ?? null) === false && array_key_exists('scope_ids', $mcRow) && $mcRow['scope_ids'] === null,
+    'the block says only that it cannot be managed here, and withholds the chosen customer ids');
+T::ok(emergency_block_get($bo['id']) === null && emergency_block_get($bf['id']) === null, "getting a block on customer B's firewalls by id returns nothing");
+$g = emergency_block_get($mc['id']);
+T::ok($g && !in_array($fwB, array_map(fn($t) => (int)$t['firewall_id'], $g['targets']), true) && !str_contains(json_encode($g), $hostB),
+    "getting the multi-customer block by id leaves out customer B's firewall");
+$dash = dashboard_provider_sec_blocks(new DashCtx([], (int)$U['technician']['user_id']), ['rows' => 50], [], []);
+$dj = json_encode($dash);
+T::ok(str_contains($dj, '185.220.110.5'), 'the dashboard widget shows the multi-customer block reaching customer A');
+T::ok(!str_contains($dj, '185.220.111.5') && !str_contains($dj, '185.220.112.5') && !str_contains($dj, '185.220.113.5'), "the dashboard widget hides customer B's blocks");
+$active = (int)db()->query("SELECT COUNT(DISTINCT b.id) FROM emergency_blocks b JOIN emergency_block_targets t ON t.block_id = b.id JOIN firewalls f ON f.id = t.firewall_id
+                            WHERE b.status = 'active' AND (b.expires_at IS NULL OR b.expires_at > NOW()) AND f.customer_id = {$cA}")->fetchColumn();
+$all = (int)db()->query("SELECT COUNT(*) FROM emergency_blocks WHERE status = 'active' AND (expires_at IS NULL OR expires_at > NOW())")->fetchColumn();
+$r = call_endpoint('security_center.php', ['method' => 'GET', 'session' => $U['technician']]);
+T::ok($all > $active && preg_match('#Emergency blocks in force</div>\s*<div class="kpi-value">(\d+)<#', $r['body'], $km) && (int)$km[1] === $active,
+    "the Security Center counts only blocks reaching the technician's firewalls ({$active} of {$all}; page shows " . ($km[1] ?? '?') . ')');
+$pv = emergency_preview(['value' => '185.220.111.5'] + $base);
+T::ok($pv['ok'] && !str_contains(implode(' ', $pv['conflicts']), 'already has an active emergency block'), "checking an address blocked only on customer B does not reveal that block");
+$pv = emergency_preview(['value' => '185.220.110.5'] + $base);
+T::ok(str_contains(implode(' ', $pv['conflicts']), 'already has an active emergency block'), 'an active block the technician can see is still reported');
+$cmdsBefore = (int)db()->query("SELECT COUNT(*) FROM firewall_commands WHERE action = 'emergency_unblock'")->fetchColumn();
+$u = emergency_block_remove($mc['id']);
+T::ok(!$u['ok'] && db()->query("SELECT status FROM emergency_blocks WHERE id = {$mc['id']}")->fetchColumn() === 'active'
+      && (int)db()->query("SELECT COUNT(*) FROM firewall_commands WHERE action = 'emergency_unblock'")->fetchColumn() === $cmdsBefore,
+    "a technician cannot undo a block that reaches customer B; nothing is sent");
+$u = emergency_block_remove($bo['id']);
+T::ok(!$u['ok'] && !str_contains($u['error'], 'outside') && db()->query("SELECT status FROM emergency_blocks WHERE id = {$bo['id']}")->fetchColumn() === 'active',
+    "undoing a block on customer B only is refused as if it did not exist");
+$n0 = (int)db()->query('SELECT COUNT(*) FROM emergency_blocks')->fetchColumn();
+T::ok(!emergency_block_create(['value' => '185.220.114.5', 'scope_type' => 'firewall', 'scope_ids' => [$fwB]] + $base)['ok'], "a technician cannot block on customer B's firewall");
+T::ok(!emergency_block_create(['value' => '185.220.114.5', 'scope_type' => 'customer', 'scope_ids' => [$cB]] + $base)['ok'], 'nor on customer B');
+T::ok(!emergency_block_create(['value' => '185.220.114.5', 'scope_type' => 'firewall', 'scope_ids' => [$fwN]] + $base)['ok'], 'nor on a firewall without a customer');
+T::eq($n0, (int)db()->query('SELECT COUNT(*) FROM emergency_blocks')->fetchColumn(), 'and none of those created a block');
+$cs = emergency_block_create(['value' => '185.220.114.6', 'scope_type' => 'customers', 'scope_ids' => [$cA, $cB]] + $base);
+$fl = emergency_block_create(['value' => '185.220.114.7', 'scope_type' => 'fleet', 'scope_ids' => []] + $base);
+$tf = fn($id) => array_map('intval', db()->query("SELECT firewall_id FROM emergency_block_targets WHERE block_id = " . (int)$id)->fetchAll(PDO::FETCH_COLUMN));
+T::ok($cs['ok'] && !array_intersect($tf($cs['id']), [$fwB, $fwN]) && $fl['ok'] && !array_intersect($tf($fl['id']), [$fwB, $fwN]),
+    "naming customer B, or the whole fleet, reaches only customer A's firewalls");
+$_SESSION = $U['readonly'];
+$n0 = (int)db()->query('SELECT COUNT(*) FROM emergency_blocks')->fetchColumn();
+$rc = emergency_block_create(['value' => '185.220.114.8', 'scope_type' => 'fleet', 'scope_ids' => []] + $base);
+$rr = emergency_block_remove($cs['id']);
+T::ok(!$rc['ok'] && $n0 === (int)db()->query('SELECT COUNT(*) FROM emergency_blocks')->fetchColumn(), 'the library refuses a block from a role without security.emergency_block');
+T::ok(!$rr['ok'] && db()->query("SELECT status FROM emergency_blocks WHERE id = {$cs['id']}")->fetchColumn() === 'active', 'and refuses an undo from it');
+$r = call_endpoint('audit_log.php', ['method' => 'GET', 'session' => $U['technician'], 'get' => ['q' => 'Emergency block']]);
+T::ok($r['status'] === 200 && !str_contains($r['body'], $hostB) && !str_contains($r['body'], '185.220.111.5') && !str_contains($r['body'], '185.220.112.5')
+      && !str_contains($r['body'], '185.220.113.5'), "the audit log shows the technician nothing about customer B's blocks or firewalls");
+T::ok(str_contains($r['body'], '185.220.110.5') && str_contains($r['body'], $host1), "but does show the technician's own firewalls' entries");
+$r = call_endpoint('audit_log.php', ['method' => 'GET', 'session' => $U['admin'], 'get' => ['q' => 'Emergency block']]);
+T::ok(str_contains($r['body'], '185.220.111.5') && str_contains($r['body'], $hostB), 'an administrator still sees every entry');
+
+T::group('Undo waits for each firewall; failed removals are retried, then raise an incident');
+$_SESSION = $U['admin'];
+$rb = emergency_block_create(['value' => '185.220.115.5', 'scope_type' => 'firewall', 'scope_ids' => [$fw1, $fw2]] + $base);
+eb_complete((int)eb_target($rb['id'], $fw1)['command_id'], "OPNMGR_EMERGENCY=ok\n");
+eb_complete((int)eb_target($rb['id'], $fw2)['command_id'], "OPNMGR_EMERGENCY=ok\n");
+emergency_reconcile();
+$bst = fn() => (string)db()->query("SELECT status FROM emergency_blocks WHERE id = {$rb['id']}")->fetchColumn();
+T::ok(emergency_block_remove($rb['id'])['ok'] && $bst() === 'removing', "after undo the block is 'removing', not 'removed', until the firewalls confirm");
+eb_complete((int)eb_target($rb['id'], $fw1)['remove_command_id'], "OPNMGR_EMERGENCY_REMOVE=ok\n");
+eb_complete((int)eb_target($rb['id'], $fw2)['remove_command_id'], "OPNMGR_EMERGENCY_REMOVE=failed the table still contains the entry\n");
+emergency_reconcile();
+$t2 = eb_target($rb['id'], $fw2);
+T::ok(eb_target($rb['id'], $fw1)['status'] === 'removed' && $t2['status'] === 'remove_failed' && $bst() === 'removing',
+    "one confirmation and one failure: the failed firewall is 'remove_failed' and the block stays 'removing'");
+T::ok((int)($t2['remove_attempts'] ?? 0) === 1 && !empty($t2['next_retry_at']) && str_contains((string)($t2['last_error'] ?? ''), 'still contains'),
+    'the failure is counted, its reason kept, and a retry scheduled');
+$r = call_endpoint('security_emergency.php', ['method' => 'GET', 'session' => $U['admin']]);
+$host2 = (string)db()->query("SELECT hostname FROM firewalls WHERE id = {$fw2}")->fetchColumn();
+T::ok(str_contains($r['body'], 'Removal failed — still blocked on ' . $host2) && str_contains($r['body'], 'value="retry"'), 'the page says where it is still blocked and offers Retry');
+$r = call_endpoint('security_emergency.php', ['method' => 'GET', 'session' => $U['technician']]);
+T::ok(!str_contains($r['body'], $hostB), "the page shows a technician no firewall of customer B");
+$_SESSION = $U['technician'];
+$_SESSION = $U['admin'];
+emergency_block_remove($mc['id']);
+db()->exec("UPDATE emergency_block_targets SET status = 'remove_failed', next_retry_at = NULL, remove_attempts = 5 WHERE block_id = {$mc['id']} AND firewall_id = {$fwB}");
+$_SESSION = $U['technician'];
+$rt = $fn('emergency_block_retry', $mc['id']);
+T::ok(is_array($rt) && !$rt['ok'] && (int)db()->query("SELECT COUNT(*) FROM firewall_commands WHERE action = 'emergency_unblock' AND firewall_id = {$fwB}
+       AND JSON_EXTRACT(parameters, '$.block_id') = {$mc['id']}")->fetchColumn() === 1, "a technician cannot retry a removal that reaches customer B");
+$_SESSION = $U['admin'];
+$delays = array_map(fn($n) => $fn('emergency_retry_delay', $n), [1, 2, 3, 4, 10]);
+T::eq([60, 120, 240, 480, 3600], $delays, 'retries back off exponentially (1, 2, 4, 8 minutes), capped at an hour');
+// Drive the automatic retries: each one ends without a result line (cancelled, failed, vanished).
+$unblocks = fn() => (int)db()->query("SELECT COUNT(*) FROM firewall_commands WHERE action = 'emergency_unblock' AND firewall_id = {$fw2}
+                                      AND JSON_EXTRACT(parameters, '$.block_id') = {$rb['id']}")->fetchColumn();
+$ends = ['cancelled', 'failed', 'cancelled', 'failed'];
+foreach ($ends as $i => $end) {
+    db()->exec("UPDATE emergency_block_targets SET next_retry_at = DATE_SUB(NOW(), INTERVAL 1 SECOND) WHERE block_id = {$rb['id']} AND firewall_id = {$fw2}");
+    emergency_reconcile();
+    $t2 = eb_target($rb['id'], $fw2);
+    T::ok($t2['status'] === 'removing' && (int)$t2['remove_attempts'] === $i + 2, 'automatic retry ' . ($i + 1) . ' sends the removal again (attempt ' . ($i + 2) . ')');
+    db()->prepare("UPDATE firewall_commands SET status = ?, result = NULL WHERE id = ?")->execute([$end, (int)$t2['remove_command_id']]);
+    emergency_reconcile();
+    T::ok(eb_target($rb['id'], $fw2)['status'] === 'remove_failed' && $bst() === 'removing', "a removal command that ended {$end} without a result counts as a failure");
+}
+$t2 = eb_target($rb['id'], $fw2);
+T::ok((int)$t2['remove_attempts'] === 5 && $t2['next_retry_at'] === null && $unblocks() === 5, 'after 5 attempts the automatic retries stop');
+db()->exec("UPDATE emergency_blocks SET expires_at = DATE_SUB(NOW(), INTERVAL 1 MINUTE) WHERE id = {$rb['id']}");
+emergency_reconcile();
+emergency_reconcile();
+T::ok($unblocks() === 5 && $bst() === 'removing' && eb_target($rb['id'], $fw2)['status'] === 'remove_failed',
+    'nothing more is sent, and expiry does not overwrite the pending removal');
+$inc = db()->query("SELECT * FROM alert_incidents WHERE alert_type = 'security.unblock_failed' AND firewall_id = {$fw2} AND object_key = 'emergency_block:{$rb['id']}'")->fetch(PDO::FETCH_ASSOC);
+T::ok($inc && $inc['status'] === 'open' && str_contains((string)$inc['title'], '185.220.115.5'), 'an incident is raised when the retries are exhausted');
+T::ok(isset(ALERT_TYPES['security.unblock_failed']) && isset(alert_policy_catalogue()['security.unblock_failed']), 'the incident type is registered and configurable');
+$src = (string)file_get_contents(TEST_ROOT . '/inc/security/emergency.php');
+preg_match_all("/alert_raise\('([a-z_]+\.[a-z_]+)'/", $src, $rm);
+T::ok($rm[1] && !array_diff($rm[1], array_keys(ALERT_TYPES)) && !array_diff($rm[1], array_keys(alert_policy_catalogue())), 'every type emergency blocking raises is in ALERT_TYPES and the policy catalogue');
+// A manual retry from the page, then the firewall confirms.
+$r = call_endpoint('security_emergency.php', ['method' => 'POST', 'session' => $U['admin'], 'post' => ['csrf' => str_repeat('e', 64), 'action' => 'retry', 'block_id' => $rb['id']]]);
+$t2 = eb_target($rb['id'], $fw2);
+T::ok($t2['status'] === 'removing' && (int)$t2['remove_attempts'] === 1 && $unblocks() === 6, 'Retry on the page sends the removal again and starts a fresh round');
+emergency_reconcile();
+T::eq('removing', $bst(), 'still not removed before the firewall answers');
+eb_complete((int)$t2['remove_command_id'], "OPNMGR_EMERGENCY_REMOVE=ok\n");
+emergency_reconcile();
+$inc = db()->query("SELECT status FROM alert_incidents WHERE id = " . (int)($inc['id'] ?? 0))->fetchColumn();
+T::ok(eb_target($rb['id'], $fw2)['status'] === 'removed' && $bst() === 'removed', "the block is 'removed' once every firewall confirmed");
+T::eq('resolved', $inc, 'and the incident resolves');
+// A removal that cannot even be queued (the firewall left the lab list) is a failure too, and is retried.
+$qb = emergency_block_create(['value' => '185.220.116.5', 'scope_type' => 'firewall', 'scope_ids' => [$fw2]] + $base);
+eb_complete((int)eb_target($qb['id'], $fw2)['command_id'], "OPNMGR_EMERGENCY=ok\n");
+emergency_reconcile();
+eb_setting('policy_apply_lab_firewall_ids', "{$fw1},{$fwB},{$plain},{$fwN}");
+emergency_block_remove($qb['id']);
+$tq = eb_target($qb['id'], $fw2);
+T::ok($tq['status'] === 'remove_failed' && $tq['remove_command_id'] === null && str_contains((string)$tq['last_error'], 'could not be queued')
+      && db()->query("SELECT status FROM emergency_blocks WHERE id = {$qb['id']}")->fetchColumn() === 'removing', 'a removal that cannot be queued leaves the block removing, with a retry');
+eb_setting('policy_apply_lab_firewall_ids', "{$fw1},{$fw2},{$fwB},{$plain},{$fwN}");
+db()->exec("UPDATE emergency_block_targets SET next_retry_at = DATE_SUB(NOW(), INTERVAL 1 SECOND) WHERE block_id = {$qb['id']}");
+emergency_reconcile();
+eb_complete((int)eb_target($qb['id'], $fw2)['remove_command_id'], "OPNMGR_EMERGENCY_REMOVE=ok\n");
+emergency_reconcile();
+T::eq('removed', db()->query("SELECT status FROM emergency_blocks WHERE id = {$qb['id']}")->fetchColumn(), 'and the retry completes it once the firewall can be reached');
+$acts = db()->query("SELECT action, firewall_id, actor_type, metadata FROM audit_log WHERE object_type = 'emergency_block' AND object_id = '{$rb['id']}'")->fetchAll(PDO::FETCH_ASSOC);
+$names = array_unique(array_column($acts, 'action'));
+foreach (['security.emergency.block', 'security.emergency.unblock', 'security.emergency.unblock.sent', 'security.emergency.unblock.failed',
+          'security.emergency.unblock.gave_up', 'security.emergency.retry', 'security.emergency.unblock.confirmed', 'security.emergency.removed'] as $a) {
+    T::ok(in_array($a, $names, true), "audited: {$a}");
+}
+T::ok((bool)array_filter($acts, fn($a) => $a['action'] === 'security.emergency.unblock.sent' && $a['actor_type'] === 'system'), 'automatic retries are audited as the system');
+T::ok(!array_filter($acts, fn($a) => str_starts_with($a['action'], 'security.emergency.unblock.') && (int)$a['firewall_id'] === 0),
+    'each firewall step is audited against that firewall (so the audit view scopes it)');
 
 exit(T::summary());

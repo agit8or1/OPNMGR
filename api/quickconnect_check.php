@@ -19,6 +19,7 @@ if (!$firewall_id) {
     echo json_encode(['has_requests' => false]);
     exit;
 }
+require_firewall_scope($firewall_id);
 
 // Only connect to DB if we have a valid firewall ID
 try {

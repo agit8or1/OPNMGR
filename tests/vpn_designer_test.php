@@ -77,7 +77,10 @@ T::eq([[1, 2, 'link']], $p(['type' => 'point_to_point', 'nodes' => [1, 2]]), 'po
 T::ok(!vpn_design_pairs(['type' => 'point_to_point', 'nodes' => [1, 2, 3]])['ok'], 'point to point needs exactly two');
 T::eq([[9, 1, 'spoke'], [9, 2, 'spoke'], [9, 3, 'spoke']], $p(['type' => 'hub_spoke', 'hub' => 9, 'nodes' => [1, 2, 3, 9]]), 'hub and spoke: hub to each spoke');
 T::eq(6, count($p(['type' => 'full_mesh', 'nodes' => [1, 2, 3, 4]])), 'full mesh of four: six links');
-T::eq([[1, 3, 'mesh']], $p(['type' => 'partial_mesh', 'pairs' => ['1-3', '3-1', '2-2']]), 'partial mesh: chosen pairs, duplicates and self-links dropped');
+T::eq([[1, 3, 'mesh']], $p(['type' => 'partial_mesh', 'pairs' => ['1-3']]), 'partial mesh: the chosen pairs');
+// 3.119.0: duplicate and self pairs are refused with a reason instead of being dropped silently.
+T::ok(!vpn_design_pairs(['type' => 'partial_mesh', 'pairs' => ['1-3', '3-1']])['ok'] && !vpn_design_pairs(['type' => 'partial_mesh', 'pairs' => ['2-2']])['ok'],
+    'partial mesh: duplicate and self pairs are refused');
 T::eq([[8, 1, 'primary'], [9, 1, 'backup'], [8, 2, 'primary'], [9, 2, 'backup']], $p(['type' => 'primary_backup', 'hub' => 8, 'hub_backup' => 9, 'nodes' => [1, 2, 8, 9]]),
     'primary and backup: every site linked to both hubs');
 T::ok(!vpn_design_pairs(['type' => 'full_mesh', 'nodes' => range(1, 8)])['ok'], 'a design is capped at ' . VPN_DESIGN_MAX_LINKS . ' links (8-site mesh is 28)');
@@ -168,20 +171,24 @@ T::ok(str_contains($r['body'], 'Planned') && str_contains($r['body'], '/policy_d
 // ---------------------------------------------------------------------------------------------------------------------
 T::group('Saved designs and layout (3.114.0)');
 $name = 'vd-test-' . bin2hex(random_bytes(3));
-$sv = vpn_design_save($name, ['type' => 'hub_spoke', 'hub' => $hub, 'nodes' => [$s1, $s2, 'x'], 'spoke_to_spoke' => 1, 'pairs' => ['1-2', 'bad']],
-                      json_encode([$hub => [100, 200], $s1 => [9999, -5], 'evil' => [1, 2]]), 'tester');
+// 3.119.0: junk in the input or the layout is refused, not silently dropped.
+T::ok(!vpn_design_save($name, ['type' => 'hub_spoke', 'hub' => $hub, 'nodes' => [$s1, $s2, 'x']], null, 'tester')['ok'], 'a malformed firewall id is refused');
+T::ok(!vpn_design_save($name, ['type' => 'hub_spoke', 'hub' => $hub, 'nodes' => [$s1, $s2]], json_encode(['evil' => [1, 2]]), 'tester')['ok'], 'a malformed layout is refused');
+$sv = vpn_design_save($name, ['type' => 'hub_spoke', 'hub' => $hub, 'nodes' => [$s1, $s2], 'spoke_to_spoke' => 1],
+                      json_encode([$hub => [100, 200], $s1 => [9999, -5]]), 'tester');
 T::ok($sv['ok'], 'a design is saved');
 $row = array_values(array_filter(vpn_design_list(), fn($d) => $d['name'] === $name))[0] ?? null;
-T::ok($row && $row['design']['hub'] === $hub && $row['design']['nodes'] === [$s1, $s2] && $row['design']['spoke_to_spoke'] === true && $row['design']['pairs'] === ['1-2'],
-    'its inputs come back normalised (junk dropped)');
-T::eq([(string)$hub => [100, 200], (string)$s1 => [720, 0]], array_map(fn($xy) => array_map('intval', $xy), $row['layout'] ?? []), 'the layout is kept, clamped to the diagram, junk dropped');
-T::ok(vpn_design_save($name, ['type' => 'point_to_point', 'nodes' => [$s1, $s2]], null, 'tester')['ok']
-      && count(array_filter(vpn_design_list(), fn($d) => $d['name'] === $name)) === 1, 'saving under the same name overwrites');
+T::ok($row && $row['design']['hub'] === $hub && $row['design']['nodes'] === [$s1, $s2] && $row['design']['spoke_to_spoke'] === true && $row['design']['pairs'] === [],
+    'its inputs come back normalised');
+T::eq([(string)$hub => [100, 200], (string)$s1 => [720, 0]], array_map(fn($xy) => array_map('intval', $xy), $row['layout'] ?? []), 'the layout is kept, clamped to the diagram');
+T::ok(!vpn_design_save($name, ['type' => 'point_to_point', 'nodes' => [$s1, $s2]], null, 'tester')['ok'], 'saving under an existing name without overwrite is refused (3.119.0)');
+T::ok(vpn_design_save($name, ['type' => 'point_to_point', 'nodes' => [$s1, $s2]], null, 'tester', ['overwrite' => true, 'visibility' => 'customer_read'])['ok']
+      && count(array_filter(vpn_design_list(), fn($d) => $d['name'] === $name)) === 1, 'saving under the same name with overwrite replaces it');
 T::ok(!vpn_design_save('', ['type' => 'hub_spoke'], null, 'tester')['ok'] && !vpn_design_save('<b>', ['type' => 'hub_spoke'], null, 'tester')['ok'], 'a name is required and markup refused');
 $id = (int)db()->query('SELECT id FROM vpn_designs WHERE name = ' . db()->quote($name))->fetchColumn();
 $r = call_endpoint('vpn_designer.php', ['method' => 'GET', 'session' => $U['readonly'], 'get' => ['design' => $id]]);
 T::ok($r['status'] === 200 && str_contains($r['body'], '<svg') && str_contains($r['body'], 'class="vd-node"') && !str_contains($r['body'], 'value="save"'),
-    'opening a saved design previews it with draggable sites; read-only users cannot save');
+    'opening a design shared with them previews it with draggable sites; read-only users cannot save');
 $n = (int)db()->query('SELECT COUNT(*) FROM vpn_designs')->fetchColumn();
 call_endpoint('vpn_designer.php', ['method' => 'POST', 'session' => $U['readonly'], 'post' => ['csrf' => str_repeat('d', 64), 'action' => 'save', 'design_name' => $name . 'x', 'type' => 'hub_spoke', 'hub' => $hub, 'nodes' => [$s1]]]);
 call_endpoint('vpn_designer.php', ['method' => 'POST', 'session' => $U['readonly'], 'post' => ['csrf' => str_repeat('d', 64), 'action' => 'delete_design', 'design_id' => $id]]);

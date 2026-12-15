@@ -7,6 +7,9 @@ require_once __DIR__ . '/../inc/bootstrap.php';
 require_once __DIR__ . '/../inc/backup_storage.php';
 
 requireLogin();
+// A backup is the firewall's whole config.xml, secrets included: operators
+// only, and only for firewalls inside the user's customer scope.
+require_permission('backup.download');
 
 $backup_id = (int)($_GET['id'] ?? 0);
 
@@ -27,6 +30,11 @@ try {
     $stmt->execute([$backup_id]);
     $backup = $stmt->fetch(PDO::FETCH_ASSOC);
     
+    // A backup of a firewall outside the user's scope answers exactly like one
+    // that does not exist, so ids cannot be probed.
+    if ($backup && scope_firewall_denied((int)$backup['firewall_id'])) {
+        $backup = false;
+    }
     if (!$backup) {
         http_response_code(404);
         echo 'Backup not found';

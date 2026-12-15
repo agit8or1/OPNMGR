@@ -44,6 +44,7 @@ function handle_get_key_status() {
         echo json_encode(['success' => false, 'message' => 'Missing firewall_id']);
         return;
     }
+    require_firewall_scope($firewall_id);
     
     try {
         // Get SSH keys from database
@@ -114,6 +115,7 @@ function handle_post_action() {
         echo json_encode(['success' => false, 'message' => 'Missing firewall_id']);
         return;
     }
+    require_firewall_scope($firewall_id);
     
     try {
         if ($action === 'regenerate') {

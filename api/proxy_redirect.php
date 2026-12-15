@@ -11,6 +11,7 @@ if (!$firewall_id) {
     echo "Firewall not found";
     exit;
 }
+require_firewall_scope($firewall_id);
 
 // Get firewall details
 $stmt = db()->prepare("SELECT hostname, ip_address FROM firewalls WHERE id = ?");

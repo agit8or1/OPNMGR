@@ -19,6 +19,20 @@ $action = $_GET['action'] ?? $_POST['action'] ?? '';
 // tunnels and nginx configuration (3.80.3).
 require_permission($action === 'status' ? 'firewall.view' : 'tunnel.close');
 
+// This is the system-wide tunnel view: it lists and kills processes by PID,
+// across every customer. A user limited to some customers may not use it, and
+// resetting everything is for an administrator only.
+if ($action === 'reset_all' && !isAdmin()) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'error' => 'Administrator access required']);
+    exit;
+}
+if (scope_customer_ids() !== null) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'error' => 'This view covers every customer; your access is limited to some']);
+    exit;
+}
+
 // CSRF validation for POST requests
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!csrf_verify($_POST['csrf_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? ''))) {

@@ -11,6 +11,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['edit_firewall'])) {
         $message = '<div class="alert alert-danger">CSRF verification failed.</div>';
     } else {
         $edit_id = (int)$_POST['firewall_id'];
+        require_firewall_scope($edit_id);
         $hostname = trim($_POST['hostname'] ?? '');
         $ip_address = trim($_POST['ip_address'] ?? '');
         $wan_ip = trim($_POST['wan_ip'] ?? '');
@@ -46,6 +47,7 @@ if (!$id) {
     header('Location: /firewalls.php');
     exit;
 }
+require_firewall_scope($id);
 
 try {
     $stmt = db()->prepare('
@@ -71,7 +73,9 @@ try {
     $stmt = db()->query('SELECT id, name, color FROM tags ORDER BY name');
     $all_tags = $stmt->fetchAll(PDO::FETCH_ASSOC);
     
-    $stmt = db()->query('SELECT id, name FROM customers ORDER BY name');
+    [$custScope, $custParams] = scope_sql('id');
+    $stmt = db()->prepare("SELECT id, name FROM customers WHERE {$custScope} ORDER BY name");
+    $stmt->execute($custParams);
     $all_customers = $stmt->fetchAll(PDO::FETCH_ASSOC);
     
 } catch (Exception $e) {

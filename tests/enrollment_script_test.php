@@ -9,6 +9,10 @@
  * header, and executes a rendered installer's assignments under sh to prove
  * substituted values stay data.
  *
+ * The installer and its enrolment callbacks have since been retired: the
+ * endpoint groups now prove they refuse everything without consuming a token.
+ * The renderer is still exercised so it stays safe if it is ever revived.
+ *
  *   tests/lib/make_test_db.sh && DB_NAME=opnsense_fw_test php tests/enrollment_script_test.php
  */
 
@@ -121,46 +125,35 @@ T::ok(!enrollment_token_claim(mk_token('DATE_SUB(NOW(), INTERVAL 1 MINUTE)')), '
 T::ok(!enrollment_token_claim('$(id)'), 'a malformed token cannot be claimed');
 
 // ===========================================================================
-T::group('Every installer endpoint (HTTP)');
+T::group('Every installer endpoint (HTTP): retired');
+// The legacy installer is retired (inc/enrollment_script.php): every address
+// answers 410 with a script that only exits, whatever the token - a live one
+// included - and nothing from the request is echoed back.
 $liveHttp = mk_token();
 foreach ($endpoints as [$script, $extra]) {
     foreach (['command substitution', 'quote breakout', 'too short'] as $label) {
         $res = call_endpoint($script, ['method' => 'GET', 'get' => $extra + ['token' => $hostile[$label]]]);
-        T::ok($res['status'] === 400 && !str_contains($res['body'], 'touch'), "{$script}: {$label} refused ({$res['status']})");
+        T::ok($res['status'] === 410 && !str_contains($res['body'], 'touch'), "{$script}: {$label} refused ({$res['status']})");
     }
-    $res = call_endpoint($script, ['method' => 'GET', 'get' => $extra + ['token' => $unknown]]);
-    T::eq(404, $res['status'], "{$script}: unknown token refused");
-    $res = call_endpoint($script, ['method' => 'GET', 'get' => $extra + ['token' => mk_token('DATE_SUB(NOW(), INTERVAL 1 MINUTE)')]]);
-    T::eq(404, $res['status'], "{$script}: expired token refused");
-    $res = call_endpoint($script, ['method' => 'GET', 'get' => $extra + ['token' => mk_token('DATE_ADD(NOW(), INTERVAL 1 HOUR)', 1)]]);
-    T::eq(404, $res['status'], "{$script}: used token refused");
-
     $res = call_endpoint($script, ['method' => 'GET', 'get' => $extra + ['token' => $liveHttp],
                                    'headers' => ['Host' => 'evil.example']]);
-    T::ok($res['status'] === 200 && str_contains($res['body'], "ENROLLMENT_TOKEN='{$liveHttp}'"),
-          "{$script}: a live token gets the validated installer ({$res['status']}) " . substr($res['stderr'] ?? '', 0, 120));
-    T::ok(!str_contains($res['body'], 'evil.example') && str_contains($res['body'], "PANEL_URL='https://127.0.0.1'"),
-          "{$script}: the manager URL comes from configuration, not the Host header");
+    T::ok($res['status'] === 410 && !str_contains($res['body'], $liveHttp) && !str_contains($res['body'], 'ENROLLMENT_TOKEN')
+          && str_contains($res['body'], "exit 1"),
+          "{$script}: a live token gets no installer ({$res['status']})");
+    T::ok(!str_contains($res['body'], 'evil.example'), "{$script}: nothing from the request is reflected");
 }
+T::ok(enrollment_token_state($liveHttp)['ok'], 'refusing the installer does not consume the token');
 T::ok(!file_exists($marker), 'no endpoint test executed a payload');
 
 // ===========================================================================
-T::group('Enrollment consumes the token once (api/enroll.php)');
+T::group('Legacy enrolment callbacks are retired (api/enroll.php, enroll_firewall*.php)');
 $t = mk_token();
-$body = ['token' => $t, 'hostname' => '__enroll_test_a', 'hardware_id' => 'mac-02:00:00:00:00:01'];
-$a = call_endpoint('api/enroll.php', ['body' => $body]);
-T::ok($a['status'] === 200 && ($a['json']['success'] ?? false), 'first enrollment succeeds');
-$b = call_endpoint('api/enroll.php', ['body' => ['hostname' => '__enroll_test_b'] + $body]);
-T::eq(404, $b['status'], 'the same token is refused the second time');
-$c = call_endpoint('api/enroll.php', ['body' => ['token' => mk_token('DATE_ADD(NOW(), INTERVAL 1 HOUR)', 1), 'hostname' => '__enroll_test_c']]);
-T::eq(404, $c['status'], 'a token marked used elsewhere is refused (previously only expiry was checked)');
-$d = call_endpoint('api/enroll.php', ['body' => ['token' => '$(id)', 'hostname' => '__enroll_test_d']]);
-T::eq(400, $d['status'], 'a malformed token is refused');
-
-$t2 = mk_token();
-$e = call_endpoint('enroll_firewall.php', ['body' => ['token' => $t2, 'hostname' => '__enroll_test_e', 'ip_address' => '10.0.0.5']]);
-T::ok($e['json']['success'] ?? false, 'legacy JSON enrollment succeeds once');
-$f = call_endpoint('enroll_firewall.php', ['body' => ['token' => $t2, 'hostname' => '__enroll_test_f', 'ip_address' => '10.0.0.6']]);
-T::ok(!($f['json']['success'] ?? true), 'and refuses the token the second time');
+$body = ['token' => $t, 'hostname' => '__enroll_test_a', 'hardware_id' => 'mac-02:00:00:00:00:01', 'ip_address' => '10.0.0.5'];
+foreach (['api/enroll.php', 'enroll_firewall.php', 'enroll_firewall_new.php'] as $script) {
+    $r = call_endpoint($script, ['body' => $body]);
+    T::ok($r['status'] === 410 && ($r['json']['success'] ?? null) === false, "{$script}: a live token is refused ({$r['status']})");
+}
+T::ok(enrollment_token_state($t)['ok'], 'the token is not consumed by the refusals');
+T::eq(0, (int)db()->query("SELECT COUNT(*) FROM firewalls WHERE hostname LIKE '__enroll_test_%'")->fetchColumn(), 'and no firewall was created');
 
 exit(T::summary());

@@ -18,7 +18,9 @@ if (!$firewall_id) {
     exit;
 }
 
-// Verify user has access to this firewall
+// Verify user has access to this firewall: inside the user's customer scope
+// (404, like every other firewall endpoint), and present.
+require_firewall_scope($firewall_id);
 $stmt = db()->prepare('SELECT id FROM firewalls WHERE id = ?');
 $stmt->execute([$firewall_id]);
 if (!$stmt->fetch()) {

@@ -11,8 +11,8 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
-if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-14'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Firewall details tab markup'); }
+if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-15'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Authorisation hardening'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,26 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.119.0',
+            'date' => '2026-12-15',
+            'type' => 'minor',
+            'title' => 'Authorisation hardening',
+            'changes' => [
+                'SECURITY: Customer scope is now enforced on every page and API endpoint that takes a firewall, backup, command, customer, design or block id, and on fleet lists, search, monitoring, health, audit log and dashboards; another customer\'s objects answer exactly like missing ones',
+                'SECURITY: Saved VPN designs belong to their customers and their creator, with explicit sharing (private, team view, team edit); names are unique per customer (migration 0064)',
+                'SECURITY: Backup downloads require the backup download permission; configuration search and drift never show or match secret values',
+                'SECURITY: Bulk operations, customer assignment and policy template variables and assignments check customer scope; global template variables are administrator-only',
+                'SECURITY: Threat-feed downloads never pass API keys or credentials to another site on a redirect; redirects are validated and the whole download has one deadline',
+                'SECURITY: The SSH key deployment action can no longer be queued from the web; the legacy one-command installer is retired; enrolment cannot take over a firewall whose agent is active; one-time restore and policy downloads are single-use under concurrency',
+                'SECURITY: The Snyk token is no longer visible on process command lines; Snyk scan output is for administrators; the Gemini API key travels in a header',
+                'CHANGED: Undoing an emergency block waits for every firewall to confirm; failed removals are retried automatically and raise an incident if they keep failing (migration 0065)',
+                'CHANGED: The VPN designer refuses oversized or malformed designs before generating anything',
+                'FIXED: The speed-test, latency and blocked-traffic alert conditions could never open an incident',
+                'FIXED: The self-update wrapper reported success after a failed file sync; Snyk scans that failed showed as clean',
+                'ADDED: Code coverage report in CI; tests for charts, Snyk scans and the in-app update',
+            ]
+        ],
         [
             'version' => '3.118.1',
             'date' => '2026-12-14',

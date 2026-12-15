@@ -13,6 +13,7 @@ if (!$firewall_id) {
     echo json_encode(['success' => false, 'error' => 'Firewall ID required']);
     exit;
 }
+require_firewall_scope($firewall_id);
 
 try {
     // Get or create AI settings for this firewall

@@ -2,7 +2,9 @@
 /**
  * Security Center > Emergency blocking (3.98.0). Enter an address or network, choose where and for how long, give a
  * reason; review the firewalls it reaches, which are ready and any conflicts; then block. Each firewall's state is
- * shown until it confirms; undo is one click. Linked from the dashboard, the Security Center, firewall and customer
+ * shown until it confirms; undo is one click, and the block stays "Removing" until every firewall confirms the removal
+ * (failed removals are retried automatically and can be retried here). Only firewalls in the user's customer scope are
+ * listed under a block (inc/security/emergency.php). Linked from the dashboard, the Security Center, firewall and customer
  * pages, IP lookup and incidents with the address and scope filled in.
  */
 require_once __DIR__ . '/inc/bootstrap.php';
@@ -49,6 +51,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($action === 'undo') {
         $r = emergency_block_remove((int)($_POST['block_id'] ?? 0));
         [$notice, $noticeType] = $r['ok'] ? ['Undo sent. Each firewall confirms the removal below.', 'success'] : [$r['error'], 'danger'];
+    } elseif ($action === 'retry') {
+        $r = emergency_block_retry((int)($_POST['block_id'] ?? 0));
+        [$notice, $noticeType] = $r['ok'] ? ['Removal sent again to ' . $r['queued'] . ' firewall(s). Each confirms below.', 'success'] : [$r['error'], 'danger'];
     }
 }
 
@@ -63,9 +68,9 @@ $fq = db()->prepare("SELECT f.id, f.hostname, c.name AS customer_name FROM firew
 $fq->execute($fw_p);
 $firewalls = $fq->fetchAll(PDO::FETCH_ASSOC);
 $tone = ['enforced' => 'success', 'queued' => 'warning', 'removing' => 'warning', 'failed' => 'danger', 'refused' => 'danger', 'not_ready' => 'neutral',
-         'removed' => 'neutral', 'expired' => 'neutral'];
+         'remove_failed' => 'danger', 'removed' => 'neutral', 'expired' => 'neutral'];
 $word = ['enforced' => 'Enforced', 'queued' => 'Waiting for the firewall', 'removing' => 'Removing', 'failed' => 'Failed', 'refused' => 'Refused',
-         'not_ready' => 'Not ready', 'removed' => 'Removed', 'expired' => 'Expired'];
+         'not_ready' => 'Not ready', 'remove_failed' => 'Removal failed', 'removed' => 'Removed', 'expired' => 'Expired'];
 $csrf = csrf_token();
 $page_title = 'Emergency blocking';
 include __DIR__ . '/inc/header.php';
@@ -141,12 +146,21 @@ include __DIR__ . '/inc/header.php';
           <td class="font-monospace"><?= $h($b['value']) ?><div class="small"><?= $h(ucfirst($b['status'])) ?> · <?= $h($b['created_by']) ?></div></td>
           <td class="small"><?= $b['expires_at'] ? $h($b['expires_at']) : 'Permanent' ?></td>
           <td class="small"><?= $h($b['reason']) ?><?= $b['ticket'] ? '<div class="text-muted">Ticket ' . $h($b['ticket']) . '</div>' : '' ?></td>
-          <td class="small"><?php foreach ($b['targets'] as $t): ?><div><span class="status-badge tone-<?= $tone[$t['status']] ?? 'neutral' ?>" title="<?= $h($t['detail']) ?>"><?= $h($word[$t['status']] ?? $t['status']) ?></span>
-            <?= $h($t['hostname']) ?></div><?php endforeach; ?></td>
-          <td class="text-end"><?php if ($can && $b['status'] === 'active'): ?>
+          <td class="small"><?php foreach ($b['targets'] as $t): ?><div><?php if ($t['status'] === 'remove_failed'): ?>
+            <span class="status-badge tone-danger" title="<?= $h($t['detail']) ?>">Removal failed — still blocked on <?= $h($t['hostname']) ?></span>
+            <div class="text-muted"><?= $h($t['last_error'] ?? '') ?> <?= $t['next_retry_at'] ? 'Next automatic retry ' . $h($t['next_retry_at']) . '.' : 'Automatic retries stopped after ' . (int)$t['remove_attempts'] . ' attempts.' ?></div>
+            <?php else: ?><span class="status-badge tone-<?= $tone[$t['status']] ?? 'neutral' ?>" title="<?= $h($t['detail']) ?>"><?= $h($word[$t['status']] ?? $t['status']) ?></span>
+            <?= $h($t['hostname']) ?><?php endif; ?></div><?php endforeach; ?></td>
+          <td class="text-end"><?php if ($can && $b['can_manage'] && $b['status'] === 'active'): ?>
             <form method="post" data-confirm="Undo the emergency block on <?= $h($b['value']) ?>?"><input type="hidden" name="csrf" value="<?= $h($csrf) ?>">
               <input type="hidden" name="action" value="undo"><input type="hidden" name="block_id" value="<?= (int)$b['id'] ?>">
-              <button class="btn btn-sm btn-secondary">Undo</button></form><?php endif; ?></td>
+              <button class="btn btn-sm btn-secondary">Undo</button></form>
+            <?php elseif ($can && $b['can_manage'] && $b['status'] === 'removing' && array_filter($b['targets'], fn($t) => $t['status'] === 'remove_failed')): ?>
+            <form method="post" data-confirm="Send the removal of <?= $h($b['value']) ?> again?"><input type="hidden" name="csrf" value="<?= $h($csrf) ?>">
+              <input type="hidden" name="action" value="retry"><input type="hidden" name="block_id" value="<?= (int)$b['id'] ?>">
+              <button class="btn btn-sm btn-danger">Retry removal</button></form>
+            <?php elseif ($can && !$b['can_manage'] && in_array($b['status'], ['active', 'removing'], true)): ?>
+            <span class="small text-muted">Also covers firewalls outside your access</span><?php endif; ?></td>
         </tr>
       <?php endforeach; ?>
       </tbody>

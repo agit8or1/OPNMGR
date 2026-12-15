@@ -33,6 +33,7 @@ try {
     }
     
     $firewall_id = (int)$input['firewall_id'];
+    require_firewall_scope($firewall_id);
     
     // Verify firewall exists
     $stmt = db()->prepare('SELECT id, hostname, status FROM firewalls WHERE id = ?');

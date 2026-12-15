@@ -940,19 +940,38 @@ function callAnthropic($api_key, $model, $prompt) {
 /**
  * Call Google Gemini API
  */
-function callGoogleGemini($api_key, $model, $prompt) {
-    $ch = curl_init("https://generativelanguage.googleapis.com/v1/models/{$model}:generateContent?key={$api_key}");
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_POST => true,
-        CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-        CURLOPT_POSTFIELDS => json_encode([
+/**
+ * The Gemini request, built without sending it (tests inspect it).
+ *
+ * The API key travels in the x-goog-api-key header. It used to be a ?key=
+ * query parameter, where it lands in any proxy or server access log and in
+ * error messages that quote the URL. The model name is path-encoded.
+ *
+ * @return array{url:string, headers:string[], body:string}
+ */
+function gemini_build_request(string $api_key, string $model, string $prompt): array {
+    return [
+        'url'     => 'https://generativelanguage.googleapis.com/v1/models/' . rawurlencode($model) . ':generateContent',
+        'headers' => ['Content-Type: application/json', 'x-goog-api-key: ' . $api_key],
+        'body'    => json_encode([
             'contents' => [
                 ['parts' => [['text' => $prompt]]]
             ]
-        ])
+        ]),
+    ];
+}
+
+function callGoogleGemini($api_key, $model, $prompt) {
+    $req = gemini_build_request((string)$api_key, (string)$model, (string)$prompt);
+    $ch = curl_init($req['url']);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_POST => true,
+        CURLOPT_HTTPHEADER => $req['headers'],
+        CURLOPT_POSTFIELDS => $req['body'],
     ]);
-    
+
+    // Errors carry the status only: never the URL, headers or the key.
     $response = curl_exec($ch);
     $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);

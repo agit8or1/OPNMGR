@@ -18,6 +18,7 @@
  */
 
 require_once __DIR__ . '/audit.php';
+require_once __DIR__ . '/scope.php';
 
 if (!function_exists('customers_scope_sql')) {
     /** scope_sql() for a customer id column; "1=1" without a session. @since 3.82.0 */
@@ -335,6 +336,15 @@ if (!function_exists('save_firewall_assignment')) {
             }
         } else {
             $siteId = null;
+        }
+
+        // A user limited to some customers may only assign their own firewalls,
+        // and only to one of their customers (directly or through the site).
+        // Otherwise moving another customer's firewall into their scope would
+        // hand it to them. CLI and system contexts are unrestricted.
+        if (scope_customer_ids() !== null
+            && (!scope_can_firewall($firewallId) || !scope_can_customer($customerId ?: null))) {
+            return ['ok' => false, 'error' => 'That customer or site is outside your customer scope'];
         }
 
         try {

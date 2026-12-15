@@ -109,7 +109,10 @@ $auth = $src('inc/agent_auth.php');
 check('first claim compares the token hardware_id', str_contains($auth, 'agent_first_claim_allowed($firewallId, $hardwareId)'));
 check('first-claim bind checks its row count', str_contains($auth, '$bind->rowCount() !== 1'));
 foreach (['api/enroll.php', 'enroll_firewall.php', 'enroll_firewall_new.php'] as $f) {
-    check("{$f} refuses to rewrite an enrolled firewall", str_contains($src($f), 'http_response_code(409)'));
+    // Since the legacy installer was retired these refuse every request
+    // (enrollment_legacy_refuse, tests/enrollment_hardening_test.php).
+    check("{$f} refuses to rewrite an enrolled firewall",
+        str_contains($src($f), 'http_response_code(409)') || str_contains($src($f), 'enrollment_legacy_refuse('));
 }
 check('reinstall command keeps the key out of the URL and argv',
     !str_contains($auth, 'api_key=$KEY') && str_contains($auth, 'curl -fsS --max-time 30 -H @-'));

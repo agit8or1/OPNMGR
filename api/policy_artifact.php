@@ -65,9 +65,18 @@ try {
         $deny(409, 'The artifact no longer matches the approved plan');
     }
 
-    // Burn the token before sending a byte.
-    db()->prepare('UPDATE policy_deployment_targets SET token_used_at = NOW(), fetch_token = NULL WHERE id = ? AND fetch_token = ?')
-        ->execute([$targetId, $token]);
+    // Burn the token before sending a byte. The conditional UPDATE is the
+    // single-use guarantee: two concurrent fetches can both pass the checks
+    // above, but only one of them matches the still-unused token here.
+    $burn = db()->prepare(
+        'UPDATE policy_deployment_targets SET token_used_at = NOW(), fetch_token = NULL
+          WHERE id = ? AND firewall_id = ? AND status = "applying"
+            AND fetch_token = ? AND token_used_at IS NULL'
+    );
+    $burn->execute([$targetId, $firewallId, $token]);
+    if ($burn->rowCount() !== 1) {
+        $deny(409, 'This token has already been used');
+    }
     audit_log_agent('policy.artifact.fetched', $firewallId, ['message' => 'Agent fetched the policy artifact',
         'metadata' => ['target_id' => $targetId, 'artifact_sha256' => $plan['artifact_sha256']]]);
 

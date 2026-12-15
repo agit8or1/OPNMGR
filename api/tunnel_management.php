@@ -19,6 +19,14 @@ $action = $_GET['action'] ?? '';
 require_permission(in_array($action, ['reset_all', 'kill_tunnel', 'cleanup_zombies'], true)
     ? 'tunnel.close' : 'firewall.view');
 
+// Resetting every tunnel reaches every customer's firewalls, so it is for an
+// administrator only; a technician closes their own sessions one at a time.
+if ($action === 'reset_all' && !isAdmin()) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'error' => 'Administrator access required']);
+    exit;
+}
+
 // CSRF validation for state-changing actions
 if (in_array($action, ['reset_all', 'kill_tunnel', 'cleanup_zombies'])) {
     $csrf_token = $_POST['csrf_token'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
@@ -53,8 +61,9 @@ switch ($action) {
 
 function listActiveTunnels() {
     try {
-        // Get all sessions from database
-        $stmt = db()->query("
+        // Sessions on firewalls inside the user's customer scope
+        [$scopeWhere, $scopeParams] = scope_sql('f.customer_id');
+        $stmt = db()->prepare("
             SELECT 
                 s.id,
                 s.firewall_id,
@@ -67,9 +76,11 @@ function listActiveTunnels() {
                 TIMESTAMPDIFF(MINUTE, s.created_at, NOW()) as age_minutes
             FROM ssh_access_sessions s
             LEFT JOIN firewalls f ON s.firewall_id = f.id
+            WHERE {$scopeWhere}
             ORDER BY s.created_at DESC
             LIMIT 50
         ");
+        $stmt->execute($scopeParams);
         $db_sessions = $stmt->fetchAll(PDO::FETCH_ASSOC);
         
         // Get running SSH tunnels
@@ -206,6 +217,10 @@ function killTunnel($session_id) {
         $stmt->execute([$session_id]);
         $session = $stmt->fetch(PDO::FETCH_ASSOC);
         
+        // Another customer's session answers like one that does not exist.
+        if ($session && scope_firewall_denied((int)$session['firewall_id'])) {
+            $session = false;
+        }
         if (!$session) {
             echo json_encode(['success' => false, 'error' => 'Session not found']);
             return;

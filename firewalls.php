@@ -32,8 +32,10 @@ if (!in_array($sort_order, ['ASC', 'DESC'])) {
 
 // Build query for firewalls - use main firewalls table for network data (corrected)
 // Only join primary agent to avoid duplicate rows
-$query = 'SELECT f.*, fa.agent_version, fa.status as agent_status, fa.last_checkin as agent_last_checkin, fa.opnsense_version FROM firewalls f LEFT JOIN firewall_agents fa ON f.id = fa.firewall_id AND fa.agent_type = \'primary\' WHERE 1=1';
-$params = array();
+// Customer scope (inc/scope.php): a scoped user sees only their customers' firewalls.
+[$scope_where, $scope_params] = scope_sql('f.customer_id');
+$query = 'SELECT f.*, fa.agent_version, fa.status as agent_status, fa.last_checkin as agent_last_checkin, fa.opnsense_version FROM firewalls f LEFT JOIN firewall_agents fa ON f.id = fa.firewall_id AND fa.agent_type = \'primary\' WHERE ' . $scope_where;
+$params = $scope_params;
 
 if (!empty($search)) {
     $query .= " AND (f.hostname LIKE ? OR f.ip_address LIKE ? OR f.customer_name LIKE ?)";
@@ -79,8 +81,8 @@ try {
 if ($sort_by === 'health') {
     // Get all results first without LIMIT for health calculation
     // Only join primary agent to avoid duplicate rows
-    $health_query = 'SELECT f.*, fa.agent_version, fa.status as agent_status, fa.last_checkin as agent_last_checkin, fa.opnsense_version FROM firewalls f LEFT JOIN firewall_agents fa ON f.id = fa.firewall_id AND fa.agent_type = \'primary\' WHERE 1=1';
-    $health_params = [];
+    $health_query = 'SELECT f.*, fa.agent_version, fa.status as agent_status, fa.last_checkin as agent_last_checkin, fa.opnsense_version FROM firewalls f LEFT JOIN firewall_agents fa ON f.id = fa.firewall_id AND fa.agent_type = \'primary\' WHERE ' . $scope_where;
+    $health_params = $scope_params;
     
     if (!empty($search)) {
         $health_query .= " AND (f.hostname LIKE ? OR f.ip_address LIKE ? OR f.customer_name LIKE ?)";

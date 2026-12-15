@@ -43,7 +43,9 @@ $atRisk = count(array_filter($secRows, fn($r) => in_array($r['band'], ['high', '
 $withProfile = count(array_filter($secRows, fn($r) => $r['profile'] !== null));
 $blocks = 0;
 try {
-    $blocks = (int)db()->query("SELECT COUNT(*) FROM emergency_blocks WHERE status = 'active' AND (expires_at IS NULL OR expires_at > NOW())")->fetchColumn();
+    // Scoped like the emergency blocking page: blocks with a target on a firewall the user may see.
+    require_once __DIR__ . '/inc/security/emergency.php';
+    $blocks = emergency_active_count();
 } catch (Throwable $e) {}
 $feedTrouble = 0;
 try {

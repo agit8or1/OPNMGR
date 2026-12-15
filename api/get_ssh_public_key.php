@@ -1,86 +1,93 @@
 <?php
 /**
  * Get SSH Public Key API
- * Returns the OPNManager server's SSH public key for a specific firewall
- * Used by the OPNManager Agent plugin during enrollment to enable SSH management
+ *
+ * Returns the public half of the per-firewall SSH key the manager already
+ * holds for a firewall, looked up by firewall_id or hardware_id.
+ *
+ * Read only. This used to generate and store a new keypair (writing a private
+ * key file and the firewall's ssh_private_key column) whenever none was found,
+ * on a GET any signed-in role could send for any firewall. Keys are created
+ * and deployed by scripts/manage_ssh_keys.php, which also installs the public
+ * half on the firewall and tests it; a key minted here was never deployed.
+ *
+ * The OPNsense agent plugin's enrolment (SettingsController::enrollAction)
+ * requests this URL without a session; it receives 401 here, logs it and
+ * carries on without installing a key, so enrolment does not
+ * depend on it.
  */
 require_once __DIR__ . '/../inc/bootstrap.php';
 
-require_once __DIR__ . '/../scripts/manage_ssh_keys.php';
-
 header('Content-Type: application/json');
+header('Cache-Control: no-store');
 requireLogin();
+require_permission('firewall.view');
 
-// Get firewall by hardware_id (from query param or POST)
-$hardware_id = trim($_GET['hardware_id'] ?? $_POST['hardware_id'] ?? '');
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
+    http_response_code(405);
+    echo json_encode(['success' => false, 'message' => 'Method not allowed']);
+    exit;
+}
 
-// If no hardware_id, try to get it from the referring enrollment
-// This endpoint is called right after enrollment, so we can look up by recent enrollment
-if (empty($hardware_id)) {
-    // Return error - need to know which firewall
-    echo json_encode([
-        'success' => false,
-        'message' => 'Missing hardware_id parameter'
-    ]);
+$firewall_id = (int)($_GET['firewall_id'] ?? 0);
+$hardware_id = trim((string)($_GET['hardware_id'] ?? ''));
+
+if ($firewall_id <= 0 && $hardware_id === '') {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'message' => 'Missing firewall_id or hardware_id parameter']);
     exit;
 }
 
 try {
-    // Look up firewall by hardware_id
-    $stmt = db()->prepare('SELECT id, hostname FROM firewalls WHERE hardware_id = ?');
-    $stmt->execute([$hardware_id]);
+    if ($firewall_id > 0) {
+        $stmt = db()->prepare('SELECT id, ssh_public_key FROM firewalls WHERE id = ?');
+        $stmt->execute([$firewall_id]);
+    } else {
+        $stmt = db()->prepare('SELECT id, ssh_public_key FROM firewalls WHERE hardware_id = ?');
+        $stmt->execute([$hardware_id]);
+    }
     $firewall = $stmt->fetch(PDO::FETCH_ASSOC);
 
+    // Unknown and out-of-scope firewalls get the same answer.
     if (!$firewall) {
-        echo json_encode([
-            'success' => false,
-            'message' => 'Firewall not found for this hardware_id'
-        ]);
+        http_response_code(404);
+        echo json_encode(['success' => false, 'error' => 'Firewall not found']);
         exit;
     }
-
     $firewall_id = (int)$firewall['id'];
-    $key_dir = '/var/www/opnsense/keys';
-    $private_key_file = "{$key_dir}/id_firewall_{$firewall_id}";
-    $public_key_file = "{$private_key_file}.pub";
+    require_firewall_scope($firewall_id);
 
-    // Check if key already exists
-    if (file_exists($public_key_file)) {
-        $public_key = trim(file_get_contents($public_key_file));
+    $public_key = trim((string)($firewall['ssh_public_key'] ?? ''));
+    if ($public_key === '') {
+        foreach (['/etc/opnmgr/keys', dirname(__DIR__) . '/keys'] as $dir) {
+            $file = "{$dir}/id_firewall_{$firewall_id}.pub";
+            if (is_readable($file)) {
+                $public_key = trim((string)file_get_contents($file));
+                if ($public_key !== '') {
+                    break;
+                }
+            }
+        }
+    }
+
+    if ($public_key === '' || !preg_match('#^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)) [A-Za-z0-9+/]+={0,3}( \S{1,128})?$#D', $public_key)) {
+        http_response_code(404);
         echo json_encode([
-            'success' => true,
-            'public_key' => $public_key,
+            'success'     => false,
             'firewall_id' => $firewall_id,
-            'message' => 'Existing key retrieved'
+            'message'     => 'No SSH key has been set up for this firewall yet',
         ]);
         exit;
     }
-
-    // Generate new key pair using the manage_ssh_keys function
-    $key_result = generate_ssh_keypair($firewall_id);
-
-    if (!$key_result['success']) {
-        echo json_encode([
-            'success' => false,
-            'message' => 'Failed to generate SSH key: ' . ($key_result['error'] ?? 'Unknown error')
-        ]);
-        exit;
-    }
-
-    // Store in database for future use
-    update_firewall_ssh_key($firewall_id, $key_result['private_key_base64'], $key_result['public_key']);
 
     echo json_encode([
-        'success' => true,
-        'public_key' => $key_result['public_key'],
+        'success'     => true,
+        'public_key'  => $public_key,
         'firewall_id' => $firewall_id,
-        'message' => 'New key generated'
+        'message'     => 'Existing key retrieved',
     ]);
-
-} catch (Exception $e) {
+} catch (Throwable $e) {
     error_log('get_ssh_public_key.php error: ' . $e->getMessage());
-    echo json_encode([
-        'success' => false,
-        'message' => 'Internal server error'
-    ]);
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => 'Internal server error']);
 }

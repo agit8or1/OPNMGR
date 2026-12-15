@@ -37,6 +37,7 @@ if (!$firewall_id || $command_type === '' || $target === '') {
     echo json_encode(['success' => false, 'error' => 'Missing required parameters']);
     exit;
 }
+require_firewall_scope($firewall_id);
 
 if (!in_array($command_type, ['ping', 'traceroute'], true)) {
     echo json_encode(['success' => false, 'error' => 'Invalid command type']);

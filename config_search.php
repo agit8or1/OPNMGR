@@ -17,10 +17,21 @@ $query  = trim($_GET['q'] ?? '');
 $result = ['results' => [], 'scanned' => 0, 'skipped' => 0, 'error' => '', 'kind' => ''];
 $elapsed = 0.0;
 
+// Each search parses the newest backup of every firewall in scope, so a
+// session may run only a few per minute.
+$searchesPerMinute = 10;
 if ($query !== '') {
-    $t0 = microtime(true);
-    $result = config_search_fleet($query);
-    $elapsed = microtime(true) - $t0;
+    $now = time();
+    $recent = array_values(array_filter((array)($_SESSION['config_search_times'] ?? []), fn($t) => (int)$t > $now - 60));
+    if (count($recent) >= $searchesPerMinute) {
+        $result['error'] = 'Too many configuration searches in the last minute. Wait a moment and try again.';
+    } else {
+        $recent[] = $now;
+        $_SESSION['config_search_times'] = $recent;
+        $t0 = microtime(true);
+        $result = config_search_fleet($query);
+        $elapsed = microtime(true) - $t0;
+    }
 }
 
 $checks = config_search_checks();
@@ -31,15 +42,15 @@ include __DIR__ . '/inc/header.php';
 <div class="container-fluid">
     <div class="page-header"><h1>Configuration Search</h1>
         <p class="page-description">
-            Searches the newest stored configuration backup of every firewall. Matches configuration
-            meaning rather than XML formatting.
+            Searches the newest stored configuration backup of every firewall you can access. Matches configuration
+            meaning rather than XML formatting. Passwords, keys and other secrets are never searched or shown.
         </p>
     </div>
 
     <div class="card mb-3"><div class="card-body">
         <form method="get" class="mb-2">
             <div class="input-group">
-                <input type="text" name="q" class="form-control form-control-lg"
+                <input type="text" name="q" class="form-control form-control-lg" maxlength="<?php echo CONFIG_SEARCH_MAX_QUERY; ?>"
                        placeholder="8.8.8.8   192.168.50.0/24   check:ssh_on_wan"
                        value="<?php echo htmlspecialchars($query); ?>" autofocus>
                 <button class="btn btn-primary"><i class="fas fa-magnifying-glass me-1"></i>Search</button>

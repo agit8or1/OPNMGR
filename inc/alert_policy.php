@@ -58,6 +58,8 @@ function alert_policy_catalogue(): array
         // 3.112.0: blocked-traffic surge on OPNManager-managed block rules (IP reputation and other protections), from
         // agent block telemetry. Opt-in: what counts as a surge depends entirely on the site.
         'security.blocked_surge' => ['label' => 'Blocked traffic above threshold', 'scope' => 'firewall', 'threshold' => 'packets per day'],
+        // An emergency block whose removal failed on a firewall after every automatic retry (inc/security/emergency.php).
+        'security.unblock_failed' => ['label' => 'Emergency block could not be removed', 'scope' => 'object', 'threshold' => null],
     ];
 }
 

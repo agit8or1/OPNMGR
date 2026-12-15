@@ -25,10 +25,12 @@ if (!$hours) {
     $hours = $days * 24;
 }
 
-if (!$firewall_id) {
-    echo json_encode(['error' => 'Missing firewall_id']);
+if ($firewall_id <= 0) {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'error' => 'Missing firewall_id']);
     exit;
 }
+require_firewall_scope($firewall_id);
 
 $hours = max(1, min($hours, 720));
 

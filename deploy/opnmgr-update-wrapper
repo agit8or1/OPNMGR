@@ -98,11 +98,16 @@ case "${1:-}" in
         ;;
 
     sync)
-        rsync -a --delete \
+        # The case's exit status used to be that of the last chmod below, so a
+        # failed rsync was reported as a successful sync.
+        if ! rsync -a --delete \
             --exclude=".git" --exclude="backups" --exclude=".env" \
             --exclude="keys" --exclude="COMMIT" --exclude="logs" \
             --exclude="node_modules" \
-            "$GIT_DIR/" "$PROD_DIR/" 2>&1
+            "$GIT_DIR/" "$PROD_DIR/" 2>&1; then
+            echo "rsync to ${PROD_DIR} failed"
+            exit 1
+        fi
 
         chown -R administrator:administrator "$PROD_DIR" 2>/dev/null
 

@@ -23,6 +23,12 @@
 require_once __DIR__ . '/config_drift.php';
 require_once __DIR__ . '/backup_storage.php';
 require_once __DIR__ . '/search.php';
+require_once __DIR__ . '/config_secrets.php';
+require_once __DIR__ . '/scope.php';
+
+if (!defined('CONFIG_SEARCH_MAX_QUERY')) {
+    define('CONFIG_SEARCH_MAX_QUERY', 200);
+}
 
 if (!function_exists('config_search_checks')) {
     /**
@@ -210,6 +216,10 @@ if (!function_exists('config_search_fleet')) {
      *   8.8.8.8              a literal string, matched against config values
      *   "some text"          a literal string
      *
+     * Only firewalls in the signed-in user's customer scope are searched.
+     * Secret values (password hashes, keys, PSKs, communities...) are never
+     * matched or shown, for any role: see inc/config_secrets.php.
+     *
      * @param string $query
      * @param int    $maxFirewalls Safety bound
      * @return array{results:array, scanned:int, skipped:int, error:string, kind:string}
@@ -218,6 +228,10 @@ if (!function_exists('config_search_fleet')) {
         $query = trim($query);
         if ($query === '') {
             return ['results' => [], 'scanned' => 0, 'skipped' => 0, 'error' => '', 'kind' => ''];
+        }
+        if (strlen($query) > CONFIG_SEARCH_MAX_QUERY) {
+            return ['results' => [], 'scanned' => 0, 'skipped' => 0,
+                    'error' => 'Search terms are limited to ' . CONFIG_SEARCH_MAX_QUERY . ' characters', 'kind' => ''];
         }
 
         // Decide what kind of search this is.
@@ -243,11 +257,15 @@ if (!function_exists('config_search_fleet')) {
             $literal = trim($query, '"\'');
         }
 
-        $firewalls = db()->query(
-            'SELECT f.id, f.hostname, c.name AS customer_name
+        [$sw, $sp] = scope_sql('f.customer_id');
+        $fwStmt = db()->prepare(
+            "SELECT f.id, f.hostname, c.name AS customer_name
                FROM firewalls f LEFT JOIN customers c ON c.id = f.customer_id
-              ORDER BY f.hostname'
-        )->fetchAll(PDO::FETCH_ASSOC);
+              WHERE {$sw}
+              ORDER BY f.hostname"
+        );
+        $fwStmt->execute($sp);
+        $firewalls = $fwStmt->fetchAll(PDO::FETCH_ASSOC);
 
         $results = [];
         $scanned = 0;
@@ -284,7 +302,7 @@ if (!function_exists('config_search_fleet')) {
                 $matches = ($check['run'])($root);
             } elseif ($cidr !== null) {
                 $matches = config_search_walk($root, '', function ($path, $value) use ($cidr) {
-                    if (!is_string($value)) {
+                    if (!is_string($value) || config_is_secret($path, $value)) {
                         return null;
                     }
                     // Match any dotted-quad inside the value against the range.
@@ -302,7 +320,7 @@ if (!function_exists('config_search_fleet')) {
             } else {
                 $needle = strtolower($literal);
                 $matches = config_search_walk($root, '', function ($path, $value) use ($needle) {
-                    if (!is_string($value) || $value === '') {
+                    if (!is_string($value) || $value === '' || config_is_secret($path, $value)) {
                         return null;
                     }
                     return str_contains(strtolower($value), $needle)

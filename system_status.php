@@ -31,6 +31,10 @@ try {
         $stmt->execute([$requested_hostname]);
     }
     $agent_status = $stmt->fetch(PDO::FETCH_ASSOC);
+    // Another customer's firewall answers like an unknown one.
+    if ($agent_status && scope_firewall_denied((int)$agent_status['id'])) {
+        $agent_status = false;
+    }
 
     if (!$agent_status) {
         http_response_code(404);

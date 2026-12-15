@@ -119,6 +119,30 @@ if (!function_exists('require_firewall_scope')) {
     }
 }
 
+if (!function_exists('scope_firewall_denied')) {
+    /**
+     * For endpoints that look a record up by its own id (a backup, a queued
+     * command) and must answer "not found" for another customer's record
+     * exactly as for one that does not exist. True when the firewall is
+     * outside the signed-in user's scope; the denial is audited like
+     * require_firewall_scope() does.
+     *
+     */
+    function scope_firewall_denied(int $firewallId): bool {
+        if (scope_can_firewall($firewallId)) {
+            return false;
+        }
+        if (function_exists('audit_log')) {
+            audit_log('authz.scope_denied', [
+                'firewall_id' => $firewallId,
+                'success'     => false,
+                'message'     => 'Firewall outside the user\'s customer scope',
+            ]);
+        }
+        return true;
+    }
+}
+
 if (!function_exists('scope_set_customers')) {
     /**
      * Replace a user's customer scope. An empty list removes every row, which

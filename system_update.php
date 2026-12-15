@@ -19,43 +19,20 @@ $github_repo = env('GITHUB_REPO', 'OPNMGR'); // case-sensitive: github.com/agit8
 $github_username = env('GITHUB_USERNAME', 'agit8or1');
 // REMOVED: GITHUB_PAT - No longer needed for public repo checks
 
+require_once __DIR__ . '/inc/system_update.php';
+
 /**
  * Read the real state of the git checkout via the privileged wrapper.
  *
  * www-data cannot read /home/administrator/opnsense directly, so this goes
- * through /usr/local/sbin/opnmgr-update-wrapper, which prints key=value lines.
- *
- * @return array{ok:bool, branch:string, head:string, upstream:string,
- *               upstream_head:string, ahead:int, behind:int, dirty:int}
+ * through /usr/local/sbin/opnmgr-update-wrapper, which prints key=value lines
+ * (parsed by sysupdate_parse_status() in inc/system_update.php).
  */
 function opnmgr_git_status(): array {
-    $result = [
-        'ok' => false, 'branch' => '', 'head' => '', 'upstream' => 'origin/main',
-        'upstream_head' => '', 'ahead' => 0, 'behind' => 0, 'dirty' => 0,
-    ];
-
     $output = [];
     $rc = 1;
     exec('sudo /usr/local/sbin/opnmgr-update-wrapper status 2>/dev/null', $output, $rc);
-
-    if ($rc !== 0 || empty($output)) {
-        return $result;
-    }
-
-    foreach ($output as $line) {
-        if (!str_contains($line, '=')) {
-            continue;
-        }
-        [$key, $value] = explode('=', $line, 2);
-        $key = trim($key);
-        $value = trim($value);
-        if (array_key_exists($key, $result)) {
-            $result[$key] = in_array($key, ['ahead', 'behind', 'dirty'], true) ? (int)$value : $value;
-        }
-    }
-
-    $result['ok'] = $result['head'] !== '' && $result['head'] !== 'unknown';
-    return $result;
+    return sysupdate_parse_status($output, $rc);
 }
 
 // Auto-check for updates on page load (not on POST requests)
@@ -93,41 +70,11 @@ if (isset($_POST['check_updates']) || $should_check_updates) {
         $git = opnmgr_git_status();
         $local_commit = $git['head'] !== '' ? $git['head'] : 'unknown';
 
-        if (!$git['ok']) {
-            $message = 'Unable to read the git checkout. '
-                     . 'Check that /usr/local/sbin/opnmgr-update-wrapper is installed and in sudoers.';
-            $message_type = 'warning';
-        } elseif ($git['behind'] > 0 && $git['ahead'] > 0) {
-            // Diverged: pulling would merge, which this tool will not do
-            // unattended.
-            $message = sprintf(
-                'Branch %s has diverged from %s (%d ahead, %d behind). Resolve this manually with git.',
-                $git['branch'], $git['upstream'], $git['ahead'], $git['behind']
-            );
-            $message_type = 'danger';
-        } elseif ($git['behind'] > 0) {
-            $update_available = true;
-            $message = sprintf(
-                'Update available: %d commit%s behind %s. Current %s, latest %s.',
-                $git['behind'], $git['behind'] === 1 ? '' : 's',
-                $git['upstream'], $git['head'], $git['upstream_head']
-            );
-            $message_type = 'warning';
-        } elseif ($git['ahead'] > 0) {
-            $message = sprintf(
-                'No update available. Branch %s is %d commit%s ahead of %s - this checkout has local work that has not been pushed.',
-                $git['branch'], $git['ahead'], $git['ahead'] === 1 ? '' : 's', $git['upstream']
-            );
-            $message_type = 'info';
-        } else {
-            $message = sprintf('Up to date with %s (%s).', $git['upstream'], $git['head']);
-            $message_type = 'success';
-        }
-
-        if ($git['ok'] && $git['dirty'] > 0) {
-            $message .= sprintf(' %d uncommitted change%s in the working tree will be stashed.',
-                $git['dirty'], $git['dirty'] === 1 ? '' : 's');
-        }
+        // The message rules are in sysupdate_status_message() (inc/system_update.php).
+        $status = sysupdate_status_message($git);
+        $message = $status['message'];
+        $message_type = $status['type'];
+        $update_available = $status['update_available'];
 
         // Get recent commits
         $commits_api_url = "https://api.github.com/repos/{$github_username}/{$github_repo}/commits?per_page=10";

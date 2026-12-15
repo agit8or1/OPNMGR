@@ -23,6 +23,7 @@ if (!$firewall_id) {
     echo json_encode(['success' => false, 'error' => 'Missing firewall_id']);
     exit;
 }
+require_firewall_scope($firewall_id);
 
 try {
     // Set wake flag for this firewall

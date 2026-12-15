@@ -6,13 +6,14 @@ header('Content-Type: application/json');
 requireLogin();
 
 $firewall_id = (int)($_GET['firewall_id'] ?? 0);
-$days = (int)($_GET['days'] ?? 7);
+$days = max(1, min((int)($_GET['days'] ?? 7), 90));
 
 if (!$firewall_id) {
     http_response_code(400);
     echo json_encode(['success' => false, 'message' => 'Missing firewall_id']);
     exit;
 }
+require_firewall_scope($firewall_id);
 
 try {
     $stmt = db()->prepare("SELECT tested_at as test_date, download_speed as download_mbps, upload_speed as upload_mbps, latency as ping_ms FROM bandwidth_tests WHERE firewall_id = ? AND test_status = 'completed' AND tested_at >= DATE_SUB(NOW(), INTERVAL ? DAY) ORDER BY tested_at ASC");

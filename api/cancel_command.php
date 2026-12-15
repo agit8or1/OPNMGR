@@ -27,6 +27,11 @@ try {
     $stmt = db()->prepare('SELECT id, firewall_id, status FROM firewall_commands WHERE id = ?');
     $stmt->execute([$command_id]);
     $command = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    // Another customer's command answers like one that does not exist.
+    if ($command && scope_firewall_denied((int)$command['firewall_id'])) {
+        $command = false;
+    }
     
     if (!$command) {
         http_response_code(404);

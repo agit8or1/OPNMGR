@@ -41,6 +41,7 @@ if (!$firewall_id) {
     echo json_encode(['error' => 'Missing firewall ID']);
     exit;
 }
+require_firewall_scope($firewall_id);
 
 try {
     // Verify firewall exists

@@ -51,6 +51,14 @@ if (!defined('ALERT_TYPES')) {
         'agent.outdated'         => ['severity' => 'info',     'label' => 'Agent outdated'],
         'agent.auth_failures'    => ['severity' => 'critical', 'label' => 'Repeated agent authentication failures'],
         'job.stale'              => ['severity' => 'warning',  'label' => 'Scheduled job not running'],
+        // 3.119.0: raised by cron/evaluate_alerts.php since 3.85/3.112 but missing here, so alert_raise() refused them
+        // and these opt-in conditions never opened an incident.
+        'speedtest.slow'         => ['severity' => 'warning',  'label' => 'Speed test below expected'],
+        'latency.high'           => ['severity' => 'warning',  'label' => 'Latency above expected'],
+        'security.blocked_surge' => ['severity' => 'warning',  'label' => 'Blocked traffic above threshold'],
+        // Raised by emergency_reconcile() (inc/security/emergency.php) when undoing an emergency block failed on a
+        // firewall after every automatic retry: the address may still be blocked there. Resolved when it confirms.
+        'security.unblock_failed' => ['severity' => 'critical', 'label' => 'Emergency block could not be removed'],
     ]);
 }
 

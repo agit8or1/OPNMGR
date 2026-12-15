@@ -8,6 +8,7 @@ if (!$firewall_id) {
     header('Location: /firewalls.php');
     exit;
 }
+require_firewall_scope($firewall_id);
 
 // Get firewall details
 $stmt = db()->prepare("SELECT * FROM firewalls WHERE id = ?");

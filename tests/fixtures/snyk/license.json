@@ -1,0 +1,9 @@
+{
+  "ok": false,
+  "licensesPolicy": {"severities": {}, "orgLicenseRules": {"GPL-3.0": {"licenseType": "GPL-3.0", "severity": "high"}}},
+  "vulnerabilities": [
+    {"id": "snyk:lic:composer:example-gpl:GPL-3.0", "license": "GPL-3.0", "severity": "high", "type": "license", "packageName": "example/gpl"},
+    {"id": "snyk:lic:composer:example-lgpl:LGPL-2.1", "license": "LGPL-2.1", "severity": "medium", "type": "license", "packageName": "example/lgpl"},
+    {"id": "SNYK-PHP-EXAMPLE-0009", "title": "Not a licence issue", "severity": "critical", "packageName": "example/x"}
+  ]
+}

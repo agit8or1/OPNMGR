@@ -2,7 +2,52 @@
 
 All notable changes to OPNManager are documented here.
 
-**Last Updated**: December 14, 2026
+**Last Updated**: December 15, 2026
+
+---
+
+## Version 3.119.0
+**Released**: December 15, 2026 | **Agent**: v1.9.3 (released to the fleet) | **pfSense agent**: v1.0.2 (published, held)
+
+Authorisation hardening from the security review of 2026-12-15 (reviewed commit ef5eab3). Upgrade by the normal
+update: migrations 0064 and 0065 run automatically. Details: [docs/SECURITY_REVIEW_2026-12-15.md](docs/SECURITY_REVIEW_2026-12-15.md).
+
+### Security
+- Customer scope is enforced on every page and API endpoint that takes a firewall, backup, command, customer, design
+  or emergency-block id, and on the fleet list, search, monitor, health, audit log, dashboards and Security Center
+  counts. Out-of-scope objects answer exactly like missing ones (`require_firewall_scope`, `scope_firewall_denied`).
+- Saved VPN designs: owned by the customer set of their firewalls and by their creator, explicit visibility (private,
+  shared view, shared edit), names unique per customer set, every referenced firewall (nodes, hubs, pairs, layout)
+  checked on every read and write. Migration 0064 backfills existing designs as private without widening access.
+- VPN designer input is bounded before any topology is generated (nodes, pairs, computed link count, layout size,
+  duplicates, malformed ids); oversized requests get 413/400.
+- Threat-feed downloads: credentials (key header, Authorization, Cookie) never follow a redirect to another origin;
+  query-key feeds are never redirected cross-origin; RFC 3986 Location resolution; https only, no userinfo; every hop
+  SSRF-validated and pinned; one deadline for the whole download; secrets redacted from errors.
+- Emergency blocks: reads return only in-scope targets; create, undo and retry enforce the permission and scope in the
+  library; undo is complete only when every firewall confirms; failed removals retry with backoff and raise
+  `security.unblock_failed` (migration 0065); every step audited per firewall.
+- Backups: `api/download_backup.php` requires `backup.download` and scope. Config search and drift mask secrets and
+  never match on them; search is scoped, length-limited and rate-limited.
+- Bulk operations refuse out-of-scope targets and destinations; customer and site assignment check scope everywhere;
+  policy template assignment, exception and variable actions check ownership and scope; global variables admin-only.
+- The `ssh_key_deploy` action is internal (refused from `api/queue_action.php` for every role). `api/ssh_tunnel.php`
+  (legacy, unused) removed. Queue cleanup requires POST and CSRF; `days`/`limit` parameters capped.
+- Enrolment: the legacy one-command installer and MAC-pinned first claim are retired; re-enrolling a firewall whose
+  agent is active is refused; restore-config and policy-artifact one-time tokens are burned atomically; upload size
+  caps; `api/get_ssh_public_key.php` is read-only and scoped.
+- Snyk: token passed only in the CLI environment (was on command lines); scan progress administrators-only. Gemini API
+  key sent in the `x-goog-api-key` header.
+
+### Fixed
+- `speedtest.slow`, `latency.high` and `security.blocked_surge` were missing from `ALERT_TYPES`, so they never opened
+  an incident; a test pins every configurable condition to a known alert type.
+- Self-update wrapper: a failed rsync was reported as success and the update continued.
+- Snyk: failed scans were stored as clean; Code findings were shown as a failed scan.
+
+### Added
+- CI code coverage job (pcov, report artifact); suites for health charts, Snyk scans, self-update, VPN design
+  isolation, scope on API endpoints and lists, enrolment hardening.
 
 ---
 

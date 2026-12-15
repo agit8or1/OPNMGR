@@ -20,11 +20,15 @@ $thresholds = health_thresholds();
 $flapping   = health_gateway_flapping();
 $expiring   = health_expiring_certificates();
 $focus      = (int)($_GET['firewall'] ?? 0);
+if ($focus > 0) {
+    require_firewall_scope($focus);
+}
+[$scope_where, $scope_params] = scope_sql('f.customer_id');
 
 // Fleet list with a per-firewall health roll-up.
 $fleet = [];
 try {
-    $fleet = db()->query("
+    $fleetStmt = db()->prepare("
         SELECT f.id, f.hostname, f.status, f.agent_version, f.last_checkin,
                f.carp_enabled, f.carp_state, f.carp_sync_status,
                c.name AS customer_name, s.name AS site_name,
@@ -44,8 +48,11 @@ try {
           FROM firewalls f
           LEFT JOIN customers c ON c.id = f.customer_id
           LEFT JOIN sites s ON s.id = f.site_id
+         WHERE {$scope_where}
          ORDER BY f.hostname
-    ")->fetchAll(PDO::FETCH_ASSOC);
+    ");
+    $fleetStmt->execute($scope_params);
+    $fleet = $fleetStmt->fetchAll(PDO::FETCH_ASSOC);
     // Monitored tunnels only (3.101.4): the per-firewall "down" badge counts tunnels whose alert is on.
     require_once __DIR__ . '/inc/vpn/alerts.php';
     $monitored = vpn_monitored_down(array_map(fn($r) => (int)$r['id'], $fleet));

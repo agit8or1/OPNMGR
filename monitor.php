@@ -24,8 +24,9 @@ header('Content-Type: text/html; charset=UTF-8');
 
         <?php
         try {
-            $stmt = db()->prepare('SELECT id, hostname, wan_ip, lan_ip, agent_version, version, last_checkin, status FROM firewalls ORDER BY hostname');
-            $stmt->execute();
+            [$scope_where, $scope_params] = scope_sql('customer_id');
+            $stmt = db()->prepare("SELECT id, hostname, wan_ip, lan_ip, agent_version, version, last_checkin, status FROM firewalls WHERE {$scope_where} ORDER BY hostname");
+            $stmt->execute($scope_params);
             $firewalls = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
             if (empty($firewalls)) {
