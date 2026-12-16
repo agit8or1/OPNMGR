@@ -263,6 +263,26 @@ if (!function_exists('policy_component_catalog')) {
                 ],
                 'sync' => ['wireguard'],
             ],
+            // VPN Manager (3.127.0): ONE new client on a WireGuard instance that was made by hand on the firewall, named by the
+            // instance's uuid and key fingerprint. Adds a peer (random version-4 uuid) and attaches it to the instance; the
+            // pre-shared key is not in the content: it is read, encrypted, from vpn_hand_made_secrets at plan time.
+            // Internal: written only by inc/vpn/hand_made.php (vpn_hm_add_client) and rendered only on the firewall it names.
+            'wireguard_peer_add' => [
+                'label'    => 'New client on a hand-made WireGuard instance (VPN Manager)',
+                'internal' => true,
+                'fields'   => [
+                    'firewall_id'            => ['int', true, null],
+                    'instance_uuid'          => ['text', true, null],
+                    'instance_pubkey_sha256' => ['text', true, null],
+                    'peer_uuid'              => ['text', true, null],
+                    'name'                   => ['text', true, null],
+                    'pubkey'                 => ['text', true, null],
+                    'address'                => ['text', true, null],
+                    'psk_secret_id'          => ['int', true, null],
+                    'psk_sha256'             => ['text', true, null],
+                ],
+                'sync' => ['wireguard'],
+            ],
             // VPN Manager: an edit of ONE IPsec tunnel that was made by hand on the firewall (a Swanctl connection by uuid, or a
             // legacy phase 1 by ikeid). Sets enabled, description, remote gateway, the children's networks and optionally a
             // new pre-shared key, which is not in the content: it is read, encrypted, from vpn_hand_made_secrets at plan time.
@@ -817,6 +837,9 @@ if (!function_exists('policy_component_compat')) {
             'wireguard_peer_edit' => $family === 'opnsense'
                 ? ['supported' => true, 'reason' => '', 'target' => 'OPNsense/wireguard/client (one existing peer, by uuid)']
                 : $no('Editing hand-made WireGuard peers is implemented for OPNsense only'),
+            'wireguard_peer_add' => $family === 'opnsense'
+                ? ['supported' => true, 'reason' => '', 'target' => 'OPNsense/wireguard/client (one new peer) + the peers list of one existing instance']
+                : $no('Adding clients to hand-made WireGuard instances is implemented for OPNsense only'),
             'ipsec_tunnel_edit' => $family === 'opnsense'
                 ? ['supported' => true, 'reason' => '', 'target' => 'OPNsense/Swanctl (one existing connection, its children and pre-shared key) or ipsec/phase1+phase2']
                 : $no('Editing hand-made IPsec tunnels is implemented for OPNsense only'),

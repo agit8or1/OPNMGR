@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-16'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Repeated page functions checked in CI, PHPStan level 3'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'VPN client setup for WireGuard set up on the firewall'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,17 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.127.0',
+            'date' => '2026-12-16',
+            'type' => 'minor',
+            'title' => 'VPN client setup for WireGuard set up on the firewall',
+            'changes' => [
+                'FIXED: VPN client setup said "No remote-access server" on a firewall whose WireGuard was set up by hand on the firewall: it only knew servers OPNManager had created',
+                'NEW: Clients can be added to a WireGuard instance made on the firewall: the wizard suggests the next free address, the endpoint and DNS, offers full or split tunnel, and shows the configuration (file and QR code) once. The change adds one peer to the instance and nothing else, planned and applied with approval, backup and rollback like every VPN change',
+                'NEW: The firewall VPN tab links to the wizard from its list of peers set up on the firewall; a client added this way is listed and editable there like the others',
+            ],
+        ],
         [
             'version' => '3.126.1',
             'date' => '2026-12-16',

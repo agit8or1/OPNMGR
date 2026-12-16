@@ -179,6 +179,8 @@ if (!function_exists('vpn_firewall_panel')) {
           <p class="small text-muted">Made by hand on the firewall, not by OPNManager. Their allowed IPs, endpoint, keepalive, name and state can be edited here;
             keys are never changed.<?php if ($dep): ?> Last edit: <a href="/policy_deploy.php?id=<?= (int)$dep['id'] ?>">deployment #<?= (int)$dep['id'] ?></a>
             (<?= $h(str_replace('_', ' ', (string)$dep['status'])) ?>).<?php endif; ?></p>
+          <?php if ($can): ?><p class="small"><a class="btn btn-sm btn-secondary" href="/vpn_clients.php?firewall_id=<?= $id ?>" id="hm-add-client"><i class="fas fa-user-plus" aria-hidden="true"></i>Add a client</a>
+            <span class="text-muted ms-1">to one of these WireGuard instances, with new keys and its configuration shown once.</span></p><?php endif; ?>
           <div class="table-responsive" role="region" aria-label="WireGuard peers set up on the firewall" tabindex="0">
             <table class="table mb-0">
               <thead><tr><th scope="col">Peer</th><th scope="col">Instance</th><th scope="col">Allowed IPs</th><th scope="col">Endpoint</th>

@@ -6,6 +6,27 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.127.0
+**Released**: December 16, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
+
+### Fixed
+- VPN client setup showed "No remote-access server" on a firewall whose WireGuard was set up by hand on the firewall:
+  the wizard only listed servers OPNManager had created.
+
+### New
+- Clients for hand-made WireGuard instances (`vpn.client_wizard`): the wizard offers the firewall's own WireGuard
+  instances (site-to-site instances, whose every peer has an endpoint, are left out) and takes a name, the tunnel
+  address (next free one suggested), endpoint, full or split tunnel and DNS. A new internal policy component,
+  `wireguard_peer_add`, adds one peer (random version-4 uuid) and appends it to the instance's peers list; nothing
+  else in the configuration changes. The pre-shared key is stored encrypted (`vpn_hand_made_secrets`) and read at plan
+  time; the client's private key is shown once and never stored. The planner refuses a removed or re-keyed instance,
+  a replaced key or a uuid collision, and blocks an address taken in the meantime.
+- The firewall VPN tab links to the wizard from its hand-made peers. The one-time WireGuard configuration card is
+  shared with the remote-access page (`inc/vpn/config_card.php`).
+
+### Tests
+- `tests/vpn_hand_made_add_test.php` (56 checks), in CI.
+
 ## Version 3.126.1
 **Released**: December 16, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
 

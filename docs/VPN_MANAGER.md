@@ -248,6 +248,29 @@ every result page list the official client apps (`inc/vpn/client_apps.php`): Wir
 OpenVPN Connect from openvpn.net/client (other OpenVPN clients also work), and for IPsec the client built into Windows,
 macOS and iOS, strongSwan on Android and strongSwan or NetworkManager-strongswan on Linux.
 
+### WireGuard set up on the firewall (3.127.0)
+
+Step 2 also offers WireGuard instances that were made by hand on the firewall (read from its newest backup),
+labelled *Set up on the firewall*. Left out: disabled instances, OPNManager's own, and site-to-site instances (every
+peer has an endpoint); when only a site-to-site instance exists, the page says so.
+
+Step 3 asks for a name (OPNsense's mask: no spaces), the tunnel address (the next free address in the instance's
+network is filled in; an instance address without a prefix, as OPNsense allows, counts as its /24), the endpoint
+clients connect to (the firewall's host name by default), all traffic or only the firewall's networks (the instance
+network and the LAN), and DNS (the instance's client DNS by default). It posts to `vpn_hand_made_client.php`, which:
+
+- creates the client's keys and a pre-shared key; the pre-shared key is stored encrypted in `vpn_hand_made_secrets`,
+  the private key only appears in the configuration shown once (file and QR code);
+- publishes a revision of the firewall's hand-made template with one `wireguard_peer_add` component and plans a
+  deployment for that firewall.
+
+The component adds one peer (`OPNsense/wireguard/client/clients/client`, random version-4 uuid) and appends its uuid to
+the instance's `peers` list. Nothing else changes: not the instance's other fields, other peers, rules or NAT; the
+client uses the instance's existing rules like its other peers. At plan time the instance must still exist with the
+same public key (otherwise the configuration would not connect), the pre-shared key must be the stored one, and the
+address must still be free. Once applied, the client is an ordinary hand-made peer: the VPN tab lists it and can
+edit or disable it.
+
 ## OpenVPN remote access (3.101.0)
 
 Set up on a firewall's **VPN** tab, under *Remote access (OpenVPN)*, beside WireGuard. Use it when devices or
