@@ -1153,6 +1153,14 @@
       "docs": "docs/VPN_MANAGER.md"
     },
     {
+      "id": "vpn.client_wizard", "category": "vpn", "title": "VPN client setup wizard and client app download links",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "One page (Network > VPN client setup, vpn.configure) for a new remote-access client: pick a firewall in the user's customer scope, then one of the remote-access servers that exist on it (WireGuard, OpenVPN, IPsec IKEv2, each with its deployment status and client count; none links to the firewall's VPN tab, no server is created here), then the fields of that type's existing add-client form. The form posts to the existing action page (vpn_remote_access.php, vpn_openvpn.php, vpn_ipsec_ra.php) with the same fields and CSRF token, so permission, scope, revision and planned deployment are unchanged; return=wizard adds a link back to the wizard on the result page. Official client-app links (wireguard.com/install, OpenVPN Connect, strongSwan for Android; IPsec built into Windows, macOS and iOS) are kept in inc/vpn/client_apps.php and shown on the wizard and on the three one-time result pages. Server-rendered, no page script. Tested on the disposable database only; not yet run on production.",
+      "implementation": ["vpn_clients.php", "inc/vpn/client_apps.php", "assets/css/pages/vpn_clients.css"],
+      "tests": ["tests/vpn_client_wizard_test.php"],
+      "docs": "docs/VPN_MANAGER.md"
+    },
+    {
       "id": "msp.map_location", "category": "msp", "title": "Firewall map location from the site or customer address",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
       "note": "3.90.1: precedence manual > site address > customer address > WAN-IP geolocation, recorded per firewall; addresses geocoded with OpenStreetMap Nominatim (cached, 1 request/second, off switch address_geocoding_enabled); saving a customer or site address or assigning a firewall relocates it; manual or automatic on the firewall edit page and API. Simulated geocoder in tests; not yet confirmed on the production installation. 3.94.0: the map endpoint applies customer scope (it returned every firewall's hostname and WAN address to any signed-in user) and caches IP geolocation, including failures, with at most 3 remote lookups per request. 3.100.2: the management server's own map location can be set on Settings (from a site's address, an address, or coordinates; automatic GeoIP otherwise). Deferred review fix: WAN-IP geolocation is off by default (geoip_lookup_mode); https uses pro.ip-api.com with an encrypted key, plain http is an explicit opt-in. With it off, firewalls without a manual, site or customer location are not placed by IP and the server uses its configured location.",

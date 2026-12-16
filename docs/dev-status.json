@@ -7,51 +7,51 @@
     "indicators": {
         "development": {
             "percent": 99,
-            "credit": 15100,
-            "max": 15200
+            "credit": 15200,
+            "max": 15300
         },
         "testing": {
             "percent": 59,
-            "credit": 9100,
-            "max": 15200
+            "credit": 9150,
+            "max": 15300
         },
         "readiness": {
             "percent": 25,
             "credit": 3900,
-            "max": 15200
+            "max": 15300
         },
         "rounding": "down"
     },
     "scope": {
-        "current": 152,
+        "current": 153,
         "future": 4,
         "validation": 3,
-        "tracked": 159
+        "tracked": 160
     },
     "stages": {
         "ready": 39,
         "validated": 4,
-        "tested": 105,
+        "tested": 106,
         "untested": 0,
         "in_development": 4,
         "not_started": 0
     },
     "development": {
-        "complete": 148,
+        "complete": 149,
         "substantial": 4,
         "partial": 0,
         "early": 0,
         "none": 0
     },
     "testLevels": {
-        "integration": 126,
+        "integration": 127,
         "unit": 26,
         "none": 0
     },
     "validations": {
         "production": 43,
         "lab": 0,
-        "none": 109
+        "none": 110
     },
     "method": {
         "development": {
@@ -248,15 +248,15 @@
         {
             "id": "vpn",
             "title": "VPN management and topology",
-            "current": 16,
+            "current": 17,
             "future": 0,
             "development": 100,
-            "testing": 53,
-            "readiness": 12,
+            "testing": 52,
+            "readiness": 11,
             "stages": {
                 "ready": 2,
                 "validated": 0,
-                "tested": 14,
+                "tested": 15,
                 "untested": 0,
                 "in_development": 0,
                 "not_started": 0
@@ -2122,6 +2122,17 @@
             "id": "vpn.designer",
             "category": "vpn",
             "title": "Visual VPN topology designer and topology templates",
+            "scope": "current",
+            "development": "complete",
+            "testLevel": "integration",
+            "validation": "none",
+            "readiness": "not_ready",
+            "stage": "tested"
+        },
+        {
+            "id": "vpn.client_wizard",
+            "category": "vpn",
+            "title": "VPN client setup wizard and client app download links",
             "scope": "current",
             "development": "complete",
             "testLevel": "integration",

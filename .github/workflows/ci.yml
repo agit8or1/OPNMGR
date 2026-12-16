@@ -575,6 +575,11 @@ jobs:
       - name: VPN IPsec remote access suite
         run: php tests/ipsec_remote_access_test.php
 
+      # VPN client setup wizard: one page for a new remote-access client (firewall in scope, a server that exists,
+      # the existing add-client form posted to the existing action), client-app links on the wizard and result pages.
+      - name: VPN client setup wizard suite
+        run: php tests/vpn_client_wizard_test.php
+
       # Per-tunnel "tunnel down" alerts: defaults by role (site-to-site on, clients off), switches, precedence, the
       # evaluator (dry run), the VPN tab and the endpoint's permission, scope and CSRF checks.
       - name: VPN tunnel alerts suite

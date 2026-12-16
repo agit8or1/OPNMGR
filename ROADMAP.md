@@ -4,7 +4,7 @@
 
 Version 3.125.0, roadmap as of 2026-12-12. **Development 99%** · **Testing & validation 59%** · **Production readiness 25%**.
 
-The current release has 152 items; 4 future items and 3 validation prerequisites are listed below but not counted. The three figures are independent: a feature that is built but untested is fully developed and scores nothing for testing; only real use on a firewall or the real installation counts as validation. Method: [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md).
+The current release has 153 items; 4 future items and 3 validation prerequisites are listed below but not counted. The three figures are independent: a feature that is built but untested is fully developed and scores nothing for testing; only real use on a firewall or the real installation counts as validation. Method: [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg">
@@ -17,9 +17,9 @@ Machine-readable: [docs/dev-status.json](docs/dev-status.json). Source of truth:
 
 | Indicator | Value | Credit | How it is calculated |
 |---|---|---|---|
-| Development | 99% | 15100 / 15200 | Per current item: complete 100, substantial 75, partial 50, early 25, not started 0. Testing is not a factor. |
-| Testing & validation | 59% | 9100 / 15200 | Per current item: CI integration tests 50 or unit/fixture tests 25, plus 50 for validation on a real firewall or installation. |
-| Production readiness | 25% | 3900 / 15200 | Share of current items that are complete, tested in CI, validated for real and not blocked. |
+| Development | 99% | 15200 / 15300 | Per current item: complete 100, substantial 75, partial 50, early 25, not started 0. Testing is not a factor. |
+| Testing & validation | 59% | 9150 / 15300 | Per current item: CI integration tests 50 or unit/fixture tests 25, plus 50 for validation on a real firewall or installation. |
+| Production readiness | 25% | 3900 / 15300 | Share of current items that are complete, tested in CI, validated for real and not blocked. |
 
 Every figure is rounded down.
 
@@ -29,12 +29,12 @@ Every figure is rounded down.
 |---|---|---|
 | Production ready | 39 | Complete, tested in CI and validated on a real firewall or installation. |
 | Validated, no CI test | 4 | Complete and proven in real use, but no automated test guards it (or a known issue holds it back). |
-| Tested, not validated | 105 | Complete and tested in CI; never proven on a real firewall. |
+| Tested, not validated | 106 | Complete and tested in CI; never proven on a real firewall. |
 | Implemented, untested | 0 | Complete; no automated test and no real validation. |
 | In development | 4 | Substantially, partially or early implemented. |
 | Not started | 0 | In the current release scope, no working code yet. |
 
-Development levels: Complete 148, Substantially implemented 4, Partially implemented 0, Early implementation 0, Not started 0. Tests: CI integration 126, Unit or fixture 26, No automated test 0. Validation: Production 43, Lab device 0, Not validated 109.
+Development levels: Complete 149, Substantially implemented 4, Partially implemented 0, Early implementation 0, Not started 0. Tests: CI integration 127, Unit or fixture 26, No automated test 0. Validation: Production 43, Lab device 0, Not validated 110.
 
 **What "validated" means here.** Two OPNsense 26.7 firewalls in the maintainer's own production, both running agent 1.8.2. No pfSense device, no CARP pair and no separate lab firewall has been available, so nothing that needs one of those has real validation.
 
@@ -52,7 +52,7 @@ Development levels: Complete 148, Substantially implemented 4, Partially impleme
 | [Security Center (threat intelligence and protections)](#cat-seccenter) | 16 | 100% | 50% | 0% | 0 |
 | [Firmware and staged update management](#cat-updates) | 4 | 100% | 62% | 25% | 0 |
 | [High availability and CARP](#cat-ha) | 4 | 100% | 43% | 0% | 0 |
-| [VPN management and topology](#cat-vpn) | 16 | 100% | 53% | 12% | 0 |
+| [VPN management and topology](#cat-vpn) | 17 | 100% | 52% | 11% | 0 |
 | [Certificate management](#cat-cert) | 4 | 93% | 68% | 50% | 0 |
 | [AI-assisted log analysis](#cat-ai) | 5 | 100% | 70% | 60% | 0 |
 | [Incident management and alerting](#cat-incident) | 6 | 100% | 62% | 50% | 0 |
@@ -217,7 +217,7 @@ Development levels: Complete 148, Substantially implemented 4, Partially impleme
 <a id="cat-vpn"></a>
 ## VPN management and topology
 
-16 current items: development 100%, testing & validation 53%, production ready 12%.
+17 current items: development 100%, testing & validation 52%, production ready 11%.
 
 | Item | Development | Tests | Validation | Ready | Notes | Test suites |
 |---|---|---|---|---|---|---|
@@ -237,6 +237,7 @@ Development levels: Complete 148, Substantially implemented 4, Partially impleme
 | Edit WireGuard peers that were made by hand on the firewall <sub>`vpn.hand_made_edit`</sub> | Complete | CI integration | Not validated | No | 3.116.0, on each firewall's VPN tab: hand-made WireGuard peers (OPNManager's own are excluded, from the database and their uuid form) get an Edit action for enabled, name, allowed IPs, endpoint address and port, and keepalive. The plan changes exactly that peer, found by uuid, and never the keys; it is refused if the uuid is gone or its public key changed since the edit was made. Newly added allowed IPs may not be a default route or overlap the firewall's networks, another enabled peer, the manager or WAN address, or the peer's endpoint; existing entries are kept. High impact for two-person approval. Server instances are not editable on purpose (a hand-made WAN rule would stay on the old port). Never run on a real firewall. ([docs](docs/VPN_MANAGER.md)) | [vpn_hand_made_test](tests/vpn_hand_made_test.php) |
 | Edit IPsec and OpenVPN tunnels that were made by hand <sub>`vpn.hand_made_other`</sub> | Complete | CI integration | Not validated | No | 3.120.0: edit hand-made Swanctl/legacy IPsec (gateway, child networks, enabled, description, PSK rotation stored encrypted, migration 0066) and MVC/legacy OpenVPN (remote host/port, tunnel/remote networks, enabled, description) through the policy pipeline with a before/after preview; high impact for two-person approval. OPNsense only; field names from the models without a live device check; not applied to a real firewall; live apply lab-only. ([docs](docs/VPN_MANAGER.md)) | [vpn_hand_made_other_test](tests/vpn_hand_made_other_test.php) |
 | Visual VPN topology designer and topology templates <sub>`vpn.designer`</sub> | Complete | CI integration | Not validated | No | 3.100.0: VPN designer page with reusable designs (point to point, hub and spoke, full mesh, partial mesh, primary and backup hubs). The preview draws the proposed links (diagram plus an equivalent accessible table), allocates distinct transfer networks and per-firewall ports across the whole design, and finds conflicts the single-link wizard cannot: two remote sites with overlapping networks behind one firewall, networks an existing WireGuard peer already routes, overlap with a firewall's own networks, existing links, WireGuard never configured; offline sites are warnings. Creating calls the normal site-to-site service per link (same permissions, validation, plan, approval, all-or-nothing rollback). 3.114.0 built the rest: spoke-to-spoke routing through the hub (hub and spoke, primary and backup: the hub side of each spoke link also carries the other spokes' networks, so AllowedIPs and the hub's per-link pass rule forward spoke traffic; overlapping spokes are conflicts), saved designs with the diagram layout (migration 0058, vpn.configure to save or delete, audited), drag-and-drop on the diagram (move sites; in a partial mesh select two sites to add or remove their link), and for pairs that are already linked the live status, latest handshake and traffic each side reported, with a link to VPN diagnostics. Never run against a real firewall. 3.119.0: saved designs belong to the customer set of their firewalls and their creator with explicit visibility (private, shared view, shared edit), names unique per customer set, every referenced firewall checked on each read and write (migration 0064); design input bounded before any topology is generated. ([docs](docs/VPN_MANAGER.md)) | [vpn_designer_test](tests/vpn_designer_test.php), [vpn_design_isolation_test](tests/vpn_design_isolation_test.php) |
+| VPN client setup wizard and client app download links <sub>`vpn.client_wizard`</sub> | Complete | CI integration | Not validated | No | One page (Network > VPN client setup, vpn.configure) for a new remote-access client: pick a firewall in the user's customer scope, then one of the remote-access servers that exist on it (WireGuard, OpenVPN, IPsec IKEv2, each with its deployment status and client count; none links to the firewall's VPN tab, no server is created here), then the fields of that type's existing add-client form. The form posts to the existing action page (vpn_remote_access.php, vpn_openvpn.php, vpn_ipsec_ra.php) with the same fields and CSRF token, so permission, scope, revision and planned deployment are unchanged; return=wizard adds a link back to the wizard on the result page. Official client-app links (wireguard.com/install, OpenVPN Connect, strongSwan for Android; IPsec built into Windows, macOS and iOS) are kept in inc/vpn/client_apps.php and shown on the wizard and on the three one-time result pages. Server-rendered, no page script. Tested on the disposable database only; not yet run on production. ([docs](docs/VPN_MANAGER.md)) | [vpn_client_wizard_test](tests/vpn_client_wizard_test.php) |
 
 <a id="cat-cert"></a>
 ## Certificate management

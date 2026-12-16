@@ -11,10 +11,13 @@
  */
 require_once __DIR__ . '/inc/bootstrap.php';
 require_once __DIR__ . '/inc/vpn/ipsec_remote_access.php';
+require_once __DIR__ . '/inc/vpn/client_apps.php';
 require_permission('vpn.configure');
 
 $h = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 $fid = (int)($_POST['firewall_id'] ?? $_GET['firewall_id'] ?? 0);
+// Posted by the VPN client setup wizard (vpn_clients.php): the result page also links back there.
+$fromWizard = ($_POST['return'] ?? '') === 'wizard';
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Location: /firewall_details.php?id=' . $fid . '#vpn');
     exit;
@@ -33,7 +36,7 @@ $settings = [];
 $caCert = '';
 $title = 'IPsec remote access';
 if (!csrf_verify($_POST['csrf'] ?? '')) {
-    $result['errors'] = ['Invalid CSRF token. Reload the firewall page and try again.'];
+    $result['errors'] = ['Invalid CSRF token. Reload the ' . ($fromWizard ? 'VPN client setup' : 'firewall') . ' page and try again.'];
 } else {
     $action = (string)($_POST['action'] ?? '');
     $srv = vpn_ipsec_ra_server($fid);
@@ -66,7 +69,7 @@ $depId = (int)($result['deployment_id'] ?? 0);
 ?>
 <div class="page-header">
   <h1><?= $h($title) ?> <span class="text-muted fw-normal">· <?= $h($fw['hostname']) ?></span></h1>
-  <div class="page-actions"><a class="btn btn-secondary" href="/firewall_details.php?id=<?= $fid ?>#vpn"><i class="fas fa-arrow-left" aria-hidden="true"></i>Back to the firewall</a></div>
+  <div class="page-actions"><?php if ($fromWizard): ?><a class="btn btn-secondary" href="/vpn_clients.php?firewall_id=<?= $fid ?>&amp;type=ipsec"><i class="fas fa-arrow-left" aria-hidden="true"></i>Back to VPN client setup</a><?php endif; ?><a class="btn btn-secondary" href="/firewall_details.php?id=<?= $fid ?>#vpn"><i class="fas fa-arrow-left" aria-hidden="true"></i>Back to the firewall</a></div>
 </div>
 <?php if ($result['errors']): ?>
   <div class="alert alert-<?= $depId || $password !== '' ? 'warning' : 'danger' ?>" role="alert"><?= $depId || $password !== '' ? 'Saved, but the deployment could not be planned cleanly:' : 'Nothing was changed:' ?>
@@ -89,6 +92,8 @@ $depId = (int)($result['deployment_id'] ?? 0);
     <p class="small text-muted mt-2 mb-0">Windows: Settings &gt; VPN &gt; Add, type IKEv2, sign-in with user name and password; import the CA into
       "Trusted Root Certification Authorities" of the local computer. macOS and iOS: install the CA, then add an IKEv2 VPN with the server address as
       server and remote ID, user name authentication. Android: the strongSwan app, "IKEv2 EAP (Username/Password)".</p>
+    <hr>
+    <?= vpn_client_apps_html('ipsec') ?>
   </div>
 </section>
 <script nonce="<?= htmlspecialchars(csp_nonce()) ?>">document.getElementById('ira-copy').addEventListener('click', function () { navigator.clipboard && navigator.clipboard.writeText(document.getElementById('ira-password').textContent); });</script>

@@ -232,6 +232,22 @@ Limits:
 - Spokes reach the hub's networks; spoke-to-spoke traffic through the hub is not routed.
 - Health, traffic and diagnostics stay on *VPN topology*.
 
+## VPN client setup
+
+*Network > VPN client setup* (`vpn_clients.php`, needs `vpn.configure`) adds a client in three steps:
+
+1. Pick a firewall. Only firewalls in your customer scope are listed.
+2. Pick the VPN type. Only the remote-access servers that exist on that firewall are offered (WireGuard, OpenVPN,
+   IPsec IKEv2), with their deployment status and client count. With none, the page links to the firewall's VPN tab,
+   where servers are set up.
+3. Enter the client's details (the same fields as the add-client form on the VPN tab) and submit.
+
+The form posts to the same action page as the VPN tab, so the checks, the published revision and the planned
+deployment are the same; the result page shows the configuration once and links back to the wizard. The wizard and
+every result page list the official client apps (`inc/vpn/client_apps.php`): WireGuard from wireguard.com/install,
+OpenVPN Connect from openvpn.net/client (other OpenVPN clients also work), and for IPsec the client built into Windows,
+macOS and iOS, strongSwan on Android and strongSwan or NetworkManager-strongswan on Linux.
+
 ## OpenVPN remote access (3.101.0)
 
 Set up on a firewall's **VPN** tab, under *Remote access (OpenVPN)*, beside WireGuard. Use it when devices or
