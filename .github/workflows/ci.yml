@@ -463,7 +463,8 @@ jobs:
       # Seeded-fleet guards (tests/lib/seed_perf_fleet.php, docs/PERFORMANCE.md): Security Center, the agent check-in and
       # the agent health monitor do not grow with the fleet or with the objects reported, the alert evaluation stays
       # under a per-firewall budget, batched profile and VPN-role resolution equal the per-firewall paths, scope holds,
-      # and migration 0080's indexes serve the prune queries.
+      # and migration 0080's indexes serve the prune queries. VPN topology (vpn.topology_scale): byte-identical to the
+      # old pairwise code on the seeded fleets, matching work linear in the fleet, technician scope through the API.
       - name: Seeded fleet performance suite
         run: php tests/perf_fleet_test.php
 
@@ -830,6 +831,9 @@ jobs:
           # family-aware IPv6 diagnostics (IPv4 findings pinned to the recorded pre-change results).
           php tests/vpn_routes_live_test.php
           php tests/vpn_ipv6_diagnostics_test.php
+          # vpn.topology_scale: indexed matching and diagnostics are byte-identical to the old pairwise code
+          # (tests/lib/vpn_topology_reference.php) on every fixture, 400 random fleets and damaged endpoints.
+          php tests/vpn_topology_scale_test.php
 
       - name: Customer report suites
         run: |

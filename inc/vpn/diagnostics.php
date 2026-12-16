@@ -141,6 +141,19 @@ if (!function_exists('vpn_diagnose')) {
             $epTunnel[$t['a']['key']] = $t['id'];
             if ($t['b']) { $epTunnel[$t['b']['key']] = $t['id']; }
         }
+        // Endpoints per firewall, and WireGuard endpoints per interface public key, in topology order
+        // (vpn.topology_scale): three checks below scanned every endpoint of the fleet for each endpoint or pair. The
+        // lists only narrow the scan; every check still applies its original === comparisons, in the original order.
+        $epList = array_values($topology['endpoints']);
+        $epsOfFw = [];                     // firewall id (as an array key) => positions in $epList
+        $wgByLocalKey = [];                // vpn_value_key(interface public key) => positions of WireGuard endpoints
+        foreach ($epList as $pos => $ep) {
+            $epsOfFw[$ep['firewall_id']][] = $pos;
+            if ($ep['protocol'] === 'wireguard') {
+                $k = vpn_value_key($ep['local_ids']['public_key'] ?? null);
+                if ($k !== null) { $wgByLocalKey[$k][] = $pos; }
+            }
+        }
         $name = fn($id) => $byId[$id]['hostname'] ?? ('#' . $id);
         $cfgOf = fn($id) => $byId[$id]['config'] ?? null;
 
@@ -191,7 +204,10 @@ if (!function_exists('vpn_diagnose')) {
                                 }
                             }
                         }
-                        foreach ($topology['endpoints'] as $ep) {
+                        $onPair = array_merge($epsOfFw[$x['fw']] ?? [], $epsOfFw[$y['fw']] ?? []);
+                        sort($onPair);
+                        foreach ($onPair as $pos) {
+                            $ep = $epList[$pos];
                             if (in_array($ep['firewall_id'], [$x['fw'], $y['fw']], true)) {
                                 foreach ($ep['selectors'] as $s) {
                                     if (!empty($s['nat_local'])) { $nat[] = $name($ep['firewall_id']) . ' phase 2 translates local ' . $s['nat_local']; }
@@ -296,7 +312,8 @@ if (!function_exists('vpn_diagnose')) {
             if ($ep['protocol'] === 'wireguard') {
                 // A route into the tunnel for a network that no peer on the instance allows.
                 $allowed = [];
-                foreach ($topology['endpoints'] as $o) {
+                foreach ($epsOfFw[$ep['firewall_id']] ?? [] as $pos) {
+                    $o = $epList[$pos];
                     if ($o['firewall_id'] === $ep['firewall_id'] && $o['protocol'] === 'wireguard' && $o['instance'] === $ep['instance']) {
                         $allowed = array_merge($allowed, vpn_ep_fam($o, 'allowed_ips', $fam));
                     }
@@ -469,29 +486,57 @@ if (!function_exists('vpn_diagnose')) {
         }
 
         // ---- one-sided configuration (independent of pairing) ---------------
+        // The endpoints o whose interface key equals ep's peer key and whose firewall has no peer carrying ep's own
+        // key depend only on those two key values, so they are listed once per pair of values (in topology order,
+        // from the interface-key index; any endpoint when a key is not a string or integer) and each endpoint then
+        // only skips its own firewall. This was a scan of every endpoint, and per match another scan, for each
+        // WireGuard endpoint (cubic in the fleet when keys repeat, e.g. "REDACTED" in sanitized exports).
+        $backOf = []; $oneSidedOf = [];
         foreach ($topology['endpoints'] as $ep) {
             if (!$ep['config_present'] || !$ep['enabled']) { continue; }
             if ($ep['protocol'] === 'wireguard' && !empty($ep['remote_ids']['public_key'])) {
-                foreach ($topology['endpoints'] as $o) {
-                    if ($o['firewall_id'] === $ep['firewall_id'] || $o['protocol'] !== 'wireguard') { continue; }
-                    if (($o['local_ids']['public_key'] ?? null) !== $ep['remote_ids']['public_key']) { continue; }
-                    $back = false;
-                    foreach ($topology['endpoints'] as $p) {
-                        if ($p['firewall_id'] === $o['firewall_id'] && $p['protocol'] === 'wireguard'
-                            && ($p['remote_ids']['public_key'] ?? null) === ($ep['local_ids']['public_key'] ?? '-')) { $back = true; }
+                $rk = vpn_value_key($ep['remote_ids']['public_key']);
+                $lk = vpn_value_key($ep['local_ids']['public_key'] ?? '-');
+                $memo = $rk !== null && $lk !== null ? $rk . "\0" . $lk : null;
+                if ($memo !== null && isset($oneSidedOf[$memo])) {
+                    $noBack = $oneSidedOf[$memo];
+                } else {
+                    $noBack = [];
+                    foreach ($rk === null ? array_keys($epList) : ($wgByLocalKey[$rk] ?? []) as $pos) {
+                        $o = $epList[$pos];
+                        if ($o['protocol'] !== 'wireguard') { continue; }
+                        if (($o['local_ids']['public_key'] ?? null) !== $ep['remote_ids']['public_key']) { continue; }
+                        // Whether o's firewall has a peer carrying ep's key: depends only on that firewall and that key.
+                        $fk = vpn_value_key($o['firewall_id']);
+                        $bk = $fk !== null && $lk !== null ? $fk . "\0" . $lk : null;
+                        if ($bk !== null && isset($backOf[$bk])) {
+                            $back = $backOf[$bk];
+                        } else {
+                            $back = false;
+                            foreach ($epsOfFw[$o['firewall_id']] ?? [] as $pp) {
+                                $p = $epList[$pp];
+                                if ($p['firewall_id'] === $o['firewall_id'] && $p['protocol'] === 'wireguard'
+                                    && ($p['remote_ids']['public_key'] ?? null) === ($ep['local_ids']['public_key'] ?? '-')) { $back = true; }
+                            }
+                            if ($bk !== null) { $backOf[$bk] = $back; }
+                        }
+                        if (!$back) { $noBack[] = $pos; }
                     }
-                    if (!$back) {
-                        $F[] = vpn_finding(['type' => 'one_sided', 'severity' => 'warning', 'key' => 'cfg' . $ep['key'],
-                            'title' => sprintf('%s has a peer for %s, but %s has none for it', $ep['firewall_name'], $o['firewall_name'], $o['firewall_name']),
-                            'explanation' => 'WireGuard authenticates both ways. Without a peer entry carrying this firewall\'s public key, the far side rejects the handshake.',
-                            'evidence' => [sprintf('%s peer "%s" uses the public key of %s\'s interface', $ep['firewall_name'], $ep['name'], $o['firewall_name']),
-                                           sprintf('%s has no peer with %s\'s public key', $o['firewall_name'], $ep['firewall_name'])],
-                            'basis' => 'configured', 'confidence' => 'high',
-                            'limitation' => 'Based on configuration snapshots that may differ in age.',
-                            'next_step' => 'Check the peer list on ' . $o['firewall_name'] . ' and the age of its configuration snapshot.',
-                            'affected' => ['firewalls' => [$ep['firewall_id'], $o['firewall_id']], 'tunnels' => array_filter([$epTunnel[$ep['key']] ?? null])],
-                            'freshness' => vpn_freshness($byId, [$ep['firewall_id'], $o['firewall_id']])]);
-                    }
+                    if ($memo !== null) { $oneSidedOf[$memo] = $noBack; }
+                }
+                foreach ($noBack as $pos) {
+                    $o = $epList[$pos];
+                    if ($o['firewall_id'] === $ep['firewall_id']) { continue; }
+                    $F[] = vpn_finding(['type' => 'one_sided', 'severity' => 'warning', 'key' => 'cfg' . $ep['key'],
+                        'title' => sprintf('%s has a peer for %s, but %s has none for it', $ep['firewall_name'], $o['firewall_name'], $o['firewall_name']),
+                        'explanation' => 'WireGuard authenticates both ways. Without a peer entry carrying this firewall\'s public key, the far side rejects the handshake.',
+                        'evidence' => [sprintf('%s peer "%s" uses the public key of %s\'s interface', $ep['firewall_name'], $ep['name'], $o['firewall_name']),
+                                       sprintf('%s has no peer with %s\'s public key', $o['firewall_name'], $ep['firewall_name'])],
+                        'basis' => 'configured', 'confidence' => 'high',
+                        'limitation' => 'Based on configuration snapshots that may differ in age.',
+                        'next_step' => 'Check the peer list on ' . $o['firewall_name'] . ' and the age of its configuration snapshot.',
+                        'affected' => ['firewalls' => [$ep['firewall_id'], $o['firewall_id']], 'tunnels' => array_filter([$epTunnel[$ep['key']] ?? null])],
+                        'freshness' => vpn_freshness($byId, [$ep['firewall_id'], $o['firewall_id']])]);
                 }
             }
         }

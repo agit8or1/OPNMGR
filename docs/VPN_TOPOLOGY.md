@@ -2,7 +2,8 @@
 
 Pages: `vpn_topology.php` (map, table, findings), `vpn_diagnostics.php` (findings + guided probes).
 Code: `inc/vpn/`. Migration: `database/migrations/0026_vpn_topology.sql`. Cron: `cron/vpn_topology_refresh.php`.
-Tests: `tests/vpn_topology_test.php`, `tests/vpn_probe_test.php`.
+Tests: `tests/vpn_topology_test.php`, `tests/vpn_probe_test.php`, `tests/vpn_topology_scale_test.php` (fleet scale; also
+`tests/perf_fleet_test.php`, measurements in [PERFORMANCE.md](PERFORMANCE.md)).
 
 Permissions: `vpn.view` (see everything in scope), `vpn.diagnose` (run probes), `vpn.manage` (pair, un-pair, classify).
 Staff customer scoping applies to every view and endpoint. Nothing here creates, edits, restarts or repairs a tunnel.
@@ -46,6 +47,12 @@ mobile / no fixed gateway = remote access; OpenVPN `p2p*` or remote networks = s
 * A shared public IP can never pair endpoints by itself. Ties, or a best candidate that is not the other side's best, are left
   ambiguous with the candidates listed.
 * Operator decisions (`vpn_peer_pairings`) are applied first: pair (exclusive), un-pair (forbids only that match), classify.
+* Only pairs that share a scoring value are scored (`vpn_match_candidates()`, vpn.topology_scale): hash indexes on interface
+  public keys, owned addresses (endpoint host, IPsec gateway, OpenVPN server), WireGuard tunnel addresses, IKE identities,
+  mirrored phase 2 selectors, OpenVPN tunnel networks, and an overlap index on protected prefixes (IPv4 and IPv6). Every other
+  pair scores 0 by the rules above, so the result is the same as scoring every pair, in the same order;
+  `tests/vpn_topology_scale_test.php` compares it byte for byte with the old pairwise code (`tests/lib/vpn_topology_reference.php`).
+  The diagnostics' per-firewall and one-sided WireGuard checks use the same kind of lookup.
 
 ## State rules
 

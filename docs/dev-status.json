@@ -7,12 +7,12 @@
     "indicators": {
         "development": {
             "percent": 99,
-            "credit": 14775,
+            "credit": 14825,
             "max": 14900
         },
         "testing": {
-            "percent": 59,
-            "credit": 8925,
+            "percent": 60,
+            "credit": 8950,
             "max": 14900
         },
         "readiness": {
@@ -31,21 +31,21 @@
     "stages": {
         "ready": 39,
         "validated": 4,
-        "tested": 102,
+        "tested": 103,
         "untested": 0,
-        "in_development": 4,
+        "in_development": 3,
         "not_started": 0
     },
     "development": {
-        "complete": 145,
+        "complete": 146,
         "substantial": 3,
-        "partial": 1,
+        "partial": 0,
         "early": 0,
         "none": 0
     },
     "testLevels": {
-        "integration": 122,
-        "unit": 27,
+        "integration": 123,
+        "unit": 26,
         "none": 0
     },
     "validations": {
@@ -250,15 +250,15 @@
             "title": "VPN management and topology",
             "current": 16,
             "future": 0,
-            "development": 96,
-            "testing": 51,
+            "development": 100,
+            "testing": 53,
             "readiness": 12,
             "stages": {
                 "ready": 2,
                 "validated": 0,
-                "tested": 13,
+                "tested": 14,
                 "untested": 0,
-                "in_development": 1,
+                "in_development": 0,
                 "not_started": 0
             }
         },
@@ -1771,11 +1771,11 @@
             "category": "vpn",
             "title": "VPN topology at fleet scale (hundreds to thousands of firewalls)",
             "scope": "current",
-            "development": "partial",
-            "testLevel": "unit",
+            "development": "complete",
+            "testLevel": "integration",
             "validation": "none",
             "readiness": "not_ready",
-            "stage": "in_development"
+            "stage": "tested"
         },
         {
             "id": "agent.checkin_efficiency",
