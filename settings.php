@@ -1084,6 +1084,19 @@ const csrfToken = '<?php echo csrf_token(); ?>';
 <script nonce="<?= csp_nonce() ?>">
 let tunnelRefreshInterval;
 
+// Shows a load failure in the tunnel table (there was no showError on this page, so a failed refresh threw).
+function showTunnelLoadError(message) {
+    const tbody = document.getElementById('tunnels-table-body');
+    if (!tbody) return;
+    const row = document.createElement('tr');
+    const cell = document.createElement('td');
+    cell.colSpan = 8;
+    cell.className = 'text-center text-danger';
+    cell.textContent = message;
+    row.appendChild(cell);
+    tbody.replaceChildren(row);
+}
+
 function loadTunnelData() {
     fetch('/api/tunnel_reset.php?action=status')
         .then(response => response.json())
@@ -1092,12 +1105,12 @@ function loadTunnelData() {
                 updateTunnelDisplay(data.data);
             } else {
                 console.error('Error loading tunnel data:', data.error);
-                showError('Failed to load tunnel data');
+                showTunnelLoadError('Failed to load tunnel data');
             }
         })
         .catch(error => {
             console.error('Error:', error);
-            showError('Network error loading tunnel data');
+            showTunnelLoadError('Network error loading tunnel data');
         });
 }
 
@@ -1348,7 +1361,6 @@ async function killTunnel(pid) {
         .then(response => response.json())
         .then(data => {
             if (data.success) {
-                showSuccess('Tunnel killed successfully');
                 loadTunnelData();
             } else {
                 alert('Error: ' + data.error);
@@ -1373,33 +1385,6 @@ document.getElementById('tunnelManagementModal')?.addEventListener('hidden.bs.mo
         tunnelRefreshInterval = null;
     }
 });
-
-async function killTunnel(sessionId) {
-    if (!(await opnmgrConfirm(`Kill tunnel for session ${sessionId}?`))) {
-        return;
-    }
-    
-    const formData = new FormData();
-    formData.append('session_id', sessionId);
-    formData.append('csrf_token', csrfToken);
-    
-    fetch('/api/tunnel_management.php?action=kill_tunnel', {
-        method: 'POST',
-        body: formData
-    })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                loadTunnelData();
-            } else {
-                alert('Error: ' + data.error);
-            }
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            alert('Failed to kill tunnel');
-        });
-}
 
 // Tunnel Management buttons, including the per-tunnel Kill buttons rendered into the table on every refresh.
 document.addEventListener('click', function (e) {

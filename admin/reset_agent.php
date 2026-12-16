@@ -209,5 +209,6 @@ $firewalls = $stmt->fetchAll();
     </div>
 
     <script src="/assets/vendor/bootstrap-5.3.8/js/bootstrap.bundle.min.js"></script>
+    <script src="/assets/js/confirm.js?v=<?= rawurlencode(APP_VERSION) ?>"></script>
 </body>
 </html>

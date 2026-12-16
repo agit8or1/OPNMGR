@@ -271,6 +271,18 @@ $b = $sp(['reset_map_tiles' => 1]);
 T::ok(str_contains($b, 'Map tiles reset to OpenStreetMap.'), 'map tiles can be reset to OpenStreetMap');
 
 // ---------------------------------------------------------------------------------------------------------------
+T::group('settings.php: tunnel management script');
+$b = $get('settings.php', $admin)['body'];
+T::eq(1, substr_count($b, 'function killTunnel('), 'killTunnel is defined once (a second, session-id version used to replace it, so Kill sent an SSH PID as a session id)');
+T::ok(preg_match('/function killTunnel\(pid\)[\s\S]*?tunnel_reset\.php[\s\S]*?action=kill_tunnel&pid=/', $b) === 1
+    && str_contains($b, 'data-tunnel-action="kill" data-pid="${tunnel.ssh_pid}"'), 'the Kill button sends the SSH PID to the endpoint that lists it');
+foreach (['showError', 'showSuccess', 'showTunnelLoadError'] as $fn) {
+    if (str_contains($b, $fn . '(')) {
+        T::ok(str_contains($b, 'function ' . $fn . '('), "{$fn}() is defined on the page that calls it");
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 T::group('Development and support pages');
 $b = $get('dev_features.php', $ro)['body'];
 T::ok(str_contains($b, '<h1>Features and standards</h1>') && str_contains($b, '<strong>Version:</strong> ' . $version), 'dev_features.php shows the installed version to a signed-in user');
