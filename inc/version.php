@@ -11,7 +11,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
-if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-15'); }
+if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-16'); }
 if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Fleet-scale VPN topology, cheaper agent check-ins, hardening'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".

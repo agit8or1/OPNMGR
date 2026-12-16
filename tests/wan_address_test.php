@@ -108,13 +108,15 @@ check('the map geolocates the derived address',
 $agent = (string) @file_get_contents(
     $root . '/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh');
 
-check('the agent asks for the default route interface',
-    str_contains($agent, "route -n get default") && str_contains($agent, '/interface:/'),
+// 1.9.8 reads one netstat -rn / ifconfig snapshot per check-in (collect_snapshots) instead of asking
+// `route -n get default` and running ifconfig per interface; the guarantees are the same.
+check('the agent finds the interface holding the default route',
+    str_contains($agent, 'ROUTES_OUT=$(netstat -rn') && (bool) preg_match('/default\[[^\]]*\]\*\)[\s\S]{0,300}WAN_IFACE="\$_w"/', $agent),
     'the first line of ifconfig is not the WAN');
 check('it reads the address from that interface',
-    str_contains($agent, 'ifconfig "$wan_if"'));
+    str_contains($agent, '-v route_if="$WAN_IFACE"') && str_contains($agent, 'cur == route_if && route_ip == ""'));
 check('it still reports something when there is no default route',
-    (bool) preg_match('/if \[ -z "\$wan_ip" \]; then[\s\S]{0,200}ifconfig \| grep .inet ./', $agent),
+    str_contains($agent, 'print (route_ip != "" ? route_ip : first)') && str_contains($agent, 'index($0, "127.0.0.1") == 0) first = $2'),
     'a box mid-reconfiguration should not report an empty address');
 
 echo "\n{$passed} passed, {$failed} failed\n";
