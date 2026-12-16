@@ -346,6 +346,39 @@ T::ok(!str_contains($resp['body'], '<opnsense'), 'and no configuration is return
 $resp = call_endpoint('api/policy_artifact.php', ['method' => 'GET']);
 T::eq(405, $resp['status'], 'GET is refused');
 
+// A signed agent fetch, signed exactly as the agent signs (inc/agent_auth.php): HMAC over method, path, timestamp,
+// nonce and the body hash, with the API key in its header.
+require_once TEST_ROOT . '/inc/crypto.php';
+$agKey = opnmgr_random_secret(32);
+$agSecret = opnmgr_random_secret(32);
+db()->prepare('UPDATE firewalls SET agent_api_key = ?, agent_api_secret = ?, api_key_confirmed = 1, api_key_issued_at = NOW(),
+               agent_signing_supported = 1 WHERE id = ?')->execute([opnmgr_encrypt($agKey), opnmgr_encrypt($agSecret), $fwL]);
+$hwL = (string)db()->query("SELECT hardware_id FROM firewalls WHERE id = {$fwL}")->fetchColumn();
+$artifact = function (array $fields, ?string $secret = null) use ($fwL, $hwL, $agKey, $agSecret) {
+    $body = json_encode($fields + ['firewall_id' => $fwL, 'hardware_id' => $hwL]);
+    $ts = (string)time();
+    $nonce = bin2hex(random_bytes(12));
+    $sig = hash_hmac('sha256', implode("\n", ['POST', '/api/policy_artifact.php', $ts, $nonce, hash('sha256', $body)]), $secret ?? $agSecret);
+    return call_endpoint('api/policy_artifact.php', ['body' => $body, 'remote_addr' => '198.51.100.50', 'headers' => [
+        'Content-Type' => 'application/json', 'X-OPNMGR-API-Key' => $agKey, 'X-OPNMGR-Timestamp' => $ts,
+        'X-OPNMGR-Nonce' => $nonce, 'X-OPNMGR-Signature' => $sig]]);
+};
+$tokL = (string)$tA['fetch_token'];
+$resp = $artifact(['target_id' => $tA['id'], 'token' => $tokL], str_repeat('0', 64));
+T::ok(in_array($resp['status'], [401, 403], true) && !str_contains($resp['body'], '<opnsense'), 'signed with the wrong secret: refused, nothing served');
+$resp = $artifact(['target_id' => $tA['id'], 'token' => 'zz']);
+T::eq(400, $resp['status'], 'a malformed token: 400');
+$resp = $artifact(['target_id' => $tA['id'], 'token' => str_repeat('a', 64)]);
+T::eq(403, $resp['status'], 'the wrong token: 403');
+T::eq($tokL, (string)target($dA['id'], $fwL)['fetch_token'], 'and the real token is not burnt by it');
+$resp = $artifact(['target_id' => $tA['id'], 'token' => $tokL]);
+T::ok($resp['status'] === 200 && hash('sha256', $resp['body']) === $tA['artifact_sha256'], 'the agent gets exactly the approved artifact bytes');
+$tUsed = target($dA['id'], $fwL);
+T::ok($tUsed['token_used_at'] !== null && $tUsed['fetch_token'] === null, 'the token is burnt on use');
+$resp = $artifact(['target_id' => $tA['id'], 'token' => $tokL]);
+T::ok($resp['status'] === 403 && !str_contains($resp['body'], '<opnsense'), 'replaying the token: refused');
+T::eq(1, (int)db()->query("SELECT COUNT(*) FROM audit_log WHERE firewall_id = {$fwL} AND action = 'policy.artifact.fetched'")->fetchColumn(), 'one fetch audited');
+
 // ===========================================================================
 T::group('HA: the sync source is written, the partner verified by read-back');
 

@@ -109,12 +109,12 @@ function getResponse() {
         $stmt->execute([$client_id]);
         $response = $stmt->fetch(PDO::FETCH_ASSOC);
         
-        if (!$response) {
+        // Another customer's request answers exactly like one that does not exist. This used to stop with
+        // require_firewall_scope()'s 404 instead, which told a scoped user that the client id exists.
+        if (!$response || scope_firewall_denied((int)$response['firewall_id'])) {
             echo json_encode(['status' => 'not_found']);
             return;
         }
-
-        require_firewall_scope((int)$response['firewall_id']);
         
         if ($response['status'] !== 'completed') {
             echo json_encode(['status' => 'pending']);
