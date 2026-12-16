@@ -229,7 +229,9 @@ function get_available_port() {
     // Port range: 8100-8199
     for ($port = 8100; $port < 8200; $port++) {
         if (!in_array($port, $used_ports)) {
-            // Check if port is actually free on system
+            // Check if port is actually free on system. exec() appends to $output, so it is reset per port: once one
+            // busy port was seen, every later port looked busy too and allocation returned nothing.
+            $output = [];
             exec('ss -tln | grep ' . escapeshellarg(":{$port} "), $output);
             if (empty($output)) {
                 return $port;

@@ -66,7 +66,16 @@ function fetchLogType($firewall, $ssh_key, $log_type, $lines) {
     $log_path = $log_paths[$log_type];
     
     // Fetch last N lines via SSH
-    $command = "ssh -i {$ssh_key} -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/etc/opnmgr/known_hosts -o ConnectTimeout=10 {$username}@{$ip} 'tail -n {$lines} {$log_path} 2>/dev/null || echo \"Log not available\"'";
+    // The address comes from the firewall row (agent-reported) and went into the shell line unquoted, so a value
+    // such as "198.51.100.1;cmd" ran cmd on this host. Refuse anything that is not an address, and quote every part.
+    if (!filter_var((string)$ip, FILTER_VALIDATE_IP)) {
+        error_log("Not fetching {$log_type} log: firewall {$firewall['id']} has no valid address");
+        return null;
+    }
+    $remote = 'tail -n ' . (int)$lines . ' ' . $log_path . ' 2>/dev/null || echo "Log not available"';
+    $command = 'ssh -i ' . escapeshellarg((string)$ssh_key)
+        . ' -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/etc/opnmgr/known_hosts -o ConnectTimeout=10 '
+        . escapeshellarg($username . '@' . $ip) . ' ' . escapeshellarg($remote);
     
     $output = [];
     $return_code = 0;

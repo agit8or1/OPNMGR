@@ -28,7 +28,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !csrf_verify($_POST['csrf'] ?? ''))
         $messageType = 'danger';
     } else {
         // Execute the update script
-        $scriptPath = '/var/www/opnsense/scripts/update_release_docs.php';
+        // This installation's copy of the script; a fixed /var/www/opnsense path ran production's from any other copy.
+        $scriptPath = __DIR__ . '/scripts/update_release_docs.php';
         $command = sprintf(
             'php %s %s %s 2>&1',
             escapeshellarg($scriptPath),
@@ -202,7 +203,7 @@ function addSuggestion(button) {
     let currentValue = textarea.value.trim();
     
     // If it's the default text, replace it
-    if (currentValue === 'Bug fixes and improvements' || currentValue === '<?php echo addslashes($smartDescription); ?>') {
+    if (currentValue === 'Bug fixes and improvements' || currentValue === <?php echo json_encode($smartDescription, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>) {
         textarea.value = suggestion;
     } else {
         // Check if suggestion already exists

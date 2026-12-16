@@ -18,17 +18,18 @@ $group_qs = $group_filter > 0 ? '&group=' . $group_filter : '';
 $status_filter = $_GET['status'] ?? '';
 $sort_by = $_GET['sort'] ?? 'hostname';
 $sort_order = $_GET['order'] ?? 'ASC';
-$page = (int)($_GET['page'] ?? 1);
+// A page below 1 made a negative OFFSET, which the database refused, so the list showed "An internal error occurred".
+$page = max(1, (int)($_GET['page'] ?? 1));
 $per_page = (int)($_GET['per_page'] ?? 25); // Default to 25, allow user selection
-$offset = ($page - 1) * $per_page;
 
 // Validate page size (prevent abuse)
 if (!in_array($per_page, [10, 25, 50, 100, 200])) {
     $per_page = 25;
 }
+$offset = ($page - 1) * $per_page;
 
 // Validate sort parameters
-$allowed_sorts = ['hostname', 'ip_address', 'customer_name', 'last_checkin', 'agent_last_checkin', 'customer_group', 'status', 'version', 'uptime'];
+$allowed_sorts = ['hostname', 'ip_address', 'customer_name', 'last_checkin', 'agent_last_checkin', 'customer_group', 'status', 'version', 'uptime', 'health'];
 if (!in_array($sort_by, $allowed_sorts)) {
     $sort_by = 'hostname';
 }
@@ -89,38 +90,17 @@ try {
     $latest_major_version = '';
 }
 
-// Handle special sorting for health (calculated field)
-if ($sort_by === 'health') {
-    // Get all results first without LIMIT for health calculation
-    // Only join primary agent to avoid duplicate rows
-    $health_query = 'SELECT f.*, fa.agent_version, fa.status as agent_status, fa.last_checkin as agent_last_checkin, fa.opnsense_version FROM firewalls f LEFT JOIN firewall_agents fa ON f.id = fa.firewall_id AND fa.agent_type = \'primary\' WHERE ' . $scope_where;
-    $health_params = $scope_params;
-    
-    if (!empty($search)) {
-        $health_query .= " AND (f.hostname LIKE ? OR f.ip_address LIKE ? OR f.customer_name LIKE ?)";
-        $health_params[] = "%" . $search . "%";
-        $health_params[] = "%" . $search . "%";
-        $health_params[] = "%" . $search . "%";
-    }
-    
-    if (!empty($status_filter) && $status_filter !== 'all') {
-        if ($status_filter === 'online') {
-            $health_query .= " AND fa.last_checkin > DATE_SUB(NOW(), INTERVAL 10 MINUTE)";
-        } elseif ($status_filter === 'offline') {
-            $health_query .= " AND (fa.last_checkin IS NULL OR fa.last_checkin <= DATE_SUB(NOW(), INTERVAL 10 MINUTE))";
-        }
-    }
-    
-    if (!empty($tag_filter)) {
-        $health_query .= " AND EXISTS (SELECT 1 FROM firewall_tags ft JOIN tags t ON ft.tag_id = t.id WHERE ft.firewall_id = f.id AND t.name = ?)";
-        $health_params[] = $tag_filter;
-    }
+// The filtered query before ordering and paging, for the total under the table.
+$count_query = $query;
 
-    if ($group_filter > 0) {
-        $health_query .= ' AND ' . $group_where;
-        $health_params = array_merge($health_params, $group_params);
-    }
-    
+// Handle special sorting for health (calculated field). The health score is computed in PHP, so every matching row
+// is scored before the page is cut. It uses the same filtered query as every other sort: this branch used to rebuild
+// the filters by hand (and dropped the "needs update" one), and 'health' was missing from $allowed_sorts, so the
+// Health column header silently sorted by name.
+if ($sort_by === 'health') {
+    $health_query = $query;
+    $health_params = $params;
+
     try {
         $stmt = db()->prepare($health_query);
         $stmt->execute($health_params);
@@ -130,6 +110,7 @@ if ($sort_by === 'health') {
         foreach ($all_firewalls as &$fw) {
             $fw['health_score'] = calculateHealthScore($fw, $latest_major_version);
         }
+        unset($fw);
         
         // Sort by health score
         usort($all_firewalls, function($a, $b) use ($sort_order) {
@@ -1022,7 +1003,9 @@ include __DIR__ . '/inc/header.php';
             <!-- Pagination Controls -->
             <?php
             // Calculate pagination data
-            $total_query = str_replace('SELECT f.*, fa.agent_version, fa.status as agent_status, fa.last_checkin as agent_last_checkin, fa.opnsense_version', 'SELECT COUNT(*)', $query);
+            // Counted from the filtered query before ORDER BY / LIMIT / OFFSET: counting the paged query returned no row
+            // from page 2 on (the single COUNT row is skipped by the OFFSET), so it read "Showing 26-0 of 0 firewalls".
+            $total_query = str_replace('SELECT f.*, fa.agent_version, fa.status as agent_status, fa.last_checkin as agent_last_checkin, fa.opnsense_version', 'SELECT COUNT(*)', $count_query);
             $total_stmt = db()->prepare($total_query);
             $total_stmt->execute($params);
             $total_firewalls = $total_stmt->fetchColumn();

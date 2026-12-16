@@ -123,8 +123,14 @@ if (!function_exists('set_update_ring')) {
         $stmt = db()->prepare('UPDATE firewalls SET update_ring = ? WHERE id = ?');
         $stmt->execute([$ring, $firewallId]);
 
+        // MySQL counts changed rows, not matched ones: choosing the ring a firewall is already in changed nothing and
+        // was reported as "Firewall not found". Only a firewall that really does not exist is.
         if ($stmt->rowCount() === 0) {
-            return ['ok' => false, 'error' => 'Firewall not found'];
+            $exists = db()->prepare('SELECT 1 FROM firewalls WHERE id = ?');
+            $exists->execute([$firewallId]);
+            if (!$exists->fetchColumn()) {
+                return ['ok' => false, 'error' => 'Firewall not found'];
+            }
         }
 
         audit_log('update.ring.set', [
