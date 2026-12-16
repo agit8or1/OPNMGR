@@ -56,7 +56,10 @@ check('the agent source was found', $agentSrc !== '');
 // must now sign, and the banner's wording had to be corrected at the same time.
 check('the agent computes a signature',
     preg_match('/X-OPNMGR-Signature/i', $agentSrc) === 1
-    && preg_match('/hmac\.new\(k,sys\.stdin\.buffer\.read\(\),hashlib\.sha256\)/', $agentSrc) === 1,   // 1.9.2: HMAC with the key read from its file, not argv
+    // 1.9.2: HMAC with the key read from its file, not argv. 1.9.8: the same Python process also hashes the body
+    // (read from stdin) and makes the nonce and time stamp, so the HMAC is over the canonical string it built.
+    && preg_match('/k\s*=\s*open\(sys\.argv\[1\],\s*"rb"\)\.read\(\)\.strip\(\)/', $agentSrc) === 1
+    && preg_match('/hmac\.new\(k,\s*(sys\.stdin\.buffer\.read\(\)|canonical\.encode\(\)),\s*hashlib\.sha256\)/', $agentSrc) === 1,
     'signing landed in agent 1.6.4; if it is removed, agent_signing_status() needs revisiting');
 
 // ---------------------------------------------------------------------------

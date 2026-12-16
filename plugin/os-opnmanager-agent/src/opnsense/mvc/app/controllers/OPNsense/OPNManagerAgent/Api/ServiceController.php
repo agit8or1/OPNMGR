@@ -166,6 +166,63 @@ class ServiceController extends ApiMutableServiceControllerBase
     }
 
     /**
+     * Private directory for the uninstall script and its log (agent 1.9.8).
+     *
+     * The script used to be written to /tmp/opnmanager_uninstall.sh and then run as root, and its log appended to
+     * /tmp/opnmanager_uninstall_debug.log: fixed names in a world-writable directory, so any local user could have
+     * planted a symlink or a script of their own there first. Everything now lives in the agent's state directory,
+     * which only root can enter: it is created 0700 if missing, refused if it is a symlink or not owned by root,
+     * and its mode is reset to 0700.
+     *
+     * @return string|null the directory, or null when it cannot be trusted
+     */
+    public static function privateWorkDir(string $dir = '/var/db/opnmanager_agent'): ?string
+    {
+        if (!is_dir($dir) && !is_link($dir)) {
+            $old = umask(0077);
+            @mkdir($dir, 0700, true);
+            umask($old);
+        }
+        clearstatcache(true, $dir);
+        $st = @lstat($dir);
+        if ($st === false || is_link($dir) || ($st['mode'] & 0170000) !== 0040000) {
+            return null;
+        }
+        if (function_exists('posix_geteuid') && $st['uid'] !== posix_geteuid()) {
+            return null;
+        }
+        if (($st['mode'] & 0777) !== 0700 && !@chmod($dir, 0700)) {
+            return null;
+        }
+        return $dir;
+    }
+
+    /**
+     * Write $body to a new, unpredictably named, owner-only file in $dir (exclusive create: an existing file or a
+     * symlink is never written through). Returns its path, or null.
+     */
+    public static function writePrivateScript(string $dir, string $body): ?string
+    {
+        for ($i = 0; $i < 5; $i++) {
+            $path = $dir . '/uninstall.' . bin2hex(random_bytes(8)) . '.sh';
+            $old = umask(0077);
+            $fh = @fopen($path, 'x');
+            umask($old);
+            if ($fh === false) {
+                continue;
+            }
+            $ok = fwrite($fh, $body) === strlen($body);
+            fclose($fh);
+            if (!$ok || !@chmod($path, 0700)) {
+                @unlink($path);
+                return null;
+            }
+            return $path;
+        }
+        return null;
+    }
+
+    /**
      * Uninstall the plugin
      * @return array
      */
@@ -175,12 +232,17 @@ class ServiceController extends ApiMutableServiceControllerBase
             return ['status' => 'error', 'message' => 'POST required'];
         }
 
+        $workDir = self::privateWorkDir();
+        if ($workDir === null) {
+            return ['status' => 'error', 'message' => 'Uninstall not started: /var/db/opnmanager_agent is not a root-only directory.'];
+        }
+        $logFile = $workDir . '/uninstall.log';
+
         // Stop service first
         $backend = new Backend();
         $backend->configdRun('opnmanager_agent stop');
 
         // Remove configuration from config.xml using OPNsense API
-        $logFile = '/tmp/opnmanager_uninstall_debug.log';
         file_put_contents($logFile, date('Y-m-d H:i:s') . " Starting uninstall config removal\n", FILE_APPEND);
 
         try {
@@ -214,10 +276,12 @@ class ServiceController extends ApiMutableServiceControllerBase
             error_log("Config removal error: " . $e->getMessage());
         }
 
-        // Create uninstall script - runs after response is sent
+        // Create uninstall script - runs after response is sent. Its log is the private one above ($LOG), and it
+        // removes itself ("$0") when done.
         $script = <<<'BASH'
 #!/bin/sh
 # OPNManager Agent Uninstall Script
+LOG=/var/db/opnmanager_agent/uninstall.log
 sleep 2
 
 # Stop agent
@@ -246,63 +310,66 @@ if [ -f /root/.ssh/authorized_keys ]; then
 fi
 
 # Backup and remove config from config.xml (double-check in case API method failed)
-echo "$(date '+%Y-%m-%d %H:%M:%S') Backing up config.xml" >> /tmp/opnmanager_uninstall_debug.log
+echo "$(date '+%Y-%m-%d %H:%M:%S') Backing up config.xml" >> "$LOG"
 cp /conf/config.xml /conf/config.xml.pre_opnmanager_uninstall 2>/dev/null
 
-echo "$(date '+%Y-%m-%d %H:%M:%S') Checking for opnmanageragent config in XML" >> /tmp/opnmanager_uninstall_debug.log
+echo "$(date '+%Y-%m-%d %H:%M:%S') Checking for opnmanageragent config in XML" >> "$LOG"
 if grep -q '<opnmanageragent>' /conf/config.xml; then
-    echo "$(date '+%Y-%m-%d %H:%M:%S') Found opnmanageragent config, removing..." >> /tmp/opnmanager_uninstall_debug.log
+    echo "$(date '+%Y-%m-%d %H:%M:%S') Found opnmanageragent config, removing..." >> "$LOG"
 
     # Use xml-starlet if available (best method)
     if command -v xml >/dev/null 2>&1; then
-        echo "$(date '+%Y-%m-%d %H:%M:%S') Using xml-starlet" >> /tmp/opnmanager_uninstall_debug.log
-        xml ed -d '//OPNsense/opnmanageragent' /conf/config.xml > /conf/config.xml.tmp 2>>/tmp/opnmanager_uninstall_debug.log
+        echo "$(date '+%Y-%m-%d %H:%M:%S') Using xml-starlet" >> "$LOG"
+        xml ed -d '//OPNsense/opnmanageragent' /conf/config.xml > /conf/config.xml.tmp 2>>"$LOG"
         if [ $? -eq 0 ]; then
             mv /conf/config.xml.tmp /conf/config.xml
-            echo "$(date '+%Y-%m-%d %H:%M:%S') XML removed with xml-starlet" >> /tmp/opnmanager_uninstall_debug.log
+            echo "$(date '+%Y-%m-%d %H:%M:%S') XML removed with xml-starlet" >> "$LOG"
         fi
     else
         # Fallback to sed
-        echo "$(date '+%Y-%m-%d %H:%M:%S') Using sed" >> /tmp/opnmanager_uninstall_debug.log
-        sed -i.bak '/<opnmanageragent>/,/<\/opnmanageragent>/d' /conf/config.xml 2>>/tmp/opnmanager_uninstall_debug.log
-        echo "$(date '+%Y-%m-%d %H:%M:%S') XML removed with sed" >> /tmp/opnmanager_uninstall_debug.log
+        echo "$(date '+%Y-%m-%d %H:%M:%S') Using sed" >> "$LOG"
+        sed -i.bak '/<opnmanageragent>/,/<\/opnmanageragent>/d' /conf/config.xml 2>>"$LOG"
+        echo "$(date '+%Y-%m-%d %H:%M:%S') XML removed with sed" >> "$LOG"
     fi
 
     # Verify removal
     if grep -q '<opnmanageragent>' /conf/config.xml; then
-        echo "$(date '+%Y-%m-%d %H:%M:%S') WARNING: Config still exists after removal!" >> /tmp/opnmanager_uninstall_debug.log
+        echo "$(date '+%Y-%m-%d %H:%M:%S') WARNING: Config still exists after removal!" >> "$LOG"
     else
-        echo "$(date '+%Y-%m-%d %H:%M:%S') Config successfully removed" >> /tmp/opnmanager_uninstall_debug.log
+        echo "$(date '+%Y-%m-%d %H:%M:%S') Config successfully removed" >> "$LOG"
     fi
 else
-    echo "$(date '+%Y-%m-%d %H:%M:%S') No opnmanageragent config found in XML" >> /tmp/opnmanager_uninstall_debug.log
+    echo "$(date '+%Y-%m-%d %H:%M:%S') No opnmanageragent config found in XML" >> "$LOG"
 fi
 
 # Clear OPNsense menu cache
-echo "$(date '+%Y-%m-%d %H:%M:%S') Clearing menu cache" >> /tmp/opnmanager_uninstall_debug.log
+echo "$(date '+%Y-%m-%d %H:%M:%S') Clearing menu cache" >> "$LOG"
 rm -f /var/lib/php/tmp/opnsense_menu_cache.xml
 rm -rf /var/lib/php/cache/*
 
 # Restart configd to reload actions
-echo "$(date '+%Y-%m-%d %H:%M:%S') Restarting configd" >> /tmp/opnmanager_uninstall_debug.log
+echo "$(date '+%Y-%m-%d %H:%M:%S') Restarting configd" >> "$LOG"
 service configd restart
 
 # DO NOT restart web GUI - user is still logged in!
 # Menu will update after user logs out/in
 
-echo "$(date '+%Y-%m-%d %H:%M:%S') Uninstall complete" >> /tmp/opnmanager_uninstall_debug.log
-rm -f /tmp/opnmanager_uninstall.sh
+echo "$(date '+%Y-%m-%d %H:%M:%S') Uninstall complete" >> "$LOG"
+rm -f "$0"
 exit 0
 BASH;
 
-        // Write and execute uninstall script in background
-        file_put_contents('/tmp/opnmanager_uninstall.sh', $script);
-        chmod('/tmp/opnmanager_uninstall.sh', 0755);
-        exec('nohup /tmp/opnmanager_uninstall.sh > /tmp/opnmanager_uninstall.log 2>&1 &');
+        // Write the script to a new private file and run it in the background with /bin/sh (no reliance on the
+        // file's execute bit, no path another user can influence).
+        $scriptFile = self::writePrivateScript($workDir, $script);
+        if ($scriptFile === null) {
+            return ['status' => 'error', 'message' => 'Uninstall not started: the uninstall script could not be written to ' . $workDir . '.'];
+        }
+        exec('nohup /bin/sh ' . escapeshellarg($scriptFile) . ' >> ' . escapeshellarg($logFile) . ' 2>&1 &');
 
         return [
             'status' => 'success',
-            'message' => 'Uninstall started. Check /tmp/opnmanager_uninstall_debug.log for details. Log out/in to finish.'
+            'message' => 'Uninstall started. Check ' . $logFile . ' for details. Log out/in to finish.'
         ];
     }
 }

@@ -61,7 +61,7 @@ session sync, so it was correct).
 | GeoIP lookups | `inc/geoip.php` queries ip-api.com over plain HTTP (integrity of location data only). |
 | Login timing | `login()` skips `password_verify()` for unknown user names, so response time can reveal whether a user name exists. Lockout and rate limits apply either way. |
 | Customer creation | A scoped technician can add a new customer, which is then outside their own scope; they cannot read or change existing ones. |
-| Agent plugin | `ServiceController.php` writes `/tmp/opnmanager_uninstall.sh` at a fixed path before running it as root (firewall-local race). Needs an agent release; not changed here. |
+| Agent plugin | `ServiceController.php` writes `/tmp/opnmanager_uninstall.sh` at a fixed path before running it as root (firewall-local race). Needs an agent release; not changed here. Fixed in agent 1.9.8 (not yet released): the script is created exclusively under a random name in the root-only `/var/db/opnmanager_agent`, which is refused if it is a symlink or not root's (`tests/agent_checkin_efficiency_test.php`). |
 | `doc_viewer.php` | Parsedown without safe mode; pages come only from repository scripts. |
 | Connect protocol library | `vendor/agit8or/connect` (signed messages, DPoP, JWT) was not re-reviewed; its own suites run in CI. |
 

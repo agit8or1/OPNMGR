@@ -9,6 +9,7 @@ require_once __DIR__ . '/inc/firewall_health.php';
 require_once __DIR__ . '/inc/backup_storage.php';
 require_once __DIR__ . '/inc/platform/platform.php';
 require_once __DIR__ . '/inc/speedtest.php';
+require_once __DIR__ . '/inc/agent_update_info.php';
 
 // Endpoint for firewall agent check-ins
 header('Content-Type: application/json');
@@ -436,7 +437,12 @@ try {
     
     $check_updates = false;
     $is_updating = in_array($firewall_status['status'], ['updating', 'update_pending']);
-    if ($is_updating || !$firewall_status['last_update_check'] || strtotime($firewall_status['last_update_check']) < (time() - 18000)) { // 5 hours = 18000 seconds
+    // Update information is the last known value with its time, not something every check-in must carry
+    // (agent.checkin_efficiency): a check-in without it (the plugin's one-shot checkin.sh, the pfSense agent, a
+    // future agent that skips the section) leaves updates_available, available_version and last_update_check as they
+    // are. Until agent 1.9.8 such a check-in that arrived after the five-hour window recorded "no updates".
+    $update_info = agent_checkin_update_info($input);
+    if ($update_info !== null && ($is_updating || !$firewall_status['last_update_check'] || strtotime($firewall_status['last_update_check']) < (time() - 18000))) { // 5 hours = 18000 seconds
         $check_updates = true;
         
         // Accept update status from agent instead of hardcoded version comparison
@@ -467,9 +473,12 @@ try {
             error_log("Firewall $firewall_id: Cleared stale updates_available (current=$current_version matches available=$latest_stable_version)");
         }
 
-        // Update the database with check results from agent
-        $stmt = db()->prepare('UPDATE firewalls SET last_update_check = NOW(), current_version = ?, available_version = ?, updates_available = ? WHERE id = ?');
-        $stmt->execute([$current_version, $latest_stable_version, $updates_available, $firewall_id]);
+        // Update the database with check results from agent. Agent 1.9.8 checks hourly and says when
+        // (updates_checked_at); that time is recorded, clamped to the last week and never in the future.
+        $checked_at = $update_info['checked_at'];
+        $stmt = db()->prepare('UPDATE firewalls SET last_update_check = ' . ($checked_at !== null ? 'FROM_UNIXTIME(?)' : 'NOW()')
+                              . ', current_version = ?, available_version = ?, updates_available = ? WHERE id = ?');
+        $stmt->execute(array_merge($checked_at !== null ? [$checked_at] : [], [$current_version, $latest_stable_version, $updates_available, $firewall_id]));
         
         // If firewall was marked as 'updating' but reported back with current version,
         // check if update actually completed
