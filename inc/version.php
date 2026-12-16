@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-15'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Public API, live routing tables, accessibility'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'pfSense install notices removed'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,32 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.123.1',
+            'date' => '2026-12-15',
+            'type' => 'patch',
+            'title' => 'pfSense install notices removed',
+            'changes' => [
+                'CHANGED: The "not yet run on a real pfSense device" notices are removed from Add Firewall, Settings, the firewall details page and the user guide, at the maintainer\'s request. The validation status stays in the roadmap (testing.pfsense_lab)',
+            ],
+        ],
+        [
+            'version' => '3.123.0',
+            'date' => '2026-12-15',
+            'type' => 'minor',
+            'title' => 'Rule editor, single sign-on, ACME, API writes, installer',
+            'changes' => [
+                'NEW: Firewall rule editor (OPNsense): add, change, enable or disable, delete and move filter rules from the rule viewer. Every change is a policy plan with a before/after preview and an anti-lockout check that refuses anything that could cut the manager off; it applies only to lab firewalls through the existing approval path',
+                'NEW: Single sign-on with OpenID Connect (off by default): PKCE, signed ID tokens checked against the provider\'s keys, account linking by verified email, optional provisioning with group-to-role mapping. Local two-factor stays required unless configured otherwise; administrators always keep password sign-in. SAML and LDAP are not built. Migration 0073',
+                'NEW: Firewall certificates through the OPNsense ACME client plugin (HTTP-01 or DNS-01 with encrypted provider credentials), planned and approved like other policy changes; lab firewalls only; never changes the web GUI certificate on its own. Migration 0076',
+                'NEW: Public API completed: customers, sites, backups (with a permission-gated download), command history, acknowledging and resolving alerts, requesting backups and queuing the same agent actions the interface allows, with read-only or read-and-write tokens, idempotency keys and write rate limits. Changing a password or deactivating an account revokes its tokens. Migration 0074',
+                'NEW: Add Firewall has an "Install the agent" guide for OPNsense, pfSense CE and pfSense Plus (prerequisites, the command, verifying the check-in, troubleshooting, upgrade, uninstall), visible before a firewall is created; after creating one, each platform gets one copyable command with its enrollment key. On OPNsense the installer now enrols in the same step. A firewall that has not checked in yet can issue a fresh key from its page',
+                'NEW: The pfSense agent is staged, signed and offered like the OPNsense one (stage_agent_package.php --platform pfsense; the signed manifest covers it); its installer checks the package against the SHA-256 pinned by the manager and gained --uninstall',
+                'FIXED: The uninstall instructions on Add Firewall named an agent that no longer exists; the OPNsense uninstaller also removes the API credentials, release key and enrolment proof',
+                'REMOVED: The fleet-wide Platform compatibility page and its menu entry. Each firewall\'s own Capabilities page is unchanged',
+                'NEW: One-command installer for Ubuntu 22.04 and 24.04 (scripts/install.sh) with a dry run; re-running repairs without replacing secrets or data. Not yet run on a real fresh host',
+            ],
+        ],
         [
             'version' => '3.122.0',
             'date' => '2026-12-15',

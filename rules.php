@@ -1,6 +1,6 @@
 <?php
 /**
- * Firewall rules (read-only), from the newest stored configuration backup.
+ * Firewall rules, from the newest stored configuration backup.
  *
  *   GET ?id=N                        the rules page
  *   GET ?id=N&iface=K&q=TEXT         filtered by interface and text
@@ -8,7 +8,9 @@
  *
  * Nothing here changes a firewall. The view is as current as the last backup.
  * Access matches configuration search (config.search) plus the firewall's
- * customer scope.
+ * customer scope. Users who may plan policy deployments (template.manage) get
+ * links to the rule editor (rules_edit.php, OPNsense only), which plans every
+ * change through the policy pipeline.
  */
 require_once __DIR__ . '/inc/bootstrap.php';
 require_once __DIR__ . '/inc/rules_viewer.php';
@@ -93,6 +95,10 @@ $stateCell = function (array $r): string {
     return $r['enabled'] ? '' : ' <span class="badge text-bg-secondary">disabled</span>';
 };
 
+// Rule editor links (policy.rules_editor): OPNsense only, for users who may plan deployments.
+$canEdit = $full['ok'] && $full['platform'] === 'opnsense' && can('template.manage');
+$editRef = fn(array $r): string => $r['section'] === 'legacy' && ctype_digit($r['id']) ? 'tracker:' . $r['id'] : $r['id'];
+
 $filterCount = $full['ok'] ? count($full['filter']) : 0;
 $shownCount = $full['ok'] ? array_sum(array_map(fn($g) => count($g['rules']), $view['groups'])) : 0;
 $options = $full['ok'] ? rules_viewer_interface_options($full) : [];
@@ -110,8 +116,11 @@ include __DIR__ . '/inc/header.php';
     <?php if ($full['ok']): ?>
     <a class="btn btn-outline-primary btn-sm" href="/rules.php?<?= $h($exportQs) ?>"><i class="fas fa-file-csv" aria-hidden="true"></i>Export CSV</a>
     <?php endif; ?>
+    <?php if ($canEdit): ?>
+    <a class="btn btn-primary btn-sm" href="/rules_edit.php?<?= $h(http_build_query(['id' => $id, 'op' => 'add'])) ?>"><i class="fas fa-plus" aria-hidden="true"></i>Add a rule</a>
+    <?php endif; ?>
   </div>
-  <p class="page-description">Read-only view of filter and NAT rules, aliases resolved and interfaces named, from the newest stored configuration backup.</p>
+  <p class="page-description">Filter and NAT rules, aliases resolved and interfaces named, from the newest stored configuration backup.</p>
 </div>
 
 <?php if (!$full['ok']): ?>
@@ -121,7 +130,9 @@ include __DIR__ . '/inc/header.php';
   <i class="fas fa-clock-rotate-left me-1" aria-hidden="true"></i>
   From configuration backup #<?= (int)$full['backup']['id'] ?> taken <strong><?= $h($full['backup_at']) ?></strong>
   (<?= $h($full['platform'] === 'pfsense' ? 'pfSense' : 'OPNsense') ?>). This reflects the last backup, not the live state of the firewall:
-  changes made since then are not shown. Editing is not available here.
+  changes made since then are not shown.
+  <?php if ($canEdit): ?>Filter rule changes are planned against this backup and reach the firewall only after approval, through the policy deployment page.
+  <?php elseif ($full['platform'] === 'pfsense'): ?>Editing rules is not supported on pfSense; this view is read-only.<?php endif; ?>
 </div>
 <?php if (!empty($fw['platform_family']) && $fw['platform_family'] !== $full['platform']): ?>
 <div class="alert alert-warning" role="alert">The firewall is recorded as <?= $h($fw['platform_family']) ?>, but the backup is a <?= $h($full['platform']) ?> configuration.</div>
@@ -178,6 +189,7 @@ include __DIR__ . '/inc/header.php';
       <?php if ($key === RULES_VIEWER_FLOATING): ?><th scope="col">Interfaces</th><th scope="col">Dir</th><?php endif; ?>
       <th scope="col">Proto</th><th scope="col">Source</th><th scope="col">Port</th><th scope="col">Destination</th><th scope="col">Port</th>
       <th scope="col">Options</th><th scope="col">Description</th>
+      <?php if ($canEdit): ?><th scope="col">Change</th><?php endif; ?>
     </tr></thead>
     <tbody>
     <?php foreach ($g['rules'] as $r): ?>
@@ -197,11 +209,18 @@ include __DIR__ . '/inc/header.php';
           <?= $r['gateway'] !== '' ? '<span class="badge text-bg-light" title="policy routing">gw ' . $h($r['gateway']) . '</span>' : '' ?>
         </td>
         <td><?= $h($r['description']) ?></td>
+        <?php if ($canEdit): ?>
+        <td class="small"><?php if ($r['id'] === '' || stripos($r['description'], '[opnmgr:') !== false): ?><span class="text-muted"><?= $r['id'] === '' ? 'no reference' : 'template' ?></span><?php else: ?>
+          <a href="/rules_edit.php?<?= $h(http_build_query(['id' => $id, 'op' => 'edit', 'section' => $r['section'], 'ref' => $editRef($r)])) ?>">Change<span class="visually-hidden"> rule <?= (int)$r['position'] ?> in <?= $h($g['label']) ?></span></a><?php endif; ?></td>
+        <?php endif; ?>
       </tr>
     <?php endforeach; ?>
     </tbody>
   </table>
   </div>
+  <?php if ($canEdit && $key !== RULES_VIEWER_FLOATING): ?>
+  <div class="card-footer"><a class="small" href="/rules_edit.php?<?= $h(http_build_query(['id' => $id, 'op' => 'add', 'group' => $key])) ?>"><i class="fas fa-plus" aria-hidden="true"></i>Add a rule<span class="visually-hidden"> to <?= $h($g['label']) ?></span></a></div>
+  <?php endif; ?>
 </div>
 <?php endforeach; ?>
 

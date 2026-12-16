@@ -124,11 +124,14 @@ check('commands run under timeout --foreground (a reaping timeout killed policy 
 file_put_contents($dir . '/bin/id', "#!/bin/sh\necho 0\n");
 chmod($dir . '/bin/id', 0700);
 $inst = (string)shell_exec('PATH=' . escapeshellarg($dir . '/bin') . ':/usr/bin:/bin OPNMGR_BASE_URL=https://manager.test sh '
-    . escapeshellarg($root . '/agent/pfsense/install_opnmgr_agent_pfsense.sh') . ' 2>&1; echo "rc=$?"');
+    . escapeshellarg($root . '/downloads/pfsense/install_opnmgr_agent_pfsense.sh') . ' 2>&1; echo "rc=$?"');
 check('installer refuses a host without pfSense globals', strpos($inst, 'does not look like pfSense') !== false
     && strpos($inst, 'rc=1') !== false, $inst);
-$inst = (string)shell_exec('PATH=' . escapeshellarg($dir . '/bin') . ':/usr/bin:/bin OPNMGR_BASE_URL=ftp://x sh '
-    . escapeshellarg($root . '/agent/pfsense/install_opnmgr_agent_pfsense.sh') . ' 2>&1');
+// The URL is checked once the host is known to be pfSense: a fake root (OPNMGR_PREFIX) with pfSense's globals.inc.
+@mkdir($dir . '/fakeroot/etc/inc', 0700, true);
+file_put_contents($dir . '/fakeroot/etc/inc/globals.inc', "'xml_rootobj' => 'pfsense',\n");
+$inst = (string)shell_exec('PATH=' . escapeshellarg($dir . '/bin') . ':/usr/bin:/bin OPNMGR_PREFIX=' . escapeshellarg($dir . '/fakeroot') . ' OPNMGR_BASE_URL=ftp://x sh '
+    . escapeshellarg($root . '/downloads/pfsense/install_opnmgr_agent_pfsense.sh') . ' 2>&1');
 check('installer refuses a non-http manager URL', strpos($inst, 'must start with https://') !== false, $inst);
 
 // --- collector on a host that is not pfSense --------------------------------
@@ -142,10 +145,7 @@ $d = platform_detect(['agent_platform' => $c['platform'] ?? []]);
 check('the server does not accept a self-declared pfSense with no markers as high confidence',
     $d['confidence'] !== 'high', json_encode($d));
 
-foreach (glob($dir . '/bin/*') ?: [] as $f) { @unlink($f); }
-@rmdir($dir . '/bin');
-foreach (glob($dir . '/*') ?: [] as $f) { @unlink($f); }
-@rmdir($dir);
+exec('rm -rf ' . escapeshellarg($dir));
 
 echo "\n{$passed} passed, {$failed} failed\n";
 exit($failed === 0 ? 0 : 1);

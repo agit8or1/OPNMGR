@@ -125,6 +125,20 @@ jobs:
       - name: Check shell scripts and the agent
         run: php scripts/ci/shellcheck_gate.php --shellcheck="$RUNNER_TEMP/shellcheck-v0.10.0/shellcheck"
 
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: sodium, openssl, posix
+          coverage: none
+
+      # One-command installer (install.installer): ShellCheck at style level, --dry-run, a full run and a second run
+      # in a sandbox with recording stand-ins for apt, systemctl, mysql, nginx and the rest. No database, no root.
+      # Not validation: the installer has not been run on a real fresh Ubuntu host.
+      - name: Installer suite
+        env:
+          OPNMGR_SHELLCHECK: ${{ runner.temp }}/shellcheck-v0.10.0/shellcheck
+        run: php tests/installer_test.php
+
   php-compat:
     name: PHP compatibility (${{ matrix.php }})
     runs-on: ubuntu-latest
@@ -373,6 +387,11 @@ jobs:
       - name: Two-factor enrolment suite
         run: php tests/twofactor_test.php
 
+      # security.sso: OpenID Connect sign-in against a fake identity provider built in the suite (real JWS verifier,
+      # RFC 7515 vectors, claim checks, state/PKCE/replay, linking, disabled accounts, break-glass local sign-in).
+      - name: Single sign-on (OIDC) suite
+        run: php tests/sso_oidc_test.php
+
       # A gated page that emits the header first cannot redirect, so its access
       # decision degrades into a 200 carrying a truncated page.
       - name: Auth ordering suite
@@ -530,6 +549,18 @@ jobs:
       - name: VPN hand-made IPsec and OpenVPN suite
         run: php tests/vpn_hand_made_other_test.php
 
+      # Firewall rule editor (policy.rules_editor): add/edit/enable/disable/delete/move OPNsense filter rules as policy
+      # plans (MVC and legacy), field validation against the stored configuration, the anti-lockout guard, read-back
+      # idempotence, two-person impact, lab-only apply, pfSense refused, permission, CSRF, customer scope, audit.
+      - name: Firewall rule editor suite (policy.rules_editor)
+        run: php tests/rules_editor_test.php
+      # Firewall certificates through the OPNsense ACME client plugin: domain validation (IDNA, wildcards only with
+      # DNS-01), plugin presence from the stored configuration, the rendered plugin configuration for each option (XPath,
+      # C14N, read-back), DNS credentials encrypted and masked in plans, pages and the audit log, preview-only outside
+      # lab firewalls, two-person impact, permission, scope and CSRF.
+      - name: Firewall ACME certificates suite
+        run: php tests/firewall_acme_test.php
+
       # IPsec remote access (road warrior): validation, server certificate, the plan against the 26.7 fixtures (pool,
       # IKEv2 responder, pubkey + EAP-MSCHAPv2, child, EAP secrets, aliases, enc0 and WAN rules), collisions, user and
       # server removal, secrets never stored in clear, pages and roles.
@@ -621,6 +652,20 @@ jobs:
 
       - name: pfSense agent suite
         run: php tests/pfsense_agent_test.php
+
+      # pfSense install at parity with OPNsense: build, staging, readiness, the
+      # signed manifest, the installer under a fake root with stubbed tools
+      # (install, upgrade, checksum refusal, OPNsense refused, uninstall) and the
+      # per-platform commands on Add Firewall, Settings and a firewall's page.
+      - name: pfSense install suite
+        run: php tests/pfsense_install_test.php
+
+      # Installing the agent on a new firewall, both platforms: Add Firewall's
+      # guide, one-step OPNsense enrolment (installer run under sh with stubs),
+      # the OPNsense uninstaller under a fake root, and a pending firewall's page
+      # per role and customer scope.
+      - name: Agent install guide suite
+        run: php tests/agent_install_guide_test.php
 
       - name: Enrollment installer suite
         run: php tests/enrollment_script_test.php

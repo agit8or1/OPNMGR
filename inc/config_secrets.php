@@ -41,6 +41,11 @@ if (!function_exists('config_secret_tag')) {
             . 'ipsec_psk|keydata|mschapv2|hmac_?key|tsig_?key|ddns_?key|dyndns_?password|encryption_?key)$/', $t)) {
             return true;
         }
+        // ACME client plugin (os-acme-client): DNS provider credentials (dns_<provider>_token/_key/_secret/_id...) and the
+        // account's external-binding HMAC.
+        if (preg_match('/^dns_[a-z0-9]+_[a-z0-9_]*(key|secret|token|pass|password|hmac|id)$/', $t) || $t === 'eab_hmac') {
+            return true;
+        }
         // Compound names: ldap_bindpw, radius_secret, vpn_psk, admin_password, wg privkey variants...
         return (bool)preg_match('/(password|passwd|passphrase|secret|privkey|privatekey|private_key|presharedkey|'
             . 'pre-shared-key|preshared|psk$|^psk|bindpw|community|apikey|api_key|apitoken|api_token|_token$|^token_|'

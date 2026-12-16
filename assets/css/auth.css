@@ -20,3 +20,5 @@ body { min-height: 100vh; display: flex; align-items: center; justify-content: c
 .auth-link:hover { text-decoration: underline; }
 .code-input { text-align: center; font-size: var(--cs-font-size-xl); letter-spacing: .4em; font-family: var(--cs-font-family-mono); }
 .auth-theme { position: fixed; top: 12px; right: 12px; }
+.auth-divider { display: flex; align-items: center; gap: 12px; margin: 20px 0 16px; font-size: var(--cs-font-size-sm); color: var(--cs-color-text-muted); }
+.auth-divider::before, .auth-divider::after { content: ""; flex: 1; border-top: 1px solid var(--cs-color-border-subtle); }

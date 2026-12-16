@@ -73,7 +73,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         $stmt = db()->prepare('UPDATE users SET password = ? WHERE id = ?');
                         $stmt->execute([$new_hash, $user_data['id']]);
                         auth_revoke_sessions((int) $user_data['id'], 'password changed', true);
-                        $message = 'Password changed successfully!';
+                        $revokedTokens = papi_tokens_revoke_for_user((int) $user_data['id'], 'password changed');
+                        $message = 'Password changed successfully!'
+                            . ($revokedTokens > 0 ? " Your {$revokedTokens} API token(s) were revoked; create new ones if you still need them." : '');
                         $message_type = 'success';
                     } catch (Exception $e) {
                         error_log("profile.php error: " . $e->getMessage());
@@ -105,7 +107,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 $message = 'The two-factor code was not accepted. No token was created.';
                 $message_type = 'danger';
             } else {
-                $res = papi_token_create((int)$user_data['id'], (string)($_POST['token_name'] ?? ''), $expiresDays, ['read']);
+                // Read, or read and write (since 3.122.0). Anything else is refused by papi_token_create(); a write token
+                // still writes only what the user's role allows, checked on every request.
+                $access = (string)($_POST['token_access'] ?? 'read');
+                $scopes = $access === 'read_write' ? ['read', 'write'] : ($access === 'read' ? ['read'] : [$access]);
+                $res = papi_token_create((int)$user_data['id'], (string)($_POST['token_name'] ?? ''), $expiresDays, $scopes);
                 if ($res['ok']) {
                     $new_api_token = $res['token'];
                     header('Cache-Control: no-store');
@@ -324,9 +330,9 @@ require_once __DIR__ . '/inc/header.php';
                 </div>
                 <div class="card-body">
                     <p class="text-muted">
-                        Personal tokens for the read-only REST API (see docs/API.md).
-                        A token acts as you: it sees exactly what your role and customer access allow at the time of
-                        each request, and stops working when your account is deactivated.
+                        Personal tokens for the REST API (see docs/API.md), read only or read and write.
+                        A token acts as you: it sees and does exactly what your role and customer access allow at the
+                        time of each request. Changing your password or deactivating the account revokes every token.
                         <?php if (!papi_enabled()): ?>
                             <span class="badge bg-warning ms-1">The API is turned off on this installation</span>
                         <?php endif; ?>
@@ -390,11 +396,12 @@ require_once __DIR__ . '/inc/header.php';
                             </select>
                         </div>
                         <div class="col-md-2">
-                            <span class="form-label d-block">Scope</span>
-                            <div class="form-check mt-2">
-                                <input class="form-check-input" type="checkbox" id="scope_read" checked disabled>
-                                <label class="form-check-label" for="scope_read">read</label>
-                            </div>
+                            <label for="token_access" class="form-label">Access</label>
+                            <select class="form-select" id="token_access" name="token_access" aria-describedby="token_access_help">
+                                <option value="read" selected>Read only</option>
+                                <option value="read_write">Read and write</option>
+                            </select>
+                            <small id="token_access_help" class="text-muted">Write never exceeds your role.</small>
                         </div>
                         <div class="col-md-2">
                             <label for="token_password" class="form-label">Your password</label>

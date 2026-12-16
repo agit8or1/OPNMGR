@@ -14,6 +14,9 @@
  *   php scripts/sign_agent_release.php --verify <package.tar.gz> [<record.json>]
  *       Verify a package and record exactly as a manager would before staging.
  *
+ *   --platform pfsense with --sign or --verify does the same for the pfSense
+ *   agent package (opnmgr-agent-pfsense-<version>.tar.gz; record platform "pfsense").
+ *
  * The release workflow runs --sign with the key from the repository secret
  * OPNMGR_AGENT_RELEASE_KEY and then --verify. No database or .env is needed.
  *
@@ -26,10 +29,12 @@ if (PHP_SAPI !== 'cli') {
 }
 
 require_once __DIR__ . '/../inc/agent_package.php';
+require_once __DIR__ . '/../inc/pfsense_agent_package.php';
 
 $args = $argv;
 array_shift($args);
 $mode = $args[0] ?? '';
+$pf = (opt($args, '--platform') ?? 'opnsense') === 'pfsense';
 
 function opt(array $args, string $name): ?string {
     $i = array_search($name, $args, true);
@@ -80,7 +85,8 @@ if ($mode === '--sign') {
         ]);
     }
     $commit = getenv('GITHUB_SHA') ?: trim((string)@shell_exec('git -C ' . escapeshellarg(dirname(__DIR__)) . ' rev-parse HEAD 2>/dev/null'));
-    $r = agent_release_sign($pkg, $secret, ['source_commit' => $commit ?: null]);
+    $r = $pf ? pfsense_release_sign($pkg, $secret, ['source_commit' => $commit ?: null])
+             : agent_release_sign($pkg, $secret, ['source_commit' => $commit ?: null]);
     if (!$r['ok']) {
         fail($r['error']);
     }
@@ -91,7 +97,8 @@ if ($mode === '--sign') {
         ]);
     }
     $body = json_decode($r['envelope']['body'], true);
-    $out = opt($args, '--out') ?? (dirname($pkg) . '/' . agent_release_record_name($body['agent_version']));
+    $out = opt($args, '--out') ?? (dirname($pkg) . '/' . ($pf ? pfsense_release_record_name($body['agent_version'])
+                                                              : agent_release_record_name($body['agent_version'])));
     if (file_put_contents($out, json_encode($r['envelope'], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n") === false) {
         fail("cannot write {$out}");
     }
@@ -102,14 +109,15 @@ if ($mode === '--sign') {
 
 if ($mode === '--verify') {
     $pkg = $args[1] ?? '';
-    $inspect = agent_package_inspect($pkg);
-    $version = $inspect['ok'] ? $inspect['agent_version'] : agent_expected_version();
-    $rec = $args[2] ?? (dirname($pkg) . '/' . agent_release_record_name($version));
+    $inspect = $pf ? pfsense_package_inspect($pkg) : agent_package_inspect($pkg);
+    $version = $inspect['ok'] ? $inspect['agent_version'] : ($pf ? pfsense_expected_version() : agent_expected_version());
+    $rec = (isset($args[2]) && !str_starts_with($args[2], '--')) ? $args[2]
+         : (dirname($pkg) . '/' . ($pf ? pfsense_release_record_name($version) : agent_release_record_name($version)));
     $raw = @file_get_contents($rec);
     if ($raw === false) {
         fail('release record not found: ' . $rec);
     }
-    $v = agent_package_verify_pair($pkg, json_decode($raw, true));
+    $v = $pf ? pfsense_package_verify_pair($pkg, json_decode($raw, true)) : agent_package_verify_pair($pkg, json_decode($raw, true));
     if (!$v['ok']) {
         fail("[{$v['code']}] {$v['error']}", $v['remediation']);
     }

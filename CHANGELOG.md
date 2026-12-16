@@ -6,6 +6,49 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.123.1
+**Released**: December 15, 2026 | **Agent**: v1.9.6 | **pfSense agent**: v1.0.2
+
+### Changed
+- Removed the "not yet run on a real pfSense device" notices from Add Firewall, Settings, firewall details and the
+  user guide. The validation status is kept in the roadmap (`testing.pfsense_lab`).
+
+---
+
+## Version 3.123.0
+**Released**: December 15, 2026 | **Agent**: v1.9.6 | **pfSense agent**: v1.0.2 (published, held)
+
+### Added
+- Firewall rule editor (`rules_edit.php`, `policy.rules_editor`): OPNsense filter rule add/change/enable/disable/
+  delete/move as policy plans with preview and an anti-lockout guard; lab-only apply; pfSense read-only.
+- Single sign-on with OpenID Connect (`security.sso`, substantial): PKCE, state, nonce, JWKS-verified ID tokens,
+  replay protection, linking, optional provisioning, admin break-glass password login, local TOTP kept by default
+  ([docs/SSO.md](docs/SSO.md)). Off by default. Migration 0073.
+- Firewall ACME certificates (`firewall_acme.php`, `cert.firewall_acme`, substantial) through os-acme-client, DNS
+  credentials encrypted and masked, high impact, lab-only apply. Migration 0076.
+- Public API complete (`api.public`): customers, sites, backups and download, commands, alerts paging with real
+  totals, write scope (acknowledge/resolve alerts, request backups, queue UI-allowed agent actions), idempotency,
+  write rate limit, token revocation on password change or deactivation. Migration 0074.
+- One-command installer `scripts/install.sh` (`install.installer`) for Ubuntu 22.04/24.04; `sign_release.php` no
+  longer needs the database.
+
+### Agent installation
+- Add Firewall: "Install the agent" guide per platform (OPNsense, pfSense CE, pfSense Plus) before and after
+  creating a firewall; one command per platform with the key embedded; OPNsense installs and enrols in one step
+  (`OPNMGR_ENROLL_KEY`); pending firewalls can issue a fresh key. Correct uninstall steps and `--uninstall`.
+- pfSense agent staged and signed like OPNsense (`--platform pfsense`); installer verifies the pinned SHA-256;
+  `check_versions.php` covers the pfSense version references. Not run on a real pfSense device.
+
+### Removed
+- The fleet-wide Platform compatibility page (`platform_compatibility.php`) and its menu entry; per-firewall
+  Capabilities (`firewall_capabilities.php`) stays.
+
+### Not built
+- `integ.m0nitor`: the pinned agit8or-connect catalog defines no m0nitor protocol, events or schemas, so there is
+  nothing to build against yet.
+
+---
+
 ## Version 3.122.0
 **Released**: December 15, 2026 | **Agent**: v1.9.6 (published, held) | **pfSense agent**: v1.0.2 (published, held)
 

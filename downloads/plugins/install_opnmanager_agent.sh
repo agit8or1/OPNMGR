@@ -22,6 +22,15 @@ if [ -z "$OPNMGR_BASE_URL" ]; then
 fi
 
 OPNMGR_BASE_URL="${OPNMGR_BASE_URL%/}"
+
+# One-step enrolment: OPNMGR_ENROLL_KEY is the key from Add Firewall. Checked
+# here, before anything is downloaded or changed; used at the very end (see
+# opnmgr_enroll_with_plugin). Without it the installer behaves as before.
+if [ -n "$OPNMGR_ENROLL_KEY" ] && ! printf '%s' "$OPNMGR_ENROLL_KEY" | grep -Eq '^[A-Za-z0-9+/]+=*$'; then
+    echo "ERROR: OPNMGR_ENROLL_KEY is not an enrollment key. Copy the command from Add Firewall again."
+    exit 1
+fi
+
 PLUGIN_URL="${OPNMGR_BASE_URL}/downloads/plugins/os-opnmanager-agent-${PLUGIN_VERSION}.tar.gz"
 # OPNMGR_ROOT prefixes every path this script writes (empty on a firewall; a scratch directory in tests).
 ROOT="${OPNMGR_ROOT:-}"
@@ -331,11 +340,61 @@ fi
 echo "Restarting web GUI..."
 "${INSTALL_DIR}/etc/rc.restart_webgui" >/dev/null 2>&1 || true
 
+# One-step enrolment. Runs the plugin's own Quick Enrollment - the
+# SettingsController::enrollAction() that Services > OPNManager Agent > Enroll
+# posts to - in-process through OPNsense's MVC bootstrap, so the key is redeemed,
+# config.xml saved and the agent started exactly as the GUI button does. The key
+# reaches PHP on stdin, never on a command line.
+opnmgr_enroll_with_plugin() {
+    printf '%s' "$OPNMGR_ENROLL_KEY" | "${ENROLL_PHP:-/usr/local/bin/php}" -r '
+        set_include_path("/usr/local/opnsense/mvc" . PATH_SEPARATOR . get_include_path());
+        try {
+            require_once "script/load_phalcon.php";
+            $di = class_exists("Phalcon\\Di\\Di") ? \Phalcon\Di\Di::getDefault() : \Phalcon\Di::getDefault();
+            if ($di === null) {
+                $di = class_exists("Phalcon\\Di\\FactoryDefault") ? new \Phalcon\Di\FactoryDefault() : null;
+            }
+            if ($di !== null && !$di->has("request")) {
+                $di->setShared("request", "Phalcon\\Http\\Request");
+            }
+            $_SERVER["REQUEST_METHOD"] = "POST";
+            $_POST = ["enrollment_key" => trim((string)stream_get_contents(STDIN))];
+            $c = new \OPNsense\OPNManagerAgent\Api\SettingsController();
+            if ($di !== null) { $c->setDI($di); }
+            $r = $c->enrollAction();
+        } catch (\Throwable $e) {
+            $r = ["status" => "error", "message" => "the plugin could not be loaded from the shell (" . $e->getMessage() . ")"];
+        }
+        $ok = ($r["status"] ?? "") === "success";
+        echo ($ok ? "OK " : "ERROR ") . preg_replace("/[\\r\\n]+/", " ", (string)($r["message"] ?? "no answer")), "\n";
+        exit($ok ? 0 : 1);'
+}
+
+ENROLLED=0
+if [ -n "$OPNMGR_ENROLL_KEY" ]; then
+    echo "Enrolling with the manager (the plugin's Quick Enrollment)..."
+    if ENROLL_OUT=$(opnmgr_enroll_with_plugin 2>&1); then
+        ENROLLED=1
+        echo "  ${ENROLL_OUT#OK }"
+    else
+        echo "  Enrollment did not complete: ${ENROLL_OUT#ERROR }"
+        echo "  The plugin IS installed. Finish in the GUI: Services > OPNManager Agent >"
+        echo "  Quick Enrollment, paste the key and click Enroll. If the key was used or is"
+        echo "  older than 24 hours, generate a new one on the firewall's page in OPNManager."
+        exit 3
+    fi
+fi
+
 echo ""
 echo "=========================================="
 echo "Installation complete!"
 echo "=========================================="
 echo ""
+if [ "$ENROLLED" = "1" ]; then
+    echo "Enrolled: the firewall checks in to ${OPNMGR_BASE_URL} within about two minutes."
+    echo "Log: /var/log/opnmanager_agent.log"
+    exit 0
+fi
 echo "IMPORTANT: Clear browser cache (Ctrl+Shift+R) or log out/in"
 echo ""
 echo "Then go to: Services > OPNManager Agent"

@@ -36,7 +36,7 @@ const OUT = path.join(__dirname, '..', 'docs', 'ux', 'screenshots');
 const REPORT = process.env.UI_REPORT || path.join(__dirname, '..', 'docs', 'ux', 'ui-check-report.json');
 const PAGES = (process.env.UI_PAGES || [
   '/dashboard.php', '/search.php?q=edge', '/firewalls.php', '/firewall_details.php?id=4', '/firewall_edit.php?id=4', '/customers.php', '/sites.php', '/firewall_details.php?id=4#vpn',
-  '/add_firewall_page.php', '/manage_tags_ui.php', '/fleet_updates.php', '/bulk_operations.php', '/customer_checks.php', '/platform_compatibility.php',
+  '/add_firewall_page.php', '/manage_tags_ui.php', '/fleet_updates.php', '/bulk_operations.php', '/customer_checks.php',
   '/alerts.php', '/alert_history.php', '/incidents.php', '/maintenance.php', '/firewall_health.php', '/config_drift.php', '/config_search.php',
   '/customer_reports.php', '/audit_log.php', '/network_tools.php', '/vpn_topology.php', '/policy_templates.php',
   '/security_center.php', '/security_reputation.php', '/security_geo.php', '/security_feeds.php', '/security_scan.php', '/security_lookup.php?q=198.51.100.7',

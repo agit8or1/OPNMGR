@@ -24,6 +24,14 @@
  *   php scripts/stage_agent_package.php --status
  *       Report readiness and change nothing. Exit 0 ready, 1 not ready.
  *
+ *   php scripts/stage_agent_package.php --platform pfsense [--status | --import ... | --build-local]
+ *       The same for the pfSense agent (agent/pfsense/, inc/pfsense_agent_package.php):
+ *       staged into downloads/pfsense/ beside its tracked installer, with a signed
+ *       release record (platform "pfsense"), a local-build record, or adoption of
+ *       a package already there whose contents match a build of the tracked source.
+ *       Without --platform, --status also prints a line for the pfSense package;
+ *       its exit code stays the OPNsense one.
+ *
  * Options: --release-url <base> (or OPNMGR_AGENT_RELEASE_URL) to download from a
  * mirror; --no-manifest to skip re-signing downloads/manifest.json afterwards.
  *
@@ -39,6 +47,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 require_once __DIR__ . '/../inc/agent_package.php';
+require_once __DIR__ . '/../inc/pfsense_agent_package.php';
 
 $args = $argv;
 array_shift($args);
@@ -129,15 +138,167 @@ function stage_download(string $url, string $dest): array {
     return ['ok' => true, 'error' => '', 'status' => $status];
 }
 
+/** One informational line about the pfSense package, so --status covers both platforms. */
+function stage_pfsense_status_line(): void {
+    $p = pfsense_package_readiness();
+    echo $p['ok']
+        ? sprintf("pfSense: READY: pfSense agent %s (%s)\n  sha256 %s\n", $p['version'], $p['source'], $p['sha256'])
+        : sprintf("pfSense: NOT READY [%s]: %s\n  Run: php scripts/stage_agent_package.php --platform pfsense --status\n", $p['code'], $p['error']);
+}
+
 $republish = !$has('--no-manifest') && getenv('OPNMGR_AGENT_PACKAGE_DIR') === false;
+
+$platform = $opt('--platform') ?? 'opnsense';
+if (!in_array($platform, ['opnsense', 'pfsense'], true)) {
+    fwrite(STDERR, "--platform must be opnsense or pfsense\n");
+    exit(2);
+}
+if ($platform === 'pfsense') {
+    stage_pfsense($args, $opt, $has, $root, $republish);
+}
+
+/** Build the tracked pfSense source into a scratch directory. */
+function stage_pfsense_build_local(string $root): array {
+    $tmp = sys_get_temp_dir() . '/opnmgr-pfsense-build-' . bin2hex(random_bytes(6));
+    mkdir($tmp, 0700);
+    exec('OUT_DIR=' . escapeshellarg($tmp) . ' sh ' . escapeshellarg($root . '/scripts/build_pfsense_agent_package.sh') . ' 2>&1', $out, $rc);
+    $path = $tmp . '/' . pfsense_package_name(pfsense_expected_version());
+    if ($rc !== 0 || !is_file($path)) {
+        stage_cleanup($tmp);
+        return agent_package_error('build_failed', 'Building the pfSense agent from agent/pfsense/ failed: '
+            . trim(implode(' ', array_slice($out, -2))), ['Check the checkout is complete: git status agent/pfsense downloads/pfsense']);
+    }
+    return ['ok' => true, 'path' => $path, 'tmp' => $tmp,
+            'commit' => trim((string)@shell_exec('git -C ' . escapeshellarg($root) . ' rev-parse HEAD 2>/dev/null')) ?: null];
+}
+
+/** Report pfSense success, re-sign the manifest when something changed, and exit 0. */
+function stage_pfsense_done(array $r, bool $republish): void {
+    printf("READY: pfSense agent %s staged (%s)\n  sha256 %s\n", $r['version'], $r['source'], $r['sha256']);
+    if (!empty($r['changed']) && $republish) {
+        $m = pfsense_package_republish_manifest();
+        echo $m['ok']
+            ? "  {$m['message']}, so it covers the pfSense package and installer too\n"
+            : "  NOTE: downloads/manifest.json was not re-signed ({$m['message']}).\n"
+              . "        Enrollment does not need it. Run: php scripts/sign_release.php --publish\n";
+    }
+    echo "pfSense install commands are now shown on Settings and Add Firewall.\n";
+    exit(0);
+}
+
+/**
+ * The pfSense flow: --status, --import, --build-local, or the default (already
+ * staged; adopt a matching unrecorded package; else download a signed release).
+ * Always exits.
+ */
+function stage_pfsense(array $args, callable $opt, callable $has, string $root, bool $republish): void {
+    $republish = $republish && getenv('OPNMGR_PFSENSE_PACKAGE_DIR') === false;
+    $version = pfsense_expected_version();
+    $dir = pfsense_package_dir();
+
+    if ($has('--status')) {
+        $r = pfsense_package_readiness();
+        if ($r['ok']) {
+            printf("READY: pfSense agent %s (%s)\n  sha256 %s\n", $r['version'], $r['source'], $r['sha256']);
+            exit(0);
+        }
+        stage_fail($r);
+    }
+
+    if (($src = $opt('--import')) !== null) {
+        $pkg = $src;
+        $rec = $args[array_search('--import', $args, true) + 2] ?? null;
+        if ($rec !== null && str_starts_with($rec, '--')) {
+            $rec = null;
+        }
+        if (is_dir($src)) {
+            $pkg = rtrim($src, '/') . '/' . pfsense_package_name($version);
+            if (!is_file($pkg)) {
+                stage_fail(agent_package_error('not_staged', sprintf('%s does not contain %s', $src, pfsense_package_name($version)),
+                    pfsense_package_remediation($version)));
+            }
+        }
+        $rec = $rec ?? (dirname($pkg) . '/' . pfsense_release_record_name($version));
+        if (!is_file($rec)) {
+            stage_fail(agent_package_error('release_missing', sprintf(
+                'No signed release record beside the package (looked for %s)', basename($rec)), pfsense_package_remediation($version)));
+        }
+        $r = pfsense_package_stage_release($pkg, $rec);
+        $r['ok'] ? stage_pfsense_done($r, $republish) : stage_fail($r);
+    }
+
+    if ($has('--build-local')) {
+        $b = stage_pfsense_build_local($root);
+        if (!$b['ok']) {
+            stage_fail($b);
+        }
+        $r = pfsense_package_stage_local($b['path'], ['source' => 'local-build', 'source_commit' => $b['commit']]);
+        stage_cleanup($b['tmp']);
+        $r['ok'] ? stage_pfsense_done($r, $republish) : stage_fail($r);
+    }
+
+    $ready = pfsense_package_readiness();
+    if ($ready['ok']) {
+        printf("READY: pfSense agent %s already staged and verified (%s)\n  sha256 %s\n", $ready['version'], $ready['source'], $ready['sha256']);
+        exit(0);
+    }
+    if ($ready['code'] !== 'not_staged' && $ready['code'] !== 'unverified') {
+        stage_fail($ready);   // something is staged and it is wrong, or the installer is: do not paper over it
+    }
+    if ($ready['code'] === 'unverified') {
+        echo 'Found ' . pfsense_package_name($version) . " with no record; comparing its contents with a build of the tracked source...\n";
+        $b = stage_pfsense_build_local($root);
+        if (!$b['ok']) {
+            stage_fail($b);
+        }
+        $existing = $dir . '/' . pfsense_package_name($version);
+        $have = pfsense_package_content_digest($existing);
+        if ($have !== null && hash_equals($have, (string)pfsense_package_content_digest($b['path']))) {
+            $r = pfsense_package_stage_local($existing, ['source' => 'adopted-matches-source', 'source_commit' => $b['commit']]);
+            stage_cleanup($b['tmp']);
+            $r['ok'] ? stage_pfsense_done($r, $republish) : stage_fail($r);
+        }
+        stage_cleanup($b['tmp']);
+        stage_fail(agent_package_error('unverified', sprintf(
+            '%s differs from what the tracked source builds, so it cannot be verified. It was left in place',
+            pfsense_package_name($version)), [
+            'If this manager is not on a release checkout, that explains it; check git status',
+            'Firewalls may already run these bytes. To replace it, move it aside by hand, then run this again',
+        ]));
+    }
+
+    $base = rtrim($opt('--release-url') ?? (getenv('OPNMGR_AGENT_RELEASE_URL') ?: 'https://github.com/agit8or1/OPNMGR/releases/download/v' . APP_VERSION), '/');
+    $tmp = sys_get_temp_dir() . '/opnmgr-pfsense-fetch-' . bin2hex(random_bytes(6));
+    mkdir($tmp, 0700);
+    $pkg = $tmp . '/' . pfsense_package_name($version);
+    $rec = $tmp . '/' . pfsense_release_record_name($version);
+    echo "Downloading pfSense agent {$version} from {$base}/ ...\n";
+    foreach ([[$base . '/' . pfsense_package_name($version), $pkg], [$base . '/' . pfsense_release_record_name($version), $rec]] as [$url, $dest]) {
+        $d = stage_download($url, $dest);
+        if (!$d['ok']) {
+            stage_cleanup($tmp);
+            stage_fail(agent_package_error($d['status'] === 404 ? 'release_missing' : 'download_failed',
+                'Could not download the pfSense release: ' . $d['error'], [
+                    'Releases made before the release workflow built the pfSense package do not carry it: '
+                    . 'php scripts/stage_agent_package.php --platform pfsense --build-local',
+                    'Offline: download both files elsewhere and run --platform pfsense --import <directory>',
+                ]));
+        }
+    }
+    $r = pfsense_package_stage_release($pkg, $rec);
+    stage_cleanup($tmp);
+    $r['ok'] ? stage_pfsense_done($r, $republish) : stage_fail($r);
+}
 
 // ---------------------------------------------------------------------------
 if ($has('--status')) {
     $r = agent_package_readiness();
     if ($r['ok']) {
         printf("READY: agent %s (%s)\n  sha256 %s\n", $r['version'], $r['source'], $r['sha256']);
+        stage_pfsense_status_line();
         exit(0);
     }
+    stage_pfsense_status_line();
     stage_fail($r);
 }
 

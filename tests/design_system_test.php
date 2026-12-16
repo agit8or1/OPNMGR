@@ -209,7 +209,7 @@ $before = ['/search.php' => null, '/dashboard.php' => null, '/firewalls.php' => 
     '/security_geo.php' => 'security.view', '/security_feeds.php' => 'security.view', '/security_lookup.php' => 'security.view',
     '/fleet_updates.php' => 'firewall.view', '/customer_checks.php' => 'customer.view', '/bulk_operations.php' => 'bulk.operate',
     '/config_search.php' => 'config.search', '/firewall_health.php' => 'health.view', '/config_drift.php' => 'drift.view',
-    '/platform_compatibility.php' => 'platform.view', '/policy_templates.php' => 'template.view', '/vpn_topology.php' => 'vpn.view',
+    '/policy_templates.php' => 'template.view', '/vpn_topology.php' => 'vpn.view',
     '/customer_reports.php' => 'report.view', '/integrations.php' => 'integration.view', '/connected_applications.php' => 'connect.view',
     '/audit_log.php' => 'audit.view', '/doc_viewer.php' => null, '/users.php' => 'user.manage', '/settings.php' => 'settings.manage',
     '/settings_tasks.php' => 'settings.manage', '/logs.php' => 'settings.manage', '/admin_queue.php' => 'command.view', '/about.php' => null];

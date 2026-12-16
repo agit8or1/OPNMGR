@@ -58,7 +58,7 @@ if (!function_exists('policy_two_person_mode')) {
     /**
      * Why a deployment is high impact, or '' when it is not. High impact: it reaches three or more firewalls, or it
      * contains a component that can cut access or connectivity broadly (management restrictions, IP reputation or
-     * geographic blocking, DNS filtering, site-to-site tunnels, edits of hand-made tunnels, the emergency table, block or reject rules).
+     * geographic blocking, DNS filtering, site-to-site tunnels, edits of hand-made tunnels, rule editor changes, firewall certificates through ACME, the emergency table, block or reject rules).
      */
     function policy_deployment_impact(array $content, int $targets): string
     {
@@ -69,7 +69,9 @@ if (!function_exists('policy_two_person_mode')) {
                    'ipsec_site_to_site' => 'a site-to-site tunnel', 'openvpn_site_to_site' => 'a site-to-site tunnel',
                    'emergency_table' => 'the emergency block table',
                    'dns_blocklist' => 'DNS filtering', 'wireguard_peer_edit' => 'a change to a hand-made VPN tunnel',
-                   'ipsec_tunnel_edit' => 'a change to a hand-made VPN tunnel', 'openvpn_instance_edit' => 'a change to a hand-made VPN tunnel'];
+                   'ipsec_tunnel_edit' => 'a change to a hand-made VPN tunnel', 'openvpn_instance_edit' => 'a change to a hand-made VPN tunnel',
+                   'filter_rule_edit' => 'a change to firewall rules',
+                   'acme_certificate' => 'firewall certificate issuance (ACME)'];
         foreach ((array)($content['components'] ?? []) as $c) {
             $type = (string)($c['type'] ?? '');
             if (isset($labels[$type])) { $why[$labels[$type]] = $labels[$type]; }

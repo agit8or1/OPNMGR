@@ -1099,8 +1099,17 @@ function checkPfsenseAgentUpdate(string $current, array $fw): array {
                 'rollout_stage' => $allow['allowed'] ? 'unconfigured' : 'capability-gated',
                 'latest_version' => $latest];
     }
+    // Only a staged, verified package is offered, and its checksum is pinned in
+    // the command: the installer refuses anything else (inc/pfsense_agent_package.php).
+    require_once __DIR__ . '/inc/pfsense_agent_package.php';
+    $ready = pfsense_package_readiness();
+    if (!$ready['ok']) {
+        return ['update_available' => false, 'update_held' => true, 'rollout_stage' => 'not-staged',
+                'latest_version' => $latest];
+    }
     $installer = $base . '/downloads/pfsense/install_opnmgr_agent_pfsense.sh';
-    $cmd = 'fetch -o - ' . escapeshellarg($installer) . ' | env OPNMGR_BASE_URL=' . escapeshellarg($base) . ' sh';
+    $cmd = 'fetch -o - ' . escapeshellarg($installer) . ' | env OPNMGR_BASE_URL=' . escapeshellarg($base)
+         . ' OPNMGR_AGENT_SHA256=' . $ready['sha256'] . ' sh';
     return [
         'update_available'         => true,
         'latest_version'           => $latest,

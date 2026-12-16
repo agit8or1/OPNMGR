@@ -287,6 +287,17 @@ function mfa_enrolment_required(): bool {
         return false;
     }
 
+    // A single sign-on session whose ID token asserted multi-factor sign-in (amr contains "mfa") satisfies the
+    // requirement, but only while the administrator still has single sign-on configured to accept that
+    // (sso_oidc_mfa_mode = idp_amr, docs/SSO.md). The default mode keeps requiring local TOTP.
+    if (!empty($_SESSION['mfa_via_idp'])) {
+        require_once __DIR__ . '/sso_oidc.php';
+        $sso = sso_oidc_config();
+        if ($sso['enabled'] && $sso['mfa_mode'] === 'idp_amr') {
+            return false;
+        }
+    }
+
     try {
         $stmt = db()->prepare('SELECT `value` FROM settings WHERE `name` = ?');
         $stmt->execute(['require_mfa_for_admins']);
@@ -376,6 +387,8 @@ function login($username, $password) {
     $stmt = $pdo->prepare("SELECT * FROM users WHERE username = ?");
     $stmt->execute([$username]);
     $user = $stmt->fetch();
+    // Verified once: each call costs a full password hash.
+    $passwordOk = $user && password_verify($password, $user['password']);
 
     // users.is_active has existed in the schema without a single line reading
     // it. Setting it to 0 looked like disabling an account and did nothing at
@@ -384,7 +397,7 @@ function login($username, $password) {
     //
     // Checked after password verification so a wrong password and a disabled
     // account are indistinguishable from outside.
-    if ($user && password_verify($password, $user['password'])
+    if ($passwordOk
         && array_key_exists('is_active', $user) && (int) $user['is_active'] === 0) {
 
         if (function_exists('audit_log')) {
@@ -399,7 +412,26 @@ function login($username, $password) {
         return false;
     }
 
-    if ($user && password_verify($password, $user['password'])) {
+    // Single sign-on with local sign-in turned off (security.sso): the password is refused for everyone but
+    // administrators, who always keep local sign-in as the break-glass path. Checked after the password, like
+    // is_active, so the answer reveals nothing to someone who does not know it.
+    if ($passwordOk) {
+        require_once __DIR__ . '/sso_oidc.php';
+        if (!sso_oidc_local_login_permitted($user)) {
+            if (function_exists('audit_log')) {
+                audit_log('auth.login', [
+                    'success'     => false,
+                    'object_type' => 'user',
+                    'object_id'   => (string) $user['id'],
+                    'username'    => $username,
+                    'message'     => 'Login refused: local sign-in is turned off; use single sign-on',
+                ]);
+            }
+            return false;
+        }
+    }
+
+    if ($passwordOk) {
         // Regenerate session ID to prevent session fixation
         session_regenerate_id(true);
 
