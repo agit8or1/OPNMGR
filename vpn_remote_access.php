@@ -15,6 +15,7 @@
 require_once __DIR__ . '/inc/bootstrap.php';
 require_once __DIR__ . '/inc/vpn/remote_access.php';
 require_once __DIR__ . '/inc/vpn/client_apps.php';
+require_once __DIR__ . '/inc/vpn/config_card.php';
 require_once __DIR__ . '/vendor/autoload.php';
 require_permission('vpn.configure');
 
@@ -95,51 +96,7 @@ $depId = (int)($result['deployment_id'] ?? 0);
 <?php endif; ?>
 
 <?php if ($config !== ''): ?>
-<div class="card mb-3">
-  <div class="card-header"><h2 class="section-title mb-0">Configuration for <?= $h($clientName) ?></h2></div>
-  <div class="card-body">
-    <div class="alert alert-warning" role="alert"><strong>Save it now.</strong> This configuration contains the client's private key.
-      OPNManager does not keep it and cannot show it again; if it is lost, rotate the client's keys.</div>
-    <div class="row g-3 align-items-start">
-      <div class="col-md-auto"><?php
-        try {
-            $writer = new BaconQrCode\Writer(new BaconQrCode\Renderer\ImageRenderer(new BaconQrCode\Renderer\RendererStyle\RendererStyle(260, 1),
-                                                                                   new BaconQrCode\Renderer\Image\SvgImageBackEnd()));
-            echo '<div class="d-inline-block bg-white p-3 rounded" role="img" aria-label="QR code of the client configuration for the WireGuard app">'
-               . preg_replace('/<\?xml[^>]*\?>\s*/', '', $writer->writeString($config)) . '</div>';
-        } catch (Throwable $e) {
-            echo '<div class="alert alert-secondary small">The QR code could not be drawn; use the file.</div>';
-        }
-      ?><div class="small text-muted mt-1">Scan with the WireGuard app (phones).</div></div>
-      <div class="col">
-        <label class="form-label" for="ra-config">Configuration file</label>
-        <textarea class="form-control font-monospace small" id="ra-config" rows="12" readonly spellcheck="false"><?= $h($config) ?></textarea>
-        <div class="d-flex gap-2 mt-2">
-          <button type="button" class="btn btn-primary" id="ra-download"><i class="fas fa-download" aria-hidden="true"></i>Download .conf</button>
-          <button type="button" class="btn btn-secondary" id="ra-copy"><i class="fas fa-copy" aria-hidden="true"></i>Copy</button>
-        </div>
-      </div>
-    </div>
-    <hr>
-    <?= vpn_client_apps_html('wireguard') ?>
-  </div>
-</div>
-<script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
-(function () {
-  var text = document.getElementById('ra-config').value;
-  var file = <?= json_encode(preg_replace('/[^A-Za-z0-9._-]+/', '-', $clientName ?: 'client') . '.conf') ?>;
-  document.getElementById('ra-download').addEventListener('click', function () {
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
-    a.download = file;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
-  });
-  document.getElementById('ra-copy').addEventListener('click', function () {
-    navigator.clipboard && navigator.clipboard.writeText(text);
-  });
-})();
-</script>
+<?= vpn_wg_config_card($config, $clientName) ?>
 <?php endif; ?>
 
 <?php if ($depId): ?>

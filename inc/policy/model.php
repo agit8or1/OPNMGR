@@ -263,6 +263,66 @@ if (!function_exists('policy_component_catalog')) {
                 ],
                 'sync' => ['wireguard'],
             ],
+            // VPN Manager (3.127.0): ONE new client on a WireGuard instance that was made by hand on the firewall, named by the
+            // instance's uuid and key fingerprint. Adds a peer (random version-4 uuid) and attaches it to the instance; the
+            // pre-shared key is not in the content: it is read, encrypted, from vpn_hand_made_secrets at plan time.
+            // Internal: written only by inc/vpn/hand_made.php (vpn_hm_add_client) and rendered only on the firewall it names.
+            'wireguard_peer_add' => [
+                'label'    => 'New client on a hand-made WireGuard instance (VPN Manager)',
+                'internal' => true,
+                'fields'   => [
+                    'firewall_id'            => ['int', true, null],
+                    'instance_uuid'          => ['text', true, null],
+                    'instance_pubkey_sha256' => ['text', true, null],
+                    'peer_uuid'              => ['text', true, null],
+                    'name'                   => ['text', true, null],
+                    'pubkey'                 => ['text', true, null],
+                    'address'                => ['text', true, null],
+                    'psk_secret_id'          => ['int', true, null],
+                    'psk_sha256'             => ['text', true, null],
+                ],
+                'sync' => ['wireguard'],
+            ],
+            // VPN Manager (3.127.0): ONE user for an IPsec remote-access connection made by hand (EAP-MSCHAPv2): an EAP secret
+            // in OPNsense/IPsec/preSharedKeys. The password is not in the content (vpn_hand_made_secrets). Internal: written
+            // only by inc/vpn/hand_made_users.php and rendered only on the firewall it names.
+            'ipsec_eap_user_add' => [
+                'label'    => 'New user on a hand-made IPsec remote-access server (VPN Manager)',
+                'internal' => true,
+                'fields'   => [
+                    'firewall_id'   => ['int', true, null],
+                    'server_ref'    => ['text', true, null],
+                    'fingerprint'   => ['text', true, null],
+                    'username'      => ['text', true, null],
+                    'entry_uuid'    => ['text', true, null],
+                    'secret_id'     => ['int', true, null],
+                    'secret_sha256' => ['text', true, null],
+                ],
+                'sync' => ['ipsec'],
+            ],
+            // VPN Manager (3.127.0): ONE user for an OpenVPN remote-access instance made by hand: a client certificate signed by
+            // the instance's CA (without its key) and/or a local user (no privileges) when the instance signs users in against
+            // the Local Database. The password hash is not in the content (vpn_hand_made_secrets). Internal: written only by
+            // inc/vpn/hand_made_users.php and rendered only on the firewall it names.
+            'openvpn_user_add' => [
+                'label'    => 'New user on a hand-made OpenVPN remote-access server (VPN Manager)',
+                'internal' => true,
+                'fields'   => [
+                    'firewall_id'   => ['int', true, null],
+                    'server_ref'    => ['text', true, null],
+                    'fingerprint'   => ['text', true, null],
+                    'username'      => ['text', true, null],
+                    'user_uuid'     => ['text', false, ''],
+                    'uid'           => ['int', false, 0],
+                    'secret_id'     => ['int', false, 0],
+                    'secret_sha256' => ['text', false, ''],
+                    'cert_uuid'     => ['text', false, ''],
+                    'cert_refid'    => ['text', false, ''],
+                    'cert_pem'      => ['text', false, ''],
+                    'ca_ref'        => ['text', false, ''],
+                ],
+                'sync' => ['users', 'certs'],
+            ],
             // VPN Manager: an edit of ONE IPsec tunnel that was made by hand on the firewall (a Swanctl connection by uuid, or a
             // legacy phase 1 by ikeid). Sets enabled, description, remote gateway, the children's networks and optionally a
             // new pre-shared key, which is not in the content: it is read, encrypted, from vpn_hand_made_secrets at plan time.
@@ -817,6 +877,15 @@ if (!function_exists('policy_component_compat')) {
             'wireguard_peer_edit' => $family === 'opnsense'
                 ? ['supported' => true, 'reason' => '', 'target' => 'OPNsense/wireguard/client (one existing peer, by uuid)']
                 : $no('Editing hand-made WireGuard peers is implemented for OPNsense only'),
+            'wireguard_peer_add' => $family === 'opnsense'
+                ? ['supported' => true, 'reason' => '', 'target' => 'OPNsense/wireguard/client (one new peer) + the peers list of one existing instance']
+                : $no('Adding clients to hand-made WireGuard instances is implemented for OPNsense only'),
+            'ipsec_eap_user_add' => $family === 'opnsense'
+                ? ['supported' => true, 'reason' => '', 'target' => 'OPNsense/IPsec/preSharedKeys (one EAP secret)']
+                : $no('Adding users to hand-made IPsec servers is implemented for OPNsense only'),
+            'openvpn_user_add' => $family === 'opnsense'
+                ? ['supported' => true, 'reason' => '', 'target' => 'a client certificate (root cert, no key) and/or one local user (system/user)']
+                : $no('Adding users to hand-made OpenVPN servers is implemented for OPNsense only'),
             'ipsec_tunnel_edit' => $family === 'opnsense'
                 ? ['supported' => true, 'reason' => '', 'target' => 'OPNsense/Swanctl (one existing connection, its children and pre-shared key) or ipsec/phase1+phase2']
                 : $no('Editing hand-made IPsec tunnels is implemented for OPNsense only'),

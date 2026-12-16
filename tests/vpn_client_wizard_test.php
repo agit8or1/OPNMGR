@@ -174,6 +174,12 @@ db()->prepare('INSERT INTO user_customer_scopes (user_id, customer_id) VALUES (?
 $fwWg = wiz_fw($home, $CUST['a']);      // WireGuard only
 $fwTwo = wiz_fw($home, $CUST['a']);     // OpenVPN and IPsec
 $fwNone = wiz_fw($home, $CUST['a']);    // no remote-access server
+// No VPN at all: the fixture's WireGuard instance and peer removed.
+$bare = new DOMDocument(); $bare->loadXML($home);
+foreach (['/opnsense/OPNsense/wireguard/server/servers/server', '/opnsense/OPNsense/wireguard/client/clients/client'] as $xp) {
+    foreach (iterator_to_array((new DOMXPath($bare))->query($xp)) as $n) { $n->parentNode->removeChild($n); }
+}
+$fwEmpty = wiz_fw($bare->saveXML(), $CUST['a']);
 $fwOut = wiz_fw($home, $CUST['b']);     // outside the technician's scope
 $r = vpn_ra_create_server(platform_firewall($fwWg), ['name' => 'WizRA', 'listen_port' => 51840, 'tunnel_cidr' => '10.67.0.0/24', 'endpoint_host' => 'wg.example.net',
     'peer_dns' => '', 'access_mode' => 'split', 'allowed_networks' => '10.0.0.0/24', 'wan_interface' => 'wan']);
@@ -219,9 +225,11 @@ T::group('Step 2: VPN type');
 $s2 = $get('admin', ['firewall_id' => $fwWg]);
 T::ok(str_contains($s2['body'], 'data-vpn-type="wireguard"') && !str_contains($s2['body'], 'data-vpn-type="openvpn"') && !str_contains($s2['body'], 'data-vpn-type="ipsec"'),
     'only the WireGuard server that exists is offered');
+T::ok(str_contains($s2['body'], 'data-not-configured="openvpn"') && str_contains($s2['body'], 'data-not-configured="ipsec"') && !str_contains($s2['body'], 'data-not-configured="wireguard"'),
+    'the types with nothing configured say "Not configured on this firewall yet"');
 T::ok(str_contains($s2['body'], 'wg.example.net:51840') && str_contains($s2['body'], 'Not applied yet') && str_contains($s2['body'], '0 clients'),
     'with its address, status and client count');
-T::ok(str_contains($s2['body'], 'aria-current="step">VPN type') && str_contains($s2['body'], 'href="/vpn_clients.php?firewall_id=' . $fwWg . '&amp;type=wireguard"'),
+T::ok(str_contains($s2['body'], 'aria-current="step">VPN<') && str_contains($s2['body'], 'href="/vpn_clients.php?firewall_id=' . $fwWg . '&amp;type=wireguard"'),
     'step 2 is current and links to step 3');
 T::ok(str_contains($s2['body'], '<option value="' . $fwWg . '" selected'), 'the chosen firewall stays selected in step 1');
 T::eq('', wiz_csp($s2['body']), 'step 2 has the strict CSP shape');
@@ -231,10 +239,15 @@ T::ok(!str_contains($s2b['body'], 'data-vpn-type="wireguard"') && str_contains($
 T::ok(str_contains($s2b['body'], 'UDP ov.example.net:1194') && str_contains($s2b['body'], 'ipsec.example.net') && str_contains($s2b['body'], '0 users'),
     'each with its own details');
 $s2n = $get('admin', ['firewall_id' => $fwNone]);
-T::ok(str_contains($s2n['body'], 'id="wiz-no-server"') && str_contains($s2n['body'], 'href="/firewall_details.php?id=' . $fwNone . '#vpn"')
-      && !str_contains($s2n['body'], 'data-vpn-type='), 'no server: says so and links to the firewall\'s VPN tab');
+T::ok(!str_contains($s2n['body'], 'id="wiz-no-server"') && str_contains($s2n['body'], 'data-vpn-listed="wireguard"') && str_contains($s2n['body'], 'data-no-client-server="wireguard"')
+      && str_contains($s2n['body'], 'href="/firewall_details.php?id=' . $fwNone . '#vpn"') && !str_contains($s2n['body'], 'data-vpn-type='),
+      'a VPN that takes no clients (a site-to-site WireGuard instance) is listed with the reason, and links to the VPN tab');
+$s2e = $get('admin', ['firewall_id' => $fwEmpty]);
+T::ok(str_contains($s2e['body'], 'id="wiz-no-server"') && str_contains($s2e['body'], 'No VPN is configured on this firewall yet')
+      && str_contains($s2e['body'], 'href="/firewall_details.php?id=' . $fwEmpty . '#vpn"') && !str_contains($s2e['body'], 'data-vpn-type='),
+      'no VPN at all: says so and links to the firewall\'s VPN tab');
 $wrong = $get('admin', ['firewall_id' => $fwWg, 'type' => 'openvpn']);
-T::ok(!str_contains($wrong['body'], 'wiz-client-form') && str_contains($wrong['body'], 'aria-current="step">VPN type'), 'a type the firewall lacks falls back to step 2');
+T::ok(!str_contains($wrong['body'], 'wiz-client-form') && str_contains($wrong['body'], 'aria-current="step">VPN<'), 'a type the firewall lacks falls back to step 2');
 $t2 = $get('technician', ['firewall_id' => $fwTwo]);
 T::ok($t2['status'] === 200 && str_contains($t2['body'], 'data-vpn-type="openvpn"'), 'an in-scope technician reaches step 2');
 

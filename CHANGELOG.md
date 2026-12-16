@@ -6,6 +6,38 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.127.0
+**Released**: December 16, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
+
+### Fixed
+- VPN client setup showed "No remote-access server" on a firewall whose WireGuard was set up by hand on the firewall:
+  the wizard only listed servers OPNManager had created.
+
+### New
+- Clients for hand-made WireGuard instances (`vpn.client_wizard`): the wizard offers the firewall's own WireGuard
+  instances (site-to-site instances, whose every peer has an endpoint, are left out) and takes a name, the tunnel
+  address (next free one suggested), endpoint, full or split tunnel and DNS. A new internal policy component,
+  `wireguard_peer_add`, adds one peer (random version-4 uuid) and appends it to the instance's peers list; nothing
+  else in the configuration changes. The pre-shared key is stored encrypted (`vpn_hand_made_secrets`) and read at plan
+  time; the client's private key is shown once and never stored. The planner refuses a removed or re-keyed instance,
+  a replaced key or a uuid collision, and blocks an address taken in the meantime.
+- Step 2 of the wizard lists every VPN configured on the firewall, by type: the ones a client can be added to are
+  marked *Add a client*; site-to-site links, OpenVPN and IPsec servers set up on the firewall and disabled instances
+  are listed with the reason; a type with nothing configured says *Not configured on this firewall yet* with a link to
+  the firewall's VPN tab.
+- Users for OpenVPN and IPsec remote-access servers set up on the firewall: IPsec EAP-MSCHAPv2 connections get an EAP
+  secret (password shown once with the client settings and CA); OpenVPN instances get a client certificate signed by
+  the instance's CA (the certificate goes to the firewall without its key) and/or a local user with no privileges when
+  they use the Local Database, with the profile shown once. Two new internal policy components,
+  `ipsec_eap_user_add` and `openvpn_user_add`; secrets are stored encrypted for the planner, never in a revision.
+  Servers whose users live elsewhere (RADIUS, LDAP), a CA without its key, group requirements and legacy servers are
+  listed with the reason.
+- The firewall VPN tab links to the wizard from its hand-made peers. The one-time WireGuard configuration card is
+  shared with the remote-access page (`inc/vpn/config_card.php`).
+
+### Tests
+- `tests/vpn_hand_made_add_test.php` (58 checks) and `tests/vpn_hand_made_users_test.php` (49 checks), in CI.
+
 ## Version 3.126.1
 **Released**: December 16, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
 

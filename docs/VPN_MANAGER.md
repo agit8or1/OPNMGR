@@ -237,9 +237,12 @@ Limits:
 *Network > VPN client setup* (`vpn_clients.php`, needs `vpn.configure`) adds a client in three steps:
 
 1. Pick a firewall. Only firewalls in your customer scope are listed.
-2. Pick the VPN type. Only the remote-access servers that exist on that firewall are offered (WireGuard, OpenVPN,
-   IPsec IKEv2), with their deployment status and client count. With none, the page links to the firewall's VPN tab,
-   where servers are set up.
+2. Pick the VPN. Since 3.127.0 every VPN configured on the firewall is listed, by type (WireGuard, OpenVPN,
+   IPsec IKEv2; `inc/vpn/wizard.php`): OPNManager's remote-access servers and WireGuard instances set up on the
+   firewall are marked *Add a client*; site-to-site links, OpenVPN and IPsec servers set up on the firewall, disabled
+   instances and instances without a key in the backup are listed with the reason no client is added to them here. A
+   type with nothing configured says *Not configured on this firewall yet* and links to the firewall's VPN tab, where
+   servers are set up; so does a firewall with no VPN at all.
 3. Enter the client's details (the same fields as the add-client form on the VPN tab) and submit.
 
 The form posts to the same action page as the VPN tab, so the checks, the published revision and the planned
@@ -247,6 +250,52 @@ deployment are the same; the result page shows the configuration once and links 
 every result page list the official client apps (`inc/vpn/client_apps.php`): WireGuard from wireguard.com/install,
 OpenVPN Connect from openvpn.net/client (other OpenVPN clients also work), and for IPsec the client built into Windows,
 macOS and iOS, strongSwan on Android and strongSwan or NetworkManager-strongswan on Linux.
+
+### WireGuard set up on the firewall (3.127.0)
+
+Step 2 also offers WireGuard instances that were made by hand on the firewall (read from its newest backup),
+labelled *Set up on the firewall*. Left out: disabled instances, OPNManager's own, and site-to-site instances (every
+peer has an endpoint); when only a site-to-site instance exists, the page says so.
+
+Step 3 asks for a name (OPNsense's mask: no spaces), the tunnel address (the next free address in the instance's
+network is filled in; an instance address without a prefix, as OPNsense allows, counts as its /24), the endpoint
+clients connect to (the firewall's host name by default), all traffic or only the firewall's networks (the instance
+network and the LAN), and DNS (the instance's client DNS by default). It posts to `vpn_hand_made_client.php`, which:
+
+- creates the client's keys and a pre-shared key; the pre-shared key is stored encrypted in `vpn_hand_made_secrets`,
+  the private key only appears in the configuration shown once (file and QR code);
+- publishes a revision of the firewall's hand-made template with one `wireguard_peer_add` component and plans a
+  deployment for that firewall.
+
+The component adds one peer (`OPNsense/wireguard/client/clients/client`, random version-4 uuid) and appends its uuid to
+the instance's `peers` list. Nothing else changes: not the instance's other fields, other peers, rules or NAT; the
+client uses the instance's existing rules like its other peers. At plan time the instance must still exist with the
+same public key (otherwise the configuration would not connect), the pre-shared key must be the stored one, and the
+address must still be free. Once applied, the client is an ordinary hand-made peer: the VPN tab lists it and can
+edit or disable it.
+
+### OpenVPN and IPsec set up on the firewall (3.127.0)
+
+Remote-access servers set up by hand on the firewall take users too (`inc/vpn/hand_made_users.php`, planner
+`inc/policy/render_vpn_users.php`, page `vpn_hand_made_user.php`). Step 3 asks for a user name and the address
+clients connect to.
+
+- **IPsec** (a Swanctl connection that accepts any remote address and signs clients in with EAP-MSCHAPv2): one EAP
+  secret in `OPNsense/IPsec/preSharedKeys` with a generated password, shown once with the client settings and the CA
+  certificate (public). EAP secrets are global on OPNsense: the user can sign in to every EAP-MSCHAPv2 connection on
+  the firewall, as with a user added on the firewall's pre-shared keys page. Not supported here (listed with the
+  reason): EAP-RADIUS, certificate or PSK sign-in, legacy phase 1 mobile setups.
+- **OpenVPN** (an instance with role server and no remote networks): when it requires a client certificate, one is
+  issued (CN = user name) and signed with the instance's CA, whose private key is read from the newest backup for
+  this signature only; the certificate goes to the firewall without its key, the key is in the profile only. When it
+  signs users in against the Local Database, a local user is created with no privileges and no shell, its bcrypt hash
+  stored encrypted for the planner and the password shown once. The profile has the CA, the certificate and key, the
+  TLS key (tls-crypt or tls-auth) and the instance's ciphers and digest. Not supported here (listed with the reason):
+  users in RADIUS or LDAP, a CA without its key on the firewall, a group requirement, legacy OpenVPN servers.
+
+The planner refuses a server that is gone or whose sign-in settings changed since the user was made (fingerprint),
+and blocks a user name or user id taken in the meantime. Nothing else changes. Neither kind has been run on a real
+firewall yet: both maintainer firewalls have no OpenVPN or IPsec remote access.
 
 ## OpenVPN remote access (3.101.0)
 

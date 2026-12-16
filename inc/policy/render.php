@@ -62,6 +62,8 @@ require_once __DIR__ . '/assignment.php';
 require_once __DIR__ . '/render_openvpn.php';
 require_once __DIR__ . '/render_ipsec.php';
 require_once __DIR__ . '/render_wg_edit.php';
+require_once __DIR__ . '/render_wg_add.php';
+require_once __DIR__ . '/render_vpn_users.php';
 require_once __DIR__ . '/render_vpn_edit.php';
 require_once __DIR__ . '/render_rules_edit.php';
 require_once __DIR__ . '/render_openvpn_s2s.php';
@@ -724,6 +726,13 @@ if (!function_exists('policy_concrete_objects')) {
                 case 'wireguard_peer_edit':
                     $objects = array_merge($objects, policy_wg_peer_edit_objects($c, $s, $ctx, $errors, $where));
                     break;
+                case 'wireguard_peer_add':
+                    $objects = array_merge($objects, policy_wg_peer_add_objects($c, $s, $ctx, $errors, $where));
+                    break;
+                case 'ipsec_eap_user_add':
+                case 'openvpn_user_add':
+                    $objects = array_merge($objects, policy_hmu_objects($c, $s, $ctx, $errors, $where));
+                    break;
                 case 'ipsec_tunnel_edit':
                     $objects = array_merge($objects, policy_ipsec_tunnel_edit_objects($c, $s, $ctx, $errors, $where));
                     break;
@@ -1061,7 +1070,7 @@ if (!function_exists('policy_plan')) {
                          'wg_remove' => 'wireguard_site_to_site',
                          'ovpn_server' => 'openvpn_remote_access', 'ovpn_remove' => 'openvpn_remote_access',
                          'ipsec_conn' => 'ipsec_site_to_site', 'ipsec_remove' => 'ipsec_site_to_site',
-                         'wg_peer_edit' => 'wireguard_peer_edit',
+                         'wg_peer_edit' => 'wireguard_peer_edit', 'wg_peer_add' => 'wireguard_peer_add', 'ipsec_user_add' => 'ipsec_eap_user_add', 'ovpn_user_add' => 'openvpn_user_add',
                          'ipsec_edit' => 'ipsec_tunnel_edit', 'ovpn_edit' => 'openvpn_instance_edit',
                          'rule_edit' => 'filter_rule_edit',
                          'ovpns2s_instance' => 'openvpn_site_to_site', 'ovpns2s_remove' => 'openvpn_site_to_site',
@@ -1138,6 +1147,8 @@ if (!function_exists('policy_plan')) {
             policy_plan_openvpn($doc, $root, $tpl, $objects, $plan);
             policy_plan_ipsec($doc, $root, $tpl, $objects, $plan);
             policy_plan_wg_peer_edit($root, $objects, $plan, $ctx);
+            policy_plan_wg_peer_add($doc, $root, $objects, $plan, $ctx);
+            policy_plan_hmu($doc, $root, $objects, $plan);
             policy_plan_ipsec_tunnel_edit($root, $objects, $plan, $ctx);
             policy_plan_openvpn_instance_edit($root, $objects, $plan, $ctx);
             policy_plan_rule_edit($doc, $root, $objects, $plan, $ctx);
