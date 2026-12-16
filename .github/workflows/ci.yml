@@ -633,6 +633,11 @@ jobs:
       - name: Config restore suite
         run: php tests/config_restore_test.php
 
+      # The manager half of a restore: endpoint gate, every validation refusal, the start (snapshot + restore
+      # queued) and reconciliation on evidence (command outcome, check-in after dispatch, verification window).
+      - name: Config restore flow suite
+        run: php tests/config_restore_flow_test.php
+
       # Agent request signing is verified, provisioned and policy-controlled
       # server-side, and no released agent can produce a signature.
       - name: Agent signing suite
@@ -663,8 +668,17 @@ jobs:
       - name: Platform handling through the check-in endpoint
         run: php tests/platform_checkin_test.php
 
+      # Check-in branches: command results (speed test, firmware), network/reboot variants, chart telemetry,
+      # firmware update state, interval, firmware request and cleanup delivery.
+      - name: Agent check-in paths suite
+        run: php tests/agent_checkin_paths_test.php
+
       - name: pfSense agent suite
         run: php tests/pfsense_agent_test.php
+
+      # The pfSense telemetry collector run end to end against stand-in pfSense includes and FreeBSD tools.
+      - name: pfSense collector suite
+        run: php tests/pfsense_collector_test.php
 
       # pfSense install at parity with OPNsense: build, staging, readiness, the
       # signed manifest, the installer under a fake root with stubbed tools
@@ -702,6 +716,11 @@ jobs:
       # Agit8or Connect against a simulated Clientst0r peer (vendored SDK).
       - name: Agit8or Connect suite
         run: php tests/agit8or_connect_test.php
+
+      # Vendored SDK units no other suite runs: audit chain/exports, extensions, DPoP nonces, rotation, destinations,
+      # Quick Connect helpers, and catalog validation/release verification on tampered copies.
+      - name: Agit8or Connect SDK units suite
+        run: php tests/connect_sdk_units_test.php
 
       # Quick Connect with OPNManager as the responder (qc_authorize page, qc_exchange, temporary source rule)
       # against a simulated initiator and the published qc-*.json vectors.
@@ -881,6 +900,8 @@ jobs:
           php tests/alert_policy_test.php
           php tests/certificate_alert_test.php
           php tests/smtp_delivery_test.php
+          php tests/smtp_conversation_test.php
+          php tests/alert_conditions_test.php
 
       - name: CSRF callers, WAN address and migration idempotence suites
         run: |
