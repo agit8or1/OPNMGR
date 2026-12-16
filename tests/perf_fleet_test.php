@@ -198,7 +198,9 @@ $stored = (int)db()->query('SELECT COUNT(*) FROM firewall_services WHERE firewal
 $certsStored = (int)db()->query('SELECT COUNT(*) FROM firewall_certificates WHERE firewall_id = ' . (int)$ck['id'])->fetchColumn();
 T::ok(($r5['json']['success'] ?? false) && ($r40['json']['success'] ?? false), 'signed check-ins succeed');
 T::ok($stored === 40 && $certsStored === 8, "every service and certificate is stored ({$stored} services, {$certsStored} certificates)");
-T::ok($p5['statements'] > 0 && $p5['statements'] === $p40['statements'],
+// No growth with the number of services and certificates. Since 3.125.0 a check-in writes its log line only on a
+// change or hourly, so one check-in can carry one statement more or less than another: allow exactly that one.
+T::ok($p5['statements'] > 0 && abs($p40['statements'] - $p5['statements']) <= 1,
       "statements do not grow with the number of services and certificates ({$p5['statements']} with 5, {$p40['statements']} with 40)");
 T::ok($p40['statements'] <= PF_CHECKIN_MAX, 'a full check-in sends at most ' . PF_CHECKIN_MAX . " statements ({$p40['statements']})");
 $checkin(5);   // services that are no longer reported are removed, as before
