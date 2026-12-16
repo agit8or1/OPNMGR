@@ -118,10 +118,16 @@ if ($mode === 'notjson') { echo '<html>login</html>'; exit; }
 if ($uri === '/api/core/firmware/reboot' && $_SERVER['REQUEST_METHOD'] === 'GET') { echo $mode === 'noflag' ? '{}' : '{"reboot_required":true}'; exit; }
 echo json_encode(['status' => 'ok', 'path' => $uri]);
 PHP);
-$apiPort = random_int(40001, 50000);
-$apiSrv = proc_open([PHP_BINARY, '-S', "127.0.0.1:$apiPort", $mock . '/router.php'], [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $p, $mock);
+// A free port from the kernel (a random one can be taken on a busy runner), up to 20 s to start (the coverage job
+// runs it under pcov), and its stderr kept: if it never answers, say so once with the reason instead of failing
+// every check below with NULL.
+$apiPort = (function () { $s = stream_socket_server('tcp://127.0.0.1:0'); $n = (int)substr(strrchr(stream_socket_get_name($s, false), ':'), 1); fclose($s); return $n; })();
+$apiErr = $mock . '/server.err';
+$apiSrv = proc_open([PHP_BINARY, '-S', "127.0.0.1:$apiPort", $mock . '/router.php'], [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', $apiErr, 'w']], $p, $mock);
 register_shutdown_function(fn() => proc_terminate($apiSrv));
-for ($i = 0; $i < 50; $i++) { if (@fsockopen('127.0.0.1', $apiPort)) { break; } usleep(100000); }
+$apiUp = false;
+for ($i = 0; $i < 200 && !$apiUp; $i++) { $apiUp = (bool)@fsockopen('127.0.0.1', $apiPort, $e, $es, 0.1); if (!$apiUp) { usleep(100000); } }
+T::ok($apiUp, 'the stand-in firmware API server started' . ($apiUp ? '' : ': ' . trim((string)@file_get_contents($apiErr))));
 $apiLog = function () use ($mock): array { $r = array_map(fn($l) => json_decode($l, true), @file($mock . '/log.jsonl', FILE_IGNORE_NEW_LINES) ?: []); @unlink($mock . '/log.jsonl'); return $r; };
 $apiMode = fn(string $m) => file_put_contents($mock . '/mode', $m);
 
