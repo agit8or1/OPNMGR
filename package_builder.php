@@ -239,7 +239,7 @@ if (is_dir($packages_dir)) {
                 <p><strong>Filename:</strong> <?= htmlspecialchars($package_filename) ?></p>
                 <p><strong>Download URL:</strong></p>
                 <div class="package-url" id="packageUrl"><?= htmlspecialchars($package_url) ?></div>
-                <button class="btn btn-secondary copy-btn" onclick="copyToClipboard()">
+                <button class="btn btn-secondary copy-btn" data-pkg-action="copy-generated">
                     <i class="fa fa-copy me-2"></i> Copy URL
                 </button>
                 <a href="/package_builder.php?download=<?= htmlspecialchars(rawurlencode($package_filename)) ?>" class="btn btn-secondary download-btn ms-2">
@@ -295,10 +295,10 @@ nano inc/db.php
                                 <a href="<?= htmlspecialchars($pkg['url']) ?>" class="btn btn-sm btn-secondary download-btn">
                                     <i class="fa fa-download me-1"></i> Download
                                 </a>
-                                <button class="btn btn-sm btn-secondary copy-btn" onclick="copyUrl(<?php echo htmlspecialchars(json_encode($pkg['url']), ENT_QUOTES); ?>)">
+                                <button class="btn btn-sm btn-secondary copy-btn" data-pkg-action="copy-url" data-url="<?php echo htmlspecialchars((string)$pkg['url'], ENT_QUOTES); ?>">
                                     <i class="fa fa-copy me-1"></i> Copy URL
                                 </button>
-                                <button class="btn btn-sm btn-outline-danger delete-btn" onclick="deletePackage(<?php echo htmlspecialchars(json_encode($pkg['filename']), ENT_QUOTES); ?>)">
+                                <button class="btn btn-sm btn-outline-danger delete-btn" data-pkg-action="delete" data-filename="<?php echo htmlspecialchars((string)$pkg['filename'], ENT_QUOTES); ?>">
                                     <i class="fa fa-trash me-1"></i> Delete
                                 </button>
                             </td>
@@ -310,7 +310,18 @@ nano inc/db.php
     <?php endif; ?>
 </div>
 
-<script>
+<script nonce="<?= csp_nonce() ?>">
+// The package buttons (data-pkg-action) are wired here: the strict Content-Security-Policy runs no inline handlers.
+document.addEventListener('click', function(e) {
+    const btn = e.target.closest('[data-pkg-action]');
+    if (!btn) { return; }
+    switch (btn.dataset.pkgAction) {
+        case 'copy-generated': copyToClipboard(); break;
+        case 'copy-url': copyUrl(btn.dataset.url); break;
+        case 'delete': deletePackage(btn.dataset.filename); break;
+    }
+});
+
 function copyToClipboard() {
     const urlText = document.getElementById('packageUrl').textContent;
     navigator.clipboard.writeText(urlText).then(() => {

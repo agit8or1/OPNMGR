@@ -178,10 +178,10 @@ include __DIR__ . '/inc/header.php';
                       ?>
                     </div>
                     <div class="d-flex gap-1">
-                      <button class="btn btn-outline-light btn-xs" title="Ban IP" onclick="showBanModal(<?php echo htmlspecialchars(json_encode($j), ENT_QUOTES); ?>)">
+                      <button class="btn btn-outline-light btn-xs" title="Ban IP" data-f2b-action="ban" data-jail="<?php echo htmlspecialchars((string)$j, ENT_QUOTES); ?>">
                         <i class="fas fa-ban"></i>
                       </button>
-                      <button class="btn btn-outline-light btn-xs" title="Unban All" onclick="unbanAll(<?php echo htmlspecialchars(json_encode($j), ENT_QUOTES); ?>)">
+                      <button class="btn btn-outline-light btn-xs" title="Unban All" data-f2b-action="unban-all" data-jail="<?php echo htmlspecialchars((string)$j, ENT_QUOTES); ?>">
                         <i class="fas fa-check"></i>
                       </button>
                     </div>
@@ -191,7 +191,7 @@ include __DIR__ . '/inc/header.php';
             <?php endforeach; ?>
           </div>
           <div class="d-flex justify-content-center mt-2">
-            <button type="button" class="btn btn-outline-light btn-sm" onclick="refreshAllJails()">
+            <button type="button" class="btn btn-outline-light btn-sm" data-f2b-action="refresh">
               <i class="fas fa-sync-alt me-1"></i>Refresh
             </button>
           </div>
@@ -327,7 +327,18 @@ include __DIR__ . '/inc/header.php';
 
 <?php include __DIR__ . '/inc/footer.php'; ?>
 
-<script>
+<script nonce="<?= csp_nonce() ?>">
+// The jail buttons (data-f2b-action) are wired here: the strict Content-Security-Policy runs no inline handlers.
+document.addEventListener('click', function(e) {
+  const btn = e.target.closest('[data-f2b-action]');
+  if (!btn) { return; }
+  switch (btn.dataset.f2bAction) {
+    case 'ban': showBanModal(btn.dataset.jail); break;
+    case 'unban-all': unbanAll(btn.dataset.jail); break;
+    case 'refresh': refreshAllJails(); break;
+  }
+});
+
 function refreshAllJails() {
   // Simple page refresh to update all jail details
   location.reload();

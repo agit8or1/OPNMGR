@@ -98,7 +98,7 @@ function renderTimezoneSelector() {
     echo '<div class="timezone-selector d-inline-flex align-items-center ms-3">';
     echo '<form method="post" class="d-inline-flex align-items-center">';
     echo '<label for="timezone" class="form-label me-2 mb-0 small">Timezone:</label>';
-    echo '<select name="timezone" id="timezone" class="form-select form-select-sm w-auto" onchange="this.form.submit()">';
+    echo '<select name="timezone" id="timezone" class="form-select form-select-sm w-auto" data-autosubmit>';
     
     foreach ($common_timezones as $tz => $label) {
         $selected = ($tz === $current_timezone) ? 'selected' : '';
@@ -115,7 +115,8 @@ function renderTimezoneSelector() {
  * Add JavaScript for automatic refresh when timezone changes
  */
 function addTimezoneJS() {
-    echo '<script>
+    require_once __DIR__ . '/csp.php';
+    echo '<script nonce="' . htmlspecialchars(csp_nonce(), ENT_QUOTES) . '">
         // Auto-refresh page when timezone changes for better UX
         document.addEventListener("DOMContentLoaded", function() {
             const tzSelect = document.getElementById("timezone");
@@ -124,7 +125,8 @@ function addTimezoneJS() {
                     // Add loading indicator
                     const option = this.options[this.selectedIndex];
                     option.text = "Loading...";
-                    this.disabled = true;
+                    // Disabled after data-autosubmit (assets/js/page_actions.js) has submitted the chosen value.
+                    setTimeout(() => { this.disabled = true; }, 0);
                 });
             }
         });

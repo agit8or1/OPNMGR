@@ -1,6 +1,7 @@
 <?php
 /**
- * Content-Security-Policy for the application shell (inc/header.php).
+ * Content-Security-Policy for the application shell (inc/header.php), and, through csp_send_strict(), for the standalone
+ * pages that render their own shell (sign-in, two-factor, monitor, tunnel connect, agent reset).
  *
  * Until now every page was sent `script-src 'self' 'unsafe-inline'`, so CSP did nothing against injected script. A page
  * is now sent a strict script policy, `script-src 'self' 'nonce-<random per request>'`, unless it is listed in
@@ -18,10 +19,10 @@
 
 /** Pages (paths from the application root) that still need inline script handlers. Shrink only. */
 const CSP_INLINE_LEGACY_PAGES = [
-    'add_firewall_page.php', 'admin_queue.php', 'ai_reports.php', 'ai_settings.php', 'diagnostics.php', 'fail2ban.php',
-    'firewall_connect.php', 'firewall_details.php', 'firewall_view.php', 'firewalls.php', 'health_monitor.php', 'logs.php',
-    'manage_tags_ui.php', 'network_tools.php', 'nginx_logs.php', 'package_builder.php', 'security_scan.php',
-    'settings.php', 'sites.php', 'system_backup.php', 'system_update.php', 'ui_showcase.php', 'update_docs_trigger.php',
+    'add_firewall_page.php', 'admin_queue.php', 'ai_reports.php', 'ai_settings.php',
+    'firewall_connect.php', 'firewall_details.php', 'firewall_view.php', 'firewalls.php',
+    'manage_tags_ui.php',
+    'settings.php', 'sites.php',
 ];
 
 if (!function_exists('csp_nonce')) {
@@ -72,5 +73,20 @@ if (!function_exists('csp_policies')) {
             return [$strict, null];
         }
         return ["default-src 'self'; script-src 'self' 'unsafe-inline'; " . $rest, $strict];
+    }
+}
+
+if (!function_exists('csp_send_strict')) {
+    /**
+     * Send the strict policy, csp_policies(false), from a page that does not use inc/header.php (login.php,
+     * verify2fa.php, monitor.php, firewall_proxy_ondemand.php, admin/reset_agent.php). Their inline scripts carry
+     * csp_nonce(). The policy sent is also kept in $GLOBALS['OPNMGR_CSP_SENT'] so the test runner can report it (the CLI
+     * SAPI keeps no header list).
+     */
+    function csp_send_strict(): void
+    {
+        [$policy] = csp_policies(false);
+        $GLOBALS['OPNMGR_CSP_SENT'] = $policy;
+        header('Content-Security-Policy: ' . $policy);
     }
 }

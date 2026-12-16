@@ -71,7 +71,8 @@ class T {
  * pre-seeded, captures the body, and recovers the HTTP status the script set.
  *
  * @param string $script Path relative to the project root
- * @param array  $opt    method, body (string|array), get, post, headers, files, session, remote_addr, server
+ * @param array  $opt    method, body (string|array), get, post, headers, files, session, remote_addr, server,
+ *                       capture_csp (also return the policy a page sent with csp_send_strict(), as 'csp')
  * @return array{status:int, body:string, json:array|null}
  */
 function call_endpoint(string $script, array $opt = []): array {
@@ -112,6 +113,7 @@ function call_endpoint(string $script, array $opt = []): array {
         'files'   => $files,
         'session' => $opt['session'] ?? null,
         'cookies' => $opt['cookies'] ?? [],
+        'capture_csp' => !empty($opt['capture_csp']),
     ];
 
     $runner = TEST_ROOT . '/tests/runner.php';
@@ -137,6 +139,11 @@ function call_endpoint(string $script, array $opt = []): array {
         $status = (int)$m[1];
         $out    = substr($out, strlen($m[0]));
     }
+    $csp = null;
+    if (!empty($opt['capture_csp']) && preg_match('/^__CSP__:(.*)\n/', $out, $m)) {
+        $csp = json_decode($m[1], true);
+        $out = substr($out, strlen($m[0]));
+    }
 
     if ($err !== '' && getenv('TEST_VERBOSE')) {
         echo "    [stderr] " . trim($err) . "\n";
@@ -147,6 +154,7 @@ function call_endpoint(string $script, array $opt = []): array {
         'body'   => $out,
         'json'   => json_decode($out, true),
         'stderr' => $err,
+        'csp'    => $csp,
     ];
 }
 

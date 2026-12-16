@@ -7,6 +7,12 @@
 require_once __DIR__ . '/inc/bootstrap.php';
 requireLogin();
 requireAdmin();
+// The strict script policy of inc/csp.php (a per-request nonce, no 'unsafe-inline'). This page is only the manager's own
+// "Connecting..." screen: it never relays firewall HTML. It starts the tunnel by fetch and then navigates the window
+// to tunnel_proxy.php, a separate response with its own headers (a navigation is not governed by this policy), so the
+// firewall's web interface is not affected.
+require_once __DIR__ . '/inc/csp.php';
+csp_send_strict();
 
 // Get firewall ID
 $firewall_id = (int)($_GET['id'] ?? 0);
@@ -50,7 +56,7 @@ if (!$firewall) {
         </div>
     </main>
 
-    <script>
+    <script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
         const firewallId = <?php echo $firewall_id; ?>;
         function escapeHtml(t) { const d = document.createElement('div'); d.textContent = String(t); return d.innerHTML; }
 

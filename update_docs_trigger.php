@@ -106,13 +106,13 @@ if (file_exists($analysisScript)) {
                     <input aria-label="New Version" type="text" name="version" class="form-control" placeholder="e.g., <?php echo $nextPatch; ?>" value="<?php echo $nextPatch; ?>" required>
                     <small class="text-info">
                         Quick suggestions: 
-                        <button type="button" class="btn btn-sm btn-outline-light ms-2" onclick="document.querySelector('input[name=version]').value='<?php echo $nextPatch; ?>'">
+                        <button type="button" class="btn btn-sm btn-outline-light ms-2" data-set-version="<?php echo htmlspecialchars($nextPatch, ENT_QUOTES); ?>">
                             <?php echo $nextPatch; ?> (patch)
                         </button>
-                        <button type="button" class="btn btn-sm btn-outline-light" onclick="document.querySelector('input[name=version]').value='<?php echo $nextMinor; ?>'">
+                        <button type="button" class="btn btn-sm btn-outline-light" data-set-version="<?php echo htmlspecialchars($nextMinor, ENT_QUOTES); ?>">
                             <?php echo $nextMinor; ?> (minor)
                         </button>
-                        <button type="button" class="btn btn-sm btn-outline-light" onclick="document.querySelector('input[name=version]').value='<?php echo $nextMajor; ?>'">
+                        <button type="button" class="btn btn-sm btn-outline-light" data-set-version="<?php echo htmlspecialchars($nextMajor, ENT_QUOTES); ?>">
                             <?php echo $nextMajor; ?> (major)
                         </button>
                     </small>
@@ -130,7 +130,7 @@ if (file_exists($analysisScript)) {
                     <div class="alert alert-info scroll-y-300">
                         <small class="d-block mb-2">Based on recent commits and file changes:</small>
                         <?php foreach (array_slice($smartSuggestions, 0, 15) as $suggestion): ?>
-                            <button type="button" class="btn btn-sm btn-outline-info mb-1 me-1" onclick="addSuggestion(this)" data-suggestion="<?php echo htmlspecialchars($suggestion); ?>">
+                            <button type="button" class="btn btn-sm btn-outline-info mb-1 me-1" data-suggestion="<?php echo htmlspecialchars($suggestion); ?>">
                                 <i class="fas fa-plus-circle me-1"></i><?php echo htmlspecialchars($suggestion); ?>
                             </button>
                         <?php endforeach; ?>
@@ -194,7 +194,20 @@ Example:
 php /var/www/opnsense/scripts/update_release_docs.php 2.2.4 "Fixed tunnel session persistence issues"</pre>
 </div>
 
-<script>
+<script nonce="<?= csp_nonce() ?>">
+// The version and suggestion buttons are wired here: the strict Content-Security-Policy runs no inline handlers.
+document.addEventListener('click', function(e) {
+    const ver = e.target.closest('button[data-set-version]');
+    if (ver) {
+        document.querySelector('input[name=version]').value = ver.dataset.setVersion;
+        return;
+    }
+    const sug = e.target.closest('button[data-suggestion]');
+    if (sug) {
+        addSuggestion(sug);
+    }
+});
+
 function addSuggestion(button) {
     const suggestion = button.getAttribute('data-suggestion');
     const textarea = document.querySelector('textarea[name="description"]');

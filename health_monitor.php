@@ -11,7 +11,7 @@ include __DIR__ . '/inc/header.php';
             <div class="page-header"><h1>System Health Monitor</h1>
                 <div class="page-actions align-items-center">
                     <span id="lastUpdate" class="text-muted me-3"></span>
-                    <button class="btn btn-outline-primary btn-sm" onclick="loadHealthData()">
+                    <button type="button" class="btn btn-outline-primary btn-sm" id="healthRefreshBtn">
                         <i class="bi bi-arrow-clockwise" id="refreshIcon"></i> Refresh
                     </button>
                 </div>
@@ -115,7 +115,7 @@ include __DIR__ . '/inc/header.php';
     </div>
 </div>
 
-<script>
+<script nonce="<?= csp_nonce() ?>">
 function escHtml(v) {
     return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
@@ -308,6 +308,8 @@ function escHtml(v) {
         
         // Initialize page when DOM is loaded
         document.addEventListener('DOMContentLoaded', function() {
+            // Wired here, not onclick=: the strict Content-Security-Policy runs no inline handlers.
+            document.getElementById('healthRefreshBtn').addEventListener('click', function() { loadHealthData(); });
             loadHealthData();
             
             // Auto-refresh every 30 seconds

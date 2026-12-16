@@ -71,7 +71,7 @@ class TestPhpStream {
 
 // Endpoints terminate with exit() on the rejection paths, so the status has to
 // be emitted from a shutdown handler rather than after the require.
-register_shutdown_function(function () {
+register_shutdown_function(function () use ($job) {
     $body = '';
     while (ob_get_level() > 0) {
         $body = ob_get_clean() . $body;
@@ -81,6 +81,11 @@ register_shutdown_function(function () {
         $status = 200;
     }
     echo "__STATUS__:{$status}\n";
+    // Opt-in (capture_csp): the Content-Security-Policy a standalone page sent through csp_send_strict() (inc/csp.php);
+    // the CLI SAPI keeps no header list to read it from.
+    if (!empty($job['capture_csp'])) {
+        echo '__CSP__:' . json_encode($GLOBALS['OPNMGR_CSP_SENT'] ?? null) . "\n";
+    }
     echo $body;
 });
 

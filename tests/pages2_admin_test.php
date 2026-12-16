@@ -190,7 +190,8 @@ $b = $get('update_docs_trigger.php', $admin)['body'];
 T::ok(str_contains($b, 'value="' . htmlspecialchars($version) . '" readonly'), 'the page shows the installed version');
 T::ok(str_contains($b, "{$maj}.{$min}." . ($pat + 1) . ' (patch)') && str_contains($b, "{$maj}." . ($min + 1) . '.0 (minor)')
       && str_contains($b, ($maj + 1) . '.0.0 (major)'), 'and offers the next patch, minor and major versions');
-T::ok(str_contains($b, 'addSuggestion(this)'), "suggestions from this checkout's recent changes are shown (the analysis output parses)");
+// A suggestion is a button with data-suggestion, wired by the page's nonced script (no onclick= under the strict CSP).
+T::ok(str_contains($b, 'class="btn btn-sm btn-outline-info mb-1 me-1" data-suggestion="'), "suggestions from this checkout's recent changes are shown (the analysis output parses)");
 T::ok((bool)preg_match("/currentValue === \"[^\"<>]*\"\\)/", $b), 'the suggested description reaches the script JSON-encoded');
 T::ok(!str_contains($get('update_docs_trigger.php', $tech)['body'], 'readonly>'), 'a technician cannot open it');
 T::ok(!str_contains($get('update_docs_trigger.php', null)['body'], 'readonly>'), 'nor can an anonymous visitor');
