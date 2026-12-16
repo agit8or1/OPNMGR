@@ -57,14 +57,31 @@ function fetch_models(string $provider, string $api_key): array
                         'headers' => ['Authorization: Bearer ' . $api_key]],
         'anthropic' => ['url' => 'https://api.anthropic.com/v1/models',
                         'headers' => ['x-api-key: ' . $api_key, 'anthropic-version: 2023-06-01']],
-        'ollama'    => ['url' => rtrim(getenv('OLLAMA_HOST') ?: 'http://127.0.0.1:11434', '/') . '/api/tags',
-                        'headers' => []],
     ];
+
+    // Ollama: the stored endpoint (the "API key" field holds its URL), else OLLAMA_HOST, else this machine. Through the
+    // integrations SSRF guard like the scan itself (inc/ai_ollama.php): an internal address needs the private-network
+    // opt-in on Settings > AI.
+    if ($provider === 'ollama') {
+        require_once __DIR__ . '/../inc/ai_ollama.php';
+        $endpoint = $api_key !== '' ? $api_key : (getenv('OLLAMA_HOST') ?: 'http://127.0.0.1:11434');
+        $r = ai_ollama_request($endpoint, '/api/tags', null, 20);
+        if (!$r['ok']) {
+            // The server answered with an error: show its message (Ollama sends {"error": "..."}), as for the others.
+            if (($r['status'] ?? 0) > 0 && empty($r['blocked'])) {
+                $decoded = json_decode((string)$r['body'], true);
+                $message = is_array($decoded) ? ($decoded['error']['message'] ?? $decoded['error'] ?? null) : null;
+                return ['ok' => false, 'error' => 'Provider refused: ' . substr(is_string($message) ? $message : 'HTTP ' . (int)$r['status'], 0, 200)];
+            }
+            return ['ok' => false, 'error' => 'Could not reach the provider: ' . $r['error']];
+        }
+        return fetch_models_parse((string)$r['body']);
+    }
 
     if (!isset($endpoints[$provider])) {
         return ['ok' => false, 'error' => 'This provider does not publish a model list. Enter the model id directly.'];
     }
-    if ($provider !== 'ollama' && $api_key === '') {
+    if ($api_key === '') {
         return ['ok' => false, 'error' => 'Save an API key for this provider first, then fetch.'];
     }
 
@@ -88,7 +105,13 @@ function fetch_models(string $provider, string $api_key): array
         return ['ok' => false, 'error' => 'Provider refused: ' . substr((string)$message, 0, 200)];
     }
 
-    $data   = json_decode((string)$body, true);
+    return fetch_models_parse((string)$body);
+}
+
+/** @return array{ok:bool,models?:array<int,string>,error?:string} */
+function fetch_models_parse(string $body): array
+{
+    $data   = json_decode($body, true);
     $models = [];
 
     // Each provider names the list differently; take the ids and sort them.

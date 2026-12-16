@@ -48,9 +48,6 @@ include __DIR__ . '/inc/header.php';
                     <div class="card">
                         <div class="card-header d-flex justify-content-between align-items-center">
                             <h2 class="h5 mb-0"><i class="bi bi-terminal"></i> Command Queue</h2>
-                            <button class="btn btn-sm btn-outline-danger" onclick="clearAllCommands()">
-                                <i class="bi bi-trash"></i> Clear All
-                            </button>
                         </div>
                         <div class="card-body">
                             <div id="commandQueueContent">
@@ -70,9 +67,6 @@ include __DIR__ . '/inc/header.php';
                     <div class="card">
                         <div class="card-header d-flex justify-content-between align-items-center">
                             <h2 class="h5 mb-0"><i class="bi bi-globe"></i> HTTP Request Queue</h2>
-                            <button class="btn btn-sm btn-outline-danger" onclick="clearAllRequests()">
-                                <i class="bi bi-trash"></i> Clear All
-                            </button>
                         </div>
                         <div class="card-body">
                             <div id="httpQueueContent">
@@ -399,24 +393,6 @@ async function deleteCommand(id) {
     .catch(error => showError('Network error'));
 }
 
-async function clearAllCommands() {
-    if (!(await opnmgrConfirm('Are you sure you want to clear ALL commands from the queue? This action cannot be undone.'))) return;
-    
-    fetch('/api/admin_queue.php?action=clear_command_queue', {
-        method: 'POST',
-        headers: {'X-CSRF-Token': csrfToken, 'Content-Type': 'application/json'}
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            refreshData();
-            alert('Command queue cleared successfully');
-        } else {
-            showError(data.error || 'Failed to clear command queue');
-        }
-    })
-    .catch(error => showError('Network error'));
-}
 
 async function cancelRequest(id) {
     if (!(await opnmgrConfirm('Are you sure you want to cancel this request?'))) return;
@@ -456,24 +432,6 @@ async function deleteRequest(id) {
     .catch(error => showError('Network error'));
 }
 
-async function clearAllRequests() {
-    if (!(await opnmgrConfirm('Are you sure you want to clear ALL requests from the queue? This action cannot be undone.'))) return;
-    
-    fetch('/api/admin_queue.php?action=clear_request_queue', {
-        method: 'POST',
-        headers: {'X-CSRF-Token': csrfToken, 'Content-Type': 'application/json'}
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            refreshData();
-            alert('Request queue cleared successfully');
-        } else {
-            showError(data.error || 'Failed to clear request queue');
-        }
-    })
-    .catch(error => showError('Network error'));
-}
 
 async function purgeOldRecords() {
     if (!(await opnmgrConfirm('Purge old command records?\n\nThis will delete:\n- Completed commands older than 7 days\n- Failed/cancelled commands older than 14 days\n\nThis cannot be undone.'))) return;

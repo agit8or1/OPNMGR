@@ -183,8 +183,9 @@ if (isset($_GET['updated']) && $_GET['updated'] == '1') {
                  . 'own address, and applying the rule without it would lock OPNManager out of '
                  . 'the firewall. Set the manager FQDN in Settings.';
     } elseif (str_starts_with($warn, 'unparsed:')) {
+        // Escaped once, where the notice is printed (it was escaped here too, so "<" showed as "&lt;").
         $notice .= ' Web GUI restriction was NOT applied: could not parse '
-                 . htmlspecialchars(substr($warn, 9)) . '. No rules were changed.';
+                 . substr($warn, 9) . '. No rules were changed.';
     } elseif ($warn === 'queue_failed') {
         $notice .= ' Web GUI restriction could not be queued; no rules were changed.';
     }
@@ -281,9 +282,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_config'])) {
         $allowed_webgui_ips = trim($_POST['allowed_webgui_ips'] ?? '');
 
         try {
-            // Update firewall basic fields
-            $stmt = db()->prepare('UPDATE firewalls SET checkin_interval = ?, speedtest_interval_hours = ?, allowed_webgui_ips = ? WHERE id = ?');
-            $stmt->execute([$checkin_interval, $speedtest_interval, $allowed_webgui_ips, $id]);
+            // The assignment is checked (and made) first: a refused one (a customer outside the scope, a site of
+            // another customer) used to be refused only after the interval and Web GUI list had already been saved,
+            // so "Not saved" was shown for a form that was half saved.
             if (isset($_POST['customer_id'])) {
                 require_once __DIR__ . '/inc/customers.php';
                 if ($assign_customer > 0 && !scope_can_customer($assign_customer)) {
@@ -294,6 +295,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_config'])) {
                     throw new RuntimeException($assign['error']);
                 }
             }
+
+            // Update firewall basic fields
+            $stmt = db()->prepare('UPDATE firewalls SET checkin_interval = ?, speedtest_interval_hours = ?, allowed_webgui_ips = ? WHERE id = ?');
+            $stmt->execute([$checkin_interval, $speedtest_interval, $allowed_webgui_ips, $id]);
 
             // Handle tags - clear existing and insert new ones
             $stmt = db()->prepare('DELETE FROM firewall_tags WHERE firewall_id = ?');
@@ -1288,7 +1293,7 @@ function connectViaOnDemandTunnel(firewallId) {
                                             <option value="">Use Default</option>
                                             <option value="openai">OpenAI (GPT-4)</option>
                                             <option value="anthropic">Anthropic (Claude)</option>
-                                            <option value="gemini">Google Gemini</option>
+                                            <option value="google">Google Gemini</option>
                                             <option value="ollama">Ollama (Local)</option>
                                         </select>
                                     </div>

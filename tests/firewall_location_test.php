@@ -117,7 +117,7 @@ foreach (['admin', 'readonly'] as $role) {
 }
 $adm = $users['admin'];
 $r = call_endpoint('customers.php', ['method' => 'GET', 'session' => $adm]);
-T::ok($r['status'] === 200 && str_contains($r['body'], 'id="editSiteModal"') && str_contains($r['body'], 'onclick="editSite(this)"'), 'customers page offers site editing');
+T::ok($r['status'] === 200 && str_contains($r['body'], 'id="editSiteModal"') && str_contains($r['body'], 'data-edit-site="1"') && str_contains($r['body'], 'function editSite(btn)'), 'customers page offers site editing');
 $r = call_endpoint('customers.php', ['session' => $adm, 'post' => ['csrf' => $csrf, 'edit_site' => '', 'site_id' => $s['id'], 'customer_id' => $cid, 'name' => 'West coast',
     'address' => '1 Infinite Loop, Cupertino, CA', 'is_active' => 1]]);
 T::ok(str_contains($r['body'], 'Site updated.') && str_contains($r['body'], 'now follow this address'), 'editing a site address reports that map locations follow it');
@@ -193,6 +193,9 @@ $r = call_endpoint('api/get_map_locations.php', ['method' => 'GET', 'session' =>
 T::ok(in_array('__map_a__', $names($r), true) && in_array('__map_b__', $names($r), true), 'an unscoped administrator gets every firewall');
 
 $fetches = [];
+// Remote lookups are off unless chosen (geoip_lookup_mode); the seam replaces the remote call itself.
+db()->exec("INSERT INTO settings (name, value) VALUES ('geoip_lookup_mode', 'http') ON DUPLICATE KEY UPDATE value = 'http'");
+register_shutdown_function(fn() => db()->exec("DELETE FROM settings WHERE name = 'geoip_lookup_mode'"));
 $GLOBALS['OPNMGR_GEOIP_FETCH'] = function (string $ip) use (&$fetches) {
     $fetches[] = $ip;
     return $ip === '9.9.9.9' ? false : json_encode(['status' => 'success', 'lat' => 51.5, 'lon' => -0.1, 'city' => 'London', 'country' => 'UK', 'isp' => 'x']);

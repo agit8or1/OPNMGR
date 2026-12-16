@@ -76,7 +76,7 @@ $depId = (int)($result['deployment_id'] ?? 0);
     </dl>
   </div>
 </section>
-<script>document.getElementById('ipsec-copy').addEventListener('click', function () { navigator.clipboard && navigator.clipboard.writeText(document.getElementById('ipsec-psk').textContent); });</script>
+<script nonce="<?= htmlspecialchars(csp_nonce()) ?>">document.getElementById('ipsec-copy').addEventListener('click', function () { navigator.clipboard && navigator.clipboard.writeText(document.getElementById('ipsec-psk').textContent); });</script>
 <?php endif; ?>
 
 <?php if ($depId): ?>

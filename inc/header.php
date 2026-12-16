@@ -16,8 +16,14 @@ try {
 } catch (Throwable $e) {
     $opnmgr_tile_src = '';
 }
-$opnmgr_csp = 'default-src \'self\'; script-src \'self\' \'unsafe-inline\'; style-src \'self\' \'unsafe-inline\'; font-src \'self\'; img-src \'self\' data:{TILES}; connect-src \'self\'{CONNECT};';
-header('Content-Security-Policy: ' . str_replace(['{TILES}', '{CONNECT}'], [$opnmgr_tile_src !== '' ? ' ' . $opnmgr_tile_src : '', $opnmgr_tile_connect !== '' ? ' ' . $opnmgr_tile_connect : ''], $opnmgr_csp));
+// Script policy (inc/csp.php): a nonce per request, no 'unsafe-inline', except on the pages still listed in
+// CSP_INLINE_LEGACY_PAGES, which keep 'unsafe-inline' and also get the strict policy as report-only.
+require_once __DIR__ . '/csp.php';
+[$opnmgr_csp_enforced, $opnmgr_csp_report] = csp_policies(csp_page_is_legacy(), $opnmgr_tile_src, $opnmgr_tile_connect);
+header('Content-Security-Policy: ' . $opnmgr_csp_enforced);
+if ($opnmgr_csp_report !== null) {
+    header('Content-Security-Policy-Report-Only: ' . $opnmgr_csp_report);
+}
 
 require_once __DIR__ . '/auth.php';
 
@@ -248,7 +254,7 @@ if (function_exists('can') && can('settings.manage')) {
 <main class="app-content-full" id="main-content" tabindex="-1">
 <?php endif; ?>
 
-<script>
+<script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
 (function () {
   var input = document.getElementById('globalSearch');
   var panel = document.getElementById('globalSearchResults');

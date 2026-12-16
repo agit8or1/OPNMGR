@@ -112,11 +112,19 @@ T::ok(!$cdn, 'no page, script or stylesheet loads from a CDN or font host' . ($c
 $hdr = (string)file_get_contents("{$R}/inc/header.php");
 // 3.103.0: the policy is one literal; its only variable part, {TILES}, is the dashboard map's tile origin, validated in
 // inc/dashboard/map_tiles.php (https host or nothing).
-preg_match('/\$opnmgr_csp = \'(.*?)\';\n/', $hdr, $m);
-$csp = str_replace("\\'", "'", $m[1] ?? '');
-// 3.103.2: {CONNECT} is the same tile origin for the OpenStreetMap block check (connect-src), or nothing.
-T::ok($csp !== '' && !preg_match('/jsdelivr|cdnjs|googleapis|gstatic|picsum|\*\./', $csp) && str_contains($csp, "font-src 'self'") && substr_count($csp, '{TILES}') === 1
-      && substr_count($csp, '{CONNECT}') === 1 && str_contains($hdr, "header('Content-Security-Policy: ' . str_replace(['{TILES}', '{CONNECT}']")
+// 3.103.2: the same tile origin for the OpenStreetMap block check (connect-src), or nothing. Since the deferred review
+// items the policies are built by csp_policies() (inc/csp.php): strict (nonce) or legacy plus report-only.
+require_once "{$R}/inc/csp.php";
+$cspOk = true;
+foreach ([false, true] as $legacy) {
+    foreach (csp_policies($legacy, '{TILES}', '{CONNECT}') as $csp) {
+        if ($csp === null) { continue; }
+        $cspOk = $cspOk && !preg_match('/jsdelivr|cdnjs|googleapis|gstatic|picsum|\*\./', $csp) && str_contains($csp, "font-src 'self'")
+            && substr_count($csp, '{TILES}') === 1 && substr_count($csp, '{CONNECT}') === 1;
+    }
+}
+T::ok($cspOk && str_contains($hdr, 'csp_policies(csp_page_is_legacy(), $opnmgr_tile_src, $opnmgr_tile_connect)')
+      && str_contains($hdr, "header('Content-Security-Policy: ' . \$opnmgr_csp_enforced)")
       && str_contains($hdr, 'dashboard_map_tile_csp_source()') && str_contains($hdr, 'dashboard_map_tile_connect_source()'),
     'CSP allows only this installation (plus the configured map tile host, never a wildcard by default)');
 

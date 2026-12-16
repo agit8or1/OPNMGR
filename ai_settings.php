@@ -3,6 +3,7 @@
 require_once __DIR__ . '/inc/bootstrap.php';
 require_once __DIR__ . '/inc/secrets.php';
 require_once __DIR__ . '/inc/ai_redaction.php';
+require_once __DIR__ . '/inc/ai_ollama.php';
 
 // Authorise before any output. inc/header.php was included first, so the page
 // shell was already on the wire by the time a redirect could be sent.
@@ -30,6 +31,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // API keys are only ever stored encrypted.
         $message = opnmgr_crypto_status()['message'];
         $message_type = 'danger';
+    } elseif (isset($_POST['save_ai_provider']) && ($_POST['provider'] ?? '') === 'ollama'
+              && ai_ollama_base_url((string)$_POST['api_key'])[0] === null) {
+        // For Ollama the "API key" is the server's URL; it is checked here and again on every request.
+        $message = 'Ollama endpoint not saved: ' . ai_ollama_base_url((string)$_POST['api_key'])[1] . '.';
+        $message_type = 'warning';
     } elseif (isset($_POST['save_ai_provider'])) {
         $provider = $_POST['provider'];
         $api_key = trim((string) ($_POST['api_key'] ?? ''));
@@ -86,6 +92,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 : 'AI analysis disabled. Nothing is sent to any external provider.';
             $message_type = 'success';
         }
+    }
+
+    if ($csrfOk && isset($_POST['save_ollama_network'])) {
+        // Off by default: the Ollama endpoint goes through the integrations SSRF guard, which refuses loopback,
+        // private and other internal addresses unless this is on (link-local and cloud metadata stay refused).
+        $allow = !empty($_POST['ai_ollama_allow_private']) ? '1' : '0';
+        save_setting('ai_ollama_allow_private', $allow);
+        $message = $allow === '1'
+            ? 'A private-network Ollama endpoint is allowed (loopback, LAN and other internal addresses, plain http included).'
+            : 'Only a public https Ollama endpoint is allowed.';
+        $message_type = 'success';
     }
 
     if ($csrfOk && isset($_POST['edit_provider'])) {
@@ -605,7 +622,17 @@ $available_providers = [
             </div>
             <div class="provider-doc">
                 <h3>Ollama (Local)</h3>
-                <p class="text-sm text-muted">Self-hosted: <a href="https://ollama.ai/" target="_blank">ollama.ai</a></p>
+                <p class="text-sm text-muted">Self-hosted: <a href="https://ollama.ai/" target="_blank" rel="noopener noreferrer">ollama.ai</a>.
+                    Enter the server's URL (for example <code>http://ollama.lan:11434</code>) in the API key field.</p>
+                <form method="post" class="d-flex align-items-center gap-2 flex-wrap">
+                    <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="ai_ollama_allow_private" id="ollamaPrivate" value="1"<?= ai_ollama_allow_private() ? ' checked' : '' ?>>
+                        <label class="form-check-label small" for="ollamaPrivate">Allow a private-network Ollama endpoint</label>
+                    </div>
+                    <button class="btn btn-sm btn-secondary" name="save_ollama_network" value="1">Save</button>
+                </form>
+                <p class="text-sm text-muted mb-0">Off: only a public https server. On: this machine, the LAN and other internal addresses, plain http included. Link-local and cloud metadata addresses are always refused.</p>
             </div>
         </div>
     </div>

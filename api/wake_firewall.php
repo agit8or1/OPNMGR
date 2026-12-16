@@ -31,6 +31,14 @@ require_firewall_scope($firewall_id);
 
 try {
     // Set wake_agent flag to trigger immediate checkin on next cron
+    // A firewall that does not exist is not "woken" (an administrator's scope passes any id).
+    $exists = db()->prepare('SELECT 1 FROM firewalls WHERE id = ?');
+    $exists->execute([$firewall_id]);
+    if (!$exists->fetchColumn()) {
+        http_response_code(404);
+        echo json_encode(['success' => false, 'error' => 'Firewall not found']);
+        exit;
+    }
     $stmt = db()->prepare('UPDATE firewalls SET wake_agent = 1 WHERE id = ?');
     $stmt->execute([$firewall_id]);
     

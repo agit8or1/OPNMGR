@@ -121,9 +121,9 @@ function renderDocumentationPage($pageKey, string $additionalData = '') {
     
     // Display main documentation content
     echo '<div class="documentation-content">';
-    echo $page['content'];
+    echo doc_render_markdown((string)$page['content']);
     echo '</div>';
-    
+
     // Display last updated info
     if (!empty($page['last_updated'])) {
         echo '<div class="text-muted mt-4 pt-3 border-top">';
@@ -134,4 +134,114 @@ function renderDocumentationPage($pageKey, string $additionalData = '') {
         echo '</small>';
         echo '</div>';
     }
+}
+
+/**
+ * Markdown to HTML for documentation pages, with the HTML filtered through an allowlist.
+ *
+ * The pages are written by repository scripts and rely on HTML (figures, notes, a stylesheet), so Parsedown's safe
+ * mode, which escapes every tag, would break them. Instead the rendered HTML is parsed and rebuilt from an allowlist:
+ * scripts, frames, forms, embedded objects and SVG are removed with their content; event handler attributes and any
+ * attribute not listed are dropped; links and images keep only http(s), mailto and relative URLs; inline CSS that could
+ * load or run anything (url(), @import, expression(), javascript:) is dropped. Unknown tags, such as a placeholder
+ * written as <target> in prose, are shown as text. A page written into documentation_pages by anything else therefore
+ * cannot run script in a signed-in user's session.
+ */
+function doc_render_markdown(string $markdown): string {
+    if (!class_exists('Parsedown')) {
+        require_once dirname(__DIR__) . '/vendor/autoload.php';
+    }
+    $pd = new Parsedown();
+    return doc_sanitize_html($pd->text($markdown));
+}
+
+function doc_sanitize_html(string $html): string {
+    if (trim($html) === '') {
+        return '';
+    }
+    static $allowed = ['p', 'br', 'hr', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'strong', 'b', 'em', 'i', 'u', 's', 'del', 'ins',
+        'code', 'pre', 'blockquote', 'ul', 'ol', 'li', 'dl', 'dt', 'dd', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td',
+        'caption', 'a', 'img', 'figure', 'figcaption', 'div', 'span', 'small', 'sup', 'sub', 'kbd', 'mark', 'abbr', 'style',
+        'details', 'summary', 'section', 'article', 'header', 'footer', 'nav', 'aside', 'main'];
+    static $dropWithContent = ['script', 'iframe', 'frame', 'frameset', 'object', 'embed', 'applet', 'form', 'input', 'button',
+        'textarea', 'select', 'option', 'link', 'meta', 'base', 'svg', 'math', 'template', 'noscript', 'title', 'head', 'video',
+        'audio', 'source', 'track', 'canvas', 'portal', 'xmp', 'plaintext', 'noembed', 'noframes'];
+    static $attrs = ['class', 'id', 'title', 'alt', 'src', 'href', 'width', 'height', 'loading', 'colspan', 'rowspan', 'scope',
+        'style', 'target', 'open', 'start', 'lang', 'dir', 'role', 'aria-label', 'aria-hidden'];
+    $badCss = '/expression\s*\(|javascript\s*:|vbscript\s*:|url\s*\(|@import|behavior\s*:|-moz-binding|\\\\|<\//i';
+
+    $dom = new DOMDocument();
+    $prev = libxml_use_internal_errors(true);
+    $dom->loadHTML('<?xml encoding="UTF-8"?><!DOCTYPE html><html><body><div id="__doc_root">' . $html . '</div></body></html>',
+        LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+    libxml_clear_errors();
+    libxml_use_internal_errors($prev);
+    $root = $dom->getElementById('__doc_root');
+    if (!$root) {
+        return htmlspecialchars($html, ENT_QUOTES, 'UTF-8');
+    }
+
+    $walk = function (DOMNode $node) use (&$walk, $dom, $allowed, $dropWithContent, $attrs, $badCss): void {
+        foreach (iterator_to_array($node->childNodes) as $child) {
+            if ($child instanceof DOMComment || $child instanceof DOMProcessingInstruction) {
+                $node->removeChild($child);
+                continue;
+            }
+            if (!$child instanceof DOMElement) {
+                continue;
+            }
+            $tag = strtolower($child->nodeName);
+            if (in_array($tag, $dropWithContent, true)) {
+                $node->removeChild($child);
+                continue;
+            }
+            if (!in_array($tag, $allowed, true)) {
+                // Shown as text: "<target>" in prose stays readable instead of becoming an invisible element.
+                $node->insertBefore($dom->createTextNode('<' . $child->nodeName . '>'), $child);
+                while ($child->firstChild) {
+                    $node->insertBefore($child->firstChild, $child);
+                }
+                $node->removeChild($child);
+                continue;
+            }
+            if ($tag === 'style') {
+                foreach (iterator_to_array($child->attributes) as $attr) {
+                    $child->removeAttribute($attr->nodeName);
+                }
+                if (preg_match($badCss, (string)$child->textContent)) {
+                    $node->removeChild($child);
+                }
+                continue;   // character data only
+            }
+            foreach (iterator_to_array($child->attributes) as $attr) {
+                $name = strtolower($attr->nodeName);
+                $value = (string)$attr->nodeValue;
+                $keep = in_array($name, $attrs, true);
+                if ($keep && ($name === 'href' || $name === 'src')) {
+                    $v = strtolower((string)preg_replace('/[\x00-\x20]+/', '', $value));
+                    $keep = !preg_match('/^[a-z][a-z0-9+.\-]*:/', $v) || preg_match('/^(https?|mailto):/', $v);
+                    if ($name === 'src' && $tag !== 'img') {
+                        $keep = false;
+                    }
+                }
+                if ($keep && $name === 'style') {
+                    $keep = !preg_match($badCss, $value);
+                }
+                if (!$keep) {
+                    $child->removeAttribute($attr->nodeName);
+                }
+            }
+            if ($tag === 'a' && $child->getAttribute('target') !== '') {
+                $child->setAttribute('rel', 'noopener noreferrer');
+            }
+            $walk($child);
+        }
+    };
+    $walk($root);
+
+    $out = '';
+    foreach ($root->childNodes as $c) {
+        $out .= $dom->saveHTML($c);
+    }
+    return $out;
 }

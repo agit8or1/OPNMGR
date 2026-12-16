@@ -14,8 +14,10 @@ opnmgr_block_direct_web_access(__FILE__);
 
 require_once __DIR__ . '/../inc/bootstrap_agent.php';
 
+// Refusals exit non-zero; they were die("..."), which exits 0, so a caller saw every refusal as success.
 if ($argc < 2) {
-    die("Usage: php create_opnmgr_alias.php <firewall_id>\n");
+    fwrite(STDERR, "Usage: php create_opnmgr_alias.php <firewall_id>\n");
+    exit(1);
 }
 
 $firewall_id = (int)$argv[1];
@@ -23,7 +25,8 @@ $firewall_id = (int)$argv[1];
 // Get OPNManager server IP
 $opnmgr_ip = trim(shell_exec('curl -s ifconfig.me'));
 if (empty($opnmgr_ip) || !filter_var($opnmgr_ip, FILTER_VALIDATE_IP)) {
-    die("Error: Could not determine OPNManager server IP address\n");
+    fwrite(STDERR, "Error: Could not determine OPNManager server IP address\n");
+    exit(1);
 }
 
 echo "OPNManager server IP: {$opnmgr_ip}\n";
@@ -34,7 +37,8 @@ $stmt->execute([$firewall_id]);
 $firewall = $stmt->fetch();
 
 if (!$firewall) {
-    die("Error: Firewall ID {$firewall_id} not found\n");
+    fwrite(STDERR, "Error: Firewall ID {$firewall_id} not found\n");
+    exit(1);
 }
 
 echo "Target firewall: {$firewall['hostname']} ({$firewall['wan_ip']})\n";

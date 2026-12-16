@@ -985,25 +985,21 @@ function callGoogleGemini($api_key, $model, $prompt) {
 }
 
 /**
- * Call Ollama (local)
+ * Call Ollama (self-hosted). $endpoint is the administrator-set base URL; the request goes through the integrations
+ * SSRF guard (inc/ai_ollama.php), which refuses internal addresses unless ai_ollama_allow_private is on.
  */
 function callOllama($endpoint, $model, $prompt) {
-    $ch = curl_init("{$endpoint}/api/generate");
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_POST => true,
-        CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-        CURLOPT_POSTFIELDS => json_encode([
-            'model' => $model,
-            'prompt' => $prompt,
-            'stream' => false
-        ])
+    require_once __DIR__ . '/../inc/ai_ollama.php';
+    $r = ai_ollama_request((string)$endpoint, '/api/generate', [
+        'model' => $model,
+        'prompt' => $prompt,
+        'stream' => false
     ]);
-    
-    $response = curl_exec($ch);
-    curl_close($ch);
-    
-    $data = json_decode($response, true);
+    if (!$r['ok']) {
+        throw new Exception('Ollama request failed: ' . $r['error']);
+    }
+
+    $data = json_decode($r['body'], true);
     return $data['response'] ?? '';
 }
 

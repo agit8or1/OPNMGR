@@ -273,7 +273,7 @@ require_once __DIR__ . '/inc/header.php';
                                         </div>
                                     </td>
                                     <td>
-                                        <button type="button" class="btn btn-sm btn-primary me-1" onclick="editUser(<?php echo $user['id']; ?>)">
+                                        <button type="button" class="btn btn-sm btn-primary me-1" data-edit-user="<?php echo (int)$user['id']; ?>">
                                             <i class="fa fa-edit"></i> Edit
                                         </button>
                                         <?php if ($user['id'] != $_SESSION['user_id']): ?>
@@ -359,7 +359,11 @@ require_once __DIR__ . '/inc/header.php';
     </div>
 </div>
 
-<script>
+<script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
+document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-edit-user]');
+    if (b) { editUser(parseInt(b.getAttribute('data-edit-user'), 10)); }
+});
 function editUser(userId) {
     // Fetch user data and populate modal
     fetch('get_user.php?id=' + userId)

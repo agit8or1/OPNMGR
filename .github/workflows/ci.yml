@@ -463,7 +463,8 @@ jobs:
       # Seeded-fleet guards (tests/lib/seed_perf_fleet.php, docs/PERFORMANCE.md): Security Center, the agent check-in and
       # the agent health monitor do not grow with the fleet or with the objects reported, the alert evaluation stays
       # under a per-firewall budget, batched profile and VPN-role resolution equal the per-firewall paths, scope holds,
-      # and migration 0080's indexes serve the prune queries.
+      # and migration 0080's indexes serve the prune queries. VPN topology (vpn.topology_scale): byte-identical to the
+      # old pairwise code on the seeded fleets, matching work linear in the fleet, technician scope through the API.
       - name: Seeded fleet performance suite
         run: php tests/perf_fleet_test.php
 
@@ -780,6 +781,13 @@ jobs:
       - name: Agent telemetry suite
         run: php tests/agent_telemetry_test.php
 
+      # agent.checkin_efficiency: agent 1.9.8's real check-in loop (agent.sh + health_collect.py) against stubbed
+      # FreeBSD tools - commands and Python interpreters per check-in, update-check and latency cadence, caches that
+      # follow their sources, payload compatibility through agent_checkin.php, last-known values for sections a
+      # check-in does not carry (no false alerts), and the plugin's uninstall script outside /tmp.
+      - name: Agent check-in efficiency suite
+        run: php tests/agent_checkin_efficiency_test.php
+
       # secmon.firewall_cve: agent 1.9.4 pkg audit parsers and refresher, signed check-in ingestion, widget, details
       # page, Security Center, opt-in alert condition.
       - name: Vulnerable packages suite
@@ -830,6 +838,9 @@ jobs:
           # family-aware IPv6 diagnostics (IPv4 findings pinned to the recorded pre-change results).
           php tests/vpn_routes_live_test.php
           php tests/vpn_ipv6_diagnostics_test.php
+          # vpn.topology_scale: indexed matching and diagnostics are byte-identical to the old pairwise code
+          # (tests/lib/vpn_topology_reference.php) on every fixture, 400 random fleets and damaged endpoints.
+          php tests/vpn_topology_scale_test.php
 
       - name: Customer report suites
         run: |
@@ -912,6 +923,12 @@ jobs:
       - name: Security review 2026-12-15b regression suite
         run: php tests/security_review_b_test.php
 
+      # Items the 2026-12-15 reviews deferred: Ollama SSRF guard, GeoIP over HTTPS / opt-in, login timing, customer
+      # creation scope, documentation HTML allowlist, nonce CSP, report_run exit code, backup health boundary, event
+      # retention and check-in log sampling.
+      - name: Deferred security and operations items
+        run: php tests/deferred_security_ops_test.php
+
       # api/ endpoint coverage (docs/COVERAGE_GAPS.md): each endpoint driven anonymously, per role and in customer scope,
       # with CSRF, input validation, output shape and no secrets in output. Agent endpoints are signed as the agent
       # signs (replay, stale clock, wrong secret, another firewall's id). Host programs are PATH stand-ins.
@@ -925,6 +942,23 @@ jobs:
         run: php tests/api_geoip_updates_backups_test.php
       - name: api/ administrative actions and settings tests
         run: php tests/api_admin_actions_test.php
+      # Second api/ pass: success paths on test-DB fixtures, every refusal, customer scope, real database failures
+      # (the table an endpoint reads is renamed for one request) and signed agent requests. Remote services are local
+      # stand-ins on 127.0.0.1 or a closed local proxy; host programs are PATH stand-ins.
+      - name: api/ AI scan and AI settings
+        run: php tests/api2_ai_test.php
+      - name: api/ speed test endpoints
+        run: php tests/api2_speedtest_test.php
+      - name: api/ tunnel administration
+        run: php tests/api2_tunnels_test.php
+      - name: api/ command and request queues
+        run: php tests/api2_queue_test.php
+      - name: api/ per-firewall actions and dashboard layouts
+        run: php tests/api2_firewall_actions_test.php
+      - name: api/ monitoring and maintenance endpoints
+        run: php tests/api2_monitoring_test.php
+      - name: api/ page and agent readers
+        run: php tests/api2_readers_test.php
       # Coverage of pages and jobs no suite loaded (docs/COVERAGE_GAPS.md): sign-in, second factor, logout and
       # session limits over real HTTP; agent authentication and Security Center pages per role and customer scope.
       - name: Sign-in, session and second-factor flows
@@ -943,6 +977,13 @@ jobs:
         run: php tests/backup_jobs_test.php
       - name: Cron jobs suite
         run: php tests/cron_jobs_test.php
+      # Maintenance scripts no suite ran (docs/COVERAGE_GAPS.md), as real processes with PATH stand-ins for ssh, ps, ss,
+      # sudo, curl and ssh-keyscan: tunnel/SSH key tools, admin creation, host key pinning, install checks, rollout,
+      # and the cron jobs that were never loaded.
+      - name: SSH and tunnel maintenance scripts suite
+        run: php tests/scripts_ssh_tools_test.php
+      - name: Other maintenance scripts and unloaded cron jobs suite
+        run: php tests/scripts_misc_test.php
 
       # Public REST API v1 (api.public): bearer tokens only (hash stored, shown once, password + 2FA to create),
       # expiry, revocation, deactivated users, customer scope (byte-identical 404s), current role and scope per
@@ -959,6 +1000,18 @@ jobs:
       # documentation change records, AI scan widget, retired includes.
       - name: Library files without other coverage
         run: php tests/inc_unloaded_files_test.php
+
+      # Root pages with the most uncovered code (docs/COVERAGE_GAPS.md): the firewall list and firewall page (filters,
+      # paging, health sort, alert policy, configuration form in customer scope), the tunnel reverse proxy against a
+      # local stand-in web UI, single sign-on settings, dashboard templates, incidents, fleet health and fleet updates.
+      - name: Fleet pages suite
+        run: php tests/pages2_fleet_test.php
+      - name: Tunnel reverse proxy suite
+        run: php tests/pages2_tunnel_proxy_test.php
+      - name: Administration pages suite (single sign-on, templates, release docs)
+        run: php tests/pages2_admin_test.php
+      - name: Operations pages suite (incidents, fleet health, fleet updates)
+        run: php tests/pages2_operations_test.php
 
       - name: Branding logo is re-encoded and stored, never written to the web root (3.84.0)
         run: php tests/branding_logo_test.php

@@ -11,8 +11,8 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
-if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-15'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Security, quality and reliability remediation'); }
+if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-16'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Fleet-scale VPN topology, cheaper agent check-ins, hardening'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -20,8 +20,8 @@ if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Security, qualit
 // source bump here tells every agent to fetch a package that does not exist.
 // inc/agent_version.php aliases LATEST_AGENT_VERSION to it; do not redefine it there.
 // scripts/check_versions.php enforces this against the released artifact.
-if (!defined('AGENT_VERSION')) { define('AGENT_VERSION', '1.9.7'); }
-if (!defined('AGENT_VERSION_DATE')) { define('AGENT_VERSION_DATE', '2026-12-15'); }
+if (!defined('AGENT_VERSION')) { define('AGENT_VERSION', '1.9.8'); }
+if (!defined('AGENT_VERSION_DATE')) { define('AGENT_VERSION_DATE', '2026-12-16'); }
 // Oldest manager that can serve AGENT_VERSION (1.8.2 sends Ookla results, which
 // 3.80.0 was the first to accept). Written into signed agent release records;
 // a manager older than this refuses to stage the package.
@@ -50,6 +50,22 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.125.0',
+            'date' => '2026-12-16',
+            'type' => 'minor',
+            'title' => 'Fleet-scale VPN topology, cheaper agent check-ins, hardening',
+            'changes' => [
+                'IMPROVED: VPN topology at 1,000 firewalls: 742.6 s to 4.0 s (indexed tunnel-end matching and diagnostics); the output is byte-identical to before',
+                'IMPROVED: Agent 1.9.8 (published held): a steady check-in starts 30 commands instead of 243; the package update check runs hourly; latency pings only the manager (third parties only when it does not answer); the uninstall script is no longer written to a fixed /tmp path. A check-in without update information keeps the last known update status',
+                'SECURITY: Ollama requests go through the SSRF guard (a private-network opt-in, off by default); GeoIP lookups are off by default (plain-HTTP free endpoint only as an explicit opt-in, HTTPS with a key); every login attempt costs one password check so timing does not reveal user names; a customer created by a scoped technician joins their scope; documentation Markdown is filtered; 80 of 103 pages send a nonce-based Content-Security-Policy without unsafe-inline',
+                'FIXED: Firewall list totals on later pages and the Health sort; firewall edits validate scope before saving and the customer dropdown changes the real customer; certificate days in Health; choosing the current update ring; tunnel scripts actually kill tunnels; tunnel proxy no longer writes request details to /tmp; fetch_logs.php quotes the firewall address for ssh; report_run exits non-zero on failure; backup health counts a failure in the same second as a success',
+                'FIXED: Admin queue: every action defaulted to an old development firewall id, so the queue page listed nothing and could not cancel, delete or retry; View output / View response work; the Clear All buttons (which would have emptied the whole fleet\'s queue) are removed. SSH key management no longer shows a made-up key or reports a regeneration it did not do; the Google Gemini AI preference is saved as the provider the scan knows; unknown firewalls are 404 instead of reported as updated or woken',
+                'FIXED: An unreachable Ollama server fails the scan instead of producing a made-up neutral grade; the model list shows the server\'s error message',
+                'CHANGED: Gateway and VPN events are pruned after 365 days (never below 7; the newest per gateway and tunnel is kept); the per-check-in log line is written only on change or hourly',
+                'NOTE: Agent 1.9.8 is published but held; nothing is offered to firewalls until it is promoted',
+            ],
+        ],
         [
             'version' => '3.124.0',
             'date' => '2026-12-15',

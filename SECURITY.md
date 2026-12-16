@@ -329,6 +329,11 @@ customer hides the group from that customer's scoped users until it is removed. 
 Maintenance windows (they suppress alerts), policy deployments and update campaigns follow the same rule: a scoped user
 creates, sees, cancels or drives them only when every firewall they cover is in scope; firewalls without a customer are
 outside every scoped user's scope ([second review of 2026-12-15](docs/SECURITY_REVIEW_2026-12-15b.md)).
+A scoped user with `customer.manage` who creates a customer gets that customer added to their own scope, in the same
+transaction as the insert (`customer_save()`, `inc/customers.php`): before, the new customer was outside their scope, so
+they could not see or change what they had just made, while every unrestricted user could. Creating a customer does not
+reveal or touch any existing customer, and the scope only ever grows by the row just created; administrators and
+unrestricted users get no scope row (one would narrow them). The audit entry records that the scope was extended.
 `tests/endpoint_authz_test.php` fails when a staff page reads firewall rows without a scope helper, unless it is
 administrator-only or listed with its reason.
 Regression suites: `tests/scope_api_test.php`, `tests/scope_lists_test.php`, `tests/scope_pages_test.php`,
@@ -399,8 +404,20 @@ internal. The client secret is stored encrypted like other secrets.
   alive indefinitely by activity
 - Bound to the user agent it was issued to. Deliberately **not** bound to IP, which breaks
   mobile and multi-WAN clients for no real gain
-- Login is rate-limited and lockout-protected, and carries a CSRF token
+- Login is rate-limited and lockout-protected, and carries a CSRF token. Every attempt costs exactly one password hash:
+  an unknown user name, or an account whose password field is not a hash (single sign-on only), is checked against a
+  constant dummy hash with the same algorithm and cost (`auth_password_verify()`, `inc/auth.php`), so the response
+  time does not reveal whether a user name exists. Lockout counts unknown names like known ones.
 - CSRF tokens on state-changing browser requests
+- Content-Security-Policy (`inc/csp.php`): pages are sent `script-src 'self' 'nonce-…'` with a fresh nonce per request
+  and no `'unsafe-inline'`, plus `object-src 'none'` and `base-uri 'self'`, so injected markup cannot run script. The
+  pages that still use inline event handlers (`onclick=` and similar; listed in `CSP_INLINE_LEGACY_PAGES`, 23 of 103
+  pages at the time of writing) keep `'unsafe-inline'` and are also sent the strict policy as
+  `Content-Security-Policy-Report-Only`. `tests/deferred_security_ops_test.php` derives that list from the source and
+  fails when it is longer or shorter than needed, and renders every strict page to check its scripts carry the nonce.
+- Documentation pages (`doc_viewer.php`) are Markdown rendered through an HTML allowlist (`doc_sanitize_html()`):
+  no script, frames, forms, event handlers, `javascript:` URLs or CSS that loads a URL survive, whatever the stored page
+  contains.
 
 ---
 
@@ -455,6 +472,19 @@ configured and where, plus non-secret context such as a certificate's descriptio
 what makes an expiry finding readable without disclosing the certificate.
 
 The disclosure is shown in the UI and must be acknowledged before AI can be enabled.
+
+**Self-hosted Ollama.** The Ollama server URL is set by an administrator. Requests to it (the scan, report summaries and
+the model list) go through the same SSRF guard as integrations and SSO (`inc/ai_ollama.php` →
+`integration_http_request()`): http(s) only, no credentials or query in the URL, the host resolved once and pinned, no
+redirects, the answer capped. Loopback, private and other internal addresses (and plain http to them) are refused unless
+"Allow a private-network Ollama endpoint" is turned on in Settings > AI (setting `ai_ollama_allow_private`, off by
+default, audited). Link-local addresses, including the cloud metadata service, are refused even then.
+
+**IP geolocation.** ip-api.com offers HTTPS only on its paid endpoint. `geoip_lookup_mode` (Settings > Management server
+location) is `off` by default; `https` uses `https://pro.ip-api.com` with a key stored encrypted (`geoip_ipapi_key`);
+`http` is an explicit opt-in to the free plain-HTTP endpoint, whose answers can be altered in transit and which shows
+each looked-up address to the network path. With lookups off, firewalls are placed by their manual, site or customer
+location only, and the server by its configured location. Address geocoding (Nominatim) was already HTTPS.
 
 ---
 

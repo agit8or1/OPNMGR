@@ -55,15 +55,26 @@ session sync, so it was correct).
 | Area | Note |
 |---|---|
 | Tunnelled firewall UIs | Without `tunnel_origin_url`, `tunnel_proxy.php` serves a firewall's own web UI on the manager's origin, so a compromised firewall can run script there. This is roadmap item `security.tunnel_origin` (built, off until a DNS name is given). |
-| Content-Security-Policy | `inc/header.php` sends `script-src 'self' 'unsafe-inline'`, so CSP does not mitigate XSS; removing inline scripts and handlers is a large change. |
 | `firewall_proxy.php` GET | Administrator-only; a cross-site GET can queue a GET into a firewall's UI. Current agents (1.9.x) ignore queued proxy requests, so nothing is executed. Retiring the request-queue proxy (superseded by the SSH tunnel proxy) is the clean fix. |
-| AI provider base URL | `api/ai_scan.php` calls an administrator-set Ollama endpoint without the integrations SSRF pin. Administrator-only setting, usually a LAN host by design. |
-| GeoIP lookups | `inc/geoip.php` queries ip-api.com over plain HTTP (integrity of location data only). |
-| Login timing | `login()` skips `password_verify()` for unknown user names, so response time can reveal whether a user name exists. Lockout and rate limits apply either way. |
-| Customer creation | A scoped technician can add a new customer, which is then outside their own scope; they cannot read or change existing ones. |
-| Agent plugin | `ServiceController.php` writes `/tmp/opnmanager_uninstall.sh` at a fixed path before running it as root (firewall-local race). Needs an agent release; not changed here. |
-| `doc_viewer.php` | Parsedown without safe mode; pages come only from repository scripts. |
+| Agent plugin | `ServiceController.php` writes `/tmp/opnmanager_uninstall.sh` at a fixed path before running it as root (firewall-local race). Needs an agent release; not changed here. Fixed in agent 1.9.8 (not yet released): the script is created exclusively under a random name in the root-only `/var/db/opnmanager_agent`, which is refused if it is a symlink or not root's (`tests/agent_checkin_efficiency_test.php`). |
 | Connect protocol library | `vendor/agit8or/connect` (signed messages, DPoP, JWT) was not re-reviewed; its own suites run in CI. |
+
+Six rows of this table were resolved afterwards on branch `fix/deferred-security-ops`; see the next section. The
+Content-Security-Policy is only partly resolved.
+
+## Resolved after the review (branch `fix/deferred-security-ops`)
+
+Each has a regression check in `tests/deferred_security_ops_test.php` that fails on the code this review left (run
+against it: 46 of 62 checks failed, at least one per item).
+
+| Area | Was | Now |
+|---|---|---|
+| AI provider base URL | `api/ai_scan.php` called the administrator-set Ollama endpoint with bare curl: any scheme, redirects, any address including loopback and cloud metadata; the model list used `OLLAMA_HOST` the same way. | `inc/ai_ollama.php` sends every Ollama request (scan, report summary, model list) through `integration_http_request()`: http(s) only, no credentials or query, resolved once and pinned, no redirects, capped. Internal addresses need the new opt-in `ai_ollama_allow_private` (Settings > AI, off by default, audited); link-local / metadata is refused even then. The endpoint is checked when saved. |
+| GeoIP lookups | `inc/geoip.php` always queried `http://ip-api.com`. | ip-api.com has HTTPS only on its paid endpoint. `geoip_lookup_mode`: `off` (default, no remote lookup), `https` (`pro.ip-api.com` with an encrypted key), or `http` (explicit opt-in to the free plain-HTTP endpoint), on Settings > Management server location. Behaviour change: an installation that relied on WAN-IP placement must choose a mode. |
+| Login timing | Unknown user names skipped `password_verify()`. | `auth_password_verify()` runs exactly one `password_verify()` per attempt, against a constant dummy hash (bcrypt, the current default cost) for unknown names and for accounts without a password hash. The test counts verifications and checks the dummy hash's algorithm and cost; lockout of unknown names is unchanged (checked through `login.php`). |
+| Customer creation | A scoped technician's new customer was outside their scope. | The new customer is added to the creator's scope in the same transaction (only when the creator is scoped; administrators and unrestricted users get no row). Documented in SECURITY.md (Customer scope). |
+| `doc_viewer.php` | Parsedown without safe mode; `renderDocumentationPage()` echoed the stored content raw. | Safe mode would escape the HTML the shipped pages rely on, so both renderers use `doc_render_markdown()`: Parsedown, then an allowlist rebuild (`doc_sanitize_html()`): script, frames, forms, objects and SVG removed with their content; event handlers, unknown attributes, `javascript:` URLs and CSS that loads a URL dropped; unknown tags shown as text. `doc_viewer.php` is the only Parsedown caller. |
+| Content-Security-Policy (partly) | `script-src 'self' 'unsafe-inline'` on every page. | `inc/csp.php`: a nonce per request and no `'unsafe-inline'` on 80 of 103 pages that use the shell (all inline scripts there carry the nonce); `object-src 'none'`, `base-uri 'self'`. The 23 pages that still have inline event handlers or `javascript:` URLs (139 handler attributes in them and their shared includes, mostly `firewall_details.php`, `firewalls.php`, `admin_queue.php`, `ai_settings.php`, `network_tools.php`) keep `'unsafe-inline'` and get the strict policy as report-only. The test derives that list from the source in both directions. **Not done:** converting those 23 pages (nine small ones were converted here: users, customers, alerts, firewall_groups, fleet_updates, policy_template, security_exposure, security_exposure_report, dev_features); pages that do not use `inc/header.php` (`login.php`, `verify2fa.php`, `monitor.php`, `firewall_proxy_ondemand.php`, `admin/reset_agent.php`) send no CSP, as before. |
 
 ## Not verifiable without production
 
@@ -257,7 +268,6 @@ above). Finding: the ids above, or `ok`.
 | `dashboard_templates.php` | template_id, layout_id | session | dashboard.templates | — | yes | ok |
 | `dev_features.php` | — | session | — | — | n/a | ok |
 | `diagnostics.php` | — | session (admin) | admin | — | n/a | ok |
-| `doc_viewer.php` | page | session | — | — | n/a | ok |
 | `documentation.php` | — | session | — | — | n/a | ok |
 | `download_agent.php` | — | none | — | — | n/a | ok |
 | `download_tunnel_key.php` | firewall_id | session (admin) | admin | — | n/a | ok |

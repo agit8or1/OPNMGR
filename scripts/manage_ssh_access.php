@@ -342,6 +342,30 @@ function request_ssh_access($firewall_id, $duration_minutes = SSH_ACCESS_DURATIO
     ];
 }
 
+/**
+ * Kill the ssh processes forwarding a tunnel port, through the validating root wrapper.
+ *
+ * Closing a session and the scheduled cleanup used to look for `ssh.*-L <port>:` in `ps aux`, but tunnels are started
+ * with `-L 127.0.0.1:<port>:` (the loopback prefix added when tunnels stopped listening off-box), so the pattern never
+ * matched: a closed or expired session left its tunnel running and reported it killed, and the orphan sweep counted
+ * every closed port as a kill (xargs -r exits 0 on empty input). tunnel_ssh_pids() matches what is really started.
+ *
+ * @return array{found:int, killed:int}
+ */
+function kill_tunnel_port(int $port): array
+{
+    $pids = tunnel_ssh_pids($port);
+    $killed = 0;
+    foreach ($pids as $pid) {
+        $out = [];
+        exec('sudo -n /usr/local/sbin/opnmgr-nginx-wrapper kill-tunnel ' . (int)$pid . ' 2>/dev/null', $out, $rc);
+        if ($rc === 0) {
+            $killed++;
+        }
+    }
+    return ['found' => count($pids), 'killed' => $killed];
+}
+
 function close_ssh_access($session_id) {
         
     $stmt = db()->prepare("SELECT * FROM ssh_access_sessions WHERE id = ?");
@@ -352,12 +376,10 @@ function close_ssh_access($session_id) {
         return ['success' => false, 'error' => 'Session not found'];
     }
     
-    // Kill the SSH tunnel process (use kill -9 for force kill)
+    // Kill the SSH tunnel process (the wrapper sends SIGKILL). True when nothing was left running.
     $port = $session['tunnel_port'];
-    $kill_cmd = "ps aux | grep 'ssh.*-L {$port}:' | grep -v grep | awk '{print \$2}' | xargs -r -n1 sudo -n /usr/local/sbin/opnmgr-nginx-wrapper kill-tunnel 2>/dev/null";
-    exec($kill_cmd, $output, $return_code);
-    // Return code 123 means xargs found no processes (already dead), which is fine
-    $tunnel_killed = ($return_code === 0 || $return_code === 123);
+    $kill = kill_tunnel_port((int)$port);
+    $tunnel_killed = $kill['killed'] === $kill['found'];
     
     // Update session status
     $stmt = db()->prepare("UPDATE ssh_access_sessions SET status = 'closed', closed_reason = 'Manual close' WHERE id = ?");
@@ -392,12 +414,10 @@ function cleanup_expired_sessions() {
     foreach ($expired as $session) {
         error_log("Cleaning up expired SSH session {$session['id']} for firewall {$session['firewall_id']} on port {$session['tunnel_port']}");
         
-        // Kill the SSH tunnel process (use kill -9 for force kill)
+        // Kill the SSH tunnel process (the wrapper sends SIGKILL)
         $port = $session['tunnel_port'];
-        $kill_cmd = "ps aux | grep 'ssh.*-L {$port}:' | grep -v grep | awk '{print \$2}' | xargs -r -n1 sudo -n /usr/local/sbin/opnmgr-nginx-wrapper kill-tunnel 2>/dev/null";
-        exec($kill_cmd, $output, $return_code);
-        // Return code 123 means xargs found no processes (already dead), which is fine
-        if ($return_code === 0 || $return_code === 123) {
+        $kill = kill_tunnel_port((int)$port);
+        if ($kill['killed'] > 0) {
             $tunnels_killed++;
             error_log("Killed SSH tunnel on port {$port}");
         }
@@ -427,9 +447,8 @@ function cleanup_expired_sessions() {
     
     $orphaned_killed = 0;
     foreach ($closed_ports as $port) {
-        $kill_cmd = "ps aux | grep 'ssh.*-L {$port}:' | grep -v grep | awk '{print \$2}' | xargs -r -n1 sudo -n /usr/local/sbin/opnmgr-nginx-wrapper kill-tunnel 2>/dev/null";
-        exec($kill_cmd, $output, $return_code);
-        if ($return_code === 0) {
+        $kill = kill_tunnel_port((int)$port);
+        if ($kill['killed'] > 0) {
             $orphaned_killed++;
             error_log("Killed orphaned SSH tunnel on port {$port}");
         }

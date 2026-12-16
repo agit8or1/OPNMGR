@@ -96,6 +96,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       $notice = $slr['ok'] ? 'Management server location saved.' : 'Location not saved: ' . $slr['error'];
     }
 
+    // IP geolocation provider (deferred review): off by default; https needs an ip-api.com key; plain http is an opt-in.
+    if (!empty($_POST['save_geoip'])) {
+      require_once __DIR__ . '/inc/geoip.php';
+      $gr = geoip_settings_save((string)($_POST['geoip_lookup_mode'] ?? 'off'), (string)($_POST['geoip_ipapi_key'] ?? ''));
+      $notice = $gr['ok'] ? 'IP geolocation saved.' : 'IP geolocation not saved: ' . $gr['error'];
+    }
+
     // Two-person approval for policy deployments (3.104.0)
     if (!empty($_POST['save_two_person'])) {
       require_once __DIR__ . '/inc/policy/policy.php';
@@ -346,6 +353,22 @@ include __DIR__ . '/inc/header.php';
               <input class="form-control form-control-sm" id="sl-lon" name="server_location_lon" inputmode="decimal" value="<?= $sl_mode === 'coordinates' ? htmlspecialchars((string)$sl_cur['longitude']) : '' ?>"></div>
           </div>
           <div><button class="btn btn-sm btn-primary" name="save_server_location" value="1">Save location</button></div>
+        </form>
+        <?php $geo_mode = in_array($rows['geoip_lookup_mode'] ?? '', ['https', 'http'], true) ? $rows['geoip_lookup_mode'] : 'off'; ?>
+        <form method="post" class="vstack gap-2 mt-3 pt-3 border-top" id="geoip_lookup">
+          <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
+          <h3 class="h6 mb-0">IP geolocation (ip-api.com)</h3>
+          <p class="small text-muted mb-0">Places the server (Automatic) and firewalls without a manual, site or customer location by their public address.
+            The free service answers over plain HTTP only, so its answers can be changed on the way and the address is visible on the path.</p>
+          <div class="d-flex flex-wrap gap-3" role="radiogroup" aria-label="IP geolocation">
+            <?php foreach (['off' => 'Off', 'https' => 'HTTPS (ip-api.com Pro key)', 'http' => 'Plain HTTP (free, unauthenticated)'] as $k => $l): ?>
+            <div class="form-check"><input class="form-check-input" type="radio" name="geoip_lookup_mode" id="geo-<?= $k ?>" value="<?= $k ?>" <?= $geo_mode === $k ? 'checked' : '' ?>>
+              <label class="form-check-label small" for="geo-<?= $k ?>"><?= htmlspecialchars($l) ?></label></div>
+            <?php endforeach; ?>
+          </div>
+          <div><label class="form-label small mb-1" for="geo-key">ip-api.com Pro key<?= ($rows['geoip_ipapi_key'] ?? '') !== '' ? ' (stored; leave empty to keep it)' : '' ?></label>
+            <input type="password" class="form-control form-control-sm" id="geo-key" name="geoip_ipapi_key" autocomplete="new-password" spellcheck="false" maxlength="64"></div>
+          <div><button class="btn btn-sm btn-primary" name="save_geoip" value="1">Save geolocation</button></div>
         </form>
       </div>
     </div>

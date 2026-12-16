@@ -83,8 +83,10 @@ function fg_t_members(int $gid): array {
 function fg_t_as(array $u): void {
     $_SESSION = $u;
 }
-$get  = fn(string $page, array $s, array $q = []) => call_endpoint($page, ['method' => 'GET', 'session' => $s, 'get' => $q]);
-$post = fn(string $page, array $s, array $p, array $q = []) => call_endpoint($page, ['method' => 'POST', 'session' => $s, 'get' => $q, 'post' => $p + ['csrf' => $csrf]]);
+// The CSP nonce (inc/csp.php) is fresh on every request, so it is masked before pages are compared byte for byte.
+$unnonce = function (array $r): array { $r['body'] = (string)preg_replace('/nonce="[^"]*"/', 'nonce="N"', $r['body']); return $r; };
+$get  = fn(string $page, array $s, array $q = []) => $unnonce(call_endpoint($page, ['method' => 'GET', 'session' => $s, 'get' => $q]));
+$post = fn(string $page, array $s, array $p, array $q = []) => $unnonce(call_endpoint($page, ['method' => 'POST', 'session' => $s, 'get' => $q, 'post' => $p + ['csrf' => $csrf]]));
 $has  = fn(array $r, string $needle) => str_contains($r['body'], $needle);
 $count = fn() => (int)db()->query("SELECT COUNT(*) FROM firewall_groups WHERE name LIKE '\\_\\_fg\\_%'")->fetchColumn();
 

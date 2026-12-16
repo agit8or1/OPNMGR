@@ -10,7 +10,9 @@ opnmgr_block_direct_web_access(__FILE__);
 
 function analyzeGitCommits($limit = 20) {
     $commits = [];
-    $cmd = "cd /var/www/opnsense && git log --oneline --no-merges -n {$limit} 2>/dev/null";
+    // This installation's own checkout, not a fixed /var/www/opnsense: run from a development copy it read the
+    // production tree instead.
+    $cmd = 'cd ' . escapeshellarg(dirname(__DIR__)) . " && git log --oneline --no-merges -n " . (int)$limit . " 2>/dev/null";
     exec($cmd, $output, $returnCode);
     
     if ($returnCode === 0 && !empty($output)) {
@@ -26,7 +28,7 @@ function analyzeGitCommits($limit = 20) {
 
 function analyzeRecentFiles() {
     $changes = [];
-    $cmd = "cd /var/www/opnsense && find . -name '*.php' -mtime -7 -type f 2>/dev/null | grep -v 'vendor\|node_modules\|History' | head -30";
+    $cmd = 'cd ' . escapeshellarg(dirname(__DIR__)) . " && find . -name '*.php' -mtime -7 -type f 2>/dev/null | grep -v 'vendor\\|node_modules\\|History' 2>/dev/null | head -30";
     exec($cmd, $files);
     
     foreach ($files as $file) {

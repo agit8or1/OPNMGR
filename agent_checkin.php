@@ -9,6 +9,7 @@ require_once __DIR__ . '/inc/firewall_health.php';
 require_once __DIR__ . '/inc/backup_storage.php';
 require_once __DIR__ . '/inc/platform/platform.php';
 require_once __DIR__ . '/inc/speedtest.php';
+require_once __DIR__ . '/inc/agent_update_info.php';
 
 // Endpoint for firewall agent check-ins
 header('Content-Type: application/json');
@@ -238,7 +239,7 @@ try {
     // Update the main firewalls table with all the collected information
     // If agent sends empty values, preserve existing data in DB
     // This prevents good data from being overwritten when agent restarts or has collection issues
-    $preserve_stmt = db()->prepare('SELECT wan_ip, lan_ip, ipv6_address, version, uptime FROM firewalls WHERE id = ?');
+    $preserve_stmt = db()->prepare('SELECT wan_ip, lan_ip, ipv6_address, version, uptime, agent_version, UNIX_TIMESTAMP(last_checkin) AS last_checkin_ts FROM firewalls WHERE id = ?');
     $preserve_stmt->execute([$firewall_id]);
     $existing = $preserve_stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -320,8 +321,9 @@ try {
     
     if (!$result2) {
         error_log("Failed to update firewall_agents table for firewall $firewall_id: " . print_r($stmt->errorInfo(), true));
-    } else {
-        // Log successful checkin
+    } elseif (checkin_log_wanted(is_array($existing) ? $existing : null, (string)$agent_version, (string)$wan_ip, $current_status, time())) {
+        // One line per firewall per hour, and whenever the agent version, the WAN address or the status changed: it
+        // used to be one row per check-in (720 a day per firewall). Authentication failures are logged elsewhere.
         log_info('agent', "Agent checkin: firewall_id=$firewall_id, type=$agent_type, version=$agent_version, wan_ip=$wan_ip", null, $firewall_id);
     }
 
@@ -436,7 +438,12 @@ try {
     
     $check_updates = false;
     $is_updating = in_array($firewall_status['status'], ['updating', 'update_pending']);
-    if ($is_updating || !$firewall_status['last_update_check'] || strtotime($firewall_status['last_update_check']) < (time() - 18000)) { // 5 hours = 18000 seconds
+    // Update information is the last known value with its time, not something every check-in must carry
+    // (agent.checkin_efficiency): a check-in without it (the plugin's one-shot checkin.sh, the pfSense agent, a
+    // future agent that skips the section) leaves updates_available, available_version and last_update_check as they
+    // are. Until agent 1.9.8 such a check-in that arrived after the five-hour window recorded "no updates".
+    $update_info = agent_checkin_update_info($input);
+    if ($update_info !== null && ($is_updating || !$firewall_status['last_update_check'] || strtotime($firewall_status['last_update_check']) < (time() - 18000))) { // 5 hours = 18000 seconds
         $check_updates = true;
         
         // Accept update status from agent instead of hardcoded version comparison
@@ -467,9 +474,12 @@ try {
             error_log("Firewall $firewall_id: Cleared stale updates_available (current=$current_version matches available=$latest_stable_version)");
         }
 
-        // Update the database with check results from agent
-        $stmt = db()->prepare('UPDATE firewalls SET last_update_check = NOW(), current_version = ?, available_version = ?, updates_available = ? WHERE id = ?');
-        $stmt->execute([$current_version, $latest_stable_version, $updates_available, $firewall_id]);
+        // Update the database with check results from agent. Agent 1.9.8 checks hourly and says when
+        // (updates_checked_at); that time is recorded, clamped to the last week and never in the future.
+        $checked_at = $update_info['checked_at'];
+        $stmt = db()->prepare('UPDATE firewalls SET last_update_check = ' . ($checked_at !== null ? 'FROM_UNIXTIME(?)' : 'NOW()')
+                              . ', current_version = ?, available_version = ?, updates_available = ? WHERE id = ?');
+        $stmt->execute(array_merge($checked_at !== null ? [$checked_at] : [], [$current_version, $latest_stable_version, $updates_available, $firewall_id]));
         
         // If firewall was marked as 'updating' but reported back with current version,
         // check if update actually completed

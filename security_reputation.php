@@ -215,7 +215,7 @@ include __DIR__ . '/inc/header.php';
     </section>
   </div>
 </div>
-<script>
+<script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
 // The terms confirmation only matters when a selected feed is not on yet.
 (function () {
   var row = document.getElementById('terms-row');

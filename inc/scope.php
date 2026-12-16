@@ -27,7 +27,8 @@ if (!function_exists('scope_customer_ids')) {
         if (($userId === (int)($_SESSION['user_id'] ?? -1)) && (($_SESSION['role'] ?? '') === 'admin')) {
             return null;
         }
-        static $cache = [];
+        $cache = &$GLOBALS['OPNMGR_SCOPE_CACHE'];
+        $cache = is_array($cache) ? $cache : [];
         if (!array_key_exists($userId, $cache)) {
             try {
                 $s = db()->prepare('SELECT customer_id FROM user_customer_scopes WHERE user_id = ?');
@@ -40,6 +41,13 @@ if (!function_exists('scope_customer_ids')) {
             }
         }
         return $cache[$userId];
+    }
+}
+
+if (!function_exists('scope_cache_forget')) {
+    /** Drop the per-request scope cache, after this request changed a user's scope rows. */
+    function scope_cache_forget(): void {
+        $GLOBALS['OPNMGR_SCOPE_CACHE'] = [];
     }
 }
 
@@ -182,6 +190,7 @@ if (!function_exists('scope_set_customers')) {
             $pdo->rollBack();
             throw $e;
         }
+        scope_cache_forget();
         if ($old !== $ids && function_exists('audit_log')) {
             audit_log('user.scope', [
                 'object_type' => 'user',

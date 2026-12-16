@@ -81,7 +81,7 @@ include __DIR__ . '/inc/header.php';
   <h1><?php if ($group === null): ?>Firewall groups<?php else: ?><?= $h($group['name']) ?> <span class="text-muted fw-normal">· <?= $group['customer_id'] === null ? 'All customers' : $h($group['customer_name']) ?></span><?php endif; ?></h1>
   <div class="page-actions">
     <?php if ($group === null && $canManage): ?>
-    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#groupModal" onclick="groupForm(null)"><i class="fas fa-plus" aria-hidden="true"></i>Add group</button>
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#groupModal" data-group-form="new"><i class="fas fa-plus" aria-hidden="true"></i>Add group</button>
     <?php elseif ($group !== null): ?>
     <a class="btn btn-secondary" href="/firewall_groups.php"><i class="fas fa-arrow-left" aria-hidden="true"></i>All groups</a>
     <a class="btn btn-secondary" href="/firewalls.php?group=<?= $gid ?>"><i class="fas fa-shield-halved" aria-hidden="true"></i>Show in firewall list</a>
@@ -118,7 +118,7 @@ include __DIR__ . '/inc/header.php';
             <?php if ($canManage): ?>
             <button type="button" class="icon-button" aria-label="Edit group <?= $h($g['name']) ?>" title="Edit" data-bs-toggle="modal" data-bs-target="#groupModal"
                     data-group="<?= $h(json_encode(['id' => $gid, 'name' => $g['name'], 'description' => $g['description'], 'customer_id' => $g['customer_id'] === null ? 0 : (int)$g['customer_id']])) ?>"
-                    onclick="groupForm(this)"><i class="fas fa-pen" aria-hidden="true"></i></button>
+                    data-group-form="edit"><i class="fas fa-pen" aria-hidden="true"></i></button>
             <form method="post" class="d-inline" data-confirm="Delete the group <?= $h($g['name']) ?>? Its firewalls are not changed." data-confirm-danger>
               <input type="hidden" name="csrf" value="<?= $h($csrf) ?>"><input type="hidden" name="action" value="delete"><input type="hidden" name="group_id" value="<?= $gid ?>">
               <button class="icon-button" aria-label="Delete group <?= $h($g['name']) ?>" title="Delete"><i class="fas fa-trash" aria-hidden="true"></i></button>
@@ -153,7 +153,11 @@ include __DIR__ . '/inc/header.php';
     </form>
   </div></div>
 </div>
-<script>
+<script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-group-form]');
+  if (b) { groupForm(b.getAttribute('data-group-form') === 'edit' ? b : null); }
+});
 function groupForm(btn) {
   var d = btn ? JSON.parse(btn.getAttribute('data-group')) : null;
   document.getElementById('groupModalTitle').textContent = d ? 'Edit group' : 'Add group';

@@ -254,7 +254,7 @@ include __DIR__ . '/inc/header.php';
     <?php endif; ?>
 </div>
 
-<script>
+<script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
 (function () {
   var op = document.getElementById('bulkOp');
   var all = document.getElementById('selAll');

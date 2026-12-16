@@ -180,7 +180,7 @@ include __DIR__ . '/inc/header.php';
                                     <button type="submit" name="save_email_settings" class="btn btn-primary">
                                         <i class="fas fa-save me-1"></i>Save Email Settings
                                     </button>
-                                    <button type="button" class="btn btn-outline-info" onclick="testEmail()">
+                                    <button type="button" class="btn btn-outline-info" id="testEmailBtn">
                                         <i class="fas fa-paper-plane me-1"></i>Send Test Email
                                     </button>
                                 </div>
@@ -253,7 +253,7 @@ include __DIR__ . '/inc/header.php';
                                     <button type="submit" name="save_pushover_settings" class="btn btn-primary">
                                         <i class="fas fa-save me-1"></i>Save Pushover Settings
                                     </button>
-                                    <button type="button" class="btn btn-outline-info" onclick="testPushover()">
+                                    <button type="button" class="btn btn-outline-info" id="testPushoverBtn">
                                         <i class="fas fa-paper-plane me-1"></i>Send Test Push
                                     </button>
                                 </div>
@@ -475,8 +475,12 @@ include __DIR__ . '/inc/header.php';
     </div>
 </div>
 
-<script>
+<script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
 const csrfToken = '<?php echo csrf_token(); ?>';
+document.addEventListener('click', function (e) {
+    if (e.target.closest('#testEmailBtn')) { testEmail(); }
+    else if (e.target.closest('#testPushoverBtn')) { testPushover(); }
+});
 
 function testEmail() {
     const testEmail = prompt('Enter email address to send test alert to:', '<?php echo htmlspecialchars($settings['email_from_address']); ?>');

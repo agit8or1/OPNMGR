@@ -160,7 +160,7 @@ include __DIR__ . '/inc/header.php';
       <div class="col-12"><button class="btn btn-primary">Save</button></div></form></div></div>
   <?php endif; ?>
 </div>
-<script>
+<script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
 document.querySelectorAll('[data-preset]').forEach(function (b) {
   b.addEventListener('click', function () {
     var keys = b.getAttribute('data-keys').split(',');

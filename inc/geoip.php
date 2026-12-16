@@ -1,9 +1,74 @@
 <?php
 /**
- * GeoIP Lookup Helper
- * Uses free ip-api.com service for IP geolocation
- * Rate limit: 45 requests per minute
+ * GeoIP Lookup Helper (ip-api.com).
+ *
+ * ip-api.com serves HTTPS only on its paid endpoint (pro.ip-api.com, with a key); the free endpoint is plain HTTP
+ * (rate limit 45 requests per minute). A plain-HTTP answer can be read and changed on the way, and the request
+ * discloses the firewall's address to anyone on the path, so the provider is chosen by the setting
+ * geoip_lookup_mode (Settings > Management server location):
+ *
+ *   off    (default) no remote lookup; firewalls are placed by their manual, site or customer location only
+ *   https  https://pro.ip-api.com with the key in the credential setting geoip_ipapi_key (encrypted)
+ *   http   the free http://ip-api.com endpoint, an explicit opt-in to an unauthenticated lookup
+ *
+ * Test seam: $GLOBALS['OPNMGR_GEOIP_FETCH'] = fn(string $ip, string $url): string|false replaces the remote call.
  */
+
+require_once __DIR__ . '/secrets.php';
+
+const GEOIP_FIELDS = 'status,message,country,city,lat,lon,isp';
+
+/** The configured lookup mode: 'off', 'https' or 'http' (unknown values are off). */
+function geoip_lookup_mode(): string
+{
+    try {
+        $s = db()->prepare('SELECT `value` FROM settings WHERE `name` = ?');
+        $s->execute(['geoip_lookup_mode']);
+        $v = (string)$s->fetchColumn();
+    } catch (Throwable $e) {
+        return 'off';
+    }
+    return in_array($v, ['https', 'http'], true) ? $v : 'off';
+}
+
+/** The URL to query for an address, or null when lookups are off (or https is chosen without a key). */
+function geoip_lookup_url(string $ip): ?string
+{
+    $mode = geoip_lookup_mode();
+    if ($mode === 'https') {
+        $key = get_secret_setting('geoip_ipapi_key');
+        return $key === '' ? null
+            : 'https://pro.ip-api.com/json/' . rawurlencode($ip) . '?fields=' . GEOIP_FIELDS . '&key=' . rawurlencode($key);
+    }
+    if ($mode === 'http') {
+        return 'http://ip-api.com/json/' . rawurlencode($ip) . '?fields=' . GEOIP_FIELDS;
+    }
+    return null;
+}
+
+/**
+ * Save the lookup mode and, when given, the ip-api.com key (encrypted). An empty key keeps the stored one.
+ *
+ * @return array{ok: bool, error: string}
+ */
+function geoip_settings_save(string $mode, string $key): array
+{
+    $key = trim($key);
+    if (!in_array($mode, ['off', 'https', 'http'], true)) {
+        return ['ok' => false, 'error' => 'unknown mode.'];
+    }
+    if ($key !== '' && !preg_match('/^[A-Za-z0-9]{4,64}$/', $key)) {
+        return ['ok' => false, 'error' => 'the key must be letters and digits.'];
+    }
+    if ($mode === 'https' && $key === '' && get_secret_setting('geoip_ipapi_key') === '') {
+        return ['ok' => false, 'error' => 'HTTPS lookups need an ip-api.com key.'];
+    }
+    if ($key !== '') {
+        save_secret_setting('geoip_ipapi_key', $key);
+    }
+    save_setting('geoip_lookup_mode', $mode);
+    return ['ok' => true, 'error' => ''];
+}
 
 /** True for an address worth geolocating: public and globally routable (not private, reserved, documentation, ...). */
 function geoip_is_public(string $ip): bool
@@ -27,19 +92,23 @@ function geoip_lookup($ip_address) {
         return false;
     }
 
-    // Use ip-api.com free service
-    $url = "http://ip-api.com/json/{$ip_address}?fields=status,message,country,city,lat,lon,isp";
+    $url = geoip_lookup_url((string)$ip_address);
+    if ($url === null) {
+        return false;   // lookups are off (geoip_lookup_mode), or https was chosen without a key
+    }
 
     $context = stream_context_create([
         'http' => [
             'timeout' => 3,
-            'user_agent' => 'OPNManager'
-        ]
+            'user_agent' => 'OPNManager',
+            'follow_location' => 0,
+        ],
+        'ssl' => ['verify_peer' => true, 'verify_peer_name' => true],
     ]);
 
     // Tests (and offline installations) can replace the remote call.
     $response = isset($GLOBALS['OPNMGR_GEOIP_FETCH']) && is_callable($GLOBALS['OPNMGR_GEOIP_FETCH'])
-        ? ($GLOBALS['OPNMGR_GEOIP_FETCH'])($ip_address)
+        ? ($GLOBALS['OPNMGR_GEOIP_FETCH'])((string)$ip_address, $url)
         : @file_get_contents($url, false, $context);
 
     if ($response === false) {
@@ -152,6 +221,9 @@ function geoip_update_all_firewalls($db) {
  * @return array|false Location data or false
  */
 function geoip_get_server_location() {
+    if (geoip_lookup_url('192.0.2.1') === null) {
+        return false;   // lookups are off: do not ask for the public address either
+    }
     // Get server's public IP
     $public_ip = @file_get_contents('https://api.ipify.org');
 
@@ -204,8 +276,8 @@ function geoip_lookup_cached(string $ip, int &$budget)
             return false;
         }
     }
-    if ($budget <= 0) {
-        return false;
+    if ($budget <= 0 || geoip_lookup_url($ip) === null) {
+        return false;   // budget spent, or lookups off: nothing is cached, so turning them on takes effect at once
     }
     $budget--;
     $loc = geoip_lookup($ip);

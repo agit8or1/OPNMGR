@@ -68,6 +68,17 @@ function prompt(string $label, bool $hidden = false): string
     return rtrim((string) fgets(STDIN), "\r\n");
 }
 
+/**
+ * Refuse with a message and a non-zero exit status. These used to be exit("message"), which prints the message and
+ * exits 0, so a caller checking the status (a provisioning script, `create_admin.php ... && echo done`) saw every
+ * refusal - a short password, a duplicate name, a database it could not reach - as success.
+ */
+function refuse(string $message): never
+{
+    fwrite(STDERR, $message);
+    exit(1);
+}
+
 try {
     $dsn = sprintf('mysql:host=%s;dbname=%s;charset=utf8mb4', DB_HOST, DB_NAME);
     $db = new PDO($dsn, DB_USER, DB_PASS, [
@@ -76,7 +87,7 @@ try {
         PDO::ATTR_EMULATE_PREPARES   => false,
     ]);
 } catch (PDOException $e) {
-    exit("Database connection failed: {$e->getMessage()}\n"
+    refuse("Database connection failed: {$e->getMessage()}\n"
         . "Check DB_HOST, DB_NAME, DB_USER and DB_PASS in your .env file.\n");
 }
 
@@ -93,26 +104,26 @@ if ($interactive) {
     $confirm  = prompt('Confirm:  ', true);
 
     if ($password !== $confirm) {
-        exit("Passwords do not match.\n");
+        refuse("Passwords do not match.\n");
     }
 }
 
 if ($username === '' || $password === '') {
-    exit("Usage: php scripts/create_admin.php [<username> <email> <password>]\n");
+    refuse("Usage: php scripts/create_admin.php [<username> <email> <password>]\n");
 }
 
 if (strlen($password) < 12) {
-    exit("Password must be at least 12 characters.\n");
+    refuse("Password must be at least 12 characters.\n");
 }
 
 if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-    exit("'{$email}' is not a valid email address.\n");
+    refuse("'{$email}' is not a valid email address.\n");
 }
 
 $stmt = $db->prepare('SELECT id FROM users WHERE username = ?');
 $stmt->execute([$username]);
 if ($stmt->fetch()) {
-    exit("A user named '{$username}' already exists.\n");
+    refuse("A user named '{$username}' already exists.\n");
 }
 
 $stmt = $db->prepare(

@@ -23,6 +23,8 @@ Design rules:
   the package-update check; see refresh_audit().
 * The kernel routing table (agent 1.9.6) comes from netstat -rn, IPv4 and IPv6, capped and reported only when it
   changed or ten minutes passed; see collect_routes().
+* Values that depend only on config.xml (certificate metadata, the HA peer, which VPN types are configured) are cached
+  by config.xml's inode, size and modification time (agent 1.9.8); see config_derived().
 * Block telemetry (agent 1.9.0) covers only the block rules OPNManager manages:
   rules whose description carries an "[opnmgr:tpl=N:obj=KEY]" marker. Other
   rules and passed traffic are never reported.
@@ -183,7 +185,18 @@ def collect_wireguard():
     return tunnels
 
 
+def _vpn_configured(kind):
+    """False only when config.xml provably has no tunnel of this kind (agent 1.9.8): configctl is a Python program on
+    OPNsense, so asking it about a VPN type with nothing configured cost an interpreter per check-in. Unknown -> True."""
+    derived = config_derived()
+    if not derived or not isinstance(derived.get("vpn_configured"), dict):
+        return True
+    return derived["vpn_configured"].get(kind, True) is not False
+
+
 def collect_openvpn():
+    if not _vpn_configured("openvpn"):
+        return []
     data = configctl("openvpn", "connections")
     tunnels = []
 
@@ -205,6 +218,8 @@ def collect_openvpn():
 
 
 def collect_ipsec():
+    if not _vpn_configured("ipsec"):
+        return []
     tunnels = []
 
     if have("swanctl"):
@@ -276,18 +291,21 @@ def collect_carp():
 
     carp = {"vhids": vhids}
 
-    # HA sync peer from config.xml, if configured.
-    try:
-        tree = ET.parse(CONFIG_XML)
-        node = tree.getroot().find("./hasync")
-        if node is not None:
-            peer = node.findtext("synchronizetoip") or ""
-            if peer.strip():
-                carp["peer_host"] = peer.strip()[:255]
-    except Exception:
-        pass
+    # HA sync peer from config.xml, if configured (cached with the configuration, see config_derived()).
+    derived = config_derived()
+    if derived and derived.get("peer_host"):
+        carp["peer_host"] = str(derived["peer_host"])[:255]
 
     return carp
+
+
+def _peer_from(root):
+    node = root.find("./hasync")
+    if node is not None:
+        peer = (node.findtext("synchronizetoip") or "").strip()
+        if peer:
+            return peer[:255]
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -398,14 +416,14 @@ def parse_certificate(pem_bytes):
 
 
 def collect_certificates():
-    if not os.path.exists(CONFIG_XML):
+    """Certificate metadata; parsed (one openssl per certificate) only when config.xml changed, see config_derived()."""
+    derived = config_derived()
+    if not derived or not isinstance(derived.get("certificates"), list):
         return None
+    return derived["certificates"]
 
-    try:
-        tree = ET.parse(CONFIG_XML)
-    except Exception:
-        return None
 
+def _certificates_from(tree):
     # Which certificates anything actually references.
     #
     # OPNsense keeps every certificate ever created in config.xml, including the
@@ -753,19 +771,26 @@ def collect_cpu():
     cur = cp_time()
     if cur is None:
         return None
-    prev = _read_json(CPU_STATE).get("cp_time")
+    st = _read_json(CPU_STATE)
+    prev = st.get("cp_time")
     pct = cpu_busy_percent(prev, cur)
+    # The core count is kept with the sample (agent 1.9.8) and read again only after a gap in the samples (first run,
+    # reboot: counters reset), the only time it can have changed.
+    cores = st.get("ncpu") if isinstance(st.get("ncpu"), int) and st.get("ncpu") > 0 else None
     if pct is None:
+        cores = None
         import time
         time.sleep(1)
         later = cp_time()
         pct = cpu_busy_percent(cur, later)
         cur = later or cur
-    _write_json(CPU_STATE, {"cp_time": cur})
+    if cores is None:
+        ncpu = (run(["/sbin/sysctl", "-n", "hw.ncpu"]) or "").strip()
+        cores = int(ncpu) if ncpu.isdigit() else None
+    _write_json(CPU_STATE, {"cp_time": cur, "ncpu": cores})
     if pct is None:
         return None
-    ncpu = (run(["/sbin/sysctl", "-n", "hw.ncpu"]) or "").strip()
-    return {"percent": pct, "cores": int(ncpu) if ncpu.isdigit() else None}
+    return {"percent": pct, "cores": cores}
 
 
 def parse_drill(output):
@@ -1093,6 +1118,62 @@ def collect_routes():
     _write_json(ROUTES_STATE, {"hash": digest, "reported_at": now})
     return {"collected_at": now, "source": source, "hash": digest, "total": total,
             "truncated": total > ROUTES_MAX, "routes": routes}
+
+
+# --- Values derived from config.xml (agent 1.9.8) --------------------------------------------------------------------
+# Certificate metadata (one openssl per certificate), the HA peer and which VPN types have anything configured depend
+# only on config.xml, which changes when someone saves the configuration, not every two minutes. They are cached in the
+# agent's private state directory, keyed by config.xml's inode, size and modification time (OPNsense replaces the file
+# on save, so each of the three changes), and config.xml is parsed at most once per run.
+
+CONFIG_CACHE = os.path.join(AGENT_STATE_DIR, "config_derived.json")
+CONFIG_CACHE_VERSION = 1
+_CONFIG_DERIVED = {}
+
+
+def _config_key():
+    st = os.stat(CONFIG_XML)
+    return [st.st_ino, st.st_size, st.st_mtime_ns]
+
+
+def _vpn_kinds_configured(root):
+    """Which VPN types have at least one tunnel defined, legacy or MVC. Anything unexpected counts as configured."""
+    ovpn = any(el.tag in ("openvpn-server", "openvpn-client") for el in root.iter()) \
+        or any(len(inst) > 0 for o in root.iter("OpenVPN") for insts in o.iter("Instances") for inst in insts)
+    ipsec = any(el.tag == "phase1" for el in root.iter()) \
+        or any(len(conn) > 0 for sw in root.iter("Swanctl") for conns in sw.iter("Connections") for conn in conns)
+    return {"openvpn": bool(ovpn), "ipsec": bool(ipsec)}
+
+
+def config_derived():
+    """{"certificates": [...], "peer_host": str|None, "vpn_configured": {...}}, or None when config.xml is unreadable."""
+    if "data" in _CONFIG_DERIVED:
+        return _CONFIG_DERIVED["data"]
+    try:
+        key = _config_key()
+    except OSError:
+        return None
+    cached = _read_json(CONFIG_CACHE)
+    if cached.get("v") == CONFIG_CACHE_VERSION and cached.get("key") == key and isinstance(cached.get("data"), dict):
+        _CONFIG_DERIVED["data"] = cached["data"]
+        return cached["data"]
+    try:
+        tree = ET.parse(CONFIG_XML)
+    except Exception:
+        return None
+    root = tree.getroot()
+    data = {"peer_host": None, "vpn_configured": None, "certificates": None}
+    for k, fn in (("peer_host", lambda: _peer_from(root)), ("vpn_configured", lambda: _vpn_kinds_configured(root)),
+                  ("certificates", lambda: _certificates_from(tree))):
+        try:
+            data[k] = fn()
+        except Exception:
+            data[k] = None
+    _CONFIG_DERIVED["data"] = data
+    # Not cached while openssl is missing: the certificates would stay without dates until the next configuration save.
+    if have("openssl") and data["certificates"] is not None and data["vpn_configured"] is not None:
+        _write_json(CONFIG_CACHE, {"v": CONFIG_CACHE_VERSION, "key": key, "data": data})
+    return data
 
 
 def _start_refresh():

@@ -11,6 +11,7 @@ $input = json_decode(file_get_contents('php://input'), true);
 
 // CSRF verification
 if (!csrf_verify($input['csrf'] ?? '')) {
+    http_response_code(403);
     echo json_encode(['success' => false, 'error' => 'CSRF verification failed']);
     exit;
 }
@@ -22,14 +23,31 @@ $scan_frequency = $input['scan_frequency'] ?? 'weekly';
 $preferred_provider = $input['preferred_provider'] ?? null;
 
 if (!$firewall_id) {
+    http_response_code(400);
     echo json_encode(['success' => false, 'error' => 'Firewall ID required']);
     exit;
 }
 require_firewall_scope($firewall_id);
 
 // Validate scan_frequency
-if (!in_array($scan_frequency, ['daily', 'weekly', 'monthly'])) {
+if (!in_array($scan_frequency, ['daily', 'weekly', 'monthly'], true)) {
+    http_response_code(400);
     echo json_encode(['success' => false, 'error' => 'Invalid scan frequency']);
+    exit;
+}
+
+// The firewall page offers "gemini" for Google Gemini; the provider is stored as "google" in ai_settings and is
+// called that by the scan, so a "gemini" preference matched no provider and every scheduled scan failed.
+if ($preferred_provider === 'gemini') {
+    $preferred_provider = 'google';
+}
+
+// Only a provider the scan can call (api/ai_scan.php performAIAnalysis()). Anything else was stored as given and
+// made every scheduled scan of the firewall fail, or overflowed the column and answered a database error with 200.
+if ($preferred_provider !== null && $preferred_provider !== ''
+    && !in_array($preferred_provider, ['openai', 'anthropic', 'google', 'ollama'], true)) {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'error' => 'Invalid provider']);
     exit;
 }
 

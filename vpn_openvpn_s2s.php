@@ -79,7 +79,7 @@ $depId = (int)($result['deployment_id'] ?? 0);
     <button type="button" class="btn btn-sm btn-secondary mt-2" id="ovpns2s-copy"><i class="fas fa-copy" aria-hidden="true"></i>Copy</button>
   </div>
 </section>
-<script>document.getElementById('ovpns2s-copy').addEventListener('click', function () { navigator.clipboard && navigator.clipboard.writeText(document.getElementById('ovpns2s-profile').value); });</script>
+<script nonce="<?= htmlspecialchars(csp_nonce()) ?>">document.getElementById('ovpns2s-copy').addEventListener('click', function () { navigator.clipboard && navigator.clipboard.writeText(document.getElementById('ovpns2s-profile').value); });</script>
 <?php endif; ?>
 
 <?php if ($depId): ?>

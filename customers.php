@@ -267,7 +267,7 @@ require_once __DIR__ . '/inc/header.php';
                                                     <?php if ($can_manage): ?>
                                                     <button type="button" class="btn btn-link btn-sm p-0 ms-2" title="Edit site" aria-label="Edit site <?php echo htmlspecialchars($st['name']); ?>"
                                                             data-site="<?php echo htmlspecialchars(json_encode(array_intersect_key($st, array_flip(['id', 'customer_id', 'name', 'code', 'address', 'timezone', 'notes', 'is_active', 'maintenance_window_start', 'maintenance_window_end'])))); ?>"
-                                                            onclick="editSite(this)"><i class="fa fa-pen"></i></button>
+                                                            data-edit-site="1"><i class="fa fa-pen"></i></button>
                                                     <?php endif; ?>
                                                     <?php if ($can_manage && (int)$st['firewall_count'] === 0): ?>
                                                     <form method="post" class="d-inline ms-2" data-confirm="Delete this site?">
@@ -295,7 +295,7 @@ require_once __DIR__ . '/inc/header.php';
                                     </td>
                                     <td>
                                         <?php if ($can_manage): ?>
-                                        <button type="button" class="btn btn-sm btn-primary me-1" onclick="editCustomer(<?php echo $customer['id']; ?>)">
+                                        <button type="button" class="btn btn-sm btn-primary me-1" data-edit-customer="<?php echo (int)$customer['id']; ?>">
                                             <i class="fa fa-edit"></i> Edit
                                         </button>
                                         <?php endif; ?>
@@ -440,7 +440,13 @@ require_once __DIR__ . '/inc/header.php';
     </div>
 </div>
 
-<script>
+<script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
+document.addEventListener('click', function (e) {
+    var s = e.target.closest('[data-edit-site]');
+    if (s) { editSite(s); return; }
+    var c = e.target.closest('[data-edit-customer]');
+    if (c) { editCustomer(parseInt(c.getAttribute('data-edit-customer'), 10)); }
+});
 function editSite(btn) {
     var d = JSON.parse(btn.getAttribute('data-site'));
     document.getElementById('siteId').value = d.id;

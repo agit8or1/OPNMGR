@@ -200,9 +200,9 @@ include __DIR__ . '/inc/header.php';
                     <!-- Main Documentation Content -->
                     <div class="documentation-content">
                         <?php
-                        // Parse markdown to HTML
-                        $Parsedown = new Parsedown();
-                        echo $Parsedown->text($page['content']);
+                        // Markdown to HTML through an allowlist (inc/documentation_helper.php): no script, handlers
+                        // or javascript: URLs, whatever the stored page contains.
+                        echo doc_render_markdown((string)$page['content']);
                         ?>
                     </div>
                     

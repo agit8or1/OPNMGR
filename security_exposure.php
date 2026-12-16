@@ -191,7 +191,7 @@ else:
 <?php require __DIR__ . '/inc/security_subnav.php'; ?>
 <?php if ($notice !== null): ?><div class="alert alert-<?= $h($noticeType) ?>"><?= $h($notice) ?></div><?php endif; ?>
 <form method="get" class="row g-2 mb-3" role="search" aria-label="Filter"><div class="col-md-4"><label class="visually-hidden" for="ex-c">Customer</label>
-  <select class="form-select form-select-sm" id="ex-c" name="customer" onchange="this.form.submit()"><option value="0">All customers</option>
+  <select class="form-select form-select-sm" id="ex-c" name="customer" data-autosubmit><option value="0">All customers</option>
   <?php foreach ($customers as $c): ?><option value="<?= (int)$c['id'] ?>" <?= $customer === (int)$c['id'] ? 'selected' : '' ?>><?= $h($c['name']) ?></option><?php endforeach; ?></select></div></form>
 <div class="d-flex flex-wrap gap-2 mb-3"><?php foreach (['Critical', 'High', 'Elevated', 'Guarded', 'Low'] as $b): ?>
   <span class="status-badge tone-<?= $bandTone[$b] ?>"><?= $h($b) ?>: <?= (int)($bands[$b] ?? 0) ?></span><?php endforeach; ?>

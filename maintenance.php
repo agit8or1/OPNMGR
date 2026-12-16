@@ -196,7 +196,7 @@ include __DIR__ . '/inc/header.php';
     </div>
 </div>
 
-<script>
+<script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
 // Show only the target selector matching the chosen scope, and disable the
 // others so the form submits exactly one scope_id.
 (function () {

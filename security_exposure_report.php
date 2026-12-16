@@ -36,7 +36,7 @@ include __DIR__ . '/inc/header.php';
 ?>
 <div class="page-header d-print-none"><h1>Exposure report</h1>
   <div class="page-actions"><a class="btn btn-secondary" href="/security_exposure.php?customer=<?= $cid ?>">Back</a>
-    <button class="btn btn-primary" type="button" onclick="window.print()"><i class="fas fa-print" aria-hidden="true"></i>Print or save as PDF</button></div>
+    <button class="btn btn-primary" type="button" data-print><i class="fas fa-print" aria-hidden="true"></i>Print or save as PDF</button></div>
   <p class="page-description">A printable summary of each firewall's exposure for this customer.</p></div>
 <?php require __DIR__ . '/inc/security_subnav.php'; ?>
 <article class="card card-body">

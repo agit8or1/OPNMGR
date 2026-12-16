@@ -107,13 +107,19 @@ $missing = db()->query(
 // "Failing now" means a row with no file was created AFTER the newest upload
 // that did succeed. A plain 7-day window raises a false alarm for a week after
 // any fix, because rows from just before it are still inside the window.
-$recentMissing = db()->query(
+// "After" is by (created_at, id): created_at has one-second resolution, so a failed row written in the same second
+// as the newest success (a retry, or two firewalls at once) compared equal and was missed. Within the same second the
+// later insert (higher id) is the newer row.
+$lastOk = db()->query(
+    'SELECT created_at, id FROM backups WHERE storage_path IS NOT NULL ORDER BY created_at DESC, id DESC LIMIT 1'
+)->fetch(PDO::FETCH_ASSOC) ?: ['created_at' => '1970-01-01 00:00:00', 'id' => 0];
+$recentStmt = db()->prepare(
     'SELECT COUNT(*) FROM backups
       WHERE storage_path IS NULL
-        AND created_at > COALESCE(
-              (SELECT MAX(created_at) FROM backups b2 WHERE b2.storage_path IS NOT NULL),
-              \'1970-01-01\')'
-)->fetchColumn();
+        AND (created_at > ? OR (created_at = ? AND id > ?))'
+);
+$recentStmt->execute([$lastOk['created_at'], $lastOk['created_at'], (int)$lastOk['id']]);
+$recentMissing = $recentStmt->fetchColumn();
 
 // Without read access the coverage answer would be wrong in the dangerous
 // direction - healthy backups reported as missing - so refuse to answer.

@@ -353,6 +353,9 @@ for ($i = 0; $i < 11; $i++) {
 T::eq('rate_limited', end($codes), 'reviews are rate limited per administrator (counted in the database)');
 
 // ---------------------------------------------------------------------------------------------------
+// The vectors run on their own past clock. The real-time purge of a store without a clock (the rate limiter) would
+// delete their replay records 1 time in 200, so a replay passed now and then: no real-time purge while they run.
+ConnectDbReplayStore::$purgeOneIn = 0;
 T::group('Published vectors through OPNManager\'s handlers');
 $vi = json_decode((string)file_get_contents(TEST_ROOT . '/tests/fixtures/agit8or-connect-qc/qc-invitation.json'), true);
 $vx = json_decode((string)file_get_contents(TEST_ROOT . '/tests/fixtures/agit8or-connect-qc/qc-exchange.json'), true);
@@ -429,5 +432,22 @@ foreach ($vx['exchange_cases'] as $case) {
     }
 }
 T::eq(count($vx['exchange_cases']), $n, "every qc-exchange.json exchange case gives the expected code at qc_exchange ({$n})");
+
+// ---------------------------------------------------------------------------------------------------------------------
+T::group('Replay store on the protocol clock (purge every time)');
+// The store judged "expired" and purged on real time while the vectors run on their own (past) clock, so the 1-in-200
+// purge deleted the record it had just written and a replayed DPoP proof or invitation passed. With the protocol's
+// clock passed in, a purge on every add keeps every record that is live on that clock.
+ConnectDbReplayStore::$purgeOneIn = 1;
+db()->exec('DELETE FROM connect_replay');
+$pastNow = 1767225641;   // the vectors' clock (January 2026), long before the real time this test runs at
+$store = new ConnectDbReplayStore($pastNow);
+T::ok($store->add('qc-test', 'jti-1', $pastNow + 60), 'a new key is recorded');
+T::ok(!(new ConnectDbReplayStore($pastNow))->add('qc-test', 'jti-1', $pastNow + 60), 'the same key again is a replay, even with a purge on every add');
+T::ok((new ConnectDbReplayStore($pastNow + 120))->add('qc-test', 'jti-1', $pastNow + 180), 'once expired on the protocol clock, the key may be used again');
+T::ok(!(new ConnectDbReplayStore())->add('qc-test-real', 'k', time() + 60) === false, 'without a clock the store uses real time');
+T::ok(!(new ConnectDbReplayStore())->add('qc-test-real', 'k', time() + 60), 'and detects a real-time replay');
+ConnectDbReplayStore::$purgeOneIn = 200;
+db()->exec('DELETE FROM connect_replay');
 
 exit(T::summary());

@@ -150,7 +150,7 @@ function getQueueStatus() {
             GROUP BY status
         ");
         
-        $firewall_id = (int)($_GET['firewall_id'] ?? 21);
+        $firewall_id = (int)($_GET['firewall_id'] ?? 0);
         require_firewall_scope($firewall_id);
         $stats_stmt->execute([$firewall_id]);
         $stats = $stats_stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -183,7 +183,7 @@ function getQueueStatus() {
 
 function getFailedRequests() {
     try {
-        $firewall_id = (int)($_GET['firewall_id'] ?? 21);
+        $firewall_id = (int)($_GET['firewall_id'] ?? 0);
         require_firewall_scope($firewall_id);
         $limit = max(1, min((int)($_GET['limit'] ?? 50), 200));
         
@@ -212,34 +212,40 @@ function getFailedRequests() {
 
 function getRequestStats() {
     try {
+        // Counted over the caller's customer scope only: these were totals over every firewall, so a technician
+        // scoped to one customer read the request volume and failures of all of them. A firewall without a
+        // customer counts for unrestricted users only, as everywhere else (inc/scope.php).
+        [$scopeWhere, $scopeParams] = scope_sql('f.customer_id');
         // Overall statistics for the last 24 hours
         $stmt = db()->prepare("
             SELECT 
                 COUNT(*) as total_requests,
-                SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as completed,
-                SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) as failed,
-                SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending,
-                SUM(CASE WHEN status = 'processing' THEN 1 ELSE 0 END) as processing,
-                AVG(CASE WHEN status = 'completed' THEN TIMESTAMPDIFF(MINUTE, created_at, completed_at) END) as avg_completion_time
-            FROM request_queue 
-            WHERE created_at > DATE_SUB(NOW(), INTERVAL 24 HOUR)
+                SUM(CASE WHEN rq.status = 'completed' THEN 1 ELSE 0 END) as completed,
+                SUM(CASE WHEN rq.status = 'failed' THEN 1 ELSE 0 END) as failed,
+                SUM(CASE WHEN rq.status = 'pending' THEN 1 ELSE 0 END) as pending,
+                SUM(CASE WHEN rq.status = 'processing' THEN 1 ELSE 0 END) as processing,
+                AVG(CASE WHEN rq.status = 'completed' THEN TIMESTAMPDIFF(MINUTE, rq.created_at, rq.completed_at) END) as avg_completion_time
+            FROM request_queue rq
+            JOIN firewalls f ON f.id = rq.firewall_id
+            WHERE rq.created_at > DATE_SUB(NOW(), INTERVAL 24 HOUR) AND {$scopeWhere}
         ");
-        $stmt->execute();
+        $stmt->execute($scopeParams);
         $stats = $stmt->fetch(PDO::FETCH_ASSOC);
         
         // Hourly breakdown for last 24 hours
         $hourly_stmt = db()->prepare("
             SELECT 
-                DATE_FORMAT(created_at, '%Y-%m-%d %H:00:00') as hour,
+                DATE_FORMAT(rq.created_at, '%Y-%m-%d %H:00:00') as hour,
                 COUNT(*) as requests,
-                SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as completed,
-                SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) as failed
-            FROM request_queue 
-            WHERE created_at > DATE_SUB(NOW(), INTERVAL 24 HOUR)
-            GROUP BY DATE_FORMAT(created_at, '%Y-%m-%d %H')
+                SUM(CASE WHEN rq.status = 'completed' THEN 1 ELSE 0 END) as completed,
+                SUM(CASE WHEN rq.status = 'failed' THEN 1 ELSE 0 END) as failed
+            FROM request_queue rq
+            JOIN firewalls f ON f.id = rq.firewall_id
+            WHERE rq.created_at > DATE_SUB(NOW(), INTERVAL 24 HOUR) AND {$scopeWhere}
+            GROUP BY DATE_FORMAT(rq.created_at, '%Y-%m-%d %H')
             ORDER BY hour DESC
         ");
-        $hourly_stmt->execute();
+        $hourly_stmt->execute($scopeParams);
         $hourly_stats = $hourly_stmt->fetchAll(PDO::FETCH_ASSOC);
         
         echo json_encode([
@@ -257,7 +263,7 @@ function getRequestStats() {
 
 function clearCompletedRequests() {
     try {
-        $firewall_id = (int)($_POST['firewall_id'] ?? $_GET['firewall_id'] ?? 21);
+        $firewall_id = (int)($_POST['firewall_id'] ?? $_GET['firewall_id'] ?? 0);
         require_firewall_scope($firewall_id);
         
         $stmt = db()->prepare("
