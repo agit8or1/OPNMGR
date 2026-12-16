@@ -76,7 +76,7 @@ include __DIR__ . '/inc/header.php';
   <h1>Sites<?= $filterName !== '' ? ' <span class="text-muted fw-normal">· ' . $h($filterName) . '</span>' : '' ?></h1>
   <div class="page-actions">
     <?php if ($canManage): ?>
-    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#siteModal" onclick="siteForm(null)"><i class="fas fa-plus" aria-hidden="true"></i>Add site</button>
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#siteModal" data-site-form><i class="fas fa-plus" aria-hidden="true"></i>Add site</button>
     <?php endif; ?>
   </div>
   <p class="page-description">A customer can have any number of sites. Each firewall belongs to a customer and, optionally, one of its sites; the site's address places it on the map.</p>
@@ -85,7 +85,7 @@ include __DIR__ . '/inc/header.php';
 
 <form class="row g-2 mb-3" method="get" role="search" aria-label="Filter sites">
   <div class="col-md-4"><label class="visually-hidden" for="f-customer">Customer</label>
-    <select class="form-select form-select-sm" id="f-customer" name="customer" onchange="this.form.submit()">
+    <select class="form-select form-select-sm" id="f-customer" name="customer" data-autosubmit>
       <option value="0">All customers</option>
       <?php foreach ($customers as $c): ?><option value="<?= (int)$c['id'] ?>" <?= (int)$c['id'] === $filterCustomer ? 'selected' : '' ?>><?= $h($c['name']) ?></option><?php endforeach; ?>
     </select></div>
@@ -118,7 +118,7 @@ include __DIR__ . '/inc/header.php';
             <?php if ($canManage): ?>
             <button type="button" class="icon-button" aria-label="Edit site <?= $h($s['name']) ?>" title="Edit" data-bs-toggle="modal" data-bs-target="#siteModal"
                     data-site="<?= $h(json_encode(array_intersect_key($s, array_flip(['id', 'customer_id', 'name', 'code', 'address', 'timezone', 'notes', 'is_active', 'maintenance_window_start', 'maintenance_window_end', 'maintenance_window_days'])))) ?>"
-                    onclick="siteForm(this)"><i class="fas fa-pen" aria-hidden="true"></i></button>
+                    data-site-form><i class="fas fa-pen" aria-hidden="true"></i></button>
             <?php if ($fwc === 0): ?>
             <form method="post" class="d-inline" data-confirm="Delete the site <?= $h($s['customer_name'] . ' / ' . $s['name']) ?>?" data-confirm-danger>
               <input type="hidden" name="csrf" value="<?= $h($csrf) ?>"><input type="hidden" name="action" value="delete"><input type="hidden" name="site_id" value="<?= (int)$s['id'] ?>">
@@ -173,7 +173,7 @@ include __DIR__ . '/inc/header.php';
     </form>
   </div></div>
 </div>
-<script>
+<script nonce="<?= csp_nonce() ?>">
 function siteForm(btn) {
   var d = btn ? JSON.parse(btn.getAttribute('data-site')) : null;
   document.getElementById('siteModalTitle').textContent = d ? 'Edit site' : 'Add site';
@@ -191,6 +191,10 @@ function siteForm(btn) {
   document.querySelectorAll('.s-day').forEach(function (c) { c.checked = days.indexOf(c.value) !== -1; });
   document.getElementById('s-active').checked = d ? String(d.is_active) === '1' : true;
 }
+// Add site (no data-site) and each row's Edit button fill the form before the modal opens.
+document.querySelectorAll('[data-site-form]').forEach(function (b) {
+  b.addEventListener('click', function () { siteForm(b.hasAttribute('data-site') ? b : null); });
+});
 </script>
 <?php endif; ?>
 <?php include __DIR__ . '/inc/footer.php'; ?>

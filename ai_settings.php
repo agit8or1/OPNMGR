@@ -292,7 +292,7 @@ $available_providers = [
 <div class="page-header">
   <h1>AI settings</h1>
   <div class="page-actions">
-    <button class="btn btn-primary" onclick="showAddModal()">
+    <button type="button" class="btn btn-primary" id="addProviderBtn">
       <i class="fa fa-plus me-2"></i> Add AI Provider
     </button>
   </div>
@@ -440,7 +440,6 @@ $available_providers = [
                                 <?php endforeach; ?>
                             </select>
                             <button type="button" id="active_fetch_btn" class="btn btn-secondary btn-sm"
-                                    onclick="fetchActiveModels()"
                                     title="Ask every configured provider which models it currently serves">
                                 <i class="fa fa-rotate me-1"></i> Fetch from provider
                             </button>
@@ -478,7 +477,6 @@ $available_providers = [
                                             <?php // Same name as the dropdown: the table is the selector too. ?>
                                             <input type="radio" name="llm" value="<?= htmlspecialchars($value) ?>"
                                                    <?= $is_current ? 'checked' : '' ?>
-                                                   onchange="document.getElementById('active_llm').value = this.value;"
                                                    aria-label="Use <?= htmlspecialchars($m['id']) ?>">
                                         </td>
                                         <?php if (count($selectable) > 1): ?>
@@ -581,7 +579,7 @@ $available_providers = [
                         $provider_js = $provider;
                         unset($provider_js['api_key']);
                         ?>
-                        <button onclick="showEditModal(<?= htmlspecialchars(json_encode($provider_js, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT), ENT_QUOTES) ?>)" class="btn btn-primary">
+                        <button type="button" data-edit-provider="<?= htmlspecialchars(json_encode($provider_js, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT), ENT_QUOTES) ?>" class="btn btn-primary">
                             <i class="fa fa-edit me-1"></i> Edit
                         </button>
                         <form method="POST" class="d-inline" data-confirm="Delete this provider?">
@@ -642,14 +640,14 @@ $available_providers = [
 <div id="addModal" class="modal ai-modal" role="dialog" aria-modal="true" aria-labelledby="addModal-title">
     <div class="modal-content">
         <div class="modal-header">
-            <button type="button" class="close-modal" onclick="closeModal('addModal')" aria-label="Close">&times;</button>
+            <button type="button" class="close-modal" data-close-modal="addModal" aria-label="Close">&times;</button>
             <h3 id="addModal-title">Add AI Provider</h3>
         </div>
         <form method="POST">
             <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
             <div class="form-group">
                 <label>Provider *</label>
-                <select aria-label="Provider" name="provider" class="form-control" required onchange="updateModels(this)">
+                <select aria-label="Provider" name="provider" id="add_provider_select" class="form-control" required>
                     <option value="">Select Provider</option>
                     <?php foreach ($available_providers as $key => $provider): ?>
                         <option value="<?= $key ?>"><?= htmlspecialchars($provider['name']) ?></option>
@@ -658,12 +656,11 @@ $available_providers = [
             </div>
             <div class="form-group">
                 <label for="model_select">Model *</label>
-                <select id="model_select" class="form-control" onchange="onModelPicked(this)">
+                <select id="model_select" class="form-control">
                     <option value="">Select provider first</option>
                 </select>
                 <div class="d-flex gap-2 align-items-center mt-2">
-                    <button type="button" class="btn btn-secondary btn-sm" id="fetch_models_btn"
-                            onclick="fetchModels()" disabled>
+                    <button type="button" class="btn btn-secondary btn-sm" id="fetch_models_btn" disabled>
                         <i class="fa fa-rotate me-1"></i> Fetch from provider
                     </button>
                     <small id="model_hint" class="text-muted"></small>
@@ -695,7 +692,7 @@ $available_providers = [
 <div id="editModal" class="modal ai-modal" role="dialog" aria-modal="true" aria-labelledby="editModal-title">
     <div class="modal-content">
         <div class="modal-header">
-            <button type="button" class="close-modal" onclick="closeModal('editModal')" aria-label="Close">&times;</button>
+            <button type="button" class="close-modal" data-close-modal="editModal" aria-label="Close">&times;</button>
             <h3 id="editModal-title">Edit AI Provider</h3>
         </div>
         <form method="POST">
@@ -727,7 +724,7 @@ $available_providers = [
     </div>
 </div>
 
-<script>
+<script nonce="<?= csp_nonce() ?>">
 const providerModels = <?= json_encode($available_providers, JSON_UNESCAPED_SLASHES) ?>;
 // The rows that exist, so the model dropdown beside the provider can be filled
 // from the catalogue for whichever provider is selected.
@@ -951,6 +948,26 @@ function showEditModal(provider) {
     // Show modal
     openAiModal('editModal');
 }
+
+// Buttons and fields that used to carry inline handlers (the page runs under the strict CSP).
+document.getElementById('addProviderBtn').addEventListener('click', () => showAddModal());
+document.getElementById('active_fetch_btn')?.addEventListener('click', () => fetchActiveModels());
+document.getElementById('add_provider_select').addEventListener('change', function () { updateModels(this); });
+document.getElementById('model_select').addEventListener('change', function () { onModelPicked(this); });
+document.getElementById('fetch_models_btn').addEventListener('click', () => fetchModels());
+document.querySelectorAll('[data-close-modal]').forEach(b => {
+    b.addEventListener('click', () => closeModal(b.dataset.closeModal));
+});
+// Each provider card's Edit button carries its row (without the key) as JSON in data-edit-provider.
+document.querySelectorAll('[data-edit-provider]').forEach(b => {
+    b.addEventListener('click', () => showEditModal(JSON.parse(b.dataset.editProvider)));
+});
+// A row's radio in the model table mirrors into the dropdown.
+document.addEventListener('change', e => {
+    if (e.target.matches('input[type=radio][name="llm"]')) {
+        document.getElementById('active_llm').value = e.target.value;
+    }
+});
 
 window.onclick = function(event) {
     if (event.target.classList.contains('modal')) {

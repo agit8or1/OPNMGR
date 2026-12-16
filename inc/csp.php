@@ -18,10 +18,9 @@
 
 /** Pages (paths from the application root) that still need inline script handlers. Shrink only. */
 const CSP_INLINE_LEGACY_PAGES = [
-    'add_firewall_page.php', 'admin_queue.php', 'ai_reports.php', 'ai_settings.php', 'diagnostics.php', 'fail2ban.php',
-    'firewall_connect.php', 'firewall_details.php', 'firewall_view.php', 'firewalls.php', 'health_monitor.php', 'logs.php',
-    'manage_tags_ui.php', 'network_tools.php', 'nginx_logs.php', 'package_builder.php', 'security_scan.php',
-    'settings.php', 'sites.php', 'system_backup.php', 'system_update.php', 'ui_showcase.php', 'update_docs_trigger.php',
+    'add_firewall_page.php', 'diagnostics.php', 'fail2ban.php', 'firewall_connect.php', 'firewall_details.php',
+    'firewall_view.php', 'health_monitor.php', 'logs.php', 'network_tools.php', 'nginx_logs.php', 'package_builder.php',
+    'security_scan.php', 'system_backup.php', 'system_update.php', 'ui_showcase.php', 'update_docs_trigger.php',
 ];
 
 if (!function_exists('csp_nonce')) {

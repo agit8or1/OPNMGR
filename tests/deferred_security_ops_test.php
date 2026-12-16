@@ -325,7 +325,10 @@ T::ok(str_contains($strict, "object-src 'none'") && str_contains($strict, "base-
 $GLOBALS['OPNMGR_CSP_NONCE'] = null;
 $n1 = csp_nonce();
 T::ok($n1 === csp_nonce() && strlen(base64_decode($n1, true) ?: '') === 18, 'one nonce per request, 18 random bytes');
-T::ok(csp_page_is_legacy('/firewalls.php') && csp_page_is_legacy('/var/www/opnsense/firewalls.php') && !csp_page_is_legacy('/dashboard.php'),
+// Any listed page serves as the example (the list shrinks as pages are converted; firewalls.php was the example before).
+$legacyExample = CSP_INLINE_LEGACY_PAGES[0] ?? null;
+T::ok(($legacyExample === null || (csp_page_is_legacy('/' . $legacyExample) && csp_page_is_legacy('/var/www/opnsense/' . $legacyExample)))
+    && !csp_page_is_legacy('/dashboard.php') && !csp_page_is_legacy('/firewalls.php'),
     'pages are matched by script path');
 $hdr = (string)file_get_contents(TEST_ROOT . '/inc/header.php');
 T::ok(str_contains($hdr, 'csp_policies(csp_page_is_legacy()') && !str_contains($hdr, "script-src 'self' 'unsafe-inline'")

@@ -98,7 +98,7 @@ function renderTimezoneSelector() {
     echo '<div class="timezone-selector d-inline-flex align-items-center ms-3">';
     echo '<form method="post" class="d-inline-flex align-items-center">';
     echo '<label for="timezone" class="form-label me-2 mb-0 small">Timezone:</label>';
-    echo '<select name="timezone" id="timezone" class="form-select form-select-sm w-auto" onchange="this.form.submit()">';
+    echo '<select name="timezone" id="timezone" class="form-select form-select-sm w-auto" data-autosubmit>';
     
     foreach ($common_timezones as $tz => $label) {
         $selected = ($tz === $current_timezone) ? 'selected' : '';
@@ -115,7 +115,8 @@ function renderTimezoneSelector() {
  * Add JavaScript for automatic refresh when timezone changes
  */
 function addTimezoneJS() {
-    echo '<script>
+    require_once __DIR__ . '/csp.php';
+    echo '<script nonce="' . csp_nonce() . '">
         // Auto-refresh page when timezone changes for better UX
         document.addEventListener("DOMContentLoaded", function() {
             const tzSelect = document.getElementById("timezone");

@@ -13,7 +13,7 @@ include __DIR__ . '/inc/header.php';
             <div class="page-header"><h1>Queue Management</h1>
                 <div class="page-actions align-items-center">
                     <span id="lastUpdate" class="text-muted me-3"></span>
-                    <button class="btn btn-outline-primary btn-sm" onclick="refreshData()">
+                    <button type="button" class="btn btn-outline-primary btn-sm" id="refreshBtn">
                         <i class="bi bi-arrow-clockwise" id="refreshIcon"></i> Refresh
                     </button>
                 </div>
@@ -143,7 +143,7 @@ include __DIR__ . '/inc/header.php';
                             <div class="d-flex align-items-center gap-2">
                                 <span id="purgeableInfo" class="text-muted small"></span>
                                 <span id="stuckInfo" class="small"></span>
-                                <button class="btn btn-sm btn-outline-warning" onclick="purgeOldRecords()" id="purgeBtn" disabled>
+                                <button type="button" class="btn btn-sm btn-outline-warning" id="purgeBtn" disabled>
                                     <i class="bi bi-trash3"></i> Purge Old Records
                                 </button>
                             </div>
@@ -161,7 +161,7 @@ include __DIR__ . '/inc/header.php';
     </div>
 </div>
 
-<script>
+<script nonce="<?= csp_nonce() ?>">
 const csrfToken = '<?php echo csrf_token(); ?>';
 
 let refreshInterval;
@@ -288,11 +288,11 @@ function updateCommandQueue(data) {
             <td>${formatTimestamp(cmd.updated_at)}</td>
             <td>
                 ${cmd.status === 'pending' ? 
-                    `<button class="btn btn-sm btn-danger" onclick="cancelCommand(${cmd.id})">Cancel</button>` : 
+                    `<button class="btn btn-sm btn-danger" data-queue-action="cancelCommand" data-id="${cmd.id}">Cancel</button>` : 
                     (cmd.status === 'completed' || cmd.status === 'failed' || cmd.status === 'sent') ?
-                        `<button class="btn btn-sm btn-danger" onclick="deleteCommand(${cmd.id})">Delete</button>` : ''
+                        `<button class="btn btn-sm btn-danger" data-queue-action="deleteCommand" data-id="${cmd.id}">Delete</button>` : ''
                 }
-                ${cmd.output ? `<button class="btn btn-sm btn-info ms-1" onclick="viewOutput(${cmd.id})">View Output</button>` : ''}
+                ${cmd.output ? `<button class="btn btn-sm btn-info ms-1" data-queue-action="viewOutput" data-id="${cmd.id}">View Output</button>` : ''}
             </td>
         </tr>`;
     });
@@ -331,11 +331,11 @@ function updateHttpQueue(data) {
             <td>${formatTimestamp(req.created_at)}</td>
             <td>
                 ${req.status === 'pending' ? 
-                    `<button class="btn btn-sm btn-danger" onclick="cancelRequest(${req.id})">Cancel</button>` : 
+                    `<button class="btn btn-sm btn-danger" data-queue-action="cancelRequest" data-id="${req.id}">Cancel</button>` : 
                     (req.status === 'sent' || req.status === 'failed' || req.status === 'completed') ?
-                        `<button class="btn btn-sm btn-danger" onclick="deleteRequest(${req.id})">Delete</button>` : ''
+                        `<button class="btn btn-sm btn-danger" data-queue-action="deleteRequest" data-id="${req.id}">Delete</button>` : ''
                 }
-                ${req.response ? `<button class="btn btn-sm btn-info ms-1" onclick="viewResponse(${req.id})">View Response</button>` : ''}
+                ${req.response ? `<button class="btn btn-sm btn-info ms-1" data-queue-action="viewResponse" data-id="${req.id}">View Response</button>` : ''}
             </td>
         </tr>`;
     });
@@ -484,8 +484,19 @@ function viewResponse(id) {
     .catch(error => showError('Network error'));
 }
 
+// Row buttons are rendered into the tables on every refresh: one delegated listener, the id from data-id.
+const queueActions = { cancelCommand, deleteCommand, viewOutput, cancelRequest, deleteRequest, viewResponse };
+document.addEventListener('click', function (e) {
+    const btn = e.target.closest('[data-queue-action]');
+    if (!btn) return;
+    const fn = queueActions[btn.dataset.queueAction];
+    if (fn) fn(Number(btn.dataset.id));
+});
+
 // Initialize page
 document.addEventListener('DOMContentLoaded', function() {
+    document.getElementById('refreshBtn').addEventListener('click', function () { refreshData(); });
+    document.getElementById('purgeBtn').addEventListener('click', function () { purgeOldRecords(); });
     refreshData();
     
     // Auto-refresh every 5 seconds

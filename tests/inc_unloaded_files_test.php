@@ -242,9 +242,10 @@ $fwAi = incu_fw('__incu_ai__');
 db()->prepare("INSERT INTO ai_settings (provider, api_key, model, is_active) VALUES ('incu<prov>', 'sk-incu-not-real', 'model \"x\"', 1), ('incu-off', 'k', 'm', 0)")->execute();
 $aiId = (int)db()->lastInsertId();
 array_push($made['ai_settings'], $aiId, $aiId + 1);
+require_once TEST_ROOT . '/inc/csp.php';
 $render = function ($firewall_id): string { ob_start(); include TEST_ROOT . '/inc/ai_scan_widget.php'; return (string)ob_get_clean(); };
 $html = $render($fwAi);
-T::ok(str_contains($html, 'showAIScanModal(' . $fwAi . ')') && !str_contains($html, 'Last Scan:'), 'a firewall with no scan: the Run button, no last-scan line');
+T::ok(str_contains($html, 'id="aiScanOpenBtn" data-firewall-id="' . $fwAi . '"') && !str_contains($html, 'Last Scan:'), 'a firewall with no scan: the Run button, no last-scan line');
 T::ok(str_contains($html, 'Incu&lt;prov&gt; (model &quot;x&quot;)') && !str_contains($html, 'incu-off'), 'only active providers are offered, escaped');
 T::ok(!str_contains($html, 'sk-incu-not-real'), 'a provider API key never reaches the page');
 db()->prepare("INSERT INTO ai_scan_reports (firewall_id, provider, overall_grade, security_score, created_at) VALUES (?, 'incu', '<B>', 73, '2026-11-02 10:00:00')")->execute([$fwAi]);
@@ -253,7 +254,7 @@ $html = $render($fwAi);
 T::ok(str_contains($html, 'Last Scan:</strong> Nov 2, 2026') && str_contains($html, '&lt;B&gt;') && str_contains($html, '73/100')
     && str_contains($html, '/ai_reports.php?report_id=' . $rep), 'the last scan shows date, escaped grade, score and a report link');
 $html = $render("1);alert(document.domain);//");
-T::ok(!str_contains($html, 'alert(document.domain)'), 'a non-numeric firewall id is not written into the onclick handler');
+T::ok(!str_contains($html, 'alert(document.domain)'), 'a non-numeric firewall id is not written into the Run button');
 
 // =================================================================================================================
 T::group('Retired includes render nothing');
