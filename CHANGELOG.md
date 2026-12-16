@@ -6,6 +6,14 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.127.1
+**Released**: December 16, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
+
+### Updated
+- Roadmap: policy deploy/apply/rollback and firewall ACME certificates are graded complete for development. Both are fully coded; what they still lack (a recovery run on a lab device, a comparison with a real os-acme-client export) is validation, which the testing and readiness figures already show. Single sign-on stays substantial because SAML and LDAP are not built.
+
+---
+
 ## Version 3.127.0
 **Released**: December 16, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
 
