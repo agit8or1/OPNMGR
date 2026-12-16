@@ -539,7 +539,7 @@ include __DIR__ . '/inc/header.php';
                                class="form-check-input"
                                name="scan_<?php echo $key; ?>"
                                id="check-<?php echo $key; ?>"
-                               aria-label="<?php echo htmlspecialchars($type['name'] ?? $key); ?>"
+                               aria-label="<?php echo htmlspecialchars($type['label']); ?>"
                                value="1"
                                <?php echo $type['default_checked'] ? 'checked' : ''; ?>
                                <?php echo (!$snyk_available || !$snyk_authenticated) ? 'disabled' : ''; ?>>

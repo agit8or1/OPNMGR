@@ -124,14 +124,6 @@ include __DIR__ . '/inc/header.php';
         </div>
     <?php endif; ?>
 
-    <?php if (false): // Token no longer needed for public repos ?>
-        <div class="alert alert-warning d-none">
-            <i class="fas fa-exclamation-triangle me-2"></i>
-            <strong>REMOVED:</strong> GitHub token no longer required.
-            Configure <code>GITHUB_PAT</code> in your .env file.
-        </div>
-    <?php endif; ?>
-
     <!-- Current Version -->
     <div class="row mb-4">
         <div class="col-md-6">

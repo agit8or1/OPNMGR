@@ -58,6 +58,7 @@ function getChangelogEntries($limit = 10) {
             'changes' => [
                 'FIXED: Closing the command output window on a firewall page left its dark overlay covering the page',
                 'FIXED: AI reports page: an earlier, overridden delete function removed',
+                'FIXED: Security scan checkboxes were announced to screen readers as "code" or "sca" instead of their names',
                 'CODE: Static analysis (PHPStan) raised to level 3; its 32 findings were fixed in the code',
                 'TESTS: CI fails any page whose scripts define the same function twice (the later one silently wins, which caused the 3.126.0 tunnel Kill button bug)',
             ],

@@ -13,6 +13,9 @@ All notable changes to OPNManager are documented here.
 - Firewall details: closing the command output window left its dark overlay over the page (the close handler removed
   only the inner box); the close button now has a type and an accessible name.
 - AI reports: an earlier, overridden `deleteReport` definition removed.
+- Security scan: the scan type checkboxes were announced to screen readers by their internal key (`code`) instead of
+  their label (`Code (SAST)`); found by PHPStan level 4. Dead message and token blocks removed from the Support and
+  System Update pages.
 
 ### Code assurance
 - PHPStan raised from level 2 to level 3 with an empty baseline: the 32 findings were stale return-shape docblocks,

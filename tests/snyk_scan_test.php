@@ -292,6 +292,8 @@ T::ok(str_contains($r['body'], 'Snyk Configuration'), 'admin: the page renders')
 T::ok(str_contains($r['body'], 'Not Configured') && str_contains($r['body'], 'Snyk Not Connected'), 'no token: not configured');
 T::ok(str_contains($r['body'], 'Please configure your Snyk API key'), 'no token: scanning is disabled with a reason');
 T::ok(!str_contains($stubLog(), 'whoami'), 'no token: whoami is not called');
+T::ok(str_contains($r['body'], 'aria-label="Code (SAST)"') && str_contains($r['body'], 'aria-label="Open Source (SCA)"'),
+      'scan type checkboxes are named by their label (they read a missing "name" key and said "code")');
 
 putenv('SNYK_TOKEN=' . $TOKEN);
 $r = call_endpoint('security_scan.php', ['method' => 'GET', 'session' => $admin]);
