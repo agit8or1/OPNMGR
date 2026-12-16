@@ -33,6 +33,11 @@ opnmgr_block_direct_web_access(__FILE__);
  *   php cron/prune_telemetry.php --apply         delete
  *   php cron/prune_telemetry.php --days=30       override telemetry retention
  *   php cron/prune_telemetry.php --log-days=90   override log retention
+ *   php cron/prune_telemetry.php --event-days=365 override gateway / VPN event retention
+ *
+ * Gateway and VPN transition events (firewall_gateway_events, firewall_vpn_events) were never pruned and grow by every
+ * transition. They are kept for event_retention_days (default 365, never below 7), and the newest event of each gateway
+ * and each tunnel is always kept whatever its age: reports read it as the state at the start of their period.
  *
  * @since 3.45.0
  */
@@ -45,10 +50,12 @@ cron_run_begin('prune_telemetry');
 $apply   = in_array('--apply', $argv, true);
 $days    = null;
 $logDays = null;
+$eventDays = null;
 
 foreach ($argv as $arg) {
     if (preg_match('/^--days=(\d+)$/', $arg, $m))     { $days    = (int) $m[1]; }
     if (preg_match('/^--log-days=(\d+)$/', $arg, $m)) { $logDays = (int) $m[1]; }
+    if (preg_match('/^--event-days=(\d+)$/', $arg, $m)) { $eventDays = (int) $m[1]; }
 }
 
 /** A setting, or its default, clamped to something sane. */
@@ -72,7 +79,7 @@ function telemetry_setting(string $name, int $default, int $min = 7, int $max = 
 
 // The settings are clamped to at least 7 days; a command-line override was not, so
 // --days=0 --apply deleted every telemetry row. Same floor for both.
-foreach (['--days' => $days, '--log-days' => $logDays] as $flag => $v) {
+foreach (['--days' => $days, '--log-days' => $logDays, '--event-days' => $eventDays] as $flag => $v) {
     if ($v !== null && $v < 7) {
         fwrite(STDERR, "{$flag} must be at least 7\n");
         cron_run_exit(2, "{$flag}={$v} refused: below the 7-day minimum");
@@ -81,8 +88,9 @@ foreach (['--days' => $days, '--log-days' => $logDays] as $flag => $v) {
 
 $days    = $days    ?? telemetry_setting('telemetry_retention_days', 90);
 $logDays = $logDays ?? telemetry_setting('log_retention_days', 90);
+$eventDays = $eventDays ?? telemetry_setting('event_retention_days', 365);
 
-// table => [timestamp column, retention days]
+// table => [timestamp column, retention days, columns identifying an object whose newest row is always kept]
 $targets = [
     'firewall_system_stats'  => ['recorded_at', $days],
     'firewall_latency'       => ['measured_at', $days],
@@ -94,18 +102,29 @@ $targets = [
     'firewall_block_ports'   => ['day', $days],
     // Customer probe results (3.81.0): a row per check per minute per probe.
     'customer_probe_results' => ['observed_at', telemetry_setting('customer_check_result_retention_days', 14, 1)],
+    // Gateway and VPN transitions: the last event of each object is its current state for reports.
+    'firewall_gateway_events' => ['occurred_at', $eventDays, 'firewall_id, gateway_name'],
+    'firewall_vpn_events'     => ['occurred_at', $eventDays, 'firewall_id, vpn_type, name'],
 ];
 
-printf("Telemetry retention: %d days   Log retention: %d days   Mode: %s\n\n",
-    $days, $logDays, $apply ? 'APPLY' : 'report only');
+printf("Telemetry retention: %d days   Log retention: %d days   Event retention: %d days   Mode: %s\n\n",
+    $days, $logDays, $eventDays, $apply ? 'APPLY' : 'report only');
 
 $totalDeleted = 0;
 $failures = 0;
 
-foreach ($targets as $table => [$column, $retain]) {
+foreach ($targets as $table => $target) {
+    [$column, $retain] = $target;
+    $keepBy = $target[2] ?? null;
+    // Ids that are never deleted: the newest row of each object (read once, before deleting).
+    $keepSql = '';
     try {
+        if ($keepBy !== null) {
+            $keepIds = array_map('intval', db()->query("SELECT MAX(id) FROM `{$table}` GROUP BY {$keepBy}")->fetchAll(PDO::FETCH_COLUMN));
+            $keepSql = $keepIds ? ' AND id NOT IN (' . implode(',', $keepIds) . ')' : '';
+        }
         $stmt = db()->prepare(
-            "SELECT COUNT(*) FROM `{$table}` WHERE `{$column}` < DATE_SUB(NOW(), INTERVAL ? DAY)"
+            "SELECT COUNT(*) FROM `{$table}` WHERE `{$column}` < DATE_SUB(NOW(), INTERVAL ? DAY){$keepSql}"
         );
         $stmt->execute([$retain]);
         $old = (int) $stmt->fetchColumn();
@@ -136,7 +155,7 @@ foreach ($targets as $table => [$column, $retain]) {
     try {
         do {
             $stmt = db()->prepare(
-                "DELETE FROM `{$table}` WHERE `{$column}` < DATE_SUB(NOW(), INTERVAL ? DAY) LIMIT 5000"
+                "DELETE FROM `{$table}` WHERE `{$column}` < DATE_SUB(NOW(), INTERVAL ? DAY){$keepSql} LIMIT 5000"
             );
             $stmt->execute([$retain]);
             $n = $stmt->rowCount();

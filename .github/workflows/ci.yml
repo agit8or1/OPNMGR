@@ -912,6 +912,12 @@ jobs:
       - name: Security review 2026-12-15b regression suite
         run: php tests/security_review_b_test.php
 
+      # Items the 2026-12-15 reviews deferred: Ollama SSRF guard, GeoIP over HTTPS / opt-in, login timing, customer
+      # creation scope, documentation HTML allowlist, nonce CSP, report_run exit code, backup health boundary, event
+      # retention and check-in log sampling.
+      - name: Deferred security and operations items
+        run: php tests/deferred_security_ops_test.php
+
       # api/ endpoint coverage (docs/COVERAGE_GAPS.md): each endpoint driven anonymously, per role and in customer scope,
       # with CSRF, input validation, output shape and no secrets in output. Agent endpoints are signed as the agent
       # signs (replay, stale clock, wrong secret, another firewall's id). Host programs are PATH stand-ins.

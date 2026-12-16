@@ -252,7 +252,7 @@ include __DIR__ . '/inc/header.php';
                                     </select>
                                     <div class="form-text">Sites are managed on the Customers page.</div>
                                 </div>
-                                <script>
+                                <script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
                                 // Only offer sites belonging to the selected customer, so an
                                 // impossible pairing cannot be submitted in the first place.
                                 (function () {
@@ -361,7 +361,7 @@ include __DIR__ . '/inc/header.php';
                                     <div class="small text-muted" id="ookla-status" aria-live="polite"></div>
                                 </div>
                             </div>
-                            <script>
+                            <script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
                             (function () {
                                 var btn = document.getElementById('ookla-find'), list = document.getElementById('ookla-list'),
                                     status = document.getElementById('ookla-status'), input = document.getElementById('ookla-server-id');

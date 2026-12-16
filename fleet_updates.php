@@ -234,7 +234,7 @@ include __DIR__ . '/inc/header.php';
             <strong class="small">Fleet</strong>
             <div class="d-flex gap-2 align-items-center">
                 <select name="ring_filter" class="form-select form-select-sm w-auto" aria-label="Show ring"
-                        onchange="location.href='?ring='+this.value">
+                        data-navigate-param="ring">
                     <option value="">All rings</option>
                     <?php foreach (UPDATE_RINGS as $r): ?>
                         <option value="<?php echo $r; ?>" <?php echo ($_GET['ring'] ?? '') === $r ? 'selected' : ''; ?>>
@@ -365,7 +365,7 @@ include __DIR__ . '/inc/header.php';
     </form>
 </div>
 
-<script>
+<script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
 (function () {
   var all = document.getElementById('selAll');
   if (all) {

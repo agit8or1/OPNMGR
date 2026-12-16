@@ -174,7 +174,7 @@ include __DIR__ . '/inc/header.php';
 </div>
 
 <script type="application/json" id="vpn-diag-config"><?php echo json_encode($cfg, JSON_HEX_TAG | JSON_HEX_AMP); ?></script>
-<script>
+<script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
 (function () {
   var CFG = JSON.parse(document.getElementById('vpn-diag-config').textContent);
   var form = document.getElementById('probe-form'); if (!form) return;

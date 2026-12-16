@@ -91,7 +91,7 @@ $depId = (int)($result['deployment_id'] ?? 0);
       server and remote ID, user name authentication. Android: the strongSwan app, "IKEv2 EAP (Username/Password)".</p>
   </div>
 </section>
-<script>document.getElementById('ira-copy').addEventListener('click', function () { navigator.clipboard && navigator.clipboard.writeText(document.getElementById('ira-password').textContent); });</script>
+<script nonce="<?= htmlspecialchars(csp_nonce()) ?>">document.getElementById('ira-copy').addEventListener('click', function () { navigator.clipboard && navigator.clipboard.writeText(document.getElementById('ira-password').textContent); });</script>
 <?php endif; ?>
 
 <?php if ($depId): ?>

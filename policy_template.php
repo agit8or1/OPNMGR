@@ -428,7 +428,7 @@ include __DIR__ . '/inc/header.php';
                         <input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>">
                         <input type="hidden" name="action" value="set_var">
                         <div class="col-md-2"><label class="form-label small">Variable</label>
-                            <select aria-label="Variable" name="name" class="form-select form-select-sm" onchange="this.form.var_type.value=this.selectedOptions[0].dataset.type">
+                            <select aria-label="Variable" name="name" class="form-select form-select-sm" data-copy-type-to="var_type">
                                 <?php foreach ($content['variables'] as $v): ?><option value="<?php echo $h($v['name']); ?>" data-type="<?php echo $h($v['type']); ?>"><?php echo $h($v['name'] . ' (' . $v['type'] . ')'); ?></option><?php endforeach; ?></select>
                             <input type="hidden" name="var_type" value="<?php echo $h($content['variables'][0]['type']); ?>"></div>
                         <div class="col-md-2"><label class="form-label small">Scope</label>

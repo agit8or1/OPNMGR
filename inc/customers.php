@@ -173,14 +173,37 @@ if (!function_exists('customer_save')) {
 
         try {
             if ($id === null) {
+                // A user limited to some customers (inc/scope.php) who creates one gets it added to their own scope, in
+                // the same transaction: it used to be created outside it, so the creator could neither see nor change
+                // it, and it was reachable only by unrestricted users. Unrestricted users and system contexts stay
+                // unrestricted (no scope row is written for them).
+                if (!function_exists('scope_customer_ids')) {
+                    require_once __DIR__ . '/scope.php';
+                }
+                $creatorScoped = isset($_SESSION['user_id']) && scope_customer_ids() !== null;
                 $cols = implode(',', array_keys($fields));
                 $ph   = implode(',', array_fill(0, count($fields), '?'));
-                db()->prepare("INSERT INTO customers ({$cols}) VALUES ({$ph})")
-                    ->execute(array_values($fields));
-                $id = (int)db()->lastInsertId();
+                $pdo = db();
+                $pdo->beginTransaction();
+                try {
+                    $pdo->prepare("INSERT INTO customers ({$cols}) VALUES ({$ph})")
+                        ->execute(array_values($fields));
+                    $id = (int)$pdo->lastInsertId();
+                    if ($creatorScoped) {
+                        $pdo->prepare('INSERT INTO user_customer_scopes (user_id, customer_id) VALUES (?, ?)')
+                            ->execute([(int)$_SESSION['user_id'], $id]);
+                    }
+                    $pdo->commit();
+                } catch (Throwable $e) {
+                    $pdo->rollBack();
+                    throw $e;
+                }
+                if ($creatorScoped) {
+                    scope_cache_forget();
+                }
                 audit_log('customer.create', [
                     'object_type' => 'customer', 'object_id' => (string)$id, 'customer_id' => $id,
-                    'message' => 'Customer created: ' . $name,
+                    'message' => 'Customer created: ' . $name . ($creatorScoped ? ' (added to the creator\'s customer scope)' : ''),
                 ]);
             } else {
                 $set = implode(' = ?, ', array_keys($fields)) . ' = ?';

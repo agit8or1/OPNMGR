@@ -90,7 +90,7 @@ if (!function_exists('vpn_ipsec_ra_panel')) {
           <textarea class="form-control font-monospace small" id="ipsecra-ca" rows="4" readonly spellcheck="false" aria-label="CA certificate"><?= $h($srv['ca_cert']) ?></textarea>
           <button type="button" class="btn btn-sm btn-secondary mt-2" id="ipsecra-ca-dl"><i class="fas fa-download" aria-hidden="true"></i>Download CA certificate</button>
         </details>
-        <script>
+        <script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
         document.getElementById('ipsecra-ca-dl').addEventListener('click', function () {
           var a = document.createElement('a');
           a.href = URL.createObjectURL(new Blob([document.getElementById('ipsecra-ca').value], { type: 'application/x-x509-ca-cert' }));

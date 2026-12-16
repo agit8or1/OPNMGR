@@ -16,7 +16,7 @@ $changelogEntries = getChangelogEntries(5);
     <div class="page-header">
         <h1>Features and standards</h1>
         <div class="page-actions">
-            <button class="btn btn-primary" onclick="updateDocumentation(event)">
+            <button class="btn btn-primary" id="updateDocsBtn">
                 <i class="fas fa-sync-alt me-2"></i>Update Documentation
             </button>
         </div>
@@ -256,8 +256,9 @@ $changelogEntries = getChangelogEntries(5);
 </div>
 
 
-<script>
+<script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
 const csrfToken = '<?php echo csrf_token(); ?>';
+document.getElementById('updateDocsBtn').addEventListener('click', function (event) { updateDocumentation(event); });
 
 function updateDocumentation(event) {
     const btn = event.currentTarget || event.target;

@@ -254,7 +254,7 @@ include __DIR__ . '/inc/header.php';
             <?php endif; ?>
         </div>
     </div>
-    <script>
+    <script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
     (function () {
         var c = document.getElementById('ccCustomer'), f = document.getElementById('ccFirewall');
         if (!c || !f) return;

@@ -11,8 +11,9 @@
  * them); data-cs-theme carries the choice, so the token stylesheet can follow the OS for "system".
  */
 $opnmgr_asset_v = defined('APP_VERSION') ? rawurlencode(APP_VERSION) : '1';
+require_once __DIR__ . '/csp.php';   // csp_nonce() for the inline script below
 ?>
-<script>
+<script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
 (function () {
   var d = document.documentElement, t = 'system', dn = 'compact', sb = '';
   try {

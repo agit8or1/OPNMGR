@@ -156,23 +156,35 @@ equal the per-device ones.
   the two event-history widgets count 14 days of a never-pruned event table (0.35 to 0.6 s each, a full scan at this
   share of the table) and the bandwidth widget ranks the last hour of traffic samples (0.6 s). A technician's request
   is 0.2 to 0.3 s.
-- **One `system_logs` row per check-in.** `agent_checkin.php` logs every successful check-in: 720 rows a day per
-  firewall, 720,000 a day for 1,000. `logs.php` counts a day of them for its pager (0.5 s). Pruned by
-  `prune_telemetry.php` after the log retention; whether to keep the line is a product decision.
+- **One `system_logs` row per check-in** (acted on after this review, branch `fix/deferred-security-ops`).
+  `agent_checkin.php` logged every successful check-in: 720 rows a day per firewall, 720,000 a day for 1,000, and
+  `logs.php` counted a day of them for its pager (0.5 s). It now logs the first check-in, a change of agent version or
+  WAN address, a firewall coming back from another status, and otherwise one line per firewall per clock hour
+  (`checkin_log_wanted()`, `inc/logging.php`): at most 24 a day per firewall in steady state. The decision reuses the
+  firewall row the check-in already read (two more columns), so it adds no statement. Authentication failures and
+  everything else security-relevant are logged as before.
 - **The alert evaluation is now bound by writes.** Every incident that is still open is raised again on each run:
   `alert_raise()` updates its last-seen time and counter, about 2,500 single-row autocommitted `UPDATE`s plus a
   firewall lookup each at this seed. That is most of the remaining 13 s. Batching them, or one transaction per run,
   changes locking and the incident timeline and needs its own review.
-- **Event tables are never pruned.** `firewall_gateway_events` and `firewall_vpn_events` grow by every transition;
-  adding them to `cron/prune_telemetry.php` would bound them.
+- **Event tables were never pruned** (acted on after this review). `cron/prune_telemetry.php` now prunes
+  `firewall_gateway_events` and `firewall_vpn_events` after `event_retention_days` (default 365, never below 7;
+  `--event-days=N` overrides), always keeping the newest event of each gateway and each tunnel, which reports read as
+  the state at the start of their period. The keep-list is read once per table; `firewall_vpn_events` has no index on
+  `occurred_at` (dropped above as useless to its readers), so its prune scans the table once per 5,000-row batch at
+  night. Not measured at fleet scale.
 - **Hourly and six-hourly jobs are per firewall by nature.** `cron/policy_compliance.php` (6,003 statements, 4 s,
   parses each firewall's latest backup) and `cron/exposure_assess.php` (13,970 statements, 7 s) do real work per
   firewall; at their cadence that is acceptable. They could reuse `security_profiles_for_firewalls()`.
 - **Settings are read one by one** (7 `SELECT value FROM settings WHERE name = ?` per check-in, about 2,500 per
   evaluation run in `send_email_alert()`). A per-request settings cache would remove them, but several pages save a
   setting and read it back in the same request; it needs care.
-- **Telemetry retention is still not scheduled on the maintainer's installation** (see CODE_ASSURANCE.md). With the
-  new indexes the prune is cheap to run.
+- **Telemetry retention scheduling.** This review said it was not scheduled on the maintainer's installation; the
+  roadmap (`install.cron`) records it added to the www-data crontab on 2026-12-12 and CODE_ASSURANCE.md ("Remaining
+  exceptions") as checked there on 2026-12-15, so this line was out of date. The branch that added event retention did
+  not inspect the host. `deploy/opnmanager.cron` has carried
+  the daily `--apply` line since 3.82.0 (now pinned by `tests/deferred_security_ops_test.php`); a host crontab is
+  updated from it by hand. Where that line runs, the event-table retention above needs no crontab change.
 
 ## Agent side (estimated from the code, not measured)
 

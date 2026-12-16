@@ -102,7 +102,7 @@ $depId = (int)($result['deployment_id'] ?? 0);
     </div>
   </div>
 </div>
-<script>
+<script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
 (function () {
   var text = document.getElementById('ov-config').value;
   var file = <?= json_encode(preg_replace('/[^A-Za-z0-9._-]+/', '-', $clientName ?: 'client') . '.ovpn') ?>;

@@ -235,7 +235,7 @@ $diagram = function (array $pv, string $layoutJson = '') use ($h): string {
         <input type="hidden" name="csrf" value="<?= $h($csrf) ?>"><input type="hidden" name="design_id" value="<?= (int)$d['id'] ?>">
         <button class="btn btn-sm btn-outline-secondary" name="action" value="delete_design">Delete</button></form><?php endif; ?></li>
   <?php endforeach; ?></ul><?php endif; ?></section>
-<script>
+<script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
 (function () {
   // 3.114.0: drag sites to rearrange the diagram (the layout is saved with the design); in a partial mesh, select two
   // sites to add or remove the link between them in the Pairs list.

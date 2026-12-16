@@ -177,4 +177,24 @@ function cleanup_old_logs($days = 30) {
         return 0;
     }
 }
-?>
+
+/**
+ * Whether a successful agent check-in is worth a system_logs line. Every check-in used to write one: 720 rows a day per
+ * firewall, 720,000 a day at 1,000 firewalls, nearly all identical. Now: the first check-in, a change of agent version
+ * or WAN address, a firewall that was not online (back from offline), and otherwise one per firewall per clock hour
+ * (the first check-in in an hour the previous one was not in), so the log still shows a firewall checking in.
+ *
+ * @param array<string, mixed>|null $prev the firewalls row before this check-in (agent_version, wan_ip, last_checkin_ts)
+ */
+function checkin_log_wanted(?array $prev, string $agentVersion, string $wanIp, string $prevStatus, int $now, int $interval = 3600): bool {
+    if ($prev === null || empty($prev['last_checkin_ts'])) {
+        return true;
+    }
+    if ((string)($prev['agent_version'] ?? '') !== $agentVersion || (string)($prev['wan_ip'] ?? '') !== $wanIp) {
+        return true;
+    }
+    if (!in_array($prevStatus, ['online', 'updating', 'update_pending'], true)) {
+        return true;
+    }
+    return intdiv((int)$prev['last_checkin_ts'], $interval) !== intdiv($now, $interval);
+}

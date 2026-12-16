@@ -62,7 +62,10 @@ check('discovery asks the provider directly',
     str_contains($api, 'api.openai.com/v1/models') && str_contains($api, 'api.anthropic.com/v1/models'),
     'the provider always knows what it serves today');
 check('a local Ollama is supported without a key',
-    str_contains($api, '/api/tags') && str_contains($api, "provider !== 'ollama'"));
+    // Since the deferred review items the Ollama branch returns before the key check and falls back to OLLAMA_HOST.
+    str_contains($api, '/api/tags') && str_contains($api, "getenv('OLLAMA_HOST')")
+    && strpos($api, "if (\$provider === 'ollama')") !== false
+    && strpos($api, "if (\$provider === 'ollama')") < strpos($api, "if (\$api_key === '')"));
 
 // --- the key must not leak ----------------------------------------------------
 

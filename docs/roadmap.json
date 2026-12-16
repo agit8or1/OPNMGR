@@ -192,6 +192,13 @@
       "tests": ["tests/alerting_test.php"]
     },
     {
+      "id": "health.event_retention", "category": "health", "title": "Retention for gateway and VPN event tables; one check-in log line per hour",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "cron/prune_telemetry.php prunes firewall_gateway_events and firewall_vpn_events after event_retention_days (default 365, never below 7, --event-days overrides), keeping the newest event of each gateway and tunnel for reports. agent_checkin.php writes its INFO line on the first check-in, a version or WAN address change, a return from another status, and otherwise once per firewall per clock hour, instead of on every check-in (720 a day per firewall). scripts/check_backup_health.php counts a failed upload in the same second as the last success. Not measured at fleet scale; not yet run on production.",
+      "implementation": ["cron/prune_telemetry.php", "inc/logging.php", "agent_checkin.php", "scripts/check_backup_health.php"],
+      "tests": ["tests/deferred_security_ops_test.php"]
+    },
+    {
       "id": "backup.scheduled", "category": "backup", "title": "Scheduled configuration backups",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
       "note": "Nightly backups of both production firewalls with integrity hashes and backup health checks. REGRESSION 2026-11-06 to 2026-12-13: from 3.79.0 the platform gate refused the nightly 'backup_upload' action (never mapped to a capability), so no scheduled backup reached disk for 37 days on either production firewall; the health check saw it but every job was recorded as ok. Fixed in 3.100.1 (action mapped to config.backup; job failures recorded) with tests/job_outcome_test.php. Confirmed on production 2026-12-14: the 01:00 nightly run stored and validated a backup for both firewalls (file sizes and SHA-256 match the recorded values), so readiness is restored. Test coverage work of 2026-12-15 found the 02:00 second pass (cron/nightly_backups.php) skipped any firewall with a backups row that day, including the row the 01:00 run creates when it queues the upload, so a rejected upload was never retried; it now counts only a stored backup. tests/backup_jobs_test.php runs both jobs as processes and asserts failures are recorded as failures.",
@@ -469,9 +476,9 @@
     {
       "id": "ai.scan", "category": "ai", "title": "On-demand AI configuration and log analysis",
       "scope": "current", "development": "complete", "testLevel": "unit", "validation": "production", "readiness": "ready",
-      "note": "Run on the production firewalls. Off by default; nothing leaves the server until a provider is configured.",
-      "implementation": ["api/ai_scan.php", "log_analysis.php", "scripts/fetch_logs.php"],
-      "tests": ["tests/log_analysis_detail_test.php", "tests/ai_scan_findings_test.php"],
+      "note": "Run on the production firewalls. Off by default; nothing leaves the server until a provider is configured. Deferred review fix: the Ollama endpoint (scan, report summaries, model list) goes through the integrations SSRF guard (inc/ai_ollama.php); a loopback or LAN Ollama needs the opt-in ai_ollama_allow_private on Settings > AI, link-local and metadata stay refused. Not yet run on production.",
+      "implementation": ["api/ai_scan.php", "log_analysis.php", "scripts/fetch_logs.php", "inc/ai_ollama.php"],
+      "tests": ["tests/log_analysis_detail_test.php", "tests/ai_scan_findings_test.php", "tests/deferred_security_ops_test.php"],
       "docs": "docs/AI_LOG_ANALYSIS_IMPLEMENTATION.md"
     },
     {
@@ -555,9 +562,9 @@
     {
       "id": "msp.scopes", "category": "msp", "title": "Limit staff to particular customers",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "Since 3.82.0 scopes are assigned on the user edit page (audited) and enforced on incidents, fleet updates and campaigns, log analysis, AI reports and the customer list and dropdowns, as well as firewall pages, tunnels and the command log. No scoped user exists on the maintainer's installation. 3.119.0 (security review 2026-12-15): enforced on every id-taking page and API endpoint (backups, commands, diagnostics, charts, updates, tunnels, AI reports and settings, customers), on the fleet list, search, monitor, health, audit log, bulk operations, config search and drift, policy template assignments and variables, saved VPN designs and emergency blocks; out-of-scope objects answer like missing ones.",
+      "note": "Since 3.82.0 scopes are assigned on the user edit page (audited) and enforced on incidents, fleet updates and campaigns, log analysis, AI reports and the customer list and dropdowns, as well as firewall pages, tunnels and the command log. No scoped user exists on the maintainer's installation. 3.119.0 (security review 2026-12-15): enforced on every id-taking page and API endpoint (backups, commands, diagnostics, charts, updates, tunnels, AI reports and settings, customers), on the fleet list, search, monitor, health, audit log, bulk operations, config search and drift, policy template assignments and variables, saved VPN designs and emergency blocks; out-of-scope objects answer like missing ones. Deferred review fix: a scoped user who creates a customer gets it added to their own scope in the same transaction (administrators and unrestricted users get no row).",
       "implementation": ["inc/scope.php", "edit_user.php", "inc/customers.php", "inc/alerting.php", "inc/fleet_updates.php"],
-      "tests": ["tests/scope_pages_test.php", "tests/endpoint_authz_test.php", "tests/role_gate_behaviour_test.php", "tests/scope_api_test.php", "tests/scope_lists_test.php"]
+      "tests": ["tests/scope_pages_test.php", "tests/endpoint_authz_test.php", "tests/role_gate_behaviour_test.php", "tests/scope_api_test.php", "tests/scope_lists_test.php", "tests/deferred_security_ops_test.php"]
     },
     {
       "id": "msp.reports", "category": "msp", "title": "Customer service reports (HTML, PDF, CSV)",
@@ -570,9 +577,9 @@
     {
       "id": "msp.report_delivery", "category": "msp", "title": "Report schedules, delivery, share links and AI summaries",
       "scope": "current", "development": "complete", "testLevel": "unit", "validation": "none", "readiness": "not_ready",
-      "note": "All four are off by default; email carries a link, not an attachment.",
+      "note": "All four are off by default; email carries a link, not an attachment. Deferred review fix: cron/report_run.php exits 1 when a job or delivery fails permanently (it exited 0).",
       "implementation": ["report_share.php", "cron/report_run.php"],
-      "tests": ["tests/report_jobs_test.php", "tests/report_web_test.php"],
+      "tests": ["tests/report_jobs_test.php", "tests/report_web_test.php", "tests/deferred_security_ops_test.php"],
       "docs": "docs/CUSTOMER_REPORTS.md"
     },
     {
@@ -713,9 +720,9 @@
     {
       "id": "security.lockout", "category": "security", "title": "Login and two-factor lockout",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "Per (username, address) with an address-wide limit, two-factor attempts counted (3.81.3). No other endpoint is rate-limited.",
-      "implementation": ["inc/brute_force_protection.php", "login.php"],
-      "tests": ["tests/hardening_3_81_3_test.php"]
+      "note": "Per (username, address) with an address-wide limit, two-factor attempts counted (3.81.3). No other endpoint is rate-limited. Deferred review fix: every login attempt costs exactly one password_verify(), against a constant dummy hash for unknown user names (auth_password_verify in inc/auth.php); unknown names are still locked out.",
+      "implementation": ["inc/brute_force_protection.php", "login.php", "inc/auth.php"],
+      "tests": ["tests/hardening_3_81_3_test.php", "tests/deferred_security_ops_test.php"]
     },
     {
       "id": "security.totp_replay", "category": "security", "title": "TOTP replay protection",
@@ -792,9 +799,9 @@
     {
       "id": "ui.docs", "category": "ui", "title": "In-app documentation",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
-      "note": "One viewer (doc_viewer.php), used on the maintainer's installation. Since 3.82.0 the guide builder upserts and create_admin.php runs it, so clean installs get the guide, and view_doc.php (untracked root notes) is gone.",
-      "implementation": ["doc_viewer.php", "documentation.php", "scripts/build_user_documentation.php"],
-      "tests": ["tests/user_documentation_test.php"]
+      "note": "One viewer (doc_viewer.php), used on the maintainer's installation. Since 3.82.0 the guide builder upserts and create_admin.php runs it, so clean installs get the guide, and view_doc.php (untracked root notes) is gone. Deferred review fix: both renderers pass Markdown through an HTML allowlist (doc_render_markdown / doc_sanitize_html in inc/documentation_helper.php): no script, frames, handlers or javascript: URLs. Not yet viewed on production with the shipped pages.",
+      "implementation": ["doc_viewer.php", "documentation.php", "scripts/build_user_documentation.php", "inc/documentation_helper.php"],
+      "tests": ["tests/user_documentation_test.php", "tests/deferred_security_ops_test.php"]
     },
     {
       "id": "ui.accessibility", "category": "ui", "title": "Accessibility review (keyboard, contrast, screen readers)",
@@ -926,6 +933,13 @@
       "note": "3.110.2: only queue_firewall_command() inserts into firewall_commands; a CI suite scans every tracked PHP file. New catalogue actions ssh_key_deploy (validated public key, quoted by opnmgr_authorized_key_command) and ssh_host_keys (read-only); speed tests are structured speedtest_run commands. Converted: reboot, agent reset (whose old script restarted nothing), the hourly stale-agent reset (was: kill every process named *agent*, delete /usr/local/bin/*agent*), the tunnel monitor key re-deploy (was: addslashes in double quotes, every two minutes; now one per 30 minutes), key deployment, host-key pinning, four speed-test paths. Removed as unused: api/check_firewall_health.php, api/auto_onboard_firewall.php, api/queue_os_update.php, api/tunnel_close.php, cleanup_agents.php and six CLI debug scripts. Not yet exercised on production.",
       "implementation": ["inc/agent_commands.php", "inc/speedtest.php", "api/reboot_firewall.php", "api/reset_agent.php", "cron/tunnel_health_monitor.php", "scripts/auto_reset_stale_agents.php", "scripts/manage_ssh_keys.php", "scripts/pin_host_keys.php"],
       "tests": ["tests/command_queue_routing_test.php"]
+    },
+    {
+      "id": "security.csp_nonce", "category": "security", "title": "Script Content-Security-Policy without unsafe-inline (per-request nonce)",
+      "scope": "current", "development": "substantial", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "inc/csp.php: 80 of the 103 pages that use inc/header.php are sent script-src self plus a per-request nonce, without unsafe-inline, with object-src none and base-uri self; their inline scripts carry the nonce. The 23 pages listed in CSP_INLINE_LEGACY_PAGES still use inline event handlers (139 handler attributes with their shared includes) and keep unsafe-inline, with the strict policy sent as report-only. The suite derives the list from the source in both directions and renders every strict page. Substantial, not complete: those 23 pages are not converted (nine small pages were converted, their handlers replaced by listeners and assets/js/page_actions.js), and the standalone pages (login.php, verify2fa.php, monitor.php, firewall_proxy_ondemand.php, admin/reset_agent.php) send no CSP. Not yet run on production.",
+      "implementation": ["inc/csp.php", "inc/header.php", "inc/head_assets.php", "assets/js/page_actions.js"],
+      "tests": ["tests/deferred_security_ops_test.php", "tests/design_system_test.php"]
     },
     {
       "id": "agent.shell_quality", "category": "agent", "title": "Agent shell script: clear the ShellCheck baseline",
@@ -1139,9 +1153,9 @@
     {
       "id": "msp.map_location", "category": "msp", "title": "Firewall map location from the site or customer address",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "3.90.1: precedence manual > site address > customer address > WAN-IP geolocation, recorded per firewall; addresses geocoded with OpenStreetMap Nominatim (cached, 1 request/second, off switch address_geocoding_enabled); saving a customer or site address or assigning a firewall relocates it; manual or automatic on the firewall edit page and API. Simulated geocoder in tests; not yet confirmed on the production installation. 3.94.0: the map endpoint applies customer scope (it returned every firewall's hostname and WAN address to any signed-in user) and caches IP geolocation, including failures, with at most 3 remote lookups per request. 3.100.2: the management server's own map location can be set on Settings (from a site's address, an address, or coordinates; automatic GeoIP otherwise).",
+      "note": "3.90.1: precedence manual > site address > customer address > WAN-IP geolocation, recorded per firewall; addresses geocoded with OpenStreetMap Nominatim (cached, 1 request/second, off switch address_geocoding_enabled); saving a customer or site address or assigning a firewall relocates it; manual or automatic on the firewall edit page and API. Simulated geocoder in tests; not yet confirmed on the production installation. 3.94.0: the map endpoint applies customer scope (it returned every firewall's hostname and WAN address to any signed-in user) and caches IP geolocation, including failures, with at most 3 remote lookups per request. 3.100.2: the management server's own map location can be set on Settings (from a site's address, an address, or coordinates; automatic GeoIP otherwise). Deferred review fix: WAN-IP geolocation is off by default (geoip_lookup_mode); https uses pro.ip-api.com with an encrypted key, plain http is an explicit opt-in. With it off, firewalls without a manual, site or customer location are not placed by IP and the server uses its configured location.",
       "implementation": ["inc/firewall_location.php", "inc/geoip.php", "api/get_map_locations.php", "api/set_firewall_location.php", "database/migrations/0043_firewall_locations.sql"],
-      "tests": ["tests/firewall_location_test.php"]
+      "tests": ["tests/firewall_location_test.php", "tests/deferred_security_ops_test.php"]
     },
     {
       "id": "ui.design_system", "category": "ui", "title": "MSPZero shared design system (tokens, palette, type, components)",

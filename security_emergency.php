@@ -168,5 +168,5 @@ include __DIR__ . '/inc/header.php';
   </div>
   <?php endif; ?>
 </section>
-<?php if ($pending): ?><script>opnmgrEvery(function () { location.reload(); }, 15000);</script><?php endif; ?>
+<?php if ($pending): ?><script nonce="<?= htmlspecialchars(csp_nonce()) ?>">opnmgrEvery(function () { location.reload(); }, 15000);</script><?php endif; ?>
 <?php include __DIR__ . '/inc/footer.php'; ?>

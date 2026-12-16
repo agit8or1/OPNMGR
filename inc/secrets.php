@@ -34,6 +34,7 @@ if (!function_exists('opnmgr_secret_settings')) {
             'webhook_secret',
             'snyk_token',
             'sso_oidc_client_secret',
+            'geoip_ipapi_key',
         ];
     }
 }

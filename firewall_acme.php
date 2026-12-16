@@ -223,7 +223,7 @@ include __DIR__ . '/inc/header.php';
   <div><button class="btn btn-outline-danger" type="submit" name="action" value="remove"><i class="fas fa-trash" aria-hidden="true"></i>Plan removal</button></div>
 </form>
 <?php endif; ?>
-<script>
+<script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
 (function () {
   const sel = document.getElementById('acme-provider');
   const sync = () => document.querySelectorAll('[data-acme-provider]').forEach(el => { el.disabled = el.dataset.acmeProvider !== sel.value; });

@@ -125,7 +125,7 @@ if (!function_exists('vpn_firewall_panel')) {
           </table>
         </div>
         <?php if ($canAlert): ?>
-        <script>
+        <script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
         (function () {
           var csrf = <?= json_encode(function_exists('csrf_token') ? csrf_token() : '') ?>;
           function send(box, choice) {

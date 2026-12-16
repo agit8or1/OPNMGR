@@ -382,13 +382,32 @@ function getUserById($userId) {
     return $stmt->fetch();
 }
 
+/**
+ * A bcrypt hash (PHP's PASSWORD_DEFAULT, cost 10) of a random value nobody knows. An unknown user name, or an account
+ * whose stored password is not a hash (single sign-on only), is verified against it, so every login attempt costs one
+ * full password hash and the response time does not tell whether the user name exists. tests/deferred_security_ops_test.php
+ * checks it matches what password_hash() makes today.
+ */
+const AUTH_DUMMY_PASSWORD_HASH = '$2y$10$EMeUa/zHKVG5xGjrkENJWu0pu5a45rUDv7Y2zClcbVal0.2OlwmFm';
+
+/**
+ * The one password check of a login: exactly one password_verify() whether or not the account exists. The count of
+ * verifications in this process is kept in $GLOBALS['OPNMGR_AUTH_VERIFY_COUNT'] (read by the tests).
+ */
+function auth_password_verify(string $password, ?string $hash): bool {
+    $GLOBALS['OPNMGR_AUTH_VERIFY_COUNT'] = (int)($GLOBALS['OPNMGR_AUTH_VERIFY_COUNT'] ?? 0) + 1;
+    $real = $hash !== null && $hash !== '' && password_get_info($hash)['algo'] !== null;
+    $ok = password_verify($password, $real ? $hash : AUTH_DUMMY_PASSWORD_HASH);
+    return $real && $ok;
+}
+
 function login($username, $password) {
     $pdo = db();
     $stmt = $pdo->prepare("SELECT * FROM users WHERE username = ?");
     $stmt->execute([$username]);
     $user = $stmt->fetch();
-    // Verified once: each call costs a full password hash.
-    $passwordOk = $user && password_verify($password, $user['password']);
+    // Verified once, for known and unknown user names alike: each call costs a full password hash.
+    $passwordOk = auth_password_verify((string)$password, $user ? (string)$user['password'] : null) && $user;
 
     // users.is_active has existed in the schema without a single line reading
     // it. Setting it to 0 looked like disabling an account and did nothing at

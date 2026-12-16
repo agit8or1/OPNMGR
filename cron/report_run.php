@@ -34,8 +34,10 @@ $line = sprintf('schedules=%s queued=%d deduped=%d | jobs processed=%d ok=%d ret
     $sched['enabled'] ? 'on' : 'off', $sched['queued'], $sched['deduped'], $work['processed'], $work['succeeded'], $work['retry'], $work['failed'],
     $deliv['sent'], $deliv['retry'], $deliv['failed']);
 if ($verbose || $work['failed'] || $deliv['failed']) { echo date('Y-m-d H:i:s') . '  ' . $line . "\n"; }
-// A permanently failed job must be visible on the scheduled-jobs page, not only in the reports list.
+// A permanently failed job must be visible on the scheduled-jobs page, not only in the reports list, and to whatever
+// runs this from cron: the exit code is 1 (it used to be 0, so a wrapper or monitor saw success). Retries are not
+// failures.
 if ($work['failed'] > 0 || $deliv['failed'] > 0) {
-    // Registered after cron_run_begin's handler, so it runs last and its "failed" wins.
-    register_shutdown_function(static function () use ($line): void { cron_run_finish('report_run', false, $line); });
+    cron_run_exit(1, $line);
 }
+exit(0);

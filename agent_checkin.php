@@ -238,7 +238,7 @@ try {
     // Update the main firewalls table with all the collected information
     // If agent sends empty values, preserve existing data in DB
     // This prevents good data from being overwritten when agent restarts or has collection issues
-    $preserve_stmt = db()->prepare('SELECT wan_ip, lan_ip, ipv6_address, version, uptime FROM firewalls WHERE id = ?');
+    $preserve_stmt = db()->prepare('SELECT wan_ip, lan_ip, ipv6_address, version, uptime, agent_version, UNIX_TIMESTAMP(last_checkin) AS last_checkin_ts FROM firewalls WHERE id = ?');
     $preserve_stmt->execute([$firewall_id]);
     $existing = $preserve_stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -320,8 +320,9 @@ try {
     
     if (!$result2) {
         error_log("Failed to update firewall_agents table for firewall $firewall_id: " . print_r($stmt->errorInfo(), true));
-    } else {
-        // Log successful checkin
+    } elseif (checkin_log_wanted(is_array($existing) ? $existing : null, (string)$agent_version, (string)$wan_ip, $current_status, time())) {
+        // One line per firewall per hour, and whenever the agent version, the WAN address or the status changed: it
+        // used to be one row per check-in (720 a day per firewall). Authentication failures are logged elsewhere.
         log_info('agent', "Agent checkin: firewall_id=$firewall_id, type=$agent_type, version=$agent_version, wan_ip=$wan_ip", null, $firewall_id);
     }
 
