@@ -122,10 +122,8 @@ $post('firewall_capabilities.php', $admin, ['csrf' => $csrf, 'toggle_lab' => 1],
 T::ok(!in_array($fwA, platform_lab_firewall_ids(), true), 'and the same button removes the designation');
 
 // ---------------------------------------------------------------------------------------------------------------
-T::group('platform_compatibility.php and policy_compliance.php: scoped lists');
-$p = $get('platform_compatibility.php', $tech)['body'];
-T::ok(str_contains($p, '__covpg_fw_acme') && !str_contains($p, '__covpg_fw_birch'), 'the compatibility list shows only Acme firewalls to the Acme technician');
-T::ok(str_contains($get('platform_compatibility.php', $admin)['body'], '__covpg_fw_birch'), 'an administrator sees Birch too');
+// platform_compatibility.php was removed in 3.123.0 at the maintainer's request.
+T::group('policy_compliance.php: scoped evaluation');
 $r = $post('policy_compliance.php', $tech, ['csrf' => $csrf, 'firewall_id' => $fwB]);
 T::ok(str_contains($r['body'], 'Evaluated 0 firewall(s).'), "the technician cannot evaluate Birch's firewall by id");
 $r = $post('policy_compliance.php', $tech, ['csrf' => $csrf, 'firewall_id' => $fwA]);

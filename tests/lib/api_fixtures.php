@@ -23,7 +23,7 @@ if (strpos((string)db()->query('SELECT DATABASE()')->fetchColumn(), 'opnsense_fw
 const API_FX_PW = 'api-coverage horse battery 41';
 const API_FX_CSRF = 'c0ffee0000000000000000000000000000000000000000000000000000c0ffee';
 
-/** @var array<string, array> */
+// Shared fixture registry: users, customers, firewalls, settings, dirs and SQL to undo, each a list.
 $GLOBALS['API_FX'] = ['users' => [], 'customers' => [], 'firewalls' => [], 'settings' => [], 'dirs' => [], 'sql' => []];
 
 function api_fx_tag(): string {

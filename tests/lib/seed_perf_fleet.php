@@ -99,9 +99,9 @@ if (isset($opt['reset']) || isset($opt['reset-only'])) {
 // A numbers table for set-based inserts (a temporary table may be referenced once per statement, which is all we need).
 $samples = $hours * 60 / $interval;
 $seqMax = max($N, (int)$samples, 4 * max(1, (int)($opt['event-days'] ?? 90)), 1000);
-$pdo->exec('CREATE TEMPORARY TABLE perf_seq (n INT NOT NULL PRIMARY KEY) ENGINE=InnoDB');
+$pdo->exec('CREATE TEMPORARY TABLE tmp_perf_seq (n INT NOT NULL PRIMARY KEY) ENGINE=InnoDB');
 for ($i = 0; $i < $seqMax; $i += 5000) {
-    $pdo->exec('INSERT INTO perf_seq (n) VALUES (' . implode('),(', range($i, min($seqMax, $i + 5000) - 1)) . ')');
+    $pdo->exec('INSERT INTO tmp_perf_seq (n) VALUES (' . implode('),(', range($i, min($seqMax, $i + 5000) - 1)) . ')');
 }
 
 // Customers, two sites each, tags.
@@ -160,26 +160,26 @@ $pdo->exec("INSERT INTO firewall_gateways (firewall_id, name, interface, address
             SELECT f.id, IF(s.n = 0, 'WAN_DHCP', 'WAN2_GW'), IF(s.n = 0, 'igc0', 'igc2'), CONCAT('203.0.113.', 1 + (f.id + s.n) % 250),
                    CONCAT('192.0.2.', 1 + s.n), IF((f.id + s.n) % 37 = 0, 'down', 'online'), 5 + (f.id % 40), 1.5, IF((f.id + s.n) % 37 = 0, 100, 0),
                    s.n = 0, 255 - s.n
-            FROM firewalls f JOIN perf_seq s ON s.n < 2 WHERE {$range}");
+            FROM firewalls f JOIN tmp_perf_seq s ON s.n < 2 WHERE {$range}");
 $pdo->exec("INSERT INTO firewall_vpn_tunnels (firewall_id, vpn_type, name, peer, endpoint, status, enabled, latest_handshake, rx_bytes, tx_bytes)
             SELECT f.id, ELT(s.n + 1, 'wireguard', 'ipsec', 'openvpn'), ELT(s.n + 1, 'wg0:example.net_DC', 'con1', 'ovpns1'), CONCAT('peer-', s.n),
                    CONCAT('198.51.100.', 1 + (f.id + s.n) % 250, ':51820'), IF((f.id + s.n) % 13 = 0, 'down', 'up'), 1,
                    IF(s.n = 0, NOW() - INTERVAL (f.id % 100) SECOND, NULL), f.id * 1000, f.id * 700
-            FROM firewalls f JOIN perf_seq s ON s.n < 3 WHERE {$range}");
+            FROM firewalls f JOIN tmp_perf_seq s ON s.n < 3 WHERE {$range}");
 $pdo->exec("INSERT INTO firewall_services (firewall_id, name, description, running, enabled)
             SELECT f.id, ELT(s.n + 1, 'configd', 'cron', 'dhcpd', 'dpinger', 'ntpd', 'openssh', 'pf', 'syslog-ng', 'unbound', 'wireguard',
                    'strongswan', 'openvpn', 'suricata', 'monit', 'lighttpd', 'radvd', 'kea', 'haproxy', 'zabbix_agentd', 'crowdsec'),
                    'service', (f.id + s.n) % 29 <> 0, 1
-            FROM firewalls f JOIN perf_seq s ON s.n < 20 WHERE {$range}");
+            FROM firewalls f JOIN tmp_perf_seq s ON s.n < 20 WHERE {$range}");
 $pdo->exec("INSERT INTO firewall_certificates (firewall_id, refid, name, issuer, subject, cert_type, not_before, not_after, days_remaining, in_use)
             SELECT f.id, CONCAT('perf', s.n), ELT(s.n + 1, 'Web GUI', 'OpenVPN server', 'IPsec', 'Old cert'), 'CN=perf-ca.example.net',
                    CONCAT('CN=fw', f.id, '.example.net'), 'server', NOW() - INTERVAL 300 DAY, NOW() + INTERVAL ((f.id * 7 + s.n * 40) % 400) - 5 DAY,
                    ((f.id * 7 + s.n * 40) % 400) - 5, IF(s.n = 3, NULL, ELT(s.n + 1, 'webgui', 'openvpn', 'ipsec'))
-            FROM firewalls f JOIN perf_seq s ON s.n < 4 WHERE {$range}");
+            FROM firewalls f JOIN tmp_perf_seq s ON s.n < 4 WHERE {$range}");
 $pdo->exec("INSERT INTO firewall_dns_health (firewall_id, ok, response_ms, checks, failing_since, checked_at)
             SELECT f.id, f.id % 50 <> 0, 12, '[]', IF(f.id % 50 = 0, NOW() - INTERVAL 1 HOUR, NULL), NOW() FROM firewalls f WHERE {$range}");
 $pdo->exec("INSERT INTO firewall_package_updates (firewall_id, name, current_version, new_version, checked_at)
-            SELECT f.id, ELT(s.n + 1, 'opnsense', 'unbound', 'openssl'), '1.0', '1.1', NOW() FROM firewalls f JOIN perf_seq s ON s.n < f.id % 4 WHERE {$range}");
+            SELECT f.id, ELT(s.n + 1, 'opnsense', 'unbound', 'openssl'), '1.0', '1.1', NOW() FROM firewalls f JOIN tmp_perf_seq s ON s.n < f.id % 4 WHERE {$range}");
 $pdo->exec("INSERT INTO firewall_carp (firewall_id, vhid, interface, address, state, advskew, advbase)
             SELECT f.id, '1', 'igc1', CONCAT('192.0.2.', 100 + f.id % 100), IF(f.id % 2, 'MASTER', 'BACKUP'), 0, 1 FROM firewalls f WHERE {$range} AND f.id % 10 = 0");
 $say('current state: tags, agents, gateways, VPN tunnels, services, certificates, DNS, packages, CARP');
@@ -189,20 +189,20 @@ if ($samples > 0) {
     $pdo->exec("INSERT INTO firewall_system_stats (firewall_id, recorded_at, cpu_load_1min, cpu_load_5min, cpu_load_15min, memory_total_mb, memory_used_mb,
                     memory_percent, disk_total_gb, disk_used_gb, disk_percent, cpu_percent)
                 SELECT f.id, NOW() - INTERVAL (s.n * {$interval}) MINUTE, 0.4, 0.3, 0.2, 8192, 3000 + (s.n % 500), 37 + (s.n % 5), 120, 30, 25, (f.id + s.n) % 100
-                FROM firewalls f JOIN perf_seq s ON s.n < {$samples} WHERE {$range}");
+                FROM firewalls f JOIN tmp_perf_seq s ON s.n < {$samples} WHERE {$range}");
     $say('system stats');
     $pdo->exec("INSERT INTO firewall_traffic_stats (firewall_id, recorded_at, wan_interface, bytes_in, bytes_out, packets_in, packets_out)
                 SELECT f.id, NOW() - INTERVAL (s.n * {$interval}) MINUTE, 'igc0', 1e9 - s.n * 1e5, 5e8 - s.n * 5e4, 1e6, 5e5
-                FROM firewalls f JOIN perf_seq s ON s.n < {$samples} WHERE {$range}");
+                FROM firewalls f JOIN tmp_perf_seq s ON s.n < {$samples} WHERE {$range}");
     $say('traffic stats');
     $pdo->exec("INSERT INTO firewall_latency (firewall_id, latency_ms, measured_at)
                 SELECT f.id, 5 + (f.id + s.n) % 30, NOW() - INTERVAL (s.n * {$interval}) MINUTE
-                FROM firewalls f JOIN perf_seq s ON s.n < {$samples} WHERE {$range}");
+                FROM firewalls f JOIN tmp_perf_seq s ON s.n < {$samples} WHERE {$range}");
     $say('latency');
     $pdo->exec("INSERT INTO system_logs (timestamp, level, category, message, firewall_id)
                 SELECT NOW() - INTERVAL (s.n * {$interval}) MINUTE, 'INFO', 'agent',
                        CONCAT('Agent checkin: firewall_id=', f.id, ', type=primary, version=1.9.3, wan_ip=', f.wan_ip), f.id
-                FROM firewalls f JOIN perf_seq s ON s.n < {$samples} WHERE {$range}");
+                FROM firewalls f JOIN tmp_perf_seq s ON s.n < {$samples} WHERE {$range}");
     $say('system log (one line per check-in)');
 }
 
@@ -211,10 +211,10 @@ $days = max(1, (int)($opt['event-days'] ?? 90));
 $pdo->exec("INSERT INTO firewall_gateway_events (firewall_id, gateway_name, from_status, to_status, latency_ms, loss_percent, occurred_at)
             SELECT f.id, 'WAN_DHCP', IF(s.n % 2, 'down', 'online'), IF(s.n % 2, 'online', 'down'), 20, IF(s.n % 2, 0, 100),
                    NOW() - INTERVAL (s.n * 6 + f.id % 6) HOUR
-            FROM firewalls f JOIN perf_seq s ON s.n < 4 * {$days} WHERE {$range}");
+            FROM firewalls f JOIN tmp_perf_seq s ON s.n < 4 * {$days} WHERE {$range}");
 $pdo->exec("INSERT INTO firewall_vpn_events (firewall_id, vpn_type, name, from_status, to_status, occurred_at)
             SELECT f.id, 'wireguard', 'wg0:example.net_DC', IF(s.n % 2, 'down', 'up'), IF(s.n % 2, 'up', 'down'), NOW() - INTERVAL (s.n * 6 + f.id % 6) HOUR
-            FROM firewalls f JOIN perf_seq s ON s.n < 4 * {$days} WHERE {$range}");
+            FROM firewalls f JOIN tmp_perf_seq s ON s.n < 4 * {$days} WHERE {$range}");
 $pdo->exec("INSERT INTO alert_incidents (dedupe_key, dedupe_source, alert_type, object_key, severity, status, firewall_id, customer_id, site_id, title,
                 first_seen_at, last_seen_at, resolved_at, occurrence_count)
             SELECT CONCAT('perf:', f.id, ':', s.n), CONCAT('perf:', f.id, ':', s.n), ELT(1 + s.n % 4, 'firewall.offline', 'gateway.down', 'vpn.down', 'cert.expiring'),
@@ -222,18 +222,18 @@ $pdo->exec("INSERT INTO alert_incidents (dedupe_key, dedupe_source, alert_type, 
                    f.id, f.customer_id, f.site_id, CONCAT('perf incident ', s.n),
                    NOW() - INTERVAL (s.n * 13) HOUR, NOW() - INTERVAL (s.n * 13) HOUR + INTERVAL 20 MINUTE,
                    IF(s.n = 0 AND f.id % 10 = 0, NULL, NOW() - INTERVAL (s.n * 13) HOUR + INTERVAL 30 MINUTE), 1 + s.n
-            FROM firewalls f JOIN perf_seq s ON s.n < 6 WHERE {$range}");
+            FROM firewalls f JOIN tmp_perf_seq s ON s.n < 6 WHERE {$range}");
 $pdo->exec("INSERT INTO alert_history (alert_level, alert_type, firewall_id, subject, message, notification_method, sent_at, status)
             SELECT 'warning', 'gateway.down', f.id, 'perf alert', 'perf alert body', 'email', NOW() - INTERVAL (s.n * 11) HOUR, 'sent'
-            FROM firewalls f JOIN perf_seq s ON s.n < 3 WHERE {$range}");
+            FROM firewalls f JOIN tmp_perf_seq s ON s.n < 3 WHERE {$range}");
 $pdo->exec("INSERT INTO audit_log (occurred_at, actor_type, username, source_ip, action, object_type, object_id, firewall_id, customer_id, site_id, success, message)
             SELECT NOW() - INTERVAL (s.n * 3 + f.id % 3) HOUR, IF(s.n % 3, 'agent', 'user'), IF(s.n % 3, NULL, 'perf-admin'), '192.0.2.10',
                    ELT(1 + s.n % 4, 'command.queue', 'firewall.view', 'backup.create', 'config.change'), 'firewall', f.id, f.id, f.customer_id, f.site_id, 1, 'perf'
-            FROM firewalls f JOIN perf_seq s ON s.n < 20 WHERE {$range}");
+            FROM firewalls f JOIN tmp_perf_seq s ON s.n < 20 WHERE {$range}");
 $pdo->exec("INSERT INTO firewall_commands (firewall_id, command, command_type, description, status, created_at, sent_at, completed_at, result, action, is_raw, risk_level)
             SELECT f.id, 'perf', 'action', 'perf command', 'completed', NOW() - INTERVAL (s.n * 6) HOUR, NOW() - INTERVAL (s.n * 6) HOUR,
                    NOW() - INTERVAL (s.n * 6) HOUR + INTERVAL 2 MINUTE, 'ok', ELT(1 + s.n % 3, 'backup_config', 'run_speedtest', 'refresh_status'), 0, 'LOW'
-            FROM firewalls f JOIN perf_seq s ON s.n < 20 WHERE {$range}");
+            FROM firewalls f JOIN tmp_perf_seq s ON s.n < 20 WHERE {$range}");
 $backupDir = rtrim((string)($opt['backup-dir'] ?? (sys_get_temp_dir() . '/opnmgr-perf-backups-' . $name)), '/');
 if (!is_dir($backupDir) && !mkdir($backupDir, 0700, true)) {
     fwrite(STDERR, "Cannot create {$backupDir}\n");
@@ -251,11 +251,11 @@ foreach ($fws as $i => $id) {
 $pdo->prepare("INSERT INTO backups (firewall_id, backup_file, description, created_at, uploaded_at, backup_type, file_size, storage_path, checksum_sha256, validated)
             SELECT f.id, CONCAT('perf-', f.id, '-', s.n, '.xml'), 'perf', NOW() - INTERVAL s.n DAY, NOW() - INTERVAL s.n DAY, 'automated', ?,
                    CONCAT(?, '/perf-', f.id, '.xml'), SHA2(CONCAT(f.id, '-', s.n), 256), 1
-            FROM firewalls f JOIN perf_seq s ON s.n < 14 WHERE {$range}")->execute([strlen($fixture), $backupDir]);
+            FROM firewalls f JOIN tmp_perf_seq s ON s.n < 14 WHERE {$range}")->execute([strlen($fixture), $backupDir]);
 $pdo->exec("INSERT INTO firewall_block_daily (firewall_id, day, template_id, obj_key, packets, bytes, log_hits)
-            SELECT f.id, CURDATE() - INTERVAL s.n DAY, 0, 'perf', 1000 + f.id, 64000, 100 FROM firewalls f JOIN perf_seq s ON s.n < 7 WHERE {$range}");
+            SELECT f.id, CURDATE() - INTERVAL s.n DAY, 0, 'perf', 1000 + f.id, 64000, 100 FROM firewalls f JOIN tmp_perf_seq s ON s.n < 7 WHERE {$range}");
 $pdo->exec("INSERT INTO firewall_block_sources (firewall_id, day, address, direction, template_id, obj_key, hits, last_seen_at, country)
-            SELECT f.id, CURDATE(), CONCAT('203.0.113.', 1 + s.n), 'in', 0, 'perf', 10 + s.n, NOW(), 'ZZ' FROM firewalls f JOIN perf_seq s ON s.n < 10 WHERE {$range}");
+            SELECT f.id, CURDATE(), CONCAT('203.0.113.', 1 + s.n), 'in', 0, 'perf', 10 + s.n, NOW(), 'ZZ' FROM firewalls f JOIN tmp_perf_seq s ON s.n < 10 WHERE {$range}");
 $say('events: gateway/VPN transitions, incidents, alert history, audit, commands, backups, block telemetry');
 
 // Users: an admin and a technician scoped to three customers.
@@ -267,7 +267,7 @@ $scoped = array_slice($cust, 0, 3);
 foreach ($scoped as $c) {
     $pdo->prepare('INSERT INTO user_customer_scopes (user_id, customer_id) VALUES (?, ?)')->execute([$tech, $c]);
 }
-$pdo->exec('DROP TEMPORARY TABLE perf_seq');
+$pdo->exec('DROP TEMPORARY TABLE tmp_perf_seq');
 
 // Security profiles: the shipped "standard" profile published (it needs one enabled feed, a fake one here) and assigned
 // to every other customer, so Security Center resolves real assignments.

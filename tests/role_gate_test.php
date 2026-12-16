@@ -124,7 +124,6 @@ $pinned = [
     'api/tunnel_keep_alive.php'                  => ['agent-auth'],
     'api/tunnel_management.php'                  => ['require_permission(in_array($action, [\'reset_all\', \'kill_tunnel\', \'cleanup_zombies\'], true) ? \'tunnel.close\' : \'firewall.view\')', 'if ($action === \'reset_all\' && !isAdmin()) exit'],
     'api/tunnel_reset.php'                       => ['require_permission($action === \'status\' ? \'firewall.view\' : \'tunnel.close\')', 'if ($action === \'reset_all\' && !isAdmin()) exit'],
-    'api/update_all_firewalls.php'               => ['requireAdmin()'],
     'api/update_complete.php'                    => ['agent-auth'],
     'api/update_docs.php'                        => ['require_permission(\'system.maintenance\')'],
     'api/update_firewall.php'                    => ['require_permission(\'update.install\')'],
