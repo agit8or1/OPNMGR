@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-15'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'pfSense install notices removed'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Security, quality and reliability remediation'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,25 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.124.0',
+            'date' => '2026-12-15',
+            'type' => 'minor',
+            'title' => 'Security, quality and reliability remediation',
+            'changes' => [
+                'SECURITY: Proxy requests no longer store the operator\'s session cookie or CSRF token, and technicians can no longer read or answer administrators\' queued proxy requests (session takeover). Stored and reflected XSS in AI reports, network tools and AI settings fixed. ssh_install_agent.php refuses option-like users and keeps the SSH password off the command line. Maintenance windows, deployments, campaigns, tunnel and update status, health monitor actions, user details, Connect mappings and the certbot log respect customer scope and roles. Webhook nonces are covered by the signature',
+                'FIXED: Agent updates from the firewall page work on agents installed by the official installer (issue #77): a transactional updater (agent 1.9.7, published held) with exact rollback, interrupted-update recovery and a lock; a command is completed only when the restarted agent confirms the new version, otherwise failed',
+                'FIXED: Backups: a failed nightly backup is retried by the 02:00 pass; retention never deletes a firewall\'s last real backup; deleting a backup removes its stored file (only inside the backup storage directories)',
+                'FIXED: Fail2Ban page now runs its wrapper through sudo (jails, bans and service buttons work); AI settings actions require CSRF and adding a provider works; alert settings save on a fresh install; a job that records its own failure stays failed; stuck reboots and installs are not re-sent; telemetry pruning refuses fewer than 7 days',
+                'FIXED: Integrations: accepting a changed endpoint address releases held deliveries; the ticket poller no longer crashes; update checks compare versions as versions',
+                'FIXED: Events from scripts without the legacy database handle are logged; "Update All" (which queued into a table nothing reads) now opens Fleet updates; deleting a firewall reports errors with the right status, removes its speed test and latency history and refuses (409) while configuration backups exist; malformed agent requests are refused instead of crashing',
+                'FIXED: The in-app update keeps production\'s signed agent manifest and release records and never copies agent worktrees or caches into the web root',
+                'IMPROVED: Performance at 1,000 firewalls: Security Center 4,519 to 24 queries; alert evaluation 31.7 to 13.2 s; agent check-in 82 to 57 statements; dashboard memory 26.9 to 17.2 MB; four indexes (migration 0080)',
+                'IMPROVED: PHPStan baseline 153 to 0 at level 2; GitHub Actions pinned to commit SHAs with read-only default permissions; the SBOM is validated against the CycloneDX schema; the coverage job fails on broken collection and measures child processes',
+                'NEW: NetAPI compromised-IP feed available in the feed catalogue (disabled by default; see docs/feeds/NETAPI_EVALUATION.md). Held feed refreshes no longer advance the ETag or hide staleness',
+                'NOTE: Agent 1.9.7 is published but held; nothing is offered to firewalls until it is promoted',
+            ],
+        ],
         [
             'version' => '3.123.1',
             'date' => '2026-12-15',
