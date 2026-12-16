@@ -34,6 +34,8 @@ opnmgr_block_direct_web_access(__FILE__);
 
 require_once __DIR__ . '/../inc/bootstrap_agent.php';
 require_once __DIR__ . '/../inc/agent_commands.php';
+// opnmgr_agent_download_url() for the repair instructions; without it a broken install ended the report with a fatal.
+require_once __DIR__ . '/../inc/agent_version.php';
 
 $root    = dirname(__DIR__);
 $probe   = in_array('--probe', $argv, true);

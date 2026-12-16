@@ -17,28 +17,82 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['edit_firewall'])) {
         $ip_address = trim($_POST['ip_address'] ?? '');
         $wan_ip = trim($_POST['wan_ip'] ?? '');
         $customer_name = trim($_POST['customer_name'] ?? '');
-        $tags = $_POST['tags'] ?? [];
-        
-        try {
-            // Update firewall basic info
-            $stmt = db()->prepare('UPDATE firewalls SET hostname = ?, ip_address = ?, wan_ip = ?, customer_name = ? WHERE id = ?');
-            $stmt->execute([$hostname, $ip_address, $wan_ip, $customer_name, $edit_id]);
-            
-            // Update tags
-            $stmt = db()->prepare('DELETE FROM firewall_tags WHERE firewall_id = ?');
-            $stmt->execute([$edit_id]);
-            
-            if (!empty($tags)) {
+        // Tag ids, once each: a repeated id failed the primary key after the old tags had been deleted.
+        $tags = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['tags'] ?? [])), fn($t) => $t > 0)));
+
+        // Everything is checked before anything is written. The customer is chosen by name from the customers in
+        // the user's scope and assigned through the assignment service, as on the firewall page (3.90.1): this form
+        // wrote the name into customer_name only, so the firewall showed the new customer while its customer_id -
+        // what scope, reports and policies use - stayed the old one.
+        $error = '';
+        $customerId = null;
+        if ($hostname === '' || strlen($hostname) > 255) {
+            $error = 'Enter a hostname.';
+        } elseif ($ip_address === '' || strlen($ip_address) > 255) {
+            $error = 'Enter the firewall address.';
+        } elseif ($wan_ip !== '' && !filter_var($wan_ip, FILTER_VALIDATE_IP)) {
+            $error = 'The WAN IP address is not a valid IP address.';
+        } elseif ($customer_name !== '') {
+            [$custWhere, $custParams] = scope_sql('id');
+            $cs = db()->prepare("SELECT id FROM customers WHERE name = ? AND {$custWhere}");
+            $cs->execute(array_merge([$customer_name], $custParams));
+            $customerId = $cs->fetchColumn();
+            if ($customerId === false) {
+                $error = 'Unknown customer.';
+            }
+        }
+        if ($error === '' && $tags) {
+            $in = implode(',', array_fill(0, count($tags), '?'));
+            $ts = db()->prepare("SELECT COUNT(*) FROM tags WHERE id IN ({$in})");
+            $ts->execute($tags);
+            if ((int)$ts->fetchColumn() !== count($tags)) {
+                $error = 'Unknown tag.';
+            }
+        }
+
+        if ($error !== '') {
+            $message = '<div class="alert alert-danger">Not saved: ' . htmlspecialchars($error) . '</div>';
+        } else {
+            try {
+                db()->beginTransaction();
+                $cur = db()->prepare('SELECT customer_id FROM firewalls WHERE id = ?');
+                $cur->execute([$edit_id]);
+                $currentCustomer = $cur->fetchColumn();
+                $wantCustomer = $customerId === null ? null : (int)$customerId;
+                if ($wantCustomer !== ($currentCustomer === null || $currentCustomer === false ? null : (int)$currentCustomer)) {
+                    require_once __DIR__ . '/inc/customers.php';
+                    $assign = save_firewall_assignment($edit_id, $wantCustomer, null);
+                    if (!$assign['ok']) {
+                        throw new RuntimeException($assign['error']);
+                    }
+                }
+
+                // Update firewall basic info
+                $stmt = db()->prepare('UPDATE firewalls SET hostname = ?, ip_address = ?, wan_ip = ? WHERE id = ?');
+                $stmt->execute([$hostname, $ip_address, $wan_ip === '' ? null : $wan_ip, $edit_id]);
+
+                // Update tags
+                $stmt = db()->prepare('DELETE FROM firewall_tags WHERE firewall_id = ?');
+                $stmt->execute([$edit_id]);
                 foreach ($tags as $tag_id) {
                     $stmt = db()->prepare('INSERT INTO firewall_tags (firewall_id, tag_id) VALUES (?, ?)');
                     $stmt->execute([$edit_id, $tag_id]);
                 }
+                db()->commit();
+
+                $message = '<div class="alert alert-success">Firewall updated successfully!</div>';
+            } catch (RuntimeException $e) {
+                if (db()->inTransaction()) {
+                    db()->rollBack();
+                }
+                $message = '<div class="alert alert-danger">Not saved: ' . htmlspecialchars($e->getMessage()) . '</div>';
+            } catch (Exception $e) {
+                if (db()->inTransaction()) {
+                    db()->rollBack();
+                }
+                error_log("firewall_view.php error: " . $e->getMessage());
+                $message = '<div class="alert alert-danger">An internal error occurred while updating the firewall.</div>';
             }
-            
-            $message = '<div class="alert alert-success">Firewall updated successfully!</div>';
-        } catch (Exception $e) {
-            error_log("firewall_view.php error: " . $e->getMessage());
-            $message = '<div class="alert alert-danger">An internal error occurred while updating the firewall.</div>';
         }
     }
 }

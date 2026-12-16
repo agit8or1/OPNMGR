@@ -171,8 +171,9 @@ function start_tunnel($firewall, $duration_minutes = 30) {
 }
 
 function stop_tunnel($firewall_id, $port) {
-    $cmd = "ps aux | grep 'ssh.*-L {$port}:localhost:' | grep -v grep | awk '{print $2}'";
-    exec($cmd, $pids);
+    // tunnel_ssh_pids(), not `ps aux | grep 'ssh.*-L <port>:localhost:'`: tunnels are started with
+    // -L 127.0.0.1:<port>:localhost:..., so that pattern never matched and "stop" always said nothing was running.
+    $pids = tunnel_ssh_pids((int) $port);
     
     if (empty($pids)) {
         return ['success' => true, 'message' => 'No tunnel was running'];

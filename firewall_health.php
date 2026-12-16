@@ -466,6 +466,7 @@ include __DIR__ . '/inc/header.php';
                                     <span class="text-muted">unknown</span>
                                 <?php elseif (!$certUsed): ?>
                                     <span class="badge bg-secondary" title="The firewall reports this certificate is not in use, so its expiry is not checked">not in use</span>
+                                <?php else: ?>
                                     <span class="badge bg-<?php echo hb($sev); ?>">
                                         <?php echo (int)$c['days_remaining'] < 0
                                             ? 'expired ' . abs((int)$c['days_remaining']) . 'd ago'

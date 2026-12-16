@@ -953,6 +953,13 @@ jobs:
         run: php tests/backup_jobs_test.php
       - name: Cron jobs suite
         run: php tests/cron_jobs_test.php
+      # Maintenance scripts no suite ran (docs/COVERAGE_GAPS.md), as real processes with PATH stand-ins for ssh, ps, ss,
+      # sudo, curl and ssh-keyscan: tunnel/SSH key tools, admin creation, host key pinning, install checks, rollout,
+      # and the cron jobs that were never loaded.
+      - name: SSH and tunnel maintenance scripts suite
+        run: php tests/scripts_ssh_tools_test.php
+      - name: Other maintenance scripts and unloaded cron jobs suite
+        run: php tests/scripts_misc_test.php
 
       # Public REST API v1 (api.public): bearer tokens only (hash stored, shown once, password + 2FA to create),
       # expiry, revocation, deactivated users, customer scope (byte-identical 404s), current role and scope per
@@ -969,6 +976,18 @@ jobs:
       # documentation change records, AI scan widget, retired includes.
       - name: Library files without other coverage
         run: php tests/inc_unloaded_files_test.php
+
+      # Root pages with the most uncovered code (docs/COVERAGE_GAPS.md): the firewall list and firewall page (filters,
+      # paging, health sort, alert policy, configuration form in customer scope), the tunnel reverse proxy against a
+      # local stand-in web UI, single sign-on settings, dashboard templates, incidents, fleet health and fleet updates.
+      - name: Fleet pages suite
+        run: php tests/pages2_fleet_test.php
+      - name: Tunnel reverse proxy suite
+        run: php tests/pages2_tunnel_proxy_test.php
+      - name: Administration pages suite (single sign-on, templates, release docs)
+        run: php tests/pages2_admin_test.php
+      - name: Operations pages suite (incidents, fleet health, fleet updates)
+        run: php tests/pages2_operations_test.php
 
       - name: Branding logo is re-encoded and stored, never written to the web root (3.84.0)
         run: php tests/branding_logo_test.php

@@ -603,7 +603,9 @@ if ($response_body === false) {
     $debug_msg .= "  target_url: [{$protocol}://127.0.0.1:{$tunnel_port}{$path}]\n";
     $debug_msg .= "  EFFECTIVE_URL: " . curl_getinfo($ch, CURLINFO_EFFECTIVE_URL) . "\n";
     $debug_msg .= "  curl_getinfo: " . print_r($info, true) . "\n\n";
-    file_put_contents('/tmp/tunnel_debug.log', $debug_msg, FILE_APPEND);
+    // To the PHP error log: this used to append to a fixed /tmp/tunnel_debug.log, a file any local user could read
+    // (or pre-create), with the full curl_getinfo() of every failed request.
+    error_log($debug_msg);
     
     http_response_code(502);
     echo "Proxy Error: Unable to connect to tunnel. ";
