@@ -11,7 +11,7 @@ remain. Introduced in 3.94.0 (the 2026-12-12 maintenance release); keep it curre
 | PHP compatibility (8.1, 8.2, 8.4, 8.5) | `php -l` on every first-party PHP file | any error |
 | Composer validate and audit | `composer validate --strict`, both lockfiles install (`composer install --dry-run`, `npm ci`), Composer and npm advisories | invalid or stale lockfile, an advisory, a scanner that cannot run |
 | ShellCheck | `scripts/ci/shellcheck_gate.php`, ShellCheck 0.10.0 (pinned, SHA-256 verified) | a finding above the baseline, a parse error, ShellCheck not running |
-| Code assurance | PHPStan 2.3.7 level 2, ESLint 10, actionlint, Gitleaks (tree, and a pull request's commits), `tests/code_assurance_test.php`, CycloneDX SBOM generated and validated against the CycloneDX 1.5 schema | a new PHPStan error or a stale baseline entry, any ESLint or actionlint finding, any secret finding, an invalid SBOM, an unpinned action or a vendored file that no longer matches its recorded hash |
+| Code assurance | PHPStan 2.3.7 level 3, ESLint 10, actionlint, Gitleaks (tree, and a pull request's commits), `tests/code_assurance_test.php`, CycloneDX SBOM generated and validated against the CycloneDX 1.5 schema | a new PHPStan error or a stale baseline entry, any ESLint or actionlint finding, any secret finding, an invalid SBOM, an unpinned action or a vendored file that no longer matches its recorded hash |
 | Security regression tests | every database suite, including `tests/performance_test.php`; per-suite report | any failing suite |
 | Upgrade from the previous schema | migrate the previous schema forward; suites after upgrade; per-suite report | any failure |
 | Code coverage | `tests/coverage_runner_test.php`; the suites of Security regression tests, run again under pcov; line coverage report and untested-file list | any failing suite, or broken collection (pcov not loaded, no data, a suite or its PHP children with no data, a destructive suite on the shared test database) |
@@ -279,8 +279,8 @@ on 3.1.1 (`composer.lock`).
   vulnerability and both are younger than the two-week rule; Dependabot proposes them after its cooldown.
 - **Not covered yet:**
   - JavaScript inside PHP pages is not linted.
-  - PHPStan runs at level 2. Level 3 reports 30 findings, mostly `@return array{...}` shapes that omit keys the code
-    sets (two in `inc/public_api.php`); raise it when those docblocks are corrected.
+  - PHPStan runs at level 3 (since 3.126.1; the 32 level 3 findings were stale `@return array{...}` shapes, test
+    helpers and one summary whose empty-input return left out two keys). Level 4 reports 356 findings (local run).
   - Code coverage is reported, not enforced: there is no minimum percentage, and files no suite loads are counted
     but not measured; they are listed in
     [COVERAGE_GAPS.md](COVERAGE_GAPS.md).

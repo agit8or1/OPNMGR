@@ -626,7 +626,7 @@ if (!function_exists('health_thresholds')) {
      * Configurable warning thresholds.
      *
      * @return array{cert_critical:int, cert_high:int, cert_medium:int,
-     *               gw_loss:float, gw_latency:float}
+     *               gw_loss:float, gw_latency:float, wg_idle:int}
      */
     function health_thresholds(): array {
         static $cache = null;

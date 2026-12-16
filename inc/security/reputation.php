@@ -290,7 +290,7 @@ if (!function_exists('security_rep_deployed_component')) {
     /**
      * Compose the list a firewall should enforce for a component.
      *
-     * @return array{entries:string[], feeds:array, excluded_feeds:array, manual:int, allow_holes:int, protected_removed:string[], customer_id:?int}
+     * @return array{entries:string[], feeds:array, excluded_feeds:array, manual:int, allow_holes:int, protected_removed:string[], customer_id:?int, below_confidence:int}
      */
     function security_rep_compose(int $firewallId, array $component): array
     {

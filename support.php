@@ -5,9 +5,6 @@ require_once __DIR__ . '/inc/env.php';
 
 $page_title = "Support & Help";
 
-$message = '';
-$message_type = '';
-
 // GitHub configuration
 $github_repo = env('GITHUB_REPO', 'OPNMGR');
 $github_username = env('GITHUB_USERNAME', 'agit8or1');
@@ -26,13 +23,6 @@ include __DIR__ . '/inc/header.php';
         <p class="page-description">Get help or report issues with OPNsense Manager</p>
     </div>
 
-    <?php if ($message): ?>
-        <div class="alert alert-<?php echo $message_type; ?> alert-dismissible fade show">
-            <i class="fas fa-<?php echo $message_type === 'success' ? 'check-circle' : 'exclamation-triangle'; ?> me-2"></i>
-            <?php echo $message; ?>
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    <?php endif; ?>
 
     <div class="alert alert-info">
         <i class="fas fa-info-circle me-2"></i>

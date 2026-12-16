@@ -174,6 +174,9 @@ T::eq(42 + 8 + 7 + 4, $sum['packets'], 'packets blocked today across rules');
 T::ok(($sum['by_kind']['ip_reputation'] ?? 0) === 50 && ($sum['by_kind']['emergency_table'] ?? 0) === 7 && ($sum['by_kind']['rule'] ?? 0) === 4, 'by protection');
 T::ok(($sum['remotes'][0]['address'] ?? '') === '203.0.113.5' && $sum['remotes'][0]['country'] === 'NL' && ($sum['countries']['NL'] ?? 0) === 3, 'top addresses with countries, and top countries');
 T::ok(($sum['ports'][0]['service'] ?? '') === 'RDP', 'top ports with the service name');
+$none = security_block_summary([], $today, $today, 10, true);
+T::ok(array_keys($none) === array_keys($sum) && $none['countries'] === [] && $none['unique_remotes'] === 0,
+      'no firewalls: the same keys as a full summary (countries and unique_remotes were missing)');
 $dash = security_block_dashboard([$FW['a'], $FW['b']], 7, 'ports');
 T::ok($dash['reporting'] === 1 && $dash['packets'] === 61 && ($dash['top'][0]['key'] ?? '') === 'tcp/3389', 'dashboard figures (3 queries)');
 T::eq(0, security_block_dashboard([$FW['b']], 7)['reporting'], 'a firewall whose agent does not report: not measured');

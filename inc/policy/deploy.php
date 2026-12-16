@@ -198,7 +198,7 @@ if (!function_exists('policy_preview_firewall')) {
      * Preview one revision on one firewall: the plan plus every reason it is
      * not approvable. Never queues anything.
      *
-     * @return array{plan:array, blockers:string[], approvable:bool, base:array, apply:array, context_errors:string[], preview_only:bool}
+     * @return array{plan:array, blockers:string[], approvable:bool, base:array, apply:array, context_errors:string[], preview_only:bool, variable_sources:array<string,string>}
      */
     function policy_preview_firewall(array $fw, int $revisionId): array {
         $blockers = [];

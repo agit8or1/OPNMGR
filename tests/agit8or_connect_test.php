@@ -81,6 +81,7 @@ $me = connect_installation_id();
 
 // ---------------------------------------------------------------------------------------------------
 // The simulated Clientst0r: an installation id, its keys per connection, its grants and what it received.
+/** @var array<string, mixed> $CS the stand-in Clientst0r's state; later steps add keys the transport reads by reference */
 $CS = ['installation_id' => Bytes::uuid4(), 'origin' => 'https://clientst0r.example.test', 'key' => null, 'conn' => Bytes::uuid4(),
        'pepper' => random_bytes(32), 'code' => null, 'opn_key' => null, 'received' => [], 'grants' => [], 'request' => null, 'approved' => false,
        'replay' => new MemoryReplayStore(), 'issuer' => Keys::generate()];

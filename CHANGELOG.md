@@ -6,6 +6,26 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.126.1
+**Released**: December 16, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
+
+### Fixed
+- Firewall details: closing the command output window left its dark overlay over the page (the close handler removed
+  only the inner box); the close button now has a type and an accessible name.
+- AI reports: an earlier, overridden `deleteReport` definition removed.
+- Security scan: the scan type checkboxes were announced to screen readers by their internal key (`code`) instead of
+  their label (`Code (SAST)`); found by PHPStan level 4. Dead message and token blocks removed from the Support and
+  System Update pages.
+
+### Code assurance
+- PHPStan raised from level 2 to level 3 with an empty baseline: the 32 findings were stale return-shape docblocks,
+  test helpers (the endpoint runner's spawn-failure result lacked `stderr` and `csp`), and `security_block_summary()`
+  returning two fewer keys when given no firewalls.
+
+### Tests
+- `tests/deferred_security_ops_test.php` fails any page whose scripts define the same function name twice; the later
+  definition silently replaces the earlier one (the cause of the 3.126.0 Settings Kill button bug).
+
 ## Version 3.126.0
 **Released**: December 16, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
 
