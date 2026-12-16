@@ -167,7 +167,8 @@ if ($headRoadmap !== null && ($headRoadmap['schema'] ?? 1) === SCHEMA) {
     $rescoped = $headRoadmap;
     $moved = '';
     foreach ($rescoped['items'] as &$it) {
-        if ($it['scope'] === 'current' && $it['development'] !== 'complete') { $it['scope'] = 'future'; $it['reason'] = 'moved'; $moved = $it['id']; break; }
+        // Any current item, made unfinished, so the guard is exercised even when every current item is complete.
+        if ($it['scope'] === 'current') { $it['development'] = 'partial'; $it['scope'] = 'future'; $it['reason'] = 'moved'; $moved = $it['id']; break; }
     }
     unset($it);
     check('moving an unfinished item out of the current release needs a trailer',

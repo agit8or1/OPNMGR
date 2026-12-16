@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-16'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'VPN client setup for WireGuard set up on the firewall'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Roadmap: coded features graded complete'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,15 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.127.1',
+            'date' => '2026-12-16',
+            'type' => 'patch',
+            'title' => 'Roadmap: coded features graded complete',
+            'changes' => [
+                'UPDATED: Policy deploy/apply/rollback and firewall ACME certificates are graded complete for development: both are fully coded, and what they still lack (a lab recovery run, a comparison with a real os-acme-client export) is validation, which the testing and readiness figures already show. Single sign-on is graded complete as OpenID Connect; SAML and LDAP are dropped from it (nobody has asked for them) and listed as a future item',
+            ],
+        ],
         [
             'version' => '3.127.0',
             'date' => '2026-12-16',
