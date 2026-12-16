@@ -6,6 +6,18 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.126.1
+**Released**: December 16, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
+
+### Fixed
+- Firewall details: closing the command output window left its dark overlay over the page (the close handler removed
+  only the inner box); the close button now has a type and an accessible name.
+- AI reports: an earlier, overridden `deleteReport` definition removed.
+
+### Tests
+- `tests/deferred_security_ops_test.php` fails any page whose scripts define the same function name twice; the later
+  definition silently replaces the earlier one (the cause of the 3.126.0 Settings Kill button bug).
+
 ## Version 3.126.0
 **Released**: December 16, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
 

@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-16'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Strict CSP on every page, VPN client setup, VPN status fix'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Repeated page functions removed and checked in CI'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,17 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.126.1',
+            'date' => '2026-12-16',
+            'type' => 'patch',
+            'title' => 'Repeated page functions removed and checked in CI',
+            'changes' => [
+                'FIXED: Closing the command output window on a firewall page left its dark overlay covering the page',
+                'FIXED: AI reports page: an earlier, overridden delete function removed',
+                'TESTS: CI fails any page whose scripts define the same function twice (the later one silently wins, which caused the 3.126.0 tunnel Kill button bug)',
+            ],
+        ],
         [
             'version' => '3.126.0',
             'date' => '2026-12-16',
