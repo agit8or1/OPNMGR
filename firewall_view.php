@@ -149,10 +149,10 @@ include __DIR__ . '/inc/header.php';
 
 <div class="page-header"><h1>Firewall Details - <?php echo htmlspecialchars($firewall['hostname']); ?></h1>
     <div class="page-actions">
-        <button type="button" class="btn btn-primary btn-sm" onclick="toggleEditMode()">
+        <button type="button" class="btn btn-primary btn-sm" data-fv-click="toggleEditMode">
             <i class="fas fa-edit me-1"></i>Edit
         </button>
-        <button type="button" class="btn btn-danger btn-sm" onclick="uninstallAgent()">
+        <button type="button" class="btn btn-danger btn-sm" data-fv-click="uninstallAgent">
             <i class="fas fa-trash me-1"></i>Uninstall Agent
         </button>
         <a href="/firewalls.php" class="btn btn-outline-light btn-sm">
@@ -254,7 +254,7 @@ include __DIR__ . '/inc/header.php';
                                 <h2 class="h6 mb-0">
                                     <i class="fas fa-save me-2"></i>Configuration Backups
                                 </h2>
-                                <button type="button" class="btn btn-success btn-sm" onclick="createBackup()">
+                                <button type="button" class="btn btn-success btn-sm" data-fv-click="createBackup">
                                     <i class="fas fa-plus me-1"></i>Create New Backup
                                 </button>
                             </div>
@@ -372,7 +372,7 @@ include __DIR__ . '/inc/header.php';
     </div>
 </div>
 
-<script>
+<script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
 const firewallId = <?php echo $firewall['id']; ?>;
 // This installation's own address. The uninstall command below used to carry
 // the maintainer's hostname, so an operator copying it would have had their
@@ -407,12 +407,13 @@ async function uninstallAgent() {
                         </div>
                         <div class="modal-footer">
                             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                            <button type="button" class="btn btn-primary" onclick="copyToClipboard('${uninstallCommand}')">Copy Command</button>
+                            <button type="button" class="btn btn-primary" data-copy-uninstall>Copy Command</button>
                         </div>
                     </div>
                 </div>
             </div>
         `;
+        modal.querySelector('[data-copy-uninstall]').addEventListener('click', () => copyToClipboard(uninstallCommand));
         document.body.appendChild(modal);
         new bootstrap.Modal(document.getElementById("uninstallModal")).show();
     }
@@ -448,13 +449,13 @@ function loadBackups() {
                         <td>${fileSize}</td>
                         <td class="text-muted small">${backup.description || 'N/A'}</td>
                         <td class="text-end">
-                            <button class="btn btn-sm btn-primary me-1" onclick="downloadBackup(${backup.id})" title="Download">
+                            <button class="btn btn-sm btn-primary me-1" data-fv-click="downloadBackup" data-id="${parseInt(backup.id, 10)}" title="Download">
                                 <i class="fas fa-download"></i>
                             </button>
-                            <button class="btn btn-sm btn-warning me-1" onclick="restoreBackup(${backup.id})" title="Restore">
+                            <button class="btn btn-sm btn-warning me-1" data-fv-click="restoreBackup" data-id="${parseInt(backup.id, 10)}" title="Restore">
                                 <i class="fas fa-undo"></i>
                             </button>
-                            <button class="btn btn-sm btn-danger" onclick="deleteBackup(${backup.id})" title="Delete">
+                            <button class="btn btn-sm btn-danger" data-fv-click="deleteBackup" data-id="${parseInt(backup.id, 10)}" title="Delete">
                                 <i class="fas fa-trash"></i>
                             </button>
                         </td>
@@ -589,6 +590,25 @@ async function deleteBackup(backupId) {
 document.addEventListener('DOMContentLoaded', function() {
     loadBackups();
 });
+
+// Buttons name their action in data-fv-click (no inline handlers under the strict CSP); per-row ids come from data-id.
+// window.event is still the click while these run synchronously (createBackup reads it).
+(function () {
+    const id = el => Number(el.dataset.id);
+    const clickActions = {
+        toggleEditMode: () => toggleEditMode(),
+        uninstallAgent: () => uninstallAgent(),
+        createBackup: () => createBackup(),
+        downloadBackup: el => downloadBackup(id(el)),
+        restoreBackup: el => restoreBackup(id(el)),
+        deleteBackup: el => deleteBackup(id(el)),
+    };
+    document.addEventListener('click', function (e) {
+        const el = e.target && e.target.closest ? e.target.closest('[data-fv-click]') : null;
+        const fn = el && Object.prototype.hasOwnProperty.call(clickActions, el.dataset.fvClick) ? clickActions[el.dataset.fvClick] : null;
+        if (fn) { fn(el, e); }
+    });
+})();
 </script>
 
 <?php include __DIR__ . '/inc/footer.php'; ?>

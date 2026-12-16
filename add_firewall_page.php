@@ -59,7 +59,7 @@ $customer_names = db()->query('SELECT name FROM customers ORDER BY name')->fetch
                             <?php else: ?>
                             <p class="mb-2">This firewall already exists in OPNManager. Issue a fresh single-use enrollment key, then run the command for its platform on the firewall.</p>
                             <button type="button" class="btn btn-primary" id="enrolExistingBtn"
-                                    onclick="enrolExisting(<?php echo (int)$enrol_fw['id']; ?>, <?php echo $h((string)json_encode((string)$enrol_fw['hostname'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)); ?>)">
+                                    data-firewall-id="<?php echo (int)$enrol_fw['id']; ?>" data-hostname="<?php echo $h((string)$enrol_fw['hostname']); ?>">
                                 <i class="fas fa-key me-1" aria-hidden="true"></i>Generate enrollment key
                             </button>
                             <?php endif; ?>
@@ -74,7 +74,7 @@ $customer_names = db()->query('SELECT name FROM customers ORDER BY name')->fetch
                         <div class="card-body">
                             <p>Create the firewall here, then choose its platform and run the one command shown, as root, on the firewall.
                                 It installs the agent and enrolls it with the key. Nothing else has to be configured.</p>
-                            <form id="agentEnrollForm" class="row g-2 mb-3" onsubmit="createAgentEnrollment(event)">
+                            <form id="agentEnrollForm" class="row g-2 mb-3">
                                 <div class="col-md-5">
                                     <label class="form-label" for="enrollHostname">Firewall name</label>
                                     <input type="text" class="form-control" id="enrollHostname" maxlength="255" required placeholder="e.g. branch-office-fw">
@@ -99,7 +99,7 @@ $customer_names = db()->query('SELECT name FROM customers ORDER BY name')->fetch
                                 <label class="form-label" for="agentEnrollKey">Enrollment key for <strong id="agentEnrollName"></strong>:</label>
                                 <div class="input-group mb-2">
                                     <input type="text" id="agentEnrollKey" class="form-control font-monospace" readonly>
-                                    <button class="btn btn-primary" type="button" onclick="copyAgentEnrollKey(this)">
+                                    <button class="btn btn-primary" type="button" id="agentEnrollCopyBtn">
                                         <i class="fas fa-copy me-1"></i>Copy
                                     </button>
                                 </div>
@@ -304,7 +304,7 @@ sh /tmp/uninstall_opnmanager_agent.sh --yes</pre>
 </div>
 
 <script src="/assets/js/agent_install.js?v=<?php echo rawurlencode(APP_VERSION); ?>"></script>
-<script>
+<script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
 const csrfToken = '<?php echo csrf_token(); ?>';
 
 async function postJson(url, body) {
@@ -380,6 +380,14 @@ function copyAgentEnrollKey(btn) {
     const originalHtml = btn.innerHTML;
     btn.innerHTML = '<i class="fas fa-check me-1"></i>Copied!';
     setTimeout(() => { btn.innerHTML = originalHtml; }, 2000);
+}
+
+// Listeners instead of inline handler attributes (strict CSP); each makes the same call the attribute did.
+document.getElementById('agentEnrollForm').addEventListener('submit', event => createAgentEnrollment(event));
+document.getElementById('agentEnrollCopyBtn').addEventListener('click', function () { copyAgentEnrollKey(this); });
+const enrolExistingBtn = document.getElementById('enrolExistingBtn');
+if (enrolExistingBtn) {
+    enrolExistingBtn.addEventListener('click', () => enrolExisting(Number(enrolExistingBtn.dataset.firewallId), enrolExistingBtn.dataset.hostname));
 }
 </script>
 

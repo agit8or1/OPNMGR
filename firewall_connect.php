@@ -73,18 +73,18 @@ include __DIR__ . '/inc/header.php';
                                             <i class="fas fa-check-circle me-1"></i>
                                             Proxy Active on Port <?php echo $firewall['proxy_port']; ?>
                                         </p>
-                                        <button class="btn btn-success btn-lg" onclick="connectWithProgress()">
+                                        <button class="btn btn-success btn-lg" data-fc-click="connectWithProgress">
                                             <i class="fas fa-external-link-alt me-2"></i>Connect Now
                                         </button>
                                         <br><br>
                                         <small class="text-muted">Opens firewall web interface in new window</small>
                                         <br><br>
-                                        <button class="btn btn-outline-warning btn-sm" onclick="removeProxy()">
+                                        <button class="btn btn-outline-warning btn-sm" data-fc-click="removeProxy">
                                             <i class="fas fa-times me-1"></i>Disable Proxy
                                         </button>
                                     <?php else: ?>
                                         <p class="text-muted mb-3">Automatically sets up secure tunnel to firewall</p>
-                                        <button class="btn btn-success btn-lg" id="setupProxyBtn" onclick="setupProxyWithProgress()">
+                                        <button class="btn btn-success btn-lg" id="setupProxyBtn" data-fc-click="setupProxyWithProgress">
                                             <i class="fas fa-rocket me-2"></i>Connect to Firewall
                                         </button>
                                         <br><br>
@@ -116,7 +116,7 @@ include __DIR__ . '/inc/header.php';
     </div>
 </div>
 
-<script>
+<script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
 let progressSteps = [
     { percent: 25, icon: 'check-circle', color: 'success', text: 'Firewall status verified' },
     { percent: 50, icon: 'check-circle', color: 'success', text: 'Secure proxy configured' },
@@ -313,6 +313,21 @@ function connectWithProgress() {
             showError('Failed to check firewall status: ' + error.message);
         });
 }
+
+// Buttons name their action in data-fc-click (no inline handlers under the strict CSP). window.event is still the
+// click while these run synchronously (removeProxy reads it).
+(function () {
+    const clickActions = {
+        connectWithProgress: () => connectWithProgress(),
+        removeProxy: () => removeProxy(),
+        setupProxyWithProgress: () => setupProxyWithProgress(),
+    };
+    document.addEventListener('click', function (e) {
+        const el = e.target && e.target.closest ? e.target.closest('[data-fc-click]') : null;
+        const fn = el && Object.prototype.hasOwnProperty.call(clickActions, el.dataset.fcClick) ? clickActions[el.dataset.fcClick] : null;
+        if (fn) { fn(el, e); }
+    });
+})();
 </script>
 
 <?php include __DIR__ . '/inc/footer.php'; ?>

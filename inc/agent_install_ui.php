@@ -26,7 +26,7 @@ if (!function_exists('agent_install_code_html')) {
         return '<div data-install-fetch="' . $h((string)($cmd['fetch'] ?? '')) . '" data-install-env="'
             . $h((string)json_encode(array_values(array_filter($cmd['env'] ?? [], fn($e) => !str_starts_with($e, 'OPNMGR_ENROLL_KEY=')))))
             . '"><code class="d-block p-2 my-1 border rounded">' . $h($shown ?? $cmd['command']) . '</code>'
-            . '<button class="btn btn-sm btn-outline-secondary" type="button" onclick="copyInstallCmd(this)">'
+            . '<button class="btn btn-sm btn-outline-secondary" type="button" data-copy-install>'
             . '<i class="fas fa-copy me-1" aria-hidden="true"></i>Copy</button></div>';
     }
 }

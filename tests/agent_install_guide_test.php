@@ -272,7 +272,7 @@ T::ok(str_contains($b, '<script src="/assets/js/agent_install.js'), 'and loads t
 $page = call_endpoint('add_firewall_page.php', ['method' => 'GET', 'get' => ['firewall' => $pend], 'session' => $admin]);
 T::ok(str_contains($page['body'], 'Install the agent on &lt;img src=x onerror=alert(1)&gt;&amp;&quot;&#039;') && !str_contains($page['body'], $evil),
       '?firewall=N: a card for that firewall, hostname escaped');
-T::ok(str_contains($page['body'], 'onclick="enrolExisting(' . $pend . ', '), 'with a button that issues its key');
+T::ok(str_contains($page['body'], 'id="enrolExistingBtn"') && str_contains($page['body'], 'data-firewall-id="' . $pend . '"'), 'with a button that issues its key');
 $r = call_endpoint('add_firewall_page.php', ['method' => 'GET', 'session' => $tech]);
 T::ok(!str_contains($r['body'], 'Install the agent: guide'), 'a technician is not shown Add Firewall (administrators only)');
 
