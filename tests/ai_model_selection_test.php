@@ -147,7 +147,7 @@ check('the table is itself a selector',
     'the rating and the act of choosing belong in the same place');
 check('the radio and the dropdown cannot disagree',
     str_contains($page, "input[type=radio][name=\"llm\"][value=")
-    && str_contains($page, "document.getElementById('active_llm').value = this.value"),
+    && (bool) preg_match("/e\.target\.matches\('input\[type=radio\]\[name=\"llm\"\]'\)\) \{\s*document\.getElementById\('active_llm'\)\.value = e\.target\.value/", $page),
     'two controls for one value must mirror, or the hidden one wins silently');
 check('the model in use is listed even when the catalogue lacks it',
     (bool) preg_match('/if \(!isset\(\$ids\[\$p\[.model.\]\]\)\)/', $page),
@@ -162,7 +162,7 @@ check('an empty model does not blank the stored one',
 
 check('discovery is reachable from the selector',
     str_contains($page, 'function fetchActiveModels')
-    && str_contains($page, 'onclick="fetchActiveModels()"'));
+    && str_contains($page, "getElementById('active_fetch_btn')?.addEventListener('click', () => fetchActiveModels())"));
 check('every configured provider is asked, not just the active one',
     (bool) preg_match('/fetchActiveModels[\s\S]{0,900}configuredProviders\.filter/', $page),
     'asking only the active one leaves the others showing a hand-written list');

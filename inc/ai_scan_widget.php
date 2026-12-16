@@ -9,7 +9,7 @@
                 <p class="mb-0 text-md">Analyze this firewall's configuration with AI</p>
             </div>
             <div>
-                <button class="btn btn-light fw-semibold" onclick="showAIScanModal(<?= (int)$firewall_id ?>)">
+                <button type="button" class="btn btn-light fw-semibold" id="aiScanOpenBtn" data-firewall-id="<?= (int)$firewall_id ?>">
                     <i class="fa fa-play me-2"></i> Run AI Scan
                 </button>
             </div>
@@ -50,7 +50,7 @@
     <div class="modal-content asw-modal-content">
         <div class="asw-modal-head">
             <h3 class="m-0 text-info" id="aiScanModal-title"><i class="fa fa-brain me-2" aria-hidden="true"></i> AI Security Scan</h3>
-            <button type="button" onclick="closeAIScanModal()" class="asw-close cursor-pointer" aria-label="Close">&times;</button>
+            <button type="button" id="aiScanCloseBtn" class="asw-close cursor-pointer" aria-label="Close">&times;</button>
         </div>
         
         <div id="scanForm">
@@ -84,7 +84,7 @@
                 </p>
             </div>
             
-            <button onclick="startAIScan()" class="btn btn-primary w-100">
+            <button type="button" id="aiScanStartBtn" class="btn btn-primary w-100">
                 <i class="fa fa-play me-2"></i> Start Scan
             </button>
         </div>
@@ -102,7 +102,7 @@
     </div>
 </div>
 
-<script>
+<script nonce="<?= csp_nonce() ?>">
 let currentFirewallId = null;
 
 let aiScanOpener = null;
@@ -196,7 +196,7 @@ function startAIScan() {
                     <i class="fa fa-exclamation-triangle icon-hero text-danger mb-3"></i>
                     <h4 class="text-danger mb-3">Scan Failed</h4>
                     <p class="text-muted">${data.error}</p>
-                    <button onclick="closeAIScanModal(); showAIScanModal(currentFirewallId);" class="btn btn-secondary mt-2">
+                    <button type="button" data-ai-scan-retry class="btn btn-secondary mt-2">
                         Try Again
                     </button>
                 </div>
@@ -215,6 +215,18 @@ function startAIScan() {
         `;
     });
 }
+
+document.getElementById('aiScanOpenBtn').addEventListener('click', function () {
+    showAIScanModal(parseInt(this.dataset.firewallId, 10));
+});
+document.getElementById('aiScanCloseBtn').addEventListener('click', function () { closeAIScanModal(); });
+document.getElementById('aiScanStartBtn').addEventListener('click', function () { startAIScan(); });
+document.getElementById('scanResult').addEventListener('click', function (e) {
+    if (e.target.closest('[data-ai-scan-retry]')) {
+        closeAIScanModal();
+        showAIScanModal(currentFirewallId);
+    }
+});
 
 // Close modal when clicking outside
 window.onclick = function(event) {

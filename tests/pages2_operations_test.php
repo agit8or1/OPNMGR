@@ -243,9 +243,9 @@ $fi->execute([$repA, 'logs', 'Brute force', 'high', 'Repeated SSH failures', 'Fa
 $b = $get('ai_reports.php', $ro)['body'];
 T::ok(str_contains($b, htmlspecialchars($fwA['hostname'])) && str_contains($b, htmlspecialchars($fwB['hostname'])), 'a read-only user sees every report in scope');
 $b = $get('ai_reports.php', $tech)['body'];
-T::ok(str_contains($b, '?report_id=' . $repA) && !str_contains($b, '?report_id=' . $repB), "a scoped technician sees only their customer's reports");
+T::ok(str_contains($b, 'data-view-report="' . $repA . '"') && !str_contains($b, 'data-view-report="' . $repB . '"'), "a scoped technician sees only their customer's reports");
 $b = $get('ai_reports.php', $ro, ['firewall_id' => (string)$fwB['id']])['body'];
-T::ok(str_contains($b, '?report_id=' . $repB) && !str_contains($b, '?report_id=' . $repA) && str_contains($b, 'Clear Filter'), 'reports filter by firewall');
+T::ok(str_contains($b, 'data-view-report="' . $repB . '"') && !str_contains($b, 'data-view-report="' . $repA . '"') && str_contains($b, 'Clear Filter'), 'reports filter by firewall');
 $b = $get('ai_reports.php', $ro, ['report_id' => (string)$repA])['body'];
 T::ok(str_contains($b, 'Line one<br />') && str_contains($b, 'Line two'), 'the executive summary keeps its line breaks');
 T::ok(str_contains($b, 'Open SSH on WAN') && str_contains($b, '• Weak &lt;b&gt;cipher&lt;/b&gt;'), 'serialized concerns are listed as bullets, escaped');

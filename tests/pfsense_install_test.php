@@ -517,7 +517,7 @@ T::ok(str_contains($set['body'], 'id="setInstPfCeTab"') && str_contains($set['bo
       'with the same three platform tabs');
 T::ok(str_contains($set['body'], 'id="setInstPfCeCmd">' . $expectPf . " OPNMGR_ENROLL_KEY=&#039;&lt;enrollment key from Add Firewall&gt;&#039; sh</code>"),
       'and the pfSense command, escaped, with the key as a placeholder');
-T::ok(str_contains($set['body'], "copySettingsInstallCmd(this, 'setInstPfPlusCmd')"), 'with a copy button');
+T::ok(str_contains($set['body'], 'data-settings-copy="setInstPfPlusCmd"') && str_contains($set['body'], 'copySettingsInstallCmd(b, b.dataset.settingsCopy)'), 'with a copy button');
 
 $r = call_endpoint('add_firewall_page.php', ['method' => 'GET', 'session' => $tech]);
 T::ok(!str_contains($r['body'], 'install_opnmgr_agent_pfsense.sh'), 'a technician is not shown the command on Add Firewall');

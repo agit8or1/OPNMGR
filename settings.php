@@ -444,7 +444,7 @@ include __DIR__ . '/inc/header.php';
       </div>
     </div>
   </div>
-  <script>
+  <script nonce="<?= csp_nonce() ?>">
   (function () {
     var btn = document.getElementById('mt-test'), out = document.getElementById('mt-test-result');
     if (!btn) { return; }
@@ -793,7 +793,7 @@ include __DIR__ . '/inc/header.php';
         </div>
         <h2 class="h6 card-title">Tunnel Management</h2>
         <p class="card-text text-muted small">SSH tunnels</p>
-        <button class="btn btn-info btn-sm w-100" data-bs-toggle="modal" data-bs-target="#tunnelManagementModal" onclick="loadTunnelData()">
+        <button class="btn btn-info btn-sm w-100" data-bs-toggle="modal" data-bs-target="#tunnelManagementModal" data-tunnel-action="refresh">
           <i class="fas fa-network-wired me-1"></i>Manage
         </button>
       </div>
@@ -880,7 +880,7 @@ include __DIR__ . '/inc/header.php';
                 <?php if ($inst['ok']): ?>
                 <div class="d-flex align-items-start gap-2">
                   <code class="d-block px-2 py-1 border rounded flex-grow-1" id="setInst<?php echo $tid; ?>Cmd"><?php echo htmlspecialchars($inst['command']); ?></code>
-                  <button class="btn btn-sm btn-outline-secondary flex-shrink-0" type="button" onclick="copySettingsInstallCmd(this, 'setInst<?php echo $tid; ?>Cmd')"><i class="fas fa-copy me-1" aria-hidden="true"></i>Copy</button>
+                  <button class="btn btn-sm btn-outline-secondary flex-shrink-0" type="button" data-settings-copy="setInst<?php echo $tid; ?>Cmd"><i class="fas fa-copy me-1" aria-hidden="true"></i>Copy</button>
                 </div>
                 <?php if ($tid === 'Opn'): ?>
                 <div class="form-text">Installs the plugin. Add Firewall shows this command with the firewall's enrollment key added, which also enrolls it; without one, paste the key into Services &rarr; OPNManager Agent. <a href="/add_firewall_page.php#install">Install guide</a>.</div>
@@ -894,13 +894,16 @@ include __DIR__ . '/inc/header.php';
               </div>
               <?php $first = false; endforeach; ?>
             </div>
-            <script>
+            <script nonce="<?= csp_nonce() ?>">
             function copySettingsInstallCmd(btn, id) {
               navigator.clipboard.writeText(document.getElementById(id).textContent).catch(() => {});
               const html = btn.innerHTML;
               btn.innerHTML = '<i class="fas fa-check me-1" aria-hidden="true"></i>Copied!';
               setTimeout(() => { btn.innerHTML = html; }, 2000);
             }
+            document.querySelectorAll('[data-settings-copy]').forEach(function (b) {
+              b.addEventListener('click', function () { copySettingsInstallCmd(b, b.dataset.settingsCopy); });
+            });
             </script>
           </div>
         </div>
@@ -971,7 +974,7 @@ include __DIR__ . '/inc/header.php';
   </div>
 </div>
 
-<script>
+<script nonce="<?= csp_nonce() ?>">
 const csrfToken = '<?php echo csrf_token(); ?>';
 
 // Debug: Test Bootstrap modal functionality
@@ -1033,13 +1036,13 @@ const csrfToken = '<?php echo csrf_token(); ?>';
         
         <!-- Action Buttons -->
         <div class="d-flex gap-2 mb-3">
-          <button class="btn btn-danger" onclick="resetAllTunnels()">
+          <button type="button" class="btn btn-danger" data-tunnel-action="reset-all">
             <i class="fas fa-power-off me-2"></i>Master Reset (Kill All)
           </button>
-          <button class="btn btn-warning" onclick="cleanupZombies()">
+          <button type="button" class="btn btn-warning" data-tunnel-action="cleanup-zombies">
             <i class="fas fa-broom me-2"></i>Cleanup Zombies Only
           </button>
-          <button class="btn btn-primary" onclick="loadTunnelData()">
+          <button type="button" class="btn btn-primary" data-tunnel-action="refresh">
             <i class="fas fa-sync me-2"></i>Refresh
           </button>
         </div>
@@ -1078,7 +1081,7 @@ const csrfToken = '<?php echo csrf_token(); ?>';
 
 </div>
 
-<script>
+<script nonce="<?= csp_nonce() ?>">
 let tunnelRefreshInterval;
 
 function loadTunnelData() {
@@ -1199,7 +1202,7 @@ function updateTunnelDisplay(data) {
         // Action button
         let actions = '';
         if (tunnel.has_ssh) {
-            actions += `<button class="btn btn-sm btn-danger me-1" onclick="killTunnel(${tunnel.ssh_pid})" title="Kill SSH tunnel">
+            actions += `<button class="btn btn-sm btn-danger me-1" data-tunnel-action="kill" data-pid="${tunnel.ssh_pid}" title="Kill SSH tunnel">
                          <i class="fas fa-skull-crossbones"></i>
                        </button>`;
         }
@@ -1397,6 +1400,18 @@ async function killTunnel(sessionId) {
             alert('Failed to kill tunnel');
         });
 }
+
+// Tunnel Management buttons, including the per-tunnel Kill buttons rendered into the table on every refresh.
+document.addEventListener('click', function (e) {
+    const btn = e.target.closest('[data-tunnel-action]');
+    if (!btn) return;
+    switch (btn.dataset.tunnelAction) {
+        case 'refresh': loadTunnelData(); break;
+        case 'reset-all': resetAllTunnels(); break;
+        case 'cleanup-zombies': cleanupZombies(); break;
+        case 'kill': killTunnel(Number(btn.dataset.pid)); break;
+    }
+});
 </script>
 
 <?php include __DIR__ . "/inc/footer.php"; ?>
