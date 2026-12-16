@@ -15,6 +15,13 @@ All notable changes to OPNManager are documented here.
 - Manual agent reset confirms again (confirm.js was not loaded); Settings tunnel Kill sent an SSH PID as a session
   id; a failed tunnel refresh called an undefined function.
 
+- Alert emails: a blank From Email Address made every send fail (`??` stopped at the empty string); the last
+  fallback was the encrypted SMTP username. First non-empty value now, username decrypted.
+
+### Tests
+- Six new suites (pfSense collector, Connect SDK units, SMTP conversations with STARTTLS/TLS, alert conditions,
+  check-in paths, config restore): local measured coverage 84.5% -> 85.9% (CI 84.6% before).
+
 ### New
 - VPN client setup wizard (`vpn_clients.php`, `vpn.client_wizard`): firewall -> existing remote-access server ->
   client, through the existing add-client actions; official client app links on the wizard and the result pages.

@@ -59,6 +59,8 @@ function getChangelogEntries($limit = 10) {
                 'FIXED: A remote-access VPN client that was switched off showed as up: the firewall keeps sending it keepalives, and any counter change counted as activity. Only bytes received from the peer count now',
                 'NEW: VPN client setup (Network menu): one wizard picks the firewall, the VPN type that exists on it (WireGuard, OpenVPN, IPsec IKEv2) and creates the client through the existing actions, with the configuration shown once. Client app download links (official sources) are shown in the wizard and next to every client configuration',
                 'SECURITY: Every page now sends a nonce-based Content-Security-Policy without unsafe-inline (the last 23 pages moved their inline handlers into script); login, two-factor, monitor, tunnel connect and agent reset pages send it too',
+                'FIXED: Alert emails all failed when the Alerts page\'s From Email Address was left blank (the empty value stopped the fallback to the SMTP from address; the last fallback was the encrypted SMTP username)',
+                'TESTS: Six new suites (pfSense collector, Connect SDK units, real SMTP conversations, alert conditions, check-in paths, config restore); measured coverage 84.6% to about 85.9%',
                 'FIXED: Manual agent reset asks for confirmation again (its confirmation script was never loaded); the Settings tunnel Kill button sent an SSH process id as a session id, and a failed tunnel refresh threw an error',
             ],
         ],

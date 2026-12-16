@@ -303,6 +303,10 @@ $r = api_req('api/enrollment_key.php', $admin, ['json' => ['firewall_id' => 9999
 T::eq(404, $r['status'], 'an unknown firewall: 404');
 api_fx_setting('server_url', null);
 api_fx_setting('manager_fqdn', null);
+// APP_URL (an installation's .env) comes before the request host; set it empty for the requests below (inc/env.php
+// leaves a variable that is already set, even empty), so a developer's .env does not decide these checks.
+$savedAppUrl = getenv('APP_URL');
+putenv('APP_URL=');
 $r = api_req('api/enrollment_key.php', $admin, ['json' => ['firewall_id' => $fw['id']]]);
 $key = json_decode(base64_decode((string)($r['json']['enrollment_key'] ?? '')), true);
 T::eq('https://opn.test', $key['server_url'] ?? null, 'nothing configured: the request host is the last fallback');
@@ -310,6 +314,7 @@ $r = call_endpoint('api/enrollment_key.php', ['session' => $admin, 'body' => jso
     'headers' => ['Content-Type' => 'application/json'], 'server' => ['HTTP_HOST' => '', 'SERVER_NAME' => '']]);
 T::ok($r['status'] === 500 && str_starts_with((string)($r['json']['message'] ?? ''), 'Server URL is not configured'),
     'no address at all: refused rather than issuing a key that points nowhere');
+putenv($savedAppUrl === false ? 'APP_URL' : 'APP_URL=' . $savedAppUrl);
 api_fx_setting('server_url', 'https://opnmgr.example.com');
 $r = api_req('api/enrollment_key.php', $admin, ['json' => ['firewall_id' => $fw['id']]]);
 $key = json_decode(base64_decode((string)($r['json']['enrollment_key'] ?? '')), true);
