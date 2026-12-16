@@ -245,6 +245,7 @@ if (!function_exists('health_ingest_gateways')) {
 
         $seen  = [];
         $count = 0;
+        $rows  = [];
 
         foreach ($gateways as $gw) {
             if (!is_array($gw)) {
@@ -269,18 +270,7 @@ if (!function_exists('health_ingest_gateways')) {
                 )->execute([$firewallId, $name, $existing[$name], $status, $latency, $loss]);
             }
 
-            db()->prepare(
-                'INSERT INTO firewall_gateways
-                    (firewall_id, name, interface, address, monitor, status,
-                     latency_ms, stddev_ms, loss_percent, is_default, gateway_group, priority)
-                 VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
-                 ON DUPLICATE KEY UPDATE
-                    interface = VALUES(interface), address = VALUES(address),
-                    monitor = VALUES(monitor), status = VALUES(status),
-                    latency_ms = VALUES(latency_ms), stddev_ms = VALUES(stddev_ms),
-                    loss_percent = VALUES(loss_percent), is_default = VALUES(is_default),
-                    gateway_group = VALUES(gateway_group), priority = VALUES(priority)'
-            )->execute([
+            $rows[] = [
                 $firewallId, $name,
                 health_clean_string($gw['interface'] ?? null, 64),
                 health_clean_string($gw['address'] ?? null, 45),
@@ -289,12 +279,15 @@ if (!function_exists('health_ingest_gateways')) {
                 !empty($gw['is_default']) ? 1 : 0,
                 health_clean_string($gw['gateway_group'] ?? null, 64),
                 isset($gw['priority']) && is_numeric($gw['priority']) ? (int)$gw['priority'] : null,
-            ]);
+            ];
 
             $seen[] = $name;
             $count++;
         }
 
+        health_upsert_rows('firewall_gateways',
+            ['firewall_id', 'name', 'interface', 'address', 'monitor', 'status', 'latency_ms', 'stddev_ms', 'loss_percent', 'is_default', 'gateway_group', 'priority'],
+            ['interface', 'address', 'monitor', 'status', 'latency_ms', 'stddev_ms', 'loss_percent', 'is_default', 'gateway_group', 'priority'], $rows);
         health_prune($firewallId, 'firewall_gateways', 'name', $seen);
         return $count;
     }
@@ -351,6 +344,7 @@ if (!function_exists('health_ingest_vpn')) {
 
         $seen  = [];
         $count = 0;
+        $rows  = [];
 
         foreach ($tunnels as $t) {
             if (!is_array($t)) {
@@ -384,17 +378,7 @@ if (!function_exists('health_ingest_vpn')) {
                 )->execute([$firewallId, $type, $name, $existing[$key], $status]);
             }
 
-            db()->prepare(
-                'INSERT INTO firewall_vpn_tunnels
-                    (firewall_id, vpn_type, name, peer, endpoint, status, enabled,
-                     latest_handshake, connected_since, rx_bytes, tx_bytes)
-                 VALUES (?,?,?,?,?,?,?,?,?,?,?)
-                 ON DUPLICATE KEY UPDATE
-                    peer = VALUES(peer), endpoint = VALUES(endpoint), status = VALUES(status),
-                    enabled = VALUES(enabled), latest_handshake = VALUES(latest_handshake),
-                    connected_since = VALUES(connected_since),
-                    rx_bytes = VALUES(rx_bytes), tx_bytes = VALUES(tx_bytes)'
-            )->execute([
+            $rows[] = [
                 $firewallId, $type, $name,
                 health_clean_string($t['peer'] ?? null, 255),
                 health_clean_string($t['endpoint'] ?? null, 255),
@@ -404,11 +388,14 @@ if (!function_exists('health_ingest_vpn')) {
                 health_parse_timestamp($t['connected_since'] ?? null),
                 isset($t['rx_bytes']) && is_numeric($t['rx_bytes']) ? max(0, (int)$t['rx_bytes']) : null,
                 isset($t['tx_bytes']) && is_numeric($t['tx_bytes']) ? max(0, (int)$t['tx_bytes']) : null,
-            ]);
+            ];
 
             $seen[] = $key;
             $count++;
         }
+        health_upsert_rows('firewall_vpn_tunnels',
+            ['firewall_id', 'vpn_type', 'name', 'peer', 'endpoint', 'status', 'enabled', 'latest_handshake', 'connected_since', 'rx_bytes', 'tx_bytes'],
+            ['peer', 'endpoint', 'status', 'enabled', 'latest_handshake', 'connected_since', 'rx_bytes', 'tx_bytes'], $rows);
 
         // Prune on the composite key.
         try {
@@ -509,6 +496,7 @@ if (!function_exists('health_ingest_services')) {
     function health_ingest_services(int $firewallId, array $services): int {
         $seen  = [];
         $count = 0;
+        $rows  = [];
 
         foreach ($services as $svc) {
             if (!is_array($svc)) {
@@ -519,22 +507,18 @@ if (!function_exists('health_ingest_services')) {
                 continue;
             }
 
-            db()->prepare(
-                'INSERT INTO firewall_services (firewall_id, name, description, running, enabled)
-                 VALUES (?,?,?,?,?)
-                 ON DUPLICATE KEY UPDATE
-                    description = VALUES(description), running = VALUES(running), enabled = VALUES(enabled)'
-            )->execute([
+            $rows[] = [
                 $firewallId, $name,
                 health_clean_string($svc['description'] ?? null, 128),
                 !empty($svc['running']) ? 1 : 0,
                 array_key_exists('enabled', $svc) ? (!empty($svc['enabled']) ? 1 : 0) : 1,
-            ]);
+            ];
 
             $seen[] = $name;
             $count++;
         }
 
+        health_upsert_rows('firewall_services', ['firewall_id', 'name', 'description', 'running', 'enabled'], ['description', 'running', 'enabled'], $rows);
         health_prune($firewallId, 'firewall_services', 'name', $seen);
         return $count;
     }
@@ -550,6 +534,7 @@ if (!function_exists('health_ingest_certificates')) {
     function health_ingest_certificates(int $firewallId, array $certs): int {
         $seen  = [];
         $count = 0;
+        $rows  = [];
 
         foreach ($certs as $c) {
             if (!is_array($c)) {
@@ -568,17 +553,7 @@ if (!function_exists('health_ingest_certificates')) {
                 $daysRemaining = (int)floor((strtotime($notAfter) - time()) / 86400);
             }
 
-            db()->prepare(
-                'INSERT INTO firewall_certificates
-                    (firewall_id, refid, name, issuer, subject, cert_type,
-                     not_before, not_after, days_remaining, in_use)
-                 VALUES (?,?,?,?,?,?,?,?,?,?)
-                 ON DUPLICATE KEY UPDATE
-                    name = VALUES(name), issuer = VALUES(issuer), subject = VALUES(subject),
-                    cert_type = VALUES(cert_type), not_before = VALUES(not_before),
-                    not_after = VALUES(not_after), days_remaining = VALUES(days_remaining),
-                    in_use = VALUES(in_use)'
-            )->execute([
+            $rows[] = [
                 $firewallId, $refid,
                 health_clean_string($c['name'] ?? $c['descr'] ?? null, 255),
                 health_clean_string($c['issuer'] ?? null, 255),
@@ -586,14 +561,38 @@ if (!function_exists('health_ingest_certificates')) {
                 health_clean_string($c['type'] ?? null, 32),
                 $notBefore, $notAfter, $daysRemaining,
                 health_clean_string($c['in_use'] ?? null, 255),
-            ]);
+            ];
 
             $seen[] = $refid;
             $count++;
         }
 
+        health_upsert_rows('firewall_certificates',
+            ['firewall_id', 'refid', 'name', 'issuer', 'subject', 'cert_type', 'not_before', 'not_after', 'days_remaining', 'in_use'],
+            ['name', 'issuer', 'subject', 'cert_type', 'not_before', 'not_after', 'days_remaining', 'in_use'], $rows);
         health_prune($firewallId, 'firewall_certificates', 'refid', $seen);
         return $count;
+    }
+}
+
+if (!function_exists('health_upsert_rows')) {
+    /**
+     * One INSERT ... ON DUPLICATE KEY UPDATE for many rows (performance review 2026-12-15): a check-in stored each
+     * service, certificate, gateway and tunnel with its own statement, 30 of the 82 a full check-in sent. Rows are
+     * applied in order, so an object reported twice ends with its last values, as before.
+     *
+     * @param string[] $columns insert columns, in the order of each row's values
+     * @param string[] $update  columns updated on a duplicate key (to VALUES(column))
+     * @param array[]  $rows    value lists
+     */
+    function health_upsert_rows(string $table, array $columns, array $update, array $rows): void {
+        $tuple = '(' . implode(',', array_fill(0, count($columns), '?')) . ')';
+        $set = implode(', ', array_map(fn($c) => "{$c} = VALUES({$c})", $update));
+        foreach (array_chunk($rows, 200) as $chunk) {
+            db()->prepare("INSERT INTO `{$table}` (" . implode(', ', $columns) . ') VALUES ' . implode(',', array_fill(0, count($chunk), $tuple))
+                          . " ON DUPLICATE KEY UPDATE {$set}")
+                ->execute(array_merge(...$chunk));
+        }
     }
 }
 

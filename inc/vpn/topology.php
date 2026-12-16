@@ -70,12 +70,14 @@ if (!function_exists('vpn_pair_score')) {
      * of one tunnel.
      * @return array{score:int, evidence:string[], contradicted:bool}
      */
-    function vpn_pair_score(array $a, array $b, array $devA, array $devB, array $owners = []): array {
+    function vpn_pair_score(array $a, array $b, array $devA, array $devB, array $owners = [], array $addresses = []): array {
         $score = 0; $ev = []; $contra = false;
         if ($a['protocol'] !== $b['protocol'] || !$a['config_present'] || !$b['config_present']) {
             return ['score' => 0, 'evidence' => [], 'contradicted' => false];
         }
-        $addrA = vpn_device_addresses($devA); $addrB = vpn_device_addresses($devB);
+        // $addresses: firewall id => vpn_device_addresses(), computed once per device by vpn_match_endpoints().
+        $addrA = $addresses[$a['firewall_id']] ?? vpn_device_addresses($devA);
+        $addrB = $addresses[$b['firewall_id']] ?? vpn_device_addresses($devB);
         $nameA = $devA['hostname'] ?? $a['firewall_id']; $nameB = $devB['hostname'] ?? $b['firewall_id'];
 
         if ($a['protocol'] === 'wireguard') {
@@ -139,9 +141,8 @@ if (!function_exists('vpn_pair_score')) {
             $c = $a['kind'] === 'ovpn_client' ? $a : ($b['kind'] === 'ovpn_client' ? $b : null);
             $s = $a['kind'] === 'ovpn_server' ? $a : ($b['kind'] === 'ovpn_server' ? $b : null);
             if (!$c || !$s) { return ['score' => 0, 'evidence' => [], 'contradicted' => false]; }
-            $dc = $c === $a ? $devA : $devB; $ds = $s === $a ? $devA : $devB;
             $h = $c['remote_ids']['host'] ?? null; $p = $c['remote_ids']['port'] ?? null;
-            if ($h && in_array($h, vpn_device_addresses($ds), true)) {
+            if ($h && in_array($h, $a['kind'] === 'ovpn_server' ? $addrA : $addrB, true)) {   // the server's addresses
                 if ($p && (string)$p === (string)($s['details']['port'] ?? '')) { $score += 35; $ev[] = "Client targets {$h}:{$p}, the server's address and port (shared addresses make this weak)."; }
                 else { $score += 10; $ev[] = "Client targets {$h}, an address of the server (weak)."; }
             }
@@ -182,18 +183,35 @@ if (!function_exists('vpn_match_endpoints')) {
      */
     function vpn_match_endpoints(array $endpoints, array $devices, array $idx): array {
         $owners = [];
-        foreach ($devices as $d) { foreach (vpn_device_addresses($d) as $ad) { $owners[$ad] = ($owners[$ad] ?? 0) + 1; } }
+        $addresses = [];
+        foreach ($devices as $id => $d) {
+            $addresses[$id] = vpn_device_addresses($d);
+            foreach ($addresses[$id] as $ad) { $owners[$ad] = ($owners[$ad] ?? 0) + 1; }
+        }
         $cands = [];                       // key => [ [other, score, evidence] ]
         $byKey = $endpoints;
         $keys = array_keys($endpoints);
         $n = count($keys);
+        // Pairwise, but only within a protocol and between endpoints with configuration: vpn_pair_score() gives 0 to
+        // any other pair, which is below VPN_SUGGEST_THRESHOLD. Pairs are visited in the same order as before (i, then
+        // increasing j), so candidate lists and ties come out identical; device addresses are computed once per device
+        // instead of twice per pair (performance review 2026-12-15).
+        $same = [];                        // protocol => positions (ascending) of endpoints with configuration
+        foreach ($keys as $pos => $k) {
+            if (!empty($endpoints[$k]['config_present'])) { $same[$endpoints[$k]['protocol']][] = $pos; }
+        }
+        $after = [];                       // position => index of the next entry in its protocol list
+        foreach ($same as $list) { foreach ($list as $ix => $pos) { $after[$pos] = $ix + 1; } }
         for ($i = 0; $i < $n; $i++) {
-            for ($j = $i + 1; $j < $n; $j++) {
+            if (!isset($after[$i])) { continue; }
+            $list = $same[$endpoints[$keys[$i]]['protocol']];
+            for ($jx = $after[$i], $m = count($list); $jx < $m; $jx++) {
+                $j = $list[$jx];
                 $a = $endpoints[$keys[$i]]; $b = $endpoints[$keys[$j]];
                 if ($a['firewall_id'] === $b['firewall_id'] || $a['protocol'] !== $b['protocol']) { continue; }
                 [$x, $y] = vpn_pair_key($a['key'], $b['key']);
                 if (isset($idx['unpair'][$x . "\0" . $y])) { continue; }
-                $r = vpn_pair_score($a, $b, $devices[$a['firewall_id']], $devices[$b['firewall_id']], $owners);
+                $r = vpn_pair_score($a, $b, $devices[$a['firewall_id']], $devices[$b['firewall_id']], $owners, $addresses);
                 if ($r['score'] < VPN_SUGGEST_THRESHOLD) { continue; }
                 $cands[$a['key']][] = ['other' => $b['key'], 'score' => $r['score'], 'evidence' => $r['evidence']];
                 $cands[$b['key']][] = ['other' => $a['key'], 'score' => $r['score'], 'evidence' => $r['evidence']];

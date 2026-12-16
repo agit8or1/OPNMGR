@@ -241,7 +241,9 @@ That file can be deleted.
 ## Performance
 
 `tests/performance_test.php` profiles real requests through the test runner (`OPNMGR_TEST_PROFILE_FILE`). It measures
-SQL statements on the request's connection, wall time and peak memory.
+SQL statements on the request's connection, wall time and peak memory. The fleet-scale review of 2026-12-15 (a seeded
+fleet of 1,000 firewalls, a reusable benchmark, `tests/perf_fleet_test.php`, migration 0080) is in
+[PERFORMANCE.md](PERFORMANCE.md).
 
 | Request | Before 3.94.0 | 3.94.0 | Ceiling |
 |---|---|---|---|

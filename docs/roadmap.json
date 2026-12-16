@@ -894,9 +894,24 @@
     {
       "id": "testing.performance", "category": "testing", "title": "Performance regression tests (statement counts, bounded pages)",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "3.94.0: profiles real requests at 20 and 200 firewalls. The dashboard sends 28 statements regardless of fleet size and its table stops at the 50 firewalls most in need of attention (886 KB of HTML at 500 firewalls before, 126 KB after); the firewall list went from 2 queries per row (65 statements) to 17; a signed agent check-in sends 28. The map no longer calls ip-api.com and api.ipify.org on every view (cached, 3 lookups per request). Timings are recorded but not asserted.",
-      "implementation": ["tests/runner.php", "dashboard.php", "firewalls.php", "inc/geoip.php", "assets/js/refresh.js"],
-      "tests": ["tests/performance_test.php", "tests/firewall_location_test.php"]
+      "note": "3.94.0: profiles real requests at 20 and 200 firewalls. The dashboard sends 28 statements regardless of fleet size and its table stops at the 50 firewalls most in need of attention (886 KB of HTML at 500 firewalls before, 126 KB after); the firewall list went from 2 queries per row (65 statements) to 17; a signed agent check-in sends 28. The map no longer calls ip-api.com and api.ipify.org on every view (cached, 3 lookups per request). Timings are recorded but not asserted. Performance review 2026-12-15 (docs/PERFORMANCE.md): a reusable seeder (1,000 firewalls, 100 customers, a day of telemetry at the agent cadence, 90 days of events, real configuration backups) and a request benchmark that also lists repeated statements. Fixed what it measured: Security Center 4,519 statements to 24 (batched profile resolution), the alert evaluation from 66,805 statements per run to about 20,000 (31.7 s to 13.2 s), a full check-in from 82 to 57 (one upsert per health section), the agent health monitor from 1,005 to 5, the dashboard's newest-sample query from 1.2 s to 0.05 s and its VPN-role memory from 66 MB to 23 MB, VPN topology matching about twice as fast; migration 0080 adds four indexes (prune, flapping, incident recurrence). tests/perf_fleet_test.php guards the counts at two fleet sizes and proves customer scope and the equivalence of the batched paths. Measured on a shared VM, not on the production installation.",
+      "implementation": ["tests/runner.php", "dashboard.php", "firewalls.php", "inc/geoip.php", "assets/js/refresh.js", "tests/lib/seed_perf_fleet.php", "tests/lib/perf_bench.php", "database/migrations/0080_performance_indexes.sql", "security_center.php", "cron/evaluate_alerts.php"],
+      "tests": ["tests/performance_test.php", "tests/firewall_location_test.php", "tests/perf_fleet_test.php"],
+      "docs": "docs/PERFORMANCE.md"
+    },
+    {
+      "id": "vpn.topology_scale", "category": "vpn", "title": "VPN topology at fleet scale (hundreds to thousands of firewalls)",
+      "scope": "current", "development": "partial", "testLevel": "unit", "validation": "none", "readiness": "not_ready",
+      "note": "Performance review 2026-12-15 (docs/PERFORMANCE.md): the whole-fleet topology compares every pair of endpoints of a protocol, so its cost grows with the square of the fleet: 102 s for 1,000 seeded firewalls, 9.7 s for 300. Matching now skips pairs that cannot score and computes each device's addresses once (54 s and 4.9 s, identical output on the seeded fleet), but it is still quadratic, and collecting the devices still reads about seven rows per firewall. Fine for the current fleet; beyond a few hundred firewalls the page needs candidate indexing (public keys, addresses, tunnel networks, identities) and a batched collection.",
+      "implementation": ["inc/vpn/topology.php", "inc/vpn/collect.php", "api/vpn_topology.php"],
+      "tests": ["tests/vpn_topology_test.php"],
+      "docs": "docs/PERFORMANCE.md"
+    },
+    {
+      "id": "agent.checkin_efficiency", "category": "agent", "title": "Lighter agent check-in on the firewall (fewer processes, cached static data)",
+      "scope": "future", "reason": "Every change is in the agent, and agent releases are held and validated separately; nothing in the current release depends on it.",
+      "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
+      "note": "Estimated from the code, not measured on a firewall (docs/PERFORMANCE.md): each 120 s check-in runs opnsense-update -c and often pkg upgrade -n (health_collect.py already caches the latter for six hours), sends 9 pings of which 6 go to third parties, reads config.xml about eight times, starts 8 to 9 Python interpreters and forks roughly 250 to 400 processes, and resends sections that have not changed. Candidates: reuse the package cache, ping only the manager, parse the response once, cache values derived from config.xml by its modification time, send unchanged sections only when they change."
     },
     {
       "id": "security.ssh_rule_queue", "category": "security", "title": "Temporary SSH rule commands through the shared command queue",
