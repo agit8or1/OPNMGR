@@ -6,6 +6,14 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.127.2
+**Released**: December 16, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
+
+### Documentation
+- The shared AGIT0R engineering, security and code quality standards are in `docs/ENGINEERING_STANDARDS.md`, linked from `AGENTS.md`, with a map of what this repository already does and the gaps: no OSV-Scanner or Semgrep, no CISA KEV or EPSS lookup, no scheduled audit workflow, and no ExploitHound results received yet. The remaining CI exceptions in `docs/CODE_ASSURANCE.md` now have an owner and a review date (2027-01-16).
+
+---
+
 ## Version 3.127.1
 **Released**: December 16, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
 

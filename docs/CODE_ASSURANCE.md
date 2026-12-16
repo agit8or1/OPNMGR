@@ -267,6 +267,10 @@ request's three lookups. Nothing changed in policy rendering, command approval o
 
 ## Remaining exceptions
 
+Owner of every exception below: the maintainer (GitHub `agit8or1`). Next review: 2027-01-16, or sooner when a
+listed item changes. Each is retained deliberately; the reason and evidence are in its entry
+([ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md), section 9).
+
 Resolved since 3.94.0 (kept for the record): telemetry retention is scheduled in the maintainer's www-data crontab
 (checked 2026-12-15); the temporary SSH rule commands were removed in 3.110.1 (`security.ssh_rule_queue`) and every
 command now goes through `queue_firewall_command()` (3.110.2, `security.direct_queue_writes`); the agent.sh ShellCheck
