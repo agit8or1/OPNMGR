@@ -181,8 +181,40 @@ if (!function_exists('policy_resolve_for_firewall')) {
                              WHERE a.is_active = 1 AND (' . implode(' OR ', $where) . ')
                              ORDER BY a.id');
         $s->execute($params);
-        $rows = $s->fetchAll(PDO::FETCH_ASSOC);
+        return policy_resolve_rows($fw, $s->fetchAll(PDO::FETCH_ASSOC));
+    }
 
+    /** Every active assignment with its template name and revision, in policy_resolve_for_firewall() order. */
+    function policy_active_assignment_rows(): array {
+        return db()->query('SELECT a.*, t.name AS template_name, r.revision, r.status AS revision_status
+                              FROM policy_assignments a
+                              JOIN policy_templates t ON t.id = a.template_id
+                              JOIN policy_template_revisions r ON r.id = a.revision_id
+                             WHERE a.is_active = 1
+                             ORDER BY a.id')->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * The rows of policy_active_assignment_rows() that apply to a firewall: the same filter as the WHERE clause of
+     * policy_resolve_for_firewall() (global, or this customer, site or firewall), keeping their order.
+     */
+    function policy_assignment_rows_for(array $fw, array $allRows): array {
+        $want = [];
+        foreach (policy_scope_chain($fw) as [$type, $id]) {
+            if ($type !== 'global') { $want[$type . ':' . (int)$id] = true; }
+        }
+        return array_values(array_filter($allRows, fn($r) => $r['scope_type'] === 'global'
+            || ($r['scope_id'] !== null && isset($want[$r['scope_type'] . ':' . (int)$r['scope_id']]))));
+    }
+
+    /**
+     * policy_resolve_for_firewall() on rows already read. $exceptions(firewallId, templateId) and
+     * $revision(revisionId) default to policy_active_exceptions() and policy_revision_get(); callers resolving many
+     * firewalls pass lookups over data read once (security_profiles_for_firewalls()).
+     */
+    function policy_resolve_rows(array $fw, array $rows, ?callable $exceptions = null, ?callable $revision = null): array {
+        $exceptions = $exceptions ?? 'policy_active_exceptions';
+        $revision = $revision ?? 'policy_revision_get';
         $rank = array_flip(POLICY_SCOPES);
         $byTemplate = [];
         foreach ($rows as $r) {
@@ -227,10 +259,10 @@ if (!function_exists('policy_resolve_for_firewall')) {
         // applied there, so it owns nothing on it (3.97.0: a firewall-level security profile excepts the customer's).
         $owners = [];
         foreach ($effective as $tid => $e) {
-            if (!empty($fw['id']) && isset(policy_active_exceptions((int)$fw['id'], $tid)['*'])) {
+            if (!empty($fw['id']) && isset($exceptions((int)$fw['id'], $tid)['*'])) {
                 continue;
             }
-            $rev = policy_revision_get($e['revision_id']);
+            $rev = $revision($e['revision_id']);
             foreach (policy_owned_objects($rev['content_decoded'] ?? []) as $obj) {
                 $owners[$obj][] = $tid;
             }

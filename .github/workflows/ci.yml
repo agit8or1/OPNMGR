@@ -421,6 +421,13 @@ jobs:
       - name: Performance suite
         run: php tests/performance_test.php
 
+      # Seeded-fleet guards (tests/lib/seed_perf_fleet.php, docs/PERFORMANCE.md): Security Center, the agent check-in and
+      # the agent health monitor do not grow with the fleet or with the objects reported, the alert evaluation stays
+      # under a per-firewall budget, batched profile and VPN-role resolution equal the per-firewall paths, scope holds,
+      # and migration 0080's indexes serve the prune queries.
+      - name: Seeded fleet performance suite
+        run: php tests/perf_fleet_test.php
+
       # Customizable dashboard (3.103.0): widget registry, strict layout validation, per-user layouts with revision
       # checks and ownership, recovery of unreadable layouts, templates (versions, roles, locks), scoped widget data,
       # and the dashboard endpoints' session, CSRF and capability checks.

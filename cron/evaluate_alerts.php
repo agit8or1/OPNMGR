@@ -79,7 +79,51 @@ function raise(string $type, array $opts): void {
     say(sprintf('RAISE  %-22s fw=%s %s', $type, $opts['firewall_id'] ?? '-', $opts['title'] ?? ''));
     if (!$dryRun) {
         alert_raise($type, $opts);
+        eval_open_add($fwId, $type, $key === null ? null : substr((string)$key, 0, 128));
     }
+}
+
+/*
+ * Active incidents of the firewall being evaluated (performance review 2026-12-15, docs/PERFORMANCE.md).
+ *
+ * Every healthy object resolves its conditions on every run, and alert_resolve() looks the incident up by its dedupe
+ * key each time: 43,000 lookups per run for 1,000 firewalls, nearly all finding nothing. The active keys of the
+ * firewall are read once (one range read on the unique dedupe_key index, the same rows alert_resolve() would find),
+ * and resolve() skips keys that have no active incident. Keys raised during the evaluation are added. Anything not
+ * covered (other firewalls, fleet-wide conditions) goes to alert_resolve() as before.
+ */
+$EVAL_OPEN = ['fw' => null, 'keys' => []];
+
+function eval_open_load(?int $fwId): void {
+    global $EVAL_OPEN;
+    $EVAL_OPEN = ['fw' => null, 'keys' => []];
+    if ($fwId === null) {
+        return;
+    }
+    try {
+        $s = db()->prepare('SELECT dedupe_key FROM alert_incidents WHERE dedupe_key LIKE ?');
+        $s->execute([$fwId . '|%']);
+        $EVAL_OPEN = ['fw' => $fwId, 'keys' => array_fill_keys($s->fetchAll(PDO::FETCH_COLUMN), true)];
+    } catch (Throwable $e) {
+        // Unknown: every resolve() asks alert_resolve(), as before.
+        error_log('OPNMGR: could not read active incidents of firewall #' . $fwId . ': ' . $e->getMessage());
+    }
+}
+
+function eval_open_add(?int $fwId, string $type, ?string $key): void {
+    global $EVAL_OPEN;
+    if ($fwId !== null && $EVAL_OPEN['fw'] === $fwId) {
+        $EVAL_OPEN['keys'][alert_dedupe_key($fwId, $type, $key)] = true;
+    }
+}
+
+/** False only when the key is known to have no active incident. */
+function eval_open_may_exist(?int $fwId, string $type, ?string $key): bool {
+    global $EVAL_OPEN;
+    if ($fwId === null || $EVAL_OPEN['fw'] !== $fwId) {
+        return true;
+    }
+    return isset($EVAL_OPEN['keys'][alert_dedupe_key($fwId, $type, $key)]);
 }
 
 /** Resolve unless this is a dry run. */
@@ -119,6 +163,9 @@ function resolve_vanished(string $type, int $fwId, array $seen, string $reason =
 function resolve(string $type, ?int $fwId, ?string $key = null, string $reason = 'condition cleared'): void {
     global $dryRun, $resolved;
     if ($dryRun) {
+        return;
+    }
+    if (!eval_open_may_exist($fwId, $type, $key)) {
         return;
     }
     if (alert_resolve($type, $fwId, $key, $reason)) {
@@ -161,6 +208,18 @@ $firewalls = db()->query(
 
 say('Evaluating ' . count($firewalls) . ' firewall(s)');
 
+// "Tunnel down" policy needs each tunnel's role (inc/vpn/alerts.php). Fill the role cache for every firewall with a
+// tunnel that is not up in a fixed number of statements, instead of collecting each of those firewalls one by one
+// when its tunnel is evaluated (performance review 2026-12-15).
+try {
+    require_once __DIR__ . '/../inc/vpn/alerts.php';
+    vpn_alert_roles_prefetch(array_map('intval', db()->query(
+        "SELECT DISTINCT firewall_id FROM firewall_vpn_tunnels WHERE enabled = 1 AND LOWER(status) NOT IN ('up','connected','idle')"
+    )->fetchAll(PDO::FETCH_COLUMN)));
+} catch (Throwable $e) {
+    error_log('OPNMGR: VPN role prefetch failed: ' . $e->getMessage());
+}
+
 foreach ($firewalls as $fw) {
     $id = (int)$fw['id'];
     $host = $fw['hostname'];
@@ -169,6 +228,9 @@ foreach ($firewalls as $fw) {
     // elsewhere, but produces no incidents.
     if ((int)$fw['alerts_enabled'] !== 1) {
         continue;
+    }
+    if (!$dryRun) {
+        eval_open_load($id);
     }
 
     // --- offline ------------------------------------------------------------
@@ -588,6 +650,8 @@ foreach ($firewalls as $fw) {
     }
 }
 
+eval_open_load(null);
+
 // --- configuration drift ------------------------------------------------------
 // Backups written by any path (agent upload, nightly job, restore) are compared
 // before the status is read, so the incident reflects the newest configuration.
@@ -719,6 +783,8 @@ $open = db()->query(
 )->fetchAll(PDO::FETCH_ASSOC);
 
 $pushover = pushover_settings();
+// Read once for the run (it was read for every open incident): who owns legacy email does not change mid-run.
+$emailHereAll = !(function_exists('integration_legacy_email_owner') && integration_legacy_email_owner() === 'integrations');
 
 foreach ($open as $incident) {
     $decision = alert_should_notify($incident);
@@ -737,7 +803,7 @@ foreach ($open as $incident) {
     // integration destination, the legacy mailer stands down so recipients do
     // not receive both. Default owner is 'legacy', i.e. no change. Pushover is
     // a separate channel and is unaffected.
-    $emailHere = !(function_exists('integration_legacy_email_owner') && integration_legacy_email_owner() === 'integrations');
+    $emailHere = $emailHereAll;
     $pushReady = pushover_ready($pushover);
     if (!$emailHere && !$pushReady) {
         continue;

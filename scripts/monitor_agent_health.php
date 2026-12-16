@@ -88,29 +88,24 @@ if (count($offline_firewalls) > 0) {
 $required_packages = ['iperf3', 'curl', 'python3'];
 $missing_deps = [];
 
-$stmt = db()->query("SELECT id, hostname FROM firewalls WHERE status IN ('online', 'offline')");
-$firewalls = $stmt->fetchAll(PDO::FETCH_ASSOC);
+// Recent package-check results for the whole fleet in one query (it was one query per firewall; performance review
+// 2026-12-15).
+$dep_stmt = db()->query("
+    SELECT f.hostname, fc.description, fc.result
+    FROM firewall_commands fc
+    JOIN firewalls f ON f.id = fc.firewall_id
+    WHERE f.status IN ('online', 'offline')
+    AND fc.description LIKE 'Check for % package'
+    AND fc.status = 'completed'
+    AND fc.created_at > DATE_SUB(NOW(), INTERVAL 24 HOUR)
+    ORDER BY f.id, fc.created_at DESC
+");
 
-foreach ($firewalls as $fw) {
-    // Check recent command results for package checks
-    $dep_stmt = db()->prepare("
-        SELECT description, result
-        FROM firewall_commands
-        WHERE firewall_id = ?
-        AND description LIKE 'Check for % package'
-        AND status = 'completed'
-        AND created_at > DATE_SUB(NOW(), INTERVAL 24 HOUR)
-        ORDER BY created_at DESC
-    ");
-    $dep_stmt->execute([$fw['id']]);
-    $checks = $dep_stmt->fetchAll(PDO::FETCH_ASSOC);
-
-    foreach ($checks as $check) {
-        if (strpos($check['result'], 'MISSING') !== false) {
-            foreach ($required_packages as $pkg) {
-                if (strpos($check['description'], $pkg) !== false) {
-                    $missing_deps[] = "{$fw['hostname']}: missing $pkg";
-                }
+foreach ($dep_stmt->fetchAll(PDO::FETCH_ASSOC) as $check) {
+    if (strpos((string)$check['result'], 'MISSING') !== false) {
+        foreach ($required_packages as $pkg) {
+            if (strpos($check['description'], $pkg) !== false) {
+                $missing_deps[] = "{$check['hostname']}: missing $pkg";
             }
         }
     }

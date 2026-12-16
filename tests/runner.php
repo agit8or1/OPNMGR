@@ -88,14 +88,49 @@ register_shutdown_function(function () {
 // this request sent on its database connection, its wall time and its peak memory.
 $profileFile = getenv('OPNMGR_TEST_PROFILE_FILE');
 if ($profileFile) {
+    // With OPNMGR_TEST_PROFILE_SQL=1 (tests/lib/perf_bench.php --sql) also record the text of every statement, to find
+    // repeated (per-row) queries. db() is defined here first; every bootstrap only defines it when it does not exist.
+    if (getenv('OPNMGR_TEST_PROFILE_SQL') === '1' && !function_exists('db')) {
+        require_once dirname(__DIR__) . '/config.php';
+        $GLOBALS['__TEST_SQL_LOG'] = [];
+        class TestLoggedStatement extends PDOStatement {
+            protected function __construct() {}
+            public function execute(?array $params = null): bool {
+                $GLOBALS['__TEST_SQL_LOG'][] = $this->queryString;
+                return parent::execute($params);
+            }
+        }
+        class TestLoggedPdo extends PDO {
+            public function query(string $query, ?int $fetchMode = null, mixed ...$fetchModeArgs): PDOStatement|false {
+                $GLOBALS['__TEST_SQL_LOG'][] = $query;
+                return $fetchMode === null ? parent::query($query) : parent::query($query, $fetchMode, ...$fetchModeArgs);
+            }
+            public function exec(string $statement): int|false {
+                $GLOBALS['__TEST_SQL_LOG'][] = $statement;
+                return parent::exec($statement);
+            }
+        }
+        function db(): PDO {
+            static $pdo = null;
+            if ($pdo === null) {
+                $pdo = new TestLoggedPdo(sprintf('mysql:host=%s;dbname=%s;charset=utf8mb4', DB_HOST, DB_NAME), DB_USER, DB_PASS, [
+                    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                    PDO::ATTR_EMULATE_PREPARES => false, PDO::ATTR_STATEMENT_CLASS => [TestLoggedStatement::class, []]]);
+            }
+            return $pdo;
+        }
+    }
     require_once dirname(__DIR__) . '/inc/bootstrap_agent.php';
     $q = fn() => (int)db()->query("SHOW SESSION STATUS LIKE 'Questions'")->fetch(PDO::FETCH_NUM)[1];
     $q0 = $q();
     $t0 = hrtime(true);
     register_shutdown_function(function () use ($profileFile, $q, $q0, $t0) {
         // Questions counts the two SHOW statements too; subtract them.
-        file_put_contents($profileFile, json_encode(['statements' => $q() - $q0 - 1, 'ms' => (hrtime(true) - $t0) / 1e6,
-            'peak_mb' => memory_get_peak_usage() / 1048576]));
+        $out = ['statements' => $q() - $q0 - 1, 'ms' => (hrtime(true) - $t0) / 1e6, 'peak_mb' => memory_get_peak_usage() / 1048576];
+        if (isset($GLOBALS['__TEST_SQL_LOG'])) {
+            $out['sql'] = array_values(array_filter($GLOBALS['__TEST_SQL_LOG'], fn($s) => $s !== "SHOW SESSION STATUS LIKE 'Questions'"));
+        }
+        file_put_contents($profileFile, json_encode($out));
     });
 }
 
