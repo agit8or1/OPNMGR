@@ -219,11 +219,14 @@ if (!function_exists('vpn_hm_peers')) {
      * address the next client would get. An instance whose peers all have an endpoint is a site-to-site link, not a
      * remote-access server, and is left out (site_to_site_skipped counts them).
      *
-     * @return array{ok:bool, error:string, instances:array, site_to_site_skipped:int, lan_networks:string[], backup_time:?string}
+     * Every other instance is listed in 'others' with why no client can be added to it here: 'managed' (OPNManager's
+     * own), 'site_to_site', 'disabled' or 'no_key'.
+     *
+     * @return array{ok:bool, error:string, instances:array, others:array, site_to_site_skipped:int, lan_networks:string[], backup_time:?string}
      */
     function vpn_hm_instances(array $fw): array
     {
-        $out = ['ok' => false, 'error' => '', 'instances' => [], 'site_to_site_skipped' => 0, 'lan_networks' => [], 'backup_time' => null];
+        $out = ['ok' => false, 'error' => '', 'instances' => [], 'others' => [], 'site_to_site_skipped' => 0, 'lan_networks' => [], 'backup_time' => null];
         if (platform_adapter($fw)->family() !== 'opnsense') {
             $out['error'] = 'Adding clients to hand-made WireGuard instances is available on verified OPNsense firewalls only';
             return $out;
@@ -258,13 +261,28 @@ if (!function_exists('vpn_hm_peers')) {
         foreach ($srv ? policy_dom_children($srv, 'server') : [] as $s) {
             $uuid = $s->getAttribute('uuid');
             $pub = (string)policy_dom_text($s, 'pubkey');
-            if ($uuid === '' || policy_wg_is_owned($uuid, $owned) || policy_dom_text($s, 'enabled') !== '1' || !vpn_wg_valid_key($pub)) {
-                continue;
-            }
             $peers = array_values(array_filter(policy_wg_edit_list(policy_dom_text($s, 'peers')), fn($u) => isset($clients[$u])));
             $withEndpoint = count(array_filter($peers, fn($u) => trim((string)policy_dom_text($clients[$u], 'serveraddress')) !== ''));
+            $other = fn(string $why) => ['uuid' => $uuid, 'name' => (string)policy_dom_text($s, 'name'), 'port' => (int)policy_dom_text($s, 'port'),
+                                         'peer_count' => count($peers), 'reason' => $why];
+            if ($uuid === '') {
+                continue;
+            }
+            if (policy_wg_is_owned($uuid, $owned)) {
+                $out['others'][] = $other('managed');
+                continue;
+            }
+            if (policy_dom_text($s, 'enabled') !== '1') {
+                $out['others'][] = $other('disabled');
+                continue;
+            }
+            if (!vpn_wg_valid_key($pub)) {
+                $out['others'][] = $other('no_key');
+                continue;
+            }
             if ($peers && $withEndpoint === count($peers)) {
                 $out['site_to_site_skipped']++;
+                $out['others'][] = $other('site_to_site');
                 continue;
             }
             $addrs = policy_wg_edit_list(policy_dom_text($s, 'tunneladdress'));

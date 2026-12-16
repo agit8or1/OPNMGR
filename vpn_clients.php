@@ -3,8 +3,10 @@
  * VPN client setup (vpn.client_wizard): one wizard for a new remote-access client on any firewall.
  *
  *   1. firewall   only firewalls in the user's customer scope
- *   2. VPN type   only the remote-access servers that exist on that firewall (WireGuard, OpenVPN, IPsec IKEv2), and
- *                 the WireGuard instances that were made by hand on it (3.127.0; site-to-site instances are left out)
+ *   2. VPN        every VPN configured on that firewall, by type (inc/vpn/wizard.php, 3.127.0): OPNManager's remote-access
+ *                 servers and WireGuard instances made by hand on it take a client; the others (site-to-site links,
+ *                 hand-made OpenVPN and IPsec servers, disabled instances) are listed with the reason; a type with
+ *                 nothing configured says so and links to the firewall's VPN tab
  *   3. client     the fields the existing add-client form of that type takes
  *
  * This page writes nothing. Step 3 posts to the existing action page (vpn_remote_access.php, vpn_openvpn.php,
@@ -18,6 +20,7 @@ require_once __DIR__ . '/inc/vpn/remote_access.php';
 require_once __DIR__ . '/inc/vpn/openvpn_remote_access.php';
 require_once __DIR__ . '/inc/vpn/ipsec_remote_access.php';
 require_once __DIR__ . '/inc/vpn/hand_made.php';
+require_once __DIR__ . '/inc/vpn/wizard.php';
 require_permission('vpn.configure');
 
 $h = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
@@ -49,7 +52,8 @@ $firewalls = $q->fetchAll(PDO::FETCH_ASSOC);
 
 // Step 2: the remote-access servers that exist on the chosen firewall, each with its status.
 $servers = [];
-$handMade = ['ok' => false, 'error' => '', 'instances' => [], 'site_to_site_skipped' => 0, 'lan_networks' => []];
+$handMade = ['ok' => false, 'error' => '', 'instances' => [], 'others' => [], 'site_to_site_skipped' => 0, 'lan_networks' => []];
+$inventory = ['wireguard' => [], 'openvpn' => [], 'ipsec' => [], 'error' => null];
 if ($fw) {
     $state = function (?array $dep): array {
         if (!$dep) {
@@ -72,7 +76,7 @@ if ($fw) {
         }
     };
     if ($srv = $probe(fn() => vpn_ra_server($fid))) {
-        $servers['wireguard'] = ['kind' => 'wireguard', 'name' => $srv['name'], 'where' => $srv['endpoint_host'] . ':' . (int)$srv['listen_port'],
+        $servers['wireguard'] = ['kind' => 'wireguard', 'config_uuid' => policy_uuid((int)$srv['template_id'], 'wg_ra'), 'name' => $srv['name'], 'where' => $srv['endpoint_host'] . ':' . (int)$srv['listen_port'],
             'clients' => count(vpn_ra_clients((int)$srv['id'])), 'noun' => 'client', 'state' => $state(vpn_ra_last_deployment($srv))];
     }
     if ($srv = $probe(fn() => vpn_ovpn_server($fid))) {
@@ -90,6 +94,9 @@ if ($fw) {
             'where' => 'port ' . $i['port'] . ($i['pool'] ? ' · ' . $i['pool'] : ''), 'clients' => $i['peer_count'], 'noun' => 'peer',
             'state' => ['Set up on the firewall', 'neutral']];
     }
+}
+if ($fw) {
+    $inventory = vpn_wizard_inventory($fw, array_filter($servers, fn($k) => isset(VPN_CLIENT_TYPES[$k]), ARRAY_FILTER_USE_KEY), $handMade);
 }
 if ($type !== '' && !isset($servers[$type])) {
     $type = '';
@@ -118,7 +125,7 @@ include __DIR__ . '/inc/header.php';
 <?php if ($notice !== null): ?><div class="alert alert-danger" role="alert"><?= $h($notice) ?></div><?php endif; ?>
 
 <ol class="wizard-steps" aria-label="Steps">
-  <?php foreach ([1 => 'Firewall', 2 => 'VPN type', 3 => 'Client'] as $n => $label): ?>
+  <?php foreach ([1 => 'Firewall', 2 => 'VPN', 3 => 'Client'] as $n => $label): ?>
   <li class="<?= $n < $step ? 'is-done' : '' ?>"<?= $n === $step ? ' aria-current="step"' : '' ?>><?= $h($label) ?></li>
   <?php endforeach; ?>
 </ol>
@@ -146,32 +153,60 @@ include __DIR__ . '/inc/header.php';
 <?php if ($fw): ?>
 <section class="card mb-3" aria-labelledby="wiz-type-title">
   <div class="card-body">
-    <h2 class="section-title" id="wiz-type-title">2. VPN type on <?= $h($fw['hostname']) ?></h2>
-    <?php if (!$servers): ?>
+    <h2 class="section-title" id="wiz-type-title">2. VPN on <?= $h($fw['hostname']) ?></h2>
+    <?php $anyVpn = $inventory['wireguard'] || $inventory['openvpn'] || $inventory['ipsec']; ?>
+    <?php if (!$anyVpn): ?>
       <div class="empty-state" id="wiz-no-server">
-        <div class="empty-title">No remote-access server on this firewall</div>
-        <div>Set one up on the firewall's VPN tab first (WireGuard, OpenVPN or IPsec IKEv2).<?php if (!empty($handMade['site_to_site_skipped'])): ?>
-          The firewall's own WireGuard instance<?= $handMade['site_to_site_skipped'] > 1 ? 's are' : ' is' ?> a site-to-site link (every peer has an endpoint), not a server for clients.<?php endif; ?>
+        <div class="empty-title">No VPN is configured on this firewall yet</div>
+        <div>Neither its newest configuration backup nor its agent reports a WireGuard, OpenVPN or IPsec VPN. Set up remote access on the firewall's VPN tab first.
+          <?php if (!empty($inventory['error'])): ?><span class="d-block small text-muted"><?= $h($inventory['error']) ?></span><?php endif; ?>
           <?php if (empty($handMade['ok']) && !empty($handMade['error'])): ?><span class="d-block small text-muted"><?= $h($handMade['error']) ?></span><?php endif; ?></div>
         <a class="btn btn-primary mt-2" href="/firewall_details.php?id=<?= $fid ?>#vpn"><i class="fas fa-arrow-right" aria-hidden="true"></i>Open the VPN tab</a>
       </div>
     <?php else: ?>
-      <div class="list-group content-narrow" id="wiz-servers">
-        <?php foreach ($servers as $t => $s): [$sl, $tone] = $s['state']; ?>
-        <a class="list-group-item list-group-item-action d-flex flex-wrap justify-content-between align-items-center gap-2<?= $t === $type ? ' active' : '' ?>"
-           href="<?= $h($self(['firewall_id' => $fid, 'type' => $t])) ?>" data-vpn-type="<?= $h($t) ?>"<?= $t === $type ? ' aria-current="true"' : '' ?>>
-          <span><span class="fw-medium"><?= $h(VPN_CLIENT_TYPES[$s['kind']]) ?></span> · <?= $h($s['name']) ?>
-            <span class="d-block small font-monospace"><?= $h($s['where']) ?></span></span>
-          <span class="d-flex gap-2 align-items-center">
-            <span class="small"><?= (int)$s['clients'] ?> <?= $s['noun'] ?><?= $s['clients'] === 1 ? '' : 's' ?></span>
-            <span class="status-badge tone-<?= $h($tone) ?>"><?= $h($sl) ?></span>
-          </span>
-        </a>
-        <?php endforeach; ?>
+      <p class="small text-muted">Every VPN configured on this firewall, by type. Pick one marked <strong>Add a client</strong>; the others say why clients are not added to them here.</p>
+      <div class="vstack gap-3 content-narrow" id="wiz-servers">
+      <?php foreach (VPN_CLIENT_TYPES as $kindKey => $kindLabel): $rows = $inventory[$kindKey]; ?>
+        <div data-vpn-kind="<?= $h($kindKey) ?>">
+          <h3 class="h6 mb-2"><?= $h($kindLabel) ?></h3>
+          <?php if (!$rows): ?>
+            <div class="small text-muted border rounded p-2" data-not-configured="<?= $h($kindKey) ?>">Not configured on this firewall yet.
+              <a href="/firewall_details.php?id=<?= $fid ?>#vpn">Set up <?= $h($kindLabel) ?> remote access on the VPN tab</a>.</div>
+          <?php else: ?>
+          <div class="list-group">
+            <?php foreach ($rows as $r): [$sl, $tone] = $r['state']; ?>
+            <?php if ($r['key'] !== null): ?>
+            <a class="list-group-item list-group-item-action d-flex flex-wrap justify-content-between align-items-center gap-2<?= $r['key'] === $type ? ' active' : '' ?>"
+               href="<?= $h($self(['firewall_id' => $fid, 'type' => $r['key']])) ?>" data-vpn-type="<?= $h($r['key']) ?>"<?= $r['key'] === $type ? ' aria-current="true"' : '' ?>>
+              <span><span class="fw-medium"><?= $h($r['name']) ?></span><?= $r['note'] !== '' ? ' <span class="small">· ' . $h($r['note']) . '</span>' : '' ?>
+                <span class="d-block small font-monospace"><?= $h($r['where']) ?></span></span>
+              <span class="d-flex gap-2 align-items-center">
+                <span class="small"><?= $h($r['detail']) ?></span>
+                <span class="status-badge tone-<?= $h($tone) ?>"><?= $h($sl) ?></span>
+                <span class="btn btn-sm btn-primary"><i class="fas fa-user-plus" aria-hidden="true"></i>Add a client</span>
+              </span>
+            </a>
+            <?php else: ?>
+            <div class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2" data-vpn-listed="<?= $h($kindKey) ?>">
+              <span><span class="fw-medium"><?= $h($r['name']) ?></span>
+                <?php if ($r['where'] !== ''): ?><span class="d-block small font-monospace"><?= $h($r['where']) ?></span><?php endif; ?>
+                <span class="d-block small text-muted"><?= $h($r['note']) ?></span></span>
+              <span class="d-flex gap-2 align-items-center">
+                <span class="small"><?= $h($r['detail']) ?></span>
+                <span class="status-badge tone-<?= $h($tone) ?>"><?= $h($sl) ?></span>
+              </span>
+            </div>
+            <?php endif; ?>
+            <?php endforeach; ?>
+          </div>
+          <?php if (!array_filter(array_column($rows, 'key'))): ?>
+            <div class="small text-muted mt-1" data-no-client-server="<?= $h($kindKey) ?>">No <?= $h($kindLabel) ?> server here takes clients from OPNManager.
+              <a href="/firewall_details.php?id=<?= $fid ?>#vpn">Set up <?= $h($kindLabel) ?> remote access on the VPN tab</a>.</div>
+          <?php endif; ?>
+          <?php endif; ?>
+        </div>
+      <?php endforeach; ?>
       </div>
-      <?php if (count(array_unique(array_column($servers, 'kind'))) < count(VPN_CLIENT_TYPES)): ?>
-      <p class="small text-muted mt-2 mb-0">Other types are set up on the <a href="/firewall_details.php?id=<?= $fid ?>#vpn">firewall's VPN tab</a>.</p>
-      <?php endif; ?>
     <?php endif; ?>
   </div>
 </section>

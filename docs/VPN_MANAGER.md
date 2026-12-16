@@ -237,9 +237,12 @@ Limits:
 *Network > VPN client setup* (`vpn_clients.php`, needs `vpn.configure`) adds a client in three steps:
 
 1. Pick a firewall. Only firewalls in your customer scope are listed.
-2. Pick the VPN type. Only the remote-access servers that exist on that firewall are offered (WireGuard, OpenVPN,
-   IPsec IKEv2), with their deployment status and client count. With none, the page links to the firewall's VPN tab,
-   where servers are set up.
+2. Pick the VPN. Since 3.127.0 every VPN configured on the firewall is listed, by type (WireGuard, OpenVPN,
+   IPsec IKEv2; `inc/vpn/wizard.php`): OPNManager's remote-access servers and WireGuard instances set up on the
+   firewall are marked *Add a client*; site-to-site links, OpenVPN and IPsec servers set up on the firewall, disabled
+   instances and instances without a key in the backup are listed with the reason no client is added to them here. A
+   type with nothing configured says *Not configured on this firewall yet* and links to the firewall's VPN tab, where
+   servers are set up; so does a firewall with no VPN at all.
 3. Enter the client's details (the same fields as the add-client form on the VPN tab) and submit.
 
 The form posts to the same action page as the VPN tab, so the checks, the published revision and the planned

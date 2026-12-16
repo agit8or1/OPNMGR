@@ -21,6 +21,10 @@ All notable changes to OPNManager are documented here.
   else in the configuration changes. The pre-shared key is stored encrypted (`vpn_hand_made_secrets`) and read at plan
   time; the client's private key is shown once and never stored. The planner refuses a removed or re-keyed instance,
   a replaced key or a uuid collision, and blocks an address taken in the meantime.
+- Step 2 of the wizard lists every VPN configured on the firewall, by type: the ones a client can be added to are
+  marked *Add a client*; site-to-site links, OpenVPN and IPsec servers set up on the firewall and disabled instances
+  are listed with the reason; a type with nothing configured says *Not configured on this firewall yet* with a link to
+  the firewall's VPN tab.
 - The firewall VPN tab links to the wizard from its hand-made peers. The one-time WireGuard configuration card is
   shared with the remote-access page (`inc/vpn/config_card.php`).
 

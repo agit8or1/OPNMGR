@@ -117,7 +117,8 @@ $roadWarrior = hma_set($siteToSite, $P_U1, ['serveraddress' => '', 'serverport' 
 T::group('Which instances are offered');
 $fwS = hma_fw($siteToSite);
 $l = vpn_hm_instances(platform_firewall($fwS));
-T::ok($l['ok'] && !$l['instances'] && $l['site_to_site_skipped'] === 1, 'an instance whose every peer has an endpoint is a site-to-site link and is not offered');
+T::ok($l['ok'] && !$l['instances'] && $l['site_to_site_skipped'] === 1 && ($l['others'][0]['reason'] ?? '') === 'site_to_site',
+      'an instance whose every peer has an endpoint is a site-to-site link: not offered, listed with its reason');
 $fw = hma_fw($roadWarrior);
 $F = platform_firewall($fw);
 $l = vpn_hm_instances($F);
@@ -130,7 +131,7 @@ T::eq(['10.0.0.0/24'], $l['lan_networks'], "the firewall's LAN network is known 
 T::ok(vpn_hm_pool(['10.10.50.1']) === '10.10.50.0/24' && vpn_hm_pool(['10.9.0.1/16']) === '10.9.0.0/16' && vpn_hm_pool(['fd00::1/64']) === null,
       'an address without a prefix means its /24; IPv6-only instances have no IPv4 pool');
 $disabled = hma_fw(hma_set($roadWarrior, $P_INST, ['enabled' => '0']));
-T::ok(!vpn_hm_instances(platform_firewall($disabled))['instances'], 'a disabled instance is not offered');
+T::ok(!vpn_hm_instances(platform_firewall($disabled))['instances'] && vpn_hm_instances(platform_firewall($disabled))['others'][0]['reason'] === 'disabled', 'a disabled instance is not offered');
 $fwP = hma_fw(file_get_contents("{$FIX}/pfsense-ce-2.7.2-synthetic.xml"), 'pfsense');
 $lp = vpn_hm_instances(platform_firewall($fwP));
 T::ok(!$lp['ok'] && str_contains($lp['error'], 'OPNsense') && !vpn_hm_add_client(platform_firewall($fwP), $INST, ['name' => 'x', 'endpoint' => 'vpn.example.net'])['ok'],
@@ -269,7 +270,13 @@ $w2 = call_endpoint('vpn_clients.php', ['method' => 'GET', 'session' => $U['admi
 T::ok(str_contains($w2['body'], 'data-vpn-type="wg:' . $INST . '"') && str_contains($w2['body'], 'Set up on the firewall') && !str_contains($w2['body'], 'wiz-no-server'),
       'step 2 offers the hand-made instance');
 $wS = call_endpoint('vpn_clients.php', ['method' => 'GET', 'session' => $U['admin'], 'get' => ['firewall_id' => $fwS]]);
-T::ok(str_contains($wS['body'], 'wiz-no-server') && str_contains($wS['body'], 'site-to-site link'), 'a firewall with only a site-to-site instance says why nothing is offered');
+T::ok(!str_contains($wS['body'], 'wiz-no-server') && str_contains($wS['body'], 'data-vpn-listed="wireguard"') && str_contains($wS['body'], 'Site-to-site link')
+      && str_contains($wS['body'], 'data-no-client-server="wireguard"') && !str_contains($wS['body'], 'data-vpn-type='),
+      'a site-to-site instance is listed with the reason it takes no clients, and the page says how to add a server');
+T::ok(str_contains($w2['body'], 'data-not-configured="openvpn"') && str_contains($w2['body'], 'data-not-configured="ipsec"') && !str_contains($w2['body'], 'data-not-configured="wireguard"'),
+      'types with nothing configured say "Not configured on this firewall yet"');
+$wD = call_endpoint('vpn_clients.php', ['method' => 'GET', 'session' => $U['admin'], 'get' => ['firewall_id' => $disabled]]);
+T::ok(str_contains($wD['body'], 'Disabled on the firewall') && !str_contains($wD['body'], 'data-vpn-type='), 'a disabled instance is listed as disabled, without an action');
 $w3 = call_endpoint('vpn_clients.php', ['method' => 'GET', 'session' => $U['admin'], 'get' => ['firewall_id' => $fw, 'type' => 'wg:' . $INST]]);
 T::ok(str_contains($w3['body'], 'action="/vpn_hand_made_client.php"') && str_contains($w3['body'], 'name="instance" value="' . $INST . '"')
       && str_contains($w3['body'], 'value="10.10.50.4"') && str_contains($w3['body'], 'id="wiz-split"') && str_contains($w3['body'], '10.0.0.0/24'),
