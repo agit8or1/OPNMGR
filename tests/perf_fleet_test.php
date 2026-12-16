@@ -24,11 +24,19 @@ require_once TEST_ROOT . '/inc/policy/policy.php';
 require_once TEST_ROOT . '/inc/security/profiles.php';
 require_once TEST_ROOT . '/inc/vpn/vpn.php';
 require_once TEST_ROOT . '/inc/vpn/alerts.php';
+require_once TEST_ROOT . '/tests/lib/vpn_topology_reference.php';
+require_once TEST_ROOT . '/tests/lib/vpn_random_fleet.php';
 
 const PF_CHECKIN_MAX = 65;        // this suite's agent 1.9 check-in; measured 52 (the per-object upserts are one statement each)
 const PF_SECCENTER_MAX = 40;      // Security Center; measured 24 at 100 and at 300 firewalls (5 more per firewall before)
 const PF_EVAL_PER_FW_MAX = 30;    // cron/evaluate_alerts.php statements per firewall; measured 18.9 at 300 (64 at 1,000 before)
 const PF_MONITOR_MAX = 15;        // scripts/monitor_agent_health.php; measured 5 (one more per firewall before)
+// VPN topology matching work per endpoint (vpn.topology_scale; operation counts, not time, so a shared runner cannot
+// make them flap). Seeded fleet: measured 0 pairs scored and 0.65 index lookups per endpoint at 100 and at 300
+// firewalls (the old code scored every pair of WireGuard endpoints: 4,753 at 100, 43,071 at 300). Hub and spoke:
+// 4.5 pairs scored (each spoke against the nine tunnel ends of its hub) and 2.3 lookups per endpoint at 300 and 1,000.
+const PF_VPN_SCORED_PER_EP_MAX = 6;
+const PF_VPN_PROBES_PER_EP_MAX = 4;
 
 $TMP = sys_get_temp_dir() . '/opnmgr-perffleet-' . getmypid();
 @mkdir($TMP, 0700, true);
@@ -96,6 +104,24 @@ foreach ([100, 300] as $n) {
     [, $p] = pf_call('scripts/monitor_agent_health.php', ['method' => 'GET']);
     $counts[$n]['monitor'] = $p['statements'];
     printf("  %d firewalls: security_center %d statements (%.0f ms), monitor_agent_health %d\n", $n, $counts[$n]['seccenter'], $p['ms'], $counts[$n]['monitor']);
+
+    // VPN topology on the seeded fleet: the indexed matching and diagnostics equal the old pairwise code
+    // (tests/lib/vpn_topology_reference.php) byte for byte, and the matching work is counted.
+    $devs = vpn_collect_devices();
+    $pairings = vpn_pairings_load();
+    $vst = null;
+    $t0 = microtime(true);
+    $topoNew = vpn_build_topology($devs, $pairings, ['now' => 1800000000], $vst);
+    $findNew = vpn_diagnose($topoNew, $devs, ['now' => 1800000000]);
+    $msNew = (microtime(true) - $t0) * 1000;
+    $t0 = microtime(true);
+    $topoOld = vpn_ref_build_topology($devs, $pairings, ['now' => 1800000000]);
+    $findOld = vpn_ref_diagnose($topoOld, $devs, ['now' => 1800000000]);
+    $msOld = (microtime(true) - $t0) * 1000;
+    $counts[$n]['vpn'] = $vst + ['devices' => count($devs), 'same_topology' => json_encode($topoNew) === json_encode($topoOld),
+        'same_findings' => json_encode($findNew) === json_encode($findOld), 'tunnels' => count($topoNew['tunnels'])];
+    printf("  %d firewalls: VPN topology + findings %.0f ms (old code %.0f ms); %d endpoints, %d candidate pairs, %d scored, %d index lookups\n",
+        $n, $msNew, $msOld, $vst['endpoints'], $vst['candidates'], $vst['scored'], $vst['probes']);
 }
 
 T::group('Security Center');
@@ -219,6 +245,48 @@ foreach ($ids as $id) {
 }
 T::ok($withConfig > count($ids) / 2 && count($roles) >= 2, "most firewalls have a cached configuration ({$withConfig} of " . count($ids) . ') and roles differ (' . implode(', ', array_keys($roles)) . ')');
 T::eq(0, $diff, 'the prefetched roles equal the per-device ones for all ' . count($ids) . ' firewalls');
+
+// --- VPN topology at scale (vpn.topology_scale) -------------------------------------------------------------------
+T::group('VPN topology at scale');
+foreach ([100, 300] as $n) {
+    $v = $counts[$n]['vpn'];
+    T::ok($v['devices'] === $n && $v['tunnels'] >= 2 * $n, "{$n} firewalls: the topology covers the seeded fleet ({$v['tunnels']} tunnels)");
+    T::ok($v['same_topology'] && $v['same_findings'], "{$n} firewalls: topology and findings are byte-identical to the old pairwise code");
+    T::ok($v['scored'] <= PF_VPN_SCORED_PER_EP_MAX * $v['endpoints'] && $v['probes'] <= PF_VPN_PROBES_PER_EP_MAX * $v['endpoints'],
+          sprintf('%d firewalls: matching work is linear (%d pairs scored, %d index lookups for %d endpoints; at most %d and %d per endpoint)',
+                  $n, $v['scored'], $v['probes'], $v['endpoints'], PF_VPN_SCORED_PER_EP_MAX, PF_VPN_PROBES_PER_EP_MAX));
+}
+T::ok($counts[100]['vpn']['probes'] * $counts[300]['vpn']['endpoints'] === $counts[300]['vpn']['probes'] * $counts[100]['vpn']['endpoints']
+      && $counts[100]['vpn']['scored'] * $counts[300]['vpn']['endpoints'] === $counts[300]['vpn']['scored'] * $counts[100]['vpn']['endpoints'],
+      'the work per endpoint is the same at 100 and at 300 firewalls');
+// A fleet of real tunnels (hubs with nine spokes each, WireGuard, IPsec and OpenVPN), at 300 and 1,000 firewalls.
+$hsWork = [];
+foreach ([300, 1000] as $n) {
+    $hs = vfleet_hub_spoke($n);
+    $hst = null;
+    $topo = vpn_build_topology($hs, [], ['now' => 1800000000], $hst);
+    $hsWork[$n] = $hst + ['links' => count(array_filter($topo['tunnels'], fn($x) => $x['b'] !== null))];
+    printf("  hub and spoke, %d firewalls: %d tunnels; %d endpoints, %d pairs scored, %d index lookups\n", $n, $hsWork[$n]['links'], $hst['endpoints'], $hst['scored'], $hst['probes']);
+}
+T::ok($hsWork[300]['links'] === 270 && $hsWork[1000]['links'] === 900, 'hub and spoke: every spoke matched at 300 and at 1,000 firewalls');
+T::ok($hsWork[1000]['scored'] <= PF_VPN_SCORED_PER_EP_MAX * $hsWork[1000]['endpoints'] && $hsWork[1000]['probes'] <= PF_VPN_PROBES_PER_EP_MAX * $hsWork[1000]['endpoints']
+      && $hsWork[300]['scored'] * $hsWork[1000]['endpoints'] === $hsWork[1000]['scored'] * $hsWork[300]['endpoints'],
+      "hub and spoke: pairs scored grow with the fleet, not its square ({$hsWork[300]['scored']} at 300, {$hsWork[1000]['scored']} at 1,000)");
+// Customer scope through the page's API at 300 firewalls: a technician gets the firewalls of their customers and no
+// other, even though matching ran over the whole fleet.
+$apiTech = pf_call('api/vpn_topology.php', ['method' => 'GET', 'session' => pf_session($techId, 'technician')])[0];
+$apiAdmin = pf_call('api/vpn_topology.php', ['method' => 'GET', 'session' => $admin])[0];
+$techFw = array_map('intval', db()->query('SELECT id FROM firewalls WHERE customer_id IN (' . implode(',', $techCust) . ')')->fetchAll(PDO::FETCH_COLUMN));
+sort($techFw);
+$seen = array_map('intval', array_column($apiTech['json']['devices'] ?? [], 'id'));
+sort($seen);
+$tunnelFw = [];
+foreach ($apiTech['json']['tunnels'] ?? [] as $x) { foreach ($x['firewall_ids'] ?? [] as $fid) { $tunnelFw[(int)$fid] = true; } }
+T::ok(($apiTech['json']['success'] ?? false) && $techFw && $seen === $techFw, 'VPN topology API: a technician sees exactly the ' . count($techFw) . ' firewalls of their customers');
+T::ok(!array_diff(array_keys($tunnelFw), $techFw) && !array_filter($outScope, fn($h) => str_contains($apiTech['body'], $h)),
+      'and no tunnel or name of the other ' . count($outScope) . ' firewalls');
+T::ok(($apiAdmin['json']['success'] ?? false) && count($apiAdmin['json']['devices'] ?? []) === (int)db()->query('SELECT COUNT(*) FROM firewalls')->fetchColumn(),
+      'an administrator sees the whole fleet (' . count($apiAdmin['json']['devices'] ?? []) . ' firewalls)');
 
 // --- Indexes (migration 0080) -------------------------------------------------------------------------------------
 T::group('Indexes');

@@ -7,12 +7,12 @@
     "indicators": {
         "development": {
             "percent": 99,
-            "credit": 14950,
+            "credit": 15000,
             "max": 15100
         },
         "testing": {
             "percent": 59,
-            "credit": 9025,
+            "credit": 9050,
             "max": 15100
         },
         "readiness": {
@@ -31,21 +31,21 @@
     "stages": {
         "ready": 39,
         "validated": 4,
-        "tested": 103,
+        "tested": 104,
         "untested": 0,
-        "in_development": 5,
+        "in_development": 4,
         "not_started": 0
     },
     "development": {
-        "complete": 146,
+        "complete": 147,
         "substantial": 4,
-        "partial": 1,
+        "partial": 0,
         "early": 0,
         "none": 0
     },
     "testLevels": {
-        "integration": 124,
-        "unit": 27,
+        "integration": 125,
+        "unit": 26,
         "none": 0
     },
     "validations": {
@@ -250,15 +250,15 @@
             "title": "VPN management and topology",
             "current": 16,
             "future": 0,
-            "development": 96,
-            "testing": 51,
+            "development": 100,
+            "testing": 53,
             "readiness": 12,
             "stages": {
                 "ready": 2,
                 "validated": 0,
-                "tested": 13,
+                "tested": 14,
                 "untested": 0,
-                "in_development": 1,
+                "in_development": 0,
                 "not_started": 0
             }
         },
@@ -1782,11 +1782,11 @@
             "category": "vpn",
             "title": "VPN topology at fleet scale (hundreds to thousands of firewalls)",
             "scope": "current",
-            "development": "partial",
-            "testLevel": "unit",
+            "development": "complete",
+            "testLevel": "integration",
             "validation": "none",
             "readiness": "not_ready",
-            "stage": "in_development"
+            "stage": "tested"
         },
         {
             "id": "agent.checkin_efficiency",

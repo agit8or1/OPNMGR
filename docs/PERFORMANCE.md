@@ -130,6 +130,65 @@ customers and none of the other 270, that the batched profile resolution equals 
 firewall (customer, site and firewall assignments and whole-template exceptions), and that the prefetched VPN roles
 equal the per-device ones.
 
+## VPN topology at fleet scale (vpn.topology_scale, 2026-12-16)
+
+The whole-fleet topology compared every pair of endpoints of a protocol (`vpn_match_endpoints()`), looked up every
+device's addresses for every unmatched endpoint (`vpn_build_topology()`), and the findings (`vpn_diagnose()`, which
+`api/vpn_topology.php` runs on every request) scanned every endpoint of the fleet per WireGuard endpoint, and for the
+one-sided key check per matching endpoint once more: cubic when keys repeat, which they do in the seeded fleet
+(sanitized exports say "REDACTED").
+
+**Change.** `vpn_match_candidates()` finds the pairs that could score above zero through hash indexes: interface public
+key, owned address (WireGuard endpoint host, IPsec gateway, OpenVPN server address), WireGuard tunnel address, IKE
+identity, mirrored phase 2 selector, OpenVPN tunnel network (IPv4 and IPv6), and a prefix index for overlapping
+OpenVPN networks (a prefix stored under its own and every shorter length, so an overlap is one lookup per stored
+length). Every scoring rule of `vpn_pair_score()` needs one of these shared values except the OpenVPN "same transport"
+bonus (5 points, below the suggestion threshold of 25 on its own), so no pair that could matter is missed; the pairs
+are scored by the unchanged `vpn_pair_score()` in the old visiting order (lower position, then higher), so candidate
+lists, ties, links and ambiguous endpoints come out in the same order. An endpoint whose values the index cannot read
+(not produced by the endpoint builder: nulls, floats, nested arrays) is compared with every endpoint of its protocol, as
+before. Unmatched endpoints look their remote host up in an address-owner map. In the findings, the per-instance
+AllowedIPs check and the NAT notes of an overlap read the endpoints of the firewalls concerned, and the one-sided check
+lists the endpoints for each pair of key values once. No query and no schema change: statement counts are unchanged.
+
+**Measurements** (same machine and seed as above; 1,000 firewalls, 3,000 endpoints of which 980 WireGuard peers with
+a configuration; times in process on serialized devices unless marked, one run each, the machine shared):
+
+| 1,000 firewalls | Before | After |
+|---|---:|---:|
+| `vpn_build_topology()` | 52.5 s | 0.70 s |
+| `vpn_diagnose()` | 689.8 s | 0.19 s |
+| Collecting the devices (`vpn_collect_devices()`, 6,000 statements) | 3.2 s | 3.2 s (unchanged) |
+| Peak memory, `vpn_build_topology()` | 98.8 MB | 98.9 MB |
+| `api/vpn_topology.php`, admin (perf_bench: statements / time / peak memory; before 1 run, after median of 3) | 6,012 / 742.6 s / 118.9 MB | 6,012 / 4.0 s / 118.9 MB |
+| `api/vpn_topology.php`, technician (perf_bench, median of 3; before not run, it does the admin's work) | | 6,010 / 3.7 s / 93.5 MB |
+| Pairs scored by `vpn_pair_score()` | 479,710 | 0 |
+
+Both admin API responses were 6,990 KB on the same database state (an earlier after-run, an hour before, gave 6,737 KB:
+tunnel states depend on the age of the seeded telemetry).
+
+| Smaller fleets | 100 before | after | 300 before | after |
+|---|---:|---:|---:|---:|
+| `vpn_build_topology()` | 0.55 s | 0.05 s | 5.06 s | 0.19 s |
+| `vpn_diagnose()` | 0.50 s | 0.01 s | 12.49 s | 0.18 s |
+
+**Equivalence.** The old code is kept verbatim (renamed) in `tests/lib/vpn_topology_reference.php`. On the seeded
+fleets the serialized topology and findings are identical: SHA-1 of the JSON topology `a1197225…` (100), `fff47d43…`
+(300) and `0fab2551…` (1,000), of the findings `37b765f0…`, `6e7c471c…` and `cb41141e…`, old and new alike (the
+1,000-firewall comparison was run once by hand: it takes about 12 minutes with the old code; 100 and 300 run in
+`tests/perf_fleet_test.php`). `tests/vpn_topology_scale_test.php` compares byte for byte on every configuration
+fixture, the IPv4, IPv6 and dual-stack diagnostics scenarios, 400 random fleets built from tiny pools of keys, shared NAT
+addresses, identities, selectors, tunnel networks and overlapping prefixes (about 28,000 endpoints: 615 matched tunnels,
+99 by operators, 16,919 ambiguous endpoints of which 7,374 with tied candidates), 120 fleets of damaged endpoints
+(errors included), and a 300-firewall hub-and-spoke fleet of real WireGuard, IPsec and OpenVPN tunnels.
+
+The seeded fleet has no tunnel between managed firewalls (every peer key is "REDACTED" and every endpoint a name), so
+it scores no pair at all; the hub-and-spoke fleet is the matching-heavy case: 1,000 firewalls, 900 tunnels, 8,100 pairs
+scored (each spoke against the nine tunnel ends of its hub) in 0.47 s, 3,000 firewalls in 1.5 s.
+
+Still per firewall: collecting the devices sends about six statements per firewall (3.2 s at 1,000); it grows
+linearly and was left as it is. A technician pays the whole fleet's work, because matching needs every firewall.
+
 ## Regression guards
 
 - `tests/perf_fleet_test.php` (CI, after `tests/performance_test.php`): seeds 100 and then 300 firewalls and checks
@@ -137,16 +196,22 @@ equal the per-device ones.
   ceilings 40 and 15), that a check-in sends the same number for 5 and 40 services (52, ceiling 65), that the alert
   evaluation stays under 30 statements per firewall (19), that a stopped service still opens and resolves an
   incident, the scope and equivalence checks above, and that migration 0080's indexes exist and serve the prune
-  queries.
+  queries. VPN topology (vpn.topology_scale): at 100 and 300 seeded firewalls the topology and findings equal the old
+  code byte for byte, the matching work (pairs scored and index lookups, operation counts that cannot flap on a shared
+  runner) stays under 6 and 4 per endpoint and is the same per endpoint at both sizes, the same holds for a
+  hub-and-spoke fleet of real tunnels at 300 and 1,000 firewalls, and `api/vpn_topology.php` gives a technician
+  exactly the firewalls of their customers and an administrator the whole fleet.
+- `tests/vpn_topology_scale_test.php` (CI, with the VPN suites): the byte-for-byte comparisons with the old code
+  listed above.
 - `tests/performance_test.php` (unchanged): dashboard, dashboard data and firewall list at 20 and 200 firewalls, and
   the check-in ceiling.
 
 ## Findings not acted on
 
-- **VPN topology is quadratic** (`vpn.topology_scale`). 56 s for 1,000 firewalls after the change, 4.9 s for 300;
-  collecting the devices also reads about seven rows per firewall (3.1 s). A technician pays the same, because
-  matching needs the whole fleet. The real fix is candidate indexing (public keys, addresses, tunnel networks, IKE
-  identities, mirrored selectors), which changes the matching code; it needs its own change and tests.
+- **VPN topology was quadratic** (`vpn.topology_scale`): 56 s for 1,000 firewalls after this review, and the findings
+  the API adds were cubic (690 s). Done on 2026-12-16 with candidate indexing, see
+  [VPN topology at fleet scale](#vpn-topology-at-fleet-scale-vpntopology_scale-2026-12-16). Collecting the devices
+  still reads about six rows per firewall (3.2 s at 1,000, linear).
 - **Firewalls with no readable backup are collected on every dashboard view.** The role prefetch leaves a firewall
   with backups but no cached configuration to the per-device path, which parses and caches it. When no backup file is
   readable there is nothing to cache, so it costs about six statements and up to 40 ms per such firewall per view

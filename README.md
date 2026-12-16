@@ -42,7 +42,7 @@ organisation and hostname is fictitious.</sub>
 
 **Development 99%** · **Testing & validation 59%** · **Production readiness 25%** — current release, 151 items.
 
-Stages: Production ready **39** · Validated, no CI test **4** · Tested, not validated **103** · Implemented, untested **0** · In development **5** · Not started **0**. Not counted: 5 future items and 3 validation prerequisites.
+Stages: Production ready **39** · Validated, no CI test **4** · Tested, not validated **104** · Implemented, untested **0** · In development **4** · Not started **0**. Not counted: 5 future items and 3 validation prerequisites.
 
 Development measures what is built, weighted by stage; untested work still counts as built. Testing & validation measures CI tests and real use separately. Validation means two OPNsense 26.7 production firewalls: pfSense, CARP pairs and firewall restores have not been run on real hardware.
 

@@ -174,14 +174,266 @@ if (!function_exists('vpn_pairings_apply')) {
     }
 }
 
+if (!function_exists('vpn_value_key')) {
+    /**
+     * Hash key for a value that the matching code compares with ===: equal keys for identical strings or integers,
+     * never for a string and an integer, and null for any other type (nothing of that type is ever equal to an
+     * indexed value). @since vpn.topology_scale
+     */
+    function vpn_value_key($v): ?string {
+        if (is_string($v)) { return 's' . $v; }
+        if (is_int($v)) { return 'i' . $v; }
+        return null;
+    }
+}
+
+if (!function_exists('vpn_address_owners')) {
+    /**
+     * vpn_value_key(address) => device keys owning it, in device order: the inverse of vpn_device_addresses(), so
+     * "is $h an address of device $id" (in_array($h, $addresses[$id], true)) becomes one lookup.
+     * @param array<array-key, array> $addresses device key => vpn_device_addresses()
+     * @since vpn.topology_scale
+     */
+    function vpn_address_owners(array $addresses): array {
+        $out = [];
+        foreach ($addresses as $id => $list) {
+            foreach ($list as $ad) {
+                $k = vpn_value_key($ad);
+                if ($k !== null) { $out[$k][] = $id; }
+            }
+        }
+        return $out;
+    }
+}
+
+if (!function_exists('vpn_prefix_bytes')) {
+    /**
+     * A prefix as [family, bits, packed network] for indexing, parsed exactly as the overlap test it stands in for:
+     * $v4 uses vpn_cidr() (vpn_cidr_overlap()), otherwise vpn_net() (vpn_net_overlap()). Null when unparsable, which
+     * that test also treats as "no overlap". @since vpn.topology_scale
+     */
+    function vpn_prefix_bytes($s, bool $v4): ?array {
+        if (!is_scalar($s)) { return null; }
+        if ($v4) {
+            $c = vpn_cidr((string)$s);
+            return $c ? [4, $c['bits'], pack('N', $c['first'])] : null;
+        }
+        $n = vpn_net((string)$s);
+        return $n ? [$n['family'], $n['bits'], $n['first']] : null;
+    }
+}
+
+if (!function_exists('vpn_prefix_key')) {
+    /** Index key of the first $bits bits of a packed network. */
+    function vpn_prefix_key(int $fam, int $bits, string $bytes): string {
+        $full = intdiv($bits, 8); $rem = $bits % 8;
+        $k = substr($bytes, 0, $full);
+        if ($rem) { $k .= chr(ord($bytes[$full]) & (0xFF << (8 - $rem)) & 0xFF); }
+        return $fam . '/' . $bits . '/' . $k;
+    }
+}
+
+if (!function_exists('vpn_prefix_index_add')) {
+    /**
+     * Add a prefix to an overlap index. Two CIDR prefixes overlap exactly when one contains the other, i.e. when
+     * they agree on the shorter one's bits: the prefix is stored under its own length ('own') and under every
+     * shorter length ('up'), so vpn_prefix_index_find() needs one lookup per stored length instead of a comparison
+     * per stored prefix. @since vpn.topology_scale
+     */
+    function vpn_prefix_index_add(array &$ix, $prefix, bool $v4, int $value): void {
+        $p = vpn_prefix_bytes($prefix, $v4);
+        if ($p === null) { return; }
+        [$fam, $bits, $bytes] = $p;
+        $ix['own'][vpn_prefix_key($fam, $bits, $bytes)][] = $value;
+        $ix['lengths'][$fam][$bits] = true;
+        for ($l = 0; $l <= $bits; $l++) { $ix['up'][vpn_prefix_key($fam, $l, $bytes)][] = $value; }
+    }
+}
+
+if (!function_exists('vpn_prefix_index_find')) {
+    /**
+     * Values of every stored prefix that overlaps $prefix (containing it, equal to it or inside it); may repeat a
+     * value. $probes counts the lookups. @since vpn.topology_scale
+     */
+    function vpn_prefix_index_find(array $ix, $prefix, bool $v4, int &$probes): array {
+        $p = vpn_prefix_bytes($prefix, $v4);
+        if ($p === null) { return []; }
+        [$fam, $bits, $bytes] = $p;
+        $probes++;
+        $out = $ix['up'][vpn_prefix_key($fam, $bits, $bytes)] ?? [];          // stored prefixes inside (or equal to) it
+        foreach ($ix['lengths'][$fam] ?? [] as $l => $_) {                       // stored prefixes containing it
+            if ($l >= $bits) { continue; }
+            $probes++;
+            foreach ($ix['own'][vpn_prefix_key($fam, $l, $bytes)] ?? [] as $v) { $out[] = $v; }
+        }
+        return $out;
+    }
+}
+
+if (!function_exists('vpn_match_candidates')) {
+    /**
+     * The pairs of endpoint positions that vpn_pair_score() could score above zero, found through hash indexes
+     * instead of comparing every pair (vpn.topology_scale). Each scoring rule needs a shared value, so a pair outside
+     * this set scores 0, below VPN_SUGGEST_THRESHOLD, and the result is the same as scoring every pair:
+     *
+     *   WireGuard  a peer public key equal to the other side's interface key; a peer endpoint host that is an address
+     *              of the other firewall; a peer tunnel address (/32 or /128) equal to the other side's tunnel address
+     *   IPsec      a remote gateway that is an address of the other firewall; a remote IKE identity equal to one of the
+     *              other side's local identities; a phase 2 selector whose mirror is one of the other side's selectors
+     *   OpenVPN    (and any other protocol, as in vpn_pair_score()) between a client and a server only: the client's
+     *              host is an address of the server's firewall; identical IPv4 or IPv6 tunnel networks; a client
+     *              remote network overlapping a server local network, IPv4 or IPv6 (necessary for "networks mirror")
+     *
+     * The OpenVPN "same transport protocol" bonus (5) is the only rule without a shared value, and alone it cannot
+     * reach the threshold. An endpoint whose identifiers this index cannot read (non-scalar values) is paired with
+     * every endpoint of its protocol, as before.
+     *
+     * Candidates may include pairs on one firewall or pairs that score below the threshold; the caller applies the
+     * same checks as before. Only endpoints with configuration take part.
+     *
+     * @param array    $endpoints  endpoint key => endpoint
+     * @param int[][]  $same       protocol => ascending positions (into array_keys($endpoints)) with configuration
+     * @param array    $owners     vpn_address_owners()
+     * @param array    $stats      receives 'probes' (index lookups)
+     * @return array<int, array<int, true>> lower position => higher position => true
+     */
+    function vpn_match_candidates(array $endpoints, array $same, array $owners, array &$stats): array {
+        $keys = array_keys($endpoints);
+        $pairs = [];
+        $probes = 0;
+        $add = function (int $i, array $js) use (&$pairs) {
+            foreach ($js as $j) {
+                if ($i < $j) { $pairs[$i][$j] = true; } elseif ($j < $i) { $pairs[$j][$i] = true; }
+            }
+        };
+        // Lists of plain values (string, int, bool) are indexed; anything else (null, floats, nested arrays) marks the
+        // endpoint unreadable, and it is compared with every endpoint of its protocol as before, errors included.
+        $plain = function ($v): bool {
+            if (!is_array($v)) { return false; }
+            foreach ($v as $x) { if (!is_string($x) && !is_int($x) && !is_bool($x)) { return false; } }
+            return true;
+        };
+        foreach ($same as $proto => $list) {
+            $byFw = [];                        // firewall id (as an array key, like $devices[...]) => positions
+            foreach ($list as $pos) { $byFw[$endpoints[$keys[$pos]]['firewall_id']][] = $pos; }
+            // Positions of firewalls owning an address value (vpn_device_addresses(), compared with ===).
+            $atAddress = function ($h, ?string $kind = null) use ($owners, $byFw, $endpoints, $keys, &$probes): array {
+                if (!$h) { return []; }
+                $k = vpn_value_key($h);
+                if ($k === null) { return []; }
+                $probes++;
+                $out = [];
+                foreach ($owners[$k] ?? [] as $fw) {
+                    foreach ($byFw[$fw] ?? [] as $p) {
+                        if ($kind === null || $endpoints[$keys[$p]]['kind'] === $kind) { $out[] = $p; }
+                    }
+                }
+                return $out;
+            };
+            $wild = [];                        // positions this index cannot read: compared with every position
+            if ($proto === 'wireguard') {
+                $ignore = ['', 'REDACTED'];
+                $localKey = []; $tip = []; $tip6 = [];
+                foreach ($list as $pos) {
+                    $e = $endpoints[$keys[$pos]];
+                    $lk = $e['local_ids']['public_key'] ?? '';
+                    $rk = $e['remote_ids']['public_key'] ?? '';
+                    if (!$plain([$lk, $rk]) || !$plain($e['tunnel_ips'] ?? null) || !$plain($e['tunnel_ips6'] ?? [])
+                        || !$plain($e['peer_tunnel_ips'] ?? null) || !$plain($e['peer_tunnel_ips6'] ?? [])) {
+                        $wild[$pos] = $pos; continue;
+                    }
+                    if (!in_array((string)$lk, $ignore, true)) { $localKey[(string)$lk][] = $pos; }
+                    foreach (($e['tunnel_ips'] ?? []) as $t) { $tip[(string)($t . '/32')][] = $pos; }
+                    foreach (($e['tunnel_ips6'] ?? []) as $t) { $tip6[(string)($t . '/128')][] = $pos; }
+                }
+                foreach ($list as $pos) {
+                    $e = $endpoints[$keys[$pos]];
+                    $rk = (string)(is_scalar($e['remote_ids']['public_key'] ?? null) ? $e['remote_ids']['public_key'] : '');
+                    if (!in_array($rk, $ignore, true)) { $probes++; $add($pos, $localKey[$rk] ?? []); }
+                    $add($pos, $atAddress($e['remote_ids']['host'] ?? null));
+                    foreach (['peer_tunnel_ips' => $tip, 'peer_tunnel_ips6' => $tip6] as $field => $map) {
+                        $v = $e[$field] ?? [];
+                        if (!is_array($v)) { continue; }
+                        foreach ($v as $p) {
+                            if (!is_scalar($p)) { continue; }
+                            $probes++;
+                            $add($pos, $map[(string)$p] ?? []);
+                        }
+                    }
+                }
+            } elseif ($proto === 'ipsec') {
+                $selKey = fn($l, $r) => implode(',', $l) . '>' . implode(',', $r);
+                $localId = []; $sel = []; $readable = [];
+                foreach ($list as $pos) {
+                    $e = $endpoints[$keys[$pos]];
+                    $ok = $plain($e['local_ids']['ids'] ?? []) && $plain($e['remote_ids']['ids'] ?? []) && $plain([$e['remote_ids']['gateway'] ?? ''])
+                       && is_array($e['selectors'] ?? null);
+                    foreach (($ok ? $e['selectors'] : []) as $s) {
+                        if (!is_array($s) || !$plain($s['local'] ?? null) || !$plain($s['remote'] ?? null)) { $ok = false; }
+                    }
+                    if (!$ok) { $wild[$pos] = $pos; continue; }
+                    $readable[$pos] = true;
+                    foreach (array_filter(array_map(fn($x) => vpn_id_data((string)$x), $e['local_ids']['ids'] ?? [])) as $d) {
+                        $localId[$d][] = $pos;
+                    }
+                    foreach ($e['selectors'] as $s) { $sel[$selKey($s['local'], $s['remote'])][] = $pos; }
+                }
+                foreach ($list as $pos) {
+                    if (!isset($readable[$pos])) { continue; }
+                    $e = $endpoints[$keys[$pos]];
+                    $add($pos, $atAddress($e['remote_ids']['gateway'] ?? null));
+                    foreach (array_filter(array_map(fn($x) => vpn_id_data((string)$x), $e['remote_ids']['ids'] ?? [])) as $d) {
+                        $probes++;
+                        $add($pos, $localId[$d] ?? []);
+                    }
+                    foreach ($e['selectors'] as $s) {
+                        $probes++;
+                        $add($pos, $sel[$selKey($s['remote'], $s['local'])] ?? []);
+                    }
+                }
+            } else {
+                // OpenVPN rules: only a client and a server can score.
+                $nets = []; $nets6 = []; $loc = []; $loc6 = [];
+                foreach ($list as $pos) {
+                    $e = $endpoints[$keys[$pos]];
+                    if (!$plain($e['local_networks'] ?? null) || !$plain($e['remote_networks'] ?? null)
+                        || !$plain($e['local_networks6'] ?? []) || !$plain($e['remote_networks6'] ?? [])
+                        || !$plain($e['tunnel_nets'] ?? []) || !$plain($e['tunnel_nets6'] ?? [])) {
+                        $wild[$pos] = $pos; continue;
+                    }
+                    if (($e['kind'] ?? null) !== 'ovpn_server') { continue; }
+                    $nets[serialize($e['tunnel_nets'] ?? null)][] = $pos;
+                    $nets6[serialize($e['tunnel_nets6'] ?? [])][] = $pos;
+                    foreach ($e['local_networks'] as $n) { vpn_prefix_index_add($loc, $n, true, $pos); }
+                    foreach (($e['local_networks6'] ?? []) as $n) { vpn_prefix_index_add($loc6, $n, false, $pos); }
+                }
+                foreach ($list as $pos) {
+                    $e = $endpoints[$keys[$pos]];
+                    if (($e['kind'] ?? null) !== 'ovpn_client' || isset($wild[$pos])) { continue; }
+                    $add($pos, $atAddress($e['remote_ids']['host'] ?? null, 'ovpn_server'));
+                    if ($e['tunnel_nets'] ?? []) { $probes++; $add($pos, $nets[serialize($e['tunnel_nets'])] ?? []); }
+                    if ($e['tunnel_nets6'] ?? []) { $probes++; $add($pos, $nets6[serialize($e['tunnel_nets6'])] ?? []); }
+                    foreach ($e['remote_networks'] as $n) { $add($pos, vpn_prefix_index_find($loc, $n, true, $probes)); }
+                    foreach (($e['remote_networks6'] ?? []) as $n) { $add($pos, vpn_prefix_index_find($loc6, $n, false, $probes)); }
+                }
+            }
+            foreach ($wild as $pos) { $add($pos, $list); }
+        }
+        $stats['probes'] = ($stats['probes'] ?? 0) + $probes;
+        return $pairs;
+    }
+}
+
 if (!function_exists('vpn_match_endpoints')) {
     /**
      * @param array[] $endpoints all endpoints, keyed by endpoint key
      * @param array   $devices   id => device
      * @param array   $idx       vpn_pairings_index()
-     * @return array{links:array, ambiguous:array, suggestions:array}
+     * @param array|null $stats  receives matching work: 'endpoints', 'candidates' (pairs found by the index),
+     *                           'scored' (vpn_pair_score() calls), 'probes' (index lookups)
+     * @return array{links:array, ambiguous:array}
      */
-    function vpn_match_endpoints(array $endpoints, array $devices, array $idx): array {
+    function vpn_match_endpoints(array $endpoints, array $devices, array $idx, ?array &$stats = null): array {
         $owners = [];
         $addresses = [];
         foreach ($devices as $id => $d) {
@@ -191,26 +443,28 @@ if (!function_exists('vpn_match_endpoints')) {
         $cands = [];                       // key => [ [other, score, evidence] ]
         $byKey = $endpoints;
         $keys = array_keys($endpoints);
-        $n = count($keys);
-        // Pairwise, but only within a protocol and between endpoints with configuration: vpn_pair_score() gives 0 to
-        // any other pair, which is below VPN_SUGGEST_THRESHOLD. Pairs are visited in the same order as before (i, then
-        // increasing j), so candidate lists and ties come out identical; device addresses are computed once per device
-        // instead of twice per pair (performance review 2026-12-15).
+        $stats = ['endpoints' => count($keys), 'candidates' => 0, 'scored' => 0, 'probes' => 0];
+        // Only pairs within a protocol and between endpoints with configuration can score (vpn_pair_score() gives 0
+        // to any other pair, below VPN_SUGGEST_THRESHOLD), and of those only the pairs vpn_match_candidates() finds
+        // through its indexes (vpn.topology_scale; every pair of a protocol was scored before, quadratic in the
+        // fleet). The pairs are visited in the same order as the old nested loop (lower position, then higher), so
+        // candidate lists, ties and the order of links and ambiguous endpoints are identical;
+        // tests/vpn_topology_scale_test.php compares the output with the old implementation byte for byte.
         $same = [];                        // protocol => positions (ascending) of endpoints with configuration
         foreach ($keys as $pos => $k) {
             if (!empty($endpoints[$k]['config_present'])) { $same[$endpoints[$k]['protocol']][] = $pos; }
         }
-        $after = [];                       // position => index of the next entry in its protocol list
-        foreach ($same as $list) { foreach ($list as $ix => $pos) { $after[$pos] = $ix + 1; } }
-        for ($i = 0; $i < $n; $i++) {
-            if (!isset($after[$i])) { continue; }
-            $list = $same[$endpoints[$keys[$i]]['protocol']];
-            for ($jx = $after[$i], $m = count($list); $jx < $m; $jx++) {
-                $j = $list[$jx];
+        $pairs = vpn_match_candidates($endpoints, $same, vpn_address_owners($addresses), $stats);
+        ksort($pairs);
+        foreach ($pairs as $i => $js) {
+            ksort($js);
+            foreach ($js as $j => $_) {
+                $stats['candidates']++;
                 $a = $endpoints[$keys[$i]]; $b = $endpoints[$keys[$j]];
                 if ($a['firewall_id'] === $b['firewall_id'] || $a['protocol'] !== $b['protocol']) { continue; }
                 [$x, $y] = vpn_pair_key($a['key'], $b['key']);
                 if (isset($idx['unpair'][$x . "\0" . $y])) { continue; }
+                $stats['scored']++;
                 $r = vpn_pair_score($a, $b, $devices[$a['firewall_id']], $devices[$b['firewall_id']], $owners, $addresses);
                 if ($r['score'] < VPN_SUGGEST_THRESHOLD) { continue; }
                 $cands[$a['key']][] = ['other' => $b['key'], 'score' => $r['score'], 'evidence' => $r['evidence']];
@@ -268,8 +522,9 @@ if (!function_exists('vpn_build_topology')) {
      * @param array[] $devices  see vpn_collect_device()
      * @param array[] $pairings rows of vpn_peer_pairings
      * @param array   $opts     now, probes (endpoint key => {outcome, at}), thresholds
+     * @param array|null $stats receives the matching work of vpn_match_endpoints() (for the scale guards)
      */
-    function vpn_build_topology(array $devices, array $pairings = [], array $opts = []): array {
+    function vpn_build_topology(array $devices, array $pairings = [], array $opts = [], ?array &$stats = null): array {
         $now = $opts['now'] ?? time();
         $idx = vpn_pairings_index($pairings);
         $thr = $opts['thresholds'] ?? vpn_thresholds();
@@ -293,7 +548,17 @@ if (!function_exists('vpn_build_topology')) {
             }
         }
 
-        $match = vpn_match_endpoints($endpoints, $byId, $idx);
+        $match = vpn_match_endpoints($endpoints, $byId, $idx, $stats);
+        // Who owns each address, for "the remote address belongs to another managed firewall" below: one lookup per
+        // endpoint instead of every device's addresses per endpoint (vpn.topology_scale). Device ids are kept as
+        // values and compared with !== as before.
+        $hostOwners = [];
+        foreach ($byId as $d) {
+            foreach (vpn_device_addresses($d) as $ad) {
+                $k = vpn_value_key($ad);
+                if ($k !== null) { $hostOwners[$k][] = $d['id']; }
+            }
+        }
         $tunnels = []; $inLink = [];
         $mk = function (array $eps) {
             $k = array_column($eps, 'key'); sort($k);
@@ -346,8 +611,8 @@ if (!function_exists('vpn_build_topology')) {
                 $host = $e['remote_ids']['host'] ?? null;
                 $managedAddr = false;
                 if ($host) {
-                    foreach ($byId as $d) {
-                        if ($d['id'] !== $e['firewall_id'] && in_array($host, vpn_device_addresses($d), true)) { $managedAddr = true; }
+                    foreach ($hostOwners[vpn_value_key($host) ?? ''] ?? [] as $owner) {
+                        if ($owner !== $e['firewall_id']) { $managedAddr = true; break; }
                     }
                 }
                 $hasIdentity = $host || !empty($e['remote_ids']['public_key']) || !empty($e['remote_ids']['gateway']);
