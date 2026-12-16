@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-16'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Fleet-scale VPN topology, cheaper agent check-ins, hardening'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Strict CSP on every page, VPN client setup, VPN status fix'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,18 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.126.0',
+            'date' => '2026-12-16',
+            'type' => 'minor',
+            'title' => 'Strict CSP on every page, VPN client setup, VPN status fix',
+            'changes' => [
+                'FIXED: A remote-access VPN client that was switched off showed as up: the firewall keeps sending it keepalives, and any counter change counted as activity. Only bytes received from the peer count now',
+                'NEW: VPN client setup (Network menu): one wizard picks the firewall, the VPN type that exists on it (WireGuard, OpenVPN, IPsec IKEv2) and creates the client through the existing actions, with the configuration shown once. Client app download links (official sources) are shown in the wizard and next to every client configuration',
+                'SECURITY: Every page now sends a nonce-based Content-Security-Policy without unsafe-inline (the last 23 pages moved their inline handlers into script); login, two-factor, monitor, tunnel connect and agent reset pages send it too',
+                'FIXED: Manual agent reset asks for confirmation again (its confirmation script was never loaded); the Settings tunnel Kill button sent an SSH process id as a session id, and a failed tunnel refresh threw an error',
+            ],
+        ],
         [
             'version' => '3.125.0',
             'date' => '2026-12-16',

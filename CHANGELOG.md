@@ -2,7 +2,27 @@
 
 All notable changes to OPNManager are documented here.
 
-**Last Updated**: December 15, 2026
+**Last Updated**: December 16, 2026
+
+---
+
+## Version 3.126.0
+**Released**: December 16, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
+
+### Fixed
+- VPN status: a switched-off remote-access client (persistent keepalive from the firewall) showed as up. Activity now
+  means bytes received from the peer, not any counter change.
+- Manual agent reset confirms again (confirm.js was not loaded); Settings tunnel Kill sent an SSH PID as a session
+  id; a failed tunnel refresh called an undefined function.
+
+### New
+- VPN client setup wizard (`vpn_clients.php`, `vpn.client_wizard`): firewall -> existing remote-access server ->
+  client, through the existing add-client actions; official client app links on the wizard and the result pages.
+
+### Security
+- Strict nonce Content-Security-Policy on every page (`security.csp_nonce`): the legacy list is empty; the standalone
+  pages (login, two-factor, monitor, tunnel connect, agent reset) send it too. CI renders the per-firewall pages
+  with a firewall.
 
 ---
 

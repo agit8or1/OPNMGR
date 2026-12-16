@@ -403,7 +403,7 @@
     {
       "id": "vpn.telemetry", "category": "vpn", "title": "WireGuard, OpenVPN and IPsec tunnel status",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
-      "note": "Tunnel state and handshake age from agent 1.6.2+, with WireGuard idle detection that ended false vpn.down alerts in production.",
+      "note": "Tunnel state and handshake age from agent 1.6.2+, with WireGuard idle detection that ended false vpn.down alerts in production. 3.126.0: activity (vpn_activity.last_change_at) is the time bytes were last received from the peer; before, any counter change counted, so a switched-off remote-access phone whose firewall still sent it keepalives showed as up (production, 2026-12-16). tests/vpn_topology_test.php covers it.",
       "implementation": ["inc/firewall_health.php"],
       "tests": ["tests/health_drift_test.php", "tests/vpn_idle_test.php"]
     },
@@ -938,8 +938,8 @@
     },
     {
       "id": "security.csp_nonce", "category": "security", "title": "Script Content-Security-Policy without unsafe-inline (per-request nonce)",
-      "scope": "current", "development": "substantial", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "inc/csp.php: 80 of the 103 pages that use inc/header.php are sent script-src self plus a per-request nonce, without unsafe-inline, with object-src none and base-uri self; their inline scripts carry the nonce. The 23 pages listed in CSP_INLINE_LEGACY_PAGES still use inline event handlers (139 handler attributes with their shared includes) and keep unsafe-inline, with the strict policy sent as report-only. The suite derives the list from the source in both directions and renders every strict page. Substantial, not complete: those 23 pages are not converted (nine small pages were converted, their handlers replaced by listeners and assets/js/page_actions.js), and the standalone pages (login.php, verify2fa.php, monitor.php, firewall_proxy_ondemand.php, admin/reset_agent.php) send no CSP. Not yet run on production.",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "inc/csp.php: every page that uses inc/header.php is sent script-src self plus a per-request nonce, without unsafe-inline, with object-src none and base-uri self; CSP_INLINE_LEGACY_PAGES is empty (3.126.0: the last 23 pages and the shared includes inc/agent_install_ui.php, inc/ai_scan_widget.php and inc/timezone_selector.php moved their inline handlers, including ones built in JS templates, into nonced script and data-* attributes). The standalone pages (login.php, verify2fa.php, monitor.php, firewall_proxy_ondemand.php, admin/reset_agent.php) send the strict policy through csp_send_strict(). tests/deferred_security_ops_test.php derives the legacy set from the source in both directions, renders every strict page (and the per-firewall pages with a firewall, which redirect without one) and checks every inline script carries the nonce with no handler attribute or javascript: URL, and checks each standalone page's sent policy. style-src keeps unsafe-inline. Converted controls were exercised in headless Chrome under the strict policy during the conversion, not in CI. Not yet run on production.",
       "implementation": ["inc/csp.php", "inc/header.php", "inc/head_assets.php", "assets/js/page_actions.js"],
       "tests": ["tests/deferred_security_ops_test.php", "tests/design_system_test.php"]
     },
