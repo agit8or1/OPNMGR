@@ -425,36 +425,6 @@ $stats = $stats->fetch();
                         </button>
                     </div>
 
-                    <script nonce="<?= csp_nonce() ?>">
-                    async function deleteReport(reportId) {
-                        if (!(await opnmgrConfirm('Are you sure you want to delete this report? This cannot be undone.'))) {
-                            return;
-                        }
-                        
-                        const formData = new FormData();
-                        formData.append('report_id', reportId);
-                        formData.append('csrf', document.getElementById('csrf_token').value);
-                        
-                        fetch('/api/delete_ai_report.php', {
-                            method: 'POST',
-                            body: formData
-                        })
-                        .then(response => response.json())
-                        .then(data => {
-                            if (data.success) {
-                                alert('Report deleted successfully');
-                                window.location.href = '/ai_reports.php';
-                            } else {
-                                alert('Error: ' + (data.error || 'Unknown error'));
-                            }
-                        })
-                        .catch(error => {
-                            console.error('Delete error:', error);
-                            alert('Failed to delete report: ' + error.message);
-                        });
-                    }
-                    </script>
-                    
                     <!-- Improvements -->
                     <?php if ($current_report['improvements']): ?>
                         <div class="section-title"><i class="fa fa-arrow-up me-2"></i> Improvement Opportunities</div>

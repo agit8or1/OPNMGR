@@ -376,6 +376,19 @@ T::ok($derived === $listed, 'CSP_INLINE_LEGACY_PAGES equals the pages whose sour
     . implode(', ', array_diff($listed, $derived)) . ')'));
 T::ok(count($pages) - count($listed) >= 60, sprintf('%d of %d application pages are on the strict policy', count($pages) - count($listed), count($pages)));
 
+// A page that defines the same script function twice runs only the last one (settings.php's killTunnel sent an SSH PID
+// as a session id that way). PHP functions cannot repeat, so a repeated name in a page's source is a script function.
+$dupFns = [];
+foreach ($pages as $p) {
+    preg_match_all('/^\s*(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/m', (string)file_get_contents(TEST_ROOT . '/' . $p), $fm);
+    foreach (array_count_values($fm[1]) as $fn => $n) {
+        if ($n > 1) {
+            $dupFns[] = "{$p}: {$fn}() x{$n}";
+        }
+    }
+}
+T::ok(!$dupFns, 'no page defines the same script function twice' . ($dupFns ? ': ' . implode('; ', $dupFns) : ''));
+
 // Render every strict page as an administrator: every inline script carries the request's nonce, no handler attribute.
 $strictPages = array_values(array_diff($pages, $listed));
 sort($strictPages);

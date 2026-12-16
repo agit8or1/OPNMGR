@@ -2775,7 +2775,7 @@ function showCommandOutput(commandId, description) {
                         <div class="fd-cmd-box">
                             <div class="fd-cmd-head">
                                 <h2 class="h5 fd-cmd-title">Command Output</h2>
-                                <button class="fd-cmd-close">&times;</button>
+                                <button type="button" class="fd-cmd-close" aria-label="Close">&times;</button>
                             </div>
                             <p class="fd-cmd-line"><strong>Command:</strong> ${escapeHtml(description)}</p>
                             <p class="fd-cmd-line"><strong>Status:</strong> ${escapeHtml(command.status)}</p>
@@ -2783,7 +2783,8 @@ function showCommandOutput(commandId, description) {
                             <pre class="fd-cmd-pre">${escapeHtml(output)}</pre>
                         </div>
                     `;
-                    modal.querySelector('.fd-cmd-close').addEventListener('click', function () { this.closest('div').parentElement.remove(); });
+                    // The whole overlay: closest('div').parentElement was the inner box, which left the dark overlay behind.
+                    modal.querySelector('.fd-cmd-close').addEventListener('click', function () { modal.remove(); });
 
                     document.body.appendChild(modal);
                 }
