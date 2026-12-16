@@ -534,7 +534,7 @@ include __DIR__ . '/inc/header.php';
                 <div class="col-md-4 col-lg">
                     <div class="scan-type-card <?php echo $type['default_checked'] ? 'selected' : ''; ?>"
                          id="card-<?php echo $key; ?>"
-                         onclick="toggleScanType('<?php echo $key; ?>')">
+                         data-scan-type="<?php echo htmlspecialchars($key, ENT_QUOTES); ?>">
                         <input type="checkbox"
                                class="form-check-input"
                                name="scan_<?php echo $key; ?>"
@@ -654,10 +654,10 @@ include __DIR__ . '/inc/header.php';
 
                         <!-- Action buttons -->
                         <div class="text-center">
-                            <button id="show-full-output-btn" class="btn btn-sm btn-outline-primary" onclick="toggleFullOutput()" style="display: none;">
+                            <button id="show-full-output-btn" class="btn btn-sm btn-outline-primary" style="display: none;">
                                 <i class="fas fa-list me-2"></i>Show Full Output
                             </button>
-                            <button id="download-btn" class="btn btn-sm btn-outline-success" onclick="downloadResults()" style="display: none;">
+                            <button id="download-btn" class="btn btn-sm btn-outline-success" style="display: none;">
                                 <i class="fas fa-download me-2"></i>Download Results
                             </button>
                             <a href="security_scan.php" class="btn btn-sm btn-secondary" id="back-btn" style="display: none;">
@@ -672,7 +672,7 @@ include __DIR__ . '/inc/header.php';
             </div>
         </div>
 
-        <script>
+        <script nonce="<?= csp_nonce() ?>">
         let scanId = <?php echo json_encode($monitoring_scan_id); ?>;
         let pollInterval;
         let fullOutputData = '';
@@ -791,6 +791,10 @@ include __DIR__ . '/inc/header.php';
             window.URL.revokeObjectURL(url);
         }
 
+        // Wired here, not onclick=: the strict Content-Security-Policy runs no inline handlers.
+        document.getElementById('show-full-output-btn').addEventListener('click', function() { toggleFullOutput(); });
+        document.getElementById('download-btn').addEventListener('click', function() { downloadResults(); });
+
         // Start polling
         updateProgress();
         pollInterval = setInterval(updateProgress, 2000);
@@ -872,7 +876,7 @@ include __DIR__ . '/inc/header.php';
 
 </div>
 
-<script>
+<script nonce="<?= csp_nonce() ?>">
 // Toggle scan type card selection
 function toggleScanType(key) {
     let card = document.getElementById('card-' + key);
@@ -892,6 +896,11 @@ function updateSelectedCount() {
         btn.disabled = (count === 0);
     }
 }
+
+// The cards (data-scan-type) toggle on click; wired here because the strict Content-Security-Policy runs no inline handlers.
+document.querySelectorAll('.scan-type-card[data-scan-type]').forEach(function(card) {
+    card.addEventListener('click', function() { toggleScanType(this.dataset.scanType); });
+});
 
 // Prevent checkbox click from double-toggling
 document.querySelectorAll('.scan-type-card .form-check-input').forEach(function(cb) {

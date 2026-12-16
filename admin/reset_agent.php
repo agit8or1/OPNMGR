@@ -17,6 +17,10 @@ require_once __DIR__ . '/../inc/agent_auth.php';
 requireLogin();
 // Viewing the list needs the same role as acting on it.
 requireAdmin();
+// The strict script policy of inc/csp.php (a per-request nonce, no 'unsafe-inline'): this page does not use
+// inc/header.php, which sends it for the application shell. The inline script in inc/head_assets.php carries the nonce.
+require_once __DIR__ . '/../inc/csp.php';
+csp_send_strict();
 
 $success_message = '';
 $error_message = '';

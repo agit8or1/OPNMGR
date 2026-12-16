@@ -419,6 +419,48 @@ foreach ($strictPages as $p) {
 T::ok($rendered >= 50 && !$badPages, "{$rendered} strict pages rendered: every inline script has the nonce, no inline handler or javascript: URL"
     . ($badPages ? ': ' . implode('; ', $badPages) : ''));
 
+// The standalone pages render their own shell (no inc/header.php) and send the strict policy with csp_send_strict().
+// Each is rendered in a state that shows its page; the runner reports the policy the page sent (capture_csp).
+db()->prepare("INSERT INTO firewalls (hostname, ip_address, hardware_id, status) VALUES (?, '192.0.2.43', ?, 'online')")
+    ->execute(["{$tag}-csp.example.com", md5($tag . 'csp')]);
+$cspFw = $made['firewalls'][] = (int)db()->lastInsertId();
+$pending2fa = ['pending_2fa_user_id' => $admin['user_id'], 'pending_2fa_started' => time(), 'pending_2fa_ip' => '203.0.113.10',
+               'csrf_token' => $csrf, 'created_at' => time(), 'initiated' => true, 'user_agent' => ''];
+$standalone = [
+    'login.php'                   => ['method' => 'GET'],
+    'verify2fa.php'               => ['method' => 'GET', 'session' => $pending2fa],
+    'monitor.php'                 => ['method' => 'GET', 'session' => $admin],
+    'firewall_proxy_ondemand.php' => ['method' => 'GET', 'session' => $admin, 'get' => ['id' => (string)$cspFw]],
+    'admin/reset_agent.php'       => ['method' => 'GET', 'session' => $admin],
+];
+foreach ($standalone as $p => $opt) {
+    $r = call_endpoint($p, $opt + ['capture_csp' => true]);
+    $policy = is_string($r['csp']) ? $r['csp'] : '';
+    preg_match("/script-src ([^;]*);/", $policy, $sm);
+    $hdrNonce = preg_match("/'nonce-([A-Za-z0-9+\/=]+)'/", $sm[1] ?? '', $nm) ? $nm[1] : '';
+    preg_match_all('/<script\b([^>]*)>/i', $r['body'], $tags);
+    $inline = 0;
+    $problem = '';
+    foreach ($tags[1] as $attrs) {
+        if (preg_match('/\bsrc=/', $attrs) || str_contains($attrs, 'application/json')) {
+            continue;
+        }
+        $inline++;
+        if (!preg_match('/\bnonce="([^"]+)"/', $attrs, $am) || $am[1] !== $hdrNonce) {
+            $problem = 'an inline script without the policy\'s nonce';
+        }
+    }
+    if (preg_match('/<[a-z][^>]*\son[a-z]+\s*=/i', $r['body'], $hm)) {
+        $problem = 'handler attribute: ' . substr($hm[0], 0, 80);
+    } elseif (preg_match('/href\s*=\s*["\']\s*javascript:/i', $r['body'])) {
+        $problem = 'javascript: URL';
+    }
+    T::ok($r['status'] === 200 && str_contains($r['body'], '<html') && $inline >= 1 && $hdrNonce !== ''
+        && !str_contains($sm[1] ?? 'unsafe-inline', 'unsafe-inline') && str_contains($policy, "object-src 'none'") && $problem === '',
+        "{$p} sends the strict policy (script-src with the request's nonce, no unsafe-inline) and its {$inline} inline script(s) carry that nonce"
+        . ($problem !== '' ? " ({$problem})" : '') . ($r['status'] !== 200 ? " (status {$r['status']})" : ''));
+}
+
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

@@ -116,7 +116,7 @@ function renderTimezoneSelector() {
  */
 function addTimezoneJS() {
     require_once __DIR__ . '/csp.php';
-    echo '<script nonce="' . csp_nonce() . '">
+    echo '<script nonce="' . htmlspecialchars(csp_nonce(), ENT_QUOTES) . '">
         // Auto-refresh page when timezone changes for better UX
         document.addEventListener("DOMContentLoaded", function() {
             const tzSelect = document.getElementById("timezone");
@@ -125,7 +125,8 @@ function addTimezoneJS() {
                     // Add loading indicator
                     const option = this.options[this.selectedIndex];
                     option.text = "Loading...";
-                    this.disabled = true;
+                    // Disabled after data-autosubmit (assets/js/page_actions.js) has submitted the chosen value.
+                    setTimeout(() => { this.disabled = true; }, 0);
                 });
             }
         });

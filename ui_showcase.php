@@ -164,7 +164,7 @@ include __DIR__ . '/inc/header.php';
           <button type="button" class="btn btn-secondary" data-bs-toggle="modal" data-bs-target="#sc-modal">Open dialog</button>
           <button type="button" class="btn btn-secondary" id="sc-toast-btn">Show toast</button>
           <button type="button" class="btn btn-secondary" data-bs-toggle="tooltip" title="Requires the administrator role">Tooltip</button>
-          <button type="button" class="btn btn-outline-danger" id="sc-confirm" data-confirm="Delete fw-lab-03?&#10;Its history will be removed. This cannot be undone." onclick="document.getElementById('sc-confirm-result').textContent = 'Confirmed'">Confirm dialog</button>
+          <button type="button" class="btn btn-outline-danger" id="sc-confirm" data-confirm="Delete fw-lab-03?&#10;Its history will be removed. This cannot be undone.">Confirm dialog</button>
           <span class="small text-muted align-self-center" id="sc-confirm-result" aria-live="polite">Not confirmed</span>
         </div>
       </div></div>
@@ -186,7 +186,7 @@ include __DIR__ . '/inc/header.php';
   <div id="sc-toast" class="toast" role="status" aria-live="polite"><div class="toast-header"><strong class="me-auto">Saved</strong><button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button></div><div class="toast-body">Template draft saved.</div></div>
 </div>
 
-<script>
+<script nonce="<?= csp_nonce() ?>">
 document.addEventListener('DOMContentLoaded', function () {
   function rgb(v) {
     var c = document.createElement('canvas').getContext('2d'); c.fillStyle = v; var h = c.fillStyle;
@@ -211,6 +211,8 @@ document.addEventListener('DOMContentLoaded', function () {
   }
   draw();
   document.addEventListener('themechange', function () { setTimeout(draw, 0); });
+  // Runs once confirm.js has had its yes (it re-clicks the button); a listener because the strict CSP runs no onclick=.
+  document.getElementById('sc-confirm').addEventListener('click', function () { document.getElementById('sc-confirm-result').textContent = 'Confirmed'; });
   document.getElementById('sc-toast-btn').addEventListener('click', function () { bootstrap.Toast.getOrCreateInstance(document.getElementById('sc-toast')).show(); });
   document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) { new bootstrap.Tooltip(el); });
 });

@@ -73,13 +73,13 @@ include __DIR__ . '/inc/header.php';
 
 <div class="page-header"><h1>System logs</h1>
     <div class="page-actions">
-        <button type="button" id="autoRefreshBtn" class="btn btn-outline-info btn-sm" onclick="toggleAutoRefresh()">
+        <button type="button" id="autoRefreshBtn" class="btn btn-outline-info btn-sm" data-logs-action="toggle-refresh">
             <i class="fas fa-sync-alt me-1"></i>Auto-Refresh: <span id="refreshStatus">OFF</span>
         </button>
-        <button type="button" class="btn btn-outline-warning btn-sm" onclick="cleanupLogs()">
+        <button type="button" class="btn btn-outline-warning btn-sm" data-logs-action="cleanup">
             <i class="fas fa-broom me-1"></i>Cleanup Old Logs
         </button>
-        <button type="button" class="btn btn-outline-danger btn-sm" onclick="clearAllLogs()">
+        <button type="button" class="btn btn-outline-danger btn-sm" data-logs-action="clear-all">
             <i class="fas fa-trash me-1"></i>Clear All Logs
         </button>
         <a href="/dashboard.php" class="btn btn-outline-light btn-sm">
@@ -239,7 +239,7 @@ include __DIR__ . '/inc/header.php';
                                             <?php echo htmlspecialchars($log['message']); ?>
                                             <?php if (!empty($log['additional_data'])): ?>
                                                 <button class="btn btn-sm btn-outline-info ms-2" aria-label="Show additional data" title="Additional data"
-                                                        onclick="showAdditionalData(<?php echo htmlspecialchars(json_encode($log['additional_data']), ENT_QUOTES); ?>)">
+                                                        data-logs-action="additional-data" data-additional="<?php echo htmlspecialchars((string)$log['additional_data'], ENT_QUOTES); ?>">
                                                     <i class="fas fa-info-circle"></i>
                                                 </button>
                                             <?php endif; ?>
@@ -280,7 +280,7 @@ include __DIR__ . '/inc/header.php';
     </div>
 </div>
 
-<script>
+<script nonce="<?= csp_nonce() ?>">
 const csrfToken = '<?php echo csrf_token(); ?>';
 
 let autoRefreshInterval = null;
@@ -324,6 +324,18 @@ function showAdditionalData(data) {
     document.getElementById('additionalDataContent').textContent = JSON.stringify(JSON.parse(data), null, 2);
     new bootstrap.Modal(document.getElementById('additionalDataModal')).show();
 }
+
+// The buttons (data-logs-action) are wired here: the strict Content-Security-Policy runs no inline handlers.
+document.addEventListener('click', function(e) {
+    const btn = e.target.closest('[data-logs-action]');
+    if (!btn) { return; }
+    switch (btn.dataset.logsAction) {
+        case 'toggle-refresh': toggleAutoRefresh(); break;
+        case 'cleanup': cleanupLogs(); break;
+        case 'clear-all': clearAllLogs(); break;
+        case 'additional-data': showAdditionalData(btn.dataset.additional); break;
+    }
+});
 
 async function cleanupLogs() {
     if ((await opnmgrConfirm('This will permanently delete logs older than 30 days. Are you sure?'))) {
