@@ -82,7 +82,7 @@ if (!function_exists('connect_qc_review_binding')) {
             return connect_qc_review_view(Jws::unverifiedPayload($existing['invitation']), $reviewId);
         }
         QC::checkBase(connect_base_url());   // our own public address must be canonical (§4.3) to be the audience
-        [$claims, $jwk] = QC::verifyInvitation($inv, connect_base_url(), new ConnectDbReplayStore(), $now, connect_installation_id());
+        [$claims, $jwk] = QC::verifyInvitation($inv, connect_base_url(), new ConnectDbReplayStore($now), $now, connect_installation_id());
         db()->prepare('INSERT INTO connect_qc_reviews (review_hash, invitation_hash, user_id, session_binding, invitation, initiator_jwk,
                            browser_state, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
             ->execute([hash('sha256', $reviewId), hash('sha256', $inv), $userId, $binding, $inv, json_encode($jwk), $state,
@@ -346,7 +346,7 @@ if (!function_exists('connect_qc_review_binding')) {
         try {
             $claims = QC::verifyExchange($token, (string)($req['headers']['dpop'] ?? ''), connect_qc_exchange_url(), $invClaims,
                 $data['initiator_jwk'] ?? null, $acceptJws, (string)$grant['code_hash'], (int)$grant['expires_at'], connect_installation_id(),
-                new ConnectDbReplayStore(), $now);
+                new ConnectDbReplayStore($now), $now);
             $use = $pdo->prepare('UPDATE connect_pairing SET used_at = NOW() WHERE id = ? AND used_at IS NULL');
             $use->execute([$grant['id']]);
             $c = connect_connection($connId);

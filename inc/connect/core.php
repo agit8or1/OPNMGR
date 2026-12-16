@@ -136,17 +136,34 @@ if (!class_exists('ConnectDbReplayStore')) {
     /** ReplayStore on connect_replay: UNIQUE(namespace, sha256(key)); an expired record may be reused. */
     final class ConnectDbReplayStore implements ReplayStore
     {
+        /**
+         * @param int|null $now The protocol's clock when the caller has one (the Quick Connect handlers take $now), so
+         *                      "expired" and the purge are judged on the same clock as the tokens; real time otherwise.
+         *                      With the real clock against a past protocol time, the occasional purge deleted the
+         *                      record it had just written and a replay passed (connect_qc_responder_test, 1 in 200).
+         */
+        /**
+         * Expired records are purged on 1 add in this many; 0 never purges. Tests that run the protocol on a fixed past
+         * clock set 0: stores without a clock (the rate limiter) purge on real time, and on real time every record of
+         * a past-dated test vector has expired.
+         */
+        public static int $purgeOneIn = 200;
+
+        public function __construct(private ?int $now = null)
+        {
+        }
+
         public function add(string $namespace, string $key, int $expiresAt): bool
         {
             $h = hash('sha256', $key);
-            $now = time();
+            $now = $this->now ?? time();
             try {
                 $ins = db()->prepare('INSERT INTO connect_replay (namespace, value_hash, expires_at) VALUES (?, ?, ?)
                                       ON DUPLICATE KEY UPDATE expires_at = IF(expires_at <= ?, VALUES(expires_at), expires_at)');
                 $ins->execute([$namespace, $h, $expiresAt, $now]);
                 // 1 = inserted, 2 = an expired record reused, 0 = still recorded (a replay).
                 $n = $ins->rowCount();
-                if (random_int(1, 200) === 1) {
+                if (self::$purgeOneIn > 0 && random_int(1, self::$purgeOneIn) === 1) {
                     db()->prepare('DELETE FROM connect_replay WHERE expires_at < ?')->execute([$now - 60]);
                 }
                 return $n > 0;

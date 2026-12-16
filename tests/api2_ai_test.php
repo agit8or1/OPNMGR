@@ -154,6 +154,9 @@ T::eq(['prompt' => 10, 'completion' => 5, 'total' => null], last_token_usage(), 
 
 // ---------------------------------------------------------------------------------------------------------------------
 T::group('ai_scan: provider call (local Ollama stand-in)');
+// Since 3.125.0 an Ollama endpoint on loopback or the LAN needs the administrator's opt-in (the SSRF guard): turn it
+// on, as an installation with a local Ollama does. Restored by the fixture cleanup.
+api_fx_setting('ai_ollama_allow_private', '1');
 $ollama = ['provider' => 'ollama', 'api_key' => $model['url'], 'model' => 'json'];
 $a = performAIAnalysis($ollama, $cfg, $fwRow, 'config_only');
 T::eq(['B+', 82, 'medium'], [$a['grade'], $a['score'], $a['risk_level']], 'the model answer is parsed');
@@ -208,8 +211,15 @@ if ($proxied) {
 $savedProxy === false ? putenv('https_proxy') : putenv('https_proxy=' . $savedProxy);
 $g = gemini_build_request('k-123', 'gemini 2.5/pro', 'p');
 T::ok(!str_contains($g['url'], 'k-123') && in_array('x-goog-api-key: k-123', $g['headers'], true) && str_contains($g['url'], 'gemini%202.5%2Fpro'), 'Gemini: the key travels in a header, never the URL; the model is path-encoded');
-$a = performAIAnalysis(['provider' => 'ollama', 'api_key' => 'http://127.0.0.1:1', 'model' => 'json'], $cfg, $fwRow, 'config_only');
-T::eq('B', $a['grade'], 'an unreachable local model yields the neutral fallback, not a crash');
+// An unreachable model is an error, like the hosted providers (it used to come back as an empty answer and a made-up
+// neutral "B" grade). opnmgr_run_ai_scan() catches it and records the scan as failed.
+$threw = null;
+try {
+    performAIAnalysis(['provider' => 'ollama', 'api_key' => 'http://127.0.0.1:1', 'model' => 'json'], $cfg, $fwRow, 'config_only');
+} catch (Throwable $e) {
+    $threw = $e->getMessage();
+}
+T::ok($threw !== null && str_contains($threw, 'Ollama request failed'), 'an unreachable local model is an error, not a made-up grade');
 
 // ---------------------------------------------------------------------------------------------------------------------
 T::group('ai_scan: opnmgr_run_ai_scan early exits');

@@ -51,6 +51,12 @@ switch ($action) {
     case 'get_global_queue_summary':
         getGlobalQueueSummary();
         break;
+    case 'get_command_output':
+        getCommandOutput();
+        break;
+    case 'get_request_response':
+        getRequestResponse();
+        break;
     default:
         http_response_code(400);
         echo json_encode(['error' => 'Invalid action']);
@@ -679,4 +685,62 @@ function getGlobalQueueSummary() {
         echo json_encode(['error' => 'Internal server error']);
     }
 }
-?>
+
+/**
+ * The stored result of one queued command (admin_queue.php "View output"). Read-only; administrators only, like
+ * every action here. Long results are cut at 20,000 characters.
+ */
+function getCommandOutput(): void {
+    $id = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($id === false || $id === null) {
+        aq_refuse(400, 'Invalid command id');
+        return;
+    }
+    try {
+        $stmt = db()->prepare('SELECT result FROM firewall_commands WHERE id = ?');
+        $stmt->execute([$id]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$row) {
+            aq_refuse(404, 'Command not found');
+            return;
+        }
+        $out = (string)($row['result'] ?? '');
+        if (strlen($out) > 20000) {
+            $out = substr($out, 0, 20000) . "\n[... cut at 20,000 characters]";
+        }
+        echo json_encode(['success' => true, 'output' => $out]);
+    } catch (Throwable $e) {
+        error_log('admin_queue get_command_output: ' . $e->getMessage());
+        aq_refuse(500, 'Database error');
+    }
+}
+
+/**
+ * The response to one queued proxy request (admin_queue.php "View response"): its HTTP status and the start of the
+ * body. Response headers are not returned (they can carry the firewall's Set-Cookie).
+ */
+function getRequestResponse(): void {
+    $id = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($id === false || $id === null) {
+        aq_refuse(400, 'Invalid request id');
+        return;
+    }
+    try {
+        $stmt = db()->prepare('SELECT status, response_status, response_body FROM request_queue WHERE id = ?');
+        $stmt->execute([$id]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$row) {
+            aq_refuse(404, 'Request not found');
+            return;
+        }
+        $body = (string)($row['response_body'] ?? '');
+        $text = 'Status: ' . ($row['response_status'] !== null ? (int)$row['response_status'] : 'none') . ' (' . (string)$row['status'] . ')';
+        if ($body !== '') {
+            $text .= "\n\n" . (strlen($body) > 2000 ? substr($body, 0, 2000) . "\n[... cut at 2,000 characters]" : $body);
+        }
+        echo json_encode(['success' => true, 'response' => $text]);
+    } catch (Throwable $e) {
+        error_log('admin_queue get_request_response: ' . $e->getMessage());
+        aq_refuse(500, 'Database error');
+    }
+}

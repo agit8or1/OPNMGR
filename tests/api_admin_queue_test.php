@@ -260,4 +260,21 @@ $r = api_req('api/search.php', $admin, ['get' => ['q' => api_fx_tag(), 'limit' =
 T::ok(count($r['json']['firewalls'] ?? []) === 1 && ($r['json']['total'] ?? 0) >= 2, 'limit caps the list but the total counts every match');
 T::ok(api_leaks_none($r['body'], [$fwA['api_key'], $fwB['api_secret']]), 'no credentials in search results');
 
+// ---------------------------------------------------------------------------------------------------------------------
+T::group('admin_queue.php: viewing a command output and a request response');
+// The page's "View output" / "View response" buttons called actions the API did not have (answered "Invalid action").
+$done = $cmd($fwA['id'], 'completed');
+$r = api_req('api/admin_queue.php', $admin, ['get' => ['action' => 'get_command_output', 'id' => $done]]);
+T::ok($r['status'] === 200 && ($r['json']['success'] ?? false) === true && ($r['json']['output'] ?? null) === 'out', 'an administrator sees the stored command result');
+T::eq(404, api_req('api/admin_queue.php', $admin, ['get' => ['action' => 'get_command_output', 'id' => 2000000000]])['status'], 'an unknown command: 404');
+T::eq(400, api_req('api/admin_queue.php', $admin, ['get' => ['action' => 'get_command_output', 'id' => 'x']])['status'], 'a malformed id: 400');
+T::ok(api_req('api/admin_queue.php', $tech, ['get' => ['action' => 'get_command_output', 'id' => $done]])['status'] === 403, 'a technician is refused (administrators only)');
+$req = $rq($fwA['id'], 'completed');
+db()->prepare("UPDATE request_queue SET response_status = 200, response_headers = 'Set-Cookie: PHPSESSID=apicovsecret', response_body = '<html>ok</html>' WHERE id = ?")->execute([$req]);
+$r = api_req('api/admin_queue.php', $admin, ['get' => ['action' => 'get_request_response', 'id' => $req]]);
+T::ok(($r['json']['success'] ?? false) === true && str_contains((string)($r['json']['response'] ?? ''), 'Status: 200') && str_contains((string)$r['json']['response'], '<html>ok</html>'),
+    'an administrator sees the response status and body');
+T::ok(!str_contains($r['body'], 'apicovsecret'), 'response headers (the firewall\'s Set-Cookie) are not returned');
+T::eq(404, api_req('api/admin_queue.php', $admin, ['get' => ['action' => 'get_request_response', 'id' => 2000000000]])['status'], 'an unknown request: 404');
+
 exit(T::summary());

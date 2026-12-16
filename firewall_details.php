@@ -1293,7 +1293,7 @@ function connectViaOnDemandTunnel(firewallId) {
                                             <option value="">Use Default</option>
                                             <option value="openai">OpenAI (GPT-4)</option>
                                             <option value="anthropic">Anthropic (Claude)</option>
-                                            <option value="gemini">Google Gemini</option>
+                                            <option value="google">Google Gemini</option>
                                             <option value="ollama">Ollama (Local)</option>
                                         </select>
                                     </div>

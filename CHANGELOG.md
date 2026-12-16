@@ -25,11 +25,14 @@ All notable changes to OPNManager are documented here.
 - Firewall list, firewall edit scope order and customer change, Health certificate days, update ring, tunnel kill
   pattern, tunnel proxy debug log, report_run exit code, backup health boundary, and others found by new suites.
 
+- Admin queue (firewall-21 default; View output/response; Clear All removed), SSH key page (fake key and fake
+  regeneration), Gemini preference, 404s for unknown firewalls, request-queue id enumeration, Ollama errors.
+
 ### Changed
 - Event retention for gateway/VPN events (`health.event_retention`); per-check-in log line only on change or hourly.
 
 ### Tests
-- Coverage 79.2% -> 81.8% (root pages 71% -> 83%); new page, script and VPN scale suites.
+- Coverage: root pages 71% -> 83%, api/ 60% -> 85%; new page, script, api and VPN scale suites (overall measured in CI).
 
 ---
 

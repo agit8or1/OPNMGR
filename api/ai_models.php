@@ -67,6 +67,12 @@ function fetch_models(string $provider, string $api_key): array
         $endpoint = $api_key !== '' ? $api_key : (getenv('OLLAMA_HOST') ?: 'http://127.0.0.1:11434');
         $r = ai_ollama_request($endpoint, '/api/tags', null, 20);
         if (!$r['ok']) {
+            // The server answered with an error: show its message (Ollama sends {"error": "..."}), as for the others.
+            if (($r['status'] ?? 0) > 0 && empty($r['blocked'])) {
+                $decoded = json_decode((string)$r['body'], true);
+                $message = is_array($decoded) ? ($decoded['error']['message'] ?? $decoded['error'] ?? null) : null;
+                return ['ok' => false, 'error' => 'Provider refused: ' . substr(is_string($message) ? $message : 'HTTP ' . (int)$r['status'], 0, 200)];
+            }
             return ['ok' => false, 'error' => 'Could not reach the provider: ' . $r['error']];
         }
         return fetch_models_parse((string)$r['body']);
