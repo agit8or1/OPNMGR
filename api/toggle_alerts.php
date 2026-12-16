@@ -42,6 +42,15 @@ if ($alerts_enabled !== 0 && $alerts_enabled !== 1) {
 }
 
 try {
+    // An unknown firewall was answered "Alert setting updated successfully".
+    $exists = db()->prepare('SELECT 1 FROM firewalls WHERE id = ?');
+    $exists->execute([$firewall_id]);
+    if (!$exists->fetchColumn()) {
+        http_response_code(404);
+        echo json_encode(['success' => false, 'message' => 'Firewall not found']);
+        exit;
+    }
+
     // Update the firewall's alerts_enabled setting
     $stmt = db()->prepare('UPDATE firewalls SET alerts_enabled = ? WHERE id = ?');
     $result = $stmt->execute([$alerts_enabled, $firewall_id]);

@@ -24,8 +24,9 @@ require_firewall_scope($firewall_id);
 $stmt = db()->prepare('SELECT id FROM firewalls WHERE id = ?');
 $stmt->execute([$firewall_id]);
 if (!$stmt->fetch()) {
-    http_response_code(403);
-    echo json_encode(['error' => 'Access denied']);
+    // 404, the answer require_firewall_scope() gives a scoped user for the same id (it was 403 "Access denied").
+    http_response_code(404);
+    echo json_encode(['error' => 'Firewall not found']);
     exit;
 }
 

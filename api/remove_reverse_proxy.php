@@ -5,7 +5,9 @@ require_once __DIR__ . '/../inc/bootstrap.php';
 require_once __DIR__ . '/../inc/logging.php';
 
 // Check if user is logged in
+// Each refusal carries its HTTP status; they were all answered 200 with success:false.
 if (!isset($_SESSION['user_id'])) {
+    http_response_code(401);
     header('Content-Type: application/json');
     echo json_encode(['success' => false, 'error' => 'Not authenticated']);
     exit;
@@ -15,6 +17,7 @@ require_permission('tunnel.close');
 
 // Validate CSRF token
 if (!csrf_verify($_POST['csrf_token'] ?? '')) {
+    http_response_code(403);
     header('Content-Type: application/json');
     echo json_encode(['success' => false, 'error' => 'Invalid CSRF token']);
     exit;
@@ -23,6 +26,7 @@ if (!csrf_verify($_POST['csrf_token'] ?? '')) {
 $firewall_id = (int)($_POST['firewall_id'] ?? 0);
 
 if ($firewall_id <= 0) {
+    http_response_code(400);
     header('Content-Type: application/json');
     echo json_encode(['success' => false, 'error' => 'Invalid firewall ID']);
     exit;
@@ -36,6 +40,7 @@ try {
     $firewall = $stmt->fetch(PDO::FETCH_ASSOC);
     
     if (!$firewall) {
+        http_response_code(404);
         header('Content-Type: application/json');
         echo json_encode(['success' => false, 'error' => 'Firewall not found']);
         exit;
@@ -70,6 +75,7 @@ try {
     
 } catch (Exception $e) {
     error_log("Error removing reverse proxy: " . $e->getMessage());
+    http_response_code(500);
     header('Content-Type: application/json');
     echo json_encode(['success' => false, 'error' => 'Database error occurred']);
 }

@@ -925,6 +925,23 @@ jobs:
         run: php tests/api_geoip_updates_backups_test.php
       - name: api/ administrative actions and settings tests
         run: php tests/api_admin_actions_test.php
+      # Second api/ pass: success paths on test-DB fixtures, every refusal, customer scope, real database failures
+      # (the table an endpoint reads is renamed for one request) and signed agent requests. Remote services are local
+      # stand-ins on 127.0.0.1 or a closed local proxy; host programs are PATH stand-ins.
+      - name: api/ AI scan and AI settings
+        run: php tests/api2_ai_test.php
+      - name: api/ speed test endpoints
+        run: php tests/api2_speedtest_test.php
+      - name: api/ tunnel administration
+        run: php tests/api2_tunnels_test.php
+      - name: api/ command and request queues
+        run: php tests/api2_queue_test.php
+      - name: api/ per-firewall actions and dashboard layouts
+        run: php tests/api2_firewall_actions_test.php
+      - name: api/ monitoring and maintenance endpoints
+        run: php tests/api2_monitoring_test.php
+      - name: api/ page and agent readers
+        run: php tests/api2_readers_test.php
       # Coverage of pages and jobs no suite loaded (docs/COVERAGE_GAPS.md): sign-in, second factor, logout and
       # session limits over real HTTP; agent authentication and Security Center pages per role and customer scope.
       - name: Sign-in, session and second-factor flows

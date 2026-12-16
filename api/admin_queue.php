@@ -75,9 +75,27 @@ function aq_status_filter($status, array $allowed): ?string {
     return null;
 }
 
+/**
+ * The firewall a request names, or null when it names none - then a listing or a row action covers every firewall
+ * (this endpoint is administrator-only, and administrators are unrestricted).
+ *
+ * Every action defaulted to firewall 21, a development id. The queue page sends no firewall, so on any other
+ * installation it listed nothing and could cancel, delete or retry nothing; and a clear without an id emptied
+ * firewall 21's queue, whichever firewall that is.
+ */
+function aq_firewall_id($value): ?int {
+    $id = is_scalar($value) ? (int)$value : 0;
+    return $id > 0 ? $id : null;
+}
+
+/** [SQL condition, params] for an optional firewall. */
+function aq_fw_where(?int $firewallId): array {
+    return $firewallId === null ? ['1=1', []] : ['firewall_id = ?', [$firewallId]];
+}
+
 function getCommandQueue() {
     try {
-        $firewall_id = (int)($_GET['firewall_id'] ?? 21);
+        [$fwWhere, $fwParams] = aq_fw_where(aq_firewall_id($_GET['firewall_id'] ?? null));
         $status = aq_status_filter($_GET['status'] ?? 'all', ['pending', 'sent', 'completed', 'failed', 'cancelled']);
         if ($status === null) {
             aq_refuse(400, 'Invalid status');
@@ -85,8 +103,8 @@ function getCommandQueue() {
         }
         $limit = aq_limit();
         
-        $where_clause = "WHERE firewall_id = ?";
-        $params = [$firewall_id];
+        $where_clause = "WHERE {$fwWhere}";
+        $params = $fwParams;
         
         if ($status !== 'all') {
             $where_clause .= " AND status = ?";
@@ -114,10 +132,10 @@ function getCommandQueue() {
         $count_stmt = db()->prepare("
             SELECT status, COUNT(*) as count 
             FROM firewall_commands 
-            WHERE firewall_id = ?
+            WHERE {$fwWhere}
             GROUP BY status
         ");
-        $count_stmt->execute([$firewall_id]);
+        $count_stmt->execute($fwParams);
         $status_counts = $count_stmt->fetchAll(PDO::FETCH_ASSOC);
         
         echo json_encode([
@@ -135,7 +153,7 @@ function getCommandQueue() {
 
 function getRequestQueue() {
     try {
-        $firewall_id = (int)($_GET['firewall_id'] ?? 21);
+        [$fwWhere, $fwParams] = aq_fw_where(aq_firewall_id($_GET['firewall_id'] ?? null));
         $status = aq_status_filter($_GET['status'] ?? 'all', ['pending', 'processing', 'completed', 'failed', 'timeout', 'cancelled']);
         if ($status === null) {
             aq_refuse(400, 'Invalid status');
@@ -143,8 +161,8 @@ function getRequestQueue() {
         }
         $limit = aq_limit();
         
-        $where_clause = "WHERE firewall_id = ?";
-        $params = [$firewall_id];
+        $where_clause = "WHERE {$fwWhere}";
+        $params = $fwParams;
         
         if ($status !== 'all') {
             $where_clause .= " AND status = ?";
@@ -171,10 +189,10 @@ function getRequestQueue() {
         $count_stmt = db()->prepare("
             SELECT status, COUNT(*) as count 
             FROM request_queue 
-            WHERE firewall_id = ?
+            WHERE {$fwWhere}
             GROUP BY status
         ");
-        $count_stmt->execute([$firewall_id]);
+        $count_stmt->execute($fwParams);
         $status_counts = $count_stmt->fetchAll(PDO::FETCH_ASSOC);
         
         echo json_encode([
@@ -204,7 +222,7 @@ function cancelCommand() {
         }
 
         $command_id = (int)($input['id'] ?? 0);
-        $firewall_id = (int)($input['firewall_id'] ?? 21);
+        [$fwWhere, $fwParams] = aq_fw_where(aq_firewall_id($input['firewall_id'] ?? null));
         
         if (!$command_id) {
             aq_refuse(400, 'Missing command ID');
@@ -214,9 +232,9 @@ function cancelCommand() {
         $stmt = db()->prepare("
             UPDATE firewall_commands 
             SET status = 'cancelled', completed_at = NOW() 
-            WHERE id = ? AND firewall_id = ? AND status = 'pending'
+            WHERE id = ? AND {$fwWhere} AND status = 'pending'
         ");
-        $stmt->execute([$command_id, $firewall_id]);
+        $stmt->execute(array_merge([$command_id], $fwParams));
         
         if ($stmt->rowCount() > 0) {
             echo json_encode(['success' => true, 'message' => 'Command cancelled successfully']);
@@ -245,7 +263,7 @@ function cancelRequest() {
         }
 
         $request_id = (int)($input['id'] ?? 0);
-        $firewall_id = (int)($input['firewall_id'] ?? 21);
+        [$fwWhere, $fwParams] = aq_fw_where(aq_firewall_id($input['firewall_id'] ?? null));
         
         if (!$request_id) {
             aq_refuse(400, 'Missing request ID');
@@ -255,9 +273,9 @@ function cancelRequest() {
         $stmt = db()->prepare("
             UPDATE request_queue 
             SET status = 'cancelled', updated_at = NOW() 
-            WHERE id = ? AND firewall_id = ? AND status = 'pending'
+            WHERE id = ? AND {$fwWhere} AND status = 'pending'
         ");
-        $stmt->execute([$request_id, $firewall_id]);
+        $stmt->execute(array_merge([$request_id], $fwParams));
         
         if ($stmt->rowCount() > 0) {
             echo json_encode(['success' => true, 'message' => 'Request cancelled successfully']);
@@ -286,7 +304,7 @@ function deleteCommand() {
         }
 
         $command_id = (int)($input['id'] ?? 0);
-        $firewall_id = (int)($input['firewall_id'] ?? 21);
+        [$fwWhere, $fwParams] = aq_fw_where(aq_firewall_id($input['firewall_id'] ?? null));
         
         if (!$command_id) {
             aq_refuse(400, 'Missing command ID');
@@ -295,9 +313,9 @@ function deleteCommand() {
         
         $stmt = db()->prepare("
             DELETE FROM firewall_commands 
-            WHERE id = ? AND firewall_id = ?
+            WHERE id = ? AND {$fwWhere}
         ");
-        $stmt->execute([$command_id, $firewall_id]);
+        $stmt->execute(array_merge([$command_id], $fwParams));
         
         if ($stmt->rowCount() > 0) {
             echo json_encode(['success' => true, 'message' => 'Command deleted successfully']);
@@ -326,7 +344,7 @@ function deleteRequest() {
         }
 
         $request_id = (int)($input['id'] ?? 0);
-        $firewall_id = (int)($input['firewall_id'] ?? 21);
+        [$fwWhere, $fwParams] = aq_fw_where(aq_firewall_id($input['firewall_id'] ?? null));
         
         if (!$request_id) {
             aq_refuse(400, 'Missing request ID');
@@ -335,9 +353,9 @@ function deleteRequest() {
         
         $stmt = db()->prepare("
             DELETE FROM request_queue 
-            WHERE id = ? AND firewall_id = ?
+            WHERE id = ? AND {$fwWhere}
         ");
-        $stmt->execute([$request_id, $firewall_id]);
+        $stmt->execute(array_merge([$request_id], $fwParams));
         
         if ($stmt->rowCount() > 0) {
             echo json_encode(['success' => true, 'message' => 'Request deleted successfully']);
@@ -365,7 +383,11 @@ function clearCommandQueue() {
             return;
         }
 
-        $firewall_id = (int)($input['firewall_id'] ?? 21);
+        $firewall_id = aq_firewall_id($input['firewall_id'] ?? null);
+        if ($firewall_id === null) {
+            aq_refuse(400, 'Missing firewall ID');
+            return;
+        }
         $status = aq_status_filter($input['status'] ?? 'all', ['pending', 'sent', 'completed', 'failed', 'cancelled']);
         if ($status === null) {
             aq_refuse(400, 'Invalid status');
@@ -408,7 +430,11 @@ function clearRequestQueue() {
             return;
         }
 
-        $firewall_id = (int)($input['firewall_id'] ?? 21);
+        $firewall_id = aq_firewall_id($input['firewall_id'] ?? null);
+        if ($firewall_id === null) {
+            aq_refuse(400, 'Missing firewall ID');
+            return;
+        }
         $status = aq_status_filter($input['status'] ?? 'all', ['pending', 'processing', 'completed', 'failed', 'timeout', 'cancelled']);
         if ($status === null) {
             aq_refuse(400, 'Invalid status');
@@ -448,7 +474,7 @@ function retryCommand() {
         }
 
         $command_id = (int)($_POST['command_id'] ?? 0);
-        $firewall_id = (int)($_POST['firewall_id'] ?? 21);
+        [$fwWhere, $fwParams] = aq_fw_where(aq_firewall_id($_POST['firewall_id'] ?? null));
         
         if (!$command_id) {
             aq_refuse(400, 'Missing command ID');
@@ -458,9 +484,9 @@ function retryCommand() {
         $stmt = db()->prepare("
             UPDATE firewall_commands 
             SET status = 'pending', sent_at = NULL, completed_at = NULL, result = NULL 
-            WHERE id = ? AND firewall_id = ?
+            WHERE id = ? AND {$fwWhere}
         ");
-        $stmt->execute([$command_id, $firewall_id]);
+        $stmt->execute(array_merge([$command_id], $fwParams));
         
         if ($stmt->rowCount() > 0) {
             echo json_encode(['success' => true, 'message' => 'Command reset to pending status']);
@@ -477,7 +503,8 @@ function retryCommand() {
 
 function getQueueSummary() {
     try {
-        $firewall_id = (int)($_GET['firewall_id'] ?? 21);
+        $firewall_id = aq_firewall_id($_GET['firewall_id'] ?? null);
+        [$fwWhere, $fwParams] = aq_fw_where($firewall_id);
         
         // Command queue summary
         $cmd_stmt = db()->prepare("
@@ -490,9 +517,9 @@ function getQueueSummary() {
                 MIN(created_at) as oldest_command,
                 MAX(created_at) as newest_command
             FROM firewall_commands 
-            WHERE firewall_id = ?
+            WHERE {$fwWhere}
         ");
-        $cmd_stmt->execute([$firewall_id]);
+        $cmd_stmt->execute($fwParams);
         $command_summary = $cmd_stmt->fetch(PDO::FETCH_ASSOC);
         
         // Request queue summary
@@ -506,9 +533,9 @@ function getQueueSummary() {
                 MIN(created_at) as oldest_request,
                 MAX(created_at) as newest_request
             FROM request_queue 
-            WHERE firewall_id = ?
+            WHERE {$fwWhere}
         ");
-        $req_stmt->execute([$firewall_id]);
+        $req_stmt->execute($fwParams);
         $request_summary = $req_stmt->fetch(PDO::FETCH_ASSOC);
         
         echo json_encode([
@@ -527,27 +554,27 @@ function getQueueSummary() {
 
 function getRecentActivity() {
     try {
-        $firewall_id = (int)($_GET['firewall_id'] ?? 21);
-        $hours = (int)($_GET['hours'] ?? 24);
+        [$fwWhere, $fwParams] = aq_fw_where(aq_firewall_id($_GET['firewall_id'] ?? null));
+        $hours = max(1, min(720, (int)($_GET['hours'] ?? 24)));
         
         // Recent commands
         $cmd_stmt = db()->prepare("
             SELECT 'command' as type, id, command as description, status, 
                    created_at, completed_at, result
             FROM firewall_commands 
-            WHERE firewall_id = ? AND created_at > DATE_SUB(NOW(), INTERVAL ? HOUR)
+            WHERE {$fwWhere} AND created_at > DATE_SUB(NOW(), INTERVAL ? HOUR)
             
             UNION ALL
             
             SELECT 'request' as type, id, CONCAT(method, ' ', path) as description, 
                    status, created_at, completed_at, CAST(response_status AS CHAR) as result
             FROM request_queue 
-            WHERE firewall_id = ? AND created_at > DATE_SUB(NOW(), INTERVAL ? HOUR)
+            WHERE {$fwWhere} AND created_at > DATE_SUB(NOW(), INTERVAL ? HOUR)
             
             ORDER BY created_at DESC
             LIMIT 100
         ");
-        $cmd_stmt->execute([$firewall_id, $hours, $firewall_id, $hours]);
+        $cmd_stmt->execute(array_merge($fwParams, [$hours], $fwParams, [$hours]));
         $recent_activity = $cmd_stmt->fetchAll(PDO::FETCH_ASSOC);
         
         echo json_encode([

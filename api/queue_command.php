@@ -54,8 +54,9 @@ if (!csrf_verify($csrf)) {
 
 $input = json_decode($input_raw, true);
 $firewall_id = (int)($input['firewall_id'] ?? 0);
-$command = trim($input['command'] ?? '');
-$description = trim($input['description'] ?? '');
+// Strings only: an array here was a TypeError, answered with a PHP fatal error instead of a 400.
+$command = is_string($input['command'] ?? null) ? trim($input['command']) : '';
+$description = is_string($input['description'] ?? null) ? trim($input['description']) : '';
 $confirmed = !empty($input['confirm_raw']);
 
 // The capability can be disabled fleet-wide without disabling structured
