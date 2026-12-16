@@ -56,7 +56,7 @@ session sync, so it was correct).
 |---|---|
 | Tunnelled firewall UIs | Without `tunnel_origin_url`, `tunnel_proxy.php` serves a firewall's own web UI on the manager's origin, so a compromised firewall can run script there. This is roadmap item `security.tunnel_origin` (built, off until a DNS name is given). |
 | `firewall_proxy.php` GET | Administrator-only; a cross-site GET can queue a GET into a firewall's UI. Current agents (1.9.x) ignore queued proxy requests, so nothing is executed. Retiring the request-queue proxy (superseded by the SSH tunnel proxy) is the clean fix. |
-| Agent plugin | `ServiceController.php` writes `/tmp/opnmanager_uninstall.sh` at a fixed path before running it as root (firewall-local race). Needs an agent release; not changed here. |
+| Agent plugin | `ServiceController.php` writes `/tmp/opnmanager_uninstall.sh` at a fixed path before running it as root (firewall-local race). Needs an agent release; not changed here. Fixed in agent 1.9.8 (not yet released): the script is created exclusively under a random name in the root-only `/var/db/opnmanager_agent`, which is refused if it is a symlink or not root's (`tests/agent_checkin_efficiency_test.php`). |
 | Connect protocol library | `vendor/agit8or/connect` (signed messages, DPoP, JWT) was not re-reviewed; its own suites run in CI. |
 
 Six rows of this table were resolved afterwards on branch `fix/deferred-security-ops`; see the next section. The

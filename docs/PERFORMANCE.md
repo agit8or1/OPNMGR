@@ -251,22 +251,93 @@ linearly and was left as it is. A technician pays the whole fleet's work, becaus
   the daily `--apply` line since 3.82.0 (now pinned by `tests/deferred_security_ops_test.php`); a host crontab is
   updated from it by hand. Where that line runs, the event-table retention above needs no crontab change.
 
-## Agent side (estimated from the code, not measured)
+## Agent side (agent 1.9.8, measured against stubbed FreeBSD tools)
 
-No firewall was touched. From `plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/` (roadmap
-`agent.checkin_efficiency`, held for an agent release):
+Roadmap `agent.checkin_efficiency`. No firewall was touched: the figures come from running the agent's real check-in
+loop (`agent.sh` and `health_collect.py`, unmodified except for their fixed paths) on Linux under dash, the closest
+shell to FreeBSD's `/bin/sh`, with every FreeBSD tool stubbed and every other command wrapped so that each start is
+logged (`tests/lib/agent_harness.php`). The fixture is one WAN and one LAN interface, a CARP VIP, one certificate, two
+services, one gateway, no OpenVPN or IPsec, API credentials held and a release key pinned (the steady state of an
+enrolled 1.9.5+ agent). On a real firewall the absolute numbers differ with the configuration; the comparison holds.
 
-- **Cadence:** one check-in every 120 s (configurable, minimum 60; backoff of 30 s per error up to +300 s), a watchdog
-  from cron every 5 minutes, a package and `pkg audit` refresh at most every 6 hours, routes only when they change or
-  every 10 minutes. The OPNsense agent does not take an interval from the manager (the pfSense agent does).
-- **Per check-in:** `opnsense-update -c` and often `pkg upgrade -n` (the health collector already caches the latter
-  for 6 hours), 9 pings (3 each to 8.8.8.8, 1.1.1.1 and the manager; the first two only matter when the manager does
-  not answer), `config.xml` read about eight times, four `configctl` calls, one `openssl x509` per certificate,
-  8 to 9 Python interpreters (about 15 to 25 MB each, briefly), roughly 250 to 400 forked processes in all, about
-  40 per WAN interface for its statistics.
-- **Network:** about 30 signed POSTs an hour to the manager, uncompressed, 5 to 15 KB each, most of it resent unchanged
-  (certificates, services, platform packages); about 180 ICMP packets an hour to third parties.
-- **Candidates, by expected effect:** reuse the 6-hour package cache instead of checking for updates every time; ping
-  only the manager; parse the manager's response once; cache values derived from `config.xml` by its modification
-  time; send unchanged sections only when they change (as routes already do); compress the body. The pfSense agent is
-  much lighter (one PHP collector, no pings, no update checks).
+```sh
+php tests/lib/agent_harness.php plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent 3   # JSON
+DB_NAME=opnsense_fw_test php tests/agent_checkin_efficiency_test.php   # asserts the ceilings below (CI)
+```
+
+| Per check-in (every 120 s) | 1.9.7 | 1.9.8 |
+|---|---:|---:|
+| Commands started (steady state, logged by the stubs) | 243 | 30 |
+| Python interpreters (`python3` + `configctl`, a Python program on OPNsense) | 12 | 5 |
+| All processes created, subshells included (`strace -f`, fork/vfork/clone; includes the stubs' own) | 470 | 72 |
+| `ifconfig` / `netstat` / `sysctl` runs | 9 / 11 / 8 | 2 / 4 / 2 |
+| `opnsense-update -c` (fetches update metadata over the network) | every check-in | first check-in, then hourly |
+| `pkg upgrade -n` from `agent.sh` | when no core update was found (every check-in here) | never |
+| Pings | 9 (3 to the manager, 3 to 8.8.8.8, 3 to 1.1.1.1, one after the other) | 3 to the manager; the third parties only when the manager does not answer ICMP (then in parallel) |
+| `openssl x509` per certificate | every check-in | when `config.xml` changed |
+| `config.xml` reads (`xml`/`xmllint`/`grep`) | 8 to 9 | when `config.xml` changed, or every 10 minutes |
+| First check-in after start (commands) | 276 | 84 |
+| Wall time, steady check-in, stubs (instant pings, no network) | 2.06 s (median; rounds 1.1, 2.1, 9.5 s on a loaded host) | 0.31 s (0.31, 0.31, 0.32 s) |
+
+The wall time against stubs leaves out what dominated on a firewall: nine pings at one-second intervals, one target
+after another (about 6 s), and `opnsense-update -c` on every check-in (a network fetch). 1.9.8 sends three pings
+(about 2 s) and checks for updates hourly. The 4,320 echo requests a day (180 an hour) per firewall to 8.8.8.8 and
+1.1.1.1 are no longer sent while the manager answers ping.
+
+What changed in the agent:
+
+- **One snapshot per check-in.** `ifconfig`, `netstat -rn` and `netstat -ibn` run once; system information, traffic
+  and WAN interface statistics are parsed from that snapshot by one `awk` each instead of a `grep | awk` pipeline per
+  value. The memory and load figures come from one `sysctl` (names printed with the values, so a missing OID cannot
+  shift the others), the disk figures from one `df`. Payload sections are appended with shell parameter expansion
+  instead of an `echo | sed` per section.
+- **Configuration and derived values are cached by their source.** `config.xml` is read again when it is newer than
+  the stamp written before the last read, or after ten minutes (a save in the same second as a read on a file system
+  with one-second timestamps); the WAN interfaces and groups, the host name and the configuration version are read
+  with it. The OPNsense version is read when its version file changes (or hourly). The platform block is rebuilt when
+  `config.xml`, the package database or the version file is newer than its cache, or hourly, and still sent every
+  check-in. The pinned release key's id is computed once per key.
+- **Update check hourly.** The result of `opnsense-update -c` is cached for an hour with the OPNsense version it was
+  made for, so a changed version or an update requested by the manager is checked again at the next check-in. The
+  fallback reads the package list `health_collect.py` already refreshes in the background (at most every six hours)
+  instead of running `pkg upgrade -n`. Every check-in still sends `updates_available` and `available_version`, plus
+  `updates_checked_at`, the time of the check.
+- **Latency.** The manager stores one value per check-in, `latency_stats.average_latency`, the round trip to the
+  manager (`agent_checkin.php` -> `firewall_latency`; nothing reads the other targets). Only the manager is pinged;
+  8.8.8.8 and 1.1.1.1 are the fallback when it does not answer, as their average always was (truncated to two
+  decimals, as `bc` did). Their fields are sent only when measured.
+- **One parse of the manager's response** (it took five to eight Python interpreters) and **one Python process per
+  signature** (nonce, time stamp, body hash and HMAC; it was `date`, `head`, `od`, `tr`, `openssl`, `cut` and
+  Python). Log lines no longer check the log size twice each (once per check-in) and only run `tr` when a message
+  contains a newline, carriage return or tab.
+- **`health_collect.py`**: certificate metadata, the HA peer and which VPN types are configured are cached by
+  `config.xml`'s inode, size and modification time, so `openssl` runs only after a configuration change and
+  `config.xml` is parsed at most once per run; `configctl openvpn connections` and `configctl ipsec status` (and
+  `swanctl`) are skipped when `config.xml` provably has no OpenVPN instance or server/client, or no IPsec phase 1 or
+  connection (anything unexpected counts as configured); the core count is kept with the CPU sample.
+
+Payload compatibility: every field 1.9.7 sent is still sent with the same content in the fixture (compared field by
+field; the differences are the agent version, `updates_checked_at` and the unmeasured latency targets). The manager
+accepts 1.9.7 payloads unchanged. A check-in that carries no update information (the plugin's one-shot
+`checkin.sh`, the pfSense agent) no longer records "no updates" once the five-hour window has passed: the stored
+values and `last_update_check` are kept, and with `updates_checked_at` the manager records the agent's check time
+(clamped to the last week, never in the future). Sections a check-in does not carry (health sections, statistics)
+keep their last state and time; `tests/agent_checkin_efficiency_test.php` checks that the alert evaluation opens
+nothing for such a check-in, with every condition enabled for the firewall and a stopped service as the control.
+
+Not done, and why:
+
+- **Sending unchanged sections only when they change** (certificates, services, platform packages). The manager
+  treats an absent section as "unknown, keep the last state" already, but the platform block feeds detection on every
+  check-in (`platform_detect()` falls back to the newest backup when it is missing) and the network saving is small
+  next to the process count. Left for a change that also adds explicit "unchanged" markers.
+- **Compressing the body** needs a decompression path in `agent_checkin.php` and its signature check.
+- **Talking to configd directly** instead of through `configctl` would remove two more Python interpreters per
+  check-in, but the socket protocol would have to be validated on OPNsense first.
+- **`ipv6_address` keeps the 1.9.7 rule** that skips any address containing `::1` (so `2001:db8::10` is skipped in
+  favour of the link-local address). Changing it changes what the fleet view shows; it is a separate fix.
+
+Needs a real firewall before promotion: the cached values against a configuration saved from the GUI (mtime, inode),
+`sysctl` with several names on the target FreeBSD, `xmllint` or `xml` as the configuration reader (the stubs have
+neither, so the `grep` fallback ran), the OpenVPN/IPsec presence check on configurations that have them, and a
+measured check-in (`truss -f` or process accounting) on fw-class hardware.

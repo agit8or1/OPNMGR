@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="878" viewBox="0 0 880 878" role="img" aria-labelledby="t d" font-family="-apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,&quot;Noto Sans&quot;,Helvetica,Arial,sans-serif">
 <title id="t">OPNManager development status</title>
-<desc id="d">OPNManager 3.124.0, current release of 151 items: development 99%, testing and validation 59%, production readiness 25%. Production ready 39, Validated, no CI test 4, Tested, not validated 104, Implemented, untested 0, In development 4, Not started 0. 5 future items and 3 validation prerequisites are listed but not counted.</desc>
+<desc id="d">OPNManager 3.124.0, current release of 152 items: development 99%, testing and validation 59%, production readiness 25%. Production ready 39, Validated, no CI test 4, Tested, not validated 105, Implemented, untested 0, In development 4, Not started 0. 4 future items and 3 validation prerequisites are listed but not counted.</desc>
 <rect x="0.5" y="0.5" width="879" height="877" rx="10" fill="#0d1117" stroke="#30363d"/>
 <text x="24" y="38" font-size="18" font-weight="600" fill="#e6edf3">Development status</text>
-<text x="856" y="38" font-size="13" fill="#9198a1" text-anchor="end">v3.124.0 · current release, 151 items · as of 2026-12-12</text>
+<text x="856" y="38" font-size="13" fill="#9198a1" text-anchor="end">v3.124.0 · current release, 152 items · as of 2026-12-12</text>
 <text x="24" y="72" font-size="12" font-weight="600" fill="#9198a1" letter-spacing="0.4">DEVELOPMENT</text>
 <text x="24" y="110" font-size="36" font-weight="600" fill="#e6edf3">99%</text>
 <text x="24" y="132" font-size="12" fill="#9198a1">implemented, weighted by stage</text>
@@ -17,27 +17,27 @@
 <text x="596" y="132" font-size="12" fill="#9198a1">complete, tested and validated</text>
 <rect x="596.0" y="142.0" width="260.0" height="8.0" rx="3" fill="#21262d"/><rect x="596.0" y="142.0" width="65.0" height="8.0" rx="3" fill="#4493f8"/>
 <text x="24" y="186" font-size="12" font-weight="600" fill="#9198a1" letter-spacing="0.4">CURRENT RELEASE BY VERIFICATION STAGE</text>
-<rect x="24.0" y="196.0" width="832.0" height="16.0" rx="4" fill="#21262d"/><rect x="24.0" y="196.0" width="214.9" height="16.0" fill="#3fb950"><title>Production ready: 39 of 151</title></rect><rect x="238.9" y="196.0" width="22.0" height="16.0" fill="#39c5cf"><title>Validated, no CI test: 4 of 151</title></rect><rect x="260.9" y="196.0" width="573.0" height="16.0" fill="#a371f7"><title>Tested, not validated: 104 of 151</title></rect><rect x="834.0" y="196.0" width="22.0" height="16.0" fill="#4493f8"><title>In development: 4 of 151</title></rect>
+<rect x="24.0" y="196.0" width="832.0" height="16.0" rx="4" fill="#21262d"/><rect x="24.0" y="196.0" width="213.5" height="16.0" fill="#3fb950"><title>Production ready: 39 of 152</title></rect><rect x="237.5" y="196.0" width="21.9" height="16.0" fill="#39c5cf"><title>Validated, no CI test: 4 of 152</title></rect><rect x="259.4" y="196.0" width="574.7" height="16.0" fill="#a371f7"><title>Tested, not validated: 105 of 152</title></rect><rect x="834.1" y="196.0" width="21.9" height="16.0" fill="#4493f8"><title>In development: 4 of 152</title></rect>
 <rect x="24" y="227" width="10" height="10" rx="2" fill="#3fb950"/>
 <text x="39" y="236" font-size="12.5" fill="#e6edf3">Production ready <tspan font-weight="600">39</tspan></text>
 <rect x="310" y="227" width="10" height="10" rx="2" fill="#39c5cf"/>
 <text x="325" y="236" font-size="12.5" fill="#e6edf3">Validated, no CI test <tspan font-weight="600">4</tspan></text>
 <rect x="596" y="227" width="10" height="10" rx="2" fill="#a371f7"/>
-<text x="611" y="236" font-size="12.5" fill="#e6edf3">Tested, not validated <tspan font-weight="600">104</tspan></text>
+<text x="611" y="236" font-size="12.5" fill="#e6edf3">Tested, not validated <tspan font-weight="600">105</tspan></text>
 <rect x="24" y="249" width="10" height="10" rx="2" fill="#d29922"/>
 <text x="39" y="258" font-size="12.5" fill="#e6edf3">Implemented, untested <tspan font-weight="600">0</tspan></text>
 <rect x="310" y="249" width="10" height="10" rx="2" fill="#4493f8"/>
 <text x="325" y="258" font-size="12.5" fill="#e6edf3">In development <tspan font-weight="600">4</tspan></text>
 <rect x="596" y="249" width="10" height="10" rx="2" fill="#6e7681"/>
 <text x="611" y="258" font-size="12.5" fill="#e6edf3">Not started <tspan font-weight="600">0</tspan></text>
-<text x="24" y="290" font-size="12.5" fill="#e6edf3">Not counted: <tspan font-weight="600">5</tspan> future items · <tspan font-weight="600">3</tspan> validation prerequisites (a CARP pair, a pfSense device, a recorded test plan)</text>
+<text x="24" y="290" font-size="12.5" fill="#e6edf3">Not counted: <tspan font-weight="600">4</tspan> future items · <tspan font-weight="600">3</tspan> validation prerequisites (a CARP pair, a pfSense device, a recorded test plan)</text>
 <text x="24" y="322" font-size="12" font-weight="600" fill="#9198a1" letter-spacing="0.4">CATEGORIES (current items by stage · development / testing / ready)</text>
 <text x="24" y="346" font-size="13" fill="#e6edf3">OPNsense firewall fleet management</text>
 <rect x="370.0" y="337.0" width="330.0" height="10.0" rx="2" fill="#21262d"/><rect x="370.0" y="337.0" width="55.0" height="10.0" fill="#3fb950"></rect><rect x="425.0" y="337.0" width="275.0" height="10.0" fill="#a371f7"></rect>
 <text x="856" y="346" font-size="12" fill="#9198a1" text-anchor="end">100% / 54% / 16%</text>
 <text x="24" y="370" font-size="13" fill="#e6edf3">Agent deployment and communication</text>
-<rect x="370.0" y="361.0" width="330.0" height="10.0" rx="2" fill="#21262d"/><rect x="370.0" y="361.0" width="165.0" height="10.0" fill="#3fb950"></rect><rect x="535.0" y="361.0" width="27.5" height="10.0" fill="#39c5cf"></rect><rect x="562.5" y="361.0" width="137.5" height="10.0" fill="#a371f7"></rect>
-<text x="856" y="370" font-size="12" fill="#9198a1" text-anchor="end">100% / 77% / 50%</text>
+<rect x="370.0" y="361.0" width="330.0" height="10.0" rx="2" fill="#21262d"/><rect x="370.0" y="361.0" width="152.3" height="10.0" fill="#3fb950"></rect><rect x="522.3" y="361.0" width="25.4" height="10.0" fill="#39c5cf"></rect><rect x="547.7" y="361.0" width="152.3" height="10.0" fill="#a371f7"></rect>
+<text x="856" y="370" font-size="12" fill="#9198a1" text-anchor="end">100% / 75% / 46%</text>
 <text x="24" y="394" font-size="13" fill="#e6edf3">Firewall health and availability</text>
 <rect x="370.0" y="385.0" width="330.0" height="10.0" rx="2" fill="#21262d"/><rect x="370.0" y="385.0" width="141.4" height="10.0" fill="#3fb950"></rect><rect x="511.4" y="385.0" width="47.1" height="10.0" fill="#39c5cf"></rect><rect x="558.6" y="385.0" width="141.4" height="10.0" fill="#a371f7"></rect>
 <text x="856" y="394" font-size="12" fill="#9198a1" text-anchor="end">100% / 75% / 42%</text>
