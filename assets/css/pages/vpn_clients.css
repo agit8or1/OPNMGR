@@ -1,0 +1,41 @@
+/* vpn_clients.php: the three-step indicator of the VPN client setup wizard. Tokens only. */
+.wizard-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cs-space-2) var(--cs-space-6);
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--cs-space-5);
+  counter-reset: wizard-step;
+}
+.wizard-steps li {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-space-2);
+  color: var(--cs-color-text-muted);
+  font-size: var(--cs-font-size-sm);
+  counter-increment: wizard-step;
+}
+.wizard-steps li::before {
+  content: counter(wizard-step);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--cs-radius-pill);
+  border: 1px solid var(--cs-color-border-strong);
+  background: var(--cs-color-bg-surface);
+  font-weight: var(--cs-font-weight-semibold);
+}
+.wizard-steps li.is-done { color: var(--cs-color-text-secondary); }
+.wizard-steps li.is-done::before { content: "\2713"; }
+.wizard-steps li[aria-current="step"] {
+  color: var(--cs-color-text-primary);
+  font-weight: var(--cs-font-weight-semibold);
+}
+.wizard-steps li[aria-current="step"]::before {
+  background: var(--cs-color-action-primary-bg);
+  border-color: var(--cs-color-action-primary-bg);
+  color: var(--cs-color-action-primary-text);
+}

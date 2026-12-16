@@ -325,7 +325,10 @@ T::ok(str_contains($strict, "object-src 'none'") && str_contains($strict, "base-
 $GLOBALS['OPNMGR_CSP_NONCE'] = null;
 $n1 = csp_nonce();
 T::ok($n1 === csp_nonce() && strlen(base64_decode($n1, true) ?: '') === 18, 'one nonce per request, 18 random bytes');
-T::ok(csp_page_is_legacy('/firewalls.php') && csp_page_is_legacy('/var/www/opnsense/firewalls.php') && !csp_page_is_legacy('/dashboard.php'),
+// Any listed page serves as the example (the list shrinks as pages are converted; firewalls.php was the example before).
+$legacyExample = CSP_INLINE_LEGACY_PAGES[0] ?? null;
+T::ok(($legacyExample === null || (csp_page_is_legacy('/' . $legacyExample) && csp_page_is_legacy('/var/www/opnsense/' . $legacyExample)))
+    && !csp_page_is_legacy('/dashboard.php') && !csp_page_is_legacy('/firewalls.php'),
     'pages are matched by script path');
 $hdr = (string)file_get_contents(TEST_ROOT . '/inc/header.php');
 T::ok(str_contains($hdr, 'csp_policies(csp_page_is_legacy()') && !str_contains($hdr, "script-src 'self' 'unsafe-inline'")
@@ -378,16 +381,9 @@ $strictPages = array_values(array_diff($pages, $listed));
 sort($strictPages);
 $badPages = [];
 $rendered = 0;
-foreach ($strictPages as $p) {
-    if (str_starts_with($p, 'development/')) {
-        continue;
-    }
-    $r = call_endpoint($p, ['method' => 'GET', 'session' => $admin]);
-    if (!str_contains($r['body'], '<html')) {
-        continue;   // redirected or refused without a page
-    }
-    $rendered++;
-    preg_match_all('/<script\b([^>]*)>/i', $r['body'], $tags);
+// What is wrong with a rendered page under the strict policy ('' when nothing).
+$cspProblem = function (string $body): string {
+    preg_match_all('/<script\b([^>]*)>/i', $body, $tags);
     $nonces = [];
     $problem = '';
     foreach ($tags[1] as $attrs) {
@@ -403,18 +399,87 @@ foreach ($strictPages as $p) {
     if ($problem === '' && count($nonces) > 1) {
         $problem = 'more than one nonce';
     }
-    if ($problem === '' && preg_match('/<[a-z][^>]*\son[a-z]+\s*=/i', $r['body'], $hm)) {
+    if ($problem === '' && preg_match('/<[a-z][^>]*\son[a-z]+\s*=/i', $body, $hm)) {
         $problem = 'handler attribute: ' . substr($hm[0], 0, 80);
     }
-    if ($problem === '' && preg_match('/href\s*=\s*["\']\s*javascript:/i', $r['body'])) {
+    if ($problem === '' && preg_match('/href\s*=\s*["\']\s*javascript:/i', $body)) {
         $problem = 'javascript: URL';
     }
+    return $problem;
+};
+foreach ($strictPages as $p) {
+    if (str_starts_with($p, 'development/')) {
+        continue;
+    }
+    $r = call_endpoint($p, ['method' => 'GET', 'session' => $admin]);
+    if (!str_contains($r['body'], '<html')) {
+        continue;   // redirected or refused without a page
+    }
+    $rendered++;
+    $problem = $cspProblem($r['body']);
     if ($problem !== '') {
         $badPages[] = "{$p} ({$problem})";
     }
 }
 T::ok($rendered >= 50 && !$badPages, "{$rendered} strict pages rendered: every inline script has the nonce, no inline handler or javascript: URL"
     . ($badPages ? ': ' . implode('; ', $badPages) : ''));
+
+// The standalone pages render their own shell (no inc/header.php) and send the strict policy with csp_send_strict().
+// Each is rendered in a state that shows its page; the runner reports the policy the page sent (capture_csp).
+db()->prepare("INSERT INTO firewalls (hostname, ip_address, hardware_id, status) VALUES (?, '192.0.2.43', ?, 'online')")
+    ->execute(["{$tag}-csp.example.com", md5($tag . 'csp')]);
+$cspFw = $made['firewalls'][] = (int)db()->lastInsertId();
+// The per-firewall pages redirect without a firewall, so the loop above never sees them: render them with one.
+$fwPages = ['firewall_details.php' => ['id' => $cspFw], 'firewall_view.php' => ['id' => $cspFw],
+            'firewall_connect.php' => ['id' => $cspFw], 'add_firewall_page.php' => ['firewall' => $cspFw]];
+$fwBad = [];
+foreach ($fwPages as $p => $get) {
+    $r = call_endpoint($p, ['method' => 'GET', 'session' => $admin, 'get' => $get]);
+    $problem = str_contains($r['body'], '<html') ? $cspProblem($r['body']) : 'no page rendered';
+    if ($problem !== '') {
+        $fwBad[] = "{$p} ({$problem})";
+    }
+}
+T::ok(!$fwBad, count($fwPages) . ' per-firewall pages rendered with a firewall: nonced scripts only, no inline handler or javascript: URL'
+    . ($fwBad ? ': ' . implode('; ', $fwBad) : ''));
+$pending2fa = ['pending_2fa_user_id' => $admin['user_id'], 'pending_2fa_started' => time(), 'pending_2fa_ip' => '203.0.113.10',
+               'csrf_token' => $csrf, 'created_at' => time(), 'initiated' => true, 'user_agent' => ''];
+$standalone = [
+    'login.php'                   => ['method' => 'GET'],
+    'verify2fa.php'               => ['method' => 'GET', 'session' => $pending2fa],
+    'monitor.php'                 => ['method' => 'GET', 'session' => $admin],
+    'firewall_proxy_ondemand.php' => ['method' => 'GET', 'session' => $admin, 'get' => ['id' => (string)$cspFw]],
+    'admin/reset_agent.php'       => ['method' => 'GET', 'session' => $admin],
+];
+foreach ($standalone as $p => $opt) {
+    $r = call_endpoint($p, $opt + ['capture_csp' => true]);
+    $policy = is_string($r['csp']) ? $r['csp'] : '';
+    preg_match("/script-src ([^;]*);/", $policy, $sm);
+    $hdrNonce = preg_match("/'nonce-([A-Za-z0-9+\/=]+)'/", $sm[1] ?? '', $nm) ? $nm[1] : '';
+    preg_match_all('/<script\b([^>]*)>/i', $r['body'], $tags);
+    $inline = 0;
+    $problem = '';
+    foreach ($tags[1] as $attrs) {
+        if (preg_match('/\bsrc=/', $attrs) || str_contains($attrs, 'application/json')) {
+            continue;
+        }
+        $inline++;
+        if (!preg_match('/\bnonce="([^"]+)"/', $attrs, $am) || $am[1] !== $hdrNonce) {
+            $problem = 'an inline script without the policy\'s nonce';
+        }
+    }
+    if (preg_match('/<[a-z][^>]*\son[a-z]+\s*=/i', $r['body'], $hm)) {
+        $problem = 'handler attribute: ' . substr($hm[0], 0, 80);
+    } elseif (preg_match('/href\s*=\s*["\']\s*javascript:/i', $r['body'])) {
+        $problem = 'javascript: URL';
+    } elseif (str_contains($r['body'], 'data-confirm') && !str_contains($r['body'], '/assets/js/confirm.js')) {
+        $problem = 'data-confirm without confirm.js: the action would run without asking';
+    }
+    T::ok($r['status'] === 200 && str_contains($r['body'], '<html') && $inline >= 1 && $hdrNonce !== ''
+        && !str_contains($sm[1] ?? 'unsafe-inline', 'unsafe-inline') && str_contains($policy, "object-src 'none'") && $problem === '',
+        "{$p} sends the strict policy (script-src with the request's nonce, no unsafe-inline) and its {$inline} inline script(s) carry that nonce"
+        . ($problem !== '' ? " ({$problem})" : '') . ($r['status'] !== 200 ? " (status {$r['status']})" : ''));
+}
 
 }
 

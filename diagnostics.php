@@ -142,17 +142,17 @@ include __DIR__ . '/inc/header.php';
     <div class="card-body">
         <div class="row">
             <div class="col-md-4">
-                <button class="btn btn-primary" onclick="testAgentEndpoint()">
+                <button class="btn btn-primary" data-diag-action="agent">
                     <i class="fas fa-robot me-2"></i>Test Agent Endpoint
                 </button>
             </div>
             <div class="col-md-4">
-                <button class="btn btn-warning" onclick="testSSLCerts()">
+                <button class="btn btn-warning" data-diag-action="ssl">
                     <i class="fas fa-certificate me-2"></i>Test SSL Certificates
                 </button>
             </div>
             <div class="col-md-4">
-                <button class="btn btn-info" onclick="testNginxConfig()">
+                <button class="btn btn-info" data-diag-action="nginx">
                     <i class="fas fa-server me-2"></i>Test Nginx Config
                 </button>
             </div>
@@ -165,7 +165,7 @@ include __DIR__ . '/inc/header.php';
     </div>
 </div>
 
-<script>
+<script nonce="<?= csp_nonce() ?>">
 // This installation's own hostname. The probe below used to fetch the
 // maintainer's host on the operator's proxy port, so the "connection test"
 // reported on somebody else's server rather than this one.
@@ -220,6 +220,13 @@ function testNginxConfig() {
         appendResult('Nginx test error: ' + error);
     });
 }
+
+// The test buttons (data-diag-action): the strict Content-Security-Policy runs no inline handlers.
+document.querySelectorAll('[data-diag-action]').forEach(button => {
+    button.addEventListener('click', function() {
+        ({agent: testAgentEndpoint, ssl: testSSLCerts, nginx: testNginxConfig})[this.dataset.diagAction]();
+    });
+});
 
 document.querySelectorAll('.test-connection').forEach(button => {
     button.addEventListener('click', function() {

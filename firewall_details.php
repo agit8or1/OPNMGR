@@ -411,10 +411,10 @@ include __DIR__ . '/inc/header.php';
                     <a href="firewall_edit.php?id=<?php echo $firewall['id']; ?>" class="btn btn-warning btn-sm">
                         <i class="fas fa-edit me-1"></i>Edit
                     </a>
-                    <button onclick="rebootFirewall()" class="btn btn-danger btn-sm" id="rebootBtn">
+                    <button data-fd-click="rebootFirewall" class="btn btn-danger btn-sm" id="rebootBtn">
                         <i class="fas fa-power-off me-1"></i>Reboot
                     </button>
-                    <button onclick="resetAgent()" class="btn btn-info btn-sm" id="resetAgentBtn" title="Force agent to restart">
+                    <button data-fd-click="resetAgent" class="btn btn-info btn-sm" id="resetAgentBtn" title="Force agent to restart">
                         <i class="fas fa-sync me-1"></i>Reset Agent
                     </button>
                 </div>
@@ -428,7 +428,7 @@ include __DIR__ . '/inc/header.php';
                 <div class="mt-2">
                     <button type="button" class="btn btn-sm btn-primary" data-enroll-firewall="<?php echo (int)$firewall['id']; ?>"
                             data-csrf="<?php echo htmlspecialchars(csrf_token()); ?>" data-target="pendingEnrolResult"
-                            onclick="opnmgrAgentInstall.generateForFirewall(this)"><i class="fas fa-key me-1" aria-hidden="true"></i>Generate enrollment key</button>
+                            data-fd-click="generateForFirewall"><i class="fas fa-key me-1" aria-hidden="true"></i>Generate enrollment key</button>
                     <?php if (isAdmin()): ?>
                     <a class="btn btn-sm btn-outline-secondary ms-1" href="/add_firewall_page.php?firewall=<?php echo (int)$firewall['id']; ?>#install"><i class="fas fa-book me-1" aria-hidden="true"></i>Install guide</a>
                     <?php endif; ?>
@@ -534,7 +534,7 @@ include __DIR__ . '/inc/header.php';
                                     </h2>
                                     <div>
                                         <label for="timeFrameSelect" class="text-muted me-2 text-md">Time Frame:</label>
-                                        <select id="timeFrameSelect" class="form-select form-select-sm d-inline-block w-auto" onchange="updateCharts()">
+                                        <select id="timeFrameSelect" class="form-select form-select-sm d-inline-block w-auto" data-fd-change="updateCharts">
                                             <option value="1">1 Hour</option>
                                             <option value="4">4 Hours</option>
                                             <option value="12">12 Hours</option>
@@ -678,7 +678,7 @@ include __DIR__ . '/inc/header.php';
                                                 <h2 class="h6 text-muted mb-0 text-md">
                                                     <i class="fas fa-tachometer-alt me-1"></i> SpeedTest Results (Mbps) <span id="speedtestTimeLabel" class="text-muted small"></span>
                                                 </h2>
-                                                <button id="speedtestButton" class="btn btn-sm btn-outline-info" onclick="triggerSpeedtest()">
+                                                <button id="speedtestButton" class="btn btn-sm btn-outline-info" data-fd-click="triggerSpeedtest">
                                                     <i class="fas fa-play me-1"></i> Run Now
                                                 </button>
                                             </div>
@@ -801,7 +801,7 @@ include __DIR__ . '/inc/header.php';
                                             <small class="text-muted">Last checkin: <?php echo $primary['seconds_ago']; ?>s ago</small>
                                             <?php if ($update_available): ?>
                                                 <br>
-                                                <button class="btn btn-sm btn-warning mt-2" onclick="updateAgent(<?php echo $id; ?>)">
+                                                <button class="btn btn-sm btn-warning mt-2" data-fd-click="updateAgent" data-id="<?php echo (int)$id; ?>">
                                                     <i class="fa fa-refresh"></i> Update Agent to <?php echo LATEST_AGENT_VERSION; ?>
                                                 </button>
                                             <?php endif; ?>
@@ -883,7 +883,7 @@ include __DIR__ . '/inc/header.php';
                                         <div class="mb-3 fd-callout fd-callout-info">
                                             <strong><i class="fas fa-wrench"></i> Agent Maintenance:</strong><br>
                                             <small>Fix, update, or reinstall the agent via SSH</small><br>
-                                            <button class="btn btn-sm btn-info mt-2" onclick="repairAgent()" id="repairAgentBtn">
+                                            <button class="btn btn-sm btn-info mt-2" data-fd-click="repairAgent" id="repairAgentBtn">
                                                 <i class="fas fa-tools"></i> Update/Repair Agent
                                             </button>
                                         </div>
@@ -924,7 +924,7 @@ include __DIR__ . '/inc/header.php';
                                                     <small>Run on <?php echo htmlspecialchars($firewall['hostname']); ?> when it cannot be reached. Keeps its identity, settings and history.</small>
                                                 </div>
                                                 <button class="btn btn-sm btn-outline-secondary flex-shrink-0 ms-2"
-                                                        onclick="copyReinstallCmd(this)" title="Copy to clipboard">
+                                                        data-fd-click="copyReinstallCmd" title="Copy to clipboard">
                                                     <i class="fas fa-copy"></i> Copy
                                                 </button>
                                             </div>
@@ -967,7 +967,7 @@ include __DIR__ . '/inc/header.php';
                                     </div>
                                     <div class="col-md-4 text-end">
                                         <?php if (isset($agents['primary']) && $agents['primary']["status"] == "online"): ?>
-                                            <button onclick="connectViaOnDemandTunnel(<?php echo $firewall["id"]; ?>)" 
+                                            <button data-fd-click="connectViaOnDemandTunnel" data-id="<?php echo (int)$firewall["id"]; ?>"
                                                class="btn btn-success btn-lg">
                                                 <i class="fas fa-link me-2"></i>Open Firewall
                                             </button>
@@ -1038,7 +1038,7 @@ include __DIR__ . '/inc/header.php';
                                                 </select>
                                                 <small>Optional. The site's address places the firewall on the map.</small>
                                             </div>
-                                            <script>
+                                            <script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
                                             (function () {
                                               var c = document.getElementById('d_customer_id'), s = document.getElementById('d_site_id');
                                               if (!c || !s) return;
@@ -1113,7 +1113,7 @@ include __DIR__ . '/inc/header.php';
                                                 </small>
                                             </div>
                                         </div>
-<script>
+<script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
 function connectViaOnDemandTunnel(firewallId) {
     // Open the on-demand proxy page in a new window
     const connectWindow = window.open(
@@ -1152,7 +1152,7 @@ function connectViaOnDemandTunnel(firewallId) {
                                     </h2>
                                     <div class="d-flex align-items-center">
                                         <label for="commandLogTimezone" class="me-2 small">Timezone:</label>
-                                        <select id="commandLogTimezone" class="form-select form-select-sm w-auto fd-minw-120" onchange="refreshCommandLogWithTimezone()">
+                                        <select id="commandLogTimezone" class="form-select form-select-sm w-auto fd-minw-120" data-fd-change="refreshCommandLogWithTimezone">
                                             <option value="America/New_York">EST/EDT</option>
                                             <option value="America/Chicago">CST/CDT</option>
                                             <option value="America/Denver">MST/MDT</option>
@@ -1212,7 +1212,7 @@ function connectViaOnDemandTunnel(firewallId) {
                                     <h2 class="h6 fw-bold mb-0 text-xl">
                                         <i class="fas fa-save me-2"></i>Configuration Backups
                                     </h2>
-                                    <button type="button" class="btn btn-success btn-sm" onclick="createBackup()">
+                                    <button type="button" class="btn btn-success btn-sm" data-fd-click="createBackup">
                                         <i class="fas fa-plus me-1"></i>Create New Backup
                                     </button>
                                 </div>
@@ -1260,7 +1260,7 @@ function connectViaOnDemandTunnel(firewallId) {
                                     <h2 class="h6 fw-bold mb-0 text-xl">
                                         <i class="fas fa-brain me-2 text-primary"></i>AI Security Analysis
                                     </h2>
-                                    <button type="button" class="btn btn-primary btn-sm" onclick="runManualScan()">
+                                    <button type="button" class="btn btn-primary btn-sm" data-fd-click="runManualScan">
                                         <i class="fas fa-play me-1"></i>Run Scan Now
                                     </button>
                                 </div>
@@ -1269,7 +1269,7 @@ function connectViaOnDemandTunnel(firewallId) {
                                 <div class="row mb-3">
                                     <div class="col-md-12">
                                         <div class="form-check form-switch mb-3">
-                                            <input class="form-check-input" type="checkbox" id="autoScanEnabled" onchange="saveAISettings()">
+                                            <input class="form-check-input" type="checkbox" id="autoScanEnabled" data-fd-change="saveAISettings">
                                             <label class="form-check-label" for="autoScanEnabled">
                                                 Enable Automatic Scanning
                                             </label>
@@ -1281,7 +1281,7 @@ function connectViaOnDemandTunnel(firewallId) {
                                 <div class="row">
                                     <div class="col-md-6 mb-3">
                                         <label class="form-label" for="scanFrequency">Scan Frequency</label>
-                                        <select class="form-select" id="scanFrequency" onchange="saveAISettings()">
+                                        <select class="form-select" id="scanFrequency" data-fd-change="saveAISettings">
                                             <option value="daily">Daily</option>
                                             <option value="weekly">Weekly</option>
                                             <option value="monthly">Monthly</option>
@@ -1289,7 +1289,7 @@ function connectViaOnDemandTunnel(firewallId) {
                                     </div>
                                     <div class="col-md-6 mb-3">
                                         <label class="form-label" for="preferredProvider">Preferred AI Provider</label>
-                                        <select class="form-select" id="preferredProvider" onchange="saveAISettings()">
+                                        <select class="form-select" id="preferredProvider" data-fd-change="saveAISettings">
                                             <option value="">Use Default</option>
                                             <option value="openai">OpenAI (GPT-4)</option>
                                             <option value="anthropic">Anthropic (Claude)</option>
@@ -1545,7 +1545,7 @@ function connectViaOnDemandTunnel(firewallId) {
                                         <small class="text-muted"><i class="fas fa-info-circle me-2"></i>Statistics based on AI scans performed in the last 30 days. Run AI security analysis to update these metrics.</small>
                                     </div>
 
-                                    <script>
+                                    <script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
                                     // One panel open at a time: four stacked tables is not "details",
                                     // it is the same wall of numbers further down the page. Keyboard
                                     // reachable because the tiles are controls now, not decoration.
@@ -1609,7 +1609,7 @@ function connectViaOnDemandTunnel(firewallId) {
                                                     <input type="number" class="form-control form-control-sm" id="pingCount" value="4" min="1" max="10" aria-label="Packet count">
                                                     <small class="text-muted">Packet count</small>
                                                 </div>
-                                                <button class="btn btn-sm btn-primary w-100" onclick="runPing()">
+                                                <button class="btn btn-sm btn-primary w-100" data-fd-click="runPing">
                                                     <i class="fas fa-play me-1"></i>Run Ping
                                                 </button>
                                             </div>
@@ -1630,7 +1630,7 @@ function connectViaOnDemandTunnel(firewallId) {
                                                     <input type="number" class="form-control form-control-sm" id="tracerouteMaxHops" value="30" min="1" max="50" aria-label="Max hops">
                                                     <small class="text-muted">Max hops</small>
                                                 </div>
-                                                <button class="btn btn-sm btn-success w-100" onclick="runTraceroute()">
+                                                <button class="btn btn-sm btn-success w-100" data-fd-click="runTraceroute">
                                                     <i class="fas fa-play me-1"></i>Run Traceroute
                                                 </button>
                                             </div>
@@ -1657,7 +1657,7 @@ function connectViaOnDemandTunnel(firewallId) {
                                                         <option value="ANY">ANY</option>
                                                     </select>
                                                 </div>
-                                                <button class="btn btn-sm btn-info w-100" onclick="runDNSLookup()">
+                                                <button class="btn btn-sm btn-info w-100" data-fd-click="runDNSLookup">
                                                     <i class="fas fa-play me-1"></i>Run Lookup
                                                 </button>
                                             </div>
@@ -1689,7 +1689,7 @@ function connectViaOnDemandTunnel(firewallId) {
                                                     <div id="st-status" class="small text-muted mt-2" aria-live="polite"></div>
                                                 </div>
                                             </div>
-                                            <script>
+                                            <script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
                                             (function () {
                                                 var card = document.getElementById('st-sites-card'), fid = card.dataset.fw, csrf = <?php echo json_encode(csrf_token()); ?>;
                                                 var list = document.getElementById('st-sites'), status = document.getElementById('st-status'), findBtn = document.getElementById('st-find');
@@ -1782,7 +1782,7 @@ function connectViaOnDemandTunnel(firewallId) {
                                                     <div id="bandwidthHistory" class="small"
                                                         <i class="fas fa-spinner fa-spin me-2"></i>Loading...
                                                     </div>
-                                                    <button class="btn btn-sm btn-outline-info mt-2 w-100" onclick="loadBandwidthHistory()">
+                                                    <button class="btn btn-sm btn-outline-info mt-2 w-100" data-fd-click="loadBandwidthHistory">
                                                         <i class="fas fa-refresh me-1"></i>Refresh
                                                     </button>
                                                 </div>
@@ -1795,7 +1795,7 @@ function connectViaOnDemandTunnel(firewallId) {
                                 <div class="card border-secondary mt-3">
                                     <div class="card-header d-flex justify-content-between align-items-center">
                                         <span><i class="fas fa-terminal me-2"></i>Output</span>
-                                        <button class="btn btn-sm btn-outline-light" onclick="clearDiagnosticOutput()">
+                                        <button class="btn btn-sm btn-outline-light" data-fd-click="clearDiagnosticOutput">
                                             <i class="fas fa-trash me-1"></i>Clear
                                         </button>
                                     </div>
@@ -1823,7 +1823,7 @@ function connectViaOnDemandTunnel(firewallId) {
                                 <h2 class="h6 fw-bold mb-0 text-lg">
                                     <i class="fas fa-key me-2 text-success"></i>SSH Keys
                                 </h2>
-                                <button type="button" class="btn btn-success btn-sm" onclick="regenerateSSHKeys()" title="Generate new SSH key pair">
+                                <button type="button" class="btn btn-success btn-sm" data-fd-click="regenerateSSHKeys" title="Generate new SSH key pair">
                                     <i class="fas fa-sync me-1"></i>Regenerate
                                 </button>
                             </div>
@@ -2082,7 +2082,7 @@ function connectViaOnDemandTunnel(firewallId) {
 
                     </div><!-- End Tab Content -->
 
-<script>
+<script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
 const firewallId = <?php echo $firewall['id']; ?>;
 const csrfToken = '<?php echo csrf_token(); ?>';
 
@@ -2420,7 +2420,7 @@ function loadRecentReports() {
                             <a href="/ai_reports.php?report_id=${report.id}" class="btn btn-sm btn-outline-primary">
                                 <i class="fas fa-eye"></i> View
                             </a>
-                            <button onclick="deleteReport(${report.id}, event)" class="btn btn-sm btn-outline-danger ms-1">
+                            <button data-fd-click="deleteReport" data-id="${parseInt(report.id, 10)}" class="btn btn-sm btn-outline-danger ms-1">
                                 <i class="fas fa-trash"></i> Delete
                             </button>
                         </td>
@@ -2510,13 +2510,13 @@ function loadBackups() {
                         <td>${fileSize}</td>
                         <td class="small">${backup.description || 'N/A'}</td>
                         <td class="text-end">
-                            <button class="btn btn-sm btn-primary me-1" onclick="downloadBackup(${backup.id})" title="Download">
+                            <button class="btn btn-sm btn-primary me-1" data-fd-click="downloadBackup" data-id="${parseInt(backup.id, 10)}" title="Download">
                                 <i class="fas fa-download"></i>
                             </button>
-                            <button class="btn btn-sm btn-warning me-1" onclick="restoreBackup(${backup.id})" title="Restore">
+                            <button class="btn btn-sm btn-warning me-1" data-fd-click="restoreBackup" data-id="${parseInt(backup.id, 10)}" title="Restore">
                                 <i class="fas fa-undo"></i>
                             </button>
-                            <button class="btn btn-sm btn-danger" onclick="deleteBackup(${backup.id})" title="Delete">
+                            <button class="btn btn-sm btn-danger" data-fd-click="deleteBackup" data-id="${parseInt(backup.id, 10)}" title="Delete">
                                 <i class="fas fa-trash"></i>
                             </button>
                         </td>
@@ -2711,7 +2711,7 @@ function loadCommandLog() {
                             <small class="d-inline-block me-2 text-muted text-truncate fd-mw-150" title="${escapeHtml(cmd.result)}">
                                 ${outputPreview}${isTruncated}
                             </small>
-                            <button class="btn btn-sm btn-outline-info" data-desc="${escapeHtml(cmd.description || cmd.command || '')}" onclick="showCommandOutput(${parseInt(cmd.id, 10)}, this.dataset.desc)">
+                            <button class="btn btn-sm btn-outline-info" data-desc="${escapeHtml(cmd.description || cmd.command || '')}" data-fd-click="showCommandOutput" data-id="${parseInt(cmd.id, 10)}">
                                 <i class="fas fa-eye me-1"></i>View
                             </button>
                         `;
@@ -2775,7 +2775,7 @@ function showCommandOutput(commandId, description) {
                         <div class="fd-cmd-box">
                             <div class="fd-cmd-head">
                                 <h2 class="h5 fd-cmd-title">Command Output</h2>
-                                <button onclick="this.closest('div').parentElement.remove()" class="fd-cmd-close">&times;</button>
+                                <button class="fd-cmd-close">&times;</button>
                             </div>
                             <p class="fd-cmd-line"><strong>Command:</strong> ${escapeHtml(description)}</p>
                             <p class="fd-cmd-line"><strong>Status:</strong> ${escapeHtml(command.status)}</p>
@@ -2783,7 +2783,8 @@ function showCommandOutput(commandId, description) {
                             <pre class="fd-cmd-pre">${escapeHtml(output)}</pre>
                         </div>
                     `;
-                    
+                    modal.querySelector('.fd-cmd-close').addEventListener('click', function () { this.closest('div').parentElement.remove(); });
+
                     document.body.appendChild(modal);
                 }
             }
@@ -3243,7 +3244,7 @@ function showEnrollmentKeyModal(key, expiresAt) {
                             <label class="form-label" for="enrollmentKeyValue">Enrollment Key:</label>
                             <div class="input-group">
                                 <input type="text" id="enrollmentKeyValue" class="form-control font-monospace" readonly>
-                                <button class="btn btn-primary" onclick="copyEnrollmentKey()">
+                                <button class="btn btn-primary" data-fd-click="copyEnrollmentKey">
                                     <i class="fas fa-copy me-1"></i>Copy
                                 </button>
                             </div>
@@ -3300,7 +3301,7 @@ function copyEnrollmentKey() {
 </script>
 
 <script src="/assets/vendor/chartjs-4.5.1/chart.umd.min.js"></script>
-<script>
+<script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
 // Design-system colours for charts (3.92.0): read from the --cs-* tokens so charts follow light and dark themes.
 const cv = (n) => getComputedStyle(document.documentElement).getPropertyValue('--cs-color-' + n).trim();
 const cva = (n, a) => { const h = cv(n).replace('#', ''); return 'rgba(' + parseInt(h.substr(0, 2), 16) + ',' + parseInt(h.substr(2, 2), 16) + ',' + parseInt(h.substr(4, 2), 16) + ',' + a + ')'; };
@@ -4014,7 +4015,7 @@ document.addEventListener('themechange', function () {
 </script>
 
 
-<script>
+<script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
 // Set the current firewall ID for use in all scripts
 const currentFirewallId = <?php echo (int)$firewall['id']; ?>;
 
@@ -4167,7 +4168,7 @@ async function loadSSHKeys() {
                                 </small>
                             </div>
                             <div class="col-md-3 text-end">
-                                <button class="btn btn-danger btn-sm" onclick="deleteSSHKey(${key.id})" title="Delete key">
+                                <button class="btn btn-danger btn-sm" data-fd-click="deleteSSHKey" data-id="${parseInt(key.id, 10)}" title="Delete key">
                                     <i class="fas fa-trash"></i>
                                 </button>
                             </div>
@@ -4292,6 +4293,56 @@ async function deleteSSHKey(keyId) {
 console.log('[SSH Keys] Script loaded, calling initializeSSHKeys');
 initializeSSHKeys();
 
+</script>
+
+<script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
+// Buttons and selects name their action in data-fd-click / data-fd-change (no inline handlers under the strict CSP);
+// per-row arguments come from data-id. Each action calls the same function, with the same arguments, as the old
+// handler attribute did. window.event is still the click while these run synchronously.
+(function () {
+    'use strict';
+    const id = el => Number(el.dataset.id);
+    const clickActions = {
+        rebootFirewall: () => rebootFirewall(),
+        resetAgent: () => resetAgent(),
+        generateForFirewall: el => opnmgrAgentInstall.generateForFirewall(el),
+        triggerSpeedtest: () => triggerSpeedtest(),
+        updateAgent: el => updateAgent(id(el)),
+        repairAgent: () => repairAgent(),
+        copyReinstallCmd: el => copyReinstallCmd(el),
+        connectViaOnDemandTunnel: el => connectViaOnDemandTunnel(id(el)),
+        createBackup: () => createBackup(),
+        runManualScan: () => runManualScan(),
+        runPing: () => runPing(),
+        runTraceroute: () => runTraceroute(),
+        runDNSLookup: () => runDNSLookup(),
+        loadBandwidthHistory: () => loadBandwidthHistory(),
+        clearDiagnosticOutput: () => clearDiagnosticOutput(),
+        regenerateSSHKeys: () => regenerateSSHKeys(),
+        deleteReport: (el, e) => deleteReport(id(el), e),
+        downloadBackup: el => downloadBackup(id(el)),
+        restoreBackup: el => restoreBackup(id(el)),
+        deleteBackup: el => deleteBackup(id(el)),
+        showCommandOutput: el => showCommandOutput(id(el), el.dataset.desc),
+        copyEnrollmentKey: () => copyEnrollmentKey(),
+        deleteSSHKey: el => deleteSSHKey(id(el)),
+    };
+    const changeActions = {
+        updateCharts: () => updateCharts(),
+        refreshCommandLogWithTimezone: () => refreshCommandLogWithTimezone(),
+        saveAISettings: () => saveAISettings(),
+    };
+    document.addEventListener('click', function (e) {
+        const el = e.target && e.target.closest ? e.target.closest('[data-fd-click]') : null;
+        const fn = el && Object.prototype.hasOwnProperty.call(clickActions, el.dataset.fdClick) ? clickActions[el.dataset.fdClick] : null;
+        if (fn) { fn(el, e); }
+    });
+    document.addEventListener('change', function (e) {
+        const el = e.target && e.target.closest ? e.target.closest('[data-fd-change]') : null;
+        const fn = el && Object.prototype.hasOwnProperty.call(changeActions, el.dataset.fdChange) ? changeActions[el.dataset.fdChange] : null;
+        if (fn) { fn(el, e); }
+    });
+})();
 </script>
 
 

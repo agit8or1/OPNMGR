@@ -78,7 +78,7 @@ if (file_exists($logFile)) {
     <div class="row mb-3">
         <div class="col-md-3">
             <label class="form-label">Log Type</label>
-            <select aria-label="Log Type" class="form-control" onchange="window.location.href='?type=' + this.value + '&lines=<?php echo $lines; ?>&search=<?php echo urlencode($search); ?>'">
+            <select aria-label="Log Type" class="form-control" data-nav-prefix="?type=" data-nav-suffix="<?php echo htmlspecialchars('&lines=' . $lines . '&search=' . urlencode($search), ENT_QUOTES); ?>">
                 <option value="error" <?php echo $logType === 'error' ? 'selected' : ''; ?>>Nginx Error Log</option>
                 <option value="access" <?php echo $logType === 'access' ? 'selected' : ''; ?>>Nginx Access Log</option>
                 <option value="tunnel_cleanup" <?php echo $logType === 'tunnel_cleanup' ? 'selected' : ''; ?>>Tunnel Cleanup Log</option>
@@ -88,7 +88,7 @@ if (file_exists($logFile)) {
         
         <div class="col-md-2">
             <label class="form-label">Lines to Show</label>
-            <select aria-label="Lines to Show" class="form-control" onchange="window.location.href='?type=<?php echo $logType; ?>&lines=' + this.value + '&search=<?php echo urlencode($search); ?>'">
+            <select aria-label="Lines to Show" class="form-control" data-nav-prefix="<?php echo htmlspecialchars('?type=' . $logType . '&lines=', ENT_QUOTES); ?>" data-nav-suffix="<?php echo htmlspecialchars('&search=' . urlencode($search), ENT_QUOTES); ?>">
                 <option value="50" <?php echo $lines === 50 ? 'selected' : ''; ?>>50</option>
                 <option value="100" <?php echo $lines === 100 ? 'selected' : ''; ?>>100</option>
                 <option value="200" <?php echo $lines === 200 ? 'selected' : ''; ?>>200</option>
@@ -111,7 +111,7 @@ if (file_exists($logFile)) {
         </div>
         
         <div class="col-md-2 d-flex align-items-end">
-            <button class="btn btn-success w-100" onclick="location.reload()">
+            <button type="button" class="btn btn-success w-100" id="nginxLogRefresh">
                 <i class="fa fa-sync-alt me-2"></i> Refresh
             </button>
         </div>
@@ -191,13 +191,13 @@ foreach (array_slice($lines, -200) as $line) {
         </table>
     </div>
     
-    <script>
+    <script nonce="<?= csp_nonce() ?>">
     // Auto-scroll to bottom
     document.getElementById('logViewerContainer').scrollTop = document.getElementById('logViewerContainer').scrollHeight;
     </script>
     
     <div class="mt-3">
-        <button class="btn btn-warning" data-confirm="Download full log file?" onclick="window.location.href='?type=<?php echo $logType; ?>&download=1'">
+        <button class="btn btn-warning" data-confirm="Download full log file?" id="nginxLogDownload" data-href="<?php echo htmlspecialchars('?type=' . $logType . '&download=1', ENT_QUOTES); ?>">
             <i class="fa fa-download me-2"></i> Download Full Log
         </button>
         
@@ -210,5 +210,17 @@ foreach (array_slice($lines, -200) as $line) {
         </form>
     </div>
 </div>
+
+<script nonce="<?= csp_nonce() ?>">
+// Wired here, not with onchange=/onclick=: the strict Content-Security-Policy runs no inline handlers.
+document.querySelectorAll('select[data-nav-prefix]').forEach(function(sel) {
+    sel.addEventListener('change', function() {
+        window.location.href = this.dataset.navPrefix + this.value + this.dataset.navSuffix;
+    });
+});
+document.getElementById('nginxLogRefresh').addEventListener('click', function() { location.reload(); });
+// After confirm.js has asked (it re-clicks the button once the answer is yes).
+document.getElementById('nginxLogDownload').addEventListener('click', function() { window.location.href = this.dataset.href; });
+</script>
 
 <?php require_once 'inc/footer.php'; ?>

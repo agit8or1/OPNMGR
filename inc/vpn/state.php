@@ -90,7 +90,7 @@ if (!function_exists('vpn_endpoint_state')) {
         if ($ep['protocol'] === 'wireguard') {
             $ev[] = 'Latest handshake: ' . ($hs ? vpn_age_text($now - $hs) . ' ago' : 'never');
             if ($rx !== null || $tx !== null) { $ev[] = sprintf('Counters: rx %d B, tx %d B', (int)$rx, (int)$tx); }
-            if ($chg) { $ev[] = 'Counters last moved ' . vpn_age_text($now - $chg) . ' ago'; }
+            if ($chg) { $ev[] = 'Bytes last received from the peer ' . vpn_age_text($now - $chg) . ' ago'; }
         }
 
         if ($tAt === null || $age > $th['stale_s']) {
@@ -118,7 +118,7 @@ if (!function_exists('vpn_endpoint_state')) {
             } elseif ($role === 'remote_access') {
                 $lim[] = 'Remote-access peers handshake only when the user has traffic; handshake age is not treated as a fault.';
                 if ($moving) {
-                    $state = 'up'; $reason = 'Traffic counters moved recently.'; $basis = 'observed';
+                    $state = 'up'; $reason = 'Bytes were received from the peer recently.'; $basis = 'observed';
                 } elseif ($probeFresh && ($probe['outcome'] ?? '') === 'reachable') {
                     $state = 'up'; $reason = 'A bounded probe reached the peer.'; $basis = 'observed';
                 } elseif ($hs === null && $zero) {
@@ -140,7 +140,7 @@ if (!function_exists('vpn_endpoint_state')) {
                         $state = 'idle'; $basis = 'observed'; $reason = 'Quiet within the idle window; no keepalive is configured, so this is expected.';
                     }
                 } elseif ($moving) {
-                    $state = 'degraded'; $basis = 'observed'; $reason = 'Handshake is stale but counters are still moving.';
+                    $state = 'degraded'; $basis = 'observed'; $reason = 'Handshake is stale but bytes are still being received from the peer.';
                 } else {
                     $state = 'down'; $basis = 'observed';
                     $reason = 'Site-to-site peer silent for ' . vpn_age_text($hsAge) . ' (past the ' . round($th['wg_idle_s'] / 60) . ' minute idle window).';

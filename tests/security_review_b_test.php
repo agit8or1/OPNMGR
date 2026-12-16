@@ -261,8 +261,9 @@ $aiRow = (int)db()->lastInsertId();
 register_shutdown_function(fn() => db()->prepare('DELETE FROM ai_settings WHERE id = ?')->execute([$aiRow]));
 $ais = call_endpoint('ai_settings.php', ['method' => 'GET', 'session' => $admin]);
 T::ok(str_contains($ais['body'], 'showEditModal('), 'the provider list with its edit button renders');
-T::ok(!preg_match("/onclick='showEditModal\(/", $ais['body']) && !preg_match('/onclick="[^"]*\' onmouseover/', $ais['body']),
-      'a quote in a provider field cannot close the onclick attribute');
+T::ok(!preg_match("/onclick='showEditModal\(/", $ais['body']) && !preg_match('/onclick="[^"]*\' onmouseover/', $ais['body'])
+      && str_contains($ais['body'], 'data-edit-provider="') && !preg_match('/<[a-z][^>]*\sonmouseover\s*=\s*["\']/i', $ais['body']),
+      'a quote in a provider field cannot close the attribute that carries the row to the edit button');
 T::ok(!str_contains($ais['body'], '<script>srb7b()'), 'nor close the inline script that lists the providers');
 
 // ---------------------------------------------------------------------------------------------------------------------

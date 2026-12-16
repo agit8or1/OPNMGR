@@ -52,7 +52,7 @@ require_once __DIR__ . '/inc/header.php';
             <div class="card">
                 <div class="card-body">
                     <h2 class="h5 card-title" id="firewallSelectLabel"><i class="fas fa-server me-2" aria-hidden="true"></i>Select Firewall</h2>
-                    <select class="form-select" id="firewallSelect" aria-labelledby="firewallSelectLabel" onchange="selectFirewall(this.value)">
+                    <select class="form-select" id="firewallSelect" aria-labelledby="firewallSelectLabel">
                         <option value="">-- Select a firewall --</option>
                         <?php foreach ($firewalls as $fw): ?>
                             <option value="<?= $fw['id'] ?>" <?= $fw['id'] == $firewall_id ? 'selected' : '' ?>>
@@ -95,7 +95,7 @@ require_once __DIR__ . '/inc/header.php';
                         <label for="pingCount" class="form-label">Count</label>
                         <input type="number" class="form-control" id="pingCount" value="4" min="1" max="20">
                     </div>
-                    <button class="btn btn-primary w-100" onclick="runPing()">
+                    <button class="btn btn-primary w-100" data-nt-action="ping">
                         <i class="fas fa-play me-2"></i>Run Ping
                     </button>
                 </div>
@@ -117,7 +117,7 @@ require_once __DIR__ . '/inc/header.php';
                         <label for="tracerouteHops" class="form-label">Max Hops</label>
                         <input type="number" class="form-control" id="tracerouteHops" value="30" min="1" max="50">
                     </div>
-                    <button class="btn btn-success w-100" onclick="runTraceroute()">
+                    <button class="btn btn-success w-100" data-nt-action="traceroute">
                         <i class="fas fa-play me-2"></i>Run Traceroute
                     </button>
                 </div>
@@ -146,7 +146,7 @@ require_once __DIR__ . '/inc/header.php';
                             <option value="ANY">ANY</option>
                         </select>
                     </div>
-                    <button class="btn btn-info w-100" onclick="runDNSLookup()">
+                    <button class="btn btn-info w-100" data-nt-action="dns">
                         <i class="fas fa-play me-2"></i>Run DNS Lookup
                     </button>
                 </div>
@@ -168,7 +168,7 @@ require_once __DIR__ . '/inc/header.php';
                         <label for="portTestPort" class="form-label">Port</label>
                         <input type="number" class="form-control" id="portTestPort" placeholder="80" value="80" min="1" max="65535">
                     </div>
-                    <button class="btn btn-warning w-100" onclick="runPortTest()">
+                    <button class="btn btn-warning w-100" data-nt-action="port">
                         <i class="fas fa-play me-2"></i>Test Port
                     </button>
                 </div>
@@ -195,7 +195,7 @@ require_once __DIR__ . '/inc/header.php';
                         <label for="logLines" class="form-label">Lines to Display</label>
                         <input type="number" class="form-control" id="logLines" value="50" min="10" max="500">
                     </div>
-                    <button class="btn btn-danger w-100 mb-2" onclick="viewLog()">
+                    <button class="btn btn-danger w-100 mb-2" data-nt-action="log">
                         <i class="fas fa-eye me-2"></i>View Log
                     </button>
                 </div>
@@ -230,7 +230,7 @@ require_once __DIR__ . '/inc/header.php';
                         <input type="text" class="form-control" id="captureFilter" placeholder="host 8.8.8.8" value="">
                         <small class="text-muted">Examples: "port 80", "host 8.8.8.8", "icmp"</small>
                     </div>
-                    <button class="btn btn-dark w-100" onclick="runPacketCapture()">
+                    <button class="btn btn-dark w-100" data-nt-action="capture">
                         <i class="fas fa-play me-2"></i>Start Capture
                     </button>
                 </div>
@@ -244,7 +244,7 @@ require_once __DIR__ . '/inc/header.php';
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <span><i class="fas fa-terminal me-2"></i>Output</span>
-                    <button class="btn btn-sm btn-outline-light" onclick="clearOutput()">
+                    <button class="btn btn-sm btn-outline-light" data-nt-action="clear">
                         <i class="fas fa-trash me-1"></i>Clear
                     </button>
                 </div>
@@ -265,7 +265,7 @@ require_once __DIR__ . '/inc/header.php';
     <?php endif; ?>
 </div>
 
-<script>
+<script nonce="<?= csp_nonce() ?>">
 const csrfToken = '<?php echo csrf_token(); ?>';
 
 const firewallId = <?= $firewall_id ?>;
@@ -371,6 +371,15 @@ function runPacketCapture() {
     const filter = document.getElementById('captureFilter').value;
     runDiagnostic('tcpdump', {interface: iface, count: count, filter: filter});
 }
+
+// Wired here, not with onchange=/onclick=: the strict Content-Security-Policy runs no inline handlers.
+document.getElementById('firewallSelect').addEventListener('change', function() { selectFirewall(this.value); });
+document.querySelectorAll('[data-nt-action]').forEach(btn => {
+    btn.addEventListener('click', function() {
+        ({ping: runPing, traceroute: runTraceroute, dns: runDNSLookup, port: runPortTest, log: viewLog,
+          capture: runPacketCapture, clear: clearOutput})[this.dataset.ntAction]();
+    });
+});
 
 // Initial message
 if (firewallId > 0) {

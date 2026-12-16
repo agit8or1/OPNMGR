@@ -112,7 +112,7 @@ $stats = $stats->fetch();
   <?php if ($current_report): ?>
   <div class="page-actions">
     <a href="?" class="btn btn-secondary back-link"><i class="fa fa-arrow-left me-2"></i> Back to Reports</a>
-    <button class="btn btn-danger" onclick="deleteReport(<?= $current_report['id'] ?>, event)">
+    <button type="button" class="btn btn-danger" data-delete-report="<?= (int)$current_report['id'] ?>" data-delete-report-event>
       <i class="fa fa-trash me-2"></i> Delete This Report
     </button>
   </div>
@@ -156,7 +156,7 @@ $stats = $stats->fetch();
             <!-- Filters -->
             <div class="filter-bar">
                 <label class="form-label mb-0" for="reportFirewallFilter">Filter by Firewall:</label>
-                <select class="form-select mw-300" id="reportFirewallFilter" onchange="window.location.href='?firewall_id='+this.value">
+                <select class="form-select mw-300" id="reportFirewallFilter" data-navigate-param="firewall_id">
                     <option value="">All Firewalls</option>
                     <?php foreach ($firewalls as $fw): ?>
                         <option value="<?= $fw['id'] ?>" <?= $firewall_id == $fw['id'] ? 'selected' : '' ?>>
@@ -209,10 +209,10 @@ $stats = $stats->fetch();
                             <td><?= htmlspecialchars(ucfirst($report['provider'])) ?></td>
                             <td><?= round($report['scan_duration'] / 1000, 1) ?>s</td>
                             <td class="text-nowrap">
-                                <button class="btn btn-sm btn-primary" onclick="window.location.href='?report_id=<?= $report['id'] ?>'" class="me-2">
+                                <button type="button" class="btn btn-sm btn-primary" data-view-report="<?= (int)$report['id'] ?>" class="me-2">
                                     <i class="fa fa-eye me-1"></i> View
                                 </button>
-                                <button class="btn btn-sm btn-danger" onclick="deleteReport(<?= $report['id'] ?>, event)">
+                                <button type="button" class="btn btn-sm btn-danger" data-delete-report="<?= (int)$report['id'] ?>" data-delete-report-event>
                                     <i class="fa fa-trash me-1"></i> Delete
                                 </button>
                             </td>
@@ -420,12 +420,12 @@ $stats = $stats->fetch();
                     <?php endif; ?>
                     <!-- Delete Report Action -->
                     <div class="report-actions">
-                        <button class="btn btn-sm btn-danger btn-delete-report" onclick="deleteReport(<?php echo $current_report['id']; ?>)">
+                        <button type="button" class="btn btn-sm btn-danger btn-delete-report" data-delete-report="<?php echo (int)$current_report['id']; ?>">
                             <i class="fa fa-trash me-2"></i>Delete This Report
                         </button>
                     </div>
 
-                    <script>
+                    <script nonce="<?= csp_nonce() ?>">
                     async function deleteReport(reportId) {
                         if (!(await opnmgrConfirm('Are you sure you want to delete this report? This cannot be undone.'))) {
                             return;
@@ -498,7 +498,7 @@ $stats = $stats->fetch();
     <?php endif; ?>
 </div>
 
-<script>
+<script nonce="<?= csp_nonce() ?>">
 async function deleteReport(reportId, event) {
     if (event) {
         event.preventDefault();
@@ -537,6 +537,20 @@ async function deleteReport(reportId, event) {
         alert('Failed to delete report: ' + error.message);
     });
 }
+
+// View and Delete buttons. The ones that used to pass the click event (data-delete-report-event) still do, so
+// deleteReport() stops it exactly as before.
+document.addEventListener('click', function (e) {
+    const view = e.target.closest('[data-view-report]');
+    if (view) {
+        window.location.href = '?report_id=' + encodeURIComponent(view.dataset.viewReport);
+        return;
+    }
+    const del = e.target.closest('[data-delete-report]');
+    if (del) {
+        deleteReport(Number(del.dataset.deleteReport), del.hasAttribute('data-delete-report-event') ? e : undefined);
+    }
+});
 </script>
 
 <?php include 'inc/footer.php'; ?>

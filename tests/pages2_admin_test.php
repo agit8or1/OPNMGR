@@ -190,7 +190,8 @@ $b = $get('update_docs_trigger.php', $admin)['body'];
 T::ok(str_contains($b, 'value="' . htmlspecialchars($version) . '" readonly'), 'the page shows the installed version');
 T::ok(str_contains($b, "{$maj}.{$min}." . ($pat + 1) . ' (patch)') && str_contains($b, "{$maj}." . ($min + 1) . '.0 (minor)')
       && str_contains($b, ($maj + 1) . '.0.0 (major)'), 'and offers the next patch, minor and major versions');
-T::ok(str_contains($b, 'addSuggestion(this)'), "suggestions from this checkout's recent changes are shown (the analysis output parses)");
+// A suggestion is a button with data-suggestion, wired by the page's nonced script (no onclick= under the strict CSP).
+T::ok(str_contains($b, 'class="btn btn-sm btn-outline-info mb-1 me-1" data-suggestion="'), "suggestions from this checkout's recent changes are shown (the analysis output parses)");
 T::ok((bool)preg_match("/currentValue === \"[^\"<>]*\"\\)/", $b), 'the suggested description reaches the script JSON-encoded');
 T::ok(!str_contains($get('update_docs_trigger.php', $tech)['body'], 'readonly>'), 'a technician cannot open it');
 T::ok(!str_contains($get('update_docs_trigger.php', null)['body'], 'readonly>'), 'nor can an anonymous visitor');
@@ -268,6 +269,18 @@ $b = $sp(['save_map_tiles' => 1, 'map_tile_mode' => 'custom', 'map_tile_url' => 
 T::ok(str_contains($b, 'The attribution is plain text'), 'markup in the attribution is refused');
 $b = $sp(['reset_map_tiles' => 1]);
 T::ok(str_contains($b, 'Map tiles reset to OpenStreetMap.'), 'map tiles can be reset to OpenStreetMap');
+
+// ---------------------------------------------------------------------------------------------------------------
+T::group('settings.php: tunnel management script');
+$b = $get('settings.php', $admin)['body'];
+T::eq(1, substr_count($b, 'function killTunnel('), 'killTunnel is defined once (a second, session-id version used to replace it, so Kill sent an SSH PID as a session id)');
+T::ok(preg_match('/function killTunnel\(pid\)[\s\S]*?tunnel_reset\.php[\s\S]*?action=kill_tunnel&pid=/', $b) === 1
+    && str_contains($b, 'data-tunnel-action="kill" data-pid="${tunnel.ssh_pid}"'), 'the Kill button sends the SSH PID to the endpoint that lists it');
+foreach (['showError', 'showSuccess', 'showTunnelLoadError'] as $fn) {
+    if (str_contains($b, $fn . '(')) {
+        T::ok(str_contains($b, 'function ' . $fn . '('), "{$fn}() is defined on the page that calls it");
+    }
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 T::group('Development and support pages');

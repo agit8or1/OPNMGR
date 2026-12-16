@@ -34,7 +34,7 @@ try {
                             <input type="color" id="newTagColor" class="form-control" value="#007bff" aria-label="Tag colour">
                         </div>
                         <div class="col-md-2">
-                            <button type="button" class="btn btn-primary" onclick="addTag()">
+                            <button type="button" class="btn btn-primary" id="addTagBtn">
                                 <i class="fas fa-plus me-1"></i>Add Tag
                             </button>
                         </div>
@@ -53,10 +53,10 @@ try {
                                 <?php echo $tag['firewall_count']; ?> firewall<?php echo $tag['firewall_count'] != 1 ? 's' : ''; ?>
                             </small>
                             <div class="btn-group btn-group-sm">
-                                <button class="btn btn-outline-primary btn-sm" aria-label="Edit tag <?php echo htmlspecialchars($tag['name']); ?>" title="Edit" onclick="startEditTag(<?php echo $tag['id']; ?>, <?php echo htmlspecialchars(json_encode($tag['name']), ENT_QUOTES); ?>, <?php echo htmlspecialchars(json_encode($tag['color']), ENT_QUOTES); ?>)">
+                                <button class="btn btn-outline-primary btn-sm" aria-label="Edit tag <?php echo htmlspecialchars($tag['name']); ?>" title="Edit" data-tag-action="edit" data-tag-id="<?php echo (int)$tag['id']; ?>" data-tag-name="<?php echo htmlspecialchars($tag['name'], ENT_QUOTES); ?>" data-tag-color="<?php echo htmlspecialchars($tag['color'], ENT_QUOTES); ?>">
                                     <i class="fas fa-edit"></i>
                                 </button>
-                                <button class="btn btn-outline-danger btn-sm" aria-label="Delete tag <?php echo htmlspecialchars($tag['name']); ?>" onclick="deleteTag(<?php echo $tag['id']; ?>, <?php echo htmlspecialchars(json_encode($tag['name']), ENT_QUOTES); ?>)" <?php echo $tag['firewall_count'] > 0 ? 'disabled title="Cannot delete tag with existing firewalls"' : ''; ?>>
+                                <button class="btn btn-outline-danger btn-sm" aria-label="Delete tag <?php echo htmlspecialchars($tag['name']); ?>" data-tag-action="delete" data-tag-id="<?php echo (int)$tag['id']; ?>" data-tag-name="<?php echo htmlspecialchars($tag['name'], ENT_QUOTES); ?>" <?php echo $tag['firewall_count'] > 0 ? 'disabled title="Cannot delete tag with existing firewalls"' : ''; ?>>
                                     <i class="fas fa-trash"></i>
                                 </button>
                             </div>
@@ -85,7 +85,7 @@ try {
                             </div>
                             <div class="modal-footer">
                                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                                <button type="button" class="btn btn-primary" onclick="saveEditTag()">Save Changes</button>
+                                <button type="button" class="btn btn-primary" id="saveEditTagBtn">Save Changes</button>
                             </div>
                         </div>
                     </div>
@@ -95,7 +95,7 @@ try {
     </div>
 </div>
 
-<script>
+<script nonce="<?= csp_nonce() ?>">
 // Same rule as tag_text_class() in inc/tag_colour.php: black or white, whichever contrasts more with the tag colour.
 function tagTextClass(colour) {
     let hex = String(colour || '').trim().replace(/^#/, '');
@@ -142,15 +142,21 @@ function addTag() {
                     </span>
                     <small class="text-muted me-3">0 firewalls</small>
                     <div class="btn-group btn-group-sm">
-                        <button class="btn btn-outline-primary btn-sm" aria-label="Edit tag" title="Edit" onclick="startEditTag(${data.tag_id}, '${data.tag_name}', '${tagColor}')">
+                        <button class="btn btn-outline-primary btn-sm" aria-label="Edit tag" title="Edit" data-tag-action="edit">
                             <i class="fas fa-edit"></i>
                         </button>
-                        <button class="btn btn-outline-danger btn-sm" aria-label="Delete tag" onclick="deleteTag(${data.tag_id}, '${data.tag_name}')">
+                        <button class="btn btn-outline-danger btn-sm" aria-label="Delete tag" data-tag-action="delete">
                             <i class="fas fa-trash"></i>
                         </button>
                     </div>
                 </div>
             `;
+            // The row's buttons carry their arguments as data-* (set as properties, never parsed as markup).
+            tagDiv.querySelectorAll('[data-tag-action]').forEach(b => {
+                b.dataset.tagId = data.tag_id;
+                b.dataset.tagName = data.tag_name;
+                b.dataset.tagColor = tagColor;
+            });
             tagsList.appendChild(tagDiv);
             document.getElementById('newTagName').value = '';
 
@@ -198,6 +204,20 @@ async function deleteTag(tagId, tagName) {
 }
 
 let currentEditTagId = null;
+
+document.getElementById('addTagBtn').addEventListener('click', addTag);
+document.getElementById('saveEditTagBtn').addEventListener('click', saveEditTag);
+// Edit and Delete on every tag row, including rows added after load.
+document.getElementById('tagsList').addEventListener('click', function (e) {
+    const btn = e.target.closest('[data-tag-action]');
+    if (!btn) return;
+    const id = Number(btn.dataset.tagId);
+    if (btn.dataset.tagAction === 'edit') {
+        startEditTag(id, btn.dataset.tagName, btn.dataset.tagColor);
+    } else if (btn.dataset.tagAction === 'delete') {
+        deleteTag(id, btn.dataset.tagName);
+    }
+});
 
 function startEditTag(tagId, tagName, tagColor) {
     currentEditTagId = tagId;

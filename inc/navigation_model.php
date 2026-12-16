@@ -47,6 +47,7 @@ if (!function_exists('opnmgr_nav_model')) {
                 ['label' => 'VPN topology', 'href' => '/vpn_topology.php', 'icon' => 'fa-diagram-project',
                  'pages' => ['vpn_topology.php', 'vpn_diagnostics.php', 'vpn_routes.php'], 'cap' => 'vpn.view'],
                 ['label' => 'VPN designer', 'href' => '/vpn_designer.php', 'icon' => 'fa-bezier-curve', 'pages' => ['vpn_designer.php'], 'cap' => 'vpn.view'],
+                ['label' => 'VPN client setup', 'href' => '/vpn_clients.php', 'icon' => 'fa-user-plus', 'pages' => ['vpn_clients.php'], 'cap' => 'vpn.configure'],
                 ['label' => 'Policy templates', 'href' => '/policy_templates.php', 'icon' => 'fa-file-shield',
                  'pages' => ['policy_templates.php', 'policy_template.php', 'policy_deploy.php', 'policy_compliance.php'], 'cap' => 'template.view'],
             ]],

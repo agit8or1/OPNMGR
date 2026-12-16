@@ -202,7 +202,7 @@ include __DIR__ . '/inc/header.php';
                            placeholder="Search firewalls..." value="<?php echo htmlspecialchars($search); ?>">
                 </div>
                 <div class="col-md-2">
-                    <select class="form-select form-select-sm" id="tagFilter" onchange="applyFilters()" aria-label="Tag">
+                    <select class="form-select form-select-sm" id="tagFilter" data-fw-filter aria-label="Tag">
                         <option value="">All Tags</option>
                         <?php foreach ($tags as $tag): ?>
                             <option value="<?php echo htmlspecialchars($tag); ?>" <?php echo ($tag_filter === $tag) ? 'selected' : ''; ?>>
@@ -213,7 +213,7 @@ include __DIR__ . '/inc/header.php';
                 </div>
                 <?php if ($fw_groups || $group_filter > 0): ?>
                 <div class="col-md-2">
-                    <select class="form-select form-select-sm" id="groupFilter" onchange="applyFilters()" aria-label="Group">
+                    <select class="form-select form-select-sm" id="groupFilter" data-fw-filter aria-label="Group">
                         <option value="">All Groups</option>
                         <?php foreach ($fw_groups as $fg): ?>
                             <option value="<?php echo (int)$fg['id']; ?>" <?php echo ((int)$fg['id'] === $group_filter) ? 'selected' : ''; ?>>
@@ -224,21 +224,21 @@ include __DIR__ . '/inc/header.php';
                 </div>
                 <?php endif; ?>
                 <div class="col-md-2">
-                    <select class="form-select form-select-sm" id="statusFilter" onchange="applyFilters()" aria-label="Status">
+                    <select class="form-select form-select-sm" id="statusFilter" data-fw-filter aria-label="Status">
                         <option value="all" <?php echo ($status_filter === 'all' || $status_filter === '') ? 'selected' : ''; ?>>All Status</option>
                         <option value="online" <?php echo ($status_filter === 'online') ? 'selected' : ''; ?>>Online</option>
                         <option value="offline" <?php echo ($status_filter === 'offline') ? 'selected' : ''; ?>>Offline</option>
                     </select>
                 </div>
                 <div class="col-md-2">
-                    <select class="form-select form-select-sm" id="sortBy" onchange="applyFilters()" aria-label="Sort by">
+                    <select class="form-select form-select-sm" id="sortBy" data-fw-filter aria-label="Sort by">
                         <option value="hostname" <?php echo ($sort_by === 'hostname') ? 'selected' : ''; ?>>Sort by Name</option>
                         <option value="ip_address" <?php echo ($sort_by === 'ip_address') ? 'selected' : ''; ?>>Sort by IP</option>
                         <option value="customer_name" <?php echo ($sort_by === 'customer_name') ? 'selected' : ''; ?>>Sort by Customer</option>
                     </select>
                 </div>
                 <div class="col-md-2">
-                    <select class="form-select form-select-sm" id="autoRefreshSelect" onchange="setAutoRefresh()" aria-label="Auto refresh">
+                    <select class="form-select form-select-sm" id="autoRefreshSelect" aria-label="Auto refresh">
                         <option value="0">No Auto Refresh</option>
                         <option value="60">Refresh 1 min</option>
                         <option value="120">Refresh 2 min</option>
@@ -248,7 +248,7 @@ include __DIR__ . '/inc/header.php';
                     </select>
                 </div>
                 <div class="col-md-auto">
-                    <button class="btn btn-primary btn-sm w-100" onclick="applyFilters()">
+                    <button type="button" class="btn btn-primary btn-sm w-100" id="applyFiltersBtn">
                         <i class="fas fa-search me-1"></i>Search
                     </button>
                 </div>
@@ -814,7 +814,7 @@ include __DIR__ . '/inc/header.php';
                                         <span class="badge bg-warning text-white hover-tooltip" data-tooltip="<?php echo htmlspecialchars($update_tooltip); ?>">
                                             <i class="fas fa-exclamation-triangle me-1"></i>Available
                                         </span>
-                                        <button class="btn btn-sm btn-outline-success mt-1" onclick="updateFirewall(<?php echo $firewall['id']; ?>)" title="Update Firewall">
+                                        <button type="button" class="btn btn-sm btn-outline-success mt-1" data-fw-action="update" data-fw-id="<?php echo (int)$firewall['id']; ?>" title="Update Firewall">
                                             <i class="fas fa-sync-alt"></i>
                                         </button>
                                     <?php elseif ($firewall["last_update_check"] && $firewall["updates_available"] == 0): ?>
@@ -849,7 +849,7 @@ include __DIR__ . '/inc/header.php';
                                         <span class="badge bg-info text-white hover-tooltip" data-tooltip="<?php echo htmlspecialchars($upgrade_tooltip); ?>">
                                             <i class="fas fa-arrow-circle-up me-1"></i>Upgrade
                                         </span>
-                                        <button class="btn btn-sm btn-outline-info mt-1" onclick="updateFirewall(<?php echo $firewall['id']; ?>)" title="Upgrade Firewall to <?php echo htmlspecialchars($latest_major_version); ?>">
+                                        <button type="button" class="btn btn-sm btn-outline-info mt-1" data-fw-action="update" data-fw-id="<?php echo (int)$firewall['id']; ?>" title="Upgrade Firewall to <?php echo htmlspecialchars($latest_major_version); ?>">
                                             <i class="fas fa-arrow-circle-up"></i>
                                         </button>
                                         <?php else:
@@ -907,7 +907,7 @@ include __DIR__ . '/inc/header.php';
                                         <span class="badge bg-warning text-white hover-tooltip" data-tooltip="<?php echo htmlspecialchars($check_tooltip); ?>">
                                             <i class="fas fa-question me-1"></i>Check needed
                                         </span>
-                                        <button class="btn btn-sm btn-outline-info mt-1" onclick="checkUpdates(<?php echo $firewall['id']; ?>)" title="Check for Updates">
+                                        <button type="button" class="btn btn-sm btn-outline-info mt-1" data-fw-action="check-updates" data-fw-id="<?php echo (int)$firewall['id']; ?>" title="Check for Updates">
                                             <i class="fas fa-search"></i>
                                         </button>
                                     <?php endif; ?>
@@ -916,7 +916,7 @@ include __DIR__ . '/inc/header.php';
                                     <?php if (isset($firewall["reboot_required"]) && $firewall["reboot_required"] == 1
                                         && !in_array($firewall["status"], ['updating', 'update_pending'])): ?>
                                         <div class="reboot-badge-wrapper mt-1">
-                                            <button type="button" class="badge bg-danger text-white hover-tooltip cursor-pointer border-0" data-hostname="<?php echo htmlspecialchars($firewall['hostname'], ENT_QUOTES); ?>" onclick="rebootFirewall(<?php echo (int)$firewall['id']; ?>, this.dataset.hostname)" data-tooltip="Click to reboot this firewall">
+                                            <button type="button" class="badge bg-danger text-white hover-tooltip cursor-pointer border-0" data-hostname="<?php echo htmlspecialchars($firewall['hostname'], ENT_QUOTES); ?>" data-fw-action="reboot" data-fw-id="<?php echo (int)$firewall['id']; ?>" data-tooltip="Click to reboot this firewall">
                                                 <i class="fas fa-power-off me-1" aria-hidden="true"></i>Reboot Required
                                             </button>
                                         </div>
@@ -983,13 +983,13 @@ include __DIR__ . '/inc/header.php';
                                 <!-- Actions Column -->
                                 <td>
                                     <div class="btn-group btn-group-sm" role="group">
-                                        <button type="button" class="btn btn-outline-primary btn-sm" onclick="viewFirewall(<?php echo $firewall["id"]; ?>)" title="View Details">
+                                        <button type="button" class="btn btn-outline-primary btn-sm" data-fw-action="view" data-fw-id="<?php echo (int)$firewall["id"]; ?>" title="View Details">
                                             <i class="fas fa-eye"></i>
                                         </button>
-                                        <button type="button" class="btn btn-outline-success btn-sm" onclick="connectFirewall(<?php echo $firewall["id"]; ?>)" title="Connect to Firewall">
+                                        <button type="button" class="btn btn-outline-success btn-sm" data-fw-action="connect" data-fw-id="<?php echo (int)$firewall["id"]; ?>" title="Connect to Firewall">
                                             <i class="fas fa-external-link-alt"></i>
                                         </button>
-                                        <button type="button" class="btn btn-outline-danger btn-sm" onclick="confirmDelete(<?php echo $firewall["id"]; ?>)" title="Delete">
+                                        <button type="button" class="btn btn-outline-danger btn-sm" data-fw-action="delete" data-fw-id="<?php echo (int)$firewall["id"]; ?>" title="Delete">
                                             <i class="fas fa-trash"></i>
                                         </button>
                                     </div>
@@ -1022,7 +1022,7 @@ include __DIR__ . '/inc/header.php';
                 <div class="d-flex align-items-center gap-3">
                     <div class="page-size-selector">
                         <label for="per_page" class="form-label text-muted me-2 fw-page-size-label">Items per page:</label>
-                        <select id="per_page" name="per_page" onchange="changePageSize(this.value)">
+                        <select id="per_page" name="per_page">
                             <option value="10" <?php echo $per_page == 10 ? 'selected' : ''; ?>>10</option>
                             <option value="25" <?php echo $per_page == 25 ? 'selected' : ''; ?>>25</option>
                             <option value="50" <?php echo $per_page == 50 ? 'selected' : ''; ?>>50</option>
@@ -1067,7 +1067,7 @@ include __DIR__ . '/inc/header.php';
         </div>
     </div>
 
-<script>
+<script nonce="<?= csp_nonce() ?>">
 // Toast notification helper
 function showToast(message, type = 'info') {
     // Remove existing toasts
@@ -1082,7 +1082,7 @@ function showToast(message, type = 'info') {
 }
 
 // Check for updates on a firewall
-function checkUpdates(firewallId) {
+function checkUpdates(firewallId, event = window.event) {
     const button = event.target.closest('button') || event.target;
     const cell = button.closest('td');
     const originalCellHTML = cell.innerHTML;
@@ -1122,9 +1122,9 @@ function checkUpdates(firewallId) {
 }
 
 // Reboot a firewall
-async function rebootFirewall(firewallId, hostname) {
+async function rebootFirewall(firewallId, hostname, clickEvent = window.event) {
     // The click event, captured before the confirmation dialog (window.event is gone after an await).
-    const event = window.event;
+    const event = clickEvent;
     if (!(await opnmgrConfirm(`Are you sure you want to reboot ${hostname}?\n\nThe firewall will go offline for 1-3 minutes during reboot.`))) {
         return;
     }
@@ -1232,6 +1232,28 @@ document.getElementById("searchInput").addEventListener("input", function() {
     filterTable();
 });
 
+// Toolbar, page size and per-row buttons (no inline handlers: the page runs under the strict CSP).
+document.querySelectorAll('[data-fw-filter]').forEach(function (sel) { sel.addEventListener('change', applyFilters); });
+document.getElementById('applyFiltersBtn').addEventListener('click', applyFilters);
+document.getElementById('autoRefreshSelect').addEventListener('change', function () { setAutoRefresh(); });
+const perPageSelect = document.getElementById('per_page');
+if (perPageSelect) {
+    perPageSelect.addEventListener('change', function () { changePageSize(this.value); });
+}
+document.addEventListener('click', function (e) {
+    const btn = e.target.closest('[data-fw-action]');
+    if (!btn) return;
+    const id = Number(btn.dataset.fwId);
+    switch (btn.dataset.fwAction) {
+        case 'update': updateFirewall(id, e); break;
+        case 'check-updates': checkUpdates(id, e); break;
+        case 'reboot': rebootFirewall(id, btn.dataset.hostname, e); break;
+        case 'view': viewFirewall(id); break;
+        case 'connect': connectFirewall(id); break;
+        case 'delete': confirmDelete(id); break;
+    }
+});
+
 function viewFirewall(id) {
     window.location.href = '/firewall_details.php?id=' + id;
 }
@@ -1270,9 +1292,9 @@ function deleteFirewall(id) {
 }
 
 
-async function updateFirewall(firewallId) {
+async function updateFirewall(firewallId, clickEvent = window.event) {
     // The click event, captured before the confirmation dialog (window.event is gone after an await).
-    const event = window.event;
+    const event = clickEvent;
     if (!(await opnmgrConfirm("This will trigger an OPNsense update on this firewall. The firewall will update automatically and reboot if necessary.\n\nContinue?"))) {
         return;
     }

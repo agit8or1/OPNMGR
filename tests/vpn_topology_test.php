@@ -379,6 +379,50 @@ T::eq(80, strlen($g['filters']['q']), 'values are bounded');
 T::eq('map', vpn_prefs_get(111222)['view'], 'another user gets defaults');
 
 // ===========================================================================
+T::group('Activity: only bytes received from the peer count');
+// 2026-12-16: a phone that was switched off showed "up". The firewall's persistent keepalive kept its sent counter
+// rising, and any counter change counted as activity.
+db()->prepare("INSERT INTO firewalls (hostname, ip_address, hardware_id, status) VALUES ('vpn-act.example.com', '192.0.2.77', ?, 'online')")
+    ->execute(['vpn-act-' . bin2hex(random_bytes(4))]);
+$actFw = (int)db()->lastInsertId();
+register_shutdown_function(function () use ($actFw) {
+    db()->prepare('DELETE FROM vpn_activity WHERE firewall_id = ?')->execute([$actFw]);
+    db()->prepare('DELETE FROM firewall_vpn_tunnels WHERE firewall_id = ?')->execute([$actFw]);
+    db()->prepare('DELETE FROM firewalls WHERE id = ?')->execute([$actFw]);
+});
+$t0 = 1_800_000_000;
+$setCounters = function (int $rx, int $tx) use ($actFw) {
+    db()->prepare("INSERT INTO firewall_vpn_tunnels (firewall_id, vpn_type, name, peer, status, enabled, rx_bytes, tx_bytes)
+                   VALUES (?, 'wireguard', 'wg0:phonekey', 'phonekey', 'down', 1, ?, ?)
+                   ON DUPLICATE KEY UPDATE rx_bytes = VALUES(rx_bytes), tx_bytes = VALUES(tx_bytes)")->execute([$actFw, $rx, $tx]);
+};
+$lastChange = function () use ($actFw) {
+    $q = db()->prepare("SELECT last_change_at FROM vpn_activity WHERE firewall_id = ? AND name = 'wg0:phonekey'");
+    $q->execute([$actFw]);
+    return $q->fetchColumn();
+};
+$setCounters(5000, 9000);
+vpn_activity_observe($actFw, $t0);
+$setCounters(5000, 9148);           // only the firewall's keepalive went out
+vpn_activity_observe($actFw, $t0 + 120);
+T::eq(null, $lastChange(), 'sent bytes alone (keepalives to a peer that is gone) are not activity');
+$setCounters(5000, 9296);
+vpn_activity_observe($actFw, $t0 + 240);
+T::eq(null, $lastChange(), 'still not, however long the keepalives continue');
+$setCounters(5092, 9444);           // the peer answered
+vpn_activity_observe($actFw, $t0 + 360);
+T::eq(date('Y-m-d H:i:s', $t0 + 360), $lastChange(), 'bytes received from the peer are activity');
+$setCounters(10, 20);               // interface reset
+vpn_activity_observe($actFw, $t0 + 480);
+T::eq(date('Y-m-d H:i:s', $t0 + 480), $lastChange(), 'a reset received counter is a change too');
+
+// The phone's case end to end: a remote-access peer, handshake hours old, only keepalives going out.
+$phoneEp = ['protocol' => 'wireguard', 'role' => 'remote_access', 'enabled' => true, 'details' => ['keepalive' => '120'],
+            'runtime' => ['vpn_type' => 'wireguard', 'name' => 'wg0:phonekey', 'status' => 'down', 'latest_handshake' => date('Y-m-d H:i:s', $t0 - 5 * 3600),
+                          'rx_bytes' => 5000, 'tx_bytes' => 9296, 'updated_at' => date('Y-m-d H:i:s', $t0)],
+            'activity' => ['last_change_at' => null]];
+T::eq('idle', vpn_endpoint_state($phoneEp, ['now' => $t0 + 30, 'telemetry_at' => $t0])['state'], 'a switched-off phone whose firewall still sends keepalives is idle, not up');
+
 T::group('Endpoints and page hygiene');
 
 foreach (['api/vpn_topology.php' => 'GET', 'api/vpn_prefs.php' => 'GET', 'api/vpn_pairing.php' => 'POST', 'api/vpn_probe.php' => 'POST'] as $ep => $m) {

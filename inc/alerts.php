@@ -64,9 +64,24 @@ function send_email_alert($level, $type, $subject, $message_html, $firewall_id =
             }
         }
         
-        // Get from address (use alert_settings first, fallback to smtp_settings)
-        $from_address = $alert_settings['email_from_address'] ?? $smtp_settings['smtp_from_email'] ?? $smtp_settings['smtp_username'];
-        $from_name = $alert_settings['email_from_name'] ?? $smtp_settings['smtp_from_name'] ?? 'OpnMgr Alert System';
+        // Get from address (use alert_settings first, fallback to smtp_settings).
+        // The first non-empty value wins: the Alerts page saves an empty "From
+        // Email Address" when the field is left blank, and `??` stopped at that
+        // empty string, so every alert failed with "No from address configured"
+        // although SMTP had a from address. The username is stored encrypted, so
+        // it is decrypted before it can be used as an address.
+        $first = static function (...$values): string {
+            foreach ($values as $v) {
+                $v = trim((string)$v);
+                if ($v !== '') {
+                    return $v;
+                }
+            }
+            return '';
+        };
+        $from_address = $first($alert_settings['email_from_address'] ?? '', $smtp_settings['smtp_from_email'] ?? '',
+                               smtp_plain_secret((string)$smtp_settings['smtp_username']));
+        $from_name = $first($alert_settings['email_from_name'] ?? '', $smtp_settings['smtp_from_name'] ?? '', 'OpnMgr Alert System');
         
         if (empty($from_address)) {
             $results['errors'][] = "No from address configured";

@@ -12,10 +12,13 @@
  */
 require_once __DIR__ . '/inc/bootstrap.php';
 require_once __DIR__ . '/inc/vpn/openvpn_remote_access.php';
+require_once __DIR__ . '/inc/vpn/client_apps.php';
 require_permission('vpn.configure');
 
 $h = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 $fid = (int)($_POST['firewall_id'] ?? $_GET['firewall_id'] ?? 0);
+// Posted by the VPN client setup wizard (vpn_clients.php): the result page also links back there.
+$fromWizard = ($_POST['return'] ?? '') === 'wizard';
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Location: /firewall_details.php?id=' . $fid . '#vpn');
     exit;
@@ -32,7 +35,7 @@ $config = '';
 $clientName = '';
 $title = 'OpenVPN remote access';
 if (!csrf_verify($_POST['csrf'] ?? '')) {
-    $result = ['ok' => false, 'errors' => ['Invalid CSRF token. Reload the firewall page and try again.'], 'deployment_id' => 0];
+    $result = ['ok' => false, 'errors' => ['Invalid CSRF token. Reload the ' . ($fromWizard ? 'VPN client setup' : 'firewall') . ' page and try again.'], 'deployment_id' => 0];
 } else {
     $action = (string)($_POST['action'] ?? '');
     $srv = vpn_ovpn_server($fid);
@@ -78,7 +81,7 @@ $depId = (int)($result['deployment_id'] ?? 0);
 ?>
 <div class="page-header">
   <h1><?= $h($title) ?> <span class="text-muted fw-normal">· <?= $h($fw['hostname']) ?></span></h1>
-  <div class="page-actions"><a class="btn btn-secondary" href="/firewall_details.php?id=<?= $fid ?>#vpn"><i class="fas fa-arrow-left" aria-hidden="true"></i>Back to the firewall</a></div>
+  <div class="page-actions"><?php if ($fromWizard): ?><a class="btn btn-secondary" href="/vpn_clients.php?firewall_id=<?= $fid ?>&amp;type=openvpn"><i class="fas fa-arrow-left" aria-hidden="true"></i>Back to VPN client setup</a><?php endif; ?><a class="btn btn-secondary" href="/firewall_details.php?id=<?= $fid ?>#vpn"><i class="fas fa-arrow-left" aria-hidden="true"></i>Back to the firewall</a></div>
 </div>
 
 <?php if ($result['errors']): ?>
@@ -100,6 +103,8 @@ $depId = (int)($result['deployment_id'] ?? 0);
       <button type="button" class="btn btn-primary" id="ov-download"><i class="fas fa-download" aria-hidden="true"></i>Download .ovpn</button>
       <button type="button" class="btn btn-secondary" id="ov-copy"><i class="fas fa-copy" aria-hidden="true"></i>Copy</button>
     </div>
+    <hr>
+    <?= vpn_client_apps_html('openvpn') ?>
   </div>
 </div>
 <script nonce="<?= htmlspecialchars(csp_nonce()) ?>">

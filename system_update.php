@@ -188,7 +188,7 @@ include __DIR__ . '/inc/header.php';
                 <li>The application will pull the latest code from GitHub</li>
                 <li>You can rollback using the backup if needed</li>
             </ul>
-            <button type="button" class="btn btn-warning" id="btn-update" onclick="startUpdate()">
+            <button type="button" class="btn btn-warning" id="btn-update">
                 <i class="fas fa-download me-2"></i>Update Now
             </button>
         </div>
@@ -327,7 +327,7 @@ git pull https://YOUR_TOKEN@github.com/<?php echo htmlspecialchars($github_usern
     </div>
 </div>
 
-<script>
+<script nonce="<?= csp_nonce() ?>">
 const csrfToken = '<?php echo csrf_token(); ?>';
 const totalSteps = 7;
 let completedSteps = 0;
@@ -360,7 +360,12 @@ async function startUpdate() {
             const result = document.getElementById('update-result');
             result.style.display = '';
             if (status === 'done') {
-                result.innerHTML = '<div class="alert alert-success mb-0"><i class="fas fa-check-circle me-2"></i>' + message + ' <a href="javascript:location.reload()" class="ms-2"><strong>Reload page</strong></a></div>';
+                result.innerHTML = '<div class="alert alert-success mb-0"><i class="fas fa-check-circle me-2"></i>' + message + ' <a href="#" class="ms-2" id="update-reload"><strong>Reload page</strong></a></div>';
+                // A listener, not a javascript: URL (the strict Content-Security-Policy blocks those).
+                document.getElementById('update-reload').addEventListener('click', function(e) {
+                    e.preventDefault();
+                    location.reload();
+                });
             } else {
                 result.innerHTML = '<div class="alert alert-danger mb-0"><i class="fas fa-times-circle me-2"></i>' + message + '</div>';
             }
@@ -406,6 +411,9 @@ async function startUpdate() {
         document.getElementById('update-progress-bar').className = 'progress-bar bg-danger';
     };
 }
+
+// Wired here, not onclick=: the strict Content-Security-Policy runs no inline handlers.
+document.getElementById('btn-update')?.addEventListener('click', function() { startUpdate(); });
 </script>
 
 <?php include __DIR__ . '/inc/footer.php'; ?>

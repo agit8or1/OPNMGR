@@ -233,7 +233,7 @@ require_once 'inc/header.php';
                 <button 
                     type="button" 
                     class="btn btn-warning btn-lg w-100" 
-                    onclick="confirmUploadRestore()"
+                    data-backup-action="upload-restore"
                 >
                     <i class="fa fa-upload me-2"></i> Upload & Restore
                 </button>
@@ -286,14 +286,14 @@ require_once 'inc/header.php';
                             
                             <button type="button" 
                                     class="btn btn-sm btn-warning" 
-                                    onclick="confirmRestore(<?php echo htmlspecialchars(json_encode($backup['filename']), ENT_QUOTES); ?>)"
+                                    data-backup-action="restore" data-filename="<?php echo htmlspecialchars((string)$backup['filename'], ENT_QUOTES); ?>"
                                     title="Restore from this backup">
                                 <i class="fa fa-upload"></i> Restore
                             </button>
                             
                             <button type="button" 
                                     class="btn btn-sm btn-danger" 
-                                    onclick="confirmDelete(<?php echo htmlspecialchars(json_encode($backup['filename']), ENT_QUOTES); ?>)"
+                                    data-backup-action="delete" data-filename="<?php echo htmlspecialchars((string)$backup['filename'], ENT_QUOTES); ?>"
                                     title="Delete backup">
                                 <i class="fa fa-trash"></i> Delete
                             </button>
@@ -319,7 +319,18 @@ require_once 'inc/header.php';
     <input type="hidden" name="backup_file" id="deleteBackupFile">
 </form>
 
-<script>
+<script nonce="<?= csp_nonce() ?>">
+// The backup buttons (data-backup-action) are wired here: the strict Content-Security-Policy runs no inline handlers.
+document.addEventListener('click', function(e) {
+    const btn = e.target.closest('[data-backup-action]');
+    if (!btn) { return; }
+    switch (btn.dataset.backupAction) {
+        case 'upload-restore': confirmUploadRestore(e); break;
+        case 'restore': confirmRestore(btn.dataset.filename); break;
+        case 'delete': confirmDelete(btn.dataset.filename); break;
+    }
+});
+
 async function confirmRestore(filename) {
     if ((await opnmgrConfirm('⚠️ WARNING: This will OVERWRITE the current system with data from the backup!\n\n' +
                 'The entire database (firewalls, users, settings) is replaced.\n' +
@@ -330,9 +341,9 @@ async function confirmRestore(filename) {
     }
 }
 
-async function confirmUploadRestore() {
+async function confirmUploadRestore(clickEvent) {
     // The click event, captured before the confirmation dialog (window.event is gone after an await).
-    const event = window.event;
+    const event = clickEvent || window.event;
     const fileInput = document.getElementById('backup_upload');
     
     if (!fileInput.files || fileInput.files.length === 0) {
@@ -373,7 +384,7 @@ async function confirmUploadRestore() {
                 'Continue with restore?'))) {
         
         // Show loading indicator
-        const button = event.target;
+        const button = event.target.closest('button') || event.target;
         const originalText = button.innerHTML;
         button.disabled = true;
         button.innerHTML = '<i class="fa fa-spinner fa-spin me-2"></i> Uploading & Restoring...';

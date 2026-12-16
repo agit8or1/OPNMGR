@@ -132,7 +132,8 @@ T::ok(substr_count($ai, 'role="dialog" aria-modal="true" aria-labelledby=') === 
       && str_contains($ai, "e.key !== 'Escape'") && str_contains($ai, 'aiModalOpener.focus()'),
     'AI settings: both provider dialogs are named modal dialogs with a close button, Escape, and focus return');
 $asw = $sources['inc/ai_scan_widget.php'] ?? '';
-T::ok(str_contains($asw, 'role="dialog" aria-modal="true" aria-labelledby="aiScanModal-title"') && str_contains($asw, '<button type="button" onclick="closeAIScanModal()"')
+T::ok(str_contains($asw, 'role="dialog" aria-modal="true" aria-labelledby="aiScanModal-title"') && str_contains($asw, '<button type="button" id="aiScanCloseBtn"')
+      && str_contains($asw, "getElementById('aiScanCloseBtn').addEventListener('click', function () { closeAIScanModal(); })")
       && str_contains($asw, 'aiScanOpener.focus()'), 'AI scan widget: a named modal dialog with a real close button and focus return');
 
 // ---------------------------------------------------------------------------------------------------
