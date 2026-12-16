@@ -5,6 +5,275 @@
 [CODE_ASSURANCE.md](CODE_ASSURANCE.md#reports-and-artifacts) explains how coverage is measured and what it cannot see.
 This file is the work queue for coverage tests: it records the gaps and closes none of them.
 
+## Measurement at 3.124.0 (all remediation suites)
+
+Local run on 2026-12-15, `php scripts/ci/coverage.php run --job=security-tests`, pcov 1.0.11.
+
+**79.2%** of executable lines in the 523 application PHP files the suites loaded (47572 of 60083 lines, 2664 PHP processes).
+
+36 of 557 tracked application PHP files were never loaded by any suite; they are not in the percentage (listed per area below and in the JSON report).
+
+Suites: 164 run, 0 failed under coverage.
+
+| Area | Files loaded / tracked | Lines | Covered | Not loaded |
+|---|---:|---:|---:|---:|
+| api/ | 105 / 105 | 6272 | 59.8% | 0 |
+| root pages | 99 / 105 | 11043 | 71.3% | 7 |
+| inc/security | 12 / 12 | 2963 | 91.6% | 0 |
+| auth | 15 / 15 | 1778 | 82.4% | 0 |
+| enrolment | 19 / 19 | 1291 | 72.9% | 0 |
+| VPN | 49 / 49 | 6013 | 90.7% | 0 |
+| backups | 13 / 13 | 1141 | 81.4% | 0 |
+| emergency | 2 / 2 | 128 | 96.9% | 0 |
+| integrations | 24 / 24 | 1909 | 94.3% | 0 |
+| public API | 37 / 43 | 3485 | 78.0% | 6 |
+| other inc/ | 114 / 114 | 20559 | 86.2% | 0 |
+| cron/ | 11 / 14 | 843 | 80.7% | 3 |
+| scripts/ | 21 / 38 | 2430 | 55.6% | 17 |
+| other | 2 / 4 | 228 | 19.3% | 3 |
+
+<details><summary>Per directory</summary>
+
+| Directory | Files | Lines | Covered |
+|---|---:|---:|---:|
+| `.` | 135 | 14151 | 73.0% |
+| `admin` | 1 | 82 | 92.7% |
+| `agent/pfsense` | 1 | 221 | 19.0% |
+| `ajax` | 1 | 7 | 28.6% |
+| `api` | 127 | 7032 | 60.4% |
+| `api/updates` | 2 | 98 | 91.8% |
+| `api/v1` | 1 | 21 | 100.0% |
+| `connect` | 1 | 23 | 95.7% |
+| `cron` | 17 | 1042 | 81.3% |
+| `inc` | 89 | 11882 | 83.9% |
+| `inc/cert` | 1 | 179 | 92.2% |
+| `inc/connect` | 10 | 1615 | 83.2% |
+| `inc/dashboard` | 4 | 1724 | 84.5% |
+| `inc/integrations` | 16 | 1490 | 92.8% |
+| `inc/platform` | 3 | 922 | 93.7% |
+| `inc/policy` | 16 | 5543 | 90.7% |
+| `inc/reports` | 10 | 1843 | 88.5% |
+| `inc/security` | 12 | 2963 | 91.6% |
+| `inc/vpn` | 31 | 4945 | 94.2% |
+| `lib/agit8or-connect` | 21 | 1645 | 70.9% |
+| `scripts` | 23 | 2605 | 57.7% |
+| `src` | 1 | 50 | 40.0% |
+
+</details>
+
+<details><summary>Least covered loaded files (50+ executable lines)</summary>
+
+| File | Lines | Covered |
+|---|---:|---:|
+| `api/speedtest_servers.php` | 84 | 1.2% |
+| `api/ai_scan.php` | 722 | 1.7% |
+| `system_update.php` | 104 | 2.9% |
+| `dashboard_templates.php` | 101 | 3.0% |
+| `vpn_diagnostics.php` | 91 | 3.3% |
+| `scripts/manage_ssh_access.php` | 226 | 5.3% |
+| `scripts/manage_ssh_keys.php` | 159 | 6.3% |
+| `scripts/manage_tunnel_proxy.php` | 132 | 6.8% |
+| `proxy.php` | 97 | 8.2% |
+| `scripts/manage_ssh_tunnel.php` | 130 | 8.5% |
+| `api/test_ssl.php` | 54 | 13.0% |
+| `api/system_update_stream.php` | 61 | 14.8% |
+| `scripts/create_admin.php` | 67 | 16.4% |
+| `package_builder.php` | 111 | 17.1% |
+| `agent/pfsense/opnmgr_collect.php` | 221 | 19.0% |
+| `api/run_diagnostic.php` | 92 | 19.6% |
+| `twofactor_setup.php` | 115 | 21.7% |
+| `firewall_proxy.php` | 60 | 23.3% |
+| `api/policy_artifact.php` | 51 | 23.5% |
+| `inc/smtp_mailer.php` | 155 | 23.9% |
+| `inc/documentation_helper.php` | 52 | 26.9% |
+| `api/repair_agent_ssh.php` | 59 | 28.8% |
+| `api/tunnel_management.php` | 177 | 29.4% |
+| `tunnel_proxy.php` | 464 | 29.7% |
+| `.f2b_missing_wrapper_1455383.php` | 132 | 32.6% |
+
+</details>
+
+<details><summary>Files no suite loads, by area (largest first)</summary>
+
+
+#### Priority list (up to five largest per area, in area order)
+
+| # | Area | File | Source lines |
+|---:|---|---|---:|
+| 1 | root pages | `sso_settings.php` | 301 |
+| 2 | root pages | `dev_features.php` | 274 |
+| 3 | root pages | `update_docs_trigger.php` | 212 |
+| 4 | root pages | `tunnel_daemon.php` | 186 |
+| 5 | root pages | `support_project.php` | 79 |
+| 6 | public API | `lib/agit8or-connect/src/Audit.php` | 108 |
+| 7 | public API | `lib/agit8or-connect/src/Extensions.php` | 66 |
+| 8 | public API | `lib/agit8or-connect/src/NonceIssuer.php` | 55 |
+| 9 | public API | `lib/agit8or-connect/src/Rotation.php` | 53 |
+| 10 | public API | `lib/agit8or-connect/src/Destinations.php` | 52 |
+| 11 | cron/ | `cron/security_feed_refresh.php` | 45 |
+| 12 | cron/ | `cron/connect_process_inbound.php` | 37 |
+| 13 | cron/ | `cron/connect_sync.php` | 24 |
+| 14 | scripts/ | `scripts/demo_fixture.php` | 1044 |
+| 15 | scripts/ | `scripts/update_feature_docs.php` | 273 |
+| 16 | scripts/ | `scripts/manage_nginx_tunnel_proxy.php` | 266 |
+| 17 | scripts/ | `scripts/check_agent_install.php` | 265 |
+| 18 | scripts/ | `scripts/fetch_logs.php` | 259 |
+| 19 | other | `development/documentation.php` | 248 |
+| 20 | other | `development/todo.php` | 224 |
+| 21 | other | `ajax/fail2ban.php` | 89 |
+
+#### root pages (7 of 105 files not loaded)
+
+| File | Source lines |
+|---|---:|
+| `sso_settings.php` | 301 |
+| `dev_features.php` | 274 |
+| `update_docs_trigger.php` | 212 |
+| `tunnel_daemon.php` | 186 |
+| `support_project.php` | 79 |
+| `documentation.php` | 23 |
+| `index.php` | 3 |
+
+#### public API (6 of 43 files not loaded)
+
+| File | Source lines |
+|---|---:|
+| `lib/agit8or-connect/src/Audit.php` | 108 |
+| `lib/agit8or-connect/src/Extensions.php` | 66 |
+| `lib/agit8or-connect/src/NonceIssuer.php` | 55 |
+| `lib/agit8or-connect/src/Rotation.php` | 53 |
+| `lib/agit8or-connect/src/Destinations.php` | 52 |
+| `lib/agit8or-connect/src/DpopNonceRequired.php` | 11 |
+
+#### cron/ (3 of 14 files not loaded)
+
+| File | Source lines |
+|---|---:|
+| `cron/security_feed_refresh.php` | 45 |
+| `cron/connect_process_inbound.php` | 37 |
+| `cron/connect_sync.php` | 24 |
+
+#### scripts/ (17 of 38 files not loaded)
+
+| File | Source lines |
+|---|---:|
+| `scripts/demo_fixture.php` | 1044 |
+| `scripts/update_feature_docs.php` | 273 |
+| `scripts/manage_nginx_tunnel_proxy.php` | 266 |
+| `scripts/check_agent_install.php` | 265 |
+| `scripts/fetch_logs.php` | 259 |
+| `scripts/migrate_docs_to_db.php` | 247 |
+| `scripts/pin_host_keys.php` | 175 |
+| `scripts/run_auto_scans.php` | 156 |
+| `scripts/check_production_drift.php` | 148 |
+| `scripts/analyze_changes.php` | 147 |
+| `scripts/update_release_docs.php` | 139 |
+| `scripts/agent_rollout.php` | 137 |
+| `scripts/sign_release.php` | 133 |
+| `scripts/create_opnmgr_alias.php` | 91 |
+| `scripts/enable_ping.php` | 91 |
+| `scripts/add_ai_provider.php` | 83 |
+| `scripts/cleanup_legacy_endpoints.php` | 77 |
+
+#### other (3 of 4 files not loaded)
+
+| File | Source lines |
+|---|---:|
+| `development/documentation.php` | 248 |
+| `development/todo.php` | 224 |
+| `ajax/fail2ban.php` | 89 |
+
+</details>
+
+### Files no test loads at 3.124.0
+
+#### Priority list (up to five largest per area, in area order)
+
+| # | Area | File | Source lines |
+|---:|---|---|---:|
+| 1 | root pages | `sso_settings.php` | 301 |
+| 2 | root pages | `dev_features.php` | 274 |
+| 3 | root pages | `update_docs_trigger.php` | 212 |
+| 4 | root pages | `tunnel_daemon.php` | 186 |
+| 5 | root pages | `support_project.php` | 79 |
+| 6 | public API | `lib/agit8or-connect/src/Audit.php` | 108 |
+| 7 | public API | `lib/agit8or-connect/src/Extensions.php` | 66 |
+| 8 | public API | `lib/agit8or-connect/src/NonceIssuer.php` | 55 |
+| 9 | public API | `lib/agit8or-connect/src/Rotation.php` | 53 |
+| 10 | public API | `lib/agit8or-connect/src/Destinations.php` | 52 |
+| 11 | cron/ | `cron/security_feed_refresh.php` | 45 |
+| 12 | cron/ | `cron/connect_process_inbound.php` | 37 |
+| 13 | cron/ | `cron/connect_sync.php` | 24 |
+| 14 | scripts/ | `scripts/demo_fixture.php` | 1044 |
+| 15 | scripts/ | `scripts/update_feature_docs.php` | 273 |
+| 16 | scripts/ | `scripts/manage_nginx_tunnel_proxy.php` | 266 |
+| 17 | scripts/ | `scripts/check_agent_install.php` | 265 |
+| 18 | scripts/ | `scripts/fetch_logs.php` | 259 |
+| 19 | other | `development/documentation.php` | 248 |
+| 20 | other | `development/todo.php` | 224 |
+| 21 | other | `ajax/fail2ban.php` | 89 |
+
+#### root pages (7 of 105 files not loaded)
+
+| File | Source lines |
+|---|---:|
+| `sso_settings.php` | 301 |
+| `dev_features.php` | 274 |
+| `update_docs_trigger.php` | 212 |
+| `tunnel_daemon.php` | 186 |
+| `support_project.php` | 79 |
+| `documentation.php` | 23 |
+| `index.php` | 3 |
+
+#### public API (6 of 43 files not loaded)
+
+| File | Source lines |
+|---|---:|
+| `lib/agit8or-connect/src/Audit.php` | 108 |
+| `lib/agit8or-connect/src/Extensions.php` | 66 |
+| `lib/agit8or-connect/src/NonceIssuer.php` | 55 |
+| `lib/agit8or-connect/src/Rotation.php` | 53 |
+| `lib/agit8or-connect/src/Destinations.php` | 52 |
+| `lib/agit8or-connect/src/DpopNonceRequired.php` | 11 |
+
+#### cron/ (3 of 14 files not loaded)
+
+| File | Source lines |
+|---|---:|
+| `cron/security_feed_refresh.php` | 45 |
+| `cron/connect_process_inbound.php` | 37 |
+| `cron/connect_sync.php` | 24 |
+
+#### scripts/ (17 of 38 files not loaded)
+
+| File | Source lines |
+|---|---:|
+| `scripts/demo_fixture.php` | 1044 |
+| `scripts/update_feature_docs.php` | 273 |
+| `scripts/manage_nginx_tunnel_proxy.php` | 266 |
+| `scripts/check_agent_install.php` | 265 |
+| `scripts/fetch_logs.php` | 259 |
+| `scripts/migrate_docs_to_db.php` | 247 |
+| `scripts/pin_host_keys.php` | 175 |
+| `scripts/run_auto_scans.php` | 156 |
+| `scripts/check_production_drift.php` | 148 |
+| `scripts/analyze_changes.php` | 147 |
+| `scripts/update_release_docs.php` | 139 |
+| `scripts/agent_rollout.php` | 137 |
+| `scripts/sign_release.php` | 133 |
+| `scripts/create_opnmgr_alias.php` | 91 |
+| `scripts/enable_ping.php` | 91 |
+| `scripts/add_ai_provider.php` | 83 |
+| `scripts/cleanup_legacy_endpoints.php` | 77 |
+
+#### other (3 of 4 files not loaded)
+
+| File | Source lines |
+|---|---:|
+| `development/documentation.php` | 248 |
+| `development/todo.php` | 224 |
+| `ajax/fail2ban.php` | 89 |
+
 ## Update: api/ closed (after 3.122.0)
 
 Five suites (`tests/api_agent_endpoints_test.php`, `tests/api_admin_queue_test.php`, `tests/api_host_commands_test.php`,

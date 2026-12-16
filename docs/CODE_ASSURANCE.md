@@ -97,7 +97,10 @@ cooldown (security updates are not delayed), and every one runs the whole pipeli
   - **Measured.** These are local figures from 2026-12-15, all 142 suites, pcov 1.0.11. Before the fix (the audit):
     76.2%, 178 of 540 files never loaded, and the clean-install suite failing under coverage. After the fix: 76.6%
     (37,154 of 48,475 lines) in 371 loaded files, 174 of 544 tracked files never loaded, 1,344 PHP processes, all
-    collection checks passing. Per area and the full list: [COVERAGE_GAPS.md](COVERAGE_GAPS.md).
+    collection checks passing. After the 3.124.0 coverage suites (same runner, 164 suites, 2,664 PHP processes; CI measured 78.9%,
+    0 suites failing under coverage): **79.2%** (47,572 of 60,083 lines) in 523 loaded files, **36 of 557** tracked
+    files never loaded. The 85% target is not met: the remaining uncovered lines are mostly in large root pages
+    (71.3%), api/ (59.8%) and scripts/ (55.6%). Per area and the full list: [COVERAGE_GAPS.md](COVERAGE_GAPS.md).
   - **Session warnings found during coverage runs.** `tests/twofactor_test.php` loads the web bootstrap in its own
     CLI process after printing. `inc/bootstrap.php` then raised 10 warnings: eight `ini_set()` "Session ini settings
     cannot be changed after headers have already been sent", plus `session_start()` and `session_regenerate_id()`.
