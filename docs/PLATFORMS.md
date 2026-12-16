@@ -103,6 +103,8 @@ firewall is offered it.
 
 ### pfSense: `agent/pfsense/` (1.0.2)
 
+Staged and signed like the OPNsense agent; not yet run on a real pfSense device (roadmap `testing.pfsense_lab`).
+
 | File on the firewall | Purpose |
 |---|---|
 | `/usr/local/opnmgr/opnmgr_agent.sh` | check-in loop, credential adoption, request signing, command execution |

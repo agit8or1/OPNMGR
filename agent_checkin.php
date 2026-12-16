@@ -461,7 +461,7 @@ try {
         }
 
         // Sanity check: if current and available versions match, no updates needed
-        if ($updates_available == 1 && !empty($current_version) && $current_version !== 'Unknown'
+        if ($updates_available == 1 && $current_version !== 'Unknown'
             && !empty($latest_stable_version) && $current_version === $latest_stable_version) {
             $updates_available = 0;
             error_log("Firewall $firewall_id: Cleared stale updates_available (current=$current_version matches available=$latest_stable_version)");
@@ -543,6 +543,17 @@ try {
         $stmt->execute([$firewall_id]);
         $firewall_data = $stmt->fetch();
         $checkin_interval = (int)($firewall_data['checkin_interval'] ?? 120);
+    }
+
+    // Agent update commands that were installed on disk wait for the restarted
+    // agent to confirm it runs the new version (agent 1.9.7+ reports the
+    // finaliser's result); settle them before anything else reads the queue.
+    // inc/command_results.php loads inc/agent_update_result.php.
+    try {
+        $ur = $input['agent_update_result'] ?? null;
+        agent_update_settle($firewall_id, $agent_version, is_string($ur) ? $ur : null);
+    } catch (Throwable $e) {
+        error_log("Agent update settlement failed for firewall $firewall_id: " . $e->getMessage());
     }
 
     // Check for agent updates
@@ -700,6 +711,13 @@ try {
     $stmt = db()->prepare('SELECT id, tunnel_port, client_id, method, path, headers, body FROM request_queue WHERE firewall_id = ? AND status = "pending" ORDER BY created_at ASC LIMIT 10');
     $stmt->execute([$firewall_id]);
     $pending_requests = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    // Rows queued before the proxy stopped storing them may still hold an operator's manager session cookie or CSRF
+    // token; those never leave the manager (inc/request_queue.php).
+    require_once __DIR__ . '/inc/request_queue.php';
+    foreach ($pending_requests as &$pendingRequest) {
+        $pendingRequest['headers'] = request_queue_forwardable_headers_json($pendingRequest['headers']);
+    }
+    unset($pendingRequest);
     
     if (!empty($pending_requests)) {
         $response['pending_requests'] = $pending_requests;
@@ -893,7 +911,7 @@ function checkQueuedCommands($firewall_id) {
         settle_unacknowledgeable_commands($firewall_id, 10);
 
         // Reset commands stuck in 'sent' status for more than 10 minutes back to 'pending'
-        $timeout_stmt = db()->prepare("UPDATE firewall_commands SET status = 'pending', sent_at = NULL WHERE firewall_id = ? AND status = 'sent' AND sent_at < DATE_SUB(NOW(), INTERVAL 10 MINUTE) AND NOT " . agent_unacknowledgeable_command_sql());
+        $timeout_stmt = db()->prepare("UPDATE firewall_commands SET status = 'pending', sent_at = NULL WHERE firewall_id = ? AND status = 'sent' AND sent_at < DATE_SUB(NOW(), INTERVAL 10 MINUTE) AND NOT " . agent_unacknowledgeable_command_sql() . ' AND ' . agent_update_sweep_exclusion_sql());
         $timeout_stmt->execute([$firewall_id]);
         $reset_count = $timeout_stmt->rowCount();
         if ($reset_count > 0) {
@@ -931,7 +949,7 @@ function checkQueuedCommandsForUpdateAgent($firewall_id) {
         settle_unacknowledgeable_commands($firewall_id, 10);
 
         // Reset commands stuck in 'sent' status for more than 10 minutes back to 'pending'
-        $timeout_stmt = db()->prepare("UPDATE firewall_commands SET status = 'pending', sent_at = NULL WHERE firewall_id = ? AND status = 'sent' AND is_update_command = 1 AND sent_at < DATE_SUB(NOW(), INTERVAL 10 MINUTE) AND NOT " . agent_unacknowledgeable_command_sql());
+        $timeout_stmt = db()->prepare("UPDATE firewall_commands SET status = 'pending', sent_at = NULL WHERE firewall_id = ? AND status = 'sent' AND is_update_command = 1 AND sent_at < DATE_SUB(NOW(), INTERVAL 10 MINUTE) AND NOT " . agent_unacknowledgeable_command_sql() . ' AND ' . agent_update_sweep_exclusion_sql());
         $timeout_stmt->execute([$firewall_id]);
         $reset_count = $timeout_stmt->rowCount();
         if ($reset_count > 0) {

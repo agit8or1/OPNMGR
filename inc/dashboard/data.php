@@ -155,8 +155,13 @@ if (!class_exists('DashCtx')) {
                 }
             } catch (Throwable $e) {}
             try {
-                foreach ($run("SELECT s.firewall_id, s.memory_percent, s.disk_percent FROM firewall_system_stats s
-                                 JOIN (SELECT firewall_id, MAX(id) AS id FROM firewall_system_stats WHERE firewall_id IN ({$in}) GROUP BY firewall_id) m ON m.id = s.id") as $g) {
+                // The newest sample per firewall (by time, then id: the definition health_ingest_cpu() uses). One index
+                // dive per firewall on (firewall_id, recorded_at); MAX(id) ... GROUP BY read every sample of every
+                // firewall (0.8 s at 1,000 firewalls with one day kept, and linear in the retention).
+                foreach ($run("SELECT s.firewall_id, s.memory_percent, s.disk_percent FROM firewalls f
+                                 JOIN firewall_system_stats s ON s.id = (SELECT x.id FROM firewall_system_stats x WHERE x.firewall_id = f.id
+                                                                          ORDER BY x.recorded_at DESC, x.id DESC LIMIT 1)
+                                WHERE f.id IN ({$in})") as $g) {
                     $fleet[(int)$g['firewall_id']]['memory'] = $g['memory_percent'] !== null ? (float)$g['memory_percent'] : null;
                     $fleet[(int)$g['firewall_id']]['disk'] = $g['disk_percent'] !== null ? (float)$g['disk_percent'] : null;
                 }

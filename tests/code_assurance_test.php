@@ -129,6 +129,87 @@ check('deploy.sh never overwrites production\'s signed manifest or local release
     str_contains($read('scripts/deploy.sh'), "--exclude='/downloads/manifest.json'")
     && str_contains($read('scripts/deploy.sh'), "--exclude='/downloads/plugins/*.local.json'"));
 check('Dependabot watches composer, npm and GitHub Actions', (bool)preg_match('/composer.*npm.*github-actions/s', $read('.github/dependabot.yml')));
+$dep = $read('.github/dependabot.yml');
+check('every Dependabot ecosystem waits 14 days before proposing a new version (cooldown)',
+    substr_count($dep, 'package-ecosystem:') === 3 && substr_count($dep, "cooldown:\n      default-days: 14") === 3);
+
+echo "Workflow supply chain\n";
+// Every action is pinned to a full commit SHA with the release it was resolved from (checked against the tag with
+// `gh api repos/<owner>/<repo>/commits/<tag>` when pinned); a tag such as @v7 can be moved by whoever controls it.
+$unpinned = [];
+$writeTop = [];
+$noTopPerms = [];
+foreach (glob("{$R}/.github/workflows/*.yml") ?: [] as $wf) {
+    $y = (string)file_get_contents($wf);
+    $base = basename($wf);
+    foreach (explode("\n", $y) as $n => $line) {
+        if (preg_match('/^\s*(?:-\s+)?uses:\s*(\S+)\s*(.*)$/', $line, $u) && !str_starts_with($u[1], './')
+            && (!preg_match('/^[\w.-]+\/[\w.\/-]+@[0-9a-f]{40}$/', $u[1]) || !preg_match('/^#\s*v?\d+\.\d+\.\d+$/', trim($u[2])))) {
+            $unpinned[] = "{$base}:" . ($n + 1);
+        }
+    }
+    // Top-level permissions: present, and read-only. A job that needs more says so itself.
+    if (!preg_match('/^permissions:\n((?:[ ]+.*\n)+)/m', $y, $pm)) {
+        $noTopPerms[] = $base;
+    } elseif (str_contains($pm[1], 'write')) {
+        $writeTop[] = $base;
+    }
+}
+check('every GitHub Action is pinned to a full commit SHA with its release in a comment', $unpinned === [], implode(', ', $unpinned));
+check('every workflow sets top-level permissions', $noTopPerms === [], implode(', ', $noTopPerms));
+check('no workflow grants write access at the top level (only named jobs may)', $writeTop === [], implode(', ', $writeTop));
+check('CI does not keep the token in the checkout (persist-credentials: false on every checkout)',
+    substr_count($ci, 'uses: actions/checkout@') > 0 && substr_count($ci, 'uses: actions/checkout@') === substr_count($ci, 'persist-credentials: false'));
+check('no workflow runs on pull_request_target (untrusted code with a write token)',
+    !array_filter(glob("{$R}/.github/workflows/*.yml") ?: [], fn($f) => str_contains((string)file_get_contents($f), 'pull_request_target')));
+check('CI validates the SBOM against the CycloneDX schema', str_contains($ci, 'node scripts/ci/sbom_validate.mjs'));
+$val = $read('scripts/ci/sbom_validate.mjs');
+$pinOk = true;
+foreach (['bom-1.5.schema.json', 'spdx.schema.json', 'jsf-0.82.schema.json'] as $sf) {
+    $f = "{$R}/scripts/ci/cyclonedx/{$sf}";
+    $pinOk = $pinOk && is_file($f) && str_contains($val, "'{$sf}': '" . hash_file('sha256', $f) . "'");
+}
+check('the CycloneDX schemas match the SHA-256 values the validator pins', $pinOk);
+check('the SBOM is a CI artifact, not a committed file', !is_file("{$R}/sbom.cdx.json") || shell_exec('cd ' . escapeshellarg($R) . ' && git ls-files sbom.cdx.json') === '');
+
+echo "Vendored code provenance\n";
+// assets/vendor: every file is listed in SOURCES.json with the SHA-256 it had when compared with the upstream package.
+$src = json_decode($read('assets/vendor/SOURCES.json'), true);
+$listed = [];
+foreach ($src['libraries'] ?? [] as $dir => $lib) {
+    foreach ($lib['files'] ?? [] as $rel => $info) {
+        $listed["{$dir}/{$rel}"] = $info['sha256'] ?? '';
+    }
+}
+$actual = [];
+$it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator("{$R}/assets/vendor", FilesystemIterator::SKIP_DOTS));
+foreach ($it as $f) {
+    $rel = substr($f->getPathname(), strlen("{$R}/assets/vendor/"));
+    if ($rel !== 'SOURCES.json') {
+        $actual[$rel] = hash_file('sha256', $f->getPathname());
+    }
+}
+ksort($listed);
+ksort($actual);
+$changed = array_keys(array_filter($actual, fn($h, $p) => ($listed[$p] ?? null) !== $h, ARRAY_FILTER_USE_BOTH));
+$missing = array_keys(array_diff_key($listed, $actual));
+check('every vendored front-end file matches its recorded upstream hash (assets/vendor/SOURCES.json)', $listed !== [] && $changed === [] && $missing === [],
+    implode(', ', array_slice(array_merge($changed, $missing), 0, 5)));
+check('every vendored library records its licence, package URL and upstream hash',
+    $src['libraries'] !== [] && !array_filter($src['libraries'] ?? [], fn($l) => empty($l['license']) || empty($l['purl']) || (empty($l['source_integrity']) && empty($l['source_sha256'])))
+    && array_keys($src['libraries']) == array_map('basename', glob("{$R}/assets/vendor/*", GLOB_ONLYDIR) ?: []));
+// lib/agit8or-connect: nothing beyond the pinned files, PIN.json itself and the local autoloader (an extra file in src/
+// would be autoloaded without being reviewed). The hashes themselves are checked by tests/agit8or_connect_test.php.
+$pinFiles = json_decode($read('lib/agit8or-connect/PIN.json'), true)['files'] ?? [];
+$extra = [];
+$it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator("{$R}/lib/agit8or-connect", FilesystemIterator::SKIP_DOTS));
+foreach ($it as $f) {
+    $rel = substr($f->getPathname(), strlen("{$R}/lib/agit8or-connect/"));
+    if (!isset($pinFiles[$rel]) && !in_array($rel, ['PIN.json', 'autoload.php'], true)) {
+        $extra[] = $rel;
+    }
+}
+check('lib/agit8or-connect holds only pinned files (plus PIN.json and the autoloader)', $pinFiles !== [] && $extra === [], implode(', ', $extra));
 
 
 echo "Background refresh\n";

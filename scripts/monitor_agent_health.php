@@ -45,8 +45,12 @@ if (count($stuck_commands) > 0) {
     log_error('agent', $alert);
     echo $alert . "\n";
 
-    // Auto-reset commands stuck >30 minutes
-    $reset_stmt = db()->query("UPDATE firewall_commands SET status = 'pending', sent_at = NULL WHERE status = 'sent' AND sent_at < DATE_SUB(NOW(), INTERVAL 30 MINUTE)");
+    // Auto-reset commands stuck >30 minutes - except the ones that cannot report back (a reboot, an agent install or
+    // restart): handing those back to 'pending' redelivers them, and the firewall reboots or reinstalls its agent
+    // again. agent_checkin.php has excluded them since 3.47.0; this reset did not, so it reran them every time a
+    // firewall stayed down for more than half an hour after one.
+    require_once __DIR__ . '/../inc/agent_commands.php';
+    $reset_stmt = db()->query("UPDATE firewall_commands SET status = 'pending', sent_at = NULL WHERE status = 'sent' AND sent_at < DATE_SUB(NOW(), INTERVAL 30 MINUTE) AND NOT " . agent_unacknowledgeable_command_sql());
     $reset_count = $reset_stmt->rowCount();
 
     if ($reset_count > 0) {
@@ -88,29 +92,24 @@ if (count($offline_firewalls) > 0) {
 $required_packages = ['iperf3', 'curl', 'python3'];
 $missing_deps = [];
 
-$stmt = db()->query("SELECT id, hostname FROM firewalls WHERE status IN ('online', 'offline')");
-$firewalls = $stmt->fetchAll(PDO::FETCH_ASSOC);
+// Recent package-check results for the whole fleet in one query (it was one query per firewall; performance review
+// 2026-12-15).
+$dep_stmt = db()->query("
+    SELECT f.hostname, fc.description, fc.result
+    FROM firewall_commands fc
+    JOIN firewalls f ON f.id = fc.firewall_id
+    WHERE f.status IN ('online', 'offline')
+    AND fc.description LIKE 'Check for % package'
+    AND fc.status = 'completed'
+    AND fc.created_at > DATE_SUB(NOW(), INTERVAL 24 HOUR)
+    ORDER BY f.id, fc.created_at DESC
+");
 
-foreach ($firewalls as $fw) {
-    // Check recent command results for package checks
-    $dep_stmt = db()->prepare("
-        SELECT description, result
-        FROM firewall_commands
-        WHERE firewall_id = ?
-        AND description LIKE 'Check for % package'
-        AND status = 'completed'
-        AND created_at > DATE_SUB(NOW(), INTERVAL 24 HOUR)
-        ORDER BY created_at DESC
-    ");
-    $dep_stmt->execute([$fw['id']]);
-    $checks = $dep_stmt->fetchAll(PDO::FETCH_ASSOC);
-
-    foreach ($checks as $check) {
-        if (strpos($check['result'], 'MISSING') !== false) {
-            foreach ($required_packages as $pkg) {
-                if (strpos($check['description'], $pkg) !== false) {
-                    $missing_deps[] = "{$fw['hostname']}: missing $pkg";
-                }
+foreach ($dep_stmt->fetchAll(PDO::FETCH_ASSOC) as $check) {
+    if (strpos((string)$check['result'], 'MISSING') !== false) {
+        foreach ($required_packages as $pkg) {
+            if (strpos($check['description'], $pkg) !== false) {
+                $missing_deps[] = "{$check['hostname']}: missing $pkg";
             }
         }
     }

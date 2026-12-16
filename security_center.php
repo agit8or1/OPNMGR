@@ -23,13 +23,20 @@ try {
 } catch (Throwable $e) {
     $secRows = [];
 }
-$fwq = db()->prepare('SELECT id, customer_id, site_id FROM firewalls WHERE id = ?');
+// The profile of every listed firewall in a fixed number of statements (it was five per firewall). Only the firewalls
+// exposure_fleet() returned (already limited to the user's customer scope) are looked up.
+$profiles = [];
+try {
+    $fwRows = [];
+    foreach (array_chunk(array_map(fn($r) => (int)$r['id'], $secRows), 1000) as $chunk) {
+        $fwq = db()->prepare('SELECT id, customer_id, site_id FROM firewalls WHERE id IN (' . implode(',', array_fill(0, count($chunk), '?')) . ')');
+        $fwq->execute($chunk);
+        $fwRows = array_merge($fwRows, $fwq->fetchAll(PDO::FETCH_ASSOC));
+    }
+    $profiles = security_profiles_for_firewalls($fwRows);
+} catch (Throwable $e) {}
 foreach ($secRows as &$r) {
-    $r['profile'] = null;
-    try {
-        $fwq->execute([(int)$r['id']]);
-        if ($fwRow = $fwq->fetch(PDO::FETCH_ASSOC)) { $r['profile'] = security_profile_for_firewall($fwRow); }
-    } catch (Throwable $e) {}
+    $r['profile'] = $profiles[(int)$r['id']] ?? null;
     $top = null;
     foreach ((json_decode((string)($r['findings'] ?? ''), true)['findings'] ?? []) as $f) {
         if ($top === null || $f['points'] > $top['points']) { $top = $f; }

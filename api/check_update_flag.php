@@ -4,7 +4,7 @@ require_once __DIR__ . '/../inc/agent_auth.php';
 
 header('Content-Type: text/plain');
 $firewall_id = (int)($_GET['firewall_id'] ?? 0);
-$hardware_id = trim($_GET['hardware_id'] ?? '');
+$hardware_id = trim(is_string($_GET['hardware_id'] ?? null) ? $_GET['hardware_id'] : '');
 
 if (!$firewall_id || empty($hardware_id)) {
     echo "0";

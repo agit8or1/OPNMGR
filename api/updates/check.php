@@ -34,21 +34,30 @@ if (!$input || !isset($input['instance_id']) || !isset($input['current_version']
 $instance_id = $input['instance_id'];
 $current_version = $input['current_version'];
 
+// A version is compared as a version, so it must be one: a string of dot-separated numbers with an optional suffix.
+if (!is_string($current_version) || !preg_match('/^\d+(\.\d+){0,3}([-+][A-Za-z0-9.]+)?$/D', $current_version)
+    || !is_scalar($instance_id)) {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'error' => 'Invalid parameters']);
+    exit;
+}
+$instance_id = substr(preg_replace('/[^A-Za-z0-9_.-]/', '', (string)$instance_id), 0, 64);
+
 try {
     // Log the update check
     error_log("Update check from instance: $instance_id, current version: $current_version");
     
-    // Get available updates from database
-    $stmt = db()->prepare("
-        SELECT version, description, created_at as release_date 
-        FROM platform_versions 
-        WHERE status = 'released' 
-        AND version > ? 
-        ORDER BY created_at ASC
+    // Released versions newer than the caller's. Compared with version_compare(): the SQL `version > ?` it replaces
+    // compared strings, so 3.9.0 counted as newer than 3.10.0 and 3.10.0 was never offered to a 3.9.0 instance.
+    $stmt = db()->query("
+        SELECT version, description, created_at as release_date
+        FROM platform_versions
+        WHERE status = 'released'
     ");
-    $stmt->execute([$current_version]);
-    $updates = $stmt->fetchAll();
-    
+    $updates = array_values(array_filter($stmt->fetchAll(PDO::FETCH_ASSOC),
+        fn($u) => version_compare((string)$u['version'], $current_version, '>')));
+    usort($updates, fn($a, $b) => version_compare((string)$a['version'], (string)$b['version']));
+
     // Format updates for response
     $available_updates = [];
     $sequential_order = 1;

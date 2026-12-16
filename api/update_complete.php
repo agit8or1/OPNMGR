@@ -10,7 +10,7 @@ header('Content-Type: application/json');
 
 $input = json_decode(file_get_contents('php://input'), true);
 $firewall_id = (int)($input['firewall_id'] ?? 0);
-$hardware_id = trim($input['hardware_id'] ?? '');
+$hardware_id = trim(is_string($input['hardware_id'] ?? null) ? $input['hardware_id'] : '');
 $success = (bool)($input['success'] ?? false);
 
 

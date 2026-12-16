@@ -39,11 +39,22 @@ $showAll = !empty($_GET['all']);
 $windows = maintenance_list($showAll);
 $covered = maintenance_firewalls_in_window();
 
-$firewalls = db()->query('SELECT id, hostname FROM firewalls ORDER BY hostname')->fetchAll(PDO::FETCH_ASSOC);
-$customers = db()->query('SELECT id, name FROM customers ORDER BY name')->fetchAll(PDO::FETCH_ASSOC);
-$sites = db()->query('SELECT s.id, s.name, c.name AS customer_name
-                        FROM sites s JOIN customers c ON c.id = s.customer_id
-                       ORDER BY c.name, s.name')->fetchAll(PDO::FETCH_ASSOC);
+// Pickers offer only what the user's customer scope covers (inc/scope.php); maintenance_save() enforces it.
+[$fwScope, $fwScopeParams] = scope_sql('customer_id');
+$q = db()->prepare("SELECT id, hostname FROM firewalls WHERE {$fwScope} ORDER BY hostname");
+$q->execute($fwScopeParams);
+$firewalls = $q->fetchAll(PDO::FETCH_ASSOC);
+[$cScope, $cScopeParams] = scope_sql('id');
+$q = db()->prepare("SELECT id, name FROM customers WHERE {$cScope} ORDER BY name");
+$q->execute($cScopeParams);
+$customers = $q->fetchAll(PDO::FETCH_ASSOC);
+[$sScope, $sScopeParams] = scope_sql('s.customer_id');
+$q = db()->prepare("SELECT s.id, s.name, c.name AS customer_name
+                      FROM sites s JOIN customers c ON c.id = s.customer_id
+                     WHERE {$sScope}
+                     ORDER BY c.name, s.name");
+$q->execute($sScopeParams);
+$sites = $q->fetchAll(PDO::FETCH_ASSOC);
 
 function mw_badge(string $status): string {
     return match ($status) {

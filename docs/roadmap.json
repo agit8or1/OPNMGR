@@ -97,14 +97,14 @@
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "not_ready",
       "note": "3.85.0. Fail-closed mode resolution with administrator-acknowledged legacy modes, Agent authentication page and CLI, per-firewall exemptions, enrolment-only responses under require_signed, overlapping credential rotation, a restore guard and signed helper fetches. 3.85.1 adds one-click remediation from the warning banner. Production: the maintainer's installation upgraded through migration 0037 and was switched to require_signed on 2026-12-12 with both OPNsense firewalls checking in signed. Not yet exercised in production: credential rotation, legacy exemptions, enrolment of a new firewall under require_signed, the restore guard; pfSense paths have run on fixtures only.",
       "implementation": ["inc/agent_auth_policy.php", "inc/agent_auth.php", "agent_authentication.php", "scripts/agent_auth_status.php", "database/migrations/0037_agent_auth_secure_default.sql", "docs/AGENT_AUTH_MIGRATION.md"],
-      "tests": ["tests/agent_auth_policy_test.php", "tests/secure_defaults_test.php", "tests/agent_signing_test.php"]
+      "tests": ["tests/agent_auth_policy_test.php", "tests/secure_defaults_test.php", "tests/agent_signing_test.php", "tests/pages_security_test.php"]
     },
     {
       "id": "agent.commands", "category": "agent", "title": "Structured command queue with retry and stuck-command sweep",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
-      "note": "Validated action catalogue; backup upload and firmware commands verified against both production firewalls.",
+      "note": "Validated action catalogue; backup upload and firmware commands verified against both production firewalls. Fixed 2026-12-15: the stuck-command sweep cancelled commands for a firewall offline 24 hours (now 7 days, matching the hold), and monitor_agent_health.php redelivered reboots and agent installs stuck in sent (tests/cron_jobs_test.php).",
       "implementation": ["inc/agent_commands.php", "cron/cleanup_stuck_commands.php"],
-      "tests": ["tests/agent_command_retry_test.php", "tests/command_sweep_test.php", "tests/agent_log_hygiene_test.php"]
+      "tests": ["tests/agent_command_retry_test.php", "tests/command_sweep_test.php", "tests/agent_log_hygiene_test.php", "tests/cron_jobs_test.php"]
     },
     {
       "id": "agent.autoupdate", "category": "agent", "title": "Staged agent rollout and auto-update",
@@ -130,9 +130,16 @@
     {
       "id": "agent.manifest_verify", "category": "agent", "title": "Agent verifies the signed release manifest itself",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "Agent 1.9.5 (published held, never promoted): until then the manager verified the package and the agent ran whatever update command the check-in response carried. The agent now pins the manager's Ed25519 release key (from the installer's OPNMGR_RELEASE_PUBKEY or the first check-in that carries it; never replaced afterwards) and, once pinned, installs an offered update only through self_update.sh: manifest_verify.py checks the manifest signature against the pinned key, refuses a downgrade or same-version reinstall, and checks the package and installer against the manifest before the verified installer runs on the verified package. The manager offers verifying agents only updates its published manifest covers (held as manifest-unverified or release-key-mismatch otherwise); agents 1.9.4 and older keep the update command, which now passes the key for the new installer to pin; a manager without a signing key keeps the old behaviour, and an agent with nothing pinned falls back to it. Not covered: operator-queued update and reinstall commands (they run manager-built shell like every queued command), key rotation (delete the pinned file on the firewall), fresh installs pin on the first check-in rather than in the install command, and an older signed manifest is refused only through the version check. The production manager's downloads/manifest.json is dated 2026-09-18 and lists no 1.9.x package, so it must be re-signed before verifying agents are offered anything. Tested in CI with the real verifier, the real installer in verify-only mode and the real check-in endpoint; never run on an OPNsense device.",
+      "note": "Agent 1.9.5 (published held, never promoted): until then the manager verified the package and the agent ran whatever update command the check-in response carried. The agent now pins the manager's Ed25519 release key (from the installer's OPNMGR_RELEASE_PUBKEY or the first check-in that carries it; never replaced afterwards) and, once pinned, installs an offered update only through self_update.sh: manifest_verify.py checks the manifest signature against the pinned key, refuses a downgrade or same-version reinstall, and checks the package and installer against the manifest before the verified installer runs on the verified package. The manager offers verifying agents only updates its published manifest covers (held as manifest-unverified or release-key-mismatch otherwise); agents 1.9.4 and older keep the update command, which now passes the key for the new installer to pin; a manager without a signing key keeps the old behaviour, and an agent with nothing pinned falls back to it. Not covered: operator-queued update and reinstall commands (they run manager-built shell like every queued command; since agent 1.9.7 the operator agent update verifies the manifest on the firewall too, see agent.gui_update), key rotation (delete the pinned file on the firewall), fresh installs pin on the first check-in rather than in the install command, and an older signed manifest is refused only through the version check. The production manager's downloads/manifest.json is dated 2026-09-18 and lists no 1.9.x package, so it must be re-signed before verifying agents are offered anything. Tested in CI with the real verifier, the real installer in verify-only mode and the real check-in endpoint; never run on an OPNsense device.",
       "implementation": ["plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/manifest_verify.py", "plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/self_update.sh", "plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh", "inc/agent_update.php", "agent_checkin.php", "downloads/plugins/install_opnmanager_agent.sh"],
       "tests": ["tests/agent_manifest_verify_test.php"]
+    },
+    {
+      "id": "agent.gui_update", "category": "agent", "title": "Operator-triggered agent update on tar-installed agents: verified, transactional, honestly recorded",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "GitHub issue #77, found 2026-12 by a user: the Update Agent button and bulk agent update built a script that installed the plugin archive with pkg add -f, verified with pkg query and rolled back with pkg create/pkg add, but the official installer copies the archive into /usr/local without registering a package, so every GUI update of an officially installed agent failed, the rollback could not work, and the failure was recorded as completed (the agent reports every command that does not time out as completed, and the reboot/agent-restart sweep also settled unanswered updates as completed). Fixed with agent 1.9.7 (built, not published or promoted): the command detects the installed format (pkg-registered agents are refused with the reason, unchanged), checks package and installer against the manager-pinned SHA-256, verifies the signed manifest, version and checksums with manifest_verify.py (the installed copy against the pinned key on 1.9.5+, otherwise the copy in the checksum-verified package against the manager key carried in the command; without python3 it says it relies on HTTPS and the pinned checksum), then runs the verified installer, which hands the upgrade to the package's update_apply.sh: lock, journal, exact backup (bytes, modes, owners), staged files renamed into place agent.sh first, on-disk verification, detached restart, commit only when the pid file names a live agent that reports the new version in agent.running, else restore and restart the previous agent; recovery of an interrupted update or rollback at agent start, from the watchdog and before the next update. The same installer path serves the automatic self-update. Manager: inc/agent_update_result.php reads the update's OPNMGR_AGENT_UPDATE marker (FAILED or no marker -> failed, STAGED -> stays sent), and completes the command only when the restarted agent reports result=committed for that command's update id at check-in; a rollback or no confirmation within 20 minutes -> failed; agent update commands are excluded from the reboot settlement and redelivery sweeps. Tested in CI by executing the generated command, the real installer and update_apply.sh with sh against a fake firewall root with fetch/sha256/pkg/service/sysrc/crontab/id stubbed, and the result handling through agent_checkin.php with signed requests. Never run on an OPNsense device: FreeBSD sh, rename semantics across /usr/local, daemon(8) restart timing and the 25-second restart delay inside a live agent are unvalidated. Agents that roll back to a version older than 1.9.7 report no result, so their failed update is recorded by the 20-minute timeout.",
+      "implementation": ["inc/agent_update.php", "inc/agent_update_result.php", "inc/command_results.php", "inc/agent_commands.php", "agent_checkin.php", "api/trigger_agent_update.php", "inc/bulk_ops.php", "downloads/plugins/install_opnmanager_agent.sh", "plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/update_apply.sh", "plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh", "plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/watchdog.sh"],
+      "tests": ["tests/agent_update_tar_test.php"]
     },
     {
       "id": "agent.pfsense", "category": "agent", "title": "pfSense agent package",
@@ -187,16 +194,16 @@
     {
       "id": "backup.scheduled", "category": "backup", "title": "Scheduled configuration backups",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
-      "note": "Nightly backups of both production firewalls with integrity hashes and backup health checks. REGRESSION 2026-11-06 to 2026-12-13: from 3.79.0 the platform gate refused the nightly 'backup_upload' action (never mapped to a capability), so no scheduled backup reached disk for 37 days on either production firewall; the health check saw it but every job was recorded as ok. Fixed in 3.100.1 (action mapped to config.backup; job failures recorded) with tests/job_outcome_test.php. Confirmed on production 2026-12-14: the 01:00 nightly run stored and validated a backup for both firewalls (file sizes and SHA-256 match the recorded values), so readiness is restored.",
+      "note": "Nightly backups of both production firewalls with integrity hashes and backup health checks. REGRESSION 2026-11-06 to 2026-12-13: from 3.79.0 the platform gate refused the nightly 'backup_upload' action (never mapped to a capability), so no scheduled backup reached disk for 37 days on either production firewall; the health check saw it but every job was recorded as ok. Fixed in 3.100.1 (action mapped to config.backup; job failures recorded) with tests/job_outcome_test.php. Confirmed on production 2026-12-14: the 01:00 nightly run stored and validated a backup for both firewalls (file sizes and SHA-256 match the recorded values), so readiness is restored. Test coverage work of 2026-12-15 found the 02:00 second pass (cron/nightly_backups.php) skipped any firewall with a backups row that day, including the row the 01:00 run creates when it queues the upload, so a rejected upload was never retried; it now counts only a stored backup. tests/backup_jobs_test.php runs both jobs as processes and asserts failures are recorded as failures.",
       "implementation": ["cron/nightly_backups.php", "scripts/automated_backup.php", "inc/backup_storage.php", "inc/platform/platform.php"],
-      "tests": ["tests/fleet_test.php", "tests/job_outcome_test.php"]
+      "tests": ["tests/fleet_test.php", "tests/job_outcome_test.php", "tests/backup_jobs_test.php"]
     },
     {
       "id": "backup.retention", "category": "backup", "title": "Backup retention",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "Reports what it would prune; deletion needs --apply.",
+      "note": "Reports what it would prune; deletion needs --apply. Fixed 2026-12-15: the keep-newest floor counted rows with no stored file, so a firewall whose uploads were failing could lose its last real backup; only rows holding a backup count now (tests/backup_jobs_test.php).",
       "implementation": ["cron/prune_backups.php"],
-      "tests": ["tests/backup_retention_test.php"]
+      "tests": ["tests/backup_retention_test.php", "tests/backup_jobs_test.php"]
     },
     {
       "id": "backup.restore", "category": "backup", "title": "Restore a backup to a firewall",
@@ -484,9 +491,9 @@
     {
       "id": "ai.models", "category": "ai", "title": "Provider and model selection",
       "scope": "current", "development": "complete", "testLevel": "unit", "validation": "none", "readiness": "not_ready",
-      "note": "Suggestions, live model discovery and free-text model names.",
+      "note": "Suggestions, live model discovery and free-text model names. Fixed 2026-12-15: ai_settings.php ran toggle, key replacement, provider delete and default selection without a CSRF check, its add form had no token, and a blank key could replace a stored one (tests/pages_admin_test.php).",
       "implementation": ["ai_settings.php", "api/ai_models.php"],
-      "tests": ["tests/ai_model_selection_test.php"]
+      "tests": ["tests/ai_model_selection_test.php", "tests/pages_admin_test.php"]
     },
     {
       "id": "ai.scope", "category": "ai", "title": "AI reports and log analysis honour roles and customer scope",
@@ -576,18 +583,18 @@
     },
     {
       "id": "integ.framework", "category": "integ", "title": "Connector framework for MSPReboot products",
-      "scope": "current", "development": "complete", "testLevel": "unit", "validation": "none", "readiness": "not_ready",
-      "note": "Event routing, outbox and connector base class exist; no MSPReboot product has a connector yet.",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "Event routing, outbox and connector base class exist; no MSPReboot product has a connector yet. Integration level since tests/integrations_pages_test.php: the operator pages (integrations.php, integration_routes.php, integration_deliveries.php), api/integration_test.php and cron/integration_dispatch.php run against the test database with a local endpoint (role, CSRF and customer scope per action, secret masking, validation, retries and dead letters). It found that accepting a changed endpoint address under the hold-until-accepted policy never released deliveries, because the old address stayed the known one; fixed. No real chat or helpdesk system has been used.",
       "implementation": ["inc/integrations/connector_base.php", "inc/integrations/routing.php"],
-      "tests": ["tests/integration_pipeline_test.php"],
+      "tests": ["tests/integration_pipeline_test.php", "tests/integrations_pages_test.php"],
       "docs": "docs/INTEGRATIONS.md"
     },
     {
       "id": "integ.tickets", "category": "integ", "title": "Two-way ticket sync over a signed webhook",
-      "scope": "current", "development": "complete", "testLevel": "unit", "validation": "none", "readiness": "not_ready",
-      "note": "Generic ticketing webhook with HMAC, nonce and a 300-second window; tested against a mock server.",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "Generic ticketing webhook with HMAC, nonce and a 300-second window; tested against a mock server. Integration level since tests/integrations_pages_test.php runs integration_tickets.php, the inbound endpoint and cron/integration_poll.php against the test database. The poll cron died with a fatal error on its first ticket destination (connector classes not loaded); fixed. Not used against a real helpdesk.",
       "implementation": ["integration_tickets.php", "api/integration_inbound.php", "cron/integration_poll.php"],
-      "tests": ["tests/integration_tickets_test.php"],
+      "tests": ["tests/integration_tickets_test.php", "tests/integrations_pages_test.php"],
       "docs": "docs/INTEGRATIONS.md"
     },
     {
@@ -643,9 +650,9 @@
     {
       "id": "api.scheduled_jobs", "category": "api", "title": "Scheduled jobs registry and status page",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "Shows each job's last run and failure. 3.100.1: a job ending with a non-zero exit code was recorded as ok (only PHP fatals counted), which hid five weeks of failed backups; jobs now end through cron_run_exit(), which records the code and a message, and a test fails any recorded job with a bare non-zero exit.",
+      "note": "Shows each job's last run and failure. 3.100.1: a job ending with a non-zero exit code was recorded as ok (only PHP fatals counted), which hid five weeks of failed backups; jobs now end through cron_run_exit(), which records the code and a message, and a test fails any recorded job with a bare non-zero exit. Fixed 2026-12-15: a job that recorded its own outcome with cron_run_finish() had a failure overwritten with ok by the exit handler; its own result now stands (tests/cron_jobs_test.php).",
       "implementation": ["settings_tasks.php", "inc/cron_runs.php"],
-      "tests": ["tests/scheduled_jobs_test.php", "tests/job_outcome_test.php"]
+      "tests": ["tests/scheduled_jobs_test.php", "tests/job_outcome_test.php", "tests/cron_jobs_test.php"]
     },
     {
       "id": "api.approved_commands", "category": "api", "title": "Approved command catalogue",
@@ -742,9 +749,9 @@
     {
       "id": "security.host_fail2ban", "category": "security", "title": "Manager host fail2ban panel",
       "scope": "current", "development": "complete", "testLevel": "unit", "validation": "none", "readiness": "not_ready",
-      "note": "Since 3.82.0 the fail2ban and service wrappers ship in deploy/ and are allowed in sudoers (3.81.3 had dropped them, so the page failed silently); the service wrapper is limited to fail2ban status, restart and reload. Argument checks are tested. Protects the manager, not the firewalls.",
+      "note": "Since 3.82.0 the fail2ban and service wrappers ship in deploy/ and are allowed in sudoers (3.81.3 had dropped them, so the page failed silently); the service wrapper is limited to fail2ban status, restart and reload. Argument checks are tested. Protects the manager, not the firewalls. Fixed 2026-12-15: fail2ban.php called the fail2ban wrapper without sudo (no jails shown, bans never worked) and its service buttons ran nothing while reporting success; restart and reload now run through the service wrapper and the Stop button is gone. Tested with stubbed sudo (tests/pages_admin_test.php).",
       "implementation": ["fail2ban.php", "ajax/fail2ban.php", "deploy/opnmgr-fail2ban-wrapper", "deploy/opnmgr-service-wrapper"],
-      "tests": ["tests/host_wrappers_test.php"]
+      "tests": ["tests/host_wrappers_test.php", "tests/pages_admin_test.php"]
     },
     {
       "id": "ui.dashboard", "category": "ui", "title": "Fleet dashboard and navigation",
@@ -871,7 +878,7 @@
     {
       "id": "testing.static_analysis", "category": "testing", "title": "Static analysis and blocking ShellCheck",
       "scope": "current", "development": "complete", "testLevel": "unit", "validation": "none", "readiness": "not_ready",
-      "note": "3.94.0: a Code assurance CI job runs PHPStan 2.3.7 at level 1 (176 existing findings baselined, 153 since 3.98.0; new ones and stale baseline entries fail), ESLint 10 on first-party JavaScript (clean, blocking), actionlint, and a redacted Gitleaks scan of the tree and of each pull request's commits (17 reviewed false positives allowlisted by exact line shape or fingerprint; a canary is still caught). ShellCheck is blocking against a per-file baseline; it used to end in `|| true`, forced `sh` onto bash scripts, and a malformed directive had stopped it analysing most of agent.sh. PHP is linted on 8.1, 8.2, 8.3, 8.4 and 8.5. Inline JavaScript in PHP pages is not linted; PHPStan level 1 only. See docs/CODE_ASSURANCE.md.",
+      "note": "3.94.0: a Code assurance CI job runs PHPStan 2.3.7 at level 1 (176 existing findings baselined, 153 since 3.98.0; new ones and stale baseline entries fail), ESLint 10 on first-party JavaScript (clean, blocking), actionlint, and a redacted Gitleaks scan of the tree and of each pull request's commits (17 reviewed false positives allowlisted by exact line shape or fingerprint; a canary is still caught). ShellCheck is blocking against a per-file baseline; it used to end in `|| true`, forced `sh` onto bash scripts, and a malformed directive had stopped it analysing most of agent.sh. PHP is linted on 8.1, 8.2, 8.3, 8.4 and 8.5. PHPStan baseline cleared (153 to 0) by fixing the code, and the level raised to 2 with no new suppressions; one real bug found (fail2ban.php never showed its missing-wrapper warning), with a regression test. Inline JavaScript in PHP pages is not linted; PHPStan level 2 (level 3 has 30 open findings). See docs/CODE_ASSURANCE.md.",
       "implementation": ["phpstan.neon.dist", "phpstan-baseline.neon", "eslint.config.mjs", ".gitleaks.toml", "scripts/ci/shellcheck_gate.php", ".github/workflows/ci.yml"],
       "tests": ["tests/code_assurance_test.php"],
       "docs": "docs/CODE_ASSURANCE.md"
@@ -879,17 +886,32 @@
     {
       "id": "testing.supply_chain", "category": "testing", "title": "Dependency monitoring, lockfile checks, SBOM and CI test reports",
       "scope": "current", "development": "complete", "testLevel": "unit", "validation": "none", "readiness": "not_ready",
-      "note": "3.94.0: Dependabot for Composer, npm and GitHub Actions; composer validate --strict and npm ci prove the lockfiles match; a CycloneDX 1.5 SBOM (shipped Composer packages, vendored front-end libraries and SDK, development npm packages marked excluded) is uploaded with every CI run; each database job writes a per-suite report to the job summary and a JUnit artifact, and a suite that crashes is an error, never a pass. npm is development-only and no longer deployed.",
-      "implementation": [".github/dependabot.yml", "scripts/ci/sbom.php", "scripts/ci/step_shell.sh", "scripts/ci/test_report.php", "package.json"],
+      "note": "3.94.0: Dependabot for Composer, npm and GitHub Actions; composer validate --strict and npm ci prove the lockfiles match; a CycloneDX 1.5 SBOM (shipped Composer packages, vendored front-end libraries and SDK, development npm packages marked excluded) is uploaded with every CI run; each database job writes a per-suite report to the job summary and a JUnit artifact, and a suite that crashes is an error, never a pass. npm is development-only and no longer deployed. Supply-chain review (2026-12-15): every GitHub Action is pinned to a full commit SHA resolved from its release tag (checkout and setup-php were on moving tags), every workflow has read-only top-level permissions (ci.yml had none; release.yml granted contents: write to the whole workflow) and CI checkouts do not keep the token; Dependabot waits 14 days before proposing a version (cooldown). The SBOM is validated in CI against the official CycloneDX 1.5 schema (copied with pinned SHA-256s; the validator first proves it rejects known-bad documents), records the agit8or-connect licence and the upstream hash of each vendored front-end library, and is no longer committed (the tracked copy described 3.102.1). assets/vendor/SOURCES.json records each vendored front-end file, compared byte for byte with its npm or GitHub release package; tests/code_assurance_test.php fails on a changed or unlisted file, and on any file in lib/agit8or-connect that PIN.json does not pin.",
+      "implementation": [".github/dependabot.yml", "scripts/ci/sbom.php", "scripts/ci/sbom_validate.mjs", "assets/vendor/SOURCES.json", "scripts/ci/step_shell.sh", "scripts/ci/test_report.php", "package.json"],
       "tests": ["tests/code_assurance_test.php"],
       "docs": "docs/CODE_ASSURANCE.md"
     },
     {
       "id": "testing.performance", "category": "testing", "title": "Performance regression tests (statement counts, bounded pages)",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "3.94.0: profiles real requests at 20 and 200 firewalls. The dashboard sends 28 statements regardless of fleet size and its table stops at the 50 firewalls most in need of attention (886 KB of HTML at 500 firewalls before, 126 KB after); the firewall list went from 2 queries per row (65 statements) to 17; a signed agent check-in sends 28. The map no longer calls ip-api.com and api.ipify.org on every view (cached, 3 lookups per request). Timings are recorded but not asserted.",
-      "implementation": ["tests/runner.php", "dashboard.php", "firewalls.php", "inc/geoip.php", "assets/js/refresh.js"],
-      "tests": ["tests/performance_test.php", "tests/firewall_location_test.php"]
+      "note": "3.94.0: profiles real requests at 20 and 200 firewalls. The dashboard sends 28 statements regardless of fleet size and its table stops at the 50 firewalls most in need of attention (886 KB of HTML at 500 firewalls before, 126 KB after); the firewall list went from 2 queries per row (65 statements) to 17; a signed agent check-in sends 28. The map no longer calls ip-api.com and api.ipify.org on every view (cached, 3 lookups per request). Timings are recorded but not asserted. Performance review 2026-12-15 (docs/PERFORMANCE.md): a reusable seeder (1,000 firewalls, 100 customers, a day of telemetry at the agent cadence, 90 days of events, real configuration backups) and a request benchmark that also lists repeated statements. Fixed what it measured: Security Center 4,519 statements to 24 (batched profile resolution), the alert evaluation from 66,805 statements per run to about 20,000 (31.7 s to 13.2 s), a full check-in from 82 to 57 (one upsert per health section), the agent health monitor from 1,005 to 5, the dashboard's newest-sample query from 1.2 s to 0.05 s and its VPN-role memory from 66 MB to 23 MB, VPN topology matching about twice as fast; migration 0080 adds four indexes (prune, flapping, incident recurrence). tests/perf_fleet_test.php guards the counts at two fleet sizes and proves customer scope and the equivalence of the batched paths. Measured on a shared VM, not on the production installation.",
+      "implementation": ["tests/runner.php", "dashboard.php", "firewalls.php", "inc/geoip.php", "assets/js/refresh.js", "tests/lib/seed_perf_fleet.php", "tests/lib/perf_bench.php", "database/migrations/0080_performance_indexes.sql", "security_center.php", "cron/evaluate_alerts.php"],
+      "tests": ["tests/performance_test.php", "tests/firewall_location_test.php", "tests/perf_fleet_test.php"],
+      "docs": "docs/PERFORMANCE.md"
+    },
+    {
+      "id": "vpn.topology_scale", "category": "vpn", "title": "VPN topology at fleet scale (hundreds to thousands of firewalls)",
+      "scope": "current", "development": "partial", "testLevel": "unit", "validation": "none", "readiness": "not_ready",
+      "note": "Performance review 2026-12-15 (docs/PERFORMANCE.md): the whole-fleet topology compares every pair of endpoints of a protocol, so its cost grows with the square of the fleet: 102 s for 1,000 seeded firewalls, 9.7 s for 300. Matching now skips pairs that cannot score and computes each device's addresses once (54 s and 4.9 s, identical output on the seeded fleet), but it is still quadratic, and collecting the devices still reads about seven rows per firewall. Fine for the current fleet; beyond a few hundred firewalls the page needs candidate indexing (public keys, addresses, tunnel networks, identities) and a batched collection.",
+      "implementation": ["inc/vpn/topology.php", "inc/vpn/collect.php", "api/vpn_topology.php"],
+      "tests": ["tests/vpn_topology_test.php"],
+      "docs": "docs/PERFORMANCE.md"
+    },
+    {
+      "id": "agent.checkin_efficiency", "category": "agent", "title": "Lighter agent check-in on the firewall (fewer processes, cached static data)",
+      "scope": "future", "reason": "Every change is in the agent, and agent releases are held and validated separately; nothing in the current release depends on it.",
+      "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
+      "note": "Estimated from the code, not measured on a firewall (docs/PERFORMANCE.md): each 120 s check-in runs opnsense-update -c and often pkg upgrade -n (health_collect.py already caches the latter for six hours), sends 9 pings of which 6 go to third parties, reads config.xml about eight times, starts 8 to 9 Python interpreters and forks roughly 250 to 400 processes, and resends sections that have not changed. Candidates: reuse the package cache, ping only the manager, parse the response once, cache values derived from config.xml by its modification time, send unchanged sections only when they change."
     },
     {
       "id": "security.ssh_rule_queue", "category": "security", "title": "Temporary SSH rule commands through the shared command queue",
@@ -914,15 +936,15 @@
     },
     {
       "id": "testing.coverage", "category": "testing", "title": "Code coverage reporting",
-      "scope": "current", "development": "complete", "testLevel": "unit", "validation": "none", "readiness": "not_ready",
-      "note": "3.119.0: a CI job runs the security-tests suites under pcov (including the PHP processes the tests start) and publishes a summary and a code-coverage artifact. Reporting only; no minimum threshold.",
-      "implementation": [".github/workflows/ci.yml", "docs/CODE_ASSURANCE.md"],
-      "tests": ["tests/code_assurance_test.php"]
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.119.0: a CI job runs the security-tests suites under pcov (including the PHP processes the tests start) and publishes a summary and a code-coverage artifact. Reporting only; no minimum threshold. Runner fix (after 3.122.0): the clean-install suite failed under coverage because the runner gave it the shared test database; each suite now gets the env of its ci.yml step (the clean-install suite its own database, dropped afterwards), its own TMPDIR and process group, cleaned up after a failure or an interrupt. Suite failures now fail the job; broken collection (pcov not loaded, no data, a suite or its PHP children with no data, a destructive suite on the shared database) fails it too. The clean-install suite's copied manager is measured. The report lists, per area, the application files no suite loads (docs/COVERAGE_GAPS.md). Still reporting only: no minimum threshold. api/ coverage tests (after 3.122.0): five tests/api_*_test.php suites in the security-tests job load all 105 api/ files (62 before) and raise measured api/ line coverage from 43.5% to 59.5% (overall 76.5% to 77.2%, local pcov run); the bugs they found are fixed in the same change.",
+      "implementation": [".github/workflows/ci.yml", "scripts/ci/coverage.php", "scripts/ci/coverage_prepend.php", "docs/CODE_ASSURANCE.md", "docs/COVERAGE_GAPS.md"],
+      "tests": ["tests/code_assurance_test.php", "tests/coverage_runner_test.php"]
     },
     {
       "id": "seccenter.feeds", "category": "seccenter", "title": "Threat intelligence feed engine (download, screen, version, roll back)",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "3.88.0. HTTPS with SSRF pinning and re-validated redirects, size and time caps, conditional GET, per-format parsers, special-use and over-broad prefix screening, empty/malformed/oversized refreshes rejected, large changes held, last-known-good, approve/reject/rollback, stale handling, encrypted credentials redacted from logs, quota. Simulated feed server only; no feed enabled on a real installation yet. 3.119.0: credentials never follow a cross-origin redirect, query-key feeds are not redirected cross-origin, RFC 3986 Location resolution, one deadline per download, secrets redacted from errors.",
+      "note": "3.88.0. HTTPS with SSRF pinning and re-validated redirects, size and time caps, conditional GET, per-format parsers, special-use and over-broad prefix screening, empty/malformed/oversized refreshes rejected, large changes held, last-known-good, approve/reject/rollback, stale handling, encrypted credentials redacted from logs, quota. Simulated feed server only; no feed enabled on a real installation yet. 3.119.0: credentials never follow a cross-origin redirect, query-key feeds are not redirected cross-origin, RFC 3986 Location resolution, one deadline per download, secrets redacted from errors. Issue #102 review (2026-12-15): a held download no longer stores its ETag/Last-Modified or updates last_success_at, so the next request is compared again rather than answered 304 for the held content, and a feed held past its stale limit is treated as stale; identical held content is stored once.",
       "implementation": ["inc/security/feeds.php", "inc/security/net.php", "security_feeds.php", "cron/security_feed_refresh.php", "database/migrations/0040_security_feeds.sql"],
       "tests": ["tests/security_feeds_test.php"],
       "docs": "docs/SECURITY_CENTER.md"
@@ -930,7 +952,7 @@
     {
       "id": "seccenter.feed_catalog", "category": "seccenter", "title": "Built-in feed catalog with licensing information",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "3.88.0. Spamhaus DROP v4/v6, Feodo Tracker, Tor exits, DShield, ET Open compromised, FireHOL level 1, AbuseIPDB; all disabled, enabling needs a recorded terms confirmation. URLhaus (Auth-Key since Oct 2026) and MaxMind GeoLite2 are not built in.",
+      "note": "3.88.0. Spamhaus DROP v4/v6, Feodo Tracker, Tor exits, DShield, ET Open compromised, FireHOL level 1, AbuseIPDB; all disabled, enabling needs a recorded terms confirmation. URLhaus (Auth-Key since Oct 2026) and MaxMind GeoLite2 are not built in. 2026-12-15 (issue #102): NetAPI compromised IPs (48-hour honeypot list, CC BY 4.0 with an attribution link) added disabled, with catalog defaults applied on insert only (hourly, stale after 24 hours and then not used); evaluated in docs/feeds/NETAPI_EVALUATION.md from one read-only download, never enabled anywhere.",
       "implementation": ["inc/security/feeds.php"],
       "tests": ["tests/security_feeds_test.php"],
       "docs": "docs/SECURITY_CENTER.md"

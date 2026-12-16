@@ -1,0 +1,191 @@
+{
+    "_comment": "Provenance of the front-end libraries vendored in assets/vendor/. Each file was compared byte for byte with the published upstream package (the npm registry tarball, whose integrity npm verifies, or the Inter GitHub release archive) on 2026-12-15; \"from\" is the file's path inside that package. tests/code_assurance_test.php fails when a vendored file is missing, changed or not listed here; scripts/ci/sbom.php reads the licence, package URL and upstream hash from this file. When updating a library, replace its directory with the upstream files and record the new hashes.",
+    "libraries": {
+        "bootstrap-5.3.8": {
+            "name": "bootstrap",
+            "version": "5.3.8",
+            "license": "MIT",
+            "purl": "pkg:npm/bootstrap@5.3.8",
+            "source": "https://registry.npmjs.org/bootstrap/-/bootstrap-5.3.8.tgz",
+            "source_integrity": "sha512-HP1SZDqaLDPwsNiqRqi5NcP0SSXciX2s9E+RyqJIIqGo+vJeN5AJVM98CXmW/Wux0nQ5L7jeWUdplCEf0Ee+tg==",
+            "files": {
+                "css/bootstrap.min.css": {
+                    "sha256": "d85327d99c7a3ee1f9b5d0500d1370acea3ad2db39c163c2f51f232baedbdede",
+                    "from": "dist/css/bootstrap.min.css"
+                },
+                "js/bootstrap.bundle.min.js": {
+                    "sha256": "e4fd49181388c48ec5040bd3fe66f57c29c8e67fcd8502b3354b96ec7ab47cc7",
+                    "from": "dist/js/bootstrap.bundle.min.js"
+                },
+                "LICENSE": {
+                    "sha256": "4620c84ad5ce8602ff65640ed6b7c8b78ebb9e036584f0ebc1ccc88206a4bb51",
+                    "from": "LICENSE"
+                }
+            }
+        },
+        "chartjs-4.5.1": {
+            "name": "chart.js",
+            "version": "4.5.1",
+            "license": "MIT",
+            "purl": "pkg:npm/chart.js@4.5.1",
+            "source": "https://registry.npmjs.org/chart.js/-/chart.js-4.5.1.tgz",
+            "source_integrity": "sha512-GIjfiT9dbmHRiYi6Nl2yFCq7kkwdkp1W/lp2J99rX0yo9tgJGn3lKQATztIjb5tVtevcBtIdICNWqlq5+E8/Pw==",
+            "files": {
+                "chart.umd.min.js": {
+                    "sha256": "48444a82d4edcb5bec0f1965faacdde18d9c17db3063d042abada2f705c9f54a",
+                    "from": "dist/chart.umd.min.js"
+                },
+                "LICENSE.md": {
+                    "sha256": "41a84aa2caba645f966a18d9c2056b73e6d3a81d80bc0046bc0011a2634d4cce",
+                    "from": "LICENSE.md"
+                }
+            }
+        },
+        "fontawesome-6.7.2": {
+            "name": "@fortawesome/fontawesome-free",
+            "version": "6.7.2",
+            "license": "MIT AND OFL-1.1 AND CC-BY-4.0",
+            "purl": "pkg:npm/%40fortawesome/fontawesome-free@6.7.2",
+            "source": "https://registry.npmjs.org/@fortawesome/fontawesome-free/-/fontawesome-free-6.7.2.tgz",
+            "source_integrity": "sha512-JUOtgFW6k9u4Y+xeIaEiLr3+cjoUPiAuLXoyKOJSia6Duzb7pq+A76P9ZdPDoAoxHdHzq6gE9/jKBGXlZT8FbA==",
+            "files": {
+                "css/all.min.css": {
+                    "sha256": "74005d7c17d4a02f2f25404ec0655d9bc2fdaa53166874c87d7b7eec69d9088a",
+                    "from": "css/all.min.css"
+                },
+                "LICENSE.txt": {
+                    "sha256": "9b914eae88817d63b576eab5aafde7068c7a1abae125d7cdfb034f1da43a9afc",
+                    "from": "LICENSE.txt"
+                },
+                "webfonts/fa-brands-400.woff2": {
+                    "sha256": "d7236a19bf23cbb2027280e8f51dc99d6c45976a2ed60de73382b034b18a2b68",
+                    "from": "webfonts/fa-brands-400.woff2"
+                },
+                "webfonts/fa-regular-400.woff2": {
+                    "sha256": "e3456d1283b9d75337a773dfd147bf908fd02c01b4bf48576d8603a69b13cbe5",
+                    "from": "webfonts/fa-regular-400.woff2"
+                },
+                "webfonts/fa-solid-900.woff2": {
+                    "sha256": "aa75998623a391e61c6901794ace832e3ecdd288b56d608f21bea0411acc0b8e",
+                    "from": "webfonts/fa-solid-900.woff2"
+                },
+                "webfonts/fa-v4compatibility.woff2": {
+                    "sha256": "0ce9033c69dc714f5f45ef9bf17d55e4c46bcdfad6799a4e92b38e7781bf86bd",
+                    "from": "webfonts/fa-v4compatibility.woff2"
+                }
+            }
+        },
+        "gridstack-14.1.1": {
+            "name": "gridstack",
+            "version": "14.1.1",
+            "license": "MIT",
+            "purl": "pkg:npm/gridstack@14.1.1",
+            "source": "https://registry.npmjs.org/gridstack/-/gridstack-14.1.1.tgz",
+            "source_integrity": "sha512-7oxosr/htheY2QCgONtyMt/lQAS0z/34aQpib7X/VEDTWsINIiJQ/aI7+yVAvoW1GI7BhRBlbo/gXlXhLM/LOg==",
+            "files": {
+                "gridstack-all.js": {
+                    "sha256": "83667b6e2baea97c4cd01f365c5858231192eb1a0ba45ee82af6f11d096aac9f",
+                    "from": "dist/gridstack-all.js"
+                },
+                "gridstack.min.css": {
+                    "sha256": "74efc82159c5e8d28cb2cebd9f912be9d728bb07fa83896a6b62f4a843207126",
+                    "from": "dist/gridstack.min.css"
+                },
+                "LICENSE": {
+                    "sha256": "699f41ea8adc362300e41bf712a6f10455dab5d0ed365af8f9fa57a3a1a151f6",
+                    "from": "LICENSE"
+                }
+            }
+        },
+        "inter-4.1": {
+            "name": "inter",
+            "version": "4.1",
+            "license": "OFL-1.1",
+            "purl": "pkg:github/rsms/inter@v4.1",
+            "source": "https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip",
+            "source_sha256": "9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e",
+            "files": {
+                "InterVariable-Italic.woff2": {
+                    "sha256": "e564f652916db6c139570fefb9524a77c4d48f30c92928de9db19b6b5c7a262a",
+                    "from": "web/InterVariable-Italic.woff2"
+                },
+                "InterVariable.woff2": {
+                    "sha256": "693b77d4f32ee9b8bfc995589b5fad5e99adf2832738661f5402f9978429a8e3",
+                    "from": "web/InterVariable.woff2"
+                },
+                "LICENSE.txt": {
+                    "sha256": "262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a",
+                    "from": "LICENSE.txt"
+                }
+            }
+        },
+        "leaflet-1.9.4": {
+            "name": "leaflet",
+            "version": "1.9.4",
+            "license": "BSD-2-Clause",
+            "purl": "pkg:npm/leaflet@1.9.4",
+            "source": "https://registry.npmjs.org/leaflet/-/leaflet-1.9.4.tgz",
+            "source_integrity": "sha512-nxS1ynzJOmOlHp+iL3FyWqK89GtNL8U8rvlMOsQdTTssxZwCXh8N2NB3GDQOL+YR3XnWyZAxwQixURb+FA74PA==",
+            "files": {
+                "images/layers-2x.png": {
+                    "sha256": "066daca850d8ffbef007af00b06eac0015728dee279c51f3cb6c716df7c42edf",
+                    "from": "dist/images/layers-2x.png"
+                },
+                "images/layers.png": {
+                    "sha256": "1dbbe9d028e292f36fcba8f8b3a28d5e8932754fc2215b9ac69e4cdecf5107c6",
+                    "from": "dist/images/layers.png"
+                },
+                "images/marker-icon-2x.png": {
+                    "sha256": "00179c4c1ee830d3a108412ae0d294f55776cfeb085c60129a39aa6fc4ae2528",
+                    "from": "dist/images/marker-icon-2x.png"
+                },
+                "images/marker-icon.png": {
+                    "sha256": "574c3a5cca85f4114085b6841596d62f00d7c892c7b03f28cbfa301deb1dc437",
+                    "from": "dist/images/marker-icon.png"
+                },
+                "images/marker-shadow.png": {
+                    "sha256": "264f5c640339f042dd729062cfc04c17f8ea0f29882b538e3848ed8f10edb4da",
+                    "from": "dist/images/marker-shadow.png"
+                },
+                "leaflet.css": {
+                    "sha256": "a7837102824184820dfa198d1ebcd109ff6d0ff9a2672a074b9a1b4d147d04c6",
+                    "from": "dist/leaflet.css"
+                },
+                "leaflet.js": {
+                    "sha256": "db49d009c841f5ca34a888c96511ae936fd9f5533e90d8b2c4d57596f4e5641a",
+                    "from": "dist/leaflet.js"
+                },
+                "LICENSE": {
+                    "sha256": "53e8dc25862014e4324741ca18fbe3611e11d42ef69f59f86ea8c5389647d4cb",
+                    "from": "LICENSE"
+                }
+            }
+        },
+        "markercluster-1.5.3": {
+            "name": "leaflet.markercluster",
+            "version": "1.5.3",
+            "license": "MIT",
+            "purl": "pkg:npm/leaflet.markercluster@1.5.3",
+            "source": "https://registry.npmjs.org/leaflet.markercluster/-/leaflet.markercluster-1.5.3.tgz",
+            "source_integrity": "sha512-vPTw/Bndq7eQHjLBVlWpnGeLa3t+3zGiuM7fJwCkiMFq+nmRuG3RI3f7f4N4TDX7T4NpbAXpR2+NTRSEGfCSeA==",
+            "files": {
+                "leaflet.markercluster.js": {
+                    "sha256": "1e4e1d22972a3926f48598e0caf14e3fe7049835d428a344fed4f9e3665b3508",
+                    "from": "dist/leaflet.markercluster.js"
+                },
+                "MarkerCluster.css": {
+                    "sha256": "614dea0a98ff3f4ead74f04918f6b1d1b9ba435c25b5fc23b21a394d1e3e4d87",
+                    "from": "dist/MarkerCluster.css"
+                },
+                "MarkerCluster.Default.css": {
+                    "sha256": "61258232d98d64dc2a7b1e02130d67421bc5b9bda5994eef70228ff97570c170",
+                    "from": "dist/MarkerCluster.Default.css"
+                },
+                "MIT-LICENCE.txt": {
+                    "sha256": "3133dacd38250bd1f524d8166cc60a016a382522e062fce143691c65bf5e4b3d",
+                    "from": "MIT-LICENCE.txt"
+                }
+            }
+        }
+    }
+}

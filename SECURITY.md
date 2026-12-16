@@ -188,9 +188,10 @@ be read, requires an explicit confirmation flag, and always records the
 command text, the user, the source IP, the target firewall and the timestamp in the audit
 log before the agent ever sees it.
 
-`queue_firewall_command()` is the intended path into `firewall_commands`, and records the
-audit entry. Some older endpoints still insert fixed command text directly; the agent
-check-in re-applies the platform gate at delivery, so they cannot bypass it.
+Since 3.110.2 `queue_firewall_command()` is the only code that inserts into
+`firewall_commands`, and it records the audit entry; `tests/command_queue_routing_test.php`
+scans every tracked PHP file and fails CI on any other insert. The agent check-in also
+re-applies the platform gate at delivery.
 
 ## Roles
 
@@ -220,10 +221,42 @@ before it runs:
    (`OPNMGR_RELEASE_SIGNING_KEY`).
 3. The agent fetches the manifest over HTTPS, verifies the signature against a pinned
    public key, then verifies the artifact's SHA-256 against the manifest.
-4. Installation is atomic, keeps the previous package, verifies the resulting version and
-   that the agent starts, and rolls back if either check fails.
+4. Installation of an upgrade (agent 1.9.7+, `update_apply.sh`) backs up the exact files it
+   replaces (bytes, modes, owners), swaps each file atomically, restarts the agent detached,
+   and commits only when the new agent is running and reports the new version; otherwise it
+   restores the backup. A journal lets an interrupted update or rollback be finished or rolled
+   back at the next agent start, watchdog run or update. One update runs at a time (lock).
 
 Every verification failure is fatal. There is no fallback to installing unverified bytes.
+
+**Officially installed agents are not FreeBSD packages (GitHub issue #77).** The official
+installer extracts the plugin archive and copies it into `/usr/local`; nothing is registered
+with `pkg`. Until the fix for issue #77 (agent 1.9.7) the manager's update command (Update Agent on the firewall page, bulk
+agent update) installed with `pkg add`, verified with `pkg query` and rolled back with
+`pkg create`/`pkg add`, so it failed on every officially installed agent, and the failure was
+recorded as completed. It now detects the installed format: a tar-installed agent is upgraded
+through the verified installer and `update_apply.sh` (the same path the automatic self-update
+uses); an agent registered with `pkg` is refused with the reason and left unchanged, because the
+manager publishes the archive, not a package. The command verifies the package and installer
+against the SHA-256 the manager pinned into it, then the signed manifest with
+`manifest_verify.py` - the agent's own copy (1.9.5+) against the release key pinned on the
+firewall, or, for older agents, the copy inside the checksum-verified package against the
+manager's public key carried in the command (the trust anchor is then the manager-pinned
+checksum and the manager's key, not a key pinned on the device). Without `python3` it says so
+and relies on HTTPS and the pinned checksum. Downgrades and same-version reinstalls are refused.
+
+The command is recorded as **completed only after a verified start**: the update prints a final
+`OPNMGR_AGENT_UPDATE:` marker; `FAILED` (or no marker) is recorded as failed, `STAGED` keeps the
+command open, and the restarted agent (1.9.7+) reports the finaliser's result at check-in
+(`agent_update_result`). `committed` for that command's update id completes it; a rollback, or no
+confirmation within 20 minutes, fails it (`inc/agent_update_result.php`). Agent update commands
+are excluded from the reboot/agent-restart settlement and from redelivery. Tested by
+`tests/agent_update_tar_test.php`, which runs the generated command and the agent scripts with
+`sh` against a fake firewall root with FreeBSD tools stubbed; not yet run on an OPNsense device.
+Files the update never touches: `/usr/local/etc/opnmanager_hardware_id`,
+`opnmanager_api_key`, `opnmanager_api_secret`, `opnmanager_release_pubkey`, everything under
+`/var/db/opnmanager_agent` other than its update journal, and the agent's settings in
+`/conf/config.xml` and `rc.conf`.
 
 ```bash
 php scripts/sign_release.php --generate-key   # one-time
@@ -231,11 +264,15 @@ php scripts/sign_release.php --publish        # after changing artifacts
 php scripts/sign_release.php --verify
 ```
 
-Where a firewall's `openssl` cannot verify Ed25519, the installer says so explicitly and
-relies on HTTPS plus the server-pinned SHA-256 — it never silently claims to have verified
-a signature it could not check.
+Where a firewall cannot verify Ed25519 (no `python3` for `manifest_verify.py`), the update
+says so explicitly and relies on HTTPS plus the server-pinned SHA-256 — it never silently
+claims to have verified a signature it could not check.
 
-**Which path an update takes.** Steps 3 and 4 describe the agent from 1.9.5 on. It pins the
+**Which path an update takes.** Steps 3 and 4 describe the agent from 1.9.5 on. 1.9.5 and
+later are published *held*: CI runs the verification against a simulated firewall, but no
+real firewall has installed an update this way yet (roadmap `agent.manifest_verify`,
+validation: none). Until a firewall runs 1.9.5 or later, its updates take the older path
+described under *Not covered* below. It pins the
 manager's release public key (`/usr/local/etc/opnmanager_release_pubkey`, written by the
 installer from `OPNMGR_RELEASE_PUBKEY` or from the first check-in that carries it, and never
 replaced by the manager afterwards). Once a key is pinned, an update offered at check-in is
@@ -251,7 +288,9 @@ Not covered, by design of compatibility: agents 1.9.4 and older (they run the ma
 update command, which carries the SHA-256 the manager verified and, now, the key for the new
 installer to pin); a manager with no release signing key (no key is ever pinned, and agents
 keep that path); and update or reinstall commands an operator queues, which run
-manager-built shell like every queued command. A rotated signing key is refused by every
+manager-built shell like every queued command (since agent 1.9.7 the operator's agent update
+verifies the signed manifest on the firewall as described above, but the script that does so is
+still the manager's). A rotated signing key is refused by every
 agent that pinned the old one until the pinned file is deleted on the firewall.
 
 ---
@@ -287,8 +326,14 @@ like a missing one everywhere (groups page, firewall list, dashboard and bulk-op
 holds only that customer's firewalls, members are only added from the acting user's scope (a set with one bad target is
 refused as a whole), fleet-wide groups are for unrestricted users only, and a member that later moves to another
 customer hides the group from that customer's scoped users until it is removed. Changes need `group.manage`.
+Maintenance windows (they suppress alerts), policy deployments and update campaigns follow the same rule: a scoped user
+creates, sees, cancels or drives them only when every firewall they cover is in scope; firewalls without a customer are
+outside every scoped user's scope ([second review of 2026-12-15](docs/SECURITY_REVIEW_2026-12-15b.md)).
+`tests/endpoint_authz_test.php` fails when a staff page reads firewall rows without a scope helper, unless it is
+administrator-only or listed with its reason.
 Regression suites: `tests/scope_api_test.php`, `tests/scope_lists_test.php`, `tests/scope_pages_test.php`,
-`tests/vpn_design_isolation_test.php`, `tests/emergency_block_test.php`, `tests/firewall_groups_test.php`.
+`tests/vpn_design_isolation_test.php`, `tests/emergency_block_test.php`, `tests/firewall_groups_test.php`,
+`tests/security_review_b_test.php`.
 
 Configuration search and the drift view never display or match secret values (`inc/config_secrets.php`), for any role.
 
@@ -372,6 +417,13 @@ of include order.
 Without it, `scripts/` and `cron/` live inside the document root and are matched by
 `location ~ \.php$`.
 
+On Apache, `deploy/apache-opnmgr-hardening.conf` holds the same rules (included by the example virtual host
+`deploy/apache-opnmanager.conf`); without one of the two, `.env`, `keys/` and `backups/` are downloadable.
+
+**File ownership.** The application tree stays owned by root (or the administrator account), never by the web server
+user: `deploy/sudoers-opnsense-manager` lets www-data run PHP scripts from it as root. www-data writes only to its data
+directories (`keys/`, `backups/`, `diagnostics/`, `logs/`, `packages/`, `downloads/plugins/`).
+
 **Application.** `inc/cli_guard.php` refuses any request whose entry point is a
 maintenance script, applied across `scripts/` and `cron/`. It only rejects direct
 execution, so files that web pages legitimately `require_once` keep working.
@@ -418,7 +470,11 @@ and similar are replaced with `[redacted]` before the row is written.
 
 ---
 
-## What to do after installing 3.12.0
+## After upgrading from a release older than 3.12.0
+
+These steps date from 3.12.0, which introduced encryption at rest and signed agent updates.
+A clean install does them through the installer; an installation upgraded from before 3.12.0
+needs them once:
 
 ```bash
 php scripts/generate_master_key.php     # back up the key it prints
@@ -426,9 +482,11 @@ php scripts/sign_release.php --generate-key
 php scripts/migrate.php
 php scripts/encrypt_secrets.php
 php scripts/cleanup_legacy_endpoints.php
-php tests/security_test.php
 ```
 
-Then install the nginx snippet, and once `php scripts/agent_auth_status.php` shows
-every firewall as `signed`, move to `require_signed` (see
-[docs/AGENT_AUTH_MIGRATION.md](docs/AGENT_AUTH_MIGRATION.md)).
+Then install the nginx snippet. Clean installs have started in `require_signed` since
+3.85.0; an older installation that stored a weaker mode keeps it, with a warning banner,
+until `php scripts/agent_auth_status.php` shows every firewall as `signed` and an
+administrator switches (see [docs/AGENT_AUTH_MIGRATION.md](docs/AGENT_AUTH_MIGRATION.md)).
+The regression suites refuse any database not named `opnsense_fw_test*`; run them against a
+test database (`tests/lib/make_test_db.sh`), never against the installation's own.

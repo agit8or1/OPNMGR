@@ -191,7 +191,7 @@ T::ok($mine && $x->query('port', $mine)->item(0)->textContent === '51830' && $x-
 $peerUuids = explode(',', $x->query('peers', $mine)->item(0)->textContent);
 T::eq(2, count($peerUuids), 'the server lists its two clients');
 $alice = $x->query('//OPNsense/wireguard/client/clients/client[name="Alice Laptop"]')->item(0);
-T::ok($alice && in_array($alice->getAttribute('uuid'), $peerUuids, true) && $x->query('tunneladdress', $alice)->item(0)->textContent === '10.66.0.2/32'
+T::ok($alice instanceof DOMElement && in_array($alice->getAttribute('uuid'), $peerUuids, true) && $x->query('tunneladdress', $alice)->item(0)->textContent === '10.66.0.2/32'
       && $x->query('psk', $alice)->item(0)->textContent === $psk1 && $x->query('pubkey', $alice)->item(0)->textContent === $peerRow['public_key'],
       'client: key, preshared key, /32 address, attached to the server');
 $rulesXml = $p['xml'];

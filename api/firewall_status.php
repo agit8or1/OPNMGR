@@ -9,7 +9,7 @@ require_once __DIR__ . '/../inc/agent_auth.php';
 header('Content-Type: application/json');
 
 $firewall_id = (int)($_GET['id'] ?? ($_GET['firewall_id'] ?? 0));
-$hardware_id = trim($_GET['hardware_id'] ?? '');
+$hardware_id = trim(is_string($_GET['hardware_id'] ?? null) ? $_GET['hardware_id'] : '');
 
 // Centralised agent authentication: identity resolution, hardware_id pinning,
 // API key verification and HMAC signature checking all live in inc/agent_auth.php.

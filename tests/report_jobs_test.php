@@ -44,13 +44,13 @@ $custA = mk('INSERT INTO customers (name, timezone) VALUES (?,?)', ['Alpha Corp'
 $custB = mk('INSERT INTO customers (name, timezone) VALUES (?,?)', ['Bravo Ltd', 'America/New_York']);
 $siteA1 = mk('INSERT INTO sites (customer_id, name, timezone) VALUES (?,?,?)', [$custA, 'HQ', 'America/New_York']);
 $siteA2 = mk('INSERT INTO sites (customer_id, name, timezone) VALUES (?,?,?)', [$custA, 'Branch', 'America/New_York']);
-function mkfw(string $host, int $cust, ?int $site): int {
+function report_mkfw(string $host, int $cust, ?int $site): int {
     return mk("INSERT INTO firewalls (hostname, ip_address, hardware_id, status, customer_id, site_id, enrolled_at, checkin_interval, last_checkin)
                VALUES (?,?,?,?,?,?, '2026-01-01 00:00:00', 180, '2026-03-09 11:59:00')", [$host, '198.51.100.9', bin2hex(random_bytes(8)), 'online', $cust, $site]);
 }
-$fwA1 = mkfw('alpha-hq', $custA, $siteA1);
-$fwA2 = mkfw('alpha-branch', $custA, $siteA2);
-$fwB1 = mkfw('bravo-secret-fw', $custB, null);
+$fwA1 = report_mkfw('alpha-hq', $custA, $siteA1);
+$fwA2 = report_mkfw('alpha-branch', $custA, $siteA2);
+$fwB1 = report_mkfw('bravo-secret-fw', $custB, null);
 
 // ---- telemetry for the DST day 2026-03-08 (23 h) -------------------------------------------------
 $dayStart = nyts('2026-03-08 00:00'); $dayEnd = nyts('2026-03-09 00:00');
@@ -75,7 +75,7 @@ $NOW = nyts('2026-03-09 12:00');
 
 $spec = fn(array $o = []) => $o + ['report_type' => 'customer', 'scope_id' => $custA,
     'period' => ['preset' => 'custom', 'from' => '2026-03-08', 'to' => '2026-03-08'], 'pdf' => false];
-$as = function (?string $role, array $customers = []) use ($custA) {
+$as = function (?string $role, array $customers = []) {
     $_SESSION = [];
     if ($role) { $_SESSION = ['user_id' => 4242, 'username' => 'tester', 'role' => $role]; }
     db()->exec('DELETE FROM user_customer_scopes');
@@ -262,7 +262,7 @@ T::eq('2026-03-02 00:00', substr($sp['period']['label'], 0, 16), 'weekly schedul
 T::eq('2026-03-09 00:00', substr($sp['period']['label'], 20, 16), '... ending Mon 2026-03-09');
 
 $events = [];
-if (!function_exists('integration_emit')) { function integration_emit(string $t, array $c): void { $GLOBALS['__emitted'][] = [$t, $c]; } }
+if (!function_exists('integration_emit')) { function integration_emit(string $t, array $c): ?string { $GLOBALS['__emitted'][] = [$t, $c]; return null; } }
 mk('INSERT INTO report_recipients (customer_id, email, name) VALUES (?,?,?)', [$custA, 'owner@alpha.example', 'Owner']);
 $sent = [];
 report_hook('mail', function ($to, $subject, $html) use (&$sent) { $sent[] = [$to, $subject, $html]; return ['success' => true]; });

@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.123.0.
+-- Generated from the reference installation for OPNManager v3.123.1.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -228,7 +228,8 @@ CREATE TABLE IF NOT EXISTS `alert_incidents` (
   KEY `idx_firewall` (`firewall_id`),
   KEY `idx_customer` (`customer_id`),
   KEY `idx_first_seen` (`first_seen_at`),
-  KEY `idx_severity` (`severity`)
+  KEY `idx_severity` (`severity`),
+  KEY `idx_dedupe_source_status` (`dedupe_source`,`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -1415,7 +1416,8 @@ CREATE TABLE IF NOT EXISTS `firewall_gateway_events` (
   `occurred_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `idx_fw_time` (`firewall_id`,`occurred_at`),
-  KEY `idx_gateway` (`firewall_id`,`gateway_name`)
+  KEY `idx_gateway` (`firewall_id`,`gateway_name`),
+  KEY `idx_occurred_at` (`occurred_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -1478,6 +1480,7 @@ CREATE TABLE IF NOT EXISTS `firewall_latency` (
   `measured_at` timestamp NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `idx_firewall_time` (`firewall_id`,`measured_at`),
+  KEY `idx_measured_at` (`measured_at`),
   CONSTRAINT `firewall_latency_ibfk_1` FOREIGN KEY (`firewall_id`) REFERENCES `firewalls` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -1597,6 +1600,7 @@ CREATE TABLE IF NOT EXISTS `firewall_system_stats` (
   `cpu_percent` decimal(5,1) DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_firewall_time` (`firewall_id`,`recorded_at`),
+  KEY `idx_recorded_at` (`recorded_at`),
   CONSTRAINT `firewall_system_stats_ibfk_1` FOREIGN KEY (`firewall_id`) REFERENCES `firewalls` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -3845,4 +3849,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0071_a
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0073_sso_oidc.sql', 'f38383f0bb70ac856db1a2a6e42d67af1d3ee30a7aa4bad1c04a8e3266bd8b13');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0074_api_write.sql', 'aef97426153dfce6b7167652d16204ae814ab0572f3768ebaaf70d1a798ed59a');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0076_firewall_acme_secrets.sql', '77f70f810f4b1669d5217b9976d0da7b0290ea5d9bb263ddf003b25f37a5cfcd');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0080_performance_indexes.sql', '482bc67c50350ccab16bacc6f68342d20e47b542363d4bc90ea57e72f67b86ca');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

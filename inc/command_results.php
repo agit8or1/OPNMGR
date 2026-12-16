@@ -17,6 +17,7 @@
  */
 
 require_once __DIR__ . '/audit.php';
+require_once __DIR__ . '/agent_update_result.php';
 
 if (!defined('COMMAND_TERMINAL_STATES')) {
     /** States after which a further result report is rejected. */
@@ -106,7 +107,7 @@ if (!function_exists('record_agent_command_result')) {
 
         // --- ownership -------------------------------------------------------
         $stmt = db()->prepare(
-            'SELECT id, firewall_id, command, command_type, action, description, status
+            'SELECT id, firewall_id, command, command_type, action, parameters, description, status
                FROM firewall_commands
               WHERE id = ?'
         );
@@ -164,21 +165,44 @@ if (!function_exists('record_agent_command_result')) {
             $decoded = substr($decoded, 0, 262144) . "\n\n[output truncated by OPNMGR at 256 KB]";
         }
 
+        // --- agent updates: the outcome comes from what the update did --------
+        // (GitHub issue #77) An agent reports every command that does not time
+        // out as completed, so a failed agent update was recorded as completed.
+        // inc/agent_update_result.php reads the update's own marker instead: a
+        // failure is failed, and an update installed on disk stays 'sent' until
+        // the new agent confirms it started (agent_update_settle()).
+        $updateOutcome = null;
+        if (($command['action'] ?? '') === 'agent_update') {
+            $updateOutcome = agent_update_command_outcome($command, $normalized, $decoded);
+            $normalized = $updateOutcome['status'];
+            $decoded .= "\n\n=== OPNManager ===\n" . $updateOutcome['note'];
+        }
+
         // --- store -----------------------------------------------------------
         // firewall_id in the WHERE clause as a second, independent guard.
         $update = db()->prepare(
             'UPDATE firewall_commands
-                SET status = ?, result = ?, completed_at = NOW()
+                SET status = ?, result = ?, completed_at = IF(? = \'sent\', NULL, NOW())
               WHERE id = ? AND firewall_id = ? AND status NOT IN (?, ?, ?)'
         );
         $update->execute(array_merge(
-            [$normalized, $decoded, $commandId, $firewallId],
+            [$normalized, $decoded, $normalized, $commandId, $firewallId],
             COMMAND_TERMINAL_STATES
         ));
 
         if ($update->rowCount() === 0) {
             // Lost a race with a concurrent report.
             return $fail(409, 'Command already finalised');
+        }
+
+        if ($updateOutcome !== null) {
+            audit_log_agent($normalized === 'sent' ? 'agent.update.staged' : 'agent.update.failed', $firewallId, [
+                'success'     => $normalized === 'sent',
+                'object_type' => 'command',
+                'object_id'   => (string)$commandId,
+                'message'     => substr($updateOutcome['note'], 0, 500),
+                'metadata'    => ['marker' => $updateOutcome['marker'], 'reported_status' => $status],
+            ]);
         }
 
         audit_log_agent('command.result', $firewallId, [

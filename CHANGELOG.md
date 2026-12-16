@@ -6,6 +6,52 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.124.0
+**Released**: December 15, 2026 | **Agent**: v1.9.7 (published, held) | **pfSense agent**: v1.0.2
+
+Remediation of the 2026-12-15 security and code audit. Details: [docs/SECURITY_REVIEW_2026-12-15b.md](docs/SECURITY_REVIEW_2026-12-15b.md),
+[docs/CODE_ASSURANCE.md](docs/CODE_ASSURANCE.md), [docs/COVERAGE_GAPS.md](docs/COVERAGE_GAPS.md),
+[docs/PERFORMANCE.md](docs/PERFORMANCE.md), [docs/ISSUE_77_RESOLUTION.md](docs/ISSUE_77_RESOLUTION.md),
+[docs/feeds/NETAPI_EVALUATION.md](docs/feeds/NETAPI_EVALUATION.md).
+
+### Security
+- Proxy queue stored the operator's manager session cookie and CSRF token and let technicians read and answer
+  administrators' requests (session takeover); headers are filtered and requests are owner-only.
+- Stored/reflected XSS: AI report analysis, network tools output, AI settings attributes.
+- `api/ssh_install_agent.php`: option injection through the SSH user (`-oProxyCommand`), password off `ps`.
+- Customer scope: maintenance windows, policy deployments and assignments, campaigns with unassigned firewalls,
+  tunnel/update status, health monitor actions, Connect mappings; `get_user.php` no longer returns secrets;
+  `ajax/certbot_log.php` admin-only; `api/tunnel_reset.php` CSRF on GET actions; webhook nonce signed.
+- Apache deny rules for `.env`, `keys/` and `backups/` (README installs); production nginx unaffected.
+- `endpoint_authz_test` now fails any page that reads firewall rows without a scope helper, and any GET action whose
+  CSRF check only runs on POST. 14 findings, 5 high; all fixed with regression tests.
+
+### Fixed
+- Issue #77: GUI agent updates used `pkg add` on tar-installed agents and recorded failures as completed. Agent
+  1.9.7 ships `update_apply.sh` (lock, journal, exact backup, atomic swap, verified restart, rollback, recovery);
+  the manager verifies checksums and the signed manifest before running it and records completed only on the
+  agent's confirmation. Published held.
+- Backups, Fail2Ban, AI settings, alerts settings, cron job outcomes, command sweeps, telemetry pruning,
+  integrations, update checks, logging, "Update All", firewall deletion, agent input handling, the in-app update's
+  rsync exclusions: see the in-app changelog. About 40 defects found by the new coverage suites.
+
+### Quality and supply chain
+- PHPStan baseline 153 -> 0, level 1 -> 2. ShellCheck stays at 0.
+- Coverage runner: isolated clean-install database, child-process coverage, cleanup on failure, non-zero exit on
+  broken collection; session warnings traced to a real bootstrap bug (fixed). Coverage 76.2% -> see docs.
+- GitHub Actions SHA-pinned, `permissions: contents: read`, no persisted credentials; Dependabot cooldown; SBOM
+  validated against CycloneDX 1.5; vendored assets have recorded sources; licences reviewed.
+
+### Performance
+- Security Center, alert evaluation, check-in, agent health monitor, dashboard memory, VPN topology matching;
+  migration 0080 (indexes). Measurements in docs/PERFORMANCE.md.
+
+### Feeds
+- NetAPI compromised-IP feed in the catalogue, disabled by default (issue #102 evaluation). Held refreshes keep the
+  active ETag and staleness.
+
+---
+
 ## Version 3.123.1
 **Released**: December 15, 2026 | **Agent**: v1.9.6 | **pfSense agent**: v1.0.2
 

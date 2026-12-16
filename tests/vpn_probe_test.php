@@ -20,7 +20,7 @@ register_shutdown_function(function () use (&$made) {
     db()->exec("UPDATE settings SET value = '30' WHERE name = 'vpn_probe_rate_user_per_hour'");
     db()->exec("UPDATE settings SET value = '20' WHERE name = 'vpn_probe_rate_firewall_per_hour'");
 });
-function mkfw(string $family, ?string $verified = 'now'): array {
+function probe_fw(string $family, ?string $verified = 'now'): array {
     global $made;
     db()->prepare('INSERT INTO firewalls (hostname, ip_address, hardware_id, status, platform_family, platform_edition, platform_os_version, platform_verified_at)
                    VALUES (?,?,?,"online",?,?,?,?)')
@@ -74,7 +74,7 @@ T::ok(validate_action_params('vpn_probe', ['method' => 'tcp', 'target' => '10.0.
 // ===========================================================================
 T::group('Commands on each platform');
 
-$opn = mkfw('opnsense'); $pf = mkfw('pfsense'); $unk = mkfw('');
+$opn = probe_fw('opnsense'); $pf = probe_fw('pfsense'); $unk = probe_fw('');
 $pr = ['method' => 'icmp', 'target' => '10.10.0.5', 'source' => '10.20.0.1'];
 foreach ([['OPNsense', $opn], ['pfSense', $pf]] as [$lbl, $fw]) {
     $c = build_structured_command('vpn_probe', $pr, $fw);
@@ -115,7 +115,7 @@ T::ok($s['ok'] && $s['fallback'] && $s['address'] === '10.99.0.2' && $s['warning
 T::group('Queueing, coordinated legs, rate limiting');
 
 // A two-firewall IPsec tunnel with mirrored selectors, both managed.
-$fa = mkfw('opnsense'); $fb = mkfw('pfsense');
+$fa = probe_fw('opnsense'); $fb = probe_fw('pfsense');
 $wanA = '198.51.100.201'; $wanB = '198.51.100.202';
 $da = dev($fa, '10.1.0.1', $wanA, ['ipsec' => ['phase1' => [$p1($wanB)], 'phase2' => [$p2('10.1.0.0/24', '10.2.0.0/24')], 'connections' => []]]);
 $db = dev($fb, '10.2.0.1', $wanB, ['ipsec' => ['phase1' => [$p1($wanA)], 'phase2' => [$p2('10.2.0.0/24', '10.1.0.0/24')], 'connections' => []]]);

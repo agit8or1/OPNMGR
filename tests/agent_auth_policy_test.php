@@ -30,7 +30,7 @@ register_shutdown_function(function () use (&$made, $restoreMode) {
 });
 
 /** A firewall with known credentials. $signs: has signed before. */
-function fw(string $tag, bool $confirmed = true, bool $signs = true, bool $withKey = true): array {
+function auth_fw(string $tag, bool $confirmed = true, bool $signs = true, bool $withKey = true): array {
     global $made;
     $hw = md5('aap-' . $tag . random_bytes(6));
     $key = opnmgr_random_secret(32);
@@ -88,7 +88,7 @@ db()->exec("DELETE FROM settings WHERE name IN ('agent_auth_mode','agent_auth_mo
 $p = agent_auth_policy(true);
 T::ok($p['mode'] === 'require_signed' && $p['status'] === 'missing', 'no row: require_signed enforced, reported missing');
 T::ok(str_contains($p['message'], 'agent_auth_status.php --set-mode'), 'the message says how to fix it');
-$legacy = fw('missing', true, false);
+$legacy = auth_fw('missing', true, false);
 $r = checkin($legacy, ['sign' => false]);
 T::eq(401, $r['status'], 'an unsigned legacy check-in is refused with no row');
 $v = agent_auth_validate_config();
@@ -160,7 +160,7 @@ T::eq('', agent_auth_status_banner(), 'no banner once require_signed is configur
 
 // ===========================================================================
 T::group('Valid signed authentication');
-$good = fw('good');
+$good = auth_fw('good');
 $r = checkin($good);
 T::ok($r['status'] === 200 && ($r['json']['success'] ?? false), 'a signed check-in is accepted under require_signed');
 T::eq('require_signed', $r['json']['auth_policy']['mode'] ?? null, 'response states the policy');
@@ -184,14 +184,14 @@ T::eq(200, checkin($good, ['nonce' => $n])['status'], 'first use of a nonce acce
 T::eq(401, checkin($good, ['nonce' => $n])['status'], 'replayed nonce refused');
 
 T::group('Device identity mismatch');
-$other = fw('other');
+$other = auth_fw('other');
 T::eq(401, checkin($good, ['secret' => $other['secret']])['status'], "signed with another firewall's secret: refused");
 T::eq(401, checkin($good, ['key' => $other['key'], 'secret' => $other['secret']])['status'], "another firewall's key and secret: refused");
 T::eq(403, checkin($good, ['hw' => md5('spoof')])['status'], 'wrong hardware_id: refused');
 
 // ===========================================================================
 T::group('Legacy inventory and exemptions');
-$hwonly = fw('hwonly', false, false);
+$hwonly = auth_fw('hwonly', false, false);
 $inv = array_column(agent_auth_inventory(), null, 'id');
 T::eq('hardware_id_only', $inv[$hwonly['id']]['method'] ?? null, 'a never-confirmed agent is hardware_id_only');
 T::eq('api_key_only', $inv[$legacy['id']]['method'] ?? null, 'a key-only agent is api_key_only (legacy)');
@@ -228,7 +228,7 @@ $newFw = ['id' => $newId, 'hw' => $newHw, 'key' => $creds['api_key'] ?? '', 'sec
 $r = checkin($newFw);
 T::ok($r['status'] === 200 && empty($r['json']['enrolment_only']), 'its next, signed check-in is a full check-in');
 
-$stale = fw('stale', false, false, false);   // enrolled long ago, no key, never signed
+$stale = auth_fw('stale', false, false, false);   // enrolled long ago, no key, never signed
 $r = checkin($stale, ['sign' => false, 'key' => '']);
 T::eq(401, $r['status'], 'unprovisioned legacy firewall outside any window: refused');
 T::eq(null, db()->query("SELECT agent_api_key FROM firewalls WHERE id = {$stale['id']}")->fetchColumn() ?: null, 'and no credentials were provisioned');
@@ -238,7 +238,7 @@ T::eq(401, $r['status'], 'enrolment exception applies to the check-in only, not 
 
 // ===========================================================================
 T::group('Key rotation');
-$rot = fw('rot');
+$rot = auth_fw('rot');
 T::ok(agent_auth_request_rotation($rot['id'], 'tester')['ok'], 'rotation requested');
 $r = checkin($rot);
 $nk = $r['json']['agent_credentials']['api_key'] ?? '';
@@ -254,7 +254,7 @@ T::eq(0, (int)db()->query("SELECT COUNT(*) FROM firewalls WHERE id = {$rot['id']
 T::eq(401, checkin($rot)['status'], 'the old pair no longer authenticates');
 T::eq(200, checkin($new)['status'], 'the new pair keeps working');
 T::ok((int)db()->query("SELECT COUNT(*) FROM audit_log WHERE action = 'agent.credentials.rotated' AND firewall_id = {$rot['id']}")->fetchColumn() === 1, 'rotation audited');
-$rot2 = fw('rot2');
+$rot2 = auth_fw('rot2');
 agent_auth_request_rotation($rot2['id'], 'tester');
 agent_auth_cancel_rotation($rot2['id'], 'tester');
 T::eq(200, checkin($rot2)['status'], 'cancelled rotation leaves the current pair working');
@@ -363,7 +363,7 @@ exec('rm -rf ' . escapeshellarg($dir));
 
 // ===========================================================================
 T::group('Failures are logged without credentials');
-$lf = fw('logs');
+$lf = auth_fw('logs');
 $wrongKey = opnmgr_random_secret(32);
 $r1 = checkin($lf, ['key' => $wrongKey]);
 $r2 = checkin($lf, ['secret' => 'bad']);

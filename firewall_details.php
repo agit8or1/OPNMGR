@@ -155,7 +155,7 @@ try {
 // Flatten the JSON columns once, here, rather than in the markup.
 $log_threat_items = [];
 $log_ip_items = [];
-foreach (($log_analysis_rows ?? []) as $r) {
+foreach ($log_analysis_rows as $r) {
     foreach (['active_threats' => &$log_threat_items, 'suspicious_ips' => &$log_ip_items] as $col => &$bucket) {
         $decoded = json_decode((string) ($r[$col] ?? ''), true);
         if (!is_array($decoded)) { continue; }

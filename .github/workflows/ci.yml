@@ -6,18 +6,24 @@ on:
   pull_request:
     branches: [main]
 
+# Least privilege: the token can only read the repository. No CI job pushes, comments, writes checks or publishes;
+# artifacts are uploaded with the runner's own credentials. tests/code_assurance_test.php pins this.
+permissions:
+  contents: read
+
 jobs:
   php-lint:
     name: PHP syntax
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           # Roadmap reconciliation reads the commits being merged.
           fetch-depth: 0
 
       - name: Set up PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.3'
           extensions: pdo_mysql, sodium, openssl, xml, gd
@@ -62,9 +68,11 @@ jobs:
     name: Composer validate and audit
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.3'
           coverage: none
@@ -100,7 +108,9 @@ jobs:
     name: ShellCheck
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Pinned and verified, so finding counts do not drift with the runner image.
       - name: Install ShellCheck 0.10.0
@@ -115,7 +125,7 @@ jobs:
       - name: Check shell scripts and the agent
         run: php scripts/ci/shellcheck_gate.php --shellcheck="$RUNNER_TEMP/shellcheck-v0.10.0/shellcheck"
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.3'
           extensions: sodium, openssl, posix
@@ -138,9 +148,11 @@ jobs:
         # 8.1 is the declared minimum (composer.json); 8.3 is linted in "PHP syntax" and runs the suites.
         php: ['8.1', '8.2', '8.4', '8.5']
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: ${{ matrix.php }}
           coverage: none
@@ -154,11 +166,12 @@ jobs:
     name: Code assurance
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.3'
           extensions: xmlwriter
@@ -190,8 +203,8 @@ jobs:
           tar -xzf gitleaks.tgz gitleaks
           tar -xzf actionlint.tgz actionlint
 
-      # Level 1 (undefined functions, classes, variables, wrong argument counts). Existing findings are in
-      # phpstan-baseline.neon; a new one fails, and so does a baseline entry that no longer matches.
+      # Level 2 (undefined functions, classes, variables, methods, wrong argument counts, invalid operations on known
+      # types). phpstan-baseline.neon is empty; a new finding fails, and so does a baseline entry that no longer matches.
       - name: PHPStan
         run: php -d memory_limit=2G "$RUNNER_TEMP/phpstan.phar" analyse -c phpstan.neon.dist --no-progress --error-format=github
 
@@ -218,6 +231,11 @@ jobs:
 
       - name: Software bill of materials (CycloneDX)
         run: php scripts/ci/sbom.php "$RUNNER_TEMP/opnmanager-sbom.cdx.json"
+
+      # Against the official CycloneDX 1.5 JSON schema (copied with pinned SHA-256s into scripts/ci/cyclonedx/). The
+      # validator first proves it rejects known-bad documents, so a broken check cannot report a valid SBOM.
+      - name: Validate the SBOM against the CycloneDX 1.5 schema
+        run: node scripts/ci/sbom_validate.mjs "$RUNNER_TEMP/opnmanager-sbom.cdx.json"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -252,9 +270,11 @@ jobs:
         shell: bash scripts/ci/step_shell.sh {0}
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.3'
           extensions: pdo_mysql, sodium, openssl, xml, xmlwriter, gd
@@ -439,6 +459,13 @@ jobs:
       # per-firewall queries, bounded HTML, and ceilings that fail on a regression.
       - name: Performance suite
         run: php tests/performance_test.php
+
+      # Seeded-fleet guards (tests/lib/seed_perf_fleet.php, docs/PERFORMANCE.md): Security Center, the agent check-in and
+      # the agent health monitor do not grow with the fleet or with the objects reported, the alert evaluation stays
+      # under a per-firewall budget, batched profile and VPN-role resolution equal the per-firewall paths, scope holds,
+      # and migration 0080's indexes serve the prune queries.
+      - name: Seeded fleet performance suite
+        run: php tests/perf_fleet_test.php
 
       # Customizable dashboard (3.103.0): widget registry, strict layout validation, per-user layouts with revision
       # checks and ownership, recovery of unreadable layouts, templates (versions, roles, locks), scoped widget data,
@@ -735,6 +762,13 @@ jobs:
       - name: Agent manifest verification suite
         run: php tests/agent_manifest_verify_test.php
 
+      # GitHub issue #77: the GUI agent update on officially installed (tar) agents. Runs the generated update
+      # command, the real installer and update_apply.sh with sh against a fake firewall root (FreeBSD tools stubbed):
+      # upgrade, pkg-registered refusal, rollback to exact bytes and modes, bad signature, checksum mismatch,
+      # downgrade, interrupted install and rollback, concurrency, and FAILED/COMPLETED recording via agent_checkin.php.
+      - name: Agent update (tar install, transactional) suite
+        run: php tests/agent_update_tar_test.php
+
       # No secret is stored in plaintext because the master key is unusable.
       - name: Master key refusal suite
         run: php tests/crypto_refusal_test.php
@@ -809,6 +843,11 @@ jobs:
           php tests/integration_pipeline_test.php
           php tests/integration_tickets_test.php
 
+      # Integration screens and cron jobs end to end: role, CSRF and customer scope on every page and action, secret
+      # masking, validation, delivery retries and dead letters, endpoint-address acceptance, the status poller.
+      - name: Integration pages and cron suite
+        run: php tests/integrations_pages_test.php
+
       - name: AI scan suites
         run: |
           php tests/ai_scan_findings_test.php
@@ -867,11 +906,59 @@ jobs:
       - name: Customer scope on id-taking API endpoints; internal catalogue actions
         run: php tests/scope_api_test.php
 
+      # Second source review of 2026-12-15 (docs/SECURITY_REVIEW_2026-12-15b.md): proxy queue credentials, GET CSRF on
+      # tunnel reset, inbound webhook replay, ssh option injection, XSS from firewall/model output, maintenance windows,
+      # policy deployments, campaigns and fleet status endpoints in customer scope, Apache deny rules.
+      - name: Security review 2026-12-15b regression suite
+        run: php tests/security_review_b_test.php
+
+      # api/ endpoint coverage (docs/COVERAGE_GAPS.md): each endpoint driven anonymously, per role and in customer scope,
+      # with CSRF, input validation, output shape and no secrets in output. Agent endpoints are signed as the agent
+      # signs (replay, stale clock, wrong secret, another firewall's id). Host programs are PATH stand-ins.
+      - name: api/ agent-facing endpoints
+        run: php tests/api_agent_endpoints_test.php
+      - name: api/ administration queue and staff readers
+        run: php tests/api_admin_queue_test.php
+      - name: api/ host-command endpoints (tunnels, SSH install, nginx)
+        run: php tests/api_host_commands_test.php
+      - name: api/ GeoIP, updates and backups
+        run: php tests/api_geoip_updates_backups_test.php
+      - name: api/ administrative actions and settings tests
+        run: php tests/api_admin_actions_test.php
+      # Coverage of pages and jobs no suite loaded (docs/COVERAGE_GAPS.md): sign-in, second factor, logout and
+      # session limits over real HTTP; agent authentication and Security Center pages per role and customer scope.
+      - name: Sign-in, session and second-factor flows
+        run: php tests/auth_flows_test.php
+      - name: Agent authentication and Security Center pages
+        run: php tests/pages_security_test.php
+      # Admin pages (alerts, AI settings secrets and CSRF, fail2ban, PDF, logs, settings) and firewall configuration
+      # pages: roles, CSRF, customer scope on ids, stubbed shell-outs.
+      - name: Admin pages suite
+        run: php tests/pages_admin_test.php
+      - name: Firewall configuration pages suite
+        run: php tests/pages_firewall_config_test.php
+      # Backup jobs run as real processes with stub binaries: failures are recorded as failures, the nightly retry,
+      # retention floor, delete/restore endpoints. Cron jobs and maintenance scripts likewise.
+      - name: Backup jobs suite
+        run: php tests/backup_jobs_test.php
+      - name: Cron jobs suite
+        run: php tests/cron_jobs_test.php
+
       # Public REST API v1 (api.public): bearer tokens only (hash stored, shown once, password + 2FA to create),
       # expiry, revocation, deactivated users, customer scope (byte-identical 404s), current role and scope per
       # request, no session authority, no secrets in output, rate limits, pagination bounds, spec = routes.
       - name: Public API suite
         run: php tests/public_api_test.php
+
+      # Connect outbound address policy, Connect front controller and Quick Connect callback, the legacy update
+      # endpoints (version order, SQL quoting, input validation) and public API library edges.
+      - name: Connect and update endpoint suite
+        run: php tests/inc_connect_public_api_test.php
+
+      # inc/ files no other suite loads: enrollment key, SSH host key options, firmware API client, agent scheduler,
+      # documentation change records, AI scan widget, retired includes.
+      - name: Library files without other coverage
+        run: php tests/inc_unloaded_files_test.php
 
       - name: Branding logo is re-encoded and stored, never written to the web root (3.84.0)
         run: php tests/branding_logo_test.php
@@ -958,9 +1045,11 @@ jobs:
           --health-interval=10s --health-timeout=5s --health-retries=10
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.3'
           extensions: pdo_mysql, sodium, openssl, xml, xmlwriter, gd
@@ -994,8 +1083,17 @@ jobs:
             | mysql
           php scripts/migrate.php
 
+      # The runner itself: broken collection fails, the clean-install suite gets its own database, cleanup runs
+      # when a suite fails or the runner is interrupted, child PHP processes are measured.
+      - name: Coverage runner suite
+        env:
+          OPNMGR_TEST_MYSQL: mysql
+        run: php tests/coverage_runner_test.php
+
+      # Exit 1: a suite failed. Exit 2: the collection is broken (pcov not loaded, no data, a suite or its PHP
+      # children left none, a destructive suite on the shared database). Either fails the job.
       - name: Run the suites under pcov
-        run: php scripts/ci/coverage.php run --out="$RUNNER_TEMP/coverage" --job=security-tests --summary="$GITHUB_STEP_SUMMARY"
+        run: php scripts/ci/coverage.php run --out="$RUNNER_TEMP/coverage" --job=security-tests --summary="$GITHUB_STEP_SUMMARY" --gaps="$RUNNER_TEMP/coverage/coverage-gaps.md"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -1004,6 +1102,7 @@ jobs:
           path: |
             ${{ runner.temp }}/coverage/coverage.json
             ${{ runner.temp }}/coverage/suites.json
+            ${{ runner.temp }}/coverage/coverage-gaps.md
           if-no-files-found: ignore
           retention-days: 30
 
@@ -1037,11 +1136,12 @@ jobs:
         shell: bash scripts/ci/step_shell.sh {0}
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.3'
           extensions: pdo_mysql, sodium, openssl, xml, gd

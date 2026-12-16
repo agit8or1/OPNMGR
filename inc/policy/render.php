@@ -1861,7 +1861,7 @@ if (!function_exists('policy_plan_management_path')) {
             if ($o['kind'] === 'alias') { $tplAlias[strtolower($o['name'])] = $o; }
         }
         $mgmtPorts = ['22', '80', '443', '8443'];
-        $matches = function (string $ep, string $ip) use ($tplAlias, $configAliases): bool {
+        $matches = function (string $ep, string $ip) use ($tplAlias): bool {
             if ($ep === 'any' || str_starts_with($ep, 'net:') || $ep === 'self') {
                 return $ep !== 'self';
             }

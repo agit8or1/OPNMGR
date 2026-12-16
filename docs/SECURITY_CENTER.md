@@ -54,6 +54,11 @@ the API key field, version history and the refresh history.
    | added + removed entries exceed the feed's change limit (50% by default) | **held** for an administrator; the active dataset stays in use |
    | otherwise | new version becomes **active** |
 
+   A held download does not count as a successful refresh of the active dataset: the feed's *last success* (which
+   staleness is measured from) and its conditional-GET validators stay those of the active data, so the next request
+   is downloaded and compared again instead of being answered with 304. The same held content is stored once, however
+   often it is downloaded again.
+
 5. **Version.** Every accepted or held download is a numbered version. The newest 10 (`security_feed_versions_kept`)
    are kept; the active version is never removed. **Approve** activates a held version; **Roll back to this**
    re-activates an earlier one. Both are audited.
@@ -61,7 +66,10 @@ the API key field, version history and the refresh history.
 Failures (network errors, HTTP errors, rate limiting, rejected refreshes) back off exponentially, up to the feed's
 normal interval, and are listed in the feed's history. A feed whose last success is older than *Stale after* (72
 hours) is **stale**: by default its last-known-good dataset stays in use; choose *Stop using the data* to suspend it
-instead. Built-in feeds have a minimum refresh interval that respects the provider's published limits.
+instead. Built-in feeds have a minimum refresh interval that respects the provider's published limits. A built-in
+feed may ship its own limits where the defaults do not suit it (the NetAPI list, which only covers the last 48 hours,
+is stale after 24 hours and then stops being used); they apply when the feed is first added, and an administrator's
+later changes are kept.
 
 Credentials (API keys) are stored encrypted, never shown again, and removed from every error message, history entry
 and audit record. A credential in a URL query string is also redacted from errors.
@@ -70,7 +78,7 @@ and audit record. A credential in a URL query string is also redacted from error
 
 Every built-in feed ships **disabled**. Enabling one requires an administrator to confirm that the feed's terms
 permit their use; the confirmation is recorded. The table summarises what each provider's own pages said when
-checked on 2026-12-12. **It is not legal advice.** "Redistribution" means a central server re-serving the data to
+checked on 2026-12-12 (NetAPI: 2026-12-15). **It is not legal advice.** "Redistribution" means a central server re-serving the data to
 many customers' firewalls, which is how enforcement would deliver it.
 
 | Feed | Data | Commercial use | Central redistribution | Notes |
@@ -82,6 +90,7 @@ many customers' firewalls, which is how enforcement would deliver it.
 | Proofpoint ET Open compromised hosts | IPv4 | no licence on the file | unclear | At most hourly. |
 | FireHOL level 1 | IPv4/CIDR | inherits its sources | unclear | Includes bogons (refused by OPNManager's screening) and DShield data. |
 | AbuseIPDB blacklist | IPv4/IPv6 + confidence | paid plan required | not allowed | API key required; free plan 5 downloads a day; one organisation per account. |
+| NetAPI compromised IPs (48 hours) | IPv4 | CC BY 4.0 | CC BY 4.0 | Data by [NetAPI](https://netapi.com/compromised-ips/), CC BY 4.0: credit NetAPI with an active link to that page wherever the data is shown or shared. Addresses that attacked NetAPI's honeypots in the last 48 hours, regenerated hourly; refreshed hourly, stale after 24 hours and then not used. Evaluation: [docs/feeds/NETAPI_EVALUATION.md](feeds/NETAPI_EVALUATION.md). |
 
 Not built in:
 

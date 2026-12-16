@@ -84,7 +84,7 @@ $fixed    = [];
 /**
  * Check one derived reference, optionally rewriting it.
  */
-function check(string $file, string $pattern, string $expected, string $label,
+function check_reference(string $file, string $pattern, string $expected, string $label,
                callable $replace, bool $fix, array &$problems, array &$fixed): void {
     if (!is_file($file)) {
         return;
@@ -116,7 +116,7 @@ function check(string $file, string $pattern, string $expected, string $label,
 }
 
 // --- README badge -----------------------------------------------------------
-check(
+check_reference(
     $root . '/README.md',
     '/badge\/version-([0-9][^-]*)-blue/',
     $appVersion,
@@ -126,7 +126,7 @@ check(
     $fix, $problems, $fixed
 );
 
-check(
+check_reference(
     $root . '/README.md',
     '/\*\*Agent\*\*: v([0-9][0-9.]*)/',
     $agentVersion,
@@ -135,7 +135,7 @@ check(
     $fix, $problems, $fixed
 );
 
-check(
+check_reference(
     $root . '/README.md',
     '/\[!\[v([0-9][0-9.]*)\]/',
     $appVersion,
@@ -149,7 +149,7 @@ check(
 // "CI enforces these ... so no reference in the tree can drift out of step" -
 // so the one paragraph asserting the guarantee was the paragraph drifting. Both
 // sat at 3.29.0 through two releases.
-check(
+check_reference(
     $root . '/README.md',
     '/\| Application \| ([0-9][0-9.]*) \|/',
     $appVersion,
@@ -161,7 +161,7 @@ check(
 // The Agent row of that same table was uncovered too, and drifted three agent
 // releases behind (1.6.2 while 1.6.5 was published) - the exact failure the
 // comment above describes, one row lower.
-check(
+check_reference(
     $root . '/README.md',
     '/\| Agent \| v([0-9][0-9.]*) \|/',
     $agentVersion,
@@ -170,7 +170,7 @@ check(
     $fix, $problems, $fixed
 );
 
-check(
+check_reference(
     $root . '/README.md',
     '/enforces these against `VERSION` and the published artifact \x{2014} application ([0-9][0-9.]*),/u',
     $appVersion,
@@ -183,7 +183,7 @@ check(
 // APP_VERSION already reads the VERSION file. AGENT_VERSION is the single
 // constant for the newest installable agent (LATEST_AGENT_VERSION in
 // inc/agent_version.php is just an alias of it) and must match the release.
-check(
+check_reference(
     $root . '/inc/version.php',
     "/define\('AGENT_VERSION',\s*'([^']+)'\)/",
     $agentVersion,
@@ -193,7 +193,7 @@ check(
 );
 
 // --- installer + release manifest -------------------------------------------
-check(
+check_reference(
     $root . '/downloads/plugins/install_opnmanager_agent.sh',
     '/^PLUGIN_VERSION="([^"]+)"/m',
     $agentVersion,
@@ -202,7 +202,7 @@ check(
     $fix, $problems, $fixed
 );
 
-check(
+check_reference(
     $root . '/downloads/AGENT_VERSION.txt',
     '/^\s*(\S+)\s*$/',
     $agentVersion,
@@ -322,7 +322,7 @@ if ($haveReleases && $agentSourceVersion !== ''
 }
 
 // --- CHANGELOG --------------------------------------------------------------
-check(
+check_reference(
     $root . '/CHANGELOG.md',
     '/^## Version ([0-9][0-9.]*)/m',
     $appVersion,
@@ -336,7 +336,7 @@ check(
 // "what's new" on their own installation. It drifted seven releases behind
 // VERSION before this check existed, and the 3.21 line went missing before
 // that, so the file-based CHANGELOG check alone was demonstrably not enough.
-check(
+check_reference(
     $root . '/inc/version.php',
     "/'version'\s*=>\s*'([0-9][0-9.]*)'/",
     $appVersion,

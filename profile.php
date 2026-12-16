@@ -101,7 +101,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     'message' => 'API access not created: password confirmation failed']);
                 $message = 'Your password was not correct. No token was created.';
                 $message_type = 'danger';
-            } elseif (!empty($user_data['totp_secret']) && !auth_totp_consume((int)$user_data['id'], (string)$user_data['totp_secret'], $code)) {
+            } elseif (!empty($user_data['totp_secret']) && !auth_totp_consume((int)$user_data['id'], (string)opnmgr_decrypt((string)$user_data['totp_secret']), $code)) {
                 audit_log('api_token.create', ['success' => false, 'object_type' => 'user', 'object_id' => (string)$user_data['id'],
                     'message' => 'API access not created: two-factor confirmation failed']);
                 $message = 'The two-factor code was not accepted. No token was created.';

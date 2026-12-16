@@ -46,7 +46,7 @@ if ($firewall_id) {
     $params[] = $firewall_id;
 }
 
-$where_clause = !empty($where) ? "WHERE " . implode(" AND ", $where) : "";
+$where_clause = "WHERE " . implode(" AND ", $where);
 
 // Get all reports
 $reports = db()->prepare("
@@ -469,7 +469,9 @@ $stats = $stats->fetch();
                         <div class="surface-sunken report-full">
                             <?php
                             // Format the report for better readability
-                            $report = $current_report['full_report'];
+                            // The model's own text, which can repeat whatever the firewall's configuration and logs
+                            // contained: escaped first, then the few markdown forms below are turned into tags.
+                            $report = htmlspecialchars((string)$current_report['full_report'], ENT_QUOTES);
 
                             // Convert markdown-like headers to HTML
                             $report = preg_replace('/^### (.+)$/m', '<h4>$1</h4>', $report);

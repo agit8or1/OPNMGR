@@ -13,6 +13,7 @@
  */
 
 require_once __DIR__ . '/inc/bootstrap.php';
+require_once __DIR__ . '/inc/request_queue.php';
 requireLogin();
 requireAdmin();
 
@@ -41,12 +42,9 @@ $client_id = 'proxy_' . uniqid() . '_' . mt_rand(1000, 9999);
 
 // Get request details
 $method = $_SERVER['REQUEST_METHOD'];
-$headers = [];
-foreach (getallheaders() as $key => $value) {
-    if (!in_array(strtolower($key), ['host', 'connection', 'content-length'])) {
-        $headers[$key] = $value;
-    }
-}
+// Never the operator's manager session cookie, CSRF token or other credentials: the queued request is handed to the
+// firewall's agent (inc/request_queue.php).
+$headers = request_queue_forwardable_headers(getallheaders());
 $body = file_get_contents('php://input');
 
 // Log request
@@ -86,7 +84,7 @@ while ((time() - $start_time) < $max_wait) {
     } elseif ($request['status'] === 'failed') {
         log_error('proxy', "Request failed: $method $path - {$request['response_body']}");
         http_response_code(502);
-        die("Proxy error: " . $request['response_body']);
+        die('Proxy error: ' . htmlspecialchars((string)$request['response_body']));
     }
     
     usleep(500000); // Wait 0.5 seconds
@@ -106,8 +104,9 @@ http_response_code((int)($response['response_status'] ?: 502));
 // Set response headers
 if ($response['response_headers']) {
     $response_headers = json_decode($response['response_headers'], true);
-    if ($response_headers) {
-        foreach ($response_headers as $key => $value) {
+    if (is_array($response_headers)) {
+        // A firewall's answer may not set cookies on, or inject headers into, the manager's origin.
+        foreach (request_queue_response_headers($response_headers) as $key => $value) {
             header("$key: $value");
         }
     }

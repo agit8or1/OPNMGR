@@ -30,7 +30,7 @@ $root = dirname(__DIR__);
 require_once $root . '/inc/notification_health.php';
 
 /** Newest first, as the query returns them. */
-function row(string $status, string $when, string $method = 'email', ?string $err = null): array
+function delivery_row(string $status, string $when, string $method = 'email', ?string $err = null): array
 {
     return ['notification_method' => $method, 'status' => $status, 'sent_at' => $when, 'error_message' => $err];
 }
@@ -40,10 +40,10 @@ function row(string $status, string $when, string $method = 'email', ?string $er
 // ---------------------------------------------------------------------------
 
 $never = notification_health_from_rows([
-    row('failed', '2026-09-15 17:00:00', 'email', '535-5.7.8 Username and Password not accepted'),
-    row('failed', '2026-09-15 16:00:00'),
-    row('failed', '2026-09-15 15:00:00'),
-    row('failed', '2026-09-15 14:00:00'),
+    delivery_row('failed', '2026-09-15 17:00:00', 'email', '535-5.7.8 Username and Password not accepted'),
+    delivery_row('failed', '2026-09-15 16:00:00'),
+    delivery_row('failed', '2026-09-15 15:00:00'),
+    delivery_row('failed', '2026-09-15 14:00:00'),
 ]);
 
 check('one channel is reported', count($never) === 1);
@@ -57,9 +57,9 @@ check('the last error is carried', strpos((string) ($never[0]['last_error'] ?? '
 // ---------------------------------------------------------------------------
 
 $healthy = notification_health_from_rows([
-    row('sent', '2026-09-15 17:00:00'),
-    row('sent', '2026-09-15 16:00:00'),
-    row('failed', '2026-09-15 15:00:00'),
+    delivery_row('sent', '2026-09-15 17:00:00'),
+    delivery_row('sent', '2026-09-15 16:00:00'),
+    delivery_row('failed', '2026-09-15 15:00:00'),
 ]);
 
 check('a delivering channel is ok', ($healthy[0]['ok'] ?? false) === true);
@@ -71,10 +71,10 @@ check('the last success is recorded', ($healthy[0]['last_success'] ?? '') === '2
 
 // A failing run that follows a success is an outage, not a misconfiguration.
 $outage = notification_health_from_rows([
-    row('failed', '2026-09-15 17:00:00'),
-    row('failed', '2026-09-15 16:00:00'),
-    row('failed', '2026-09-15 15:00:00'),
-    row('sent',   '2026-09-15 14:00:00'),
+    delivery_row('failed', '2026-09-15 17:00:00'),
+    delivery_row('failed', '2026-09-15 16:00:00'),
+    delivery_row('failed', '2026-09-15 15:00:00'),
+    delivery_row('sent',   '2026-09-15 14:00:00'),
 ]);
 check('an outage counts only failures since the last success',
     ($outage[0]['consecutive_failures'] ?? 0) === 3);
@@ -82,22 +82,22 @@ check('an outage is not "never delivered"', ($outage[0]['never_delivered'] ?? tr
 check('three consecutive failures is not ok', ($outage[0]['ok'] ?? true) === false);
 
 // 'partial' counts as delivery: somebody was told.
-$partial = notification_health_from_rows([row('partial', '2026-09-15 17:00:00')]);
+$partial = notification_health_from_rows([delivery_row('partial', '2026-09-15 17:00:00')]);
 check('partial delivery counts as delivered', ($partial[0]['ok'] ?? false) === true);
 
 // Below the limit, a couple of failures is a blip rather than a broken channel.
 $blip = notification_health_from_rows([
-    row('failed', '2026-09-15 17:00:00'),
-    row('sent',   '2026-09-15 16:00:00'),
+    delivery_row('failed', '2026-09-15 17:00:00'),
+    delivery_row('sent',   '2026-09-15 16:00:00'),
 ]);
 check('a single failure is not reported as broken', ($blip[0]['ok'] ?? false) === true);
 
 // Channels are tracked separately.
 $mixed = notification_health_from_rows([
-    row('failed', '2026-09-15 17:00:00', 'email'),
-    row('failed', '2026-09-15 16:55:00', 'email'),
-    row('failed', '2026-09-15 16:50:00', 'email'),
-    row('sent',   '2026-09-15 16:00:00', 'pushover'),
+    delivery_row('failed', '2026-09-15 17:00:00', 'email'),
+    delivery_row('failed', '2026-09-15 16:55:00', 'email'),
+    delivery_row('failed', '2026-09-15 16:50:00', 'email'),
+    delivery_row('sent',   '2026-09-15 16:00:00', 'pushover'),
 ]);
 check('channels are tracked independently', count($mixed) === 2);
 $byName = [];
@@ -107,7 +107,7 @@ check('the working channel is not', ($byName['pushover']['ok'] ?? false) === tru
 
 // No history at all is not a failure - nothing has been attempted.
 check('an empty history reports nothing', notification_health_from_rows([]) === []);
-check('no problems when nothing has failed', notification_health_from_rows([row('sent', '2026-09-15 17:00:00')])[0]['ok'] === true);
+check('no problems when nothing has failed', notification_health_from_rows([delivery_row('sent', '2026-09-15 17:00:00')])[0]['ok'] === true);
 
 // ---------------------------------------------------------------------------
 // 3. The banner.

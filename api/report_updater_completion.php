@@ -5,7 +5,7 @@ require_once __DIR__ . '/../inc/agent_auth.php';
 header('Content-Type: application/json');
 // Get parameters
 $firewall_id = (int)($_GET['firewall_id'] ?? 0);
-$hardware_id = trim($_GET['hardware_id'] ?? '');
+$hardware_id = trim(is_string($_GET['hardware_id'] ?? null) ? $_GET['hardware_id'] : '');
 $status = $_GET['status'] ?? null;
 $result = $_GET['result'] ?? null;
 
@@ -27,6 +27,14 @@ try {
 } catch (Exception $e) {
     http_response_code(500);
     echo json_encode(['success' => false, 'error' => 'Authentication error']);
+    exit;
+}
+
+// updater_commands.status takes success or failed here; any other value was a database error (a 500), and a
+// non-text result was stored as "Array".
+if (!in_array($status, ['success', 'failed'], true) || ($result !== null && !is_string($result))) {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'error' => 'Invalid status or result']);
     exit;
 }
 

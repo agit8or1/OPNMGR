@@ -13,7 +13,7 @@ $input = json_decode(file_get_contents('php://input'), true);
 
 $request_id = (int)($input['request_id'] ?? 0);
 $firewall_id = (int)($input['firewall_id'] ?? 0);
-$hardware_id = trim($input['hardware_id'] ?? '');
+$hardware_id = trim(is_string($input['hardware_id'] ?? null) ? $input['hardware_id'] : '');
 $status = trim($input['status'] ?? '');
 $tunnel_pid = (int)($input['tunnel_pid'] ?? 0);
 

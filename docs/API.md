@@ -5,6 +5,10 @@ writes (acknowledge and resolve incidents, request a configuration backup, queue
 offers). Everything else under `api/` is internal: session-gated AJAX for the web interface and signed endpoints for
 firewall agents. Those are not stable and must not be called from outside.
 
+**Status:** new in 3.122.0 and off by default. `tests/public_api_test.php` runs the real front controller in CI;
+the API has not been used on a production installation yet, and the clean-URL nginx snippet is not installed anywhere
+(roadmap `api.public`: substantial, integration-tested, not validated).
+
 The machine-readable description is [docs/api/openapi.yaml](api/openapi.yaml) (OpenAPI 3.1).
 `tests/public_api_test.php` fails when its operations (method and path) and the implemented routes differ.
 

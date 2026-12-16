@@ -521,13 +521,13 @@ function generateChangelogContent() {
         <h3>📅 Recent Versions</h3>
         <ul>
             <?php foreach (array_slice($versions, 0, 5) as $version): ?>
-            <li><a href="#version-<?php echo str_replace('.', '-', $version['version']); ?>">Version <?php echo htmlspecialchars($version['version']); ?></a> - <?php echo ucfirst($version['status']); ?></li>
+            <li><a href="#version-<?php echo htmlspecialchars(str_replace('.', '-', $version['version']), ENT_QUOTES); ?>">Version <?php echo htmlspecialchars($version['version']); ?></a> - <?php echo ucfirst($version['status']); ?></li>
             <?php endforeach; ?>
         </ul>
     </div>
 
     <?php foreach ($versions as $index => $version): ?>
-    <div class="version-section" id="version-<?php echo str_replace('.', '-', $version['version']); ?>">
+    <div class="version-section" id="version-<?php echo htmlspecialchars(str_replace('.', '-', $version['version']), ENT_QUOTES); ?>">
         <h1>📦 Version <?php echo htmlspecialchars($version['version']); ?></h1>
         
         <table style="margin-bottom: 20px;">

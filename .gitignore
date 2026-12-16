@@ -289,3 +289,7 @@ scripts/package-lock.json
 # system_update.php reads the real git checkout, not this file.
 COMMIT
 .phpstan-cache/
+
+# CycloneDX SBOM: a CI artifact (scripts/ci/sbom.php, uploaded as sbom-cyclonedx), never committed. A copy committed
+# in 3.103.0 described 3.102.1 and went stale.
+/sbom.cdx.json

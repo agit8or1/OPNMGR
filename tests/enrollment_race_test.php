@@ -73,7 +73,7 @@ function parallel_requests(string $script, array $bodies, ?callable $whileRunnin
 
 /** Hold the firewall row while the requests start, so they all reach the race window. */
 function hold_firewall_row(int $fwId): callable {
-    return function () use ($fwId) {
+    return function () {
         usleep(2500000);       // every request is past its token check and waiting
         db()->commit();        // release; the requests proceed in lock order
     };

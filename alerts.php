@@ -33,14 +33,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !csrf_verify($_POST['csrf'] ?? ($_P
     // them off entirely, was a cross-site request away.
     $error = 'Session expired. Please try again.';
 } elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // Upsert: the schema seeds no alert_settings rows, so the UPDATEs this page
+    // used saved nothing on a fresh install while reporting success.
+    $putSetting = function (string $name, string $value): void {
+        db()->prepare('INSERT INTO alert_settings (setting_name, setting_value) VALUES (?, ?)
+                       ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)')->execute([$name, $value]);
+    };
     if (isset($_POST['save_email_settings'])) {
         $email_enabled = isset($_POST['email_enabled']) ? 'true' : 'false';
         $email_from = trim($_POST['email_from_address'] ?? '');
         $email_name = trim($_POST['email_from_name'] ?? 'OpnMgr Alert System');
         
-        db()->prepare("UPDATE alert_settings SET setting_value = ? WHERE setting_name = 'email_enabled'")->execute([$email_enabled]);
-        db()->prepare("UPDATE alert_settings SET setting_value = ? WHERE setting_name = 'email_from_address'")->execute([$email_from]);
-        db()->prepare("UPDATE alert_settings SET setting_value = ? WHERE setting_name = 'email_from_name'")->execute([$email_name]);
+        $putSetting('email_enabled', $email_enabled);
+        $putSetting('email_from_address', $email_from);
+        $putSetting('email_from_name', $email_name);
         
         $notice = 'Email settings saved successfully.';
         header('Location: /alerts.php?notice=' . urlencode($notice));
@@ -61,11 +67,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !csrf_verify($_POST['csrf'] ?? ($_P
         db()->prepare("INSERT INTO alert_settings (setting_name, setting_value) VALUES ('pushover_user_key', ?)
                        ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)")->execute([$pushover_user]);
         
-        db()->prepare("UPDATE alert_settings SET setting_value = ? WHERE setting_name = 'pushover_enabled'")->execute([$pushover_enabled]);
+        $putSetting('pushover_enabled', $pushover_enabled);
         // The saved token is never sent back to the browser, so an empty field
         // means "keep the current one"; tick the clear box to remove it.
         if ($pushover_token !== '' || isset($_POST['pushover_clear_token'])) {
-            db()->prepare("UPDATE alert_settings SET setting_value = ? WHERE setting_name = 'pushover_api_token'")->execute([$pushover_token]);
+            $putSetting('pushover_api_token', $pushover_token);
         }
         
         $notice = 'Pushover settings saved successfully.';
@@ -78,9 +84,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !csrf_verify($_POST['csrf'] ?? ($_P
         $warning_enabled = isset($_POST['alerts_warning_enabled']) ? 'true' : 'false';
         $critical_enabled = isset($_POST['alerts_critical_enabled']) ? 'true' : 'false';
         
-        db()->prepare("UPDATE alert_settings SET setting_value = ? WHERE setting_name = 'alerts_info_enabled'")->execute([$info_enabled]);
-        db()->prepare("UPDATE alert_settings SET setting_value = ? WHERE setting_name = 'alerts_warning_enabled'")->execute([$warning_enabled]);
-        db()->prepare("UPDATE alert_settings SET setting_value = ? WHERE setting_name = 'alerts_critical_enabled'")->execute([$critical_enabled]);
+        $putSetting('alerts_info_enabled', $info_enabled);
+        $putSetting('alerts_warning_enabled', $warning_enabled);
+        $putSetting('alerts_critical_enabled', $critical_enabled);
         
         $notice = 'Alert level settings saved successfully.';
         header('Location: /alerts.php?notice=' . urlencode($notice));

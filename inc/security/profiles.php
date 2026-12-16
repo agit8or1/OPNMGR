@@ -222,6 +222,52 @@ if (!function_exists('security_profile_get')) {
     }
 
     /**
+     * security_profile_for_firewall() for many firewalls with a fixed number of statements (performance review
+     * 2026-12-15): the profile list, the active assignments and the firewalls' active exceptions are read once, and
+     * each revision once, instead of four to five statements per firewall. Same result per firewall.
+     *
+     * @param array[] $fws firewall rows with id, customer_id and site_id
+     * @return array<int, ?array> firewall id => profile (with 'assignment') or null
+     */
+    function security_profiles_for_firewalls(array $fws): array
+    {
+        $out = [];
+        foreach ($fws as $fw) { $out[(int)$fw['id']] = null; }
+        if (!$fws) { return $out; }
+        $profiles = security_profile_list();
+        $all = policy_active_assignment_rows();
+        $ids = array_keys($out);
+        $exc = [];
+        foreach (array_chunk($ids, 1000) as $chunk) {
+            $s = db()->prepare('SELECT * FROM policy_exceptions
+                                 WHERE firewall_id IN (' . implode(',', array_fill(0, count($chunk), '?')) . ') AND revoked_at IS NULL
+                                   AND (expires_at IS NULL OR expires_at > NOW())');
+            $s->execute($chunk);
+            foreach ($s->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                $exc[(int)$r['firewall_id']][(int)$r['template_id']][$r['object_key']] = $r;
+            }
+        }
+        $exceptions = fn(int $fid, int $tid): array => $exc[$fid][$tid] ?? [];
+        $revs = [];
+        $revision = function (int $id) use (&$revs): ?array {
+            if (!array_key_exists($id, $revs)) { $revs[$id] = policy_revision_get($id); }
+            return $revs[$id];
+        };
+        foreach ($fws as $fw) {
+            $fid = (int)$fw['id'];
+            $res = policy_resolve_rows($fw, policy_assignment_rows_for($fw, $all), $exceptions, $revision);
+            foreach ($profiles as $p) {
+                if (isset($res['effective'][(int)$p['template_id']])) {
+                    if (isset($exceptions($fid, (int)$p['template_id'])['*'])) { continue; }
+                    $out[$fid] = $p + ['assignment' => $res['effective'][(int)$p['template_id']]];
+                    break;
+                }
+            }
+        }
+        return $out;
+    }
+
+    /**
      * Assign the published profile at a scope. A firewall keeps one profile: assigning a different profile more
      * specifically excepts the other profile on the affected firewalls, recorded with a reason.
      */

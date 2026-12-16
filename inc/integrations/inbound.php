@@ -39,7 +39,9 @@ if (!function_exists('integration_inbound_verify')) {
         if (!ctype_digit($ts) || $sig === '') { return $fail + ['reason' => 'missing timestamp or signature']; }
         $expected = integration_sign((string)$dest['secrets']['inbound_secret'], $ts, $raw);
         if (!hash_equals($expected, $sig)) { return $fail + ['reason' => 'bad signature']; }
-        $window = max(30, (int)integration_setting('integrations_inbound_window_seconds', '300'));
+        // Bounded by the nonce retention (integration_prune keeps two days): a wider window would accept a replay
+        // whose nonce has already been forgotten.
+        $window = min(86400, max(30, (int)integration_setting('integrations_inbound_window_seconds', '300')));
         if (abs($now - (int)$ts) > $window) { return $fail + ['reason' => 'timestamp outside freshness window']; }
         $nonce = (string)($hdr['nonce'] ?? '');
         if ($nonce === '') {
@@ -50,6 +52,11 @@ if (!function_exists('integration_inbound_verify')) {
         $ins = db()->prepare('INSERT IGNORE INTO integration_inbound_nonces (destination_id, nonce_hash, seen_at) VALUES (?,?,NOW())');
         $ins->execute([(int)$dest['id'], hash('sha256', $nonce)]);
         if ($ins->rowCount() === 0) { return $fail + ['reason' => 'replay: nonce already used']; }
+        // The X-OPNManager-Nonce header is not covered by the signature, so a captured request could be replayed
+        // with a fresh header. The signature itself is unique to (timestamp, body) and is recorded too.
+        $sigNonce = db()->prepare('INSERT IGNORE INTO integration_inbound_nonces (destination_id, nonce_hash, seen_at) VALUES (?,?,NOW())');
+        $sigNonce->execute([(int)$dest['id'], hash('sha256', 'sig:' . $sig)]);
+        if ($sigNonce->rowCount() === 0) { return $fail + ['reason' => 'replay: signature already used']; }
         return ['ok' => true, 'code' => 200, 'error' => ''];
     }
 }
@@ -199,6 +206,8 @@ if (!function_exists('integration_poll_destination')) {
     function integration_poll_destination(array $dest, int $limit = 50): int {
         if ($dest['type'] !== 'ticket_webhook' || empty($dest['secrets']['poll_url']) || !$dest['enabled']) { return 0; }
         require_once __DIR__ . '/tickets.php';
+        // tickets.php does not load the connector classes; without this the poll cron died on its first destination.
+        integration_load_connectors();
         $c = new OpnmgrConnectorTicketWebhook();
         $closed = array_map('strtolower', integration_csv($dest['config']['poll_closed_values'] ?? ''));
         $acked = array_map('strtolower', integration_csv($dest['config']['poll_ack_values'] ?? ''));

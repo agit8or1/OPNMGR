@@ -79,7 +79,17 @@ tunnel_origin_guard();
 // ---------------------------------------------------------------------------
 // 5. Secure session handling (only if not already started)
 // ---------------------------------------------------------------------------
-if (session_status() === PHP_SESSION_NONE) {
+// A command-line script that loads this bootstrap (scripts/set_tunnel_origin.php, a test suite) has no browser, no
+// cookie and no response to carry one: it gets an empty in-memory session. Starting a real one there wrote a stray
+// session file into the save path on every run, and once the script had printed anything
+// every ini_set() below, session_start() and session_regenerate_id() warned "headers already sent".
+// tests/runner.php emulates a web request (it sets REQUEST_METHOD) and keeps the real session handling.
+$opnmgrCliScript = PHP_SAPI === 'cli' && empty($_SERVER['REQUEST_METHOD']);
+if ($opnmgrCliScript) {
+    if (session_status() === PHP_SESSION_NONE && !isset($_SESSION)) {
+        $_SESSION = [];
+    }
+} elseif (session_status() === PHP_SESSION_NONE) {
     // Detect HTTPS behind the local reverse proxy as well as directly.
     $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
         || (($_SERVER['SERVER_PORT'] ?? '') == 443)
@@ -101,7 +111,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 // Regenerate session ID once per session to prevent fixation
-if (!isset($_SESSION['initiated'])) {
+if (session_status() === PHP_SESSION_ACTIVE && !isset($_SESSION['initiated'])) {
     session_regenerate_id(true);
     $_SESSION['initiated'] = true;
     $_SESSION['created_at'] = time();

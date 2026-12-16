@@ -21,7 +21,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
 
 try {
     $firewall_id = (int)($_GET['firewall_id'] ?? 0);
-    $hardware_id = trim($_GET['hardware_id'] ?? '');
+    $hardware_id = trim(is_string($_GET['hardware_id'] ?? null) ? $_GET['hardware_id'] : '');
     $config_type = $_GET['type'] ?? 'full';  // 'full', 'ping', 'speedtest'
 
 

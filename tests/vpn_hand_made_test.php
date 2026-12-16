@@ -109,6 +109,7 @@ function hm_add_client(string $xml, string $fromUuid, string $newUuid, array $fi
     $d = hm_doc($xml);
     $c = hm_client($d, $fromUuid);
     $copy = $c->cloneNode(true);
+    if (!$copy instanceof DOMElement) { throw new RuntimeException("client {$fromUuid} could not be copied"); }
     $copy->setAttribute('uuid', $newUuid);
     $c->parentNode->appendChild($copy);
     return hm_with($d->saveXML(), $newUuid, $fields);

@@ -108,7 +108,7 @@ function opnmgr_run_ai_scan(int $firewall_id, string $scan_type = 'config_only',
     $scan_duration = round((microtime(true) - $start_time) * 1000);
 
     // Add log analysis summary if logs were analyzed
-    if ($scan_type === 'config_with_logs' && $log_data && !empty($log_data)) {
+    if ($scan_type === 'config_with_logs' && $log_data) {
         $log_count = count($log_data);
         $total_lines = 0;
         foreach ($log_data as $log_content) {
@@ -608,7 +608,7 @@ function buildAnalysisPrompt($config_data, $firewall, $scan_type, $log_data = nu
 
     $prompt .= $redacted['xml'] . "\n\n";
     
-    if ($log_data && !empty($log_data)) {
+    if ($log_data) {
         $prompt .= "LOG FILE ANALYSIS:\n";
         $prompt .= "Analyze the following log files for security incidents, suspicious activity, and threats:\n\n";
         

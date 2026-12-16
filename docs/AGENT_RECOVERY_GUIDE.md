@@ -1,5 +1,11 @@
 # Agent Recovery Guide
 
+> **Historical record (December 2025, agent 1.4.0), reviewed 2026-12-15.** The incident below predates the native
+> OPNsense plugin agent. Commands corrected on review: the cron line and log path (as in `deploy/opnmanager.cron`), and
+> how to check the agent on the firewall. `admin/get_ssh_public_key.php`, referenced in the original text, no longer
+> exists; deploy keys through the firewall's SSH key action instead. The 2-hour / 24-hour thresholds and the reset
+> behaviour are those of `scripts/auto_reset_stale_agents.php`; read that script for the current details.
+
 ## Overview
 
 This document explains how to troubleshoot and recover agents that have stopped checking in to the OPNManager server.
@@ -62,13 +68,13 @@ php /var/www/opnsense/scripts/auto_reset_stale_agents.php --threshold=6
 
 #### 2. Automated Cron Job
 
-**Schedule:** Every hour at the top of the hour
+**Schedule:** Every hour at seven minutes past (`deploy/opnmanager.cron`)
 **Cron Entry:**
 ```
-0 * * * * /usr/bin/php /var/www/opnsense/scripts/auto_reset_stale_agents.php >> /var/log/auto_reset_agents.log 2>&1
+7 * * * *     www-data  php /var/www/opnsense/scripts/auto_reset_stale_agents.php          >> /var/log/opnmgr/auto_reset_stale_agents.log 2>&1
 ```
 
-**Log Location:** `/var/log/auto_reset_agents.log`
+**Log Location:** `/var/log/opnmgr/auto_reset_stale_agents.log`
 
 #### 3. Web Interface: `/admin/reset_agent.php`
 
@@ -120,26 +126,20 @@ If SSH fails and the agent doesn't come back online, you'll need physical or con
 
 4. **Verify agent is running:**
    ```bash
-   ps aux | grep tunnel_agent
-   tail -f /tmp/agent.log
+   service opnmanager_agent status
+   tail -f /var/log/opnmanager_agent.log
    ```
 
-5. **Fix SSH access (optional but recommended):**
-   ```bash
-   # Add the server's public key to authorized_keys
-   mkdir -p ~/.ssh
-   fetch -o ~/.ssh/authorized_keys \
-     "https://your-opnmgr-server/admin/get_ssh_public_key.php"
-   chmod 700 ~/.ssh
-   chmod 600 ~/.ssh/authorized_keys
-   ```
+5. **Fix SSH access (optional):** once the agent checks in again, deploy the manager's key with the firewall's
+   SSH key action (the `ssh_key_deploy` catalogue action). The `admin/get_ssh_public_key.php` download the original
+   text used here no longer exists.
 
 ## Monitoring and Verification
 
 ### Check System Logs
 ```bash
 # View auto-reset logs
-tail -f /var/log/auto_reset_agents.log
+tail -f /var/log/opnmgr/auto_reset_stale_agents.log
 
 # View database logs
 mysql -u opnsense_user -p opnsense_fw -e \
@@ -212,6 +212,6 @@ For fw-chi-edge02.northwind.example specifically:
 ## Contact
 
 For issues or questions:
-- Check logs: `/var/log/auto_reset_agents.log`
+- Check logs: `/var/log/opnmgr/auto_reset_stale_agents.log`
 - Review system logs in database: `system_logs` table
 - Web interface: `https://your-opnmgr-server/admin/reset_agent.php`

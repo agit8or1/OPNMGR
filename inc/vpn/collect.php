@@ -220,10 +220,19 @@ if (!function_exists('vpn_activity_observe')) {
         $q = db()->prepare('SELECT vpn_type, name, rx_bytes, tx_bytes FROM firewall_vpn_tunnels WHERE firewall_id = ?');
         $q->execute([$firewallId]);
         $n = 0;
+        // The firewall's activity rows in one read (performance review 2026-12-15: it was one per tunnel). A tunnel
+        // without an exact match is still looked up on its own, so the column collation decides as before.
+        $a = db()->prepare('SELECT * FROM vpn_activity WHERE firewall_id = ?');
+        $a->execute([$firewallId]);
+        $known = [];
+        foreach ($a->fetchAll(PDO::FETCH_ASSOC) as $row) { $known[$row['vpn_type'] . "\0" . $row['name']] = $row; }
         foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $r) {
-            $s = db()->prepare('SELECT * FROM vpn_activity WHERE firewall_id = ? AND vpn_type = ? AND name = ?');
-            $s->execute([$firewallId, $r['vpn_type'], $r['name']]);
-            $prev = $s->fetch(PDO::FETCH_ASSOC);
+            $prev = $known[$r['vpn_type'] . "\0" . $r['name']] ?? null;
+            if ($prev === null) {
+                $s = db()->prepare('SELECT * FROM vpn_activity WHERE firewall_id = ? AND vpn_type = ? AND name = ?');
+                $s->execute([$firewallId, $r['vpn_type'], $r['name']]);
+                $prev = $s->fetch(PDO::FETCH_ASSOC);
+            }
             $rx = $r['rx_bytes'] === null ? null : (int)$r['rx_bytes'];
             $tx = $r['tx_bytes'] === null ? null : (int)$r['tx_bytes'];
             if (!$prev) {

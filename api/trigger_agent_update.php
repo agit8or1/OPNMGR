@@ -2,9 +2,11 @@
 /**
  * Trigger a verified agent update for a firewall.
  *
- * The queued command now verifies a signed manifest and the artifact's SHA-256
- * before installing, installs atomically, and rolls back to the previous agent
- * if the new one does not come up. See inc/agent_update.php.
+ * The queued command verifies the signed manifest and the package's SHA-256,
+ * installs through the agent's transactional updater (update_apply.sh) and
+ * rolls back to the exact previous files if the new agent does not start. The
+ * command is recorded as completed only when the restarted agent confirms it
+ * (inc/agent_update_result.php). See inc/agent_update.php.
  */
 require_once __DIR__ . '/../inc/bootstrap.php';
 require_once __DIR__ . '/../inc/agent_update.php';
@@ -73,7 +75,8 @@ $queued = queue_firewall_command(
     [
         'is_raw'     => false,
         'action'     => 'agent_update',
-        'parameters' => ['artifact' => $target['artifact'], 'version' => $target['version']],
+        'parameters' => ['artifact' => $target['artifact'], 'version' => $target['version'],
+                         'update_id' => $built['update_id']],
         'risk'       => 'HIGH',
     ]
 );
@@ -89,7 +92,8 @@ db()->prepare('UPDATE firewall_commands SET is_update_command = 1 WHERE id = ?')
 
 echo json_encode([
     'success'    => true,
-    'message'    => 'Verified agent update to v' . $target['version'] . ' queued for ' . $firewall['hostname'],
+    'message'    => 'Verified agent update to v' . $target['version'] . ' queued for ' . $firewall['hostname']
+                    . '. It is recorded as completed only once the restarted agent confirms the new version.',
     'command_id' => $queued['command_id'],
     'version'    => $target['version'],
     'artifact'   => $target['artifact'],
