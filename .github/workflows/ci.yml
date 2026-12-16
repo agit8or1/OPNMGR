@@ -557,6 +557,12 @@ jobs:
       - name: VPN hand-made clients suite
         run: php tests/vpn_hand_made_add_test.php
 
+      # Users for OpenVPN and IPsec remote-access servers made by hand on the firewall: discovery and reasons, an EAP
+      # secret (IPsec), a client certificate signed by the server's CA and/or a local user without privileges (OpenVPN),
+      # nothing else changed (C14N), read-back, no password or key stored in clear, refusals, wizard and page permissions.
+      - name: VPN hand-made users suite
+        run: php tests/vpn_hand_made_users_test.php
+
       # Editing IPsec tunnels and OpenVPN instances made by hand on the firewall (Swanctl and legacy phase 1/2, MVC and
       # legacy OpenVPN): discovery, validation, the plan changes exactly the edited objects (XPath, C14N), pre-shared key
       # rotation encrypted and never in a plan, page or log, refusals at plan time, preview, CSRF, permissions.

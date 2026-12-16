@@ -21,13 +21,14 @@ require_once __DIR__ . '/inc/vpn/openvpn_remote_access.php';
 require_once __DIR__ . '/inc/vpn/ipsec_remote_access.php';
 require_once __DIR__ . '/inc/vpn/hand_made.php';
 require_once __DIR__ . '/inc/vpn/wizard.php';
+require_once __DIR__ . '/inc/vpn/hand_made_users.php';
 require_permission('vpn.configure');
 
 $h = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 $fid = (int)($_GET['firewall_id'] ?? 0);
 $type = (string)($_GET['type'] ?? '');
-// A server type, or 'wg:<uuid>' for a WireGuard instance made by hand on the firewall.
-if (!isset(VPN_CLIENT_TYPES[$type]) && !preg_match('/^wg:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $type)) {
+// A server type, or '<wg|ovpn|ipsec>:<uuid>' for a server made by hand on the firewall.
+if (!isset(VPN_CLIENT_TYPES[$type]) && !preg_match('/^(wg|ovpn|ipsec):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $type)) {
     $type = '';
 }
 $fw = null;
@@ -54,6 +55,7 @@ $firewalls = $q->fetchAll(PDO::FETCH_ASSOC);
 $servers = [];
 $handMade = ['ok' => false, 'error' => '', 'instances' => [], 'others' => [], 'site_to_site_skipped' => 0, 'lan_networks' => []];
 $inventory = ['wireguard' => [], 'openvpn' => [], 'ipsec' => [], 'error' => null];
+$hmu = ['ok' => false, 'error' => '', 'ipsec' => [], 'openvpn' => [], 'managed_openvpn_ids' => []];
 if ($fw) {
     $state = function (?array $dep): array {
         if (!$dep) {
@@ -94,9 +96,19 @@ if ($fw) {
             'where' => 'port ' . $i['port'] . ($i['pool'] ? ' · ' . $i['pool'] : ''), 'clients' => $i['peer_count'], 'noun' => 'peer',
             'state' => ['Set up on the firewall', 'neutral']];
     }
+    // OpenVPN and IPsec remote-access servers made by hand, where users can be added.
+    $hmu = $probe(fn() => vpn_hmu_servers($fw)) ?? $hmu;
+    foreach (['openvpn' => 'ovpn', 'ipsec' => 'ipsec'] as $k => $prefix) {
+        foreach ($hmu[$k] as $hs) {
+            if ($hs['ok']) {
+                $servers[$prefix . ':' . $hs['ref']] = ['kind' => $k, 'name' => $hs['name'], 'hmu' => $hs, 'where' => '', 'clients' => 0, 'noun' => 'user',
+                                                         'state' => ['Set up on the firewall', 'neutral']];
+            }
+        }
+    }
 }
 if ($fw) {
-    $inventory = vpn_wizard_inventory($fw, array_filter($servers, fn($k) => isset(VPN_CLIENT_TYPES[$k]), ARRAY_FILTER_USE_KEY), $handMade);
+    $inventory = vpn_wizard_inventory($fw, array_filter($servers, fn($k) => isset(VPN_CLIENT_TYPES[$k]), ARRAY_FILTER_USE_KEY), $handMade, $hmu);
 }
 if ($type !== '' && !isset($servers[$type])) {
     $type = '';
@@ -109,8 +121,10 @@ $targets = [
     'openvpn'   => ['action_url' => '/vpn_openvpn.php', 'action' => 'add_client', 'button' => 'Add client'],
     'ipsec'     => ['action_url' => '/vpn_ipsec_ra.php', 'action' => 'add_user', 'button' => 'Add user'],
     'hand_made' => ['action_url' => '/vpn_hand_made_client.php', 'action' => 'add_client', 'button' => 'Add client'],
+    'hand_made_user' => ['action_url' => '/vpn_hand_made_user.php', 'action' => 'add_user', 'button' => 'Add user'],
 ];
 $hm = $type !== '' ? ($servers[$type]['instance'] ?? null) : null;
+$hmuSel = $type !== '' ? ($servers[$type]['hmu'] ?? null) : null;
 $self = fn(array $p) => '/vpn_clients.php' . ($p ? '?' . http_build_query($p) : '');
 
 $page_title = 'VPN client setup';
@@ -243,6 +257,31 @@ include __DIR__ . '/inc/header.php';
     </form>
     <hr>
     <?= vpn_client_apps_html('wireguard') ?>
+  </div>
+</section>
+<?php elseif ($step === 3 && $hmuSel): $tg = $targets['hand_made_user']; $csrf = csrf_token(); $ukind = $servers[$type]['kind']; ?>
+<section class="card mb-3" aria-labelledby="wiz-client-title">
+  <div class="card-body">
+    <h2 class="section-title" id="wiz-client-title">3. New <?= $h(VPN_CLIENT_TYPES[$ukind]) ?> user on <?= $h($hmuSel['name']) ?></h2>
+    <p class="small text-muted content-narrow">This server was set up by hand on the firewall. <?php if ($ukind === 'ipsec'): ?>OPNManager adds one EAP user
+      (user name and password) to the firewall's pre-shared keys; the user can sign in to every IPsec connection there that uses EAP-MSCHAPv2.<?php else: ?>OPNManager adds
+      <?= $hmuSel['needs_cert'] ? 'a client certificate signed by the server\'s certificate authority' : '' ?><?= $hmuSel['needs_cert'] && $hmuSel['local_user'] ? ' and ' : '' ?><?= $hmuSel['local_user'] ? 'a local user with no privileges and no shell' : '' ?>,
+      and gives you the profile.<?php endif; ?> The server, its rules and other users stay as they are.</p>
+    <form method="post" action="<?= $h($tg['action_url']) ?>" class="row g-3 align-items-end content-narrow" id="wiz-client-form">
+      <input type="hidden" name="csrf" value="<?= $h($csrf) ?>"><input type="hidden" name="firewall_id" value="<?= $fid ?>">
+      <input type="hidden" name="action" value="<?= $h($tg['action']) ?>"><input type="hidden" name="kind" value="<?= $h($ukind) ?>">
+      <input type="hidden" name="server" value="<?= $h($hmuSel['ref']) ?>">
+      <div class="col-md-6"><label class="form-label" for="wiz-user">User name</label>
+        <input class="form-control" id="wiz-user" name="username" maxlength="32" required pattern="[A-Za-z0-9][A-Za-z0-9._@\-]{0,31}" placeholder="e.g. alice"></div>
+      <div class="col-md-6"><label class="form-label" for="wiz-endpoint">Server address</label>
+        <input class="form-control" id="wiz-endpoint" name="endpoint" value="<?= $h($fw['hostname']) ?>" required>
+        <div class="form-text">The address clients connect to.</div></div>
+      <div class="col-12"><button class="btn btn-primary"><i class="fas fa-user-plus" aria-hidden="true"></i><?= $h($tg['button']) ?></button>
+        <span class="small text-muted ms-2"><?= $ukind === 'ipsec' ? 'A password is generated and shown once with the client settings.' : 'The profile is shown once, for download.' ?>
+          The change is planned; it reaches the firewall after approval.</span></div>
+    </form>
+    <hr>
+    <?= vpn_client_apps_html($ukind) ?>
   </div>
 </section>
 <?php elseif ($step === 3): $tg = $targets[$type]; $csrf = csrf_token(); ?>

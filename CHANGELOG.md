@@ -25,11 +25,18 @@ All notable changes to OPNManager are documented here.
   marked *Add a client*; site-to-site links, OpenVPN and IPsec servers set up on the firewall and disabled instances
   are listed with the reason; a type with nothing configured says *Not configured on this firewall yet* with a link to
   the firewall's VPN tab.
+- Users for OpenVPN and IPsec remote-access servers set up on the firewall: IPsec EAP-MSCHAPv2 connections get an EAP
+  secret (password shown once with the client settings and CA); OpenVPN instances get a client certificate signed by
+  the instance's CA (the certificate goes to the firewall without its key) and/or a local user with no privileges when
+  they use the Local Database, with the profile shown once. Two new internal policy components,
+  `ipsec_eap_user_add` and `openvpn_user_add`; secrets are stored encrypted for the planner, never in a revision.
+  Servers whose users live elsewhere (RADIUS, LDAP), a CA without its key, group requirements and legacy servers are
+  listed with the reason.
 - The firewall VPN tab links to the wizard from its hand-made peers. The one-time WireGuard configuration card is
   shared with the remote-access page (`inc/vpn/config_card.php`).
 
 ### Tests
-- `tests/vpn_hand_made_add_test.php` (56 checks), in CI.
+- `tests/vpn_hand_made_add_test.php` (58 checks) and `tests/vpn_hand_made_users_test.php` (49 checks), in CI.
 
 ## Version 3.126.1
 **Released**: December 16, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2

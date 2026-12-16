@@ -59,6 +59,7 @@ function getChangelogEntries($limit = 10) {
                 'FIXED: VPN client setup said "No remote-access server" on a firewall whose WireGuard was set up by hand on the firewall: it only knew servers OPNManager had created',
                 'NEW: Clients can be added to a WireGuard instance made on the firewall: the wizard suggests the next free address, the endpoint and DNS, offers full or split tunnel, and shows the configuration (file and QR code) once. The change adds one peer to the instance and nothing else, planned and applied with approval, backup and rollback like every VPN change',
                 'NEW: The wizard lists every VPN configured on the firewall by type, says which ones take a client and why the others do not, and says when a type is not configured yet',
+                'NEW: Users can be added to OpenVPN and IPsec remote-access servers set up on the firewall: an IPsec user name and password (EAP), or an OpenVPN client certificate and/or local user, with the password and profile shown once',
                 'NEW: The firewall VPN tab links to the wizard from its list of peers set up on the firewall; a client added this way is listed and editable there like the others',
             ],
         ],

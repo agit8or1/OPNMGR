@@ -274,6 +274,29 @@ same public key (otherwise the configuration would not connect), the pre-shared 
 address must still be free. Once applied, the client is an ordinary hand-made peer: the VPN tab lists it and can
 edit or disable it.
 
+### OpenVPN and IPsec set up on the firewall (3.127.0)
+
+Remote-access servers set up by hand on the firewall take users too (`inc/vpn/hand_made_users.php`, planner
+`inc/policy/render_vpn_users.php`, page `vpn_hand_made_user.php`). Step 3 asks for a user name and the address
+clients connect to.
+
+- **IPsec** (a Swanctl connection that accepts any remote address and signs clients in with EAP-MSCHAPv2): one EAP
+  secret in `OPNsense/IPsec/preSharedKeys` with a generated password, shown once with the client settings and the CA
+  certificate (public). EAP secrets are global on OPNsense: the user can sign in to every EAP-MSCHAPv2 connection on
+  the firewall, as with a user added on the firewall's pre-shared keys page. Not supported here (listed with the
+  reason): EAP-RADIUS, certificate or PSK sign-in, legacy phase 1 mobile setups.
+- **OpenVPN** (an instance with role server and no remote networks): when it requires a client certificate, one is
+  issued (CN = user name) and signed with the instance's CA, whose private key is read from the newest backup for
+  this signature only; the certificate goes to the firewall without its key, the key is in the profile only. When it
+  signs users in against the Local Database, a local user is created with no privileges and no shell, its bcrypt hash
+  stored encrypted for the planner and the password shown once. The profile has the CA, the certificate and key, the
+  TLS key (tls-crypt or tls-auth) and the instance's ciphers and digest. Not supported here (listed with the reason):
+  users in RADIUS or LDAP, a CA without its key on the firewall, a group requirement, legacy OpenVPN servers.
+
+The planner refuses a server that is gone or whose sign-in settings changed since the user was made (fingerprint),
+and blocks a user name or user id taken in the meantime. Nothing else changes. Neither kind has been run on a real
+firewall yet: both maintainer firewalls have no OpenVPN or IPsec remote access.
+
 ## OpenVPN remote access (3.101.0)
 
 Set up on a firewall's **VPN** tab, under *Remote access (OpenVPN)*, beside WireGuard. Use it when devices or

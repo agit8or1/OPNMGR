@@ -9,6 +9,7 @@
  * to it, each with the reason.
  */
 require_once __DIR__ . '/hand_made.php';
+require_once __DIR__ . '/hand_made_users.php';
 require_once __DIR__ . '/firewall_panel.php';
 
 if (!function_exists('vpn_wizard_inventory')) {
@@ -20,8 +21,9 @@ if (!function_exists('vpn_wizard_inventory')) {
      * @param array $servers  OPNManager's remote-access servers, keyed by type (vpn_clients.php), WireGuard with
      *                        'config_uuid' (its instance uuid) so the instance is not listed twice
      * @param array $handMade vpn_hm_instances() of the firewall
+     * @param array $hmu      vpn_hmu_servers() of the firewall: hand-made OpenVPN and IPsec remote-access servers
      */
-    function vpn_wizard_inventory(array $fw, array $servers, array $handMade): array
+    function vpn_wizard_inventory(array $fw, array $servers, array $handMade, array $hmu = []): array
     {
         $out = ['wireguard' => [], 'openvpn' => [], 'ipsec' => [], 'error' => null];
         $eps = [];
@@ -81,15 +83,32 @@ if (!function_exists('vpn_wizard_inventory')) {
                                    'state' => [$label, 'neutral'], 'note' => $note];
         }
 
-        // OpenVPN and IPsec tunnels: listed; clients are added only to OPNManager's own servers.
+        // Hand-made OpenVPN and IPsec remote-access servers: users are added where the server's sign-in allows it.
+        $listed = [];
+        foreach (['openvpn' => 'ovpn', 'ipsec' => 'ipsec'] as $p => $prefix) {
+            foreach ($hmu[$p] ?? [] as $s) {
+                $listed[$p][$p === 'openvpn' ? (string)($s['vpnid'] ?? '') : (str_starts_with($s['ref'], 'ikeid:') ? substr($s['ref'], 6) : $s['ref'])] = true;
+                $how = $p === 'ipsec' ? 'user name and password' : trim(($s['needs_cert'] ? 'client certificate' : '') . (!empty($s['local_user']) ? ($s['needs_cert'] ? ' and ' : '') . 'user name and password' : ''));
+                $out[$p][] = ['key' => $s['ok'] ? $prefix . ':' . $s['ref'] : null, 'name' => $s['name'],
+                              'where' => $p === 'openvpn' && isset($s['proto']) ? strtoupper($s['proto']) . ' ' . $s['port'] : '',
+                              'detail' => 'Remote access' . ($s['ok'] && $how !== '' ? ' · ' . $how : ''),
+                              'state' => $s['ok'] ? ['Set up on the firewall', 'neutral'] : [empty($s['enabled']) ? 'Disabled on the firewall' : 'Not supported here', 'neutral'],
+                              'note' => $s['ok'] ? '' : $s['reason']];
+            }
+        }
+
+        // Other OpenVPN and IPsec tunnels: listed; site-to-site links take no clients.
         foreach ($eps as $e) {
             $p = (string)($e['protocol'] ?? '');
             if (!in_array($p, ['openvpn', 'ipsec'], true)) {
                 continue;
             }
             $id = (string)preg_replace('/^(server-|client-|p1-|rt-)/', '', (string)substr(strrchr((string)$e['key'], '|') ?: '', 1));
-            $managed = policy_wg_is_owned($id, []);
+            $managed = policy_wg_is_owned($id, []) || ($p === 'openvpn' && in_array($id, $hmu['managed_openvpn_ids'] ?? [], true));
             $role = (string)($e['role'] ?? 'unknown');
+            if (isset($listed[$p][$id])) {
+                continue;   // a hand-made remote-access server, listed above
+            }
             if ($managed && $role === 'remote_access' && isset($servers[$p])) {
                 continue;   // OPNManager's remote-access server, listed above
             }
