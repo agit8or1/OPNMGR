@@ -243,7 +243,10 @@ T::group('Retention: the floor protects real backups, not empty rows');
 $fwStale = bj_fw('stale', 'offline', 'NOW() - INTERVAL 30 DAY');
 $real1 = bj_stored_backup($fwStale, 4000, "{$tmp}/stale");
 $real2 = bj_stored_backup($fwStale, 4100, "{$tmp}/stale");
+// The first empty row must be well inside the 24-hour reaping grace window: created exactly one day old it crossed the
+// boundary a second later, and a slow run (CI) reaped it.
 $empties = [bj_empty_backup($fwStale, 1), bj_empty_backup($fwStale, 2), bj_empty_backup($fwStale, 3)];
+db()->prepare('UPDATE backups SET created_at = NOW() - INTERVAL 12 HOUR WHERE id = ?')->execute([$empties[0]]);
 
 T::eq([], find_expired_backups(3650, 3, $fwStale), 'regression: three empty rows do not use up a floor of three');
 $exp = array_map(fn($r) => (int)$r['id'], find_expired_backups(3650, 1, $fwStale));
