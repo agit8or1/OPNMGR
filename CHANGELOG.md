@@ -6,6 +6,33 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.125.0
+**Released**: December 16, 2026 | **Agent**: v1.9.8 (published, held) | **pfSense agent**: v1.0.2
+
+### Performance
+- VPN topology at 1,000 firewalls 742.6 s -> 4.0 s (`vpn.topology_scale`): indexed matching and diagnostics; output
+  byte-identical to the previous algorithm on fixtures, 520 random fleets and the seeded fleets.
+- Agent 1.9.8 (`agent.checkin_efficiency`, held): 243 -> 30 commands per steady check-in, hourly update check,
+  manager-only latency ping, cached config/platform data; uninstall script no longer at a fixed `/tmp` path.
+
+### Security
+- Ollama behind the integrations SSRF guard (private-network opt-in); GeoIP off by default (HTTP free endpoint opt-in,
+  HTTPS with key); constant-work login; scoped customer creation joins the creator's scope; filtered documentation
+  Markdown; nonce-based CSP without `unsafe-inline` on 80 of 103 pages (`security.csp_nonce`, the rest report-only).
+- `scripts/fetch_logs.php` quoted the firewall address for ssh (command injection from a stored value).
+
+### Fixed
+- Firewall list, firewall edit scope order and customer change, Health certificate days, update ring, tunnel kill
+  pattern, tunnel proxy debug log, report_run exit code, backup health boundary, and others found by new suites.
+
+### Changed
+- Event retention for gateway/VPN events (`health.event_retention`); per-check-in log line only on change or hourly.
+
+### Tests
+- Coverage 79.2% -> 81.8% (root pages 71% -> 83%); new page, script and VPN scale suites.
+
+---
+
 ## Version 3.124.0
 **Released**: December 15, 2026 | **Agent**: v1.9.7 (published, held) | **pfSense agent**: v1.0.2
 
