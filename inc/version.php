@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-16'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Repeated page functions removed and checked in CI'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Repeated page functions checked in CI, PHPStan level 3'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -54,10 +54,11 @@ function getChangelogEntries($limit = 10) {
             'version' => '3.126.1',
             'date' => '2026-12-16',
             'type' => 'patch',
-            'title' => 'Repeated page functions removed and checked in CI',
+            'title' => 'Repeated page functions checked in CI, PHPStan level 3',
             'changes' => [
                 'FIXED: Closing the command output window on a firewall page left its dark overlay covering the page',
                 'FIXED: AI reports page: an earlier, overridden delete function removed',
+                'CODE: Static analysis (PHPStan) raised to level 3; its 32 findings were fixed in the code',
                 'TESTS: CI fails any page whose scripts define the same function twice (the later one silently wins, which caused the 3.126.0 tunnel Kill button bug)',
             ],
         ],

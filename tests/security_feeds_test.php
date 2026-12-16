@@ -350,7 +350,7 @@ if (!empty($cr['ok'])) {
     $seen = [];
     $srv = $hops(['https://feeds.example.org/q?auth=' . $secret => $redir('/q2?auth=' . $secret)]);
     $r = security_feed_refresh($f5, 'system', true);
-    T::ok($r['outcome'] !== 'failed' && count($seen) === 2 && end($seen)['url'] === 'https://feeds.example.org/q2?auth=' . $secret,
+    T::ok($r['outcome'] !== 'failed' && count($seen) === 2 && ($seen[1]['url'] ?? null) === 'https://feeds.example.org/q2?auth=' . $secret,
         'query-authenticated feed: a same-origin redirect still works');
     $seen = [];
     $srv = ['status' => 404, 'headers' => [], 'body' => '', 'error' => ''];

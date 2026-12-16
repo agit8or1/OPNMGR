@@ -71,7 +71,7 @@ if (!function_exists('speedtest_valid_server')) {
 
 if (!function_exists('speedtest_config')) {
     /**
-     * @return array{servers:string[], streams:int, duration:int, link_down:?int, link_up:?int}
+     * @return array{engine:string, engine_effective:string, ookla_server_id:?int, servers:string[], streams:int, duration:int, link_down:?int, link_up:?int}
      */
     function speedtest_config(array $fw): array {
         $servers = trim((string)($fw['speedtest_server'] ?? ''));

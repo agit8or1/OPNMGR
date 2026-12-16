@@ -14,6 +14,11 @@ All notable changes to OPNManager are documented here.
   only the inner box); the close button now has a type and an accessible name.
 - AI reports: an earlier, overridden `deleteReport` definition removed.
 
+### Code assurance
+- PHPStan raised from level 2 to level 3 with an empty baseline: the 32 findings were stale return-shape docblocks,
+  test helpers (the endpoint runner's spawn-failure result lacked `stderr` and `csp`), and `security_block_summary()`
+  returning two fewer keys when given no firewalls.
+
 ### Tests
 - `tests/deferred_security_ops_test.php` fails any page whose scripts define the same function name twice; the later
   definition silently replaces the earlier one (the cause of the 3.126.0 Settings Kill button bug).

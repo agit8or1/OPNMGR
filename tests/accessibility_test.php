@@ -51,7 +51,7 @@ function a11y_markup(string $s): string
     return (string)preg_replace_callback('/<\?(?:php|=)?.*?(?:\?>|$)/s', fn($m) => 'PHP' . substr(md5($m[0]), 0, 8) . str_repeat("\n", substr_count($m[0], "\n")), $s);
 }
 
-/** @return list<array{0:string,1:string,2:int}> [tag name, attributes, line] */
+/** @return list<array{0:string,1:string,2:int,3:int}> [tag name, attributes, line, byte offset] */
 function a11y_tags(string $markup, string $names): array
 {
     preg_match_all('/<(' . $names . ')\b((?:[^>"\']|"[^"]*"|\'[^\']*\')*)>/i', $markup, $m, PREG_OFFSET_CAPTURE);

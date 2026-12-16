@@ -108,6 +108,7 @@ if (!function_exists('vpn_diag_runtime_ipv6')) {
 if (!function_exists('vpn_diag_components')) {
     /** Routing domains: firewall ids connected by a configured paired tunnel. */
     function vpn_diag_components(array $topology): array {
+        /** @var array<int|string, int|string> $parent filled below; the closure sees it by reference */
         $parent = [];
         $find = function ($x) use (&$parent) {
             while (($parent[$x] ?? $x) !== $x) { $x = $parent[$x]; }

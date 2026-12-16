@@ -17,7 +17,7 @@
 if (!function_exists('vpn_cidr')) {
     /**
      * Parse "a.b.c.d/n" or a bare address (treated as /32).
-     * @return array{net:int,bits:int,mask:int,first:int,last:int,text:string}|null
+     * @return array{net:int,bits:int,mask:int,first:int,last:int,text:string,ip:int}|null
      */
     function vpn_cidr(?string $s): ?array {
         $s = trim((string)$s);

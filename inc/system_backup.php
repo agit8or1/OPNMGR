@@ -204,7 +204,7 @@ function sysbackup_database_member(string $archive): ?string
 /**
  * Replace the database with the archive's database.sql.
  * @param array{host:string,user:string,pass:string,name:string} $db
- * @return array{ok:bool,error?:string}
+ * @return array{ok:bool,error?:string,auth_notes?:string[]}
  */
 function sysbackup_restore_database(string $archive, array $db): array
 {

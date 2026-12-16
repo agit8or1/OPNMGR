@@ -1,11 +1,12 @@
-# PHPStan (3.94.0). Level 2 on first-party code: undefined variables, functions, classes, methods, wrong argument
-# counts, and unknown methods or invalid operations on the declared types. The baseline (phpstan-baseline.neon) is
+# PHPStan (3.94.0; level 3 since 3.126.1). Level 3 on first-party code: undefined variables, functions, classes, methods, wrong argument
+# counts, unknown methods or invalid operations on the declared types, and array shapes and return types that disagree
+# with the code. The baseline (phpstan-baseline.neon) is
 # empty: every finding was fixed in the code, so any new one fails CI. Raise the level as the next one's findings are
 # paid down. See docs/CODE_ASSURANCE.md.
 includes:
     - phpstan-baseline.neon
 parameters:
-    level: 2
+    level: 3
     phpVersion:
         min: 80100
         max: 80500

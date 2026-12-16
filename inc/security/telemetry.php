@@ -135,12 +135,12 @@ if (!function_exists('security_block_ingest')) {
     /**
      * Blocked traffic for firewalls over a date range (inclusive days).
      * @return array{reporting:int[], not_reporting:int[], packets:int, log_hits:int, per_firewall:array<int,array{packets:int,log_hits:int,kinds:array}>,
-     *               by_kind:array<string,int>, days:array<string,int>, remotes:list<array>, ports:list<array>}
+     *               by_kind:array<string,int>, days:array<string,int>, remotes:list<array>, ports:list<array>, countries:array<string,int>, unique_remotes:int}
      */
     function security_block_summary(array $firewallIds, string $fromDay, string $toDay, int $top = 10, bool $withCountries = false): array
     {
         $ids = array_values(array_unique(array_map('intval', $firewallIds)));
-        $out = ['reporting' => [], 'not_reporting' => [], 'packets' => 0, 'log_hits' => 0, 'per_firewall' => [], 'by_kind' => [], 'days' => [], 'remotes' => [], 'ports' => []];
+        $out = ['reporting' => [], 'not_reporting' => [], 'packets' => 0, 'log_hits' => 0, 'per_firewall' => [], 'by_kind' => [], 'days' => [], 'remotes' => [], 'ports' => [], 'countries' => [], 'unique_remotes' => 0];
         if (!$ids) { return $out; }
         $ph = implode(',', array_fill(0, count($ids), '?'));
         $q = db()->prepare("SELECT id, block_telemetry_at FROM firewalls WHERE id IN ({$ph})");

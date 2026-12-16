@@ -313,7 +313,7 @@ if (!function_exists('papi_authenticate')) {
     /**
      * Resolve the request's token to a user, or say why not.
      *
-     * @return array{ok:bool, status:int, code?:string, reason?:string, user?:array, token?:array, retry_after?:int}
+     * @return array{ok:bool, status:int, code?:string, reason?:string, user?:array, token?:array, retry_after?:int, limit?:int, remaining?:int}
      */
     function papi_authenticate(array $server): array {
         $ip = substr((string)($server['REMOTE_ADDR'] ?? 'unknown'), 0, 45);

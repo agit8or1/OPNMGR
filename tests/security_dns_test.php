@@ -81,7 +81,8 @@ $ctx = fn(array $content, string $family = 'opnsense') => ['template_id' => 9201
 $bl = function (string $xml): ?DOMElement {
     $doc = new DOMDocument(); $doc->loadXML($xml);
     $n = (new DOMXPath($doc))->query('//OPNsense/unboundplus/dnsbl/blocklist[contains(description, "Test DNS filtering")]');
-    return $n->length === 1 ? $n->item(0) : null;
+    $e = $n->length === 1 ? $n->item(0) : null;
+    return $e instanceof DOMElement ? $e : null;
 };
 $txt = fn(?DOMElement $n, string $f) => $n ? trim((string)($n->getElementsByTagName($f)->item(0)->textContent ?? '')) : '';
 foreach (['opnsense-26.7-home-sanitized.xml', 'opnsense-26.7-edge-sanitized.xml'] as $file) {

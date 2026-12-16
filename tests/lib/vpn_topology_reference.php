@@ -20,7 +20,7 @@ if (!function_exists('vpn_ref_match_endpoints')) {
      * @param array[] $endpoints all endpoints, keyed by endpoint key
      * @param array   $devices   id => device
      * @param array   $idx       vpn_pairings_index()
-     * @return array{links:array, ambiguous:array, suggestions:array}
+     * @return array{links:array, ambiguous:array}
      */
     function vpn_ref_match_endpoints(array $endpoints, array $devices, array $idx): array {
         $owners = [];

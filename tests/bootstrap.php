@@ -73,7 +73,7 @@ class T {
  * @param string $script Path relative to the project root
  * @param array  $opt    method, body (string|array), get, post, headers, files, session, remote_addr, server,
  *                       capture_csp (also return the policy a page sent with csp_send_strict(), as 'csp')
- * @return array{status:int, body:string, json:array|null}
+ * @return array{status:int, body:string, json:array|null, stderr:string, csp:string|null}
  */
 function call_endpoint(string $script, array $opt = []): array {
     $method  = $opt['method']  ?? 'POST';
@@ -124,7 +124,7 @@ function call_endpoint(string $script, array $opt = []): array {
     );
 
     if (!is_resource($proc)) {
-        return ['status' => 0, 'body' => 'could not spawn runner', 'json' => null];
+        return ['status' => 0, 'body' => 'could not spawn runner', 'json' => null, 'stderr' => '', 'csp' => null];
     }
 
     fwrite($pipes[0], json_encode($payload));

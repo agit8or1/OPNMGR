@@ -163,7 +163,7 @@ if (!function_exists('report_collect_heartbeats')) {
     /**
      * Heartbeats for every firewall in the window (fleet-wide: a monitoring gap
      * is only visible against the whole fleet) plus the data horizon.
-     * @return array{per:array<int,int[]>,fleet:int[],horizon:?int,sources:array}
+     * @return array{per:array<int,int[]>,fleet:int[],witness_ids:int[],horizon:?int,sources:array}
      */
     function report_collect_heartbeats(int $from, int $to, array $keepIds): array {
         $srcs = [['firewall_system_stats', 'recorded_at'], ['firewall_latency', 'measured_at']];
