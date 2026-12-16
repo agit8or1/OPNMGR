@@ -209,7 +209,7 @@ if (!function_exists('vpn_topology_live')) {
 
 if (!function_exists('vpn_activity_observe')) {
     /**
-     * Record when each tunnel's byte counters last moved. Called by the cron
+     * Record when each tunnel's received-byte counter last moved. Called by the cron
      * job; the agent overwrites rx/tx each check-in, so this is the only
      * history of whether a quiet tunnel is quiet or dead.
      * @return int rows observed
@@ -239,8 +239,11 @@ if (!function_exists('vpn_activity_observe')) {
                 db()->prepare('INSERT INTO vpn_activity (firewall_id, vpn_type, name, last_rx, last_tx, first_seen_at, last_change_at, observed_at)
                                VALUES (?,?,?,?,?,?,NULL,?)')->execute([$firewallId, $r['vpn_type'], $r['name'], $rx, $tx, $ts, $ts]);
             } else {
-                // A drop means the interface was reset; that is a change too.
-                $moved = ($rx !== null && $rx !== (int)$prev['last_rx']) || ($tx !== null && $tx !== (int)$prev['last_tx']);
+                // Only bytes received from the peer prove it is there. The sent counter keeps rising while the peer is
+                // gone: with persistent keepalive the firewall sends a keepalive every N seconds to the peer's last
+                // address and retries handshakes, so a phone that was switched off looked "up" (2026-12-16). A drop
+                // in the received counter means the interface was reset; that is a change too.
+                $moved = $rx !== null && $rx !== (int)$prev['last_rx'];
                 db()->prepare('UPDATE vpn_activity SET last_rx = ?, last_tx = ?, observed_at = ?,
                                   last_change_at = ' . ($moved ? '?' : 'last_change_at') . '
                                 WHERE firewall_id = ? AND vpn_type = ? AND name = ?')
