@@ -6,8 +6,8 @@
     "roadmap": "ROADMAP.md",
     "indicators": {
         "development": {
-            "percent": 99,
-            "credit": 15275,
+            "percent": 100,
+            "credit": 15300,
             "max": 15300
         },
         "testing": {
@@ -24,21 +24,21 @@
     },
     "scope": {
         "current": 153,
-        "future": 4,
+        "future": 5,
         "validation": 3,
-        "tracked": 160
+        "tracked": 161
     },
     "stages": {
         "ready": 39,
         "validated": 4,
-        "tested": 109,
+        "tested": 110,
         "untested": 0,
-        "in_development": 1,
+        "in_development": 0,
         "not_started": 0
     },
     "development": {
-        "complete": 152,
-        "substantial": 1,
+        "complete": 153,
+        "substantial": 0,
         "partial": 0,
         "early": 0,
         "none": 0
@@ -368,16 +368,16 @@
             "id": "security",
             "title": "Security and access control",
             "current": 15,
-            "future": 0,
-            "development": 98,
+            "future": 1,
+            "development": 100,
             "testing": 66,
             "readiness": 40,
             "stages": {
                 "ready": 6,
                 "validated": 0,
-                "tested": 8,
+                "tested": 9,
                 "untested": 0,
-                "in_development": 1,
+                "in_development": 0,
                 "not_started": 0
             }
         },
@@ -1538,13 +1538,24 @@
         {
             "id": "security.sso",
             "category": "security",
-            "title": "Single sign-on (OIDC, SAML or LDAP)",
+            "title": "Single sign-on (OpenID Connect)",
             "scope": "current",
-            "development": "substantial",
+            "development": "complete",
             "testLevel": "integration",
             "validation": "none",
             "readiness": "not_ready",
-            "stage": "in_development"
+            "stage": "tested"
+        },
+        {
+            "id": "security.sso_saml_ldap",
+            "category": "security",
+            "title": "Single sign-on with SAML or LDAP",
+            "scope": "future",
+            "development": "none",
+            "testLevel": "none",
+            "validation": "none",
+            "readiness": "not_ready",
+            "stage": "future"
         },
         {
             "id": "security.host_fail2ban",

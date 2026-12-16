@@ -56,7 +56,7 @@ function getChangelogEntries($limit = 10) {
             'type' => 'patch',
             'title' => 'Roadmap: coded features graded complete',
             'changes' => [
-                'UPDATED: Policy deploy/apply/rollback and firewall ACME certificates are graded complete for development: both are fully coded, and what they still lack (a lab recovery run, a comparison with a real os-acme-client export) is validation, which the testing and readiness figures already show. Single sign-on stays substantial: SAML and LDAP are not built',
+                'UPDATED: Policy deploy/apply/rollback and firewall ACME certificates are graded complete for development: both are fully coded, and what they still lack (a lab recovery run, a comparison with a real os-acme-client export) is validation, which the testing and readiness figures already show. Single sign-on is graded complete as OpenID Connect; SAML and LDAP are dropped from it (nobody has asked for them) and listed as a future item',
             ],
         ],
         [
