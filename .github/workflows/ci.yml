@@ -282,7 +282,7 @@ jobs:
         run: php scripts/ci/dependency_diff.php --base="$BASE" --summary="$GITHUB_STEP_SUMMARY"
 
       # OSV-Scanner 2.7.1 (released 2026-11-09) and semgrep-rules at a commit from 2026-11-10, both SHA-256 verified.
-      # Semgrep 1.187.0 and every dependency install from scripts/ci/semgrep-requirements.txt with --require-hashes.
+      # Semgrep 1.188.0 and every dependency install from scripts/ci/semgrep-requirements.txt with --require-hashes.
       - name: Install OSV-Scanner, Semgrep and the Semgrep rules
         run: |
           cd "$RUNNER_TEMP"

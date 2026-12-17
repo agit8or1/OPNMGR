@@ -6,6 +6,14 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.129.3
+**Released**: December 17, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
+
+### Changed
+- CI's Semgrep install (`scripts/ci/semgrep-requirements.txt`) moves from 1.187.0 to 1.188.0, with `mcp` 1.30.0, OpenTelemetry 1.45.3 and `wcmatch` 11.2, the releases carrying the published fixes for the versions pinned before. Semgrep 1.188.0 still declares `mcp==1.29.0` and `wcmatch~=8.3`; CI installs with `--no-deps`, so the newer releases are pinned over those declarations, and a full run reported the same findings, file by file, as 1.187.0. These packages run only in CI; the application does not use them.
+
+---
+
 ## Version 3.129.2
 **Released**: December 17, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
 

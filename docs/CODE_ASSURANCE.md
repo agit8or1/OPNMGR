@@ -160,6 +160,11 @@ and 554 from run to run. With these settings it reports 640 on every run (about 
 dependencies install from `scripts/ci/semgrep-requirements.txt` with `--require-hashes`; every version there was
 released at least two weeks before it was pinned.
 
+3.129.3 (2026-12-17): Semgrep 1.188.0. Its published metadata pins `mcp==1.29.0` and `wcmatch~=8.3`, versions with
+GitHub advisories (Dependabot alerts on this file); the install uses `--no-deps`, so `mcp` 1.30.0 and `wcmatch` 11.2 are
+pinned over them, with OpenTelemetry 1.45.3. A full local run with these pins gave the same findings, file and rule for
+file and rule, as 1.187.0 on the same tree. These packages run only in CI and are not part of the application.
+
 All 640 findings were reviewed on 2026-12-16 (each traced to its source, by file and line). Four issues were real and
 were fixed with regression tests:
 
