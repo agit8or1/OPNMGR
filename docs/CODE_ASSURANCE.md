@@ -169,7 +169,7 @@ Two hardening changes came out of the same review: archive member names are pass
 (`inc/agent_package.php`), and the session id in `scripts/manage_ssh_access.php` is cast to an integer before it reaches
 a command line.
 
-The baseline holds the 640 findings Semgrep reports after the fixes (it does not recognise the new validation either, so
+The baseline holds the findings Semgrep reports after the fixes (640 locally, 641 in CI) (it does not recognise the new validation either, so
 the fixed lines still appear). Outcome by rule:
 
 | Rule | Findings | Why they are not vulnerabilities |
@@ -185,6 +185,10 @@ the fixed lines still appear). Outcome by rule:
 Known and tracked separately: `tunnel_proxy.php` serves the firewall's own web interface from the manager's origin, so
 a compromised firewall could run script in an operator's session while a tunnel is open. The fix, a separate tunnel
 origin (`security.tunnel_origin`, 3.115.0), is built and turned off until the maintainer gives it a DNS name.
+
+The CI runner finds one more than a local run: `firewalls.php:1009` (`tainted-callable`, the paging count built from the
+same reviewed query as line 138; Semgrep's taint analysis has limits that depend on the machine). The baseline follows
+CI, which is the reference: 641 findings. The gate prints the lines of any new finding.
 
 A new finding fails CI. Fix it, or review it, record the outcome here and raise the baseline with
 `php scripts/ci/semgrep_gate.php --rules=<dir> --update`.

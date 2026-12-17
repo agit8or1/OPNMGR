@@ -105,7 +105,7 @@
         "firewall_view.php tainted-callable": 1,
         "firewall_view.php tainted-sql-string": 1,
         "firewalls.php echoed-request": 59,
-        "firewalls.php tainted-callable": 4,
+        "firewalls.php tainted-callable": 5,
         "firewalls.php tainted-sql-string": 2,
         "fleet_updates.php echoed-request": 5,
         "generate_pdf.php echoed-request": 4,
