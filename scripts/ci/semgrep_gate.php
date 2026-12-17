@@ -52,10 +52,12 @@ if ($scanned < count($files)) {
 }
 
 $now = [];
+$lines = [];
 foreach ($json['results'] as $r) {
     $rule = (string)preg_replace('/^.*\./', '', (string)$r['check_id']);
     $key = $r['path'] . ' ' . $rule;
     $now[$key] = ($now[$key] ?? 0) + 1;
+    $lines[$key][] = (int)($r['start']['line'] ?? 0);
 }
 ksort($now);
 $errors = array_map(fn($e) => ($e['path'] ?? '') . ': ' . ($e['type'] ?? '') . ' ' . substr((string)($e['message'] ?? ''), 0, 200), $json['errors']);
@@ -76,7 +78,7 @@ if (!is_array($base)) {
 }
 $worse = $better = [];
 foreach ($now as $k => $n) {
-    if ($n > ($base[$k] ?? 0)) { $worse[] = sprintf('%s: %d (baseline %d)', $k, $n, $base[$k] ?? 0); }
+    if ($n > ($base[$k] ?? 0)) { $worse[] = sprintf('%s: %d (baseline %d) at lines %s', $k, $n, $base[$k] ?? 0, implode(', ', $lines[$k])); }
 }
 foreach ($base as $k => $n) {
     if (($now[$k] ?? 0) < $n) { $better[] = sprintf('%s: %d (baseline %d)', $k, $now[$k] ?? 0, $n); }

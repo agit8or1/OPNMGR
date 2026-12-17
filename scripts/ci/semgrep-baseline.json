@@ -166,6 +166,7 @@
         "scripts/check_versions.php weak-crypto": 2,
         "scripts/ci/coverage.php exec-use": 7,
         "scripts/ci/dependency_audit.php exec-use": 2,
+        "scripts/ci/semgrep_gate.php exec-use": 1,
         "scripts/ci/shellcheck_gate.php exec-use": 1,
         "scripts/cleanup_legacy_endpoints.php unlink-use": 1,
         "scripts/create_admin.php exec-use": 3,
