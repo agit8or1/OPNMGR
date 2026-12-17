@@ -10,8 +10,9 @@ if (!isset($_SESSION['user_id'])) {
 }
 
 // Get firewall ID from URL
-$firewall_id = $_GET['id'] ?? null;
-require_firewall_scope((int)$firewall_id);
+// An integer from here on (3.128.0): the raw parameter was echoed into the page, and MySQL matched '1"><b>' as id 1.
+$firewall_id = (int)($_GET['id'] ?? 0);
+require_firewall_scope($firewall_id);
 if (!$firewall_id) {
     header('Location: firewalls.php');
     exit;

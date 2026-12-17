@@ -386,7 +386,7 @@ function close_ssh_access($session_id) {
     $stmt->execute([$session_id]);
     
     // Remove nginx HTTPS proxy config (with sudo)
-    exec("sudo /usr/bin/php " . __DIR__ . "/manage_nginx_tunnel_proxy.php remove {$session_id} 2>&1");
+    exec("sudo /usr/bin/php " . escapeshellarg(__DIR__ . "/manage_nginx_tunnel_proxy.php") . " remove " . (int)$session_id . " 2>&1");
 
     
     // Log the closure

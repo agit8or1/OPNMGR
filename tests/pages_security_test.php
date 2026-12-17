@@ -229,11 +229,16 @@ try {
         'acme_domain' => 'covauth.example.com', 'acme_email' => 'ops@example.com']]);
     T::ok(str_contains($r['body'], 'Bad CSRF') && $setting('acme_domain') !== 'covauth.example.com', 'a bad CSRF token saves nothing');
     $evil = 'covauth.example.com"><script>alert(1)</script>';
-    $r = $req('acme.php', $admin, 'POST', ['csrf' => $csrf, 'save_acme' => 1, 'acme_domain' => $evil, 'acme_email' => ' ops@example.com ']);
-    T::ok(str_contains($r['body'], 'ACME settings saved.') && $setting('acme_domain') === $evil && $setting('acme_email') === 'ops@example.com',
-          'an administrator saves the settings (trimmed)');
+    // 3.128.0: a domain that is not a host name is refused (it was saved, and '../' reached other directories).
+    $r = $req('acme.php', $admin, 'POST', ['csrf' => $csrf, 'save_acme' => 1, 'acme_domain' => $evil, 'acme_email' => 'ops@example.com']);
+    T::ok(str_contains($r['body'], 'must be a host name') && $setting('acme_domain') !== $evil, 'a domain that is not a host name is refused and not saved');
     T::ok(!str_contains($r['body'], '<script>alert(1)</script>') && str_contains($r['body'], 'value="covauth.example.com&quot;&gt;&lt;script&gt;'),
-          'the stored domain is escaped when it is shown again');
+          'the refused domain is escaped when it is shown again');
+    $r = $req('acme.php', $admin, 'POST', ['csrf' => $csrf, 'save_acme' => 1, 'acme_domain' => '../../../../tmp', 'acme_email' => 'ops@example.com']);
+    T::ok($setting('acme_domain') !== '../../../../tmp', 'a path in the domain is refused');
+    $r = $req('acme.php', $admin, 'POST', ['csrf' => $csrf, 'save_acme' => 1, 'acme_domain' => ' covauth.example.com ', 'acme_email' => ' ops@example.com ']);
+    T::ok(str_contains($r['body'], 'ACME settings saved.') && $setting('acme_domain') === 'covauth.example.com' && $setting('acme_email') === 'ops@example.com',
+          'an administrator saves the settings (trimmed)');
     $r = $req('acme.php', $admin, 'POST', ['csrf' => $csrf, 'acme_request' => 1, 'acme_domain' => '', 'acme_email' => '']);
     T::ok(str_contains($r['body'], 'Domain and email required'), 'a certificate request without a domain and email is refused before any command runs');
 } finally {

@@ -84,6 +84,13 @@ On every push and pull request:
 Do not bypass these checks, mark a check as passing without running it, or weaken a grading rule to make
 a change pass.
 
+## Engineering, security and code quality standards
+
+The shared AGIT0R standards in [docs/ENGINEERING_STANDARDS.md](docs/ENGINEERING_STANDARDS.md) apply to every change:
+secure development, dependency and CVE management, code construction, performance, automated checks, testing,
+the audit schedule, remediation targets (critical 48 hours, high 7 days, medium 30 days, low 90 days) and reporting.
+Its last section maps them to this repository and lists the gaps. Never report a scan, test or review that did not run.
+
 ## Other standing conventions
 
 - **Version on every release-bound change**: bump `VERSION` (semver: patch for fixes, minor for features),

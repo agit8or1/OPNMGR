@@ -246,6 +246,16 @@ $h = $get('alert_history.php', $admin, ['level' => 'info', 'firewall' => $fwB])[
 T::ok(str_contains($h, '__covpg_subject_b'), 'the level filter keeps matching alerts');
 $h = $get('alert_history.php', $admin, ['level' => 'critical', 'firewall' => $fwB])['body'];
 T::ok(!str_contains($h, '__covpg_subject_b'), 'and drops the rest');
+// 3.128.0 regression: the level and firewall parameters were echoed raw into the pagination links.
+for ($i = 0; $i < 51; $i++) {
+    db()->prepare("INSERT INTO alert_history (alert_level, alert_type, firewall_id, subject, message, notification_method)
+                   VALUES ('warning', 'test', ?, 'covpg', '__covpg_page', 'email')")->execute([$fwA]);
+    $made['alerts'][] = (int)db()->lastInsertId();
+}
+$h = $get('alert_history.php', $admin, ['firewall' => (string)$fwA, 'level' => 'x"><b id="covpgL">'])['body'];
+T::ok(str_contains($h, 'page=2&amp;firewall=' . $fwA . '"') && !str_contains($h, 'covpgL'), 'the pagination links keep the firewall filter and drop an unknown level instead of echoing it');
+$h = $get('alert_history.php', $admin, ['firewall' => '1"><b id="covpgF">'])['body'];
+T::ok(!str_contains($h, 'covpgF'), 'a firewall parameter that is not a number is not echoed into the page');
 
 foreach ([['ERROR', '<img src=x onerror=covpg>'], ['INFO', '__covpg_info_line']] as [$lvl, $msg]) {
     db()->prepare("INSERT INTO system_logs (level, category, message, firewall_id) VALUES (?, '__covpg_cat', ?, ?)")->execute([$lvl, $msg, $fwA]);

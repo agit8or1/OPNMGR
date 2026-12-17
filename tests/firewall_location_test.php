@@ -126,6 +126,9 @@ $r = call_endpoint('customers.php', ['session' => $adm, 'post' => ['csrf' => $cs
 T::ok(str_contains($r['body'], 'could not be found on the map'), 'an address that cannot be located is reported, not silently ignored');
 customer_save(['name' => '__loc AGIT8OR', 'address' => '4905 Belfort Road, Jacksonville, FL 32256', 'is_active' => 1], $cid);
 
+// 3.128.0 regression: the raw id was echoed into the Cancel link; MySQL matched '<id>"><b ...' as that firewall.
+$x = call_endpoint('firewall_edit.php', ['method' => 'GET', 'session' => $adm, 'get' => ['id' => $fw . '"><b id="locxss">']]);
+T::ok(!str_contains($x['body'], 'locxss') && str_contains($x['body'], 'firewall_details.php?id=' . $fw . '"'), 'firewall_edit.php prints the id as a number, never the raw parameter');
 $r = call_endpoint('firewall_edit.php', ['method' => 'GET', 'session' => $adm, 'get' => ['id' => $fw]]);
 T::ok(str_contains($r['body'], 'Map location') && str_contains($r['body'], 'From the customer address'), 'firewall edit shows the location and where it came from');
 $r = call_endpoint('firewall_edit.php', ['session' => $adm, 'get' => ['id' => $fw], 'post' => ['csrf' => $csrf, 'hostname' => '__loc_fw__', 'customer_id' => $cid,

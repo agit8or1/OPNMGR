@@ -164,9 +164,15 @@ if ($command_id > 0 && !empty($command_status)) {
 $agent_version = trim($input['agent_version'] ?? '');
 $agent_type = trim($input['agent_type'] ?? 'primary'); // 'primary' or 'update'
 $api_key = trim($input['api_key'] ?? '');
-$wan_ip_raw = trim($input['wan_ip'] ?? '');
-$lan_ip_raw = trim($input['lan_ip'] ?? '');
-$ipv6_raw = trim($input['ipv6_address'] ?? '');
+// Addresses must be addresses (3.128.0): they were stored after trim() alone and tunnel_daemon.php put wan_ip into a
+// shell command, so a firewall could run commands on the manager. Anything else is dropped and the stored value kept.
+$ipField = static function ($v, int $flags = 0): string {
+    $v = is_string($v) ? trim($v) : '';
+    return $v !== '' && filter_var($v, FILTER_VALIDATE_IP, $flags) !== false ? $v : '';
+};
+$wan_ip_raw = $ipField($input['wan_ip'] ?? '');
+$lan_ip_raw = $ipField($input['lan_ip'] ?? '');
+$ipv6_raw = $ipField($input['ipv6_address'] ?? '', FILTER_FLAG_IPV6);
 
 // WAN interface auto-detection fields (Agent v3.4.0+)
 $wan_interfaces = trim($input['wan_interfaces'] ?? '');

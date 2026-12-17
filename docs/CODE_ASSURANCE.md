@@ -12,6 +12,7 @@ remain. Introduced in 3.94.0 (the 2026-12-12 maintenance release); keep it curre
 | Composer validate and audit | `composer validate --strict`, both lockfiles install (`composer install --dry-run`, `npm ci`), Composer and npm advisories | invalid or stale lockfile, an advisory, a scanner that cannot run |
 | ShellCheck | `scripts/ci/shellcheck_gate.php`, ShellCheck 0.10.0 (pinned, SHA-256 verified) | a finding above the baseline, a parse error, ShellCheck not running |
 | Code assurance | PHPStan 2.3.7 level 3, ESLint 10, actionlint, Gitleaks (tree, and a pull request's commits), `tests/code_assurance_test.php`, CycloneDX SBOM generated and validated against the CycloneDX 1.5 schema | a new PHPStan error or a stale baseline entry, any ESLint or actionlint finding, any secret finding, an invalid SBOM, an unpinned action or a vendored file that no longer matches its recorded hash |
+| OSV-Scanner and Semgrep (3.128.0) | OSV-Scanner 2.7.1 on `composer.lock` and `package-lock.json`; Semgrep 1.187.0 with the semgrep-rules `php/lang` rules on every first-party PHP file, against `scripts/ci/semgrep-baseline.json` (`scripts/ci/semgrep_gate.php`) | any OSV advisory, a Semgrep finding above the reviewed baseline, a Semgrep error, a scanner that cannot run |
 | Security regression tests | every database suite, including `tests/performance_test.php`; per-suite report | any failing suite |
 | Upgrade from the previous schema | migrate the previous schema forward; suites after upgrade; per-suite report | any failure |
 | Code coverage | `tests/coverage_runner_test.php`; the suites of Security regression tests, run again under pcov; line coverage report and untested-file list | any failing suite, or broken collection (pcov not loaded, no data, a suite or its PHP children with no data, a destructive suite on the shared test database) |
@@ -25,6 +26,9 @@ v7.0.2; each SHA was checked against its tag with `gh api repos/<owner>/<repo>/c
 development-status publish job pushes one branch. CI checkouts do not keep the token (`persist-credentials: false`).
 `tests/code_assurance_test.php` fails on an unpinned action, a missing or writable top-level `permissions:` block, a
 checkout that keeps the token, or `pull_request_target`.
+
+CI also runs every Monday on `main` (`schedule` in `ci.yml`), so a new advisory against unchanged lockfiles fails a
+run even in a week with no commits.
 
 Dependabot (`.github/dependabot.yml`) proposes Composer, npm and GitHub Actions updates weekly, each after a 14-day
 cooldown (security updates are not delayed), and every one runs the whole pipeline.
@@ -141,6 +145,53 @@ cooldown (security updates are not delayed), and every one runs the whole pipeli
   ISC 8, BSD-2-Clause 5, BSD-3-Clause 3, BlueOak-1.0.0 2, MPL-2.0 1 (`axe-core`, used unmodified by the accessibility
   checks). No GPL, AGPL, SSPL, BUSL or non-commercial licence anywhere. The CycloneDX schemas in
   `scripts/ci/cyclonedx/` are Apache-2.0 and carry their `LICENSE`.
+
+## Semgrep (3.128.0)
+
+Semgrep runs the `php/lang` rules of semgrep-rules (commit `a5ad1714`, 2026-11-10, fetched by SHA-256 at CI time and not
+redistributed: the rules are under the Semgrep Rules License). It runs with one job and no per-file timeout: with the
+defaults, taint rules that ran out of time dropped their findings without an error, and the count moved between 507
+and 554 from run to run. With these settings it reports 640 on every run (about three minutes). Semgrep and its
+dependencies install from `scripts/ci/semgrep-requirements.txt` with `--require-hashes`; every version there was
+released at least two weeks before it was pinned.
+
+All 640 findings were reviewed on 2026-12-16 (each traced to its source, by file and line). Four issues were real and
+were fixed with regression tests:
+
+| Finding | Severity | Fix and test |
+|---|---|---|
+| `tunnel_daemon.php`: the firewall-reported `wan_ip` went unquoted into the `ssh` command the tunnel daemon runs through a shell, so an enrolled firewall (or its agent credentials) could run commands as www-data on the manager. `agent_checkin.php` stored `wan_ip`, `lan_ip` and `ipv6_address` after `trim()` alone. | High | Check-in keeps only valid IP addresses; the daemon refuses a non-address and quotes every argument (`tests/agent_checkin_paths_test.php`) |
+| `alert_history.php`: the `level` and `firewall` query parameters were echoed raw into the pagination links (administrators only; the strict CSP blocks script, not markup). | Medium | Allowlist and integer, links built with `http_build_query` and escaped (`tests/pages_admin_test.php`) |
+| `firewall_edit.php`: the raw `id` parameter was printed into the Cancel link; MySQL matched `1"><b>` as firewall 1, so the page rendered. | Medium | Integer from the start (`tests/firewall_location_test.php`) |
+| `acme.php`, `settings.php`: the saved ACME domain was put into certificate paths unchecked (`../`), so an administrator could probe for a `fullchain.pem` elsewhere and read its expiry. | Low | A host name is required to save it and to build a path (`tests/pages_security_test.php`) |
+
+Two hardening changes came out of the same review: archive member names are passed to `tar` after `--`
+(`inc/agent_package.php`), and the session id in `scripts/manage_ssh_access.php` is cast to an integer before it reaches
+a command line.
+
+The baseline holds the findings Semgrep reports after the fixes (640 locally, 641 in CI) (it does not recognise the new validation either, so
+the fixed lines still appear). Outcome by rule:
+
+| Rule | Findings | Why they are not vulnerabilities |
+|---|---|---|
+| `echoed-request` | 369 | Escaped with `$h`/`ih()`/`htmlspecialchars`; integers or arithmetic; fixed allowlists or `match()`; JSON responses sent as `application/json`; non-HTML responses; server-generated values |
+| `exec-use`, `tainted-exec` | 124, 8 | Audit rules that fire on every call: fixed commands, every interpolated value through `escapeshellarg` or cast to an integer, CLI-only scripts, argument-array `proc_open` with no shell |
+| `tainted-filename`, `unlink-use` | 42, 34 | Paths built from integers, server-generated or random names, `tempnam`, or a fixed directory with `basename`/`realpath` containment |
+| `tainted-sql-string`, `tainted-callable` | 24, 21 | Fixed SQL fragments with bound parameters, a clamped `LIMIT`, allowlisted `ORDER BY`; `db()` is a fixed function |
+| `weak-crypto` | 15 | MD5 and SHA-1 used for identifiers and file comparison, never for passwords, signatures or integrity against an attacker |
+| `curl-ssl-verifypeer-off` | 2 | `scripts/create_opnmgr_alias.php` (CLI, unused: no firewall has API keys). Firewalls are reached without depending on their certificate by design (3.81.x, see the in-app changelog); the SSH tunnel carries authenticity |
+| `unserialize-use` | 1 | `ai_reports.php` with `allowed_classes => false` |
+
+Known and tracked separately: `tunnel_proxy.php` serves the firewall's own web interface from the manager's origin, so
+a compromised firewall could run script in an operator's session while a tunnel is open. The fix, a separate tunnel
+origin (`security.tunnel_origin`, 3.115.0), is built and turned off until the maintainer gives it a DNS name.
+
+The CI runner finds one more than a local run: `firewalls.php:1009` (`tainted-callable`, the paging count built from the
+same reviewed query as line 138; Semgrep's taint analysis has limits that depend on the machine). The baseline follows
+CI, which is the reference: 641 findings. The gate prints the lines of any new finding.
+
+A new finding fails CI. Fix it, or review it, record the outcome here and raise the baseline with
+`php scripts/ci/semgrep_gate.php --rules=<dir> --update`.
 
 ## Baselines (existing debt)
 
@@ -266,6 +317,10 @@ The dashboard's database work does not grow with the fleet, and a failing or slo
 request's three lookups. Nothing changed in policy rendering, command approval or configuration safeguards.
 
 ## Remaining exceptions
+
+Owner of every exception below: the maintainer (GitHub `agit8or1`). Next review: 2027-01-16, or sooner when a
+listed item changes. Each is retained deliberately; the reason and evidence are in its entry
+([ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md), section 9).
 
 Resolved since 3.94.0 (kept for the record): telemetry retention is scheduled in the maintainer's www-data crontab
 (checked 2026-12-15); the temporary SSH rule commands were removed in 3.110.1 (`security.ssh_rule_queue`) and every

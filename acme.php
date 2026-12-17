@@ -22,14 +22,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!empty($_POST['save_acme'])) {
       $acme_domain = trim($_POST['acme_domain'] ?? '');
       $acme_email = trim($_POST['acme_email'] ?? '');
+      if ($acme_domain !== '' && !preg_match('/^(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/', $acme_domain)) {
+        $notice = 'The ACME domain must be a host name, such as manager.example.com.';
+      } else {
       save_setting('acme_domain',$acme_domain);
       save_setting('acme_email',$acme_email);
       $notice = 'ACME settings saved.';
+      }
     }
     if (!empty($_POST['acme_request']) || !empty($_POST['acme_dry_run'])) {
       $acme_domain = trim($_POST['acme_domain'] ?? '');
       $acme_email = trim($_POST['acme_email'] ?? '');
       if ($acme_domain === '' || $acme_email === '') { $notice = 'Domain and email required'; }
+      elseif (!preg_match('/^(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/', $acme_domain)) { $notice = 'The ACME domain must be a host name, such as manager.example.com.'; }
       else {
         // persist acme settings before attempting certbot
         save_setting('acme_domain',$acme_domain);
@@ -52,7 +57,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // Gather ACME cert info
 $cert_info = null;
-if (!empty($acme_domain)) {
+// Only a host name builds a certificate path (3.128.0): '../' in a saved value reached other directories.
+if (!empty($acme_domain) && preg_match('/^(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/', $acme_domain)) {
   $candidates = [
     '/etc/letsencrypt/live/'.$acme_domain.'/fullchain.pem',
     '/var/log/opnmgr/config/live/'.$acme_domain.'/fullchain.pem',

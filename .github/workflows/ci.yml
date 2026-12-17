@@ -5,6 +5,10 @@ on:
     branches: [main, 'security/**', 'feature/**', 'chore/**']
   pull_request:
     branches: [main]
+  # Weekly full run on main (3.128.0, docs/ENGINEERING_STANDARDS.md section 8): new advisories against unchanged
+  # lockfiles, and every scanner and suite, even in a week with no commits.
+  schedule:
+    - cron: '23 6 * * 1'
 
 # Least privilege: the token can only read the repository. No CI job pushes, comments, writes checks or publishes;
 # artifacts are uploaded with the runner's own credentials. tests/code_assurance_test.php pins this.
@@ -242,6 +246,52 @@ jobs:
           name: sbom-cyclonedx
           path: ${{ runner.temp }}/opnmanager-sbom.cdx.json
           retention-days: 90
+
+  security-scanners:
+    # 3.128.0 (docs/ENGINEERING_STANDARDS.md). Both block; a scanner that cannot run fails the job, never passes it.
+    name: OSV-Scanner and Semgrep
+    # Pinned image: the Semgrep requirements are hashed wheels for this runner's CPython 3.12.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.3'
+          coverage: none
+
+      # OSV-Scanner 2.7.1 (released 2026-11-09) and semgrep-rules at a commit from 2026-11-10, both SHA-256 verified.
+      # Semgrep 1.187.0 and every dependency install from scripts/ci/semgrep-requirements.txt with --require-hashes.
+      - name: Install OSV-Scanner, Semgrep and the Semgrep rules
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o osv-scanner https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64
+          curl -fsSL -o semgrep-rules.tgz https://codeload.github.com/semgrep/semgrep-rules/tar.gz/a5ad1714f00c9f7fde980cab0ea1d6dc6d414fd2
+          sha256sum -c - <<'SUMS'
+          fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8  osv-scanner
+          e5a7ec33035fc7707b87385cb99e1228c76b1604efe5439e92891f3005714cc3  semgrep-rules.tgz
+          SUMS
+          chmod +x osv-scanner
+          mkdir semgrep-rules && tar -xzf semgrep-rules.tgz -C semgrep-rules --strip-components=1
+          python3 --version
+          python3 -m pip install --quiet --no-deps --only-binary=:all: --require-hashes --target "$RUNNER_TEMP/semgrep" -r "$GITHUB_WORKSPACE/scripts/ci/semgrep-requirements.txt"
+
+      # Every package in both lockfiles (Composer and npm, direct and transitive) against the OSV database, which
+      # aggregates GitHub, PHP and npm advisories. Exit 1 = a known vulnerability; 127/128 = it could not scan.
+      - name: OSV-Scanner (composer.lock, package-lock.json)
+        run: '"$RUNNER_TEMP/osv-scanner" scan source --lockfile composer.lock --lockfile package-lock.json'
+
+      # Semgrep's PHP rules on every first-party PHP file. All 640 existing findings were reviewed and are in
+      # scripts/ci/semgrep-baseline.json (outcome by rule in docs/CODE_ASSURANCE.md); a new one fails.
+      - name: Semgrep (PHP rules, reviewed baseline)
+        env:
+          SEMGREP_SEND_METRICS: 'off'
+        run: |
+          export PYTHONPATH="$RUNNER_TEMP/semgrep" PATH="$RUNNER_TEMP/semgrep/bin:$PATH"
+          semgrep --version
+          php scripts/ci/semgrep_gate.php --rules="$RUNNER_TEMP/semgrep-rules/php/lang"
 
   security-tests:
     name: Security regression tests
