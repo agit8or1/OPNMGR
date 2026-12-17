@@ -89,7 +89,20 @@ a change pass.
 The shared AGIT0R standards in [docs/ENGINEERING_STANDARDS.md](docs/ENGINEERING_STANDARDS.md) apply to every change:
 secure development, dependency and CVE management, code construction, performance, automated checks, testing,
 the audit schedule, remediation targets (critical 48 hours, high 7 days, medium 30 days, low 90 days) and reporting.
-Its last section maps them to this repository and lists the gaps. Never report a scan, test or review that did not run.
+Its OPNManager sections map them to this repository: engineering requirements for every change, product-specific
+requirements, the automated checks, code quality baselines, release targets, reporting states and the gaps. It is the
+single authoritative standard; this file and [CLAUDE.md](CLAUDE.md) refer to it rather than restating it. In short:
+
+- Every change considers security, performance, maintainability and reliability before it is complete.
+- New debt fails CI: Semgrep, PHPStan, ShellCheck and code quality (`scripts/ci/quality_metrics.php`) baselines may
+  only go down; raise one only after a review recorded in docs/CODE_ASSURANCE.md.
+- A scanner that did not run is NOT RUN or UNAVAILABLE, never passed; the audit report states which.
+- Public pages (README, About page) make only claims backed by a check or a documented process; no scores, schedules,
+  internal exceptions or audit findings. ExploitHound is mentioned only once it is configured and its results verified.
+- Synthetic test data only; CI never connects to a customer system or production infrastructure.
+
+Never report a scan, test or review that did not run. How to contribute: [CONTRIBUTING.md](CONTRIBUTING.md); testing:
+[docs/TESTING.md](docs/TESTING.md); releases: [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md).
 
 ## Other standing conventions
 

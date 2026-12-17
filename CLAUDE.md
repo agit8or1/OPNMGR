@@ -12,5 +12,9 @@ not incomplete; never claim tests or validation that do not exist, and never del
 rescope a roadmap item. No task is finished until the roadmap is
 reconciled and CI passes.
 
+Every change also follows the engineering, security and code quality standard in
+[docs/ENGINEERING_STANDARDS.md](docs/ENGINEERING_STANDARDS.md) (the single authoritative copy; AGENTS.md summarises
+it), and ends with its section 11 report.
+
 Feature notes live in `docs/`; for the dashboard (widget registry, adding a widget, layouts, templates) see
 [docs/DASHBOARD.md](docs/DASHBOARD.md).

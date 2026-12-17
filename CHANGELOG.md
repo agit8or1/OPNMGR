@@ -2,7 +2,24 @@
 
 All notable changes to OPNManager are documented here.
 
-**Last Updated**: December 16, 2026
+**Last Updated**: December 17, 2026
+
+---
+
+## Version 3.129.0
+**Released**: December 17, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
+
+### Added
+- "Security & Code Quality" section on the About page, in the README and in `SECURITY.md`: the practices the project follows, with links to the security policy, private vulnerability reporting, the automated checks and the repository. No scores or pass indicators; the live results are the workflow runs.
+- CodeQL workflow (`codeql.yml`) for the browser and Node JavaScript, the Python helpers and the workflows themselves, on pushes and pull requests to `main` and weekly. PHP remains covered by PHPStan and Semgrep.
+- Dependency change review on pull requests (`scripts/ci/dependency_diff.php`): every package added, changed or removed in `composer.lock` and `package-lock.json`, with a licence allowlist.
+- Code quality gate (`scripts/ci/quality_metrics.php`): oversized files, long and complex PHP functions, duplicated code and the browser bundle, against a recorded baseline (`scripts/ci/quality-baseline.json`). New debt fails.
+- Audit report job after every CI run: each check as PASS, FAIL, WARNING, NOT RUN, NOT APPLICABLE or UNAVAILABLE, tool versions, test counts, coverage and the SBOM, in the job summary and as `audit-report.json`.
+- The weekly CI run moved to the weekend and can be started by hand.
+
+### Documentation
+- `CONTRIBUTING.md`, `docs/TESTING.md` and `docs/RELEASE_CHECKLIST.md`. `docs/ENGINEERING_STANDARDS.md` is the single authoritative standard, now with OPNManager's engineering requirements, product-specific requirements, checks, baselines and release targets; `AGENTS.md` and `CLAUDE.md` refer to it.
+- The README no longer says the latest GitHub release matches `main`: the last tagged release is v3.81.3, and later versions are recorded in this changelog.
 
 ---
 
