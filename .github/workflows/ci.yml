@@ -1270,6 +1270,23 @@ jobs:
         if: always()
         run: scripts/ci/db_credentials.sh cleanup
 
+  dependency-review:
+    # 3.129.2: GitHub's dependency review on pull requests (the repository's dependency graph has been on since
+    # 2026-12-17). Fails when a pull request adds or changes a dependency with a known vulnerability of any severity,
+    # runtime or development. Licences are reviewed by scripts/ci/dependency_diff.php in the security-scanners job, so
+    # the action's own licence check and OpenSSF Scorecard lookups are off. It posts no comment (read-only token).
+    name: Dependency review (GitHub)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: low
+          fail-on-scopes: runtime, development, unknown
+          license-check: false
+          show-openssf-scorecard: false
+          comment-summary-in-pr: never
+
   upgrade-path:
     name: Upgrade from the previous schema
     runs-on: ubuntu-latest
@@ -1374,7 +1391,7 @@ jobs:
     # job is never reported as passed. The report decides nothing: the jobs themselves are the gate.
     name: Audit report
     if: always()
-    needs: [php-lint, dependencies, shellcheck, php-compat, code-assurance, security-scanners, security-tests, coverage, upgrade-path]
+    needs: [php-lint, dependencies, shellcheck, php-compat, code-assurance, security-scanners, security-tests, coverage, upgrade-path, dependency-review]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

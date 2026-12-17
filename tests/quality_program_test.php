@@ -97,8 +97,9 @@ check('a revision that is not a revision name is refused', $run('php ' . escapes
 echo "\nAudit report\n";
 $needs = "$tmp/needs.json";
 $ar = fn(array $n, string $extra = '') => file_put_contents($needs, json_encode($n)) !== false
-    ? 'php ' . escapeshellarg("$R/scripts/ci/audit_report.php") . ' --needs=' . escapeshellarg($needs) . ' --json=' . escapeshellarg("$tmp/ar.json") . $extra : '';
-$jobs = ['php-lint', 'dependencies', 'shellcheck', 'php-compat', 'code-assurance', 'security-scanners', 'security-tests', 'coverage', 'upgrade-path'];
+    ? 'php ' . escapeshellarg("$R/scripts/ci/audit_report.php") . ' --needs=' . escapeshellarg($needs) . ' --json=' . escapeshellarg("$tmp/ar.json")
+      . (str_contains($extra, '--event=') ? '' : ' --event=push') . $extra : '';
+$jobs = ['php-lint', 'dependencies', 'shellcheck', 'php-compat', 'code-assurance', 'security-scanners', 'security-tests', 'coverage', 'upgrade-path', 'dependency-review'];
 $all = array_fill_keys($jobs, ['result' => 'success']);
 $state = fn() => json_decode((string)file_get_contents("$tmp/ar.json"), true);
 $byCheck = fn(array $r) => array_column($r['checks'], 'state', 'check');
@@ -130,6 +131,15 @@ check('the summary has repository, version, commit and tool versions', str_conta
     && preg_match('/OSV-Scanner \d+\.\d+\.\d+/', $md) && preg_match('/PHPStan \d+\.\d+\.\d+/', $md) && preg_match('/Semgrep \d+\.\d+\.\d+/', $md));
 $run($ar($all));
 check('no artifacts: tests and coverage are NOT RUN, not zero', $state()['tests'] === null && $state()['coverage'] === null);
+$run($ar(['dependency-review' => ['result' => 'skipped']] + $all, ' --event=push'));
+check('a pull-request-only job skipped on a push is NOT APPLICABLE and the report still PASS',
+    $byCheck($state())['dependency-review'] === 'NOT APPLICABLE' && $state()['overall'] === 'PASS');
+$run($ar(['dependency-review' => ['result' => 'skipped']] + $all, ' --event=pull_request'));
+check('the same job skipped on a pull request is NOT RUN, never PASS', $byCheck($state())['dependency-review'] === 'NOT RUN' && $state()['overall'] === 'WARNING');
+$run($ar(['dependency-review' => ['result' => 'failure']] + $all, ' --event=push'));
+check('a pull-request-only job that failed is FAIL whatever the event', $byCheck($state())['dependency-review'] === 'FAIL' && $state()['overall'] === 'FAIL');
+$run($ar(['dependency-review' => ['result' => 'success']] + $all, ' --event=pull_request'));
+check('the dependency review action version is read from ci.yml', (bool)preg_match('/dependency-review-action v\d+\.\d+\.\d+/', (string)json_encode(array_column($state()['checks'], 'tools'))));
 check('an unreadable needs file is an error', $run('php ' . escapeshellarg("$R/scripts/ci/audit_report.php") . ' --needs=/nonexistent') === 2);
 
 echo "\nWorkflows\n";
@@ -148,6 +158,9 @@ check('the audit report waits for every other job', $other !== [] && array_diff(
 check('the audit report runs whatever the other jobs did', str_contains($aj[1] ?? '', 'if: always()'));
 check('every job in ci.yml is described in the audit report', array_diff($other, array_keys(array_flip(preg_match_all("/'([a-z0-9-]+)'\\s*=>\\s*\\['/", $read('scripts/ci/audit_report.php'), $km) ? $km[1] : []))) === []);
 check('the quality metrics and this suite run in CI', str_contains($ci, 'php scripts/ci/quality_metrics.php') && str_contains($ci, 'php tests/quality_program_test.php'));
+check('GitHub dependency review runs on pull requests only, pinned, without a write token or comment',
+    (bool)preg_match("/^  dependency-review:\n(?:.*\n)*?    if: github.event_name == 'pull_request'\n(?:.*\n)*?      - uses: actions\/dependency-review-action@[0-9a-f]{40} # v[\d.]+\n(?:.*\n)*?          comment-summary-in-pr: never\n/m", $ci)
+    && (bool)preg_match("/^  dependency-review:\n(?:(?!^  \S).*\n)*/m", $ci, $drj) && !str_contains($drj[0], 'permissions:'));
 check('dependency changes are reviewed on pull requests', str_contains($ci, 'php scripts/ci/dependency_diff.php --base="$BASE"'));
 check('CodeQL: read-only at the top, security-events write only in its job', preg_match("/^permissions:\n  contents: read\n/m", $cq)
     && substr_count($cq, 'security-events: write') === 1 && !str_contains($cq, 'pull_request_target'));
