@@ -1,0 +1,34 @@
+/* about.php: the Security & Code Quality section. Tokens only, so both themes follow the design system. */
+.quality-practices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: var(--cs-space-2) var(--cs-space-3);
+  list-style: none;
+  padding: 0;
+  margin: var(--cs-space-3) 0 var(--cs-space-4);
+}
+.quality-practices li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--cs-space-2);
+  padding: var(--cs-space-2) var(--cs-space-3);
+  border: 1px solid var(--cs-color-border-subtle);
+  border-radius: var(--cs-radius-md);
+  background: var(--cs-color-bg-sunken);
+  color: var(--cs-color-text-primary);
+  font-size: var(--cs-font-size-sm);
+}
+.quality-practices li i {
+  color: var(--cs-color-accent-text);
+  margin-top: 0.15rem;
+}
+.quality-practices li span {
+  display: block;
+  color: var(--cs-color-text-muted);
+  font-size: var(--cs-font-size-xs);
+}
+.quality-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cs-space-2);
+}

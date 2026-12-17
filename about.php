@@ -15,8 +15,24 @@ $active_agents = $stmt->fetchColumn();
 $stmt = db()->query("SELECT COUNT(*) as total_backups FROM backups");
 $total_backups = $stmt->fetchColumn();
 
+// Security & Code Quality (3.129.0): practices this project actually follows, each backed by a check in CI or a
+// documented process (docs/ENGINEERING_STANDARDS.md). No scores and no pass/fail lights: the live results are the
+// "Automated checks" link. tests/quality_program_test.php keeps this list in step with the README.
+$repoUrl = 'https://github.com/agit8or1/OPNMGR';
+$qualityPractices = [
+    ['fa-shield-halved',     'Automated security analysis', 'Security code analysis on every change'],
+    ['fa-bug',               'CVE & dependency monitoring', 'Dependencies checked against published advisories'],
+    ['fa-code',              'Code quality reviews',        'Static analysis, linting and complexity limits'],
+    ['fa-key',               'Credential protection',       'Automated scans for committed secrets'],
+    ['fa-vial-circle-check', 'Regression testing',          'Automated suites for features and security controls'],
+    ['fa-gauge-high',        'Performance reviews',         'Database work of busy pages capped by tests'],
+    ['fa-magnifying-glass',  'Routine security audits',     'Incremental reviews and periodic full audits'],
+    ['fa-robot',             'AI-assisted code review',     'Alongside conventional review and analysis'],
+];
+
 include __DIR__ . '/inc/header.php';
 ?>
+<link rel="stylesheet" href="/assets/css/pages/about.css?v=<?= rawurlencode(APP_VERSION) ?>">
 
 <div class="page-header"><h1>About <?= APP_NAME ?></h1>
   <p class="page-description">Version, system health, statistics and the change history of this installation.</p></div>
@@ -197,6 +213,27 @@ include __DIR__ . '/inc/header.php';
                             </div>
                         </div>
                     </div>
+
+                    <!-- Security & Code Quality -->
+                    <section class="row mb-4" aria-labelledby="security-quality-heading">
+                        <div class="col-md-12">
+                            <h2 class="h4" id="security-quality-heading"><i class="fas fa-shield-halved me-2" aria-hidden="true"></i>Security &amp; Code Quality</h2>
+                            <p class="mb-0">Security and reliability are built into our development process through routine code reviews,
+                                automated security analysis, vulnerability monitoring and continuous testing. No software can be
+                                guaranteed free of vulnerabilities; we keep improving it and handle reported issues responsibly.</p>
+                            <ul class="quality-practices">
+                                <?php foreach ($qualityPractices as [$icon, $label, $detail]): ?>
+                                <li><i class="fas <?= $icon ?>" aria-hidden="true"></i><div><?= htmlspecialchars($label) ?><span><?= htmlspecialchars($detail) ?></span></div></li>
+                                <?php endforeach; ?>
+                            </ul>
+                            <div class="quality-links">
+                                <a class="btn btn-sm btn-secondary" href="<?= $repoUrl ?>/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer"><i class="fas fa-file-shield" aria-hidden="true"></i> Security policy</a>
+                                <a class="btn btn-sm btn-secondary" href="<?= $repoUrl ?>/security/advisories/new" target="_blank" rel="noopener noreferrer"><i class="fas fa-flag" aria-hidden="true"></i> Report a vulnerability</a>
+                                <a class="btn btn-sm btn-secondary" href="<?= $repoUrl ?>/actions" target="_blank" rel="noopener noreferrer"><i class="fas fa-list-check" aria-hidden="true"></i> View automated checks</a>
+                                <a class="btn btn-sm btn-secondary" href="<?= $repoUrl ?>" target="_blank" rel="noopener noreferrer"><i class="fab fa-github" aria-hidden="true"></i> GitHub repository</a>
+                            </div>
+                        </div>
+                    </section>
 
                     <!-- Recent Changes -->
                     <div class="row">

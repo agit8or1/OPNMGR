@@ -13,6 +13,21 @@ reproduces it. You will get an acknowledgement within a few days.
 
 Supported for security fixes: the current minor release (see [VERSION](VERSION)).
 
+Reported concerns are investigated and prioritised by severity, exposure and potential impact. Internal remediation
+targets: actively exploited issues are triaged immediately; critical within 48 hours, high within 7 days, medium
+within 30 days and low within 90 days. Fixed vulnerabilities are disclosed through
+[GitHub security advisories](https://github.com/agit8or1/OPNMGR/security/advisories).
+
+## Security & Code Quality
+
+Security, reliability and code quality are ongoing priorities throughout development. Every change runs automated
+tests, static and security code analysis, dependency vulnerability checks, a review of dependency changes, secret
+scanning and workflow validation, and the whole project is checked again every week. The code and its security
+controls are reviewed routinely, with AI-assisted review alongside conventional engineering and automated analysis.
+No software can be guaranteed free of vulnerabilities; the practices are described in the
+[README](README.md#security--code-quality) and the standard every change follows is
+[docs/ENGINEERING_STANDARDS.md](docs/ENGINEERING_STANDARDS.md).
+
 ---
 
 ## Threat model

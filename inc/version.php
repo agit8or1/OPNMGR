@@ -11,8 +11,8 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
-if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-16'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'OSV-Scanner, Semgrep and the dashboard Update button'); }
+if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-17'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Security and code quality program'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,18 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.129.0',
+            'date' => '2026-12-17',
+            'type' => 'minor',
+            'title' => 'Security and code quality program',
+            'changes' => [
+                'NEW: The About page and the README describe the project\'s security and code quality practices, with links to the security policy, private vulnerability reporting and the live automated checks',
+                'NEW: CI adds CodeQL for the JavaScript, Python and workflows, a review of every dependency a pull request adds or changes (with a licence check), and code quality limits on file size, function length and complexity, duplicated code and the browser bundle, recorded against the current baseline so new debt fails',
+                'NEW: Every CI run ends with an audit report that lists each check as PASS, FAIL, NOT RUN, NOT APPLICABLE or UNAVAILABLE, with tool versions, test counts, coverage and the SBOM; a skipped check is never shown as passed',
+                'DOCS: CONTRIBUTING.md, docs/TESTING.md and docs/RELEASE_CHECKLIST.md added; docs/ENGINEERING_STANDARDS.md is the single authoritative standard, with OPNManager\'s requirements, release targets and baselines. The README no longer says the latest GitHub release matches main',
+            ],
+        ],
         [
             'version' => '3.128.0',
             'date' => '2026-12-16',

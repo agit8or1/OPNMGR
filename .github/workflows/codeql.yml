@@ -1,0 +1,55 @@
+# CodeQL (3.129.0, docs/ENGINEERING_STANDARDS.md section 8). CodeQL has no PHP support, so it covers the other code in
+# this repository: the browser JavaScript (assets/js, js), the Puppeteer and Node tools (scripts), the Python on the
+# firewall agent and the customer probe (plugin/, tools/), and these workflows themselves. PHP is covered by PHPStan and
+# Semgrep in ci.yml. Results go to the repository's code scanning alerts (GitHub's own service, free for public
+# repositories); no source leaves GitHub.
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  # Weekly on a Sunday, staggered from ci.yml's Saturday run.
+  schedule:
+    - cron: '41 7 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Only this job may write code scanning results; the token cannot push or change anything else.
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, javascript-typescript, python]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-extended
+          config: |
+            paths-ignore:
+              - vendor
+              - node_modules
+              - assets/vendor
+              - backups
+              - '**/*.min.js'
+
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: /language:${{ matrix.language }}
