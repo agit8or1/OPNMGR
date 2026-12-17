@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-17'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'GitHub dependency review'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'CI scanner dependency updates'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,15 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.129.3',
+            'date' => '2026-12-17',
+            'type' => 'patch',
+            'title' => 'CI scanner dependency updates',
+            'changes' => [
+                'UPDATED: Semgrep, the CI code scanner, moves to 1.188.0, and its pinned dependencies (mcp, OpenTelemetry, wcmatch) move to releases with the published fixes. These packages run only in CI; the application does not use them',
+            ],
+        ],
         [
             'version' => '3.129.2',
             'date' => '2026-12-17',
