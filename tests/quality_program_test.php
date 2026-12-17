@@ -97,8 +97,9 @@ check('a revision that is not a revision name is refused', $run('php ' . escapes
 echo "\nAudit report\n";
 $needs = "$tmp/needs.json";
 $ar = fn(array $n, string $extra = '') => file_put_contents($needs, json_encode($n)) !== false
-    ? 'php ' . escapeshellarg("$R/scripts/ci/audit_report.php") . ' --needs=' . escapeshellarg($needs) . ' --json=' . escapeshellarg("$tmp/ar.json") . $extra : '';
-$jobs = ['php-lint', 'dependencies', 'shellcheck', 'php-compat', 'code-assurance', 'security-scanners', 'security-tests', 'coverage', 'upgrade-path'];
+    ? 'php ' . escapeshellarg("$R/scripts/ci/audit_report.php") . ' --needs=' . escapeshellarg($needs) . ' --json=' . escapeshellarg("$tmp/ar.json")
+      . (str_contains($extra, '--event=') ? '' : ' --event=push') . $extra : '';
+$jobs = ['php-lint', 'dependencies', 'shellcheck', 'php-compat', 'code-assurance', 'security-scanners', 'security-tests', 'coverage', 'upgrade-path', 'dependency-review'];
 $all = array_fill_keys($jobs, ['result' => 'success']);
 $state = fn() => json_decode((string)file_get_contents("$tmp/ar.json"), true);
 $byCheck = fn(array $r) => array_column($r['checks'], 'state', 'check');
