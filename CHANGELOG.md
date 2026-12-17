@@ -6,6 +6,15 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.129.2
+**Released**: December 17, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
+
+### Added
+- CI job "Dependency review (GitHub)" on pull requests: `actions/dependency-review-action` (pinned) fails when a pull request adds or changes a runtime or development dependency with a known vulnerability of any severity. Licences stay with `scripts/ci/dependency_diff.php`. The audit report shows the job as NOT APPLICABLE on pushes and scheduled runs.
+- The repository's dependency graph, Dependabot alerts, Dependabot security updates, secret scanning and push protection were turned on (repository settings), and the documentation no longer lists them as off.
+
+---
+
 ## Version 3.129.1
 **Released**: December 17, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
 

@@ -371,9 +371,10 @@ OPNManager holds credentials for, and runs commands on, every firewall it manage
 | Lint | ESLint (first-party JavaScript), ShellCheck (shell and agent, baseline) | Every push and pull request, weekly | Yes |
 | Security code analysis | Semgrep PHP rules (reviewed baseline); CodeQL (JavaScript, Python, workflows) | Every push and pull request, weekly | Semgrep yes; CodeQL reports to code scanning |
 | Dependency vulnerabilities | Composer audit, npm audit, OSV-Scanner (both lockfiles, runtime and development) | Every push and pull request, weekly | Yes |
+| Dependency review (GitHub) | `actions/dependency-review-action`: a dependency a pull request adds or changes with a known vulnerability of any severity | Every pull request | Yes |
 | Dependency change review | `scripts/ci/dependency_diff.php` (added, changed, removed packages; licence allowlist) | Every pull request | Yes |
 | Reproducible installs | `composer install` and `npm ci` from lockfiles | Every push and pull request | Yes |
-| Secret protection | Gitleaks (tree, and the commits of a pull request) | Every push and pull request, weekly | Yes |
+| Secret protection | Gitleaks (tree, and the commits of a pull request); GitHub secret scanning and push protection | Every push and pull request, weekly | Yes |
 | Workflow validation | actionlint; SHA-pinned actions, read-only permissions (`tests/code_assurance_test.php`) | Every push and pull request | Yes |
 | Code quality metrics | `scripts/ci/quality_metrics.php` (baseline below) | Every push and pull request, weekly | Yes, when debt rises |
 | Regression, security and integration tests | 190+ suites on a throwaway database; clean install; upgrade from the previous schema | Every push and pull request, weekly | Yes |
@@ -464,12 +465,11 @@ results are verified, add this sentence to the "Security & Code Quality" section
 > Additional repository security analysis is performed using [ExploitHound](https://exploithound.com), providing
 > another layer of automated vulnerability detection and code review.
 
-### Limitations and settings that need the maintainer
+### Repository settings and limitations
 
-- GitHub's dependency graph and Dependabot alerts are off for this repository, so GitHub's `dependency-review-action`
-  cannot run; `scripts/ci/dependency_diff.php` and OSV-Scanner provide the equivalent review. Turning them on is a
-  repository setting for the maintainer.
-- GitHub secret scanning and push protection are off; Gitleaks covers the tree and every pull request. Turning them on
-  is a repository setting for the maintainer.
-- CodeQL results appear under the repository's code scanning alerts once `codeql.yml` has run on `main`.
+- GitHub repository security settings (turned on by the maintainer on 2026-12-17): dependency graph, Dependabot
+  alerts, Dependabot security updates (fix pull requests, which run the full CI like any other), secret scanning and
+  push protection. They add to the checks in the tree; Gitleaks still scans the tree and every pull request.
+- CodeQL results are in the repository's code scanning alerts; the first run's outcomes are in
+  [CODE_ASSURANCE.md](CODE_ASSURANCE.md#codeql-31290).
 - No CISA KEV or EPSS lookup yet; no ExploitHound results.

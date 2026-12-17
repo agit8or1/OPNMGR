@@ -6,8 +6,8 @@
  * fit an MIT project is reviewed before it lands. Known vulnerabilities in the resulting lockfiles are OSV-Scanner's job
  * in the same CI job; Composer audit and npm ci cover integrity.
  *
- * GitHub's own dependency-review action needs the repository's dependency graph, which is a repository setting this
- * project does not change from CI (docs/ENGINEERING_STANDARDS.md, "Limitations").
+ * Since 3.129.2 GitHub's dependency-review action also runs on pull requests (the ci.yml dependency-review job), for
+ * vulnerabilities; its licence check is off because this script is the licence review.
  *
  *   php scripts/ci/dependency_diff.php --base=<git revision> [--summary=<file>] [--root=<dir>]
  *

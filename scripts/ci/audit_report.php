@@ -45,13 +45,20 @@ $checks = [
     'security-tests'    => ['Security, regression and integration suites on a test database', 'PHP suites, MariaDB 10.11'],
     'coverage'          => ['Line coverage of the suites', 'pcov'],
     'upgrade-path'      => ['Upgrade from the previous schema, migrations, suites after upgrade', 'PHP suites, MariaDB 10.11'],
+    'dependency-review' => ['Vulnerabilities in the dependencies a pull request adds or changes (GitHub advisories)',
+                            'actions/dependency-review-action ' . $v('#dependency-review-action@[0-9a-f]{40} \# (v[\d.]+)#')],
 ];
+// Jobs that only run for a pull request: on any other event they do not apply, so their skip is not a gap.
+$prOnly = ['dependency-review'];
 $map = ['success' => 'PASS', 'failure' => 'FAIL', 'cancelled' => 'NOT RUN', 'skipped' => 'NOT RUN'];
 $rows = [];
 foreach ($checks as $job => [$what, $tools]) {
     $result = $needs[$job]['result'] ?? null;
-    $rows[] = ['check' => $job, 'covers' => $what, 'tools' => $tools,
-               'state' => $result === null ? 'NOT RUN' : ($map[$result] ?? 'NOT RUN'), 'result' => $result ?? 'missing'];
+    $state = $result === null ? 'NOT RUN' : ($map[$result] ?? 'NOT RUN');
+    if (in_array($job, $prOnly, true) && $event !== 'pull_request' && $result !== 'failure') {
+        $state = 'NOT APPLICABLE';
+    }
+    $rows[] = ['check' => $job, 'covers' => $what, 'tools' => $tools, 'state' => $state, 'result' => $result ?? 'missing'];
 }
 foreach (array_diff(array_keys($needs), array_keys($checks)) as $job) {
     $result = $needs[$job]['result'] ?? 'missing';
@@ -87,7 +94,7 @@ foreach ($art !== '' ? (glob("$art/*/coverage.json") ?: []) : [] as $f) {
 }
 $sbom = $art !== '' && glob("$art/*/*.cdx.json");
 
-$required = array_filter($rows, fn($r) => isset($checks[$r['check']]));
+$required = array_filter($rows, fn($r) => isset($checks[$r['check']]) && $r['state'] !== 'NOT APPLICABLE');
 $overall = array_filter($required, fn($r) => $r['state'] === 'FAIL') ? 'FAIL'
     : (array_filter($required, fn($r) => $r['state'] !== 'PASS') ? 'WARNING' : 'PASS');
 $version = trim((string)@file_get_contents("$root/VERSION"));
