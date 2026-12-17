@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-16'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Engineering, security and code quality standards'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'OSV-Scanner, Semgrep and the dashboard Update button'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,17 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.128.0',
+            'date' => '2026-12-16',
+            'type' => 'minor',
+            'title' => 'OSV-Scanner, Semgrep and the dashboard Update button',
+            'changes' => [
+                'FIXED: The Update badge in the dashboard inventory did nothing: a click opened the firewall\'s page. It is now a button (for users who may install updates) that confirms and queues the update, and says whether it was queued',
+                'NEW: CI runs OSV-Scanner on both lockfiles and Semgrep\'s PHP rules on every first-party PHP file, both blocking; every existing Semgrep finding was reviewed and is in a baseline, so a new one fails. CI also runs weekly on main',
+                'SECURITY: Hardened input handling found by the new scanners: addresses reported at check-in must be IP addresses, the legacy tunnel daemon quotes every command argument, two pages no longer echo query parameters, and the ACME domain must be a host name. Details in docs/CODE_ASSURANCE.md',
+            ],
+        ],
         [
             'version' => '3.127.2',
             'date' => '2026-12-16',

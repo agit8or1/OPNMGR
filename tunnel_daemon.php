@@ -111,13 +111,21 @@ function checkTunnelRequests() {
 }
 
 function establishTunnel($firewall_info) {
-    $firewall_id = $firewall_info['id'];
-    $tunnel_port = $firewall_info['tunnel_port'];
-    $wan_ip = $firewall_info['wan_ip'];
+    $firewall_id = (int)$firewall_info['id'];
+    $tunnel_port = (int)$firewall_info['tunnel_port'];
+    $wan_ip = (string)$firewall_info['wan_ip'];
     $hostname = $firewall_info['hostname'];
     
     if (!$wan_ip) {
         return ['success' => false, 'message' => 'No WAN IP available'];
+    }
+    // 3.128.0: wan_ip is reported by the firewall; it went into the shell command below unquoted. Only an address,
+    // and every argument quoted.
+    if (filter_var($wan_ip, FILTER_VALIDATE_IP) === false) {
+        return ['success' => false, 'message' => 'The stored WAN address is not an IP address'];
+    }
+    if ($tunnel_port < 1 || $tunnel_port > 65535) {
+        return ['success' => false, 'message' => 'Invalid tunnel port'];
     }
     
     // Check if port is already in use
@@ -131,9 +139,9 @@ function establishTunnel($firewall_info) {
     // This creates a reverse tunnel where the firewall connects to us
     // and we forward local port to firewall's web interface (port 80, not 443)
     $key_path = "/etc/opnmgr/keys/id_firewall_{$firewall_id}";
-    $ssh_cmd = "ssh -i $key_path -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/etc/opnmgr/known_hosts -o ConnectTimeout=5 " .
-               "-o ServerAliveInterval=60 -o ServerAliveCountMax=2 " .
-               "-L 127.0.0.1:$tunnel_port:localhost:80 -N root@$wan_ip";
+    $ssh_cmd = 'ssh -i ' . escapeshellarg($key_path) . ' -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/etc/opnmgr/known_hosts -o ConnectTimeout=5 ' .
+               '-o ServerAliveInterval=60 -o ServerAliveCountMax=2 ' .
+               '-L ' . escapeshellarg("127.0.0.1:{$tunnel_port}:localhost:80") . ' -N ' . escapeshellarg('root@' . $wan_ip);
     
     // Start tunnel in background
     $descriptors = [

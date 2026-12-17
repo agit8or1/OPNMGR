@@ -623,6 +623,8 @@ if (!function_exists('dashboard_data')) {
         $page = min($pages, max(1, (int)($params['page'] ?? 1)));
         $rollout = agent_rollout_state();
         $canLaunch = !$ctx->presentation && function_exists('isAdmin') && isAdmin();
+        // 3.128.0: the Updates cell queues the update (api/update_firewall.php) for users who may install updates.
+        $canUpdate = !$ctx->presentation && function_exists('can') && can('update.install');
         $rows = [];
         foreach (array_slice($fleet, ($page - 1) * $size, $size) as $r) {
             $grade = $r['scan_grade'] ? strtoupper($r['scan_grade']) : null;
@@ -638,6 +640,7 @@ if (!function_exists('dashboard_data')) {
                 'cpu' => isset($r['cpu_percent'], $r['cpu_at']) && $r['cpu_percent'] !== null && strtotime((string)$r['cpu_at']) > time() - 900 ? (float)$r['cpu_percent'] : null,
                 'gateway' => ['total' => $r['gw_total'], 'down' => $r['gw_down']], 'vpn' => ['total' => $r['vpn_total'], 'down' => $r['vpn_down'], 'monitored_down' => $r['vpn_monitored_down']],
                 'updates' => (int)$r['updates_available'] === 1, 'reboot' => (int)$r['reboot_required'] === 1, 'available_version' => $r['available_version'] ?: '',
+                'can_update' => $canUpdate && (int)$r['updates_available'] === 1,
                 'backup' => ['status' => $r['last_backup_status'] ?: '', 'at' => dash_ts($r['last_backup_at'])], 'drift' => $r['drift'],
                 'seen' => dash_ts($r['seen']), 'alerts' => $r['incidents'], 'critical' => $r['critical'], 'agent' => $r['agent_version'] ?: '',
                 'favorite' => isset($favs[$r['id']]),

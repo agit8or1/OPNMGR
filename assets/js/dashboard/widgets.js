@@ -184,7 +184,8 @@
     } },
     updates: { label: 'Updates', cell: function (r) {
       var out = h('span', { class: 'd-inline-flex gap-1' });
-      if (r.updates) { out.appendChild(h('span', { class: 'status-badge tone-info', title: r.available_version ? 'Available: ' + r.available_version : null, text: 'Update' })); }
+      if (r.updates && r.can_update) { out.appendChild(updateButton(r)); }
+      else if (r.updates) { out.appendChild(h('span', { class: 'status-badge tone-info', title: r.available_version ? 'Available: ' + r.available_version : null, text: 'Update' })); }
       if (r.reboot) { out.appendChild(h('span', { class: 'status-badge tone-warning', text: 'Reboot' })); }
       if (!r.updates && !r.reboot) { out.appendChild(h('span', { class: 'text-muted', text: '—' })); }
       return out;
@@ -208,6 +209,27 @@
     } },
     actions: { label: '', cell: function (r) { return invButtons(r); } }
   };
+  // Update button (3.128.0): confirms, then queues the firewall's update as a tracked command. It was a label, so a
+  // click fell through to the row and opened the firewall's page instead.
+  function updateButton(r) {
+    var b = h('button', { type: 'button', class: 'btn btn-info btn-xs inv-btn inv-update', title: 'Install the waiting update on ' + r.firewall + (r.available_version ? ' (' + r.available_version + ')' : ''),
+      'aria-label': 'Install the waiting update on ' + r.firewall,
+      on: { click: function (e) {
+        e.stopPropagation();
+        var ask = window.opnmgrConfirm ? window.opnmgrConfirm({ title: 'Update ' + r.firewall + '?', confirmLabel: 'Queue update',
+          message: 'Queue the firmware and package update' + (r.available_version ? ' to ' + r.available_version : '') + ' on ' + r.firewall
+                   + '. The agent installs it on its next check-in; the firewall may reboot.' }) : Promise.resolve(window.confirm('Update ' + r.firewall + '?'));
+        ask.then(function (yes) {
+          if (!yes) { return; }
+          b.disabled = true;
+          D.core.api('/api/update_firewall.php', { firewall_id: r.id, update_type: 'full' }).then(function (j) {
+            D.core.toast(j.message || (j.success ? 'Update queued' : 'The update could not be queued'), !j.success);
+            if (j.success) { b.textContent = 'Queued'; } else { b.disabled = false; }
+          }).catch(function (err) { b.disabled = false; D.core.toast(err.message || 'The update could not be queued', true); });
+        });
+      } } }, icon('download'), h('span', { text: 'Update' }));
+    return b;
+  }
   // Small Details / Launch buttons for one firewall row (3.108.2). Launch opens the remote session in a full-size window
   // and is only offered where it can work (administrators, OPNsense).
   function invButtons(r) {

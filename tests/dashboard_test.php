@@ -289,6 +289,17 @@ foreach ([$F['a1'], $F['b1']] as $fid) {
     $launchOk = $launchOk && ($invRows[$fid]['launch'] ?? null) === ((string)$launchPf->fetchColumn() !== 'pfsense');
 }
 T::ok($launchOk, 'for an administrator, Launch is offered on OPNsense firewalls and never on pfSense');
+// 3.128.0: the Updates cell is a button that queues the update, offered only where an update waits and the user may install it.
+db()->prepare('UPDATE firewalls SET updates_available = (id = ?) WHERE id IN (?, ?)')->execute([$F['a1'], $F['a1'], $F['b1']]);
+$upd = array_column(dashboard_data($req(['inventory']), [], false)['widgets']['inventory']['rows'], null, 'id');
+T::ok(($upd[$F['a1']]['can_update'] ?? null) === true && ($upd[$F['b1']]['can_update'] ?? null) === false,
+      'for an administrator, Update is a button on a firewall with an update waiting, and absent where none waits');
+$updP = array_column(dashboard_data($req(['inventory']), [], false, true)['widgets']['inventory']['rows'], null, 'id');
+T::ok(($updP[$F['a1']]['can_update'] ?? null) === false, 'presentation mode never offers the Update button');
+$as('readonly');
+$updR = array_column(dashboard_data($req(['inventory']), [], false)['widgets']['inventory']['rows'], null, 'id');
+T::ok(!array_filter($updR, fn($r) => $r['can_update']), 'a read-only user is shown the update as a label, not a button');
+$as('admin');
 $as('technician');
 $out = dashboard_data($req(['inventory', 'map', 'attention', 'fleet', 'customer_health']), [], true);
 T::ok(!array_filter($out['widgets']['inventory']['rows'], fn($r) => $r['launch']), 'a technician is not offered Launch (the session page is administrators-only)');

@@ -379,7 +379,7 @@ if (!function_exists('agent_package_inspect')) {
 
         $member = in_array('./opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh', $names, true)
             ? './opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh' : 'opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh';
-        $agentSh = shell_exec('tar -xzOf ' . escapeshellarg($path) . ' ' . escapeshellarg($member) . ' 2>/dev/null');
+        $agentSh = shell_exec('tar -xzOf ' . escapeshellarg($path) . ' -- ' . escapeshellarg($member) . ' 2>/dev/null');
         if (!is_string($agentSh) || !preg_match('/^AGENT_VERSION="(\d+\.\d+\.\d+)"/m', $agentSh, $m)) {
             return agent_package_error('package_invalid', 'The packaged agent.sh does not declare AGENT_VERSION', $rem);
         }
@@ -417,7 +417,7 @@ if (!function_exists('agent_package_content_digest')) {
                 $rows[] = 'd ' . rtrim($name, '/');
                 continue;
             }
-            $data = (string)shell_exec('tar -xzOf ' . escapeshellarg($path) . ' ' . escapeshellarg($member) . ' 2>/dev/null');
+            $data = (string)shell_exec('tar -xzOf ' . escapeshellarg($path) . ' -- ' . escapeshellarg($member) . ' 2>/dev/null');
             $rows[] = sprintf('f %s %s %s', $name, strpbrk(substr($mode, 1), 'x') !== false ? 'x' : '-', hash('sha256', $data));
         }
         sort($rows, SORT_STRING);

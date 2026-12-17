@@ -9,8 +9,12 @@ $per_page = 50;
 $offset = ($page - 1) * $per_page;
 
 // Filters
-$level_filter = $_GET['level'] ?? '';
-$firewall_filter = $_GET['firewall'] ?? '';
+// Only known values survive: both were echoed into the pagination links unescaped (Semgrep echoed-request, 3.128.0).
+$level_filter = in_array($_GET['level'] ?? '', ['info', 'warning', 'critical'], true) ? (string)$_GET['level'] : '';
+$firewall_filter = ctype_digit((string)($_GET['firewall'] ?? '')) ? (string)(int)$_GET['firewall'] : '';
+$page_link = function (int $p) use ($level_filter, $firewall_filter): string {
+    return htmlspecialchars('?' . http_build_query(array_filter(['page' => $p, 'level' => $level_filter, 'firewall' => $firewall_filter], fn($v) => $v !== '' && $v !== '0')), ENT_QUOTES, 'UTF-8');
+};
 
 // Build query
 $where_clauses = [];
@@ -241,7 +245,7 @@ include __DIR__ . '/inc/header.php';
                         <ul class="pagination justify-content-center mt-4">
                             <?php if ($page > 1): ?>
                                 <li class="page-item">
-                                    <a class="page-link" href="?page=<?php echo $page - 1; ?><?php echo $level_filter ? "&level=$level_filter" : ''; ?><?php echo $firewall_filter ? "&firewall=$firewall_filter" : ''; ?>">
+                                    <a class="page-link" href="<?php echo $page_link($page - 1); ?>">
                                         Previous
                                     </a>
                                 </li>
@@ -249,7 +253,7 @@ include __DIR__ . '/inc/header.php';
                             
                             <?php for ($i = max(1, $page - 2); $i <= min($total_pages, $page + 2); $i++): ?>
                                 <li class="page-item <?php echo $i === $page ? 'active' : ''; ?>">
-                                    <a class="page-link" href="?page=<?php echo $i; ?><?php echo $level_filter ? "&level=$level_filter" : ''; ?><?php echo $firewall_filter ? "&firewall=$firewall_filter" : ''; ?>">
+                                    <a class="page-link" href="<?php echo $page_link($i); ?>">
                                         <?php echo $i; ?>
                                     </a>
                                 </li>
@@ -257,7 +261,7 @@ include __DIR__ . '/inc/header.php';
                             
                             <?php if ($page < $total_pages): ?>
                                 <li class="page-item">
-                                    <a class="page-link" href="?page=<?php echo $page + 1; ?><?php echo $level_filter ? "&level=$level_filter" : ''; ?><?php echo $firewall_filter ? "&firewall=$firewall_filter" : ''; ?>">
+                                    <a class="page-link" href="<?php echo $page_link($page + 1); ?>">
                                         Next
                                     </a>
                                 </li>

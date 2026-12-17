@@ -183,6 +183,18 @@ T::ok($r['status'] === 200 && $row['wan_netmask'] === '255.255.255.0' && $row['w
     'reboot flag without a network block: network and addresses preserved');
 T::eq('2 days', $row['uptime'], 'an Unknown uptime keeps the last known one');
 T::eq('26.1.2', $row['version'], 'an absent version keeps the last known one');
+// 3.128.0 regression: addresses were stored after trim() alone, and tunnel_daemon.php put wan_ip into a shell command.
+$r = acp_checkin($fw, ['agent_version' => '1.9.7', 'wan_ip' => '1.1.1.1;id>/tmp/x', 'lan_ip' => '$(id)', 'ipv6_address' => '198.51.100.9']);
+$row = acp_row($fw);
+T::ok($r['status'] === 200 && $row['wan_ip'] === '198.51.100.10' && $row['lan_ip'] === '192.168.50.1' && $row['ipv6_address'] === '2001:db8::10',
+    'a WAN, LAN or IPv6 address that is not an address of that kind is dropped and the stored one kept');
+$fa = db()->prepare('SELECT wan_ip, lan_ip FROM firewall_agents WHERE firewall_id = ?');
+$fa->execute([$fw['id']]);
+$fa = $fa->fetch(PDO::FETCH_ASSOC);
+T::ok(!str_contains((string)($fa['wan_ip'] ?? ''), ';') && !str_contains((string)($fa['lan_ip'] ?? ''), '$('), 'and it does not reach the agent table either');
+$td = file_get_contents(TEST_ROOT . '/tunnel_daemon.php');
+T::ok(str_contains($td, "filter_var(\$wan_ip, FILTER_VALIDATE_IP)") && str_contains($td, "escapeshellarg('root@' . \$wan_ip)") && !preg_match('/root@\$wan_ip"/', $td),
+    'tunnel_daemon.php refuses a stored WAN value that is not an address and quotes it in the ssh command');
 
 $fw2 = acp_firewall('net2');
 $r = acp_checkin($fw2, ['agent_version' => '1.8.0', 'wan_netmask' => '255.255.0.0', 'wan_gateway' => '10.0.0.1', 'opnsense_version' => ['product' => 'OPNsense', 'version' => '26.1']]);

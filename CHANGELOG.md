@@ -6,6 +6,21 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.128.0
+**Released**: December 16, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
+
+### Fixed
+- The Update badge in the dashboard inventory did nothing: clicking it opened the firewall's page. It is now a button, for users who may install updates, that confirms and queues the update through the same tracked command as the firewall list, and reports whether it was queued.
+
+### Security
+- Input handling hardened after the first Semgrep review: addresses reported at check-in must be IP addresses, the legacy tunnel daemon quotes every command argument, `alert_history.php` and `firewall_edit.php` no longer echo query parameters, and the ACME domain must be a host name. Each fix has a regression test. Details in `docs/CODE_ASSURANCE.md`.
+
+### Added
+- CI job "OSV-Scanner and Semgrep": OSV-Scanner 2.7.1 on `composer.lock` and `package-lock.json`, and Semgrep 1.187.0 (semgrep-rules `php/lang`, pinned) on every first-party PHP file against a reviewed baseline of 640 findings. Both block, and a scanner that cannot run fails the job.
+- CI runs weekly on `main`, so new advisories surface without a commit.
+
+---
+
 ## Version 3.127.2
 **Released**: December 16, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
 
