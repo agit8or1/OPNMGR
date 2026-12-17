@@ -6,6 +6,14 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.129.1
+**Released**: December 17, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
+
+### Fixed
+- CodeQL's first run on `main` raised two alerts. The live-tile check in `scripts/dashboard_check.js` (a local test tool) matched `tile.openstreetmap.org` anywhere in a URL; it is now anchored to the tile server. The other, in the dashboard's `append()` helper, was reviewed as a false positive: values from the page's own JSON are added as text nodes, never parsed as HTML. Both outcomes are in `docs/CODE_ASSURANCE.md`.
+
+---
+
 ## Version 3.129.0
 **Released**: December 17, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
 

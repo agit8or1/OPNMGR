@@ -471,7 +471,7 @@ async function cleanLayouts(page) {
       console.log('Live OpenStreetMap');
       const L1 = await login(browser, USER, PASS, null, true);
       const live = [];
-      L1.page.on('requestfinished', (r) => { if (/tile\.openstreetmap\.org/.test(r.url())) { const res = r.response(); live.push({ status: res && res.status(), cc: res && res.headers()['cache-control'], blocked: res && res.headers()['x-blocked'], referer: r.headers().referer || '' }); } });
+      L1.page.on('requestfinished', (r) => { if (/^https:\/\/tile\.openstreetmap\.org\//.test(r.url())) { const res = r.response(); live.push({ status: res && res.status(), cc: res && res.headers()['cache-control'], blocked: res && res.headers()['x-blocked'], referer: r.headers().referer || '' }); } });
       await dash(L1.page, '?layout=0'); await sleep(4000);
       check('real OpenStreetMap tiles load with the origin as Referer and are not blocked', live.length > 0 && live.every((x) => x.status === 200 && !x.blocked && /max-age/.test(x.cc || '')) && live.every((x) => x.referer === URL.replace(/\/$/, '') + '/'),
         live.length + ' tiles; ' + JSON.stringify(live[0] || {}));

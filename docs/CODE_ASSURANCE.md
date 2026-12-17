@@ -348,3 +348,13 @@ on 3.1.1 (`composer.lock`).
   Dependabot later proposes; review the release notes and the diff of each action update.
 - **`node_modules/` stays on the installation.** `deploy.sh` no longer ships it (33 MB of development tools, never
   served: HTTP 404), but an existing copy is left in place and can be removed by hand.
+
+## CodeQL (3.129.0)
+
+The first CodeQL run on `main` (2026-12-17; JavaScript, Python and the workflows, `security-extended`) raised two alerts:
+
+| Alert | Outcome |
+|---|---|
+| `js/xss-through-dom` in `assets/js/dashboard/widgets.js` (`append()`) | False positive, dismissed with this justification. The flow starts at the dashboard's server-rendered JSON boot data (`core.js`, `JSON.parse`) and ends in `append()`, which appends a value that is already a DOM `Node` as it is and turns anything else into a text node (`document.createTextNode`), which is never parsed as HTML. `JSON.parse` cannot produce a `Node`. Owner agit8or1; review 2027-01-16. |
+| `js/regex/missing-regexp-anchor` in `scripts/dashboard_check.js` | Fixed in 3.129.1: the live-tile check matched `tile.openstreetmap.org` anywhere in a URL; it is now anchored to `https://tile.openstreetmap.org/`. A local Puppeteer test tool, not shipped or run by the manager. |
+
