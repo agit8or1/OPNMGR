@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-17'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Security and code quality program'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'First CodeQL findings'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,15 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.129.1',
+            'date' => '2026-12-17',
+            'type' => 'patch',
+            'title' => 'First CodeQL findings',
+            'changes' => [
+                'FIXED: CodeQL\'s first run on main raised two alerts. A URL check in the dashboard test tool now matches only the real OpenStreetMap tile server; the other alert was reviewed as a false positive (dashboard text is always added as text, never HTML). Details in docs/CODE_ASSURANCE.md',
+            ],
+        ],
         [
             'version' => '3.129.0',
             'date' => '2026-12-17',
