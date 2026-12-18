@@ -240,14 +240,14 @@ include __DIR__ . '/inc/header.php';
                                 <div class="coming-soon-card">
                                     <h3 class="h6"><i class="fas fa-bell me-2"></i>Enhanced Notifications</h3>
                                     <p class="small text-muted">Email and SMS notifications for system events, alerts, and status changes.</p>
-                                    <span class="badge bg-warning">Planned</span>
+                                    <span class="status-badge tone-warning">Planned</span>
                                 </div>
                             </div>
                             <div class="col-md-4">
                                 <div class="coming-soon-card">
                                     <h3 class="h6"><i class="fas fa-chart-pie me-2"></i>Advanced Analytics</h3>
                                     <p class="small text-muted">Detailed analytics dashboard with charts, graphs, and trend analysis.</p>
-                                    <span class="badge bg-warning">Planned</span>
+                                    <span class="status-badge tone-warning">Planned</span>
                                 </div>
                             </div>
                             <div class="col-md-4">

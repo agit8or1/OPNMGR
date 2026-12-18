@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-18'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Profiles beside firewalls, settings cleanup'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Consistent status badges'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,17 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.133.1',
+            'date' => '2026-12-18',
+            'type' => 'patch',
+            'title' => 'Consistent status badges',
+            'changes' => [
+                'CHANGED: Status labels on the remaining pages (firewall health, fleet updates, incidents, firewalls, alerts, policy pages, documentation and others) use the same status badge as the rest of the interface',
+                'FIXED: The firewalls list was wider than the page at common screen sizes, so the Updates, Status and Actions columns were cut off; IPv6, LAN IP and uptime now show only on wide screens (the firewall page always has them)',
+                'FIXED: A planned deployment\'s summary said "aliass"; kinds are pluralised properly and named in words (DNS blocklist, scheduled job)',
+            ],
+        ],
         [
             'version' => '3.133.0',
             'date' => '2026-12-18',

@@ -230,8 +230,8 @@ include __DIR__ . '/inc/header.php';
 <link rel="stylesheet" href="/assets/css/pages/connected_applications.css?v=<?= rawurlencode(APP_VERSION) ?>">
 <div class="page-header"><h1>Connected Applications</h1>
   <div class="page-actions align-items-center">
-    <span class="badge bg-<?= $enabled ? 'success' : 'secondary' ?>"><?= $enabled ? 'Agit8or Connect on' : 'Agit8or Connect off' ?></span>
-    <?php if (connect_kill_switch()): ?><span class="badge bg-danger">Kill switch engaged</span><?php endif; ?>
+    <span class="status-badge tone-<?= $enabled ? 'success' : 'secondary' ?>"><?= $enabled ? 'Agit8or Connect on' : 'Agit8or Connect off' ?></span>
+    <?php if (connect_kill_switch()): ?><span class="status-badge tone-danger">Kill switch engaged</span><?php endif; ?>
   </div>
   <p class="page-description">Preview: the Agit8or Connect protocol has not been independently security-reviewed.</p></div>
 <?php if ($notice !== null): ?><div class="alert alert-<?= $h($noticeType) ?>"><?= $h($notice) ?></div><?php endif; ?>
@@ -301,7 +301,7 @@ include __DIR__ . '/inc/header.php';
           <div class="d-flex gap-2 align-items-start border rounded p-2 h-100">
             <span class="app-monogram d-inline-flex align-items-center justify-content-center rounded fw-bold text-white flex-shrink-0" style="background:<?= $h($app['icon']['color']) ?>"><?= $h($app['icon']['monogram']) ?></span>
             <div class="small">
-              <div class="fw-semibold"><?= $h($app['display_name']) ?> <span class="badge bg-<?= $statusBadge[$cs] ?? 'secondary' ?>">Connect: <?= $h($cs) ?></span></div>
+              <div class="fw-semibold"><?= $h($app['display_name']) ?> <span class="status-badge tone-<?= $statusBadge[$cs] ?? 'secondary' ?>">Connect: <?= $h($cs) ?></span></div>
               <div class="text-muted"><?= $h($app['description']) ?></div>
               <?php if ($app['id'] === 'clientst0r' && $enabled && can('connect.manage')): ?>
                 <button class="btn btn-sm btn-outline-primary mt-1" type="button" data-bs-toggle="collapse" data-bs-target="#pair-cs">Connect Clientst0r</button>
@@ -362,7 +362,7 @@ include __DIR__ . '/inc/header.php';
   <div class="border rounded p-2 mb-2">
     <div class="d-flex flex-wrap gap-2 align-items-center">
       <strong><?= $h($c['peer_display_name'] ?: $c['peer_app_type']) ?></strong>
-      <span class="badge bg-<?= $stateBadge[$c['state']] ?? 'secondary' ?>"><?= $h(str_replace('_', ' ', $c['state'])) ?></span>
+      <span class="status-badge tone-<?= $stateBadge[$c['state']] ?? 'secondary' ?>"><?= $h(str_replace('_', ' ', $c['state'])) ?></span>
       <span class="small text-muted"><?= $h($c['peer_origin']) ?> · <?= $h($c['role']) ?> · agit8or-connect/1<?= str_contains($c['negotiated_extensions'], CONNECT_PROFILE_EXTENSION) ? ' · ' . CONNECT_PROFILE : '' ?></span>
       <?php if ($c['sas']): ?><span class="small ms-auto">Pairing code compared: <code><?= $h($c['sas']) ?></code></span><?php endif; ?>
     </div>
@@ -464,7 +464,7 @@ include __DIR__ . '/inc/header.php';
     <?php endif; ?>
     <?php if ($testFor === $cid && $testResult): ?>
       <ul class="small mt-2 mb-0"><?php foreach ($testResult as $step => $r): ?>
-        <li><span class="badge bg-<?= $r['status'] === 'pass' ? 'success' : ($r['status'] === 'fail' ? 'danger' : 'secondary') ?>"><?= $h($r['status']) ?></span> <?= $h($step) ?>: <?= $h($r['detail']) ?></li>
+        <li><span class="status-badge tone-<?= $r['status'] === 'pass' ? 'success' : ($r['status'] === 'fail' ? 'danger' : 'secondary') ?>"><?= $h($r['status']) ?></span> <?= $h($step) ?>: <?= $h($r['detail']) ?></li>
       <?php endforeach; ?></ul>
     <?php endif; ?>
     <div class="d-flex flex-wrap gap-1 mt-2">

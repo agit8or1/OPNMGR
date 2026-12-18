@@ -214,8 +214,8 @@ include __DIR__ . '/inc/header.php';
                             <?php echo htmlspecialchars($f['customer_name'] ?: 'Unassigned'); ?>
                             <?php if ($f['site_name']): ?>/ <?php echo htmlspecialchars($f['site_name']); ?><?php endif; ?>
                         </td>
-                        <td class="small"><span class="badge bg-secondary"><?php echo htmlspecialchars($f['update_ring']); ?></span></td>
-                        <td><span class="badge bg-<?php echo $f['status'] === 'online' ? 'success' : 'danger'; ?>">
+                        <td class="small"><span class="status-badge tone-neutral"><?php echo htmlspecialchars($f['update_ring']); ?></span></td>
+                        <td><span class="status-badge tone-<?php echo $f['status'] === 'online' ? 'success' : 'danger'; ?>">
                             <?php echo htmlspecialchars($f['status'] ?: 'unknown'); ?></span></td>
                     </tr>
                 <?php endforeach; ?>
@@ -236,7 +236,7 @@ include __DIR__ . '/inc/header.php';
                     <tr>
                         <td class="small text-muted"><?php echo htmlspecialchars($h['created_at']); ?></td>
                         <td class="small"><?php echo htmlspecialchars($catalog[$h['operation']]['label'] ?? $h['operation']); ?></td>
-                        <td><span class="badge bg-<?php echo risk_badge($h['risk_level']); ?>"><?php echo htmlspecialchars($h['risk_level']); ?></span></td>
+                        <td><span class="status-badge tone-<?php echo risk_badge($h['risk_level']); ?>"><?php echo htmlspecialchars($h['risk_level']); ?></span></td>
                         <td class="small"><?php echo (int)$h['target_count']; ?></td>
                         <td class="small">
                             <span class="text-success"><?php echo (int)$h['succeeded']; ?> ok</span>

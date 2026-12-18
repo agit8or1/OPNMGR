@@ -102,7 +102,7 @@ include __DIR__ . '/inc/header.php';
   <div class="card mb-4"><div class="card-header">Jobs in progress or failed</div><div class="table-responsive"><table class="table table-sm mb-0">
     <tr><th scope="col">#</th><th scope="col">Type</th><th scope="col">Status</th><th scope="col">Attempts</th><th scope="col">Error</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
     <?php foreach ($jobs as $j): ?><tr><td><?= (int)$j['id'] ?></td><td><?= $e($j['report_type']) ?></td>
-      <td><span class="badge bg-<?= $j['status'] === 'failed' ? 'danger' : 'secondary' ?>"><?= $e($j['status']) ?></span></td><td><?= (int)$j['attempts'] ?>/<?= (int)$j['max_attempts'] ?></td><td><?= $e($j['last_error']) ?></td>
+      <td><span class="status-badge tone-<?= $j['status'] === 'failed' ? 'danger' : 'secondary' ?>"><?= $e($j['status']) ?></span></td><td><?= (int)$j['attempts'] ?>/<?= (int)$j['max_attempts'] ?></td><td><?= $e($j['last_error']) ?></td>
       <td><?php if (can('report.generate')): ?><form method="post" class="d-inline"><input type="hidden" name="csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="job_id" value="<?= (int)$j['id'] ?>">
         <?php if ($j['status'] === 'failed'): ?><button name="action" value="retry_job" class="btn btn-sm btn-outline-warning">Retry</button>
         <?php elseif ($j['status'] === 'queued'): ?><button name="action" value="cancel_job" class="btn btn-sm btn-outline-secondary">Cancel</button><?php endif; ?></form><?php endif; ?></td></tr>
@@ -116,10 +116,10 @@ include __DIR__ . '/inc/header.php';
     <?php endforeach; if (!$reports): ?><tr><td colspan="5" class="text-muted">No reports yet.</td></tr><?php endif; ?></table></div></div>
 
   <?php if (can('report.manage')): ?>
-  <div class="card mb-4"><div class="card-header">Schedules <span class="badge bg-<?= $on('report_schedules_enabled') ? 'success' : 'secondary' ?>">global switch <?= $on('report_schedules_enabled') ? 'on' : 'off' ?></span></div><div class="card-body">
+  <div class="card mb-4"><div class="card-header">Schedules <span class="status-badge tone-<?= $on('report_schedules_enabled') ? 'success' : 'secondary' ?>">global switch <?= $on('report_schedules_enabled') ? 'on' : 'off' ?></span></div><div class="card-body">
     <table class="table table-sm"><tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Cadence</th><th scope="col">Next run</th><th scope="col">Deliver</th><th scope="col">State</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
     <?php foreach ($schedules as $s): ?><tr><td><?= $e($s['name']) ?></td><td><?= $e($s['report_type']) ?></td><td><?= $e($s['cadence']) ?> d<?= (int)$s['run_day'] ?> @<?= (int)$s['run_hour'] ?>h</td><td><?= $e($s['next_run_at']) ?></td><td><?= $s['deliver'] ? 'yes' : 'no' ?></td>
-      <td><span class="badge bg-<?= $s['enabled'] ? 'success' : 'secondary' ?>"><?= $s['enabled'] ? 'enabled' : 'disabled' ?></span></td>
+      <td><span class="status-badge tone-<?= $s['enabled'] ? 'success' : 'secondary' ?>"><?= $s['enabled'] ? 'enabled' : 'disabled' ?></span></td>
       <td><form method="post" class="d-inline"><input type="hidden" name="csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="id" value="<?= (int)$s['id'] ?>">
         <?php if (can('report.deliver') && !$s['enabled']): ?><input type="hidden" name="enabled" value="1"><button name="action" value="toggle_schedule" class="btn btn-sm btn-outline-success">Enable</button>
         <?php elseif ($s['enabled']): ?><button name="action" value="toggle_schedule" class="btn btn-sm btn-outline-secondary">Disable</button><?php endif; ?>

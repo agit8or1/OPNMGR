@@ -298,7 +298,7 @@ include __DIR__ . '/inc/header.php';
             <small class="fw-bold mb-0">
               <i class="fas fa-server me-1"></i>Fail2Ban:
             </small>
-            <span class="badge <?php echo $service_running ? 'bg-success' : 'bg-danger'; ?> badge-sm">
+            <span class="status-badge <?php echo $service_running ? 'tone-success' : 'tone-danger'; ?>">
               <?php echo htmlspecialchars($service_status); ?>
             </span>
           </div>

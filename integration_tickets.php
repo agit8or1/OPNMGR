@@ -59,9 +59,9 @@ include __DIR__ . '/inc/header.php';
                 <td><?php echo $l['external_url'] ? '<a href="' . ih($l['external_url']) . '" target="_blank" rel="noopener noreferrer">' . ih($l['external_id']) . '</a>' : ih($l['external_id'] ?: '-'); ?>
                     <?php echo $l['external_assignee'] ? '<div class="small text-muted">assignee ' . ih($l['external_assignee']) . '</div>' : ''; ?></td>
                 <td><?php echo ih($l['ticket_state']); ?>
-                    <?php if ($l['closed_while_incident_active']): ?><span class="badge bg-warning text-dark" title="The ticket was closed but the condition is still present">closed while failing</span><?php endif; ?></td>
+                    <?php if ($l['closed_while_incident_active']): ?><span class="status-badge tone-warning" title="The ticket was closed but the condition is still present">closed while failing</span><?php endif; ?></td>
                 <td><?php echo ih($l['inc_status']); ?></td>
-                <td><?php echo $l['link_state'] === 'needs_reconciliation' ? '<span class="badge bg-danger">needs reconciliation</span>' : ih($l['link_state']); ?>
+                <td><?php echo $l['link_state'] === 'needs_reconciliation' ? '<span class="status-badge tone-danger">needs reconciliation</span>' : ih($l['link_state']); ?>
                     <?php echo $l['outcome_unknown'] ? '<div class="small text-muted">create attempted ' . ih($l['create_attempted_at']) . ', outcome unknown</div>' : ''; ?></td>
                 <td class="small"><?php echo ih($l['last_synced_at'] ?: '-'); ?></td>
                 <td class="text-end">

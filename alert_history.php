@@ -189,7 +189,7 @@ include __DIR__ . '/inc/header.php';
                                         <small class="text-muted"><?php echo date('D', strtotime($alert['sent_at'])); ?></small>
                                     </td>
                                     <td>
-                                        <span class="badge bg-dark border <?php echo str_replace('text-', 'border-', $level_class); ?> <?php echo $level_class; ?>">
+                                        <span class="status-badge tone-neutral border <?php echo str_replace('text-', 'border-', $level_class); ?> <?php echo $level_class; ?>">
                                             <i class="fas fa-<?php echo $level_icon; ?> me-1"></i>
                                             <?php echo ucfirst($alert['alert_level']); ?>
                                         </span>

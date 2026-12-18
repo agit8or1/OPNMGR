@@ -75,21 +75,21 @@ include __DIR__ . '/inc/header.php';
           <div class="form-check mb-2">
             <input class="form-check-input" type="checkbox" name="alert_levels[]" value="critical" id="alert_critical" <?php echo in_array('critical', $user_levels) ? 'checked' : ''; ?>>
             <label class="form-check-label" for="alert_critical">
-              <span class="badge bg-danger me-2"><i class="fas fa-exclamation-circle me-1"></i>CRITICAL</span> 
+              <span class="status-badge tone-danger me-2"><i class="fas fa-exclamation-circle me-1"></i>CRITICAL</span> 
               <strong>Urgent issues requiring immediate attention</strong>
             </label>
           </div>
           <div class="form-check mb-2">
             <input class="form-check-input" type="checkbox" name="alert_levels[]" value="warning" id="alert_warning" <?php echo in_array('warning', $user_levels) ? 'checked' : ''; ?>>
             <label class="form-check-label" for="alert_warning">
-              <span class="badge bg-warning me-2"><i class="fas fa-exclamation-triangle me-1"></i>WARNING</span> 
+              <span class="status-badge tone-warning me-2"><i class="fas fa-exclamation-triangle me-1"></i>WARNING</span> 
               <strong>Important issues that need attention</strong>
             </label>
           </div>
           <div class="form-check mb-0">
             <input class="form-check-input" type="checkbox" name="alert_levels[]" value="info" id="alert_info" <?php echo in_array('info', $user_levels) ? 'checked' : ''; ?>>
             <label class="form-check-label" for="alert_info">
-              <span class="badge bg-info me-2"><i class="fas fa-info-circle me-1"></i>INFO</span> 
+              <span class="status-badge tone-info me-2"><i class="fas fa-info-circle me-1"></i>INFO</span> 
               <strong>Informational alerts and status updates</strong>
             </label>
           </div>

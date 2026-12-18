@@ -91,7 +91,7 @@ include __DIR__ . '/inc/header.php';
   <div class="table-responsive" role="region" aria-label="Changes to the ACME client configuration" tabindex="0">
     <table class="table table-sm mb-0"><thead><tr><th scope="col">Change</th><th scope="col">Object</th><th scope="col">Details</th></tr></thead><tbody>
     <?php foreach ($changes as $ch): ?>
-      <tr><td><span class="badge bg-secondary"><?= $h($ch['op']) ?></span></td><td class="small"><?= $h($ch['identity']) ?></td>
+      <tr><td><span class="status-badge tone-neutral"><?= $h($ch['op']) ?></span></td><td class="small"><?= $h($ch['identity']) ?></td>
         <td class="small font-monospace"><?php if ($ch['fields']): foreach ($ch['fields'] as $f => [$from, $to]): ?>
           <div><?= $h($f) ?>: <span class="text-danger"><?= $h($from ?? '-') ?></span> &rarr; <span class="text-success"><?= $h($to ?? '-') ?></span></div>
         <?php endforeach; else: ?><?= $h(json_encode($ch['object'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) ?><?php endif; ?></td></tr>
@@ -114,12 +114,12 @@ include __DIR__ . '/inc/header.php';
   <div class="col-lg-6"><div class="card h-100"><div class="card-body">
     <h2 class="section-title">ACME client plugin</h2>
     <?php if ($state['family'] !== 'opnsense'): ?>
-      <p class="mb-0" role="status"><span class="badge bg-secondary">Not supported</span> <?= $h($state['error']) ?></p>
+      <p class="mb-0" role="status"><span class="status-badge tone-neutral">Not supported</span> <?= $h($state['error']) ?></p>
     <?php elseif ($state['plugin']['ready']): ?>
-      <p class="mb-1" role="status"><span class="badge bg-success">Installed</span> os-acme-client<?= $state['plugin']['version'] !== '' ? ' (configuration ' . $h($state['plugin']['version']) . ')' : '' ?></p>
+      <p class="mb-1" role="status"><span class="status-badge tone-success">Installed</span> os-acme-client<?= $state['plugin']['version'] !== '' ? ' (configuration ' . $h($state['plugin']['version']) . ')' : '' ?></p>
       <p class="small text-muted mb-0">Read from the configuration backup of <?= $h($state['backup_time'] ?? 'unknown') ?>.</p>
     <?php else: ?>
-      <p class="mb-1" role="status"><span class="badge bg-warning text-dark">Not available</span> <?= $h($state['error']) ?></p>
+      <p class="mb-1" role="status"><span class="status-badge tone-warning">Not available</span> <?= $h($state['error']) ?></p>
       <?php if ($state['backup_time']): ?><p class="small text-muted mb-0">Read from the configuration backup of <?= $h($state['backup_time']) ?>.</p><?php endif; ?>
     <?php endif; ?>
   </div></div></div>
@@ -150,11 +150,11 @@ include __DIR__ . '/inc/header.php';
   <div class="table-responsive" role="region" aria-label="Certificates the firewall reports" tabindex="0">
     <table class="table table-sm mb-0"><thead><tr><th scope="col">Certificate</th><th scope="col">Issuer</th><th scope="col">Expires</th><th scope="col">Status</th></tr></thead><tbody>
     <?php foreach ($reported as $rc): $days = $rc['days_remaining'] === null ? null : (int)$rc['days_remaining']; ?>
-      <tr><td class="small"><?= $h($rc['name'] ?: $rc['refid']) ?><?= $rc['acme_match'] ? ' <span class="badge bg-info text-dark">matches the configured names</span>' : '' ?></td>
+      <tr><td class="small"><?= $h($rc['name'] ?: $rc['refid']) ?><?= $rc['acme_match'] ? ' <span class="status-badge tone-info">matches the configured names</span>' : '' ?></td>
         <td class="small text-muted"><?= $h(mb_substr((string)$rc['issuer'], 0, 60) ?: '-') ?></td>
         <td class="small text-muted"><?= $h($rc['not_after'] ?: '-') ?></td>
-        <td class="small"><?php if ($days === null): ?>unknown<?php elseif ($days < 0): ?><span class="badge bg-danger">expired <?= abs($days) ?> days ago</span><?php else: ?><?= $days ?> days left<?php endif; ?>
-          <?= $rc['in_use_flag'] ? '' : ' <span class="badge bg-secondary">not in use</span>' ?></td></tr>
+        <td class="small"><?php if ($days === null): ?>unknown<?php elseif ($days < 0): ?><span class="status-badge tone-danger">expired <?= abs($days) ?> days ago</span><?php else: ?><?= $days ?> days left<?php endif; ?>
+          <?= $rc['in_use_flag'] ? '' : ' <span class="status-badge tone-neutral">not in use</span>' ?></td></tr>
     <?php endforeach; ?>
     </tbody></table>
   </div>

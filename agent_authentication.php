@@ -98,9 +98,9 @@ include __DIR__ . '/inc/header.php';
     <div class="card p-3 h-100">
       <h2 class="h6 mb-2">Mode in force</h2>
       <div class="mb-2">
-        <span class="badge bg-<?= $policy['secure'] ? 'success' : 'danger' ?> fs-6"><?= $h($policy['mode']) ?></span>
+        <span class="status-badge tone-<?= $policy['secure'] ? 'success' : 'danger' ?> fs-6"><?= $h($policy['mode']) ?></span>
         <?php if ($policy['status'] !== 'ok'): ?>
-          <span class="badge bg-warning text-dark ms-1">stored: <?= $h($policy['stored'] ?? 'none') ?> (<?= $h($policy['status']) ?>)</span>
+          <span class="status-badge tone-warning ms-1">stored: <?= $h($policy['stored'] ?? 'none') ?> (<?= $h($policy['status']) ?>)</span>
         <?php endif; ?>
       </div>
       <?php if (!empty($policy['ack'])): ?>
@@ -153,7 +153,7 @@ include __DIR__ . '/inc/header.php';
       <tr>
         <td><a href="firewall_details.php?id=<?= (int)$r['id'] ?>"><?= $h($r['hostname']) ?></a></td>
         <td class="small"><?= $h($r['agent_version'] ?? '-') ?></td>
-        <td><span class="badge bg-<?= $cls ?>"><?= $h($lbl) ?></span>
+        <td><span class="status-badge tone-<?= $cls ?>"><?= $h($lbl) ?></span>
             <?php if ($r['refused_under_require_signed']): ?><div class="small text-danger">refused under require_signed</div><?php endif; ?></td>
         <td class="small"><?= $h($r['agent_last_signed_at'] ?? 'never') ?></td>
         <td class="small"><?= (int)$r['agent_auth_failures'] ?></td>

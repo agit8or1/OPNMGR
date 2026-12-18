@@ -287,7 +287,7 @@ require_once __DIR__ . '/inc/header.php';
                         <tbody>
                         <?php foreach ($linked as $u): ?>
                             <tr>
-                                <td><?php echo $h($u['username']); ?><?php echo (int)$u['is_active'] === 0 ? ' <span class="badge bg-secondary">deactivated</span>' : ''; ?></td>
+                                <td><?php echo $h($u['username']); ?><?php echo (int)$u['is_active'] === 0 ? ' <span class="status-badge tone-neutral">deactivated</span>' : ''; ?></td>
                                 <td><?php echo $h($u['email'] ?? ''); ?></td>
                                 <td><?php echo $h($u['role']); ?></td>
                                 <td><code><?php echo $h($u['oidc_issuer']); ?></code></td>

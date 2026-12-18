@@ -124,7 +124,7 @@ function job_age(?int $seconds): string
                                     : htmlspecialchars(number_format((int) $job['last_duration_ms'] / 1000, 1) . 's'); ?>
                             </td>
                             <td>
-                                <span class="badge bg-<?php echo $colour; ?>"><?php echo $label; ?></span>
+                                <span class="status-badge tone-<?php echo $colour; ?>"><?php echo $label; ?></span>
                                 <?php if (!empty($job['last_message'])): ?>
                                     <div class="small text-danger mt-1">
                                         <?php echo htmlspecialchars($job['last_message']); ?>

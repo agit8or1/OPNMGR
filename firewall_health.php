@@ -169,7 +169,7 @@ include __DIR__ . '/inc/header.php';
                         <td class="small"><?php echo htmlspecialchars($c['name'] ?: $c['refid']); ?></td>
                         <td class="small text-muted"><?php echo htmlspecialchars(substr((string)$c['issuer'], 0, 48)); ?></td>
                         <td class="small text-muted"><?php echo htmlspecialchars((string)$c['not_after']); ?></td>
-                        <td><span class="badge bg-<?php echo hb($sev); ?>">
+                        <td><span class="status-badge tone-<?php echo hb($sev); ?>">
                             <?php echo (int)$c['days_remaining'] < 0
                                 ? 'expired ' . abs((int)$c['days_remaining']) . 'd ago'
                                 : (int)$c['days_remaining'] . 'd'; ?>
@@ -199,27 +199,27 @@ include __DIR__ . '/inc/header.php';
                         <td class="small">
                             <?php echo htmlspecialchars($a['agent_version'] ?: 'unknown'); ?>
                             <?php if ($a['outdated']): ?>
-                                <span class="badge bg-warning text-dark" title="Latest is <?php echo htmlspecialchars($a['latest_agent_version']); ?>">outdated</span>
+                                <span class="status-badge tone-warning" title="Latest is <?php echo htmlspecialchars($a['latest_agent_version']); ?>">outdated</span>
                             <?php endif; ?>
                         </td>
                         <td class="small">
                             <?php echo htmlspecialchars(h_age($a['last_checkin'])); ?>
                             <?php if ($a['overdue']): ?>
-                                <span class="badge bg-danger">overdue</span>
+                                <span class="status-badge tone-danger">overdue</span>
                             <?php endif; ?>
                         </td>
                         <td class="small">
                             <?php if ((int)$a['agent_auth_failures'] > 0): ?>
-                                <span class="badge bg-danger"><?php echo (int)$a['agent_auth_failures']; ?> failures</span>
+                                <span class="status-badge tone-danger"><?php echo (int)$a['agent_auth_failures']; ?> failures</span>
                             <?php elseif ((int)$a['api_key_confirmed'] === 1): ?>
-                                <span class="badge bg-success">key pinned</span>
+                                <span class="status-badge tone-success">key pinned</span>
                             <?php else: ?>
-                                <span class="badge bg-secondary" title="Still authenticating on hardware_id alone">bootstrapping</span>
+                                <span class="status-badge tone-neutral" title="Still authenticating on hardware_id alone">bootstrapping</span>
                             <?php endif; ?>
                         </td>
                         <td class="small">
                             <?php echo (int)$a['agent_signing_supported'] === 1
-                                ? '<span class="badge bg-success">signed</span>'
+                                ? '<span class="status-badge tone-success">signed</span>'
                                 : '<span class="text-muted">not yet</span>'; ?>
                         </td>
                         <td class="small">
@@ -261,7 +261,7 @@ include __DIR__ . '/inc/header.php';
                 ?>
                     <tr>
                         <td>
-                            <span class="badge bg-<?php echo $row['status'] === 'online' ? 'success' : 'danger'; ?> me-1">&nbsp;</span>
+                            <span class="status-badge tone-<?php echo $row['status'] === 'online' ? 'success' : 'danger'; ?> me-1">&nbsp;</span>
                             <a href="firewall_details.php?id=<?php echo (int)$row['id']; ?>">
                                 <?php echo htmlspecialchars($row['hostname']); ?>
                             </a>
@@ -279,38 +279,37 @@ include __DIR__ . '/inc/header.php';
                         <?php else: ?>
                             <td class="small">
                                 <?php if ((int)$row['gw_down'] > 0): ?>
-                                    <span class="badge bg-danger"><?php echo (int)$row['gw_down']; ?> down</span>
+                                    <span class="status-badge tone-danger"><?php echo (int)$row['gw_down']; ?> down</span>
                                 <?php elseif ((int)$row['gw_total'] > 0): ?>
-                                    <span class="badge bg-success"><?php echo (int)$row['gw_total']; ?> up</span>
+                                    <span class="status-badge tone-success"><?php echo (int)$row['gw_total']; ?> up</span>
                                 <?php else: ?><span class="text-muted">—</span><?php endif; ?>
                             </td>
                             <td class="small">
                                 <?php if ((int)$row['vpn_down'] > 0): ?>
-                                    <span class="badge bg-danger"><?php echo (int)$row['vpn_down']; ?> down</span>
+                                    <span class="status-badge tone-danger"><?php echo (int)$row['vpn_down']; ?> down</span>
                                 <?php elseif ((int)$row['vpn_total'] > 0): ?>
-                                    <span class="badge bg-success"><?php echo (int)$row['vpn_total']; ?> up</span>
+                                    <span class="status-badge tone-success"><?php echo (int)$row['vpn_total']; ?> up</span>
                                 <?php else: ?><span class="text-muted">none</span><?php endif; ?>
                             </td>
                             <td class="small">
                                 <?php if ((int)$row['svc_stopped'] > 0): ?>
-                                    <span class="badge bg-warning text-dark"><?php echo (int)$row['svc_stopped']; ?> stopped</span>
+                                    <span class="status-badge tone-warning"><?php echo (int)$row['svc_stopped']; ?> stopped</span>
                                 <?php elseif ((int)$row['svc_total'] > 0): ?>
-                                    <span class="badge bg-success"><?php echo (int)$row['svc_total']; ?> ok</span>
+                                    <span class="status-badge tone-success"><?php echo (int)$row['svc_total']; ?> ok</span>
                                 <?php else: ?><span class="text-muted">—</span><?php endif; ?>
                             </td>
                             <td class="small">
                                 <?php if ($row['cert_min_days'] === null): ?>
                                     <span class="text-muted">—</span>
                                 <?php else: ?>
-                                    <span class="badge bg-<?php echo hb($certSev); ?>">
+                                    <span class="status-badge tone-<?php echo hb($certSev); ?>">
                                         <?php echo (int)$row['cert_min_days'] < 0 ? 'expired' : (int)$row['cert_min_days'] . 'd'; ?>
                                     </span>
                                 <?php endif; ?>
                             </td>
                             <td class="small">
                                 <?php if ($row['carp_enabled']): ?>
-                                    <span class="badge bg-<?php echo $row['carp_state'] === 'MASTER' ? 'primary'
-                                        : ($row['carp_state'] === 'BACKUP' ? 'secondary' : 'warning text-dark'); ?>">
+                                    <span class="status-badge tone-<?php echo $row['carp_state'] === 'MASTER' ? 'primary' : ($row['carp_state'] === 'BACKUP' ? 'secondary' : 'warning text-dark'); ?>">
                                         <?php echo htmlspecialchars($row['carp_state'] ?: 'INIT'); ?>
                                     </span>
                                 <?php else: ?><span class="text-muted">—</span><?php endif; ?>
@@ -354,7 +353,7 @@ include __DIR__ . '/inc/header.php';
                             <td class="small"><?php echo htmlspecialchars($g['name']); ?></td>
                             <td class="small text-muted"><?php echo htmlspecialchars($g['interface'] ?: '—'); ?></td>
                             <td class="small font-monospace"><?php echo htmlspecialchars($g['address'] ?: '—'); ?></td>
-                            <td><span class="badge bg-<?php echo hb($sev); ?>"
+                            <td><span class="status-badge tone-<?php echo hb($sev); ?>"
                                       title="<?php echo htmlspecialchars($g['status']); ?>">
                                     <?php echo htmlspecialchars(health_gateway_label($g['status'])); ?></span></td>
                             <td class="small"><?php echo $g['latency_ms'] !== null ? htmlspecialchars($g['latency_ms']) . ' ms' : '—'; ?></td>
@@ -376,7 +375,7 @@ include __DIR__ . '/inc/header.php';
                     <tbody>
                     <?php foreach ($h['vpn'] as $v): ?>
                         <tr>
-                            <td class="small"><span class="badge bg-secondary"><?php echo htmlspecialchars($v['vpn_type']); ?></span></td>
+                            <td class="small"><span class="status-badge tone-neutral"><?php echo htmlspecialchars($v['vpn_type']); ?></span></td>
                             <td class="small"><?php echo htmlspecialchars($v['name']); ?></td>
                             <td class="small text-muted">
                                 <?php echo htmlspecialchars($v['endpoint'] ?: $v['peer'] ?: '—'); ?>
@@ -388,7 +387,7 @@ include __DIR__ . '/inc/header.php';
                             $vClass = in_array($vState, ['up', 'connected'], true) ? 'success'
                                     : ($vState === 'idle' ? 'warning text-dark' : 'danger');
                             ?>
-                            <td><span class="badge bg-<?php echo $vClass; ?>"
+                            <td><span class="status-badge tone-<?php echo $vClass; ?>"
                                       title="<?php echo $vState === 'idle'
                                           ? 'No handshake recently, but within the window a working peer can be quiet for'
                                           : ''; ?>">
@@ -414,7 +413,7 @@ include __DIR__ . '/inc/header.php';
                                 <td class="small"><?php echo htmlspecialchars($s['name']); ?>
                                     <span class="text-muted"><?php echo htmlspecialchars($s['description'] ?: ''); ?></span></td>
                                 <td class="text-end">
-                                    <span class="badge bg-<?php echo $s['running'] ? 'success' : 'warning text-dark'; ?>">
+                                    <span class="status-badge tone-<?php echo $s['running'] ? 'success' : 'warning text-dark'; ?>">
                                         <?php echo $s['running'] ? 'running' : 'stopped'; ?>
                                     </span>
                                 </td>
@@ -436,8 +435,7 @@ include __DIR__ . '/inc/header.php';
                                 <td class="small"><?php echo htmlspecialchars($c['vhid']); ?></td>
                                 <td class="small text-muted"><?php echo htmlspecialchars($c['interface'] ?: '—'); ?></td>
                                 <td class="small font-monospace"><?php echo htmlspecialchars($c['address'] ?: '—'); ?></td>
-                                <td><span class="badge bg-<?php echo $c['state'] === 'MASTER' ? 'primary'
-                                    : ($c['state'] === 'BACKUP' ? 'secondary' : 'warning text-dark'); ?>">
+                                <td><span class="status-badge tone-<?php echo $c['state'] === 'MASTER' ? 'primary' : ($c['state'] === 'BACKUP' ? 'secondary' : 'warning text-dark'); ?>">
                                     <?php echo htmlspecialchars($c['state']); ?></span></td>
                             </tr>
                         <?php endforeach; ?>
@@ -465,9 +463,9 @@ include __DIR__ . '/inc/header.php';
                                 <?php if ($c['days_remaining'] === null): ?>
                                     <span class="text-muted">unknown</span>
                                 <?php elseif (!$certUsed): ?>
-                                    <span class="badge bg-secondary" title="The firewall reports this certificate is not in use, so its expiry is not checked">not in use</span>
+                                    <span class="status-badge tone-neutral" title="The firewall reports this certificate is not in use, so its expiry is not checked">not in use</span>
                                 <?php else: ?>
-                                    <span class="badge bg-<?php echo hb($sev); ?>">
+                                    <span class="status-badge tone-<?php echo hb($sev); ?>">
                                         <?php echo (int)$c['days_remaining'] < 0
                                             ? 'expired ' . abs((int)$c['days_remaining']) . 'd ago'
                                             : (int)$c['days_remaining'] . ' days'; ?>

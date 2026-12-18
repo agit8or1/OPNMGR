@@ -202,7 +202,7 @@ function groupForm(btn) {
           <?php endif; ?>
           <td class="small"><a href="/firewall_details.php?id=<?= $fid ?>"><?= $h($f['hostname']) ?></a></td>
           <td class="small text-muted"><?= $h($f['customer_name'] ?: 'Unassigned') ?><?= $f['site_name'] ? ' / ' . $h($f['site_name']) : '' ?></td>
-          <td><span class="badge bg-<?= $f['status'] === 'online' ? 'success' : 'secondary' ?>"><?= $h($f['status'] ?: 'unknown') ?></span></td>
+          <td><span class="status-badge tone-<?= $f['status'] === 'online' ? 'success' : 'secondary' ?>"><?= $h($f['status'] ?: 'unknown') ?></span></td>
         </tr>
       <?php endforeach; ?>
       </tbody>

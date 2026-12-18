@@ -44,13 +44,13 @@ include __DIR__ . '/inc/header.php';
           <span class="text-muted">· <a href="https://db-ip.com" target="_blank" rel="noopener noreferrer">IP Geolocation by DB-IP</a></span></span>
       <?php endif; ?>
       <?php if ($res['special']): ?>
-        <span class="badge bg-secondary">Special-use: <?= $h($res['special']) ?></span>
+        <span class="status-badge tone-neutral">Special-use: <?= $h($res['special']) ?></span>
       <?php elseif ($allowed): ?>
-        <span class="badge bg-success">On an allow list</span>
+        <span class="status-badge tone-success">On an allow list</span>
       <?php elseif ($blockedBy || $res['manual']): ?>
-        <span class="badge bg-danger">Listed as malicious</span>
+        <span class="status-badge tone-danger">Listed as malicious</span>
       <?php else: ?>
-        <span class="badge bg-secondary">Not listed by any enabled feed</span>
+        <span class="status-badge tone-neutral">Not listed by any enabled feed</span>
       <?php endif; ?>
     </div>
     <?php if ($res['special']): ?><p class="small text-muted mb-0 mt-2">Public reputation feeds never contain special-use ranges: OPNManager refuses such lines.</p><?php endif; ?>
@@ -70,7 +70,7 @@ include __DIR__ . '/inc/header.php';
                 <td class="font-monospace"><?= $f['entries'] ? $h(implode(', ', array_slice($f['entries'], 0, 5))) : '<span class="text-muted">not in the active version</span>' ?></td>
                 <td><?= $f['confidence'] !== null ? (int)$f['confidence'] . '%' : '<span class="text-muted">not reported</span>' ?><?= $f['threshold'] !== null ? '<div class="text-muted">minimum ' . (int)$f['threshold'] . '%</div>' : '' ?></td>
                 <td><?= $h($f['first_seen']) ?></td><td><?= $h($f['last_seen']) ?></td>
-                <td><?= $f['in_use'] ? '<span class="badge bg-success">yes</span>' : '<span class="badge bg-secondary">no</span> <span class="text-muted">' . $h($f['not_in_use_reason']) . '</span>' ?></td></tr>
+                <td><?= $f['in_use'] ? '<span class="status-badge tone-success">yes</span>' : '<span class="status-badge tone-neutral">no</span> <span class="text-muted">' . $h($f['not_in_use_reason']) . '</span>' ?></td></tr>
           <?php endforeach; ?>
           </tbody>
         </table>
@@ -83,7 +83,7 @@ include __DIR__ . '/inc/header.php';
         <h2 class="section-title">Manual entries</h2>
         <?php if (!$res['manual'] && !$res['allow']): ?><p class="small text-muted mb-0">None.</p><?php endif; ?>
         <?php foreach (array_merge($res['manual'], $res['allow']) as $m): ?>
-          <div class="small mb-1"><span class="badge bg-<?= $m['list_kind'] === 'allow' ? 'success' : 'danger' ?>"><?= $h($m['list_kind']) ?></span>
+          <div class="small mb-1"><span class="status-badge tone-<?= $m['list_kind'] === 'allow' ? 'success' : 'danger' ?>"><?= $h($m['list_kind']) ?></span>
             <span class="font-monospace"><?= $h($m['value']) ?></span> - <?= $h($m['reason']) ?>
             <div class="text-muted"><?= $m['customer_name'] ? $h($m['customer_name']) : 'All customers' ?>, by <?= $h($m['created_by']) ?>, <?= $m['expires_at'] ? 'expires ' . $h($m['expires_at']) : 'no expiry' ?></div></div>
         <?php endforeach; ?>

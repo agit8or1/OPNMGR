@@ -247,7 +247,7 @@ function updateSummary(data) {
         }
 
         if (stuck > 0) {
-            stuckInfo.innerHTML = `<span class="badge bg-danger">${stuck} stuck</span>`;
+            stuckInfo.innerHTML = `<span class="status-badge tone-danger">${stuck} stuck</span>`;
         } else {
             stuckInfo.innerHTML = '';
         }
@@ -283,7 +283,7 @@ function updateCommandQueue(data) {
         html += `<tr>
             <td>${cmd.id}</td>
             <td><code class="small">${escapeHtml(cmd.command)}</code></td>
-            <td><span class="badge bg-${statusClass}">${cmd.status}</span></td>
+            <td><span class="status-badge tone-${statusClass}">${cmd.status}</span></td>
             <td>${formatTimestamp(cmd.created_at)}</td>
             <td>${formatTimestamp(cmd.updated_at)}</td>
             <td>
@@ -326,8 +326,8 @@ function updateHttpQueue(data) {
         html += `<tr>
             <td>${req.id}</td>
             <td>${escapeHtml(req.url)}</td>
-            <td><span class="badge bg-secondary">${req.method}</span></td>
-            <td><span class="badge bg-${statusClass}">${req.status}</span></td>
+            <td><span class="status-badge tone-neutral">${req.method}</span></td>
+            <td><span class="status-badge tone-${statusClass}">${req.status}</span></td>
             <td>${formatTimestamp(req.created_at)}</td>
             <td>
                 ${req.status === 'pending' ? 

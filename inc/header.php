@@ -144,7 +144,7 @@ function isActive($page) {
       <ul class="dropdown-menu dropdown-menu-end account-menu">
         <li class="dropdown-header">
           <div class="text-truncate">Signed in as <strong><?php echo htmlentities($opnmgr_user) ?></strong></div>
-          <span class="badge bg-<?php echo function_exists('role_badge_class') ? role_badge_class(current_role()) : 'secondary'; ?>"><?php echo htmlspecialchars(function_exists('role_label') ? role_label(current_role()) : ''); ?></span>
+          <span class="status-badge tone-<?php echo function_exists('role_badge_class') ? role_badge_class(current_role()) : 'secondary'; ?>"><?php echo htmlspecialchars(function_exists('role_label') ? role_label(current_role()) : ''); ?></span>
         </li>
         <li><hr class="dropdown-divider"></li>
         <li><a class="dropdown-item" href="/profile.php"><i class="fas fa-user fa-fw me-2" aria-hidden="true"></i>Profile</a></li>

@@ -301,7 +301,7 @@ $available_providers = [
 <div class="card mb-3 ai-disclosure<?php echo $aiOn ? ' is-on' : ''; ?>">
     <div class="card-header py-2 d-flex justify-content-between align-items-center">
         <strong class="small"><i class="fa fa-shield-halved me-1"></i>What is transmitted externally</strong>
-        <span class="badge bg-<?php echo $aiOn ? 'warning text-dark' : 'secondary'; ?>">
+        <span class="status-badge tone-<?php echo $aiOn ? 'warning text-dark' : 'secondary'; ?>">
             AI is <?php echo $aiOn ? 'ENABLED' : 'disabled'; ?></span>
     </div>
     <div class="card-body">

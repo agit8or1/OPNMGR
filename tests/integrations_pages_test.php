@@ -156,8 +156,8 @@ $dG = ipg_dest('ipg-global', null, '/hook');
 
 // =================================================================================================================
 T::group('ui.php helpers');
-T::eq('<span class="badge bg-danger">needs reconciliation</span>', integration_status_badge('needs_reconciliation'), 'status badge: underscores become spaces, dead-letter states are red');
-T::eq('<span class="badge bg-secondary">&lt;b&gt;</span>', integration_status_badge('<b>'), 'status badge: an unknown status is escaped and neutral');
+T::eq('<span class="status-badge tone-danger">needs reconciliation</span>', integration_status_badge('needs_reconciliation'), 'status badge: underscores become spaces, dead-letter states are red');
+T::eq('<span class="status-badge tone-secondary">&lt;b&gt;</span>', integration_status_badge('<b>'), 'status badge: an unknown status is escaped and neutral');
 ob_start(); integration_nav('integration_routes.php'); $nav = (string)ob_get_clean();
 T::ok(substr_count($nav, 'nav-link') === 4 && preg_match('#nav-link active" href="/integration_routes.php"#', $nav) === 1, 'nav: four tabs, the current one marked active');
 $fieldsOf = fn(string $t) => array_column(integration_type_fields($t), 1, 1);

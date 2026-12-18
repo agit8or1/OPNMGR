@@ -164,15 +164,15 @@ include __DIR__ . '/inc/header.php';
                         <div class="col-md-6">
                             <strong>By Category:</strong><br>
                             <?php foreach ($category_counts as $cat => $count): ?>
-                                <span class="badge bg-info me-2"><?php echo htmlspecialchars(ucfirst($cat)); ?>: <?php echo (int)$count; ?></span>
+                                <span class="status-badge tone-info me-2"><?php echo htmlspecialchars(ucfirst($cat)); ?>: <?php echo (int)$count; ?></span>
                             <?php endforeach; ?>
                         </div>
                         <div class="col-md-6">
                             <strong>By Risk Level:</strong><br>
-                            <span class="badge bg-success me-1">LOW: <?php echo $risk_counts['LOW']; ?></span>
-                            <span class="badge bg-warning me-1">MEDIUM: <?php echo $risk_counts['MEDIUM']; ?></span>
-                            <span class="badge bg-danger me-1">HIGH: <?php echo $risk_counts['HIGH']; ?></span>
-                            <span class="badge bg-dark">CRITICAL: <?php echo $risk_counts['CRITICAL']; ?></span>
+                            <span class="status-badge tone-success me-1">LOW: <?php echo $risk_counts['LOW']; ?></span>
+                            <span class="status-badge tone-warning me-1">MEDIUM: <?php echo $risk_counts['MEDIUM']; ?></span>
+                            <span class="status-badge tone-danger me-1">HIGH: <?php echo $risk_counts['HIGH']; ?></span>
+                            <span class="status-badge tone-neutral">CRITICAL: <?php echo $risk_counts['CRITICAL']; ?></span>
                         </div>
                     </div>
                 </div>
@@ -265,7 +265,7 @@ include __DIR__ . '/inc/header.php';
                                 <tr>
                                     <td><code><?php echo htmlspecialchars($cmd['command_pattern']); ?></code></td>
                                     <td class="small"><?php echo htmlspecialchars($cmd['description']); ?></td>
-                                    <td><span class="badge bg-info"><?php echo htmlspecialchars($cmd['category']); ?></span></td>
+                                    <td><span class="status-badge tone-info"><?php echo htmlspecialchars($cmd['category']); ?></span></td>
                                     <td>
                                         <?php
                                         $risk_class = match($cmd['risk_level']) {
@@ -276,7 +276,7 @@ include __DIR__ . '/inc/header.php';
                                             default => 'secondary'
                                         };
                                         ?>
-                                        <span class="badge bg-<?php echo $risk_class; ?>"><?php echo htmlspecialchars($cmd['risk_level']); ?></span>
+                                        <span class="status-badge tone-<?php echo $risk_class; ?>"><?php echo htmlspecialchars($cmd['risk_level']); ?></span>
                                     </td>
                                     <td><small class="text-muted"><?php echo (int)$cmd['timeout_seconds']; ?>s</small></td>
                                     <td><?php echo $cmd['requires_confirmation'] ? '<i class="fas fa-check text-warning"></i>' : '<i class="fas fa-times text-muted"></i>'; ?></td>

@@ -88,12 +88,12 @@ include __DIR__ . '/inc/header.php';
       <tr><th scope="row">Installation id (claimed)</th><td><code><?= $h($i['installation_id']) ?></code><br><span class="text-muted">Checked against its discovery document when you approve the connection.</span></td></tr>
       <tr><th scope="row">Its outbound addresses</th><td>
         <?php foreach ($view['egress'] as $e): ?>
-          <code><?= $h($e['net']) ?></code><?= $e['note'] !== '' ? ' ' . $h($e['note']) : '' ?><?= $e['private'] ? ' <span class="badge bg-warning text-dark">private range</span>' : '' ?><br>
+          <code><?= $h($e['net']) ?></code><?= $e['note'] !== '' ? ' ' . $h($e['note']) : '' ?><?= $e['private'] ? ' <span class="status-badge tone-warning">private range</span>' : '' ?><br>
         <?php endforeach; ?>
         <span class="text-muted">Only these may complete the pairing, for at most <?= intdiv(\Agit8or\Connect\QuickConnect::TEMPORARY_RULE_TTL, 60) ?> minutes.</span></td></tr>
       <tr><th scope="row">Permissions requested</th><td>
         <?php foreach ($view['scopes'] as $sc): ?>
-          <code><?= $h($sc['scope']) ?></code> <?= $sc['grantable'] ? $h($sc['description']) : '<span class="badge bg-secondary">will not be granted</span>' ?><br>
+          <code><?= $h($sc['scope']) ?></code> <?= $sc['grantable'] ? $h($sc['description']) : '<span class="status-badge tone-neutral">will not be granted</span>' ?><br>
         <?php endforeach; ?>
         <?= $view['scopes'] ? '' : '<span class="text-muted">none</span>' ?></td></tr>
       <tr><th scope="row">Expires</th><td><?= $h(date('Y-m-d H:i:s', $view['expires_at'])) ?></td></tr>

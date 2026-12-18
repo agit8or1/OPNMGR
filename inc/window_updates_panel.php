@@ -33,7 +33,7 @@ if (!function_exists('window_updates_panel')) {
                   <?php if ($win): ?>
                     <?= $h(wu_describe_window($win)) ?><br>
                     <?php if ($state['open']): ?>
-                      <span class="badge bg-success">Open</span> until <?= $h(wu_when($state['closes_at'])) ?>
+                      <span class="status-badge tone-success">Open</span> until <?= $h(wu_when($state['closes_at'])) ?>
                     <?php else: ?>
                       <span class="text-muted">Next opens <?= $h(wu_when($state['next_open'])) ?></span>
                     <?php endif; ?>
@@ -43,7 +43,7 @@ if (!function_exists('window_updates_panel')) {
                   <?php endif; ?>
                 </dd>
                 <dt class="col-sm-3">Automatic updates</dt>
-                <dd class="col-sm-9"><?= $pol['auto'] ? '<span class="badge bg-warning text-dark">On</span>' : 'Off' ?>
+                <dd class="col-sm-9"><?= $pol['auto'] ? '<span class="status-badge tone-warning">On</span>' : 'Off' ?>
                   <span class="text-muted">(<?= $h($pol['auto_source'] === 'default' ? 'not switched on anywhere' : 'set on the ' . $pol['auto_source']) ?>)</span>;
                   reboot if required: <?= $pol['reboot'] ? 'yes' : 'no' ?>
                   <span class="text-muted">(<?= $h($pol['reboot_source'] === 'default' ? 'default' : 'set on the ' . $pol['reboot_source']) ?>)</span></dd>
@@ -140,7 +140,7 @@ if (!function_exists('window_updates_panel')) {
                       <td><?= (int)$j['id'] ?></td>
                       <td class="text-nowrap"><?= $h($j['created_at']) ?><div class="text-muted text-xs"><?= $h($j['created_by_username']) ?></div></td>
                       <td><?= $h($j['kind']) ?><?= (int)$j['reboot_if_required'] === 1 ? '<div class="text-muted text-xs">reboot if required</div>' : '' ?></td>
-                      <td><span class="badge bg-<?= $h(wu_status_tone($j['status'])) ?>"><?= $h(wu_status_label($j['status'])) ?></span></td>
+                      <td><span class="status-badge tone-<?= $h(wu_status_tone($j['status'])) ?>"><?= $h(wu_status_label($j['status'])) ?></span></td>
                       <td class="text-nowrap"><?= $h($j['version_before'] ?: '—') ?><?= $j['version_after'] ? ' → ' . $h($j['version_after']) : '' ?></td>
                       <td><?= $h($j['result'] ?: ($j['hold_reason'] ?: '')) ?></td>
                     </tr>

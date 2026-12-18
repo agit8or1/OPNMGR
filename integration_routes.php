@@ -79,10 +79,10 @@ include __DIR__ . '/inc/header.php';
         <div class="table-responsive"><table class="table table-sm align-middle">
             <thead><tr><th scope="col">Name</th><th scope="col">Destination</th><th scope="col">Matches</th><th scope="col">Schedule</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead><tbody>
             <?php foreach ($routes as $r): $sch = $r['schedule_json'] ? json_decode($r['schedule_json'], true) : null; ?>
-                <tr><td><?php echo ih($r['name']); echo $r['enabled'] ? '' : ' <span class="badge bg-secondary">off</span>'; ?></td>
+                <tr><td><?php echo ih($r['name']); echo $r['enabled'] ? '' : ' <span class="status-badge tone-neutral">off</span>'; ?></td>
                     <td><?php echo ih($dests[$r['destination_id']]['name'] ?? '#' . $r['destination_id']); ?></td>
                     <td class="small">
-                        <?php echo $r['escalate_after_minutes'] !== null ? '<span class="badge bg-warning text-dark">escalate if unacknowledged after ' . (int)$r['escalate_after_minutes'] . ' min</span> ' : ''; ?>
+                        <?php echo $r['escalate_after_minutes'] !== null ? '<span class="status-badge tone-warning">escalate if unacknowledged after ' . (int)$r['escalate_after_minutes'] . ' min</span> ' : ''; ?>
                         events: <?php echo ih($r['event_types'] ?: 'all'); ?> | customer: <?php echo $r['customer_id'] ? ih($customers[$r['customer_id']] ?? $r['customer_id']) : 'all'; ?>
                         | site: <?php echo $r['site_id'] ?: 'all'; ?> | severity: <?php echo ih($r['severities'] ?: 'all'); ?>
                         | types: <?php echo ih($r['incident_types'] ?: 'all'); ?> | tags: <?php echo $r['tag_ids'] ? ih(implode(', ', array_map(fn($i) => $tags[$i] ?? $i, integration_csv($r['tag_ids'])))) : 'all'; ?></td>
@@ -153,9 +153,9 @@ include __DIR__ . '/inc/header.php';
             <?php foreach ($preview as $d): $v = $d['verdict']; ?>
                 <tr><td><?php echo ih($d['route']['name']); ?></td><td><?php echo ih($d['destination']['name'] ?? '-'); ?></td>
                     <td><?php if (!$d['matched']): ?><span class="text-muted">not matched: <?php echo ih($d['reason']); ?></span>
-                        <?php elseif ($v === 'deliver'): ?><span class="badge bg-success">would send</span>
-                        <?php elseif ($v === 'defer'): ?><span class="badge bg-info text-dark">deferred</span> <?php echo ih($d['detail']); ?>
-                        <?php elseif ($v === 'suppress'): ?><span class="badge bg-warning text-dark">withheld</span> <?php echo ih($d['detail']); ?>
+                        <?php elseif ($v === 'deliver'): ?><span class="status-badge tone-success">would send</span>
+                        <?php elseif ($v === 'defer'): ?><span class="status-badge tone-info">deferred</span> <?php echo ih($d['detail']); ?>
+                        <?php elseif ($v === 'suppress'): ?><span class="status-badge tone-warning">withheld</span> <?php echo ih($d['detail']); ?>
                         <?php else: ?><span class="text-muted"><?php echo ih($d['reason']); ?></span><?php endif; ?></td></tr>
             <?php endforeach; if (!$preview): ?><tr><td colspan="3" class="text-muted">No routes configured.</td></tr><?php endif; ?>
         </tbody></table>

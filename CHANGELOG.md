@@ -6,6 +6,18 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.133.1
+**Released**: December 18, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
+
+### Changed
+- The remaining Bootstrap `badge bg-*` labels (221 in 54 files, plus those built in page scripts) are design-system status badges (`status-badge tone-*`); tone aliases cover colours chosen at run time (`tone-primary`, `tone-secondary`).
+
+### Fixed
+- Firewalls list: the table was wider than its card at common widths, cutting off Updates, Status and Actions. IPv6, LAN IP and uptime are shown from 1700 px wide; the firewall page always shows them.
+- A planned deployment's summary said "5 aliass"; it now says "5 aliases", and names DNS blocklists and scheduled jobs in words.
+
+---
+
 ## Version 3.133.0
 **Released**: December 18, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
 

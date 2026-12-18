@@ -120,7 +120,7 @@ include __DIR__ . '/inc/header.php';
                     <?php if (!empty($fw['platform_detection_conflict'])): ?>
                     <tr><th scope="row">Conflict</th><td class="text-danger"><?php echo htmlspecialchars($fw['platform_detection_conflict']); ?></td></tr>
                     <?php endif; ?>
-                    <tr><th scope="row">Lab device</th><td><?php echo $isLab ? '<span class="badge bg-info text-dark">yes</span> untested writes allowed' : 'no'; ?></td></tr>
+                    <tr><th scope="row">Lab device</th><td><?php echo $isLab ? '<span class="status-badge tone-info">yes</span> untested writes allowed' : 'no'; ?></td></tr>
                 </table>
                 <?php if (can('settings.manage')): ?>
                 <form method="post" class="mt-2">
@@ -142,7 +142,7 @@ include __DIR__ . '/inc/header.php';
                 <?php else: ?>
                     <div class="d-flex flex-wrap gap-1 mb-2">
                     <?php foreach ($probe as $k => $v): ?>
-                        <span class="badge <?php echo $v ? 'bg-success' : 'bg-secondary'; ?>"><?php echo htmlspecialchars($k); ?></span>
+                        <span class="status-badge <?php echo $v ? 'tone-success' : 'tone-secondary'; ?>"><?php echo htmlspecialchars($k); ?></span>
                     <?php endforeach; ?>
                     </div>
                 <?php endif; ?>
@@ -163,7 +163,7 @@ include __DIR__ . '/inc/header.php';
             <?php foreach ($caps as $key => $c): ?>
                 <tr>
                     <td><?php echo htmlspecialchars($c['label']); ?><div class="text-muted small"><code><?php echo htmlspecialchars($key); ?></code></div></td>
-                    <td><?php echo $c['class'] === 'write' ? '<span class="badge bg-dark">write</span>' : '<span class="badge bg-light text-dark">read</span>'; ?></td>
+                    <td><?php echo $c['class'] === 'write' ? '<span class="status-badge tone-neutral">write</span>' : '<span class="status-badge tone-neutral">read</span>'; ?></td>
                     <td><?php echo cap_badge($c['state']); ?></td>
                     <td class="small"><?php echo htmlspecialchars($c['reason']); ?></td>
                     <td class="small text-muted"><?php echo htmlspecialchars(($c['evidence'] ?? '') . ($c['validated_at'] ? ' — ' . $c['validated_at'] : '')); ?></td>

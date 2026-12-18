@@ -158,7 +158,7 @@ include __DIR__ . '/inc/header.php';
 
                     <dt class="col-sm-4">Branch:</dt>
                     <dd class="col-sm-8">
-                        <span class="badge bg-info">main</span>
+                        <span class="status-badge tone-info">main</span>
                     </dd>
 
                     <dt class="col-sm-4">Commit:</dt>

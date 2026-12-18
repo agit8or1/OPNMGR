@@ -248,7 +248,7 @@ include __DIR__ . '/inc/header.php';
                     <li class="list-group-item <?php echo (int)$r['id'] === $revId ? 'active' : ''; ?>">
                         <a class="<?php echo (int)$r['id'] === $revId ? 'text-reset' : ''; ?>" href="?id=<?php echo $id; ?>&rev=<?php echo (int)$r['id']; ?>">
                             rev <?php echo (int)$r['revision']; ?></a>
-                        <span class="badge bg-<?php echo ['draft' => 'secondary', 'published' => 'success', 'retired' => 'dark'][$r['status']]; ?>">
+                        <span class="status-badge tone-<?php echo ['draft' => 'secondary', 'published' => 'success', 'retired' => 'dark'][$r['status']]; ?>">
                             <?php echo $h($r['status']); ?></span>
                         <div class="text-muted"><?php echo $h($r['published_at'] ?: $r['created_at']); ?> <?php echo $h($r['published_by'] ?: $r['created_by']); ?></div>
                     </li>
@@ -286,7 +286,7 @@ include __DIR__ . '/inc/header.php';
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <strong>Revision <?php echo (int)$rev['revision']; ?> &middot; <?php echo $h($rev['status']); ?></strong>
                     <span class="small text-muted font-monospace" title="Content hash">sha256 <?php echo $h(substr($rev['content_hash'], 0, 16)); ?>…
-                        <?php if (!$rev['integrity_ok']): ?><span class="badge bg-danger">integrity check failed</span><?php endif; ?></span>
+                        <?php if (!$rev['integrity_ok']): ?><span class="status-badge tone-danger">integrity check failed</span><?php endif; ?></span>
                 </div>
                 <div class="card-body">
                     <?php if ($rev['status'] === 'draft' && can('template.manage')): ?>
@@ -336,7 +336,7 @@ include __DIR__ . '/inc/header.php';
                         <tr>
                             <td><code><?php echo $h($c['key']); ?></code> <span class="text-muted"><?php echo $h($c['type']); ?></span></td>
                             <?php foreach (['opnsense', 'pfsense'] as $fam): $cc = policy_component_compat($c['type'], $fam); ?>
-                                <td><span class="badge bg-<?php echo $cc['supported'] ? 'success' : 'danger'; ?>" title="<?php echo $h($cc['reason'] ?: $cc['target']); ?>">
+                                <td><span class="status-badge tone-<?php echo $cc['supported'] ? 'success' : 'danger'; ?>" title="<?php echo $h($cc['reason'] ?: $cc['target']); ?>">
                                     <?php echo $cc['supported'] ? $h($cc['target']) : 'unsupported'; ?></span></td>
                             <?php endforeach; ?>
                             <?php foreach ($compatTargets as $ct):
@@ -344,7 +344,7 @@ include __DIR__ . '/inc/header.php';
                                 if ($c['type'] === 'remote_syslog' && $ct['family'] === 'pfsense' && ($c['transport'] ?? 'udp4') !== 'udp4') {
                                     $cc = ['supported' => false, 'reason' => 'pfSense remote syslog is UDP only', 'target' => ''];
                                 } ?>
-                                <td><?php if (!$ct['has_config'] && $cc['supported']): ?><span class="badge bg-secondary" title="No configuration backup yet">?</span>
+                                <td><?php if (!$ct['has_config'] && $cc['supported']): ?><span class="status-badge tone-neutral" title="No configuration backup yet">?</span>
                                     <?php else: ?><i class="fas <?php echo $cc['supported'] ? 'fa-check text-success' : 'fa-xmark text-danger'; ?>"
                                        title="<?php echo $h($cc['reason'] ?: $cc['target']); ?>"></i><?php endif; ?></td>
                             <?php endforeach; ?>
@@ -364,9 +364,9 @@ include __DIR__ . '/inc/header.php';
                         <tbody>
                         <?php foreach ($assignments as $a): ?>
                         <tr>
-                            <td><span class="badge bg-secondary"><?php echo $h($a['scope_type']); ?></span></td>
+                            <td><span class="status-badge tone-neutral"><?php echo $h($a['scope_type']); ?></span></td>
                             <td><?php echo $h($a['customer_name'] ?? $a['site_name'] ?? $a['firewall_hostname'] ?? 'all firewalls'); ?></td>
-                            <td>rev <?php echo (int)$a['revision']; ?> <?php if ($a['revision_status'] !== 'published'): ?><span class="badge bg-danger"><?php echo $h($a['revision_status']); ?></span><?php endif; ?></td>
+                            <td>rev <?php echo (int)$a['revision']; ?> <?php if ($a['revision_status'] !== 'published'): ?><span class="status-badge tone-danger"><?php echo $h($a['revision_status']); ?></span><?php endif; ?></td>
                             <td class="text-end"><?php if (can('template.manage')): ?>
                                 <form method="post" class="d-inline"><input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>">
                                     <input type="hidden" name="action" value="unassign"><input type="hidden" name="assignment_id" value="<?php echo (int)$a['id']; ?>">
@@ -465,7 +465,7 @@ include __DIR__ . '/inc/header.php';
                                     <td><?php echo $h($e['hostname']); ?></td><td><code><?php echo $h($e['object_key']); ?></code></td>
                                     <td><?php echo $h($e['reason']); ?><div class="text-muted"><?php echo $h($e['owner']); ?> · by <?php echo $h($e['created_by']); ?></div></td>
                                     <td><?php echo $h($e['expires_at'] ?: 'never'); ?></td>
-                                    <td><span class="badge bg-<?php echo $e['state'] === 'active' ? 'warning text-dark' : 'secondary'; ?>"><?php echo $h($e['state']); ?></span></td>
+                                    <td><span class="status-badge tone-<?php echo $e['state'] === 'active' ? 'warning text-dark' : 'secondary'; ?>"><?php echo $h($e['state']); ?></span></td>
                                     <td><?php if ($e['state'] === 'active' && can('template.exception')): ?>
                                         <form method="post"><input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>">
                                             <input type="hidden" name="action" value="revoke_exception"><input type="hidden" name="exception_id" value="<?php echo (int)$e['id']; ?>">

@@ -127,7 +127,7 @@ function render_plan(array $plan, array $blockers, callable $h): string {
         } elseif (!empty($c['object'])) {
             $details = '<span class="font-monospace">' . $h(json_encode($c['object'], JSON_UNESCAPED_SLASHES)) . '</span>';
         }
-        $o .= '<tr><td><span class="badge bg-' . $badge . '">' . $h($c['op']) . '</span></td><td>' . $h($c['kind']) . ' <code>' . $h($c['key'])
+        $o .= '<tr><td><span class="status-badge tone-' . $badge . '">' . $h($c['op']) . '</span></td><td>' . $h($c['kind']) . ' <code>' . $h($c['key'])
             . '</code><div class="text-muted">' . $h($c['identity']) . '</div></td><td>' . $details . '</td></tr>';
     }
     return $o . '</tbody></table>';
@@ -149,7 +149,7 @@ $pdHeaderOpen = fn(): string => '<div class="page-header"><h1>';
     $tp = policy_two_person_check($dep, $tpRev['content_decoded'] ?? [], policy_actor()); ?>
     <a href="policy_deploy.php" class="small text-muted"><i class="fas fa-arrow-left me-1"></i>Deployments</a>
     <?= $pdHeaderOpen() ?>Deployment #<?php echo (int)$dep['id']; ?>: <?php echo $h($dep['template_name']); ?> rev <?php echo (int)$dep['revision']; ?>
-                <span class="badge bg-secondary"><?php echo $h($dep['status']); ?></span></h1>
+                <span class="status-badge tone-neutral"><?php echo $h($dep['status']); ?></span></h1>
         <div class="page-actions">
             <?php if ($dep['status'] === 'planned' && $approvable && can('template.approve') && !$tp['allowed']): ?>
             <button class="btn btn-sm btn-warning" type="button" disabled title="<?php echo $h($tp['message']); ?>"><i class="fas fa-stamp me-1"></i>Needs another approver</button>
@@ -212,8 +212,8 @@ $pdHeaderOpen = fn(): string => '<div class="page-header"><h1>';
             <div>
                 <strong><?php echo (int)$t['order_index'] + 1; ?>. <?php echo $h($t['hostname']); ?></strong>
                 <span class="text-muted small"><?php echo $h(platform_summary($fw)); ?> · ring <?php echo $h($t['ring']); ?></span>
-                <?php if ($t['ha_role'] !== 'standalone'): ?><span class="badge bg-info text-dark">HA <?php echo $h($t['ha_role']); ?></span><?php endif; ?>
-                <span class="badge bg-secondary"><?php echo $h($t['status']); ?></span>
+                <?php if ($t['ha_role'] !== 'standalone'): ?><span class="status-badge tone-info">HA <?php echo $h($t['ha_role']); ?></span><?php endif; ?>
+                <span class="status-badge tone-neutral"><?php echo $h($t['status']); ?></span>
                 <span class="small text-muted"><?php echo (int)$t['change_count']; ?> change(s)</span>
             </div>
             <div class="d-flex gap-1">
@@ -267,7 +267,7 @@ $pdHeaderOpen = fn(): string => '<div class="page-header"><h1>';
     $previewId = (int)($_GET['preview'] ?? 0); ?>
     <a href="policy_template.php?id=<?php echo (int)$rev['template_id']; ?>" class="small text-muted"><i class="fas fa-arrow-left me-1"></i><?php echo $h($tpl['name']); ?></a>
     <?= $pdHeaderOpen() ?>Deploy <?php echo $h($tpl['name']); ?> rev <?php echo (int)$rev['revision']; ?>
-        <span class="badge bg-<?php echo $rev['status'] === 'published' ? 'success' : 'secondary'; ?>"><?php echo $h($rev['status']); ?></span></h1></div>
+        <span class="status-badge tone-<?php echo $rev['status'] === 'published' ? 'success' : 'secondary'; ?>"><?php echo $h($rev['status']); ?></span></h1></div>
 
     <?php if ($previewId && scope_can_firewall($previewId) && ($pfw = platform_firewall($previewId))):
         $pv = policy_preview_firewall($pfw, $revisionId); ?>
@@ -300,8 +300,8 @@ $pdHeaderOpen = fn(): string => '<div class="page-header"><h1>';
                     <td><?php echo $h($f['customer_name'] ?? '—'); ?></td>
                     <td><?php echo $h(platform_summary($f)); ?></td>
                     <td><?php echo $h($f['update_ring']); ?></td>
-                    <td><?php echo $allow['allowed'] ? '<span class="badge bg-warning text-dark">lab: allowed</span>'
-                        : '<span class="badge bg-secondary" title="' . $h($allow['reason']) . '">preview only</span>'; ?></td>
+                    <td><?php echo $allow['allowed'] ? '<span class="status-badge tone-warning">lab: allowed</span>'
+                        : '<span class="status-badge tone-neutral" title="' . $h($allow['reason']) . '">preview only</span>'; ?></td>
                     <td><a class="btn btn-sm btn-outline-primary py-0" href="?revision=<?php echo (int)$revisionId; ?>&preview=<?php echo (int)$f['id']; ?>">Preview</a></td>
                 </tr>
                 <?php endforeach; ?>
@@ -338,7 +338,7 @@ $pdHeaderOpen = fn(): string => '<div class="page-header"><h1>';
             <tr>
                 <td><a href="?id=<?php echo (int)$r['id']; ?>">#<?php echo (int)$r['id']; ?></a></td>
                 <td><?php echo $h($r['template_name']); ?> rev <?php echo (int)$r['revision']; ?></td>
-                <td><span class="badge bg-secondary"><?php echo $h($r['status']); ?></span></td>
+                <td><span class="status-badge tone-neutral"><?php echo $h($r['status']); ?></span></td>
                 <td><?php echo (int)$r['ok_targets']; ?> / <?php echo (int)$r['targets']; ?></td>
                 <td class="small"><?php echo $h($r['created_at']); ?> <?php echo $h($r['created_by']); ?></td>
                 <td class="small"><?php echo $h($r['approved_at']); ?> <?php echo $h($r['approved_by']); ?></td>

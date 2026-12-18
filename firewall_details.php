@@ -1905,7 +1905,7 @@ function connectViaOnDemandTunnel(firewallId) {
                                         <strong><?= htmlspecialchars($meta['label']) ?></strong>
                                         <div class="text-muted small"><code><?= htmlspecialchars($type) ?></code>
                                           <?php if ($optIn): ?>
-                                            <span class="badge bg-secondary ms-1" title="Silent until you set a threshold: there is no defensible global default">opt-in</span>
+                                            <span class="status-badge tone-neutral ms-1" title="Silent until you set a threshold: there is no defensible global default">opt-in</span>
                                           <?php endif ?>
                                         </div>
                                       </td>
@@ -2298,8 +2298,8 @@ function loadRecentReports() {
                     
                     row.innerHTML = `
                         <td>${date.toLocaleDateString()} ${date.toLocaleTimeString()}</td>
-                        <td><span class="badge bg-${gradeClass}">${report.overall_grade || 'N/A'}</span></td>
-                        <td><span class="badge bg-${riskClass}">${report.risk_level || 'unknown'}</span></td>
+                        <td><span class="status-badge tone-${gradeClass}">${report.overall_grade || 'N/A'}</span></td>
+                        <td><span class="status-badge tone-${riskClass}">${report.risk_level || 'unknown'}</span></td>
                         <td>${report.finding_count || 0} findings</td>
                         <td class="text-end">
                             <a href="/ai_reports.php?report_id=${report.id}" class="btn btn-sm btn-outline-primary">
@@ -2391,7 +2391,7 @@ function loadBackups() {
                     
                     row.innerHTML = `
                         <td>${formattedDate}</td>
-                        <td><span class="badge bg-info">${backup.backup_type || 'manual'}</span></td>
+                        <td><span class="status-badge tone-info">${backup.backup_type || 'manual'}</span></td>
                         <td>${fileSize}</td>
                         <td class="small">${backup.description || 'N/A'}</td>
                         <td class="text-end">
@@ -2571,19 +2571,19 @@ function loadCommandLog() {
                     let statusBadge = '';
                     switch(cmd.status) {
                         case 'completed':
-                            statusBadge = '<span class="badge bg-success">Completed</span>';
+                            statusBadge = '<span class="status-badge tone-success">Completed</span>';
                             break;
                         case 'failed':
-                            statusBadge = '<span class="badge bg-danger">Failed</span>';
+                            statusBadge = '<span class="status-badge tone-danger">Failed</span>';
                             break;
                         case 'sent':
-                            statusBadge = '<span class="badge bg-info">Running</span>';
+                            statusBadge = '<span class="status-badge tone-info">Running</span>';
                             break;
                         case 'pending':
-                            statusBadge = '<span class="badge bg-warning text-white">Pending</span>';
+                            statusBadge = '<span class="status-badge tone-warning">Pending</span>';
                             break;
                         default:
-                            statusBadge = '<span class="badge bg-secondary">' + escapeHtml(cmd.status) + '</span>';
+                            statusBadge = '<span class="status-badge tone-neutral">' + escapeHtml(cmd.status) + '</span>';
                     }
                     
                     // Output preview/button
@@ -2601,7 +2601,7 @@ function loadCommandLog() {
                             </button>
                         `;
                     } else if (cmd.result) {
-                        outputButton = `<span class="badge bg-${cmd.result === 'success' ? 'success' : 'warning text-white'}">${escapeHtml(cmd.result)}</span>`;
+                        outputButton = `<span class="status-badge tone-${cmd.result === 'success' ? 'success' : 'warning'}">${escapeHtml(cmd.result)}</span>`;
                     } else {
                         outputButton = '<small class="text-muted">-</small>';
                     }
@@ -4066,7 +4066,7 @@ async function loadSSHKeys() {
                                             ${escapeHtml(key.key_type)} (${key.key_bits}b)
                                         </small>
                                     </div>
-                                    <span class="badge ${key.is_active ? 'bg-success' : 'bg-secondary'} ms-2">${key.is_active ? 'ACTIVE' : 'INACTIVE'}</span>
+                                    <span class="status-badge ${key.is_active ? 'tone-success' : 'tone-secondary'} ms-2">${key.is_active ? 'ACTIVE' : 'INACTIVE'}</span>
                                 </div>
                                 <code class="d-block mt-1 fd-fingerprint" title="Fingerprint (obfuscated for security)">${escapeHtml(obfuscatedFp)}</code>
                                 <small class="text-muted d-block text-xs">

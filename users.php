@@ -256,14 +256,14 @@ require_once __DIR__ . '/inc/header.php';
                                     <td><?php echo htmlspecialchars($user['username']); ?></td>
                                     <td><?php echo htmlspecialchars($user['email'] ?? ''); ?></td>
                                     <td>
-                                        <span class="badge bg-<?php echo role_badge_class($user['role']); ?>" title="<?php echo htmlspecialchars(role_description($user['role'])); ?>">
+                                        <span class="status-badge tone-<?php echo role_badge_class($user['role']); ?>" title="<?php echo htmlspecialchars(role_description($user['role'])); ?>">
                                             <?php echo ucfirst($user['username'] === $_SESSION['username'] ? $user['role'] . ' (You)' : $user['role']); ?>
                                         </span>
                                     </td>
                                     <td><?php echo date('M j, Y', strtotime($user['created_at'])); ?></td>
                                     <td>
                                         <?php $isActive = !array_key_exists('is_active', $user) || (int) $user['is_active'] === 1; ?>
-                                        <span class="badge bg-<?php echo $isActive ? 'success' : 'secondary'; ?>">
+                                        <span class="status-badge tone-<?php echo $isActive ? 'success' : 'secondary'; ?>">
                                             <?php echo $isActive ? 'Active' : 'Disabled'; ?>
                                         </span>
                                         <div class="small text-muted mt-1">

@@ -103,7 +103,7 @@ include __DIR__ . '/inc/header.php';
                                         <tbody>
                                             <tr>
                                                 <td><strong>Action:</strong></td>
-                                                <td><span class="badge bg-success">Pass</span></td>
+                                                <td><span class="status-badge tone-success">Pass</span></td>
                                             </tr>
                                             <tr>
                                                 <td><strong>Interface:</strong></td>

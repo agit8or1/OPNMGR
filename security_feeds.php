@@ -334,7 +334,7 @@ $plainTerms = function (array $p): array {
         <thead><tr><th scope="col">List</th><th scope="col">Network</th><th scope="col">Customer</th><th scope="col">Reason</th><th scope="col">Expires</th><th scope="col">By</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
         <tbody>
         <?php foreach ($manual as $m): ?>
-          <tr><td><span class="badge bg-<?= $m['list_kind'] === 'allow' ? 'success' : 'danger' ?>"><?= $h($m['list_kind']) ?></span></td>
+          <tr><td><span class="status-badge tone-<?= $m['list_kind'] === 'allow' ? 'success' : 'danger' ?>"><?= $h($m['list_kind']) ?></span></td>
               <td class="font-monospace"><a href="/security_lookup.php?q=<?= urlencode($m['value']) ?>"><?= $h($m['value']) ?></a></td>
               <td><?= $m['customer_name'] ? $h($m['customer_name']) : 'All' ?></td>
               <td><?= $h($m['reason']) ?><?= $m['ticket'] ? ' <span class="text-muted">(' . $h($m['ticket']) . ')</span>' : '' ?></td>

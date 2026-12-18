@@ -608,3 +608,10 @@ details > summary { cursor: pointer; }
 .cursor-pointer { cursor: pointer; }
 /* Security Center sub-navigation (inc/security_subnav.php): one row of tabs under every Security Center page header. */
 .subnav { margin-bottom: var(--cs-section-gap); }
+
+/* 3.133.1: tone aliases for status badges whose colour comes from older Bootstrap names (primary, secondary, dark,
+   light) computed at run time, so every badge uses the status-badge look. */
+.status-badge.tone-primary { background: var(--cs-color-status-info-subtle); color: var(--cs-color-status-info-text); border-color: var(--cs-color-status-info-border); }
+.status-badge.tone-secondary, .status-badge.tone-dark, .status-badge.tone-light, .status-badge.tone-muted {
+  background: var(--cs-color-status-neutral-subtle); color: var(--cs-color-status-neutral-text); border-color: var(--cs-color-status-neutral-border);
+}

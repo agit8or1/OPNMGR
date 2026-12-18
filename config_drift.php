@@ -206,7 +206,7 @@ include __DIR__ . '/inc/header.php';
                             <?php if ($row['site_name']): ?>/ <?php echo htmlspecialchars($row['site_name']); ?><?php endif; ?>
                         </td>
                         <td>
-                            <span class="badge bg-<?php echo drift_badge($status); ?>">
+                            <span class="status-badge tone-<?php echo drift_badge($status); ?>">
                                 <?php echo htmlspecialchars(ucfirst($status)); ?>
                             </span>
                             <?php if ($row['acknowledged_at']): ?>
@@ -217,7 +217,7 @@ include __DIR__ . '/inc/header.php';
                         <td class="small">
                             <?php if ($names): ?>
                                 <?php foreach (array_slice($names, 0, 4) as $n): ?>
-                                    <span class="badge bg-secondary"><?php echo htmlspecialchars($n); ?></span>
+                                    <span class="status-badge tone-neutral"><?php echo htmlspecialchars($n); ?></span>
                                 <?php endforeach; ?>
                                 <?php if (count($names) > 4): ?>
                                     <span class="text-muted">+<?php echo count($names) - 4; ?></span>
@@ -292,9 +292,7 @@ include __DIR__ . '/inc/header.php';
                                 <?php foreach ($changes as $c): ?>
                                     <tr>
                                         <td class="text-nowrap">
-                                            <span class="badge bg-<?php
-                                                echo $c['change'] === 'added' ? 'success'
-                                                   : ($c['change'] === 'removed' ? 'danger' : 'warning text-dark'); ?>">
+                                            <span class="status-badge tone-<?php echo $c['change'] === 'added' ? 'success' : ($c['change'] === 'removed' ? 'danger' : 'warning text-dark'); ?>">
                                                 <?php echo htmlspecialchars($c['change']); ?>
                                             </span>
                                         </td>
