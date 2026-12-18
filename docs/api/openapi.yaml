@@ -837,6 +837,8 @@ components:
         package_count: { type: integer }
         advisory_count: { type: integer }
         cve_count: { type: integer }
+        known_exploited_count: { type: integer, description: 'CVEs in the CISA Known Exploited Vulnerabilities catalog (3.131.0)' }
+        max_epss: { type: [number, 'null'], description: 'Highest FIRST EPSS probability (0-1) among the CVEs; null without scores' }
         packages:
           type: array
           items:
@@ -852,6 +854,18 @@ components:
                     advisory_id: { type: [string, 'null'] }
                     description: { type: [string, 'null'] }
                     cves: { type: array, items: { type: string } }
+                    exploitation:
+                      type: array
+                      description: One entry per CVE, in the order of cves (3.131.0).
+                      items:
+                        type: object
+                        properties:
+                          cve: { type: string }
+                          known_exploited: { type: boolean, description: In the CISA KEV catalog }
+                          kev_date_added: { type: [string, 'null'], format: date }
+                          kev_ransomware: { type: [boolean, 'null'], description: 'CISA: known use in ransomware campaigns; null when not in KEV' }
+                          epss: { type: [number, 'null'], description: 'FIRST EPSS probability of exploitation in the next 30 days (0-1)' }
+                          epss_percentile: { type: [number, 'null'] }
                     url: { type: [string, 'null'] }
                     first_seen_at: { type: [string, 'null'], format: date-time }
     Alert:

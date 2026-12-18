@@ -87,6 +87,8 @@ refresher. Vulnerable firewalls first with packages and CVE counts, then *Not re
 Security Center, and the opt-in alert condition *Vulnerable packages installed* (threshold: number of packages) raises
 an incident. pkg audit sees only what is registered in pkg's database; the base system and kernel, which OPNsense ships
 as sets, are probably not covered (not yet verified on a firewall).
+Since 3.131.0 the widget adds the number of CVEs in the CISA Known Exploited Vulnerabilities catalog and lists those
+firewalls first; see [Known exploited vulnerabilities](SECURITY_CENTER.md#known-exploited-vulnerabilities-and-epss-31310).
 
 Every widget header has *Refresh*, *Full screen* (Escape closes it), *Collapse* and *Settings* (title, own refresh
 interval, its own customer or site filter instead of the dashboard's, and options of that widget). Removing a widget

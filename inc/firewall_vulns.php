@@ -28,6 +28,7 @@
  */
 
 require_once __DIR__ . '/firewall_health.php';
+require_once __DIR__ . '/cve_intel.php';
 
 if (!defined('VULNS_MAX_PACKAGES')) { define('VULNS_MAX_PACKAGES', 200); }
 if (!defined('VULNS_MAX_ISSUES'))   { define('VULNS_MAX_ISSUES', 25); }
@@ -156,6 +157,7 @@ if (!function_exists('vulns_summary')) {
         $out = [];
         foreach ($ids as $id) {
             $out[$id] = ['reported' => false, 'checked_at' => null, 'stale' => false, 'packages' => 0, 'advisories' => 0, 'cves' => 0, 'names' => [],
+                         'kev' => 0, 'kev_ransomware' => 0, 'kev_packages' => [], 'max_epss' => null,
                          'not_reported' => vulns_not_reported_text([])];
         }
         if (!$ids) { return $out; }
@@ -179,12 +181,29 @@ if (!function_exists('vulns_summary')) {
             $f = (int)$r['firewall_id'];
             $out[$f]['advisories']++;
             $out[$f]['names'][$r['package']] = true;
-            foreach (array_filter(explode(',', (string)$r['cves'])) as $c) { $cves[$f][$c] = true; }
+            foreach (array_filter(explode(',', (string)$r['cves'])) as $c) { $cves[$f][$c][$r['package']] = true; }
+        }
+        // Exploitation data (3.131.0): CISA KEV membership and the highest EPSS score among each firewall's CVEs.
+        $all = [];
+        foreach ($cves as $list) { $all += $list; }
+        $intel = cve_intel_lookup(array_keys($all));
+        foreach ($cves as $f => $list) {
+            foreach ($list as $c => $pkgs) {
+                $i = $intel[$c] ?? null;
+                if (!$i) { continue; }
+                if ($i['kev']) {
+                    $out[$f]['kev']++;
+                    $out[$f]['kev_ransomware'] += (int)$i['kev']['ransomware'];
+                    $out[$f]['kev_packages'] += $pkgs;
+                }
+                if ($i['epss'] !== null && ($out[$f]['max_epss'] === null || $i['epss'] > $out[$f]['max_epss'])) { $out[$f]['max_epss'] = $i['epss']; }
+            }
         }
         foreach ($out as $f => &$s) {
             $s['names'] = array_keys($s['names']);
             $s['packages'] = count($s['names']);
             $s['cves'] = count($cves[$f] ?? []);
+            $s['kev_packages'] = array_keys($s['kev_packages']);
         }
         unset($s);
         return $out;
@@ -237,21 +256,78 @@ if (!function_exists('vulns_panel_html')) {
         $o .= '<p class="small mb-2"><span class="status-badge tone-danger">' . count($pk) . ' package' . (count($pk) === 1 ? '' : 's') . '</span> '
             . $sum['advisories'] . ' advisor' . ($sum['advisories'] === 1 ? 'y' : 'ies') . ', ' . $sum['cves'] . ' CVE' . ($sum['cves'] === 1 ? '' : 's')
             . '. Usually fixed by the next firmware or plugin update.</p>';
+        $o .= vulns_exploitation_summary_html($sum);
+        $ids = [];
+        foreach ($pk as $p) { foreach ($p['issues'] as $i) { foreach (array_filter(explode(',', (string)$i['cves'])) as $c) { $ids[] = $c; } } }
+        $intel = cve_intel_lookup($ids);
         $o .= '<div class="table-responsive"><table class="table table-sm mb-0 text-xs"><thead><tr><th scope="col">Package</th><th scope="col">Installed</th>'
-            . '<th scope="col">Advisory</th><th scope="col">CVEs</th><th scope="col">Affected</th></tr></thead><tbody>';
+            . '<th scope="col">Advisory</th><th scope="col">CVEs</th><th scope="col">Exploitation</th><th scope="col">Affected</th></tr></thead><tbody>';
         foreach ($pk as $name => $p) {
             foreach ($p['issues'] as $n => $i) {
                 $desc = $i['description'] !== '' ? $i['description'] : ($i['advisory_id'] ?? 'Advisory');
                 $adv = $i['url'] !== null
                     ? '<a href="' . $h($i['url']) . '" target="_blank" rel="noopener noreferrer">' . $h($desc) . '</a>'
                     : $h($desc);
-                $cves = array_map(fn($c) => '<a href="https://www.cve.org/CVERecord?id=' . $h(rawurlencode($c)) . '" target="_blank" rel="noopener noreferrer">' . $h($c) . '</a>',
-                                  array_filter(explode(',', (string)$i['cves'])));
+                $list = array_values(array_filter(explode(',', (string)$i['cves'])));
+                $cves = array_map(fn($c) => '<a href="https://www.cve.org/CVERecord?id=' . $h(rawurlencode($c)) . '" target="_blank" rel="noopener noreferrer">' . $h($c) . '</a>'
+                                  . (!empty($intel[$c]['kev']) ? ' <span class="status-badge tone-danger" title="In the CISA Known Exploited Vulnerabilities catalog">KEV</span>' : ''),
+                                  $list);
                 $o .= '<tr><td class="fw-medium">' . ($n === 0 ? $h($name) : '') . '</td><td>' . ($n === 0 ? $h($p['version']) : '') . '</td>'
                     . '<td>' . $adv . '</td><td>' . ($cves ? implode(', ', $cves) : '<span class="text-muted">-</span>') . '</td>'
+                    . '<td class="text-nowrap">' . vulns_exploitation_cell_html($list, $intel) . '</td>'
                     . '<td class="text-muted">' . $h($i['affected']) . '</td></tr>';
             }
         }
         return $o . '</tbody></table></div></div>';
+    }
+}
+
+if (!function_exists('vulns_exploitation_cell_html')) {
+    /**
+     * The worst exploitation signal among an advisory's CVEs: known exploited (CISA KEV, with ransomware use when CISA
+     * reports it), otherwise the highest EPSS probability. "-" when there is no data for any of them.
+     * @param list<string> $cves
+     */
+    function vulns_exploitation_cell_html(array $cves, array $intel): string {
+        $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+        $kev = null;
+        $best = null;
+        foreach ($cves as $c) {
+            $i = $intel[$c] ?? null;
+            if (!$i) { continue; }
+            if ($i['kev'] && ($kev === null || (int)$i['kev']['ransomware'] > (int)$kev['ransomware'])) { $kev = $i['kev'] + ['cve' => $c]; }
+            if ($i['epss'] !== null && ($best === null || $i['epss'] > $best['epss'])) { $best = $i + ['cve' => $c]; }
+        }
+        $o = '';
+        if ($kev !== null) {
+            $o .= '<span class="status-badge tone-danger" title="' . $h($kev['cve'] . ': ' . $kev['name'] . ($kev['date_added'] ? ' (added ' . $kev['date_added'] . ')' : '')) . '">Known exploited</span>';
+            if ((int)$kev['ransomware'] === 1) { $o .= ' <span class="status-badge tone-danger" title="CISA: known use in ransomware campaigns">Ransomware</span>'; }
+        }
+        if ($best !== null) {
+            $tone = $best['epss'] >= CVE_INTEL_EPSS_HIGH ? 'text-warning fw-medium' : 'text-muted';
+            $o .= ($o !== '' ? '<br>' : '') . '<span class="' . $tone . '" title="' . $h($best['cve'] . ': EPSS probability of exploitation in the next 30 days; higher than '
+                . number_format($best['percentile'] * 100, 0) . '% of scored CVEs') . '">EPSS ' . $h(cve_intel_pct($best['epss'])) . '</span>';
+        }
+        return $o !== '' ? $o : '<span class="text-muted">-</span>';
+    }
+}
+
+if (!function_exists('vulns_exploitation_summary_html')) {
+    /** The line above the table: how many CVEs are known exploited, the highest EPSS, and which data is in use. */
+    function vulns_exploitation_summary_html(array $sum): string {
+        $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+        $o = '<p class="small mb-2">';
+        if ($sum['kev'] > 0) {
+            $o .= '<span class="status-badge tone-danger">' . (int)$sum['kev'] . ' known exploited</span> '
+                . (int)$sum['kev'] . ' CVE' . ($sum['kev'] === 1 ? ' is' : 's are') . ' in the CISA Known Exploited Vulnerabilities catalog ('
+                . $h(implode(', ', $sum['kev_packages'])) . ')'
+                . ($sum['kev_ransomware'] > 0 ? ', ' . (int)$sum['kev_ransomware'] . ' with known ransomware use' : '') . ': update these first. ';
+        } elseif (cve_intel_loaded('kev')) {
+            $o .= 'None of these CVEs is in the CISA Known Exploited Vulnerabilities catalog. ';
+        }
+        if ($sum['max_epss'] !== null) {
+            $o .= 'Highest EPSS score: ' . $h(cve_intel_pct((float)$sum['max_epss'])) . ' chance of exploitation in the next 30 days. ';
+        }
+        return $o . '<span class="text-muted">' . $h(cve_intel_status_line()) . '</span></p>';
     }
 }

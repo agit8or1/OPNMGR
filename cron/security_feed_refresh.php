@@ -43,6 +43,15 @@ try {
 } catch (Throwable $e) {
     echo date('c') . ' blocked addresses: countries not resolved: ' . $e->getMessage() . "\n";
 }
+// Exploitation data for reported CVEs (3.131.0): CISA KEV every 12 hours, FIRST EPSS daily (inc/cve_intel.php).
+require_once __DIR__ . '/../inc/cve_intel.php';
+try {
+    foreach (cve_intel_refresh_due() as $src => $r) {
+        echo date('c') . " {$src}: {$r['outcome']} - {$r['detail']}\n";
+    }
+} catch (Throwable $e) {
+    echo date('c') . ' exploitation data: not refreshed: ' . $e->getMessage() . "\n";
+}
 $msg = implode(', ', array_map(fn($k, $v) => "{$k} {$v}", array_keys($count), $count));
 echo date('c') . ' ' . $msg . "\n";
 // A rejected or failed feed keeps its last-known-good data; the run itself succeeded unless storing failed.

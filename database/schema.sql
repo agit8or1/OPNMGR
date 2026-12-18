@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.129.3.
+-- Generated from the reference installation for OPNManager v3.130.0.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -968,6 +968,45 @@ CREATE TABLE IF NOT EXISTS `customers` (
   KEY `idx_customers_name` (`name`),
   KEY `idx_is_active` (`is_active`),
   KEY `idx_code` (`code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `cve_epss` (
+  `cve` varchar(20) NOT NULL,
+  `epss` decimal(6,5) NOT NULL COMMENT 'probability of exploitation in the next 30 days (0-1)',
+  `percentile` decimal(6,5) NOT NULL COMMENT 'share of all scored CVEs at or below this score (0-1)',
+  `score_date` date DEFAULT NULL,
+  PRIMARY KEY (`cve`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `cve_intel_sources` (
+  `source` varchar(16) NOT NULL,
+  `version` varchar(64) DEFAULT NULL COMMENT 'KEV catalogVersion, or the EPSS score date',
+  `entries` int(11) NOT NULL DEFAULT 0,
+  `etag` varchar(255) DEFAULT NULL,
+  `last_modified` varchar(64) DEFAULT NULL,
+  `last_attempt_at` datetime DEFAULT NULL,
+  `last_success_at` datetime DEFAULT NULL,
+  `next_refresh_at` datetime DEFAULT NULL,
+  `consecutive_failures` int(11) NOT NULL DEFAULT 0,
+  `last_error` varchar(500) DEFAULT NULL,
+  PRIMARY KEY (`source`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `cve_kev` (
+  `cve` varchar(20) NOT NULL,
+  `vendor` varchar(120) NOT NULL DEFAULT '',
+  `product` varchar(160) NOT NULL DEFAULT '',
+  `name` varchar(255) NOT NULL DEFAULT '',
+  `date_added` date DEFAULT NULL,
+  `due_date` date DEFAULT NULL,
+  `ransomware` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'CISA: known use in ransomware campaigns',
+  PRIMARY KEY (`cve`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -3702,6 +3741,8 @@ UNLOCK TABLES;
 -- -----------------------------------------------------------------------------
 -- Data seeded by the migrations
 -- -----------------------------------------------------------------------------
+INSERT IGNORE INTO `cve_intel_sources` (`source`, `version`, `entries`, `etag`, `last_modified`, `last_attempt_at`, `last_success_at`, `next_refresh_at`, `consecutive_failures`, `last_error`) VALUES ('epss', NULL, '0', NULL, NULL, NULL, NULL, NULL, '0', NULL);
+INSERT IGNORE INTO `cve_intel_sources` (`source`, `version`, `entries`, `etag`, `last_modified`, `last_attempt_at`, `last_success_at`, `next_refresh_at`, `consecutive_failures`, `last_error`) VALUES ('kev', NULL, '0', NULL, NULL, NULL, NULL, NULL, '0', NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('automated_backup', 'Nightly configuration backup of every firewall.', 'Daily at 01:00', 'active', '1', NULL, NULL, 'scripts/automated_backup.php', '1440', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('auto_reset_stale_agents', 'Detects stale agents and attempts to restart them.', 'Hourly', 'active', '1', NULL, NULL, 'scripts/auto_reset_stale_agents.php', '60', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('check_backup_health', 'Checks every firewall has a recent, valid backup.', 'Daily at 04:00', 'active', '1', NULL, NULL, 'scripts/check_backup_health.php', '1440', NULL, NULL, NULL);
@@ -3759,6 +3800,7 @@ INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('connect_public_base_url
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('customer_check_result_retention_days', '14');
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('customer_check_settle_minutes', '3');
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('customer_check_stale_minutes', '10');
+INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('cve_intel_enabled', '1');
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('default_timezone', 'America/New_York');
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('drift_alert_enabled', '1');
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('drift_check_enabled', '1');
@@ -3886,4 +3928,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0074_a
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0076_firewall_acme_secrets.sql', '77f70f810f4b1669d5217b9976d0da7b0290ea5d9bb263ddf003b25f37a5cfcd');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0080_performance_indexes.sql', '482bc67c50350ccab16bacc6f68342d20e47b542363d4bc90ea57e72f67b86ca');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0081_window_updates.sql', 'c1eefb40dd28c35cb97ee45f79a8e30445fc09cb7402fdf24183f1dbf46607e5');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0082_cve_intel.sql', '848b01b8d1ebe8570ac442a1d504ef5e4817e55989b59ef8e78d0f6ae431bb89');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

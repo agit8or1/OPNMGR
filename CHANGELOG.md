@@ -6,6 +6,18 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.131.0
+**Released**: December 18, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
+
+### Added
+- Exploitation data for the CVEs firewalls report (`inc/cve_intel.php`, migration 0082): the CISA Known Exploited Vulnerabilities catalog (stored whole, about 1,900 CVEs) and FIRST EPSS scores (kept for reported CVEs only). The vulnerable-packages section of a firewall marks KEV CVEs, known ransomware use and the highest EPSS score per advisory, and names the packages to update first; the Security Center, the dashboard widget (known exploited firewalls first) and `GET /api/v1/firewalls/{id}/vulnerabilities` (`known_exploited_count`, `max_epss`, per-CVE `exploitation`) carry the same data.
+- Opt-in alert condition `security.known_exploited` (critical): a firewall reports at least the threshold number of CVEs in the KEV catalog. Never resolved because the catalog is missing.
+- Downloads run in `cron/security_feed_refresh.php` (already scheduled; no new cron line): KEV every 12 hours with a conditional request, EPSS daily and, after six hours, when a newly reported CVE has no score yet. Both files are fetched whole over HTTPS, so nothing about the fleet is sent. A download that fails, is not the expected file, holds under 500 KEV entries or scores under 100,000 CVEs, or shrinks the KEV catalog by more than 20%, is refused and the previous data kept; failures back off from one hour to a day. `cve_intel_enabled = 0` stops the downloads.
+- CI: `scripts/ci/dependency_audit.php` marks CVE-identified findings `[KEV]` / `[EPSS n%]` and lists the known exploited ones; when the data is unavailable it reports that and the exit code is unchanged.
+- Test suite `tests/cve_intel_test.php`.
+
+---
+
 ## Version 3.130.1
 **Released**: December 18, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
 

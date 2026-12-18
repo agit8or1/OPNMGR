@@ -13,6 +13,13 @@
  *      findings and failures into a green tick.
  *
  * Abandoned Composer packages are reported but do not fail the build.
+ *
+ * Exploitation data (3.131.0): when there are findings, each CVE they name is looked up in the CISA Known Exploited
+ * Vulnerabilities catalog and in FIRST EPSS, and marked "[KEV]" / "[EPSS n%]", so a finding that is exploited in the
+ * wild is fixed first. Both files are public and downloaded whole (nothing is sent). If they cannot be downloaded the
+ * findings are listed without marks and the report says the lookup did not run; the exit code is unchanged.
+ * npm reports advisories by GHSA id without a CVE, so only CVE-identified findings (Composer) get marks.
+ * Test seam: CVE_INTEL_KEV_FILE and CVE_INTEL_EPSS_FILE name local copies to read instead of downloading.
  */
 
 if (PHP_SAPI !== 'cli') {
@@ -93,6 +100,59 @@ foreach (['.', 'scripts'] as $dir) {
     $results[] = ['scanner' => 'npm', 'target' => $target, 'status' => $findings ? 'findings' : 'clean', 'findings' => $findings];
 }
 
+// --- exploitation data (KEV / EPSS) -------------------------------------------
+require_once $root . '/inc/cve_intel_parse.php';
+
+/** Contents of a KEV or EPSS file: the local copy named by $env, else a download with curl. Null when unavailable. */
+function intel_file(string $env, string $url): ?string {
+    $local = getenv($env);
+    if (is_string($local) && $local !== '') {
+        $d = @file_get_contents($local);
+        return $d === false ? null : $d;
+    }
+    if (!have('curl')) {
+        return null;
+    }
+    [$rc, $out] = run_cmd(['curl', '-fsSL', '--proto', '=https', '--max-time', '120', '--max-filesize', '33554432', $url], sys_get_temp_dir());
+    return $rc === 0 && $out !== '' ? $out : null;
+}
+
+$cveRe = '/\bCVE-\d{4}-\d{4,7}\b/i';
+$named = [];
+foreach ($results as $r) {
+    foreach ($r['findings'] ?? [] as $f) {
+        if (preg_match_all($cveRe, $f, $m)) {
+            foreach ($m[0] as $c) { $named[strtoupper($c)] = true; }
+        }
+    }
+}
+$exploitation = ['status' => 'not_needed', 'detail' => 'no CVE-identified findings'];
+if ($named) {
+    $kev = ($d = intel_file('CVE_INTEL_KEV_FILE', 'https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json')) !== null ? cve_intel_parse_kev($d) : null;
+    $epss = ($d = intel_file('CVE_INTEL_EPSS_FILE', 'https://epss.empiricalsecurity.com/epss_scores-current.csv.gz')) !== null ? cve_intel_parse_epss($d, $named) : null;
+    unset($d);
+    $missing = array_keys(array_filter(['CISA KEV' => $kev === null, 'EPSS' => $epss === null]));
+    $exploitation = ['status' => $missing ? ($kev === null && $epss === null ? 'unavailable' : 'partial') : 'ok',
+                     'detail' => $missing ? implode(' and ', $missing) . ' could not be downloaded or parsed: findings are not marked from it'
+                                          : 'KEV catalog ' . ($kev['version'] ?: '?') . ', EPSS scores of ' . ($epss['score_date'] ?? '?'),
+                     'known_exploited' => []];
+    foreach ($results as &$r) {
+        foreach ($r['findings'] ?? [] as $k => $f) {
+            if (!preg_match_all($cveRe, $f, $m)) { continue; }
+            $marks = [];
+            foreach (array_unique(array_map('strtoupper', $m[0])) as $c) {
+                if ($kev !== null && isset($kev['rows'][$c])) {
+                    $marks[] = 'KEV';
+                    $exploitation['known_exploited'][] = $c;
+                }
+                if ($epss !== null && isset($epss['rows'][$c])) { $marks[] = 'EPSS ' . cve_intel_pct($epss['rows'][$c]['epss']); }
+            }
+            if ($marks) { $r['findings'][$k] = $f . ' [' . implode(', ', array_unique($marks)) . ']'; }
+        }
+    }
+    unset($r);
+}
+
 // --- report -----------------------------------------------------------------
 $exit = 0;
 foreach ($results as $r) {
@@ -101,7 +161,7 @@ foreach ($results as $r) {
 }
 
 if (in_array('--json', $argv, true)) {
-    echo json_encode(['exit' => $exit, 'results' => $results], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), "\n";
+    echo json_encode(['exit' => $exit, 'results' => $results, 'exploitation' => $exploitation], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), "\n";
     exit($exit);
 }
 if (!$results) {
@@ -113,6 +173,12 @@ foreach ($results as $r) {
     foreach ($r['findings'] ?? [] as $f) { echo "         - {$f}\n"; }
     foreach ($r['warnings'] ?? [] as $w) { echo "         ~ {$w}\n"; }
     if (isset($r['detail'])) { echo "         ! {$r['detail']}\n"; }
+}
+if ($exploitation['status'] !== 'not_needed') {
+    echo "\nExploitation data: " . strtoupper($exploitation['status']) . ' - ' . $exploitation['detail'] . "\n";
+    if (!empty($exploitation['known_exploited'])) {
+        echo '  Known exploited (CISA KEV): ' . implode(', ', array_unique($exploitation['known_exploited'])) . " - fix these first.\n";
+    }
 }
 echo match ($exit) {
     0 => "\nAll dependency scanners ran: no known advisories.\n",

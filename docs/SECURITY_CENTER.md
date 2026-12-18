@@ -108,6 +108,50 @@ credentials or have each firewall fetch the feed directly.
 customer, and the refresh interval. URLs with credentials, plain http and internal addresses are refused. Custom
 feeds start disabled. A feed tied to a customer is visible only to users whose scope includes that customer.
 
+## Known exploited vulnerabilities and EPSS (3.131.0)
+
+A firewall's vulnerable packages (agent `pkg audit`, see [DASHBOARD.md](DASHBOARD.md)) often name dozens of CVEs, and
+most are never exploited. Two public datasets show which ones matter:
+
+- **CISA Known Exploited Vulnerabilities (KEV)**: CVEs that CISA has evidence of being exploited in the wild, with the
+  date each was added and whether it is known to be used in ransomware campaigns.
+  [catalog](https://www.cisa.gov/known-exploited-vulnerabilities-catalog). A U.S. Government work, not subject to
+  copyright in the United States.
+- **FIRST EPSS** (Exploit Prediction Scoring System): for every published CVE, the probability that it is exploited in
+  the next 30 days and its percentile, recomputed daily. Data from [EPSS](https://www.first.org/epss/) by FIRST. Free to
+  use without registration; the EPSS FAQ (checked 2026-12-18) requests attribution when EPSS data is used in
+  publications or products, which this credit is.
+
+Where it shows: the *Vulnerable packages* section of a firewall's Security tab (a *KEV* mark on each CVE, an
+*Exploitation* column with *Known exploited*, *Ransomware* and the highest EPSS score of each advisory, and a line naming
+the packages to update first), the Security Center's vulnerable packages column, the dashboard widget, and the API.
+EPSS scores of 10% or more are emphasised. Neither dataset says the firewall is exploitable: they rank the advisories
+pkg audit reported.
+
+**Alert.** *Known exploited vulnerability installed* (`security.known_exploited`, critical) is opt-in like the other
+security conditions: set a threshold (number of KEV CVEs; 1 = any) on the firewall's Alert Policy tab. It resolves only
+from a current audit with the catalog loaded, never because the catalog could not be downloaded.
+
+**How it is fetched.** `cron/security_feed_refresh.php` (every 15 minutes, already scheduled) downloads the KEV JSON
+every 12 hours with a conditional request and the EPSS CSV daily, sooner (after six hours) when a newly reported CVE has
+no score yet. Both files are downloaded **whole** over HTTPS through the feed engine's transport, so no list of the
+fleet's CVEs leaves the server. The whole KEV catalog is stored (about 1,900 rows, table `cve_kev`); of the about
+430,000 EPSS scores only those of reported CVEs are kept (`cve_epss`). The state of each source is in
+`cve_intel_sources`.
+
+**Safety.** A download that fails, is not the expected file, holds fewer than 500 KEV entries or scores fewer than
+100,000 CVEs (a truncated file), or would shrink the stored KEV catalog by more than 20%, is refused and the previous
+data stays in use. Failures back off from one hour to a day. Until the catalog has been downloaded once the pages do not
+claim that a CVE is not known exploited.
+
+**Off switch.** Set `cve_intel_enabled` to `0` in the `settings` table to stop the downloads (stored data is still
+shown).
+
+The CI dependency audit (`scripts/ci/dependency_audit.php`) uses the same parsers: a Composer advisory whose CVE is in
+KEV or has an EPSS score is marked `[KEV]` / `[EPSS n%]`. npm reports advisories by GHSA id without a CVE, so its
+findings are not marked. When the files cannot be downloaded the audit says the lookup did not run and its result is
+unchanged.
+
 ## IP reputation blocking (3.89.0)
 
 *Security Center › IP Reputation* turns feeds into enforcement on firewalls.

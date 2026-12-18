@@ -898,6 +898,11 @@ jobs:
       - name: Vulnerable packages suite
         run: php tests/firewall_vulns_test.php
 
+      # 3.131.0: CISA KEV and FIRST EPSS for reported CVEs - parsers, download refusal rules and back-off, the panel,
+      # Security Center, widget, API, the opt-in known-exploited alert and the dependency audit's marks (no network).
+      - name: Exploitation data (KEV/EPSS) suite
+        run: php tests/cve_intel_test.php
+
       # 3.108.1: the remote-access popup must not exhaust PHP-FPM (session lock held across endless event streams).
       - name: Tunnel session suite
         run: php tests/tunnel_session_test.php

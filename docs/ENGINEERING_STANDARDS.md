@@ -308,7 +308,7 @@ check are in [CODE_ASSURANCE.md](CODE_ASSURANCE.md); development rules are in [A
 | Section | In place | Gap |
 |---|---|---|
 | 1. Secure development | Capability gates on every writing endpoint (`tests/role_gate_test.php`), CSRF on every POST, strict CSP on every page, SSRF-checked and DNS-pinned outbound requests, secrets encrypted at rest and kept off command lines, two security reviews recorded ([SECURITY_REVIEW_2026-12-15.md](SECURITY_REVIEW_2026-12-15.md)). Threat model in [SECURITY.md](../SECURITY.md). There is no tenant isolation by design (a staff tool). | — |
-| 2. CVE and dependencies | `composer audit` and `npm audit` block CI; lockfiles must install cleanly; Dependabot weekly with a 14-day cooldown (security updates not delayed); CycloneDX SBOM generated and schema-validated; vendored files hash-checked; licences recorded ([SECURITY_DEPENDENCIES.md](SECURITY_DEPENDENCIES.md)). | No CISA KEV or EPSS lookup. (OSV-Scanner added in 3.128.0: both lockfiles, blocking.) |
+| 2. CVE and dependencies | `composer audit` and `npm audit` block CI; lockfiles must install cleanly; Dependabot weekly with a 14-day cooldown (security updates not delayed); CycloneDX SBOM generated and schema-validated; vendored files hash-checked; licences recorded ([SECURITY_DEPENDENCIES.md](SECURITY_DEPENDENCIES.md)); CISA KEV and FIRST EPSS marks on CVE-identified findings, and on the CVEs firewalls report (3.131.0). | npm findings carry GHSA ids without CVEs, so the KEV/EPSS marks (3.131.0) cover Composer findings only. (OSV-Scanner added in 3.128.0: both lockfiles, blocking.) |
 | 3. Code construction | PHPStan level 3 with a baseline, ESLint, ShellCheck gate, actionlint, repeated-function check, PHP 8.1–8.5 syntax. | PHPStan level 4 reports 356 findings (reviewed, not fixed); JavaScript inside PHP pages is not linted. |
 | 4. Performance | `tests/performance_test.php` profiles real requests; `tests/perf_fleet_test.php` benchmarks a 1,000-firewall fleet. | — |
 | 5. Automated checks | Gitleaks (tree and pull-request commits), PHPStan, ESLint, ShellCheck, actionlint, Composer and npm audit, OSV-Scanner, Semgrep (PHP), CodeQL (JavaScript, Python, workflows; 3.129.0), code quality metrics (3.129.0), SBOM; actions pinned to SHAs, read-only workflow permissions, no `pull_request_target` (`tests/code_assurance_test.php`); a scanner that cannot run fails the job. | CodeQL does not analyse PHP (PHPStan and Semgrep do). Trivy does not apply: nothing is shipped as a container. Bandit and Ruff are not run on the agent's two Python helpers and the customer probe; CodeQL covers their security queries. |
@@ -401,7 +401,7 @@ points, or grows the browser bundle by more than 10% fails CI. Paid-down debt is
 | Oversized files | 1,000 lines | 18 files |
 | Long functions | 150 lines | 32 functions |
 | Complex functions | cyclomatic complexity 30 | 120 functions |
-| Duplicated code | target below 5% | 4.60% of significant lines (PHP and JavaScript, 6-line windows) |
+| Duplicated code | target below 5% | 4.58% of significant lines (PHP and JavaScript, 6-line windows) |
 | Browser bundle (first-party JS and CSS) | +10% | 398,522 bytes |
 
 Other quality concerns and where they are checked:
@@ -435,7 +435,7 @@ benchmark is quoted that was not run.
 | Overall production coverage at least 80% (long term 90%) | 86.2% line coverage in CI (3.126.0) |
 | Security-sensitive code coverage 95% | Not measured separately yet |
 | New code coverage 90% | Not measured yet (needs per-change coverage) |
-| Duplicate code below 5% | 4.60% |
+| Duplicate code below 5% | 4.58% |
 
 Baselines come first: no threshold is enforced against legacy code before its current value is recorded, and no
 target is met by excluding untested production files, removing functionality or weakening tests.
@@ -472,4 +472,6 @@ results are verified, add this sentence to the "Security & Code Quality" section
   push protection. They add to the checks in the tree; Gitleaks still scans the tree and every pull request.
 - CodeQL results are in the repository's code scanning alerts; the first run's outcomes are in
   [CODE_ASSURANCE.md](CODE_ASSURANCE.md#codeql-31290).
-- No CISA KEV or EPSS lookup yet; no ExploitHound results.
+- CISA KEV and EPSS (3.131.0): applied to the CVEs firewalls report and to CVE-identified CI dependency findings
+  ([SECURITY_CENTER.md](SECURITY_CENTER.md#known-exploited-vulnerabilities-and-epss-31310)); npm findings (GHSA ids)
+  are not marked. No ExploitHound results.

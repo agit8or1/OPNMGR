@@ -97,7 +97,7 @@ A method a path does not take answers `405` with `Allow`.
 | `GET /firewalls` | `firewall.view` | firewalls in the user's customer scope, ordered by hostname; paginated |
 | `GET /firewalls/{id}` | `firewall.view` | one firewall |
 | `GET /firewalls/{id}/health` | `health.view` | the health score and grade with its breakdown, issues and details, and the gateway, VPN tunnel, CARP, service and certificate status the agent last reported |
-| `GET /firewalls/{id}/vulnerabilities` | `firewall.view` | the agent's `pkg audit` result: whether and when it reported, counts, and each vulnerable package with its advisories and CVEs |
+| `GET /firewalls/{id}/vulnerabilities` | `firewall.view` | the agent's `pkg audit` result: whether and when it reported, counts, and each vulnerable package with its advisories and CVEs; since 3.131.0 also `known_exploited_count`, `max_epss` and, per advisory, `exploitation` (CISA KEV membership, date added and ransomware use, FIRST EPSS score and percentile per CVE; `null` where there is no data) |
 | `GET /alerts` | `alert.view` | alert incidents in the user's customer scope, most severe first; filters `status` (`open`, `acknowledged`, `resolved`; default open and acknowledged), `severity`, `firewall_id`, `customer_id`; paginated with the real total |
 | `GET /alerts/{id}` | `alert.view` | one incident, in any status |
 | `GET /customers` | `customer.view` | customers in the user's scope, by name: name, code, active, time zone, tags, site and firewall counts; paginated |

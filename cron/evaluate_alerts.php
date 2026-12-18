@@ -610,6 +610,31 @@ foreach ($firewalls as $fw) {
         }
     }
 
+    // --- known exploited vulnerabilities (3.131.0, opt-in) -----------------------
+    // A reported CVE is in the CISA KEV catalog (inc/cve_intel.php). Silent unless a threshold (number of such CVEs)
+    // has been set. Resolved only from a current audit with KEV data loaded, never because the catalog is missing.
+    $kevLimit = alert_policy_opt_in_threshold('security.known_exploited', $id);
+    if ($kevLimit !== null) {
+        try {
+            require_once __DIR__ . '/../inc/firewall_vulns.php';
+            $vs = vulns_summary([$id])[$id];
+            if ($vs['reported'] && $vs['kev'] >= max(1, $kevLimit)) {
+                raise('security.known_exploited', [
+                    'firewall_id' => $id,
+                    'title'  => sprintf('%s has %d known exploited vulnerabilit%s', $host, $vs['kev'], $vs['kev'] === 1 ? 'y' : 'ies'),
+                    'detail' => sprintf('In the CISA Known Exploited Vulnerabilities catalog: %s%s. Update these packages first (pkg audit, checked %s).',
+                                        implode(', ', array_slice($vs['kev_packages'], 0, 10)),
+                                        $vs['kev_ransomware'] ? sprintf('; %d with known ransomware use', $vs['kev_ransomware']) : '',
+                                        (string)$vs['checked_at']),
+                ]);
+            } elseif ($vs['reported'] && cve_intel_loaded('kev')) {
+                resolve('security.known_exploited', $id, null, 'no longer above the known exploited vulnerability threshold');
+            }
+        } catch (Throwable $e) {
+            error_log('evaluate_alerts: known exploited for firewall ' . $id . ': ' . $e->getMessage());
+        }
+    }
+
     // --- backup failure -----------------------------------------------------
     if ($fw['last_backup_status'] === 'failed') {
         raise('backup.failed', [

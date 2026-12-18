@@ -1296,20 +1296,21 @@ if (!function_exists('dashboard_data')) {
             $v = $sum[(int)$r['id']];
             $href = dash_href('/firewall_details.php', ['id' => $r['id']]) . '#vulnerable-packages';
             if (!$v['reported']) {
-                $rows[] = ['sort' => [2, 0, $r['hostname']], 'cells' => ['fw' => dash_fw_cell($r), 'state' => dash_cell(vulns_not_reported_text($r)),
+                $rows[] = ['sort' => [2, 0, 0, $r['hostname']], 'cells' => ['fw' => dash_fw_cell($r), 'state' => dash_cell(vulns_not_reported_text($r)),
                            'pk' => dash_cell('-'), 'at' => dash_cell('-')]];
                 continue;
             }
             $at = substr((string)$v['checked_at'], 0, 16) . ($v['stale'] ? ' (stale)' : '');
             if ($v['packages'] === 0) {
-                $rows[] = ['sort' => [3, 0, $r['hostname']], 'cells' => ['fw' => dash_fw_cell($r), 'state' => dash_cell('None known', 'success'),
+                $rows[] = ['sort' => [3, 0, 0, $r['hostname']], 'cells' => ['fw' => dash_fw_cell($r), 'state' => dash_cell('None known', 'success'),
                            'pk' => dash_cell('-'), 'at' => dash_cell($at, $v['stale'] ? 'warning' : null)]];
                 continue;
             }
             $names = implode(', ', array_slice($v['names'], 0, 4)) . ($v['packages'] > 4 ? ' +' . ($v['packages'] - 4) . ' more' : '');
-            $rows[] = ['sort' => [1, -$v['packages'], $r['hostname']], 'cells' => [
+            $rows[] = ['sort' => [1, -$v['kev'], -$v['packages'], $r['hostname']], 'cells' => [
                 'fw' => dash_fw_cell($r),
-                'state' => dash_cell($v['packages'] . ' vulnerable' . ($v['cves'] ? ' · ' . $v['cves'] . ' CVE' . ($v['cves'] === 1 ? '' : 's') : ''), 'danger', $href),
+                'state' => dash_cell($v['packages'] . ' vulnerable' . ($v['cves'] ? ' · ' . $v['cves'] . ' CVE' . ($v['cves'] === 1 ? '' : 's') : '')
+                                     . ($v['kev'] ? ' · ' . $v['kev'] . ' known exploited' : ''), 'danger', $href),
                 'pk' => dash_cell($names), 'at' => dash_cell($at, $v['stale'] ? 'warning' : null)]];
         }
         usort($rows, fn($a, $b) => $a['sort'] <=> $b['sort']);
