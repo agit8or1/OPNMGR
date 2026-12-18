@@ -1000,6 +1000,7 @@ jobs:
           php tests/system_backup_test.php
           php tests/drift_refresh_test.php
           php tests/campaign_tick_test.php
+          php tests/window_updates_test.php
           php tests/carp_split_brain_test.php
           php tests/scope_pages_test.php
           php tests/pushover_test.php

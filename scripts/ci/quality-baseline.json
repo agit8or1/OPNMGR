@@ -10,7 +10,7 @@
         "js": 17,
         "lines": 143279
     },
-    "duplicate_percent": 4.62,
+    "duplicate_percent": 4.6,
     "bundle_bytes": 398522,
     "oversized_files": {
         "agent_checkin.php": 1137,

@@ -6,6 +6,22 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.130.0
+**Released**: December 17, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
+
+### Added
+- Firewall updates in the weekly maintenance window of the firewall's site or customer (`inc/window_updates.php`, migration 0081). "Install in next window" on a firewall's Commands tab, or for a selection on Fleet updates, queues the tracked `install_updates` command when the window opens; the job waits across windows until it runs or is cancelled.
+- Automatic updates in the window, off by default, set per firewall, site or customer (most specific wins). Each window occurrence installs an available update at most once; a job that could not start before the window closed is skipped and the next window tries again.
+- Optional reboot inside the window, only when the update output says "Please reboot." (opnsense-update after installing a new base or kernel). A reboot that would fall outside the window waits for the next one. The job succeeds once the firewall checks in having booted after the reboot, and fails if it is not back within 45 minutes.
+- The same safeguards as update campaigns: firewall online, an update available, no other update queued or campaign updating it, HA partners never at the same time, at least `window_update_min_minutes` (default 20) of the window left. `cron/fleet_update_dispatch.php` (every five minutes, already scheduled) drives the jobs. Scheduling, cancelling, policy changes, dispatches and reboots are audited; every action requires `update.install`.
+- Test suite `tests/window_updates_test.php` (window arithmetic incl. overnight windows, timezones and DST; inheritance; dispatch, holds, failures, reboots; automatic jobs; page permissions).
+
+### Fixed
+- Editing a site or customer on the Customers page reset its maintenance window days to every day, and a customer's window could not be limited to some days. The forms now carry the day checkboxes.
+- The window forms said the weekly window suppressed alerts; it never did (the Maintenance page's windows do).
+
+---
+
 ## Version 3.129.3
 **Released**: December 17, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
 

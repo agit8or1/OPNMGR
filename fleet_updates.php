@@ -12,6 +12,7 @@
 
 require_once __DIR__ . '/inc/bootstrap.php';
 require_once __DIR__ . '/inc/fleet_updates.php';
+require_once __DIR__ . '/inc/window_updates.php';
 
 require_permission('firewall.view');
 
@@ -65,6 +66,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                          . htmlspecialchars($r['error']) . '</div>';
             }
         }
+    } elseif (isset($_POST['schedule_window'])) {
+        // 3.130.0: install on the selected firewalls in each one's next maintenance window (inc/window_updates.php).
+        if (!$canUpdate) {
+            $message = '<div class="alert alert-danger">Your role does not permit starting updates.</div>';
+        } else {
+            $targets = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['targets'] ?? [])))));
+            $done = 0;
+            $errors = [];
+            foreach ($targets as $fid) {
+                $r = scope_can_firewall($fid) ? wu_schedule($fid, !empty($_POST['wu_reboot'])) : ['ok' => false, 'error' => 'Firewall not found'];
+                $r['ok'] ? $done++ : $errors[] = $r['error'];
+            }
+            $message = !$targets ? '<div class="alert alert-warning">Select at least one firewall.</div>'
+                : '<div class="alert alert-' . ($errors ? 'warning' : 'success') . '">'
+                  . sprintf('%d scheduled for the next maintenance window.', $done)
+                  . ($errors ? '<br><small>' . htmlspecialchars(implode('; ', array_slice($errors, 0, 5))) . '</small>' : '') . '</div>';
+        }
+    } elseif (isset($_POST['cancel_window'])) {
+        $jid = (int)$_POST['job_id'];
+        $own = db()->prepare('SELECT firewall_id FROM window_update_jobs WHERE id = ?');
+        $own->execute([$jid]);
+        $fid = (int)$own->fetchColumn();
+        $r = $canUpdate && $fid && scope_can_firewall($fid) ? wu_cancel($jid) : ['ok' => false, 'error' => 'Job not found'];
+        $message = $r['ok'] ? '<div class="alert alert-success">Maintenance-window update cancelled.</div>'
+                            : '<div class="alert alert-danger">' . htmlspecialchars($r['error']) . '</div>';
     } elseif (isset($_POST['dispatch']) && (!$canUpdate || !campaign_in_scope((int)$_POST['campaign_id']))) {
         $message = '<div class="alert alert-danger">Campaign not found.</div>';
     } elseif (isset($_POST['dispatch'])) {
@@ -82,6 +108,27 @@ $filters = array_filter([
     'updates_only' => !empty($_GET['updates_only']),
 ]);
 $fleet = fleet_update_overview($filters);
+
+// Maintenance-window updates for the firewalls listed: window, automatic policy, current job. Two fixed queries,
+// filtered here to the listed (scoped) firewalls, so no SQL is built from the request.
+$wuRows = [];
+if ($fleet) {
+    $listed = array_flip(array_map(fn($f) => (int)$f['id'], $fleet));
+    $jobs = [];
+    foreach (db()->query("SELECT * FROM window_update_jobs WHERE status IN ('pending','dispatched','reboot_wait','rebooting')")->fetchAll(PDO::FETCH_ASSOC) as $j) {
+        $jobs[(int)$j['firewall_id']] = $j;
+    }
+    foreach (db()->query(wu_row_sql() . ' ORDER BY f.hostname')->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        if (!isset($listed[(int)$r['id']])) {
+            continue;
+        }
+        $win = wu_window_from_row($r);
+        $job = $jobs[(int)$r['id']] ?? null;
+        if ($win || $job) {
+            $wuRows[] = ['row' => $r, 'win' => $win, 'state' => $win ? wu_window_state($win) : null, 'policy' => wu_policy_from_row($r), 'job' => $job];
+        }
+    }
+}
 
 $campaigns = db()->query(
     'SELECT * FROM update_campaigns ORDER BY FIELD(status,"running","paused","draft","completed","cancelled"), created_at DESC LIMIT 25'
@@ -226,6 +273,53 @@ include __DIR__ . '/inc/header.php';
     </div>
     <?php endif; ?>
 
+    <div class="card mb-3">
+        <div class="card-header py-2"><strong class="small">Maintenance-window updates</strong></div>
+        <?php if (!$wuRows): ?>
+            <div class="card-body small text-muted">
+                No firewall listed here has a maintenance window. Set a weekly window on a <a href="/sites.php">site</a> or
+                <a href="/customers.php">customer</a> to schedule updates in it or install them automatically.
+            </div>
+        <?php else: ?>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead><tr>
+                    <th scope="col">Firewall</th><th scope="col">Window</th><th scope="col">Opens</th>
+                    <th scope="col">Automatic</th><th scope="col">Update in progress or waiting</th>
+                </tr></thead>
+                <tbody>
+                <?php foreach ($wuRows as $w): $r = $w['row']; $job = $w['job']; ?>
+                    <tr>
+                        <td class="small"><a href="firewall_details.php?id=<?php echo (int)$r['id']; ?>#commands"><?php echo htmlspecialchars($r['hostname']); ?></a></td>
+                        <td class="small"><?php echo htmlspecialchars(wu_describe_window($w['win'])); ?></td>
+                        <td class="small text-nowrap"><?php
+                            if (!$w['state']) { echo '—'; }
+                            elseif ($w['state']['open']) { echo '<span class="badge bg-success">Open</span> until ' . htmlspecialchars(wu_when($w['state']['closes_at'])); }
+                            else { echo htmlspecialchars(wu_when($w['state']['next_open'])); } ?></td>
+                        <td class="small"><?php echo $w['policy']['auto'] ? '<span class="badge bg-warning text-dark">On</span>' : 'Off'; ?>
+                            <?php if ($w['policy']['auto']): ?><span class="text-muted text-xs">(<?php echo htmlspecialchars($w['policy']['auto_source']); ?><?php echo $w['policy']['reboot'] ? ', reboot if required' : ''; ?>)</span><?php endif; ?></td>
+                        <td class="small">
+                            <?php if ($job): ?>
+                                <span class="badge bg-<?php echo htmlspecialchars(wu_status_tone($job['status'])); ?>"><?php echo htmlspecialchars(wu_status_label($job['status'])); ?></span>
+                                <?php echo htmlspecialchars($job['kind']); ?>
+                                <?php if ($job['hold_reason']): ?><div class="text-muted text-xs"><?php echo htmlspecialchars($job['hold_reason']); ?></div><?php endif; ?>
+                                <?php if ($canUpdate && in_array($job['status'], ['pending', 'reboot_wait'], true)): ?>
+                                <form method="post" class="d-inline" data-confirm="Cancel this maintenance-window update?">
+                                    <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
+                                    <input type="hidden" name="job_id" value="<?php echo (int)$job['id']; ?>">
+                                    <button class="btn btn-sm btn-link p-0 ms-1" name="cancel_window">Cancel</button>
+                                </form>
+                                <?php endif; ?>
+                            <?php else: ?><span class="text-muted">—</span><?php endif; ?>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+        <?php endif; ?>
+    </div>
+
     <form method="post" id="fleetForm">
     <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token()); ?>">
 
@@ -358,6 +452,22 @@ include __DIR__ . '/inc/header.php';
             </div>
             <div class="form-text">
                 Creating a campaign does not dispatch anything. Start a ring when you are ready.
+            </div>
+            <div class="row g-2 align-items-center mt-2 pt-2 border-top">
+                <div class="col-md-8 small">
+                    <strong>Or in the maintenance window:</strong> install on each selected firewall when its site's or customer's
+                    weekly window next opens (HA partners one at a time).
+                    <div class="form-check form-check-inline ms-2">
+                        <input class="form-check-input" type="checkbox" name="wu_reboot" id="wuRebootFleet" value="1">
+                        <label class="form-check-label small" for="wuRebootFleet">Reboot in the window if required</label>
+                    </div>
+                </div>
+                <div class="col-md-4 d-grid">
+                    <button class="btn btn-outline-primary btn-sm" name="schedule_window"
+                            data-confirm="Install updates on the selected firewalls in their next maintenance window?">
+                        Install in next window
+                    </button>
+                </div>
             </div>
         </div>
         <?php endif; ?>

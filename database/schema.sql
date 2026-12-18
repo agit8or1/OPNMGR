@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.123.1.
+-- Generated from the reference installation for OPNManager v3.129.3.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -961,6 +961,8 @@ CREATE TABLE IF NOT EXISTS `customers` (
   `maintenance_window_start` time DEFAULT NULL,
   `maintenance_window_end` time DEFAULT NULL,
   `maintenance_window_days` varchar(32) DEFAULT NULL COMMENT 'Comma-separated day numbers, 0=Sunday',
+  `window_auto_update` tinyint(1) DEFAULT NULL COMMENT 'Install available updates automatically in the maintenance window (NULL = off)',
+  `window_auto_reboot` tinyint(1) DEFAULT NULL COMMENT 'Reboot in the window when an automatic update requires it (NULL = no)',
   PRIMARY KEY (`id`),
   UNIQUE KEY `name` (`name`),
   KEY `idx_customers_name` (`name`),
@@ -1871,6 +1873,8 @@ CREATE TABLE IF NOT EXISTS `firewalls` (
   `cpu_at` datetime DEFAULT NULL,
   `packages_checked_at` datetime DEFAULT NULL,
   `vulns_checked_at` datetime DEFAULT NULL,
+  `window_auto_update` tinyint(1) DEFAULT NULL COMMENT 'NULL = inherit from the site, then the customer',
+  `window_auto_reboot` tinyint(1) DEFAULT NULL COMMENT 'NULL = inherit from the site, then the customer',
   PRIMARY KEY (`id`),
   UNIQUE KEY `hardware_id` (`hardware_id`),
   UNIQUE KEY `uuid` (`uuid`),
@@ -2903,6 +2907,8 @@ CREATE TABLE IF NOT EXISTS `sites` (
   `is_active` tinyint(1) NOT NULL DEFAULT 1,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `updated_at` timestamp NULL DEFAULT NULL ON UPDATE current_timestamp(),
+  `window_auto_update` tinyint(1) DEFAULT NULL COMMENT 'NULL = inherit from the customer',
+  `window_auto_reboot` tinyint(1) DEFAULT NULL COMMENT 'NULL = inherit from the customer',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uniq_customer_site` (`customer_id`,`name`),
   KEY `idx_customer` (`customer_id`),
@@ -3573,6 +3579,34 @@ CREATE TABLE IF NOT EXISTS `vpn_wg_servers` (
   KEY `idx_template` (`template_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `window_update_jobs` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `firewall_id` int(11) NOT NULL,
+  `kind` enum('scheduled','automatic') NOT NULL,
+  `reboot_if_required` tinyint(1) NOT NULL DEFAULT 0,
+  `status` enum('pending','dispatched','reboot_wait','rebooting','succeeded','failed','cancelled','skipped') NOT NULL DEFAULT 'pending',
+  `hold_reason` varchar(255) DEFAULT NULL COMMENT 'Why a pending job has not started yet',
+  `window_opened_at` datetime DEFAULT NULL COMMENT 'Start of the window occurrence the job ran in (manager time)',
+  `auto_occurrence` datetime DEFAULT NULL COMMENT 'Automatic jobs only: the occurrence they belong to; one per firewall',
+  `command_id` int(11) DEFAULT NULL COMMENT 'install_updates command',
+  `reboot_command_id` int(11) DEFAULT NULL,
+  `version_before` varchar(64) DEFAULT NULL,
+  `version_after` varchar(64) DEFAULT NULL,
+  `created_by_user_id` int(11) DEFAULT NULL,
+  `created_by_username` varchar(64) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `dispatched_at` timestamp NULL DEFAULT NULL,
+  `reboot_at` timestamp NULL DEFAULT NULL,
+  `completed_at` timestamp NULL DEFAULT NULL,
+  `result` text DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_automatic_occurrence` (`firewall_id`,`auto_occurrence`),
+  KEY `idx_status` (`status`),
+  KEY `idx_firewall_created` (`firewall_id`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
 /*!50001 DROP VIEW IF EXISTS `v_firewall_wan_status`*/;
 /*!50001 SET @saved_cs_client          = @@character_set_client */;
 /*!50001 SET @saved_cs_results         = @@character_set_results */;
@@ -3772,6 +3806,7 @@ INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('vpn_probe_rate_firewall
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('vpn_probe_rate_user_per_hour', '30');
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('vpn_ra_idle_days', '14');
 INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('vpn_stale_minutes', '30');
+INSERT IGNORE INTO `settings` (`name`, `value`) VALUES ('window_update_min_minutes', '20');
 
 -- -----------------------------------------------------------------------------
 -- Migration baseline: everything above already includes these migrations.
@@ -3850,4 +3885,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0073_s
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0074_api_write.sql', 'aef97426153dfce6b7167652d16204ae814ab0572f3768ebaaf70d1a798ed59a');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0076_firewall_acme_secrets.sql', '77f70f810f4b1669d5217b9976d0da7b0290ea5d9bb263ddf003b25f37a5cfcd');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0080_performance_indexes.sql', '482bc67c50350ccab16bacc6f68342d20e47b542363d4bc90ea57e72f67b86ca');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0081_window_updates.sql', 'c1eefb40dd28c35cb97ee45f79a8e30445fc09cb7402fdf24183f1dbf46607e5');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');
