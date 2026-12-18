@@ -111,3 +111,29 @@
 /* Alert policy table */
 .fd-col-34 { width: 34%; }
 .fd-col-16 { width: 16%; }
+
+/* 3.132.0: one compact row of tabs (scrolls sideways on narrow screens instead of wrapping into boxed rows). */
+#firewallTabs { flex-wrap: nowrap !important; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; border-bottom: 1px solid var(--cs-color-border-subtle); gap: 2px; }
+#firewallTabs .nav-link {
+  white-space: nowrap; background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0;
+  margin: 0 !important; padding: 10px 14px !important; color: var(--cs-color-text-muted); transition: color 0.15s ease, border-color 0.15s ease;
+}
+#firewallTabs .nav-link:hover { background: transparent; color: var(--cs-color-text-primary); border-bottom-color: var(--cs-color-border-strong, var(--cs-color-border-subtle)); }
+#firewallTabs .nav-link.active { background: transparent; color: var(--cs-color-text-primary); border-bottom-color: var(--cs-color-focus-ring); font-weight: 600; }
+
+/* 3.132.0 overview: summary tiles, details, profile, interfaces. */
+.fd-summary .fd-tile { display: flex; flex-direction: column; gap: 4px; min-height: 92px; }
+.fd-summary .fd-tile-value { font-size: var(--cs-font-size-lg, 1.05rem); font-weight: 600; color: var(--cs-color-text-primary); overflow-wrap: anywhere; }
+.fd-summary .fd-tile-value a { text-decoration: none; }
+.fd-mono { font-family: var(--cs-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 0.92em; overflow-wrap: anywhere; }
+.fd-group-title { font-size: var(--cs-font-size-sm); text-transform: uppercase; letter-spacing: 0.04em; color: var(--cs-color-text-muted); font-weight: 600; margin-bottom: 0.5rem; }
+.fd-dl { row-gap: 0.35rem; font-size: var(--cs-font-size-md); }
+.fd-dl dt { font-weight: 500; color: var(--cs-color-text-muted); }
+.fd-dl dd { margin-bottom: 0; color: var(--cs-color-text-primary); overflow-wrap: anywhere; }
+.fd-callout-warning { background-color: var(--cs-color-status-warning-subtle); border-left-color: var(--cs-color-status-warning-graphic); }
+.fd-cols .card { margin-bottom: 0 !important; }
+.fd-dl { display: grid; grid-template-columns: minmax(6.5rem, max-content) minmax(0, 1fr); column-gap: 1rem; }
+.fd-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.fd-perf > .row { padding: 1rem 0.75rem 0; }
+.fd-perf h2 + div, .fd-perf .card-header > div { display: flex; align-items: center; }
+.fd-details-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.25rem 2rem; }

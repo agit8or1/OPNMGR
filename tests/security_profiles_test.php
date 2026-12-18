@@ -266,6 +266,15 @@ $exp = call_endpoint('security_profile.php', ['method' => 'GET', 'session' => $U
 T::ok(str_contains($exp['body'], '"format": "opnmgr-security-profile/1"'), 'the page exports the profile as JSON');
 
 // ---------------------------------------------------------------------------------------------------------------------
+T::group('The firewall page shows its security profile (3.132.0)');
+$fp = call_endpoint('firewall_details.php', ['method' => 'GET', 'session' => $U['admin'], 'get' => ['id' => $fw1]]);
+$card = substr($fp['body'], (int)strpos($fp['body'], 'id="security-profile"'), 3000);
+T::ok($fp['status'] === 200 && str_contains($card, '/security_profile.php?id=' . $enh . '"') && str_contains($card, 'Enhanced'),
+      'the overview names the profile that applies, with a link to it (' . substr(strip_tags($card), 0, 160) . ')');
+T::ok(str_contains($card, 'Compliance') && str_contains($card, 'Applied') && str_contains($card, '/policy_compliance.php'), 'with its compliance, what was applied, and a link to Policy compliance');
+T::ok(str_contains($card, '/policy_deploy.php?id=') && str_contains($card, 'Open the deployment'), 'an open deployment of the profile is linked');
+T::ok(str_contains($fp['body'], 'aria-label="Summary"') && str_contains($fp['body'], 'Security profile</div>'), 'the summary strip has a security profile tile');
+
 T::group('Unpublished draft changes are visible (3.131.1)');
 // A saved draft of a published profile changed nothing on the profiles page, which shows the published revision:
 // "it's not showing my changes after I save".
@@ -319,6 +328,29 @@ T::ok(str_contains($pr['body'], 'Enhanced is published'), 'one click publishes t
 $tl = call_endpoint('security_tools.php', ['method' => 'GET', 'session' => $U['readonly']]);
 T::ok($tl['status'] === 200 && str_contains($tl['body'], '/security_reputation.php') && str_contains($tl['body'], '/security_geo.php') && str_contains($tl['body'], '/security_lookup.php'),
     'More security tools leads to every specialist page');
+// ---------------------------------------------------------------------------------------------------------------------
+T::group('Removing an assignment clears its compliance row (3.132.0)');
+// Assignments removed on 2026-12-18 left "pending" rows on Policy compliance for good.
+$fwR = sp_fw($cA, $home);
+$mon = sp_profile('monitor');
+$monT = (int)security_profile_get($mon)['template_id'];
+T::ok(security_profile_assign($mon, 'firewall', $fwR)['ok'], 'precondition: Monitor only is assigned to a firewall');
+policy_evaluate_compliance($fwR);
+$stRow = fn() => db()->query("SELECT last_applied_revision_id FROM policy_firewall_state WHERE firewall_id = {$fwR} AND template_id = {$monT}")->fetch(PDO::FETCH_ASSOC);
+T::ok($stRow() !== false, 'evaluating stores its compliance');
+$aid = (int)db()->query("SELECT id FROM policy_assignments WHERE template_id = {$monT} AND scope_type = 'firewall' AND scope_id = {$fwR} AND is_active = 1")->fetchColumn();
+T::ok(policy_assignment_remove($aid)['ok'], 'the assignment is removed');
+policy_evaluate_compliance($fwR);
+T::eq(false, $stRow(), 'never applied: the next evaluation drops the row');
+T::ok(security_profile_assign($mon, 'firewall', $fwR)['ok'], 'assigned again');
+policy_evaluate_compliance($fwR);
+db()->prepare('UPDATE policy_firewall_state SET last_applied_revision_id = desired_revision_id WHERE firewall_id = ? AND template_id = ?')->execute([$fwR, $monT]);
+$aid = (int)db()->query("SELECT id FROM policy_assignments WHERE template_id = {$monT} AND scope_type = 'firewall' AND scope_id = {$fwR} AND is_active = 1")->fetchColumn();
+policy_assignment_remove($aid);
+policy_evaluate_compliance($fwR);
+T::ok($stRow() !== false, 'applied before: the row stays (its objects are still on the firewall)');
+db()->prepare('DELETE FROM policy_firewall_state WHERE firewall_id = ?')->execute([$fwR]);
+
 db()->prepare('DELETE FROM customers WHERE id = ?')->execute([$cS]);
 
 exit(T::summary());
