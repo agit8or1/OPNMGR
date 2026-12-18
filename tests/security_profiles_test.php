@@ -266,6 +266,30 @@ $exp = call_endpoint('security_profile.php', ['method' => 'GET', 'session' => $U
 T::ok(str_contains($exp['body'], '"format": "opnmgr-security-profile/1"'), 'the page exports the profile as JSON');
 
 // ---------------------------------------------------------------------------------------------------------------------
+T::group('Unpublished draft changes are visible (3.131.1)');
+// A saved draft of a published profile changed nothing on the profiles page, which shows the published revision:
+// "it's not showing my changes after I save".
+$pc = security_profile_pending_changes($enh);
+T::ok($pc !== null && isset($pc['changed']['reputation'], $pc['changed']['force_dns']) && $pc['published_revision'] === 2 && $pc['draft_revision'] === 3
+      && $pc['changed']['force_dns']['to']['mode'] === 'off', 'the draft (saved above with only IP reputation set) differs from published revision 2, change by change');
+$pg = call_endpoint('security_profile.php', ['method' => 'GET', 'session' => $U['admin'], 'get' => ['id' => $enh]]);
+T::ok(str_contains($pg['body'], 'Draft revision 3 has changes that are not published') && str_contains($pg['body'], 'IP reputation blocking (On, in and out, mandatory → On, inbound, mandatory)')
+      && str_contains($pg['body'], 'use revision 2 until you') && str_contains($pg['body'], 'id="publish"'), 'the profile page names the unpublished change and links to Publish');
+$l = call_endpoint('security_profiles.php', ['method' => 'GET', 'session' => $U['admin']]);
+T::ok(substr_count($l['body'], '>Unpublished changes</a>') === 1 && str_contains($l['body'], 'draft: On, inbound, mandatory'),
+      'the profiles page marks the profile and shows the draft value beside the published one');
+$sv = call_endpoint('security_profile.php', ['method' => 'POST', 'session' => $U['admin'], 'get' => ['id' => $enh],
+    'post' => ['csrf' => $csrf, 'action' => 'save_draft', 'p' => security_profile_draft($enh)['settings_decoded']]]);
+T::ok(str_contains($sv['body'], 'It is not in use yet'), 'saving a draft says it is not in use until published');
+security_profile_save_draft($enh, security_profile_published($enh)['settings_decoded']);
+T::eq(null, security_profile_pending_changes($enh), 'a draft identical to the published revision is not reported');
+security_profile_save_draft($enh, array_replace_recursive(security_profile_published($enh)['settings_decoded'], ['upnp_off' => ['mode' => 'off']]));
+T::ok(security_profile_publish($enh)['ok'] && security_profile_pending_changes($enh) === null, 'after publishing there is nothing pending');
+$l = call_endpoint('security_profiles.php', ['method' => 'GET', 'session' => $U['admin']]);
+T::ok(!str_contains($l['body'], '>Unpublished changes</a>'), 'and the marker is gone');
+T::eq(null, security_profile_pending_changes($cl['id']), 'a profile never published has no "pending" (the list shows its draft)');
+
+// ---------------------------------------------------------------------------------------------------------------------
 T::group('Simplified Security Center (3.101.3)');
 require_once TEST_ROOT . '/inc/navigation_model.php';
 $secItems = array_values(array_filter(opnmgr_nav_model(), fn($g) => $g['id'] === 'security'))[0]['items'];

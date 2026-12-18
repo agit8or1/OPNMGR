@@ -81,9 +81,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $profiles = security_profile_list();
 $catalog = security_protection_catalog();
 $settingsOf = [];
+$pendingOf = [];   // 3.131.1: drafts with unpublished changes, shown beside the published settings
 foreach ($profiles as $p) {
     $r = security_profile_published((int)$p['id']) ?? security_profile_draft((int)$p['id']);
     $settingsOf[(int)$p['id']] = $r['settings_decoded'] ?? [];
+    $pendingOf[(int)$p['id']] = security_profile_pending_changes((int)$p['id']);
 }
 $feedOk = false;
 try {
@@ -128,12 +130,15 @@ include __DIR__ . '/inc/header.php';
       <thead><tr><th scope="col">Protection</th>
         <?php foreach ($profiles as $p): ?><th scope="col"><a href="/security_profile.php?id=<?= (int)$p['id'] ?>"><?= $h($p['name']) ?></a>
           <?= $p['builtin'] === 'enhanced' ? '<div><span class="status-badge tone-info">Recommended</span></div>' : '' ?>
-          <div class="small text-muted fw-normal"><?= $p['published_revision'] ? 'rev ' . (int)$p['published_revision'] : 'not published' ?></div></th><?php endforeach; ?></tr></thead>
+          <div class="small text-muted fw-normal"><?= $p['published_revision'] ? 'rev ' . (int)$p['published_revision'] : 'not published (draft shown)' ?></div>
+          <?php if ($pendingOf[(int)$p['id']] ?? null): ?><div><a class="status-badge tone-warning text-decoration-none" href="/security_profile.php?id=<?= (int)$p['id'] ?>#unpublished"
+             title="Draft revision <?= (int)$pendingOf[(int)$p['id']]['draft_revision'] ?> is saved but not published">Unpublished changes</a></div><?php endif; ?></th><?php endforeach; ?></tr></thead>
       <tbody>
       <?php foreach ($catalog as $key => $c): ?>
         <tr><th scope="row" class="fw-medium"><?= $h($c['label']) ?><div class="small text-muted fw-normal"><?= $h($c['category']) ?> · risk <?= $h($c['risk']) ?></div></th>
           <?php foreach ($profiles as $p): $s = $settingsOf[(int)$p['id']][$key] ?? []; ?>
-            <td><?= $modeBadge($s) ?><?php if (($s['options']['direction'] ?? '') === 'both' && ($s['mode'] ?? 'off') !== 'off'): ?><div class="small text-muted">in and out</div><?php endif; ?></td>
+            <td><?= $modeBadge($s) ?><?php if (($s['options']['direction'] ?? '') === 'both' && ($s['mode'] ?? 'off') !== 'off'): ?><div class="small text-muted">in and out</div><?php endif; ?>
+              <?php if (isset($pendingOf[(int)$p['id']]['changed'][$key])): ?><div class="small text-warning">draft: <?= $h(security_profile_mode_label($pendingOf[(int)$p['id']]['changed'][$key]['to'])) ?></div><?php endif; ?></td>
           <?php endforeach; ?></tr>
       <?php endforeach; ?>
       </tbody>

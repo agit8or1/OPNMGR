@@ -38,6 +38,43 @@ if (!function_exists('security_profile_get')) {
             ->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    /**
+     * Unsaved-to-firewalls work: a draft whose settings differ from the published revision (3.131.1). The profiles list,
+     * deployments and assigned firewalls use the published revision, so these changes are invisible there until the
+     * draft is published. Null when there is no draft, the profile was never published, or the draft is identical.
+     * @return null|array{draft_revision:int, published_revision:int, changed:array<string, array{from:array, to:array}>}
+     */
+    function security_profile_pending_changes(int $profileId): ?array
+    {
+        $d = security_profile_draft($profileId);
+        $p = security_profile_published($profileId);
+        if (!$d || !$p) {
+            return null;
+        }
+        $from = security_profile_normalize($p['settings_decoded'] ?? []);
+        $to = security_profile_normalize($d['settings_decoded'] ?? []);
+        $changed = [];
+        foreach ($to as $key => $s) {
+            if (($from[$key] ?? null) != $s) {
+                $changed[$key] = ['from' => $from[$key] ?? [], 'to' => $s];
+            }
+        }
+        return $changed ? ['draft_revision' => (int)$d['revision'], 'published_revision' => (int)$p['revision'], 'changed' => $changed] : null;
+    }
+
+    /** "On", "Monitor" or "Off", with the option that matters (direction, list size), for change summaries. */
+    function security_profile_mode_label(array $s): string
+    {
+        $mode = ['off' => 'Off', 'monitor' => 'Monitor', 'enforce' => 'On'][$s['mode'] ?? 'off'] ?? 'Off';
+        $opts = array_filter((array)($s['options'] ?? []), fn($v) => is_string($v));
+        if ($mode !== 'Off' && isset($opts['direction'])) {
+            $mode .= $opts['direction'] === 'both' ? ', in and out' : ', inbound';
+        } elseif ($mode !== 'Off' && isset($opts['size'])) {
+            $mode .= ', ' . $opts['size'] . ' list';
+        }
+        return $mode . (!empty($s['mandatory']) ? ', mandatory' : '');
+    }
+
     function security_profile_revisions(int $profileId): array
     {
         $q = db()->prepare('SELECT * FROM security_profile_revisions WHERE profile_id = ? ORDER BY revision DESC');
