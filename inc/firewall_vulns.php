@@ -240,7 +240,7 @@ if (!function_exists('vulns_panel_html')) {
         $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
         $id = (int)$firewall['id'];
         $sum = vulns_summary([$id])[$id];
-        $o = '<div class="card p-3 border mb-3" id="vulnerable-packages"><h2 class="h6 fw-bold mb-2 text-lg">'
+        $o = '<div class="card p-3 mb-3" id="vulnerable-packages"><h2 class="section-title mb-2">'
            . '<i class="fas fa-bug me-2" aria-hidden="true"></i>Vulnerable packages</h2>';   // h2: a section of the Security tab (ui.accessibility)
         if (!$sum['reported']) {
             return $o . '<p class="text-muted small mb-0">' . $h(vulns_not_reported_text($firewall)) . '</p></div>';

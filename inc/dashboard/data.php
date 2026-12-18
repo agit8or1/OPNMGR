@@ -579,6 +579,40 @@ if (!function_exists('dashboard_data')) {
     }
 
     /** Inventory: server-side search, filters, sort and paging, so the browser never holds the whole fleet. */
+    /**
+     * The security profile that applies to each firewall on the page, with its compliance (3.133.0). A fixed number of
+     * queries for the page; null for a firewall without a profile.
+     * @return array<int, ?array{id:int, name:string, state:string, label:string, tone:string}>
+     */
+    function dashboard_inventory_profiles(array $rows): array
+    {
+        $out = array_fill_keys(array_map(fn($r) => (int)$r['id'], $rows), null);   // every firewall on the page has an entry
+        if (!$rows) { return $out; }
+        try {
+            require_once __DIR__ . '/../security/profiles.php';
+            $fws = array_map(fn($r) => ['id' => (int)$r['id'], 'customer_id' => $r['customer_id'] ?? null, 'site_id' => $r['site_id'] ?? null], $rows);
+            $map = security_profiles_for_firewalls($fws);
+            $ids = array_keys(array_filter($map));
+            $state = [];
+            if ($ids) {
+                $q = db()->prepare('SELECT firewall_id, template_id, compliance FROM policy_firewall_state WHERE firewall_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')');
+                $q->execute($ids);
+                foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $s) { $state[(int)$s['firewall_id']][(int)$s['template_id']] = $s['compliance']; }
+            }
+            $labels = ['compliant' => ['Match', 'success'], 'exception' => ['Match (exception)', 'success'], 'drifted' => ['Drifted', 'warning'],
+                       'pending' => ['Not applied yet', 'info'], 'conflict' => ['Conflict', 'danger'], 'invalid' => ['Invalid', 'danger'], 'unknown' => ['Unknown', 'neutral']];
+            foreach ($map as $fid => $p) {
+                if (!$p) { $out[$fid] = null; continue; }
+                $st = $state[$fid][(int)$p['template_id']] ?? 'unknown';
+                [$label, $tone] = $labels[$st] ?? ['Not evaluated yet', 'neutral'];
+                $out[$fid] = ['id' => (int)$p['id'], 'name' => (string)$p['name'], 'state' => $st, 'label' => $label, 'tone' => $tone];
+            }
+        } catch (Throwable $e) {
+            error_log('dashboard inventory profiles: ' . $e->getMessage());
+        }
+        return $out;
+    }
+
     function dashboard_provider_inventory(DashCtx $ctx, array $cfg, array $params, array $filters): array
     {
         $fleet = array_values($ctx->fleet($filters));
@@ -630,7 +664,9 @@ if (!function_exists('dashboard_data')) {
         // 3.128.0: the Updates cell queues the update (api/update_firewall.php) for users who may install updates.
         $canUpdate = !$ctx->presentation && function_exists('can') && can('update.install');
         $rows = [];
-        foreach (array_slice($fleet, ($page - 1) * $size, $size) as $r) {
+        $slice = array_slice($fleet, ($page - 1) * $size, $size);
+        $profiles = dashboard_inventory_profiles($slice);   // 3.133.0: the security profile next to each firewall
+        foreach ($slice as $r) {
             $grade = $r['scan_grade'] ? strtoupper($r['scan_grade']) : null;
             $rows[] = [
                 'id' => $r['id'], 'firewall' => $r['hostname'] ?: 'Unnamed', 'customer' => $r['customer_name'] ?: '', 'site' => $r['site_name'] ?: '',
@@ -648,6 +684,7 @@ if (!function_exists('dashboard_data')) {
                 'backup' => ['status' => $r['last_backup_status'] ?: '', 'at' => dash_ts($r['last_backup_at'])], 'drift' => $r['drift'],
                 'seen' => dash_ts($r['seen']), 'alerts' => $r['incidents'], 'critical' => $r['critical'], 'agent' => $r['agent_version'] ?: '',
                 'favorite' => isset($favs[$r['id']]),
+                'profile' => $profiles[(int)$r['id']],
                 // 3.108.2: a Launch button opens the remote session; the session page is administrators-only and the
                 // SSH tunnel exists for OPNsense only, so the button appears exactly where it can work.
                 'launch' => $canLaunch && $r['platform_family'] !== 'pfsense',

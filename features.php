@@ -9,8 +9,6 @@ $firewall_count = $stmt->fetchColumn();
 $stmt = db()->query("SELECT COUNT(*) as active_agents FROM firewalls f JOIN firewall_agents fa ON f.id = fa.firewall_id WHERE fa.last_checkin > DATE_SUB(NOW(), INTERVAL 10 MINUTE)");
 $active_agents = $stmt->fetchColumn();
 
-$stmt = db()->query("SELECT COUNT(*) as completed_features FROM todos WHERE status = 'completed'");
-$completed_features = $stmt->fetchColumn();
 
 include __DIR__ . '/inc/header.php';
 ?>
@@ -22,7 +20,6 @@ include __DIR__ . '/inc/header.php';
         <a href="generate_pdf.php?page=features" class="btn btn-primary btn-sm">
             <i class="fas fa-file-pdf me-1"></i>Download PDF
         </a>
-        <span class="badge bg-success"><?php echo $completed_features; ?> Features Implemented</span>
     </div>
 </div>
 
@@ -35,27 +32,27 @@ include __DIR__ . '/inc/header.php';
                     <!-- Feature Categories -->
                     <div class="row mb-4">
                         <div class="col-md-4">
-                            <div class="card bg-primary">
+                            <div class="card h-100">
                                 <div class="card-body text-center">
-                                    <i class="fas fa-network-wired fa-2x mb-2"></i>
+                                    <i class="fas fa-network-wired fa-2x mb-2 text-primary" aria-hidden="true"></i>
                                     <h2 class="h5">Firewall Management</h2>
                                     <p class="small">Centralized monitoring and control</p>
                                 </div>
                             </div>
                         </div>
                         <div class="col-md-4">
-                            <div class="card bg-info">
+                            <div class="card h-100">
                                 <div class="card-body text-center">
-                                    <i class="fas fa-robot fa-2x mb-2"></i>
+                                    <i class="fas fa-robot fa-2x mb-2 text-primary" aria-hidden="true"></i>
                                     <h2 class="h5">Agent System</h2>
                                     <p class="small">Automated monitoring and updates</p>
                                 </div>
                             </div>
                         </div>
                         <div class="col-md-4">
-                            <div class="card bg-success">
+                            <div class="card h-100">
                                 <div class="card-body text-center">
-                                    <i class="fas fa-code-branch fa-2x mb-2"></i>
+                                    <i class="fas fa-code-branch fa-2x mb-2 text-primary" aria-hidden="true"></i>
                                     <h2 class="h5">Version Control</h2>
                                     <p class="small">Release and change management</p>
                                 </div>
@@ -73,7 +70,7 @@ include __DIR__ . '/inc/header.php';
                                 <div class="feature-header">
                                     <i class="fas fa-network-wired feature-icon"></i>
                                     <h3 class="h5">Centralized Firewall Management</h3>
-                                    <span class="badge bg-success">Production Ready</span>
+                                    <span class="status-badge tone-success">Available</span>
                                 </div>
                                 <div class="feature-content">
                                     <ul>
@@ -94,7 +91,7 @@ include __DIR__ . '/inc/header.php';
                                 <div class="feature-header">
                                     <i class="fas fa-robot feature-icon"></i>
                                     <h3 class="h5">Intelligent Agent System</h3>
-                                    <span class="badge bg-success">Production Ready</span>
+                                    <span class="status-badge tone-success">Available</span>
                                 </div>
                                 <div class="feature-content">
                                     <ul>
@@ -115,7 +112,7 @@ include __DIR__ . '/inc/header.php';
                                 <div class="feature-header">
                                     <i class="fas fa-sync feature-icon"></i>
                                     <h3 class="h5">Update Management</h3>
-                                    <span class="badge bg-success">Production Ready</span>
+                                    <span class="status-badge tone-success">Available</span>
                                 </div>
                                 <div class="feature-content">
                                     <ul>
@@ -133,7 +130,7 @@ include __DIR__ . '/inc/header.php';
                                 <div class="feature-header">
                                     <i class="fas fa-shield-alt feature-icon"></i>
                                     <h3 class="h5">Security & Access Control</h3>
-                                    <span class="badge bg-success">Production Ready</span>
+                                    <span class="status-badge tone-success">Available</span>
                                 </div>
                                 <div class="feature-content">
                                     <ul>
@@ -151,7 +148,7 @@ include __DIR__ . '/inc/header.php';
                                 <div class="feature-header">
                                     <i class="fas fa-network-wired feature-icon"></i>
                                     <h3 class="h5">SSH Tunnel Management</h3>
-                                    <span class="badge bg-success">Production Ready</span>
+                                    <span class="status-badge tone-success">Available</span>
                                 </div>
                                 <div class="feature-content">
                                     <ul>
@@ -169,7 +166,7 @@ include __DIR__ . '/inc/header.php';
                                 <div class="feature-header">
                                     <i class="fas fa-code-branch feature-icon"></i>
                                     <h3 class="h5">Version & Release Management</h3>
-                                    <span class="badge bg-success">Production Ready</span>
+                                    <span class="status-badge tone-success">Available</span>
                                 </div>
                                 <div class="feature-content">
                                     <ul>
@@ -187,7 +184,7 @@ include __DIR__ . '/inc/header.php';
                                 <div class="feature-header">
                                     <i class="fas fa-plug feature-icon"></i>
                                     <h3 class="h5">API & Integration</h3>
-                                    <span class="badge bg-info">Available</span>
+                                    <span class="status-badge tone-success">Available</span>
                                 </div>
                                 <div class="feature-content">
                                     <ul>
@@ -257,7 +254,7 @@ include __DIR__ . '/inc/header.php';
                                 <div class="coming-soon-card">
                                     <h3 class="h6"><i class="fas fa-mobile-alt me-2"></i>Mobile Interface</h3>
                                     <p class="small text-muted">Mobile-responsive interface for firewall management on the go.</p>
-                                    <span class="badge bg-info">In Development</span>
+                                    <span class="status-badge tone-info">In development</span>
                                 </div>
                             </div>
                         </div>

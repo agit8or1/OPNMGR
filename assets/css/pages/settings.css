@@ -21,3 +21,20 @@
 /* Width-limited controls in the general settings form. */
 .input-w-22 { max-width: 22rem; }
 .input-w-8 { max-width: 8rem; }
+
+/* 3.133.0: settings launcher tiles (one style; grouped) and group titles. Tokens only. */
+.settings-group-title { font-size: var(--cs-font-size-sm); text-transform: uppercase; letter-spacing: 0.05em; color: var(--cs-color-text-muted); font-weight: 600; margin: 0 0 0.5rem; }
+.settings-tile {
+  display: flex; flex-direction: row; align-items: center; gap: 12px; width: 100%; height: 100%; padding: 12px 14px; text-align: left;
+  color: var(--cs-color-text-primary); text-decoration: none; background: var(--cs-color-bg-surface); border: 1px solid var(--cs-color-border-subtle);
+  border-radius: var(--cs-radius-lg); transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.settings-tile:hover, .settings-tile:focus-visible { border-color: var(--cs-color-focus-ring); background: var(--cs-color-bg-hover); color: var(--cs-color-text-primary); }
+.settings-tile-icon {
+  flex: 0 0 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--cs-radius-md, 8px);
+  background: var(--cs-color-status-info-subtle); color: var(--cs-color-status-info-text);
+}
+.settings-tile-text { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+.settings-tile-title { font-weight: 600; }
+.settings-tile-desc { font-size: var(--cs-font-size-sm); color: var(--cs-color-text-muted); overflow-wrap: anywhere; }
+.settings-tile-go { color: var(--cs-color-text-muted); font-size: 0.8em; }

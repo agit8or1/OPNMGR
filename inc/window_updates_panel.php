@@ -25,8 +25,8 @@ if (!function_exists('window_updates_panel')) {
         ?>
         <div class="row mb-4">
           <div class="col-md-12">
-            <section class="card p-4 border border-secondary" aria-labelledby="wu-heading">
-              <h2 class="h6 fw-bold mb-3 text-xl" id="wu-heading"><i class="fas fa-calendar-check me-2" aria-hidden="true"></i>Updates in the maintenance window</h2>
+            <section class="card p-4" aria-labelledby="wu-heading">
+              <h2 class="section-title mb-3" id="wu-heading"><i class="fas fa-calendar-check me-2" aria-hidden="true"></i>Updates in the maintenance window</h2>
               <dl class="row small mb-3">
                 <dt class="col-sm-3">Window</dt>
                 <dd class="col-sm-9">

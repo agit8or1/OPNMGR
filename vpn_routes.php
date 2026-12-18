@@ -95,7 +95,7 @@ include __DIR__ . '/inc/header.php';
     </div>
 
     <?php if ($kt): ?>
-    <div id="route-differences" class="card p-3 border mb-3">
+    <div id="route-differences" class="card p-3 mb-3">
         <h2 class="h6 fw-bold mb-2"><i class="fas fa-code-compare me-1" aria-hidden="true"></i>Configuration against the kernel</h2>
         <?php if (!$kdiff): ?>
             <p class="small mb-0"><span class="badge text-bg-success">No differences</span> Every route the configuration installs<?= $fam ? ' for IPv' . (int)$fam : '' ?> is in the kernel routing table<?= $kt['truncated'] ? ' or could not be checked (the table was cut short)' : '' ?>.</p>

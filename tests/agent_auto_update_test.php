@@ -53,7 +53,7 @@ check('a held rollout says so rather than implying it is coming',
     '"1.7.0 is available" and "1.7.0 is being offered" are different claims');
 check('the rollout state is read once, not per row',
     substr_count($dash, 'agent_rollout_state()') === 1
-    && strpos($dash, 'agent_rollout_state()') < strpos($dash, "foreach (array_slice(\$fleet, (\$page - 1) * \$size, \$size) as \$r)"));
+    && strpos($dash, 'agent_rollout_state()') < strpos($dash, "foreach (\$slice as \$r)"));
 check('the indicator is styled', str_contains($css, '.agent-upgrade') && str_contains($css, '.agent-held'));
 check('it is legible in dark mode', str_contains($css, '[data-theme="dark"] .agent-upgrade'));
 

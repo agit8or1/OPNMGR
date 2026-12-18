@@ -571,7 +571,7 @@ include __DIR__ . '/inc/header.php';
                     <?php echo fd_overview_summary_html($firewall, $agents, $fdo); ?>
                     <div class="row g-3 mb-3 fd-cols">
                         <div class="col-xl-7"><?php echo fd_details_card_html($firewall, $agents, $fdo); ?></div>
-                        <div class="col-xl-5 vstack gap-3"><?php echo fd_profile_card_html($firewall, $fdo); ?><?php echo fd_interfaces_card_html($wan_stats); ?></div>
+                        <div class="col-xl-5 vstack gap-3"><?php echo fd_interfaces_card_html($wan_stats); ?></div>
                     </div>
 
                     <!-- Performance -->
@@ -781,7 +781,7 @@ include __DIR__ . '/inc/header.php';
                                                 <?php if ($update_available): ?><span class="status-badge tone-warning ms-1"><?php echo htmlspecialchars(LATEST_AGENT_VERSION); ?> available</span>
                                                 <?php else: ?><span class="status-badge tone-success ms-1">Current</span><?php endif; ?></dd>
                                             <dt>Last check-in</dt><dd><?php echo htmlspecialchars(fd_seconds_ago((int)$primary['seconds_ago'])); ?></dd>
-                                            <dt>Check-in every</dt><dd><?php echo (int)($firewall['checkin_interval'] ?? 120); ?> seconds <a class="small ms-1" href="#settings" data-bs-toggle="tab" data-bs-target="#settings">change</a></dd>
+                                            <dt>Check-in every</dt><dd><?php echo (int)($firewall['checkin_interval'] ?? 120); ?> seconds <a class="small ms-1" href="#settings" data-fd-tab="settings">change</a></dd>
                                         </dl>
                                         <?php if ($update_available): ?>
                                         <button class="btn btn-sm btn-warning" data-fd-click="updateAgent" data-id="<?php echo (int)$id; ?>">
@@ -876,7 +876,7 @@ include __DIR__ . '/inc/header.php';
                     <div class="row">
                         <div class="col-md-12">
                             <div class="card p-4">
-                                <h2 class="h6 fw-bold mb-3 text-xl">Settings</h2>
+                                <h2 class="section-title mb-3">Settings</h2>
                                 <p class="small text-muted mb-3">Check-in and speed test schedule, customer, site and tags, and the outbound and web GUI lockdowns.</p>
                                 <form method="post">
                                     <input type="hidden" name="csrf" value="<?php echo csrf_token(); ?>">
@@ -1028,9 +1028,9 @@ function connectViaOnDemandTunnel(firewallId) {
                     <!-- Command Log Section -->
                     <div class="row mb-4">
                         <div class="col-md-12">
-                            <div class="card p-4 border border-secondary">
+                            <div class="card p-4">
                                 <div class="d-flex justify-content-between align-items-center mb-3">
-                                    <h2 class="h6 fw-bold mb-0 text-xl">
+                                    <h2 class="section-title mb-0">
                                         <i class="fas fa-terminal me-2"></i>Command Execution Log
                                     </h2>
                                     <div class="d-flex align-items-center">
@@ -1090,9 +1090,9 @@ function connectViaOnDemandTunnel(firewallId) {
                     <!-- Backup Management Section -->
                     <div class="row mb-4">
                         <div class="col-md-12">
-                            <div class="card p-4 border border-secondary">
+                            <div class="card p-4">
                                 <div class="d-flex justify-content-between align-items-center mb-3">
-                                    <h2 class="h6 fw-bold mb-0 text-xl">
+                                    <h2 class="section-title mb-0">
                                         <i class="fas fa-save me-2"></i>Configuration Backups
                                     </h2>
                                     <button type="button" class="btn btn-success btn-sm" data-fd-click="createBackup">
@@ -1138,9 +1138,9 @@ function connectViaOnDemandTunnel(firewallId) {
                         <div class="tab-pane fade" id="ai" role="tabpanel" aria-labelledby="ai-tab">
                             
                             <!-- AI Scanning Section -->
-                            <div class="card p-4 border border-primary mb-4">
+                            <div class="card p-4 mb-4">
                                 <div class="d-flex justify-content-between align-items-center mb-3">
-                                    <h2 class="h6 fw-bold mb-0 text-xl">
+                                    <h2 class="section-title mb-0">
                                         <i class="fas fa-brain me-2 text-primary"></i>AI Security Analysis
                                     </h2>
                                     <button type="button" class="btn btn-primary btn-sm" data-fd-click="runManualScan">
@@ -1233,9 +1233,9 @@ function connectViaOnDemandTunnel(firewallId) {
                             </div>
 
                             <!-- Log Analysis Statistics Section -->
-                            <div class="card p-4 border border-info mt-4">
+                            <div class="card p-4 mt-4">
                                 <div class="d-flex justify-content-between align-items-center mb-3">
-                                    <h2 class="h6 fw-bold mb-0 text-xl">
+                                    <h2 class="section-title mb-0">
                                         <i class="fas fa-chart-line me-2 text-info"></i>Log Analysis Statistics (Last 30 Days)
                                     </h2>
                                 </div>
@@ -1470,9 +1470,9 @@ function connectViaOnDemandTunnel(firewallId) {
                         <div class="tab-pane fade" id="network" role="tabpanel" aria-labelledby="network-tab">
                             
                             <!-- Network Diagnostic Tools -->
-                            <div class="card p-3 border border-info mb-4 mw-100 overflow-x-auto">
+                            <div class="card p-3 mb-4 mw-100 overflow-x-auto">
                                 <div class="d-flex justify-content-between align-items-center mb-3">
-                                    <h2 class="h6 fw-bold mb-0 text-xl">
+                                    <h2 class="section-title mb-0">
                                         <i class="fas fa-network-wired me-2 text-info"></i>Network Diagnostics
                                     </h2>
                                 </div>
@@ -1480,7 +1480,7 @@ function connectViaOnDemandTunnel(firewallId) {
                                 <div class="row">
                                     <!-- Ping Tool -->
                                     <div class="col-md-4 mb-3">
-                                        <div class="card border-secondary">
+                                        <div class="card">
                                             <div class="card-header">
                                                 <i class="fas fa-wifi me-2"></i>Ping
                                             </div>
@@ -1501,7 +1501,7 @@ function connectViaOnDemandTunnel(firewallId) {
 
                                     <!-- Traceroute Tool -->
                                     <div class="col-md-4 mb-3">
-                                        <div class="card border-secondary">
+                                        <div class="card">
                                             <div class="card-header">
                                                 <i class="fas fa-route me-2"></i>Traceroute
                                             </div>
@@ -1522,7 +1522,7 @@ function connectViaOnDemandTunnel(firewallId) {
 
                                     <!-- DNS Lookup Tool -->
                                     <div class="col-md-4 mb-3">
-                                        <div class="card border-secondary">
+                                        <div class="card">
                                             <div class="card-header">
                                                 <i class="fas fa-search me-2"></i>DNS Lookup
                                             </div>
@@ -1549,9 +1549,9 @@ function connectViaOnDemandTunnel(firewallId) {
                                 </div>
 
                                 <!-- Bandwidth Testing -->
-                                <div class="card p-3 border border-warning mb-4 mw-100 overflow-x-auto">
+                                <div class="card p-3 mb-4 mw-100 overflow-x-auto">
                                     <div class="d-flex justify-content-between align-items-center mb-3">
-                                        <h2 class="h6 fw-bold mb-0 text-xl">
+                                        <h2 class="section-title mb-0">
                                             <i class="fas fa-tachometer-alt me-2 text-warning"></i>Bandwidth Testing
                                         </h2>
                                     </div>
@@ -1561,7 +1561,7 @@ function connectViaOnDemandTunnel(firewallId) {
                                             <?php require_once __DIR__ . '/inc/speedtest.php'; ?>
                                             <?php if (can('firewall.manage') && speedtest_ookla_terms() !== null): ?>
                                             <!-- 3.109.0: selectable speed test sites for this firewall -->
-                                            <div class="card border-secondary" id="st-sites-card" data-fw="<?php echo (int)$firewall['id']; ?>">
+                                            <div class="card" id="st-sites-card" data-fw="<?php echo (int)$firewall['id']; ?>">
                                                 <div class="card-header d-flex align-items-center gap-2">
                                                     <span><i class="fas fa-location-dot me-2" aria-hidden="true"></i>Test sites</span>
                                                     <button type="button" class="btn btn-sm btn-secondary ms-auto" id="st-find"><i class="fas fa-magnifying-glass me-1" aria-hidden="true"></i>Find sites</button>
@@ -1656,7 +1656,7 @@ function connectViaOnDemandTunnel(firewallId) {
                                         </div>
                                         
                                         <div class="col-md-6 mb-3">
-                                            <div class="card border-secondary">
+                                            <div class="card">
                                                 <div class="card-header">
                                                     <i class="fas fa-chart-line me-2"></i>Test History
                                                 </div>
@@ -1675,7 +1675,7 @@ function connectViaOnDemandTunnel(firewallId) {
                                 </div>
 
                                 <!-- Results Terminal -->
-                                <div class="card border-secondary mt-3">
+                                <div class="card mt-3">
                                     <div class="card-header d-flex justify-content-between align-items-center">
                                         <span><i class="fas fa-terminal me-2"></i>Output</span>
                                         <button class="btn btn-sm btn-outline-light" data-fd-click="clearDiagnosticOutput">
@@ -1699,11 +1699,13 @@ function connectViaOnDemandTunnel(firewallId) {
                     </div>
                     <?php endif; ?>
                     <div class="tab-pane fade" id="security" role="tabpanel" aria-labelledby="security-tab">
+                        <!-- 3.133.0: the security profile, its compliance and planning it for this firewall live here. -->
+                        <div class="mb-3"><?php echo fd_profile_card_html($firewall, $fdo); ?></div>
                     
                         <!-- SSH Key Management Section -->
-                        <div class="card p-3 border border-success mb-3">
+                        <div class="card p-3 mb-3">
                             <div class="d-flex justify-content-between align-items-center mb-2">
-                                <h2 class="h6 fw-bold mb-0 text-lg">
+                                <h2 class="section-title mb-0">
                                     <i class="fas fa-key me-2 text-success"></i>SSH Keys
                                 </h2>
                                 <button type="button" class="btn btn-success btn-sm" data-fd-click="regenerateSSHKeys" title="Generate new SSH key pair">
@@ -1733,8 +1735,8 @@ function connectViaOnDemandTunnel(firewallId) {
                         $apiIcon   = ['ok' => 'check-circle', 'warning' => 'triangle-exclamation',
                                       'critical' => 'circle-exclamation'][$apiP['severity']] ?? 'circle-question';
                         ?>
-                        <div class="card p-3 border border-warning mb-3">
-                            <h2 class="h6 fw-bold mb-2 text-lg">
+                        <div class="card p-3 mb-3">
+                            <h2 class="section-title mb-2">
                                 <i class="fas fa-shield-alt me-2 text-warning"></i>Security Status
                             </h2>
 
@@ -2702,6 +2704,16 @@ document.addEventListener('DOMContentLoaded', function() {
     if (window.location.hash === '#commands' && document.getElementById('commands-tab')) {
         new bootstrap.Tab(document.getElementById('commands-tab')).show();
     }
+    // Links inside the page that open another tab (summary tiles, "change"): data-fd-tab="<pane id>" (3.133.0).
+    document.addEventListener('click', function (e) {
+        var a = e.target.closest ? e.target.closest('[data-fd-tab]') : null;
+        var btn = a ? document.querySelector('[data-bs-target="#' + a.getAttribute('data-fd-tab') + '"]') : null;
+        if (!btn) { return; }
+        e.preventDefault();
+        bootstrap.Tab.getOrCreateInstance(btn).show();
+        btn.scrollIntoView({ block: 'nearest' });
+        if (history.replaceState) { history.replaceState(null, '', '#' + a.getAttribute('data-fd-tab')); }
+    });
     // #settings, #security, #backups, #alertpolicy open their tab (3.132.0: the settings form posts back to #settings).
     ['settings', 'security', 'backups', 'alertpolicy'].forEach(function (t) {
         var btn = document.querySelector('[data-bs-target="#' + t + '"]');

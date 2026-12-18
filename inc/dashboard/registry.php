@@ -75,7 +75,7 @@ if (!function_exists('dashboard_widget_registry')) {
                 'description' => 'Every firewall with status, health, gateways, VPNs, updates and last check-in. Sort, search, filter.',
                 'w' => 8, 'h' => 8, 'minW' => 3, 'minH' => 3, 'renderer' => 'inventory',
                 'options' => ['columns' => ['type' => 'columns', 'label' => 'Columns', 'default' => [],
-                                            'values' => ['status', 'firewall', 'customer', 'site', 'platform', 'version', 'wan', 'health', 'scan',
+                                            'values' => ['status', 'firewall', 'profile', 'customer', 'site', 'platform', 'version', 'wan', 'health', 'scan',
                                                          'memory', 'disk', 'cpu', 'gateway', 'vpn', 'updates', 'backup', 'drift', 'seen', 'alerts', 'agent', 'actions']],
                               'page_size' => ['type' => 'enum', 'values' => [10, 25, 50, 100], 'label' => 'Rows per page', 'default' => 25]]]),
             'activity' => $w(['name' => 'Recent activity', 'category' => 'overview', 'icon' => 'clock-rotate-left',

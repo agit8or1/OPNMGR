@@ -257,56 +257,76 @@ include __DIR__ . '/inc/header.php';
   $noticeBad = (bool)preg_match('/not saved|bad csrf|must|unknown|permission|invalid|failed|error/i', $notice); ?>
 <div class="alert alert-<?= $noticeBad ? 'warning' : 'success' ?> py-2" role="<?= $noticeBad ? 'alert' : 'status' ?>"><?= htmlspecialchars($notice) ?></div>
 <?php endif; ?>
-<div class="row g-2">
-  <?php
-  // These were sidebar entries of their own, then briefly a sidebar dropdown.
-  // They belong here: a card can say what the page is for, which a menu entry
-  // cannot, and "configure the manager" is one destination rather than five.
+<?php
+  // 3.133.0: one list of the manager's settings pages, grouped, in one tile style (it was a row of differently coloured
+  // full-width buttons mixed in with the forms below).
+  $smtp_status = '';
+        
+        // The card said only "Email server", so the page gave no hint which
+        // server. This installation spent a long time pointed at a mail
+        // provider nobody had chosen, failing every delivery, with the Settings
+        // page showing nothing either way. Show the host and whether delivery
+        // is working, so the question is answerable from here.
+        $smtp_configured = trim((string) $smtp_host) !== '';
+        $delivery_ok = true;
+        try {
+            require_once __DIR__ . '/inc/notification_health.php';
+            $delivery_ok = notification_health_problems() === [];
+        } catch (Throwable $e) {
+            // Status is a nicety; never let it break the settings page.
+        }
+        
+  $smtp_status = $smtp_configured ? '<code>' . htmlspecialchars((string)$smtp_host) . '</code> <span class="status-badge tone-' . ($delivery_ok ? 'success' : 'danger') . '">' . ($delivery_ok ? 'Delivering' : 'Delivery failing') . '</span>'
+                                  : '<span class="text-muted">Not configured</span>';
+  $ai_on = function_exists('ai_enabled') && ai_enabled();
+  $settings_groups = [
+    'Manager' => [
+      ['icon' => 'gear', 'title' => 'General', 'desc' => 'Timezone and preferences', 'modal' => 'generalSettings'],
+      ['icon' => 'heart-pulse', 'title' => 'Manager health', 'desc' => 'This server, not the fleet', 'href' => 'health_monitor.php', 'show' => !function_exists('can') || can('health.view')],
+      ['icon' => 'rotate', 'title' => 'System update', 'desc' => 'Update OPNManager itself', 'href' => 'system_update.php', 'show' => !function_exists('can') || can('system.maintenance')],
+      ['icon' => 'box-archive', 'title' => 'System backup', 'desc' => 'Back up and restore this manager', 'href' => 'system_backup.php'],
+      ['icon' => 'database', 'title' => 'Backup retention', 'desc' => 'How long firewall backups are kept', 'modal' => 'backupRetentionModal'],
+      ['icon' => 'palette', 'title' => 'Branding', 'desc' => 'Colours and logo', 'href' => 'branding.php'],
+      ['icon' => 'wand-magic-sparkles', 'title' => 'AI analysis', 'desc' => $ai_on ? 'On: provider and model' : 'Off (opt in)', 'href' => 'ai_settings.php'],
+      ['icon' => 'network-wired', 'title' => 'Tunnel management', 'desc' => 'Open SSH tunnels to firewalls', 'modal' => 'tunnelManagementModal', 'attr' => 'data-tunnel-action="refresh"'],
+    ],
+    'Security and access' => [
+      ['icon' => 'key', 'title' => 'Agent authentication', 'desc' => 'Signing mode, inventory, exemptions, rotation', 'href' => 'agent_authentication.php'],
+      ['icon' => 'right-to-bracket', 'title' => 'Single sign-on', 'desc' => 'OpenID Connect provider', 'href' => 'sso_settings.php'],
+      ['icon' => 'user-shield', 'title' => 'Fail2Ban', 'desc' => 'Block addresses that fail to sign in', 'href' => 'fail2ban.php'],
+      ['icon' => 'certificate', 'title' => 'ACME / certificates', 'desc' => 'TLS certificates for this manager', 'href' => 'acme.php'],
+      ['icon' => 'globe', 'title' => 'Geographic restrictions', 'desc' => 'Country-based blocking (Security Center)', 'href' => 'security_geo.php'],
+      ['icon' => 'magnifying-glass-chart', 'title' => 'Security scanner', 'desc' => 'Snyk vulnerability scanning', 'href' => 'security_scan.php'],
+    ],
+    'Notifications' => [
+      ['icon' => 'bell', 'title' => 'Alert settings', 'desc' => 'Which conditions alert, and who is told', 'href' => 'alerts.php'],
+      ['icon' => 'envelope', 'title' => 'SMTP', 'desc_html' => $smtp_status, 'href' => 'smtp_settings.php'],
+    ],
+  ];
   ?>
-
-  <!-- AI Analysis -->
-  <div class="col-md-3">
-    <div class="card h-100">
-      <div class="card-body text-center p-2">
-        <div class="mb-2">
-          <i class="fas fa-wand-magic-sparkles fa-2x text-info"></i>
-        </div>
-        <h2 class="h6 card-title">AI Analysis</h2>
-        <p class="card-text text-muted small">
-          <?php
-          // Say whether it is on, because it is off by default and the page is
-          // otherwise indistinguishable from one that is simply unused.
-          echo (function_exists('ai_enabled') && ai_enabled())
-              ? 'Provider and model'
-              : 'Disabled - opt in';
-          ?>
-        </p>
-        <a href="ai_settings.php" class="btn btn-info btn-sm w-100">
-          <i class="fas fa-cog me-1"></i>Configure
-        </a>
+  <?php foreach ($settings_groups as $group => $items): ?>
+  <section class="mb-4" aria-labelledby="sg-<?= htmlspecialchars(strtolower(str_replace(' ', '-', $group))) ?>">
+    <h2 class="settings-group-title" id="sg-<?= htmlspecialchars(strtolower(str_replace(' ', '-', $group))) ?>"><?= htmlspecialchars($group) ?></h2>
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xxl-4 g-2">
+    <?php foreach ($items as $t): if (isset($t['show']) && !$t['show']) { continue; }
+      $inner = '<span class="settings-tile-icon" aria-hidden="true"><i class="fas fa-' . htmlspecialchars($t['icon']) . '"></i></span>'
+             . '<span class="settings-tile-text"><span class="settings-tile-title">' . htmlspecialchars($t['title']) . '</span>'
+             . '<span class="settings-tile-desc">' . ($t['desc_html'] ?? htmlspecialchars($t['desc'])) . '</span></span>'
+             . '<i class="fas fa-chevron-right settings-tile-go" aria-hidden="true"></i>'; ?>
+      <div class="col">
+        <?php if (isset($t['modal'])): ?>
+        <button type="button" class="card settings-tile" data-bs-toggle="modal" data-bs-target="#<?= htmlspecialchars($t['modal']) ?>" <?= $t['attr'] ?? '' ?>><?= $inner ?></button>
+        <?php else: ?>
+        <a class="card settings-tile" href="<?= htmlspecialchars($t['href']) ?>"><?= $inner ?></a>
+        <?php endif; ?>
       </div>
+    <?php endforeach; ?>
     </div>
-  </div>
+  </section>
+  <?php endforeach; ?>
 
-  <!-- Manager Health -->
-  <?php if (!function_exists('can') || can('health.view')): ?>
-  <div class="col-md-3">
-    <div class="card h-100">
-      <div class="card-body text-center p-2">
-        <div class="mb-2">
-          <i class="fas fa-heartbeat fa-2x text-danger"></i>
-        </div>
-        <h2 class="h6 card-title">Manager Health</h2>
-        <p class="card-text text-muted small">This server, not the fleet</p>
-        <a href="health_monitor.php" class="btn btn-danger btn-sm w-100">
-          <i class="fas fa-stethoscope me-1"></i>Open
-        </a>
-      </div>
-    </div>
-  </div>
-  <?php endif; ?>
-
-  <!-- Agent Updates -->
+  <h2 class="settings-group-title">Configuration</h2>
+<div class="row g-3 mb-4">
   <?php
   // What the manager knew but showed nowhere. agent_rollout_state() and
   // LATEST_AGENT_VERSION appeared only in agent_checkin.php, scripts/ and tests,
@@ -322,6 +342,10 @@ include __DIR__ . '/inc/header.php';
       )->fetchColumn();
   } catch (Throwable $e) { $ar_behind = 0; }
   ?>
+  <!-- Security policy (3.80.1) -->
+  <?php require_once __DIR__ . '/inc/policy/policy.php'; $tpMode = policy_two_person_mode(); $tpApprovers = policy_two_person_approvers(); ?>
+
+
   <?php
   require_once __DIR__ . '/inc/firewall_location.php';
   $sl_cur = server_location_get();
@@ -329,10 +353,175 @@ include __DIR__ . '/inc/header.php';
                             WHERE s.is_active = 1 ORDER BY c.name, s.name")->fetchAll(PDO::FETCH_ASSOC);
   $sl_mode = $sl_cur['mode'] ?? 'auto';
   ?>
-  <div class="col-md-6" id="server_location">
-    <div class="card h-100">
-      <div class="card-body p-3">
-        <h2 class="h6 card-title"><i class="fas fa-location-dot me-2 text-info"></i>Management server location</h2>
+
+  <?php require_once __DIR__ . '/inc/dashboard/map_tiles.php'; $mt = dashboard_map_tiles(); $mts = dashboard_map_tile_settings(); ?>
+
+<div class="col-lg-6 vstack gap-3">
+  <?php if (function_exists('can') && can('security.manage')):
+    // A missing row is the secure default: raw shell off, MFA required.
+    $sp_raw   = in_array($rows['raw_command_mode'] ?? '', ['off', 'approved', 'any'], true)
+        ? $rows['raw_command_mode']
+        : ((($rows['raw_command_enabled'] ?? '0') === '1') ? 'any' : 'off');
+    $sp_mfa   = ($rows['require_mfa_for_admins'] ?? '1') === '1';
+    $sp_claim = (int)($rows['agent_claim_window_hours'] ?? 24);
+  ?>
+  <div>
+    <section class="card">
+      <div class="card-header"><h2 class="section-title mb-0">Security Policy</h2></div>
+      <div class="card-body">
+        <form method="POST" class="mb-0">
+          <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
+          <input type="hidden" name="save_security_policy" value="1">
+          <div class="form-check form-switch mb-1">
+            <input class="form-check-input" type="checkbox" role="switch" id="require_mfa_for_admins"
+                   name="require_mfa_for_admins" value="1" <?= $sp_mfa ? 'checked' : '' ?>>
+            <label class="form-check-label small" for="require_mfa_for_admins">Require two-factor authentication for administrators</label>
+          </div>
+          <p class="text-muted small mb-2">Administrators without a second factor are sent to enrol at their next request, not locked out.</p>
+          <label class="form-label small mb-1" for="raw_command_mode">Raw shell commands (administrators only)</label>
+          <select class="form-select form-select-sm mb-1 input-w-22" id="raw_command_mode" name="raw_command_mode">
+            <option value="off" <?= $sp_raw === 'off' ? 'selected' : '' ?>>Off</option>
+            <option value="approved" <?= $sp_raw === 'approved' ? 'selected' : '' ?>>Approved commands only</option>
+            <option value="any" <?= $sp_raw === 'any' ? 'selected' : '' ?>>Any command (unrestricted root shell)</option>
+          </select>
+          <p class="text-muted small mb-2">Raw commands run as root on firewalls. <em>Approved commands only</em> accepts just the
+            patterns in the <a href="/approved_commands.php">approved command catalogue</a>. Structured operations work in every mode.</p>
+          <label class="form-label small mb-1" for="agent_claim_window_hours">Enrolment claim window (hours)</label>
+          <input type="number" class="form-control form-control-sm mb-1 input-w-8" min="0" max="720"
+                 id="agent_claim_window_hours" name="agent_claim_window_hours" value="<?= $sp_claim ?>">
+          <p class="text-muted small mb-2">An agent may bind itself to an unclaimed firewall only this long after an enrolment token was redeemed for it. 0 restores trust-on-first-use.</p>
+          <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-save me-1" aria-hidden="true"></i>Save security policy</button>
+        </form>
+      </div>
+    </section>
+  </div>
+  <?php endif; ?>
+  <?php if (!function_exists('can') || can('system.maintenance')): ?>
+  <div>
+    <section class="card">
+      <div class="card-header"><h2 class="section-title mb-0">Agent Updates
+          <?php if ($ar_behind > 0): ?>
+            <span class="status-badge tone-warning ms-1"><?= $ar_behind ?> behind</span>
+          <?php endif ?></h2></div>
+      <div class="card-body">
+        <p class="card-text text-muted small mb-2">
+          Published <strong>v<?= htmlspecialchars($ar_state['version']) ?></strong>,
+          stage <strong><?= htmlspecialchars($ar_state['stage']) ?></strong><?php
+            if ($ar_state['superseded'] && !$ar_auto): ?> &mdash; held, because the stored stage was
+            promoted for <?= $ar_state['promoted_version'] ? 'v' . htmlspecialchars($ar_state['promoted_version']) : 'no version yet' ?><?php
+            endif ?>.
+          <?php if ($ar_behind > 0 && $ar_state['stage'] === 'held' && !$ar_auto): ?>
+            <br><span class="text-warning">
+              <i class="fas fa-exclamation-triangle me-1"></i>
+              <?= $ar_behind ?> firewall<?= $ar_behind === 1 ? '' : 's' ?> could take this update but
+              <?= $ar_behind === 1 ? 'is' : 'are' ?> not being offered it.
+            </span>
+          <?php endif ?>
+        </p>
+        <form method="POST" class="mb-0">
+          <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
+          <input type="hidden" name="save_agent_updates" value="1">
+          <div class="form-check form-switch mb-2">
+            <input class="form-check-input" type="checkbox" role="switch"
+                   id="agent_auto_promote" name="agent_auto_promote" value="1"
+                   <?= $ar_auto ? 'checked' : '' ?>>
+            <label class="form-check-label small" for="agent_auto_promote">
+              Update agents automatically
+            </label>
+          </div>
+          <p class="text-muted small mb-2">
+            <?php if ($ar_auto): ?>
+              On. A newly published version goes to the whole fleet, and each firewall
+              installs it on its next check-in - about two minutes - without being asked.
+            <?php else: ?>
+              Off. A new version is held until promoted by name, so publishing a release
+              and changing every firewall stay separate acts.
+            <?php endif ?>
+          </p>
+          <button type="submit" class="btn btn-primary btn-sm">
+            <i class="fas fa-save me-1"></i>Save
+          </button>
+          <a href="/firewalls.php" class="btn btn-outline-secondary btn-sm">View fleet</a>
+        </form>
+      </div>
+    </section>
+  </div>
+  <?php endif; ?>
+  <div id="map_tiles">
+    <section class="card">
+      <div class="card-header"><h2 class="section-title mb-0">Dashboard map tiles</h2></div>
+      <div class="card-body">
+        <p class="card-text text-muted small mb-2">The background of the dashboard's Locations map. Now:
+          <strong><?= htmlspecialchars(['osm' => 'OpenStreetMap', 'custom' => 'custom provider', 'self' => 'self-hosted tiles', 'disabled' => 'turned off (locations list)'][$mt['mode']]) ?></strong>.
+          <?php if (!empty($mts['dashboard_map_last_ok'])): ?>Last tiles loaded by a browser: <?= htmlspecialchars($mts['dashboard_map_last_ok']) ?>.<?php endif; ?>
+          <?php if (!empty($mts['dashboard_map_last_fail']) && (empty($mts['dashboard_map_last_ok']) || $mts['dashboard_map_last_fail'] > $mts['dashboard_map_last_ok'])): ?><span class="text-warning">Last failure (since the last success): <?= htmlspecialchars($mts['dashboard_map_last_fail']) ?>
+            (<?= htmlspecialchars(['blocked' => 'access blocked by the provider', 'csp' => 'blocked by the browser\'s security policy', 'error' => 'tiles did not load'][$mts['dashboard_map_last_fail_reason'] ?? ''] ?? 'unknown') ?>).</span><?php endif; ?></p>
+        <form method="post" class="vstack gap-2" id="map-tiles-form">
+          <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
+          <div role="radiogroup" aria-label="Map provider" class="vstack gap-1">
+            <?php foreach (['osm' => 'OpenStreetMap (default, free, no key)', 'custom' => 'Another provider (https XYZ tiles)', 'self' => 'Self-hosted tiles on this server', 'disabled' => 'No background map: list firewall locations'] as $k => $l): ?>
+            <div class="form-check"><input class="form-check-input" type="radio" name="map_tile_mode" id="mt-<?= $k ?>" value="<?= $k ?>" <?= $mt['mode'] === $k ? 'checked' : '' ?>>
+              <label class="form-check-label small" for="mt-<?= $k ?>"><?= $l ?></label></div>
+            <?php endforeach; ?>
+          </div>
+          <div><label class="form-label small mb-1" for="mt-url">Tile URL (other provider or self-hosted)</label>
+            <input class="form-control form-control-sm font-monospace" id="mt-url" name="map_tile_url" maxlength="300" placeholder="https://tiles.example.net/{z}/{x}/{y}.png  or  /tiles/{z}/{x}/{y}.png" value="<?= $mt['custom'] ? htmlspecialchars($mt['url']) : '' ?>">
+            <div class="form-text">https with {z}, {x} and {y} (optionally a {s}. subdomain), no query string; or a path on this server. If a provider needs an API key in the URL, it is visible to every viewer's browser.</div></div>
+          <div><label class="form-label small mb-1" for="mt-attr">Attribution (plain text, required by the provider)</label>
+            <input class="form-control form-control-sm" id="mt-attr" name="map_tile_attribution" maxlength="200" placeholder="© OpenStreetMap contributors" value="<?= $mt['custom'] ? htmlspecialchars($mt['attribution']) : '' ?>"></div>
+          <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-sm btn-primary" name="save_map_tiles" value="1">Save map tiles</button>
+            <button class="btn btn-sm btn-secondary" type="button" id="mt-test" <?= $mt['mode'] === 'disabled' ? 'disabled' : '' ?>>Test provider</button>
+            <button class="btn btn-sm btn-outline-secondary" name="reset_map_tiles" value="1" formnovalidate>Reset to default</button>
+          </div>
+          <div id="mt-test-result" class="small" role="status" aria-live="polite"></div>
+        </form>
+        <details class="small mt-2"><summary>Privacy, OpenStreetMap's rules and troubleshooting</summary>
+          <ul class="mt-2 mb-0 ps-3 text-muted">
+            <li>Each viewer's browser loads tiles directly; OPNManager never fetches or proxies them. The provider sees the viewer's IP address and the
+              map area; OpenStreetMap also sees this installation's address (its origin, without any path or query), which its policy requires.
+              Firewall names, customers and addresses are never sent.</li>
+            <li>OpenStreetMap's public tiles are a donated service with a <a href="https://operations.osmfoundation.org/policies/tiles/" target="_blank" rel="noopener">usage policy</a>:
+              the map loads only what is on screen, caches normally and shows the required attribution. For heavy use (many wall screens) use another
+              provider or host your own tiles.</li>
+            <li><em>Test provider</em> loads one tile in your browser for the saved provider; save first after changing it.</li>
+            <li>"Map temporarily unavailable" on the dashboard: <em>access blocked</em> means the provider refused the requests (for OpenStreetMap,
+              check that no proxy or browser extension strips the Referer header); <em>security policy</em> means the URL's host is not the saved one
+              (reload the page after saving); <em>tiles did not load</em> means a network problem or an outage. Retry is manual; the locations list works without tiles.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+  </div>
+</div>
+<div class="col-lg-6 vstack gap-3">
+  <div id="change_approval">
+    <section class="card">
+      <div class="card-header"><h2 class="section-title mb-0">Change approval</h2></div>
+      <div class="card-body">
+        <p class="card-text text-muted small mb-2">Every change to a firewall (policies, security profiles, VPNs) is planned, then approved, then applied.
+          Two-person approval stops the person who planned a change from also approving it. High impact means management restrictions,
+          IP reputation or geographic blocking, site-to-site tunnels, the emergency table, block rules, or three or more firewalls at once.
+          Emergency blocking is never delayed by it.</p>
+        <form method="post" class="vstack gap-2">
+          <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
+          <div role="radiogroup" aria-label="Two-person approval" class="vstack gap-1">
+            <?php foreach (policy_two_person_modes() as $k => $l): ?>
+            <div class="form-check"><input class="form-check-input" type="radio" name="two_person_mode" id="tp-<?= $k ?>" value="<?= $k ?>" <?= $tpMode === $k ? 'checked' : '' ?>>
+              <label class="form-check-label small" for="tp-<?= $k ?>"><?= htmlspecialchars($l) ?></label></div>
+            <?php endforeach; ?>
+          </div>
+          <?php if ($tpApprovers < 2): ?><div class="alert alert-warning small py-1 mb-0" role="note">Only <?= (int)$tpApprovers ?> active user may approve changes.
+            With two-person approval on, changes that need it cannot be approved until a second administrator exists.</div><?php endif; ?>
+          <div><button class="btn btn-sm btn-primary" name="save_two_person" value="1">Save change approval</button></div>
+        </form>
+      </div>
+    </section>
+  </div>
+  <div id="server_location">
+    <section class="card">
+      <div class="card-header"><h2 class="section-title mb-0">Management server location</h2></div>
+      <div class="card-body">
         <p class="card-text text-muted small mb-2">Where this server appears on the dashboard map.
           <?= $sl_cur ? 'Now: <strong>' . htmlspecialchars($sl_cur['label']) . '</strong> (' . htmlspecialchars(sprintf('%.4f, %.4f', $sl_cur['latitude'], $sl_cur['longitude'])) . ').'
                       : 'Now: automatic, from the server\'s public IP address (often the hosting provider\'s location).' ?></p>
@@ -376,79 +565,10 @@ include __DIR__ . '/inc/header.php';
           <div><button class="btn btn-sm btn-primary" name="save_geoip" value="1">Save geolocation</button></div>
         </form>
       </div>
-    </div>
+    </section>
   </div>
-  <?php require_once __DIR__ . '/inc/policy/policy.php'; $tpMode = policy_two_person_mode(); $tpApprovers = policy_two_person_approvers(); ?>
-  <div class="col-md-6" id="change_approval">
-    <div class="card h-100">
-      <div class="card-body p-3">
-        <h2 class="h6 card-title"><i class="fas fa-user-check me-2 text-info"></i>Change approval</h2>
-        <p class="card-text text-muted small mb-2">Every change to a firewall (policies, security profiles, VPNs) is planned, then approved, then applied.
-          Two-person approval stops the person who planned a change from also approving it. High impact means management restrictions,
-          IP reputation or geographic blocking, site-to-site tunnels, the emergency table, block rules, or three or more firewalls at once.
-          Emergency blocking is never delayed by it.</p>
-        <form method="post" class="vstack gap-2">
-          <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
-          <div role="radiogroup" aria-label="Two-person approval" class="vstack gap-1">
-            <?php foreach (policy_two_person_modes() as $k => $l): ?>
-            <div class="form-check"><input class="form-check-input" type="radio" name="two_person_mode" id="tp-<?= $k ?>" value="<?= $k ?>" <?= $tpMode === $k ? 'checked' : '' ?>>
-              <label class="form-check-label small" for="tp-<?= $k ?>"><?= htmlspecialchars($l) ?></label></div>
-            <?php endforeach; ?>
-          </div>
-          <?php if ($tpApprovers < 2): ?><div class="alert alert-warning small py-1 mb-0" role="note">Only <?= (int)$tpApprovers ?> active user may approve changes.
-            With two-person approval on, changes that need it cannot be approved until a second administrator exists.</div><?php endif; ?>
-          <div><button class="btn btn-sm btn-primary" name="save_two_person" value="1">Save change approval</button></div>
-        </form>
-      </div>
-    </div>
-  </div>
-  <?php require_once __DIR__ . '/inc/dashboard/map_tiles.php'; $mt = dashboard_map_tiles(); $mts = dashboard_map_tile_settings(); ?>
-  <div class="col-md-6" id="map_tiles">
-    <div class="card h-100">
-      <div class="card-body p-3">
-        <h2 class="h6 card-title"><i class="fas fa-map me-2 text-info"></i>Dashboard map tiles</h2>
-        <p class="card-text text-muted small mb-2">The background of the dashboard's Locations map. Now:
-          <strong><?= htmlspecialchars(['osm' => 'OpenStreetMap', 'custom' => 'custom provider', 'self' => 'self-hosted tiles', 'disabled' => 'turned off (locations list)'][$mt['mode']]) ?></strong>.
-          <?php if (!empty($mts['dashboard_map_last_ok'])): ?>Last tiles loaded by a browser: <?= htmlspecialchars($mts['dashboard_map_last_ok']) ?>.<?php endif; ?>
-          <?php if (!empty($mts['dashboard_map_last_fail']) && (empty($mts['dashboard_map_last_ok']) || $mts['dashboard_map_last_fail'] > $mts['dashboard_map_last_ok'])): ?><span class="text-warning">Last failure (since the last success): <?= htmlspecialchars($mts['dashboard_map_last_fail']) ?>
-            (<?= htmlspecialchars(['blocked' => 'access blocked by the provider', 'csp' => 'blocked by the browser\'s security policy', 'error' => 'tiles did not load'][$mts['dashboard_map_last_fail_reason'] ?? ''] ?? 'unknown') ?>).</span><?php endif; ?></p>
-        <form method="post" class="vstack gap-2" id="map-tiles-form">
-          <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
-          <div role="radiogroup" aria-label="Map provider" class="vstack gap-1">
-            <?php foreach (['osm' => 'OpenStreetMap (default, free, no key)', 'custom' => 'Another provider (https XYZ tiles)', 'self' => 'Self-hosted tiles on this server', 'disabled' => 'No background map: list firewall locations'] as $k => $l): ?>
-            <div class="form-check"><input class="form-check-input" type="radio" name="map_tile_mode" id="mt-<?= $k ?>" value="<?= $k ?>" <?= $mt['mode'] === $k ? 'checked' : '' ?>>
-              <label class="form-check-label small" for="mt-<?= $k ?>"><?= $l ?></label></div>
-            <?php endforeach; ?>
-          </div>
-          <div><label class="form-label small mb-1" for="mt-url">Tile URL (other provider or self-hosted)</label>
-            <input class="form-control form-control-sm font-monospace" id="mt-url" name="map_tile_url" maxlength="300" placeholder="https://tiles.example.net/{z}/{x}/{y}.png  or  /tiles/{z}/{x}/{y}.png" value="<?= $mt['custom'] ? htmlspecialchars($mt['url']) : '' ?>">
-            <div class="form-text">https with {z}, {x} and {y} (optionally a {s}. subdomain), no query string; or a path on this server. If a provider needs an API key in the URL, it is visible to every viewer's browser.</div></div>
-          <div><label class="form-label small mb-1" for="mt-attr">Attribution (plain text, required by the provider)</label>
-            <input class="form-control form-control-sm" id="mt-attr" name="map_tile_attribution" maxlength="200" placeholder="© OpenStreetMap contributors" value="<?= $mt['custom'] ? htmlspecialchars($mt['attribution']) : '' ?>"></div>
-          <div class="d-flex flex-wrap gap-2">
-            <button class="btn btn-sm btn-primary" name="save_map_tiles" value="1">Save map tiles</button>
-            <button class="btn btn-sm btn-secondary" type="button" id="mt-test" <?= $mt['mode'] === 'disabled' ? 'disabled' : '' ?>>Test provider</button>
-            <button class="btn btn-sm btn-outline-secondary" name="reset_map_tiles" value="1" formnovalidate>Reset to default</button>
-          </div>
-          <div id="mt-test-result" class="small" role="status" aria-live="polite"></div>
-        </form>
-        <details class="small mt-2"><summary>Privacy, OpenStreetMap's rules and troubleshooting</summary>
-          <ul class="mt-2 mb-0 ps-3 text-muted">
-            <li>Each viewer's browser loads tiles directly; OPNManager never fetches or proxies them. The provider sees the viewer's IP address and the
-              map area; OpenStreetMap also sees this installation's address (its origin, without any path or query), which its policy requires.
-              Firewall names, customers and addresses are never sent.</li>
-            <li>OpenStreetMap's public tiles are a donated service with a <a href="https://operations.osmfoundation.org/policies/tiles/" target="_blank" rel="noopener">usage policy</a>:
-              the map loads only what is on screen, caches normally and shows the required attribution. For heavy use (many wall screens) use another
-              provider or host your own tiles.</li>
-            <li><em>Test provider</em> loads one tile in your browser for the saved provider; save first after changing it.</li>
-            <li>"Map temporarily unavailable" on the dashboard: <em>access blocked</em> means the provider refused the requests (for OpenStreetMap,
-              check that no proxy or browser extension strips the Referer header); <em>security policy</em> means the URL's host is not the saved one
-              (reload the page after saving); <em>tiles did not load</em> means a network problem or an outage. Retry is manual; the locations list works without tiles.</li>
-          </ul>
-        </details>
-      </div>
-    </div>
-  </div>
+</div>
+
   <script nonce="<?= csp_nonce() ?>">
   (function () {
     var btn = document.getElementById('mt-test'), out = document.getElementById('mt-test-result');
@@ -475,353 +595,6 @@ include __DIR__ . '/inc/header.php';
     });
   })();
   </script>
-  <?php if (!function_exists('can') || can('system.maintenance')): ?>
-  <div class="col-md-6">
-    <div class="card h-100">
-      <div class="card-body p-3">
-        <h2 class="h6 card-title">
-          <i class="fas fa-download me-2 text-info"></i>Agent Updates
-          <?php if ($ar_behind > 0): ?>
-            <span class="badge bg-warning text-dark ms-1"><?= $ar_behind ?> behind</span>
-          <?php endif ?>
-        </h2>
-        <p class="card-text text-muted small mb-2">
-          Published <strong>v<?= htmlspecialchars($ar_state['version']) ?></strong>,
-          stage <strong><?= htmlspecialchars($ar_state['stage']) ?></strong><?php
-            if ($ar_state['superseded'] && !$ar_auto): ?> &mdash; held, because the stored stage was
-            promoted for v<?= htmlspecialchars($ar_state['promoted_version'] ?: 'nothing') ?><?php
-            endif ?>.
-          <?php if ($ar_behind > 0 && $ar_state['stage'] === 'held' && !$ar_auto): ?>
-            <br><span class="text-warning">
-              <i class="fas fa-exclamation-triangle me-1"></i>
-              <?= $ar_behind ?> firewall<?= $ar_behind === 1 ? '' : 's' ?> could take this update but
-              <?= $ar_behind === 1 ? 'is' : 'are' ?> not being offered it.
-            </span>
-          <?php endif ?>
-        </p>
-        <form method="POST" class="mb-0">
-          <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
-          <input type="hidden" name="save_agent_updates" value="1">
-          <div class="form-check form-switch mb-2">
-            <input class="form-check-input" type="checkbox" role="switch"
-                   id="agent_auto_promote" name="agent_auto_promote" value="1"
-                   <?= $ar_auto ? 'checked' : '' ?>>
-            <label class="form-check-label small" for="agent_auto_promote">
-              Update agents automatically
-            </label>
-          </div>
-          <p class="text-muted small mb-2">
-            <?php if ($ar_auto): ?>
-              On. A newly published version goes to the whole fleet, and each firewall
-              installs it on its next check-in - about two minutes - without being asked.
-            <?php else: ?>
-              Off. A new version is held until promoted by name, so publishing a release
-              and changing every firewall stay separate acts.
-            <?php endif ?>
-          </p>
-          <button type="submit" class="btn btn-info btn-sm">
-            <i class="fas fa-save me-1"></i>Save
-          </button>
-          <a href="/firewalls.php" class="btn btn-outline-secondary btn-sm">View fleet</a>
-        </form>
-      </div>
-    </div>
-  </div>
-  <?php endif; ?>
-
-  <!-- Security policy (3.80.1) -->
-  <?php if (function_exists('can') && can('security.manage')):
-    // A missing row is the secure default: raw shell off, MFA required.
-    $sp_raw   = in_array($rows['raw_command_mode'] ?? '', ['off', 'approved', 'any'], true)
-        ? $rows['raw_command_mode']
-        : ((($rows['raw_command_enabled'] ?? '0') === '1') ? 'any' : 'off');
-    $sp_mfa   = ($rows['require_mfa_for_admins'] ?? '1') === '1';
-    $sp_claim = (int)($rows['agent_claim_window_hours'] ?? 24);
-  ?>
-  <div class="col-md-6">
-    <div class="card h-100">
-      <div class="card-body p-3">
-        <h2 class="h6 card-title"><i class="fas fa-shield-alt me-2 text-danger"></i>Security Policy</h2>
-        <form method="POST" class="mb-0">
-          <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token()) ?>">
-          <input type="hidden" name="save_security_policy" value="1">
-          <div class="form-check form-switch mb-1">
-            <input class="form-check-input" type="checkbox" role="switch" id="require_mfa_for_admins"
-                   name="require_mfa_for_admins" value="1" <?= $sp_mfa ? 'checked' : '' ?>>
-            <label class="form-check-label small" for="require_mfa_for_admins">Require two-factor authentication for administrators</label>
-          </div>
-          <p class="text-muted small mb-2">Administrators without a second factor are sent to enrol at their next request, not locked out.</p>
-          <label class="form-label small mb-1" for="raw_command_mode">Raw shell commands (administrators only)</label>
-          <select class="form-select form-select-sm mb-1 input-w-22" id="raw_command_mode" name="raw_command_mode">
-            <option value="off" <?= $sp_raw === 'off' ? 'selected' : '' ?>>Off</option>
-            <option value="approved" <?= $sp_raw === 'approved' ? 'selected' : '' ?>>Approved commands only</option>
-            <option value="any" <?= $sp_raw === 'any' ? 'selected' : '' ?>>Any command (unrestricted root shell)</option>
-          </select>
-          <p class="text-muted small mb-2">Raw commands run as root on firewalls. <em>Approved commands only</em> accepts just the
-            patterns in the <a href="/approved_commands.php">approved command catalogue</a>. Structured operations work in every mode.</p>
-          <label class="form-label small mb-1" for="agent_claim_window_hours">Enrolment claim window (hours)</label>
-          <input type="number" class="form-control form-control-sm mb-1 input-w-8" min="0" max="720"
-                 id="agent_claim_window_hours" name="agent_claim_window_hours" value="<?= $sp_claim ?>">
-          <p class="text-muted small mb-2">An agent may bind itself to an unclaimed firewall only this long after an enrolment token was redeemed for it. 0 restores trust-on-first-use.</p>
-          <button type="submit" class="btn btn-danger btn-sm"><i class="fas fa-save me-1"></i>Save</button>
-        </form>
-      </div>
-    </div>
-  </div>
-  <?php endif; ?>
-
-  <!-- System Update -->
-  <?php if (!function_exists('can') || can('system.maintenance')): ?>
-  <div class="col-md-3">
-    <div class="card h-100">
-      <div class="card-body text-center p-2">
-        <div class="mb-2">
-          <i class="fas fa-sync-alt fa-2x text-primary"></i>
-        </div>
-        <h2 class="h6 card-title">System Update</h2>
-        <p class="card-text text-muted small">Update OPNManager itself</p>
-        <a href="system_update.php" class="btn btn-primary btn-sm w-100">
-          <i class="fas fa-download me-1"></i>Check
-        </a>
-      </div>
-    </div>
-  </div>
-  <?php endif; ?>
-
-  <!-- ACME / Certificates -->
-  <div class="col-md-3">
-    <div class="card h-100">
-      <div class="card-body text-center p-2">
-        <div class="mb-2">
-          <i class="fas fa-certificate fa-2x text-success"></i>
-        </div>
-        <h2 class="h6 card-title">ACME / Certificates</h2>
-        <p class="card-text text-muted small">SSL certificates</p>
-        <a href="acme.php" class="btn btn-success btn-sm w-100">
-          <i class="fas fa-cog me-1"></i>Configure
-        </a>
-      </div>
-    </div>
-  </div>
-
-  <!-- Agent authentication (3.85.0) -->
-  <div class="col-md-3">
-    <div class="card h-100">
-      <div class="card-body text-center p-2">
-        <div class="mb-2">
-          <i class="fas fa-key fa-2x text-warning"></i>
-        </div>
-        <h2 class="h6 card-title">Agent authentication</h2>
-        <p class="card-text text-muted small">Signing mode, inventory, exemptions, rotation</p>
-        <a href="agent_authentication.php" class="btn btn-warning btn-sm w-100">
-          <i class="fas fa-cog me-1"></i>Configure
-        </a>
-      </div>
-    </div>
-  </div>
-
-  <!-- Alert Settings -->
-  <div class="col-md-3">
-    <div class="card h-100">
-      <div class="card-body text-center p-2">
-        <div class="mb-2">
-          <i class="fas fa-bell fa-2x text-warning"></i>
-        </div>
-        <h2 class="h6 card-title">Alert Settings</h2>
-        <p class="card-text text-muted small">Email alerts</p>
-        <a href="alerts.php" class="btn btn-warning btn-sm w-100">
-          <i class="fas fa-cog me-1"></i>Configure
-        </a>
-      </div>
-    </div>
-  </div>
-
-  <!-- Backup Retention -->
-  <div class="col-md-3">
-    <div class="card h-100">
-      <div class="card-body text-center p-2">
-        <div class="mb-2">
-          <i class="fas fa-database fa-2x text-primary"></i>
-        </div>
-        <h2 class="h6 card-title">Backup Retention</h2>
-        <p class="card-text text-muted small">Backup settings</p>
-        <button class="btn btn-primary btn-sm w-100" data-bs-toggle="modal" data-bs-target="#backupRetentionModal">
-          <i class="fas fa-cog me-1"></i>Configure
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Branding -->
-  <div class="col-md-3">
-    <div class="card h-100">
-      <div class="card-body text-center p-2">
-        <div class="mb-2">
-          <i class="fas fa-palette fa-2x text-info"></i>
-        </div>
-        <h2 class="h6 card-title">Branding</h2>
-        <p class="card-text text-muted small">Colors & logo</p>
-        <a href="branding.php" class="btn btn-info btn-sm w-100">
-          <i class="fas fa-cog me-1"></i>Configure
-        </a>
-      </div>
-    </div>
-  </div>
-
-  <!-- Single sign-on (security.sso) -->
-  <div class="col-md-3">
-    <div class="card h-100">
-      <div class="card-body text-center p-2">
-        <div class="mb-2">
-          <i class="fas fa-right-to-bracket fa-2x text-primary" aria-hidden="true"></i>
-        </div>
-        <h2 class="h6 card-title">Single sign-on</h2>
-        <p class="card-text text-muted small">OpenID Connect provider</p>
-        <a href="sso_settings.php" class="btn btn-primary btn-sm w-100">
-          <i class="fas fa-cog me-1" aria-hidden="true"></i>Configure
-        </a>
-      </div>
-    </div>
-  </div>
-
-  <!-- Fail2Ban -->
-  <div class="col-md-3">
-    <div class="card h-100">
-      <div class="card-body text-center p-2">
-        <div class="mb-2">
-          <i class="fas fa-shield-alt fa-2x text-danger"></i>
-        </div>
-        <h2 class="h6 card-title">Fail2Ban</h2>
-        <p class="card-text text-muted small">IP blocking</p>
-        <a href="fail2ban.php" class="btn btn-danger btn-sm w-100">
-          <i class="fas fa-cog me-1"></i>Configure
-        </a>
-      </div>
-    </div>
-  </div>
-
-  <!-- GeoIP Blocking -->
-  <div class="col-md-3">
-    <div class="card h-100">
-      <div class="card-body text-center p-2">
-        <div class="mb-2">
-          <i class="fas fa-globe fa-2x text-danger"></i>
-        </div>
-        <h2 class="h6 card-title">Geographic restrictions</h2>
-        <p class="card-text text-muted small">Country-based blocking (Security Center)</p>
-        <a href="security_geo.php" class="btn btn-danger btn-sm w-100">
-          <i class="fas fa-ban me-1"></i>Configure
-        </a>
-      </div>
-    </div>
-  </div>
-
-  <!-- General Settings -->
-  <div class="col-md-3">
-    <div class="card h-100">
-      <div class="card-body text-center p-2">
-        <div class="mb-2">
-          <i class="fas fa-cog fa-2x text-secondary"></i>
-        </div>
-        <h2 class="h6 card-title">General Settings</h2>
-        <p class="card-text text-muted small">Timezone & preferences</p>
-        <a href="#generalSettings" data-bs-toggle="modal" class="btn btn-secondary btn-sm w-100">
-          <i class="fas fa-cog me-1"></i>Configure
-        </a>
-      </div>
-    </div>
-  </div>
-
-  <!-- SMTP Settings -->
-  <div class="col-md-3">
-    <div class="card h-100">
-      <div class="card-body text-center p-2">
-        <div class="mb-2">
-          <i class="fas fa-envelope fa-2x text-info"></i>
-        </div>
-        <h2 class="h6 card-title">SMTP Settings</h2>
-        <?php
-        // The card said only "Email server", so the page gave no hint which
-        // server. This installation spent a long time pointed at a mail
-        // provider nobody had chosen, failing every delivery, with the Settings
-        // page showing nothing either way. Show the host and whether delivery
-        // is working, so the question is answerable from here.
-        $smtp_configured = trim((string) $smtp_host) !== '';
-        $delivery_ok = true;
-        try {
-            require_once __DIR__ . '/inc/notification_health.php';
-            $delivery_ok = notification_health_problems() === [];
-        } catch (Throwable $e) {
-            // Status is a nicety; never let it break the settings page.
-        }
-        ?>
-        <p class="card-text small mb-2">
-          <?php if ($smtp_configured): ?>
-            <code><?php echo htmlspecialchars($smtp_host); ?></code>
-            <span class="d-block text-muted"><?php echo htmlspecialchars($smtp_username ?: 'no username'); ?></span>
-            <span class="badge bg-<?php echo $delivery_ok ? 'success' : 'danger'; ?> mt-1">
-              <?php echo $delivery_ok ? 'Delivering' : 'Delivery failing'; ?>
-            </span>
-          <?php else: ?>
-            <span class="text-muted">Not configured</span>
-          <?php endif; ?>
-        </p>
-        <a href="smtp_settings.php" class="btn btn-info btn-sm w-100">
-          <i class="fas fa-cog me-1"></i>Configure
-        </a>
-      </div>
-    </div>
-  </div>
-
-  <!-- System Backup & Restore -->
-  <div class="col-md-3">
-    <div class="card h-100">
-      <div class="card-body text-center p-2">
-        <div class="mb-2">
-          <i class="fas fa-archive fa-2x text-success"></i>
-        </div>
-        <h2 class="h6 card-title">System Backup</h2>
-        <p class="card-text text-muted small">Backup & restore</p>
-        <a href="system_backup.php" class="btn btn-success btn-sm w-100">
-          <i class="fas fa-cog me-1"></i>Configure
-        </a>
-      </div>
-    </div>
-  </div>
-
-  <!-- Tunnel Management -->
-  <div class="col-md-3">
-    <div class="card h-100">
-      <div class="card-body text-center p-2">
-        <div class="mb-2">
-          <i class="fas fa-network-wired fa-2x text-info"></i>
-        </div>
-        <h2 class="h6 card-title">Tunnel Management</h2>
-        <p class="card-text text-muted small">SSH tunnels</p>
-        <button class="btn btn-info btn-sm w-100" data-bs-toggle="modal" data-bs-target="#tunnelManagementModal" data-tunnel-action="refresh">
-          <i class="fas fa-network-wired me-1"></i>Manage
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Security Scanner (Snyk) -->
-  <div class="col-md-3">
-    <div class="card h-100">
-      <div class="card-body text-center p-2">
-        <div class="mb-2">
-          <i class="fas fa-shield-alt fa-2x text-danger"></i>
-        </div>
-        <h2 class="h6 card-title">Security Scanner</h2>
-        <p class="card-text text-muted small">Snyk vulnerability scanning</p>
-        <a href="security_scan.php" class="btn btn-danger btn-sm w-100">
-          <i class="fas fa-shield-alt me-1"></i>Open Dashboard
-        </a>
-      </div>
-    </div>
-  </div>
-
-</div>
 </div>
 
 
@@ -1405,4 +1178,3 @@ document.addEventListener('click', function (e) {
 </script>
 
 <?php include __DIR__ . "/inc/footer.php"; ?>
-                html += 'No active licenses found.';
