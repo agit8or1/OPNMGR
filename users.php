@@ -273,7 +273,7 @@ require_once __DIR__ . '/inc/header.php';
                                         </div>
                                     </td>
                                     <td>
-                                        <button type="button" class="btn btn-sm btn-primary me-1" data-edit-user="<?php echo (int)$user['id']; ?>">
+                                        <button type="button" class="btn btn-sm btn-outline-secondary me-1" data-edit-user="<?php echo (int)$user['id']; ?>">
                                             <i class="fa fa-edit"></i> Edit
                                         </button>
                                         <?php if ($user['id'] != $_SESSION['user_id']): ?>
@@ -282,7 +282,7 @@ require_once __DIR__ . '/inc/header.php';
                                             <input type="hidden" name="user_id" value="<?php echo $user['id']; ?>">
                                             <button type="submit" name="set_active"
                                                     value="<?php echo $isActive ? 'deactivate' : 'activate'; ?>"
-                                                    class="btn btn-sm btn-<?php echo $isActive ? 'warning' : 'success'; ?> me-1">
+                                                    class="btn btn-sm btn-outline-<?php echo $isActive ? 'warning' : 'success'; ?> me-1">
                                                 <i class="fa fa-<?php echo $isActive ? 'ban' : 'check'; ?>"></i>
                                                 <?php echo $isActive ? 'Disable' : 'Enable'; ?>
                                             </button>
@@ -290,7 +290,7 @@ require_once __DIR__ . '/inc/header.php';
                                         <form method="post" class="d-inline" data-confirm="Delete this user permanently? Disabling keeps their history and stops the login.">
                                             <input type="hidden" name="csrf" value="<?php echo csrf_token(); ?>">
                                             <input type="hidden" name="user_id" value="<?php echo $user['id']; ?>">
-                                            <button type="submit" name="delete_user" class="btn btn-sm btn-danger">
+                                            <button type="submit" name="delete_user" class="btn btn-sm btn-outline-danger">
                                                 <i class="fa fa-trash"></i> Delete
                                             </button>
                                         </form>

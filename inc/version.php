@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-18'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Firewall overview redesign'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Profiles beside firewalls, settings cleanup'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,19 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.133.0',
+            'date' => '2026-12-18',
+            'type' => 'minor',
+            'title' => 'Profiles beside firewalls, settings cleanup',
+            'changes' => [
+                'NEW: The dashboard\'s firewall inventory shows the security profile next to each firewall, coloured by compliance (Match, Not applied yet, Drifted ...), with a link to the profile',
+                'NEW: A firewall\'s Security tab shows its security profile and plans one for it ("Check and plan"): assign, review the plan, approve and apply without leaving for the profiles page. An open deployment lists its planned changes',
+                'CHANGED: Settings regrouped: the settings pages as one set of tiles (Manager, Security and access, Notifications) and the settings made on the page in two columns of uniform cards',
+                'FIXED: The Settings page closed the page layout early (the navigation could disappear) and printed a line of script text at the bottom; the agent update card said "promoted for vnothing"',
+                'CHANGED: The firewall page\'s other tabs, approved commands, features and users use the same card and button style as the rest. The features page no longer calls every feature "production ready" or counts unrelated to-do items',
+            ],
+        ],
         [
             'version' => '3.132.0',
             'date' => '2026-12-18',

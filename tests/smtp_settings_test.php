@@ -70,7 +70,7 @@ check('settings.php still links to the editor',
 // ---------------------------------------------------------------------------
 
 check('the SMTP card shows the configured host',
-    preg_match('/SMTP Settings.*?\$smtp_host/s', $settings) === 1,
+    preg_match('/\$smtp_status = .*?\$smtp_host.*?\'title\' => \'SMTP\', \'desc_html\' => \$smtp_status/s', $settings) === 1,
     'the page gave no hint which server it was pointed at');
 
 check('the SMTP card shows delivery state',

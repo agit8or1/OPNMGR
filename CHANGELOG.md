@@ -6,6 +6,23 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.133.0
+**Released**: December 18, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
+
+### Added
+- Dashboard firewall inventory: a **Security profile** column next to the firewall name (never dropped to fit), the profile name coloured by compliance and linked to the profile (`dashboard_inventory_profiles()`).
+- Firewall **Security** tab: the security profile card (moved from the overview; the summary tile links to it) with **Check and plan**, which assigns a published profile to this firewall and opens its plan. An open deployment shows its planned changes by kind.
+
+### Changed
+- Settings: the settings pages as one set of tiles grouped into Manager, Security and access, and Notifications; the settings edited on the page (security policy, agent updates, map tiles, change approval, server location) as uniform cards in two columns.
+- The firewall page's Backups, AI, Network tools, Security and Commands tabs, Approved commands, Platform features and Users use the standard card, heading and button styles. Platform features no longer labels every feature "Production Ready" and no longer shows a count taken from the unrelated `todos` table.
+
+### Fixed
+- Settings had one closing `</div>` too many, which closed the page layout early, and printed `html += 'No active licenses found.';` after the footer.
+- The agent update card read "promoted for vnothing" when nothing had been promoted.
+
+---
+
 ## Version 3.132.0
 **Released**: December 18, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
 

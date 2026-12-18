@@ -274,6 +274,39 @@ T::ok($fp['status'] === 200 && str_contains($card, '/security_profile.php?id=' .
 T::ok(str_contains($card, 'Compliance') && str_contains($card, 'Applied') && str_contains($card, '/policy_compliance.php'), 'with its compliance, what was applied, and a link to Policy compliance');
 T::ok(str_contains($card, '/policy_deploy.php?id=') && str_contains($card, 'Open the deployment'), 'an open deployment of the profile is linked');
 T::ok(str_contains($fp['body'], 'aria-label="Summary"') && str_contains($fp['body'], 'Security profile</div>'), 'the summary strip has a security profile tile');
+T::ok(strpos($fp['body'], 'id="security-profile"') > strpos($fp['body'], 'id="security" role="tabpanel"'), 'the profile card is on the Security tab (3.133.0)');
+T::ok(str_contains($card, 'action="/security_profiles.php"') && str_contains($card, 'name="firewall_ids[]" value="' . $fw1 . '"') && str_contains($card, 'Check and plan'),
+      'the card plans a profile for this firewall');
+T::ok((bool)preg_match('/planned change/', $card) || !str_contains($card, 'Deployment #'), 'an open deployment summarises its planned changes');
+$fwP = sp_fw($cA, $home);
+$depBefore = (int)db()->query('SELECT COUNT(*) FROM policy_deployments')->fetchColumn();
+$pl = call_endpoint('security_profiles.php', ['method' => 'POST', 'session' => $U['readonly'], 'post' => ['csrf' => $csrf, 'action' => 'deploy', 'profile_id' => $enh, 'firewall_ids' => [$fwP]]]);
+T::eq($depBefore, (int)db()->query('SELECT COUNT(*) FROM policy_deployments')->fetchColumn(), 'a read-only user cannot plan from the firewall page');
+$pl = call_endpoint('security_profiles.php', ['method' => 'POST', 'session' => $U['admin'], 'post' => ['csrf' => $csrf, 'action' => 'deploy', 'profile_id' => $enh, 'firewall_ids' => [$fwP]]]);
+T::ok($pl['status'] === 302 && (int)db()->query("SELECT COUNT(*) FROM policy_deployment_targets WHERE firewall_id = {$fwP}")->fetchColumn() === 1,
+      'planning from the firewall page plans a deployment for that firewall and redirects to it (' . $pl['status'] . ')');
+T::ok((int)db()->query("SELECT COUNT(*) FROM policy_assignments WHERE scope_type = 'firewall' AND scope_id = {$fwP} AND is_active = 1")->fetchColumn() >= 1, 'the profile is assigned to that firewall');
+
+T::group('Dashboard inventory lists the profile beside each firewall (3.133.0)');
+require_once TEST_ROOT . '/inc/dashboard/data.php';
+// A firewall with no customer: no assignment can reach it.
+db()->prepare('INSERT INTO firewalls (hostname, hardware_id, ip_address, status) VALUES (?, ?, ?, "online")')
+    ->execute(['__sp_noprof_' . bin2hex(random_bytes(3)) . '.example', 'hw-sp-noprof-' . bin2hex(random_bytes(4)), '198.51.100.77']);
+$fwNone = (int)db()->lastInsertId();
+$_SESSION = $U['admin'];
+if (function_exists('scope_reset_cache')) { scope_reset_cache(); }
+$inv = dashboard_provider_inventory(new DashCtx([], $U['admin']['user_id']), ['page_size' => 100], ['q' => ''], []);
+$byId = [];
+foreach ($inv['rows'] as $row) { $byId[(int)$row['id']] = $row; }
+$pr = $byId[$fw1]['profile'] ?? null;
+T::ok(is_array($pr) && $pr['id'] === $enh && $pr['name'] === 'Enhanced' && in_array($pr['tone'], ['success', 'info', 'warning', 'danger', 'neutral'], true) && $pr['label'] !== '',
+      'a firewall with a profile: its name, link target and compliance (' . json_encode($pr) . ')');
+T::ok(array_key_exists($fwNone, $byId) && $byId[$fwNone]['profile'] === null, 'a firewall without a profile has none');
+db()->prepare('DELETE FROM firewalls WHERE id = ?')->execute([$fwNone]);
+$_SESSION = [];
+$js = (string)file_get_contents(TEST_ROOT . '/assets/js/dashboard/widgets.js');
+T::ok(str_contains($js, "var COLS_DEFAULT = ['status', 'firewall', 'profile',") && str_contains($js, "profile: { label: 'Security profile'"),
+      'the widget shows the profile column next to the firewall by default');
 
 T::group('Unpublished draft changes are visible (3.131.1)');
 // A saved draft of a published profile changed nothing on the profiles page, which shows the published revision:

@@ -29,7 +29,7 @@
         "inc/security/feeds.php": 1397,
         "inc/version.php": 2954,
         "scripts/demo_fixture.php": 1152,
-        "settings.php": 1409,
+        "settings.php": 1181,
         "tunnel_proxy.php": 1125
     },
     "long_functions": {

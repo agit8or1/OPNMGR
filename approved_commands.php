@@ -118,7 +118,7 @@ include __DIR__ . '/inc/header.php';
             Change it under <a href="/settings.php">Settings &gt; Security policy</a>.
         </div>
 
-        <div class="card p-3 border border-secondary mb-4">
+        <div class="card p-3 mb-4">
             <h2 class="h6 fw-bold mb-2">How commands are matched</h2>
             <ul class="small mb-2">
                 <li>A command must match a pattern exactly, character for character, apart from the wildcards.</li>
@@ -150,7 +150,7 @@ include __DIR__ . '/inc/header.php';
         <!-- Statistics -->
         <div class="row mb-4">
             <div class="col-md-12">
-                <div class="card p-3 border border-secondary">
+                <div class="card p-3">
                     <h2 class="h6 fw-bold mb-3">Command Statistics</h2>
                     <div class="row">
                         <?php
@@ -182,7 +182,7 @@ include __DIR__ . '/inc/header.php';
         <!-- Add New Command -->
         <div class="row mb-4">
             <div class="col-md-12">
-                <div class="card p-3 border border-secondary">
+                <div class="card p-3">
                     <h2 class="h6 fw-bold mb-3">Add New Approved Command</h2>
                     <form method="post">
                         <input type="hidden" name="csrf" value="<?php echo csrf_token(); ?>">
@@ -245,7 +245,7 @@ include __DIR__ . '/inc/header.php';
         <!-- Commands List -->
         <div class="row">
             <div class="col-md-12">
-                <div class="card p-3 border border-secondary">
+                <div class="card p-3">
                     <h2 class="h6 fw-bold mb-3">Approved Commands (<?php echo count($commands); ?>)</h2>
                     <div class="table-responsive">
                         <table class="table table-hover table-sm">

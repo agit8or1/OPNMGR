@@ -149,6 +149,13 @@
       if (!ctx.data.presentation) { wrap.appendChild(invButtons(r)); }
       return wrap;
     } },
+    // 3.133.0: the security profile that applies, coloured by compliance (Match, Not applied yet, Drifted ...).
+    profile: { label: 'Security profile', cell: function (r) {
+      if (!r.profile) { return h('span', { class: 'text-muted', text: 'None' }); }
+      var a = h('a', { class: 'status-badge tone-' + r.profile.tone + ' text-decoration-none', href: '/security_profile.php?id=' + encodeURIComponent(r.profile.id),
+        title: r.profile.name + ': ' + r.profile.label, 'aria-label': 'Security profile ' + r.profile.name + ', ' + r.profile.label, text: r.profile.name });
+      return a;
+    } },
     customer: { label: 'Customer', sort: 'customer', cell: function (r) { return r.customer || h('span', { class: 'text-muted', text: 'Unassigned' }); } },
     site: { label: 'Site', sort: 'site', cell: function (r) { return r.site || '—'; } },
     platform: { label: 'Platform', sort: 'platform', cell: function (r) { return r.platform || '—'; } },
@@ -254,8 +261,8 @@
     return h('span', { class: 'd-inline-flex align-items-center gap-1' }, h('span', { class: 'meter', 'aria-hidden': 'true' }, h('span', { class: t, style: { width: Math.round(v) + '%' } })), h('span', { class: 'num', text: Math.round(v) + '%' }));
   }
   var COLS_NARROW = ['status', 'firewall', 'health', 'seen'];
-  var COLS_DEFAULT = ['status', 'firewall', 'customer', 'version', 'health', 'gateway', 'vpn', 'updates', 'seen'];
-  var COLS_WIDE = ['status', 'firewall', 'customer', 'site', 'platform', 'version', 'health', 'scan', 'memory', 'disk', 'gateway', 'vpn', 'updates', 'backup', 'drift', 'seen', 'alerts', 'agent'];
+  var COLS_DEFAULT = ['status', 'firewall', 'profile', 'customer', 'version', 'health', 'gateway', 'vpn', 'updates', 'seen'];
+  var COLS_WIDE = ['status', 'firewall', 'profile', 'customer', 'site', 'platform', 'version', 'health', 'scan', 'memory', 'disk', 'gateway', 'vpn', 'updates', 'backup', 'drift', 'seen', 'alerts', 'agent'];
   function invColumns(ctx) {
     var chosen = (ctx.item.config && ctx.item.config.columns) || [];
     if (chosen.length) { return chosen.filter(function (c) { return INV_COLS[c]; }); }
@@ -263,14 +270,14 @@
     ctx.state.wide = w >= 1250;
     if (w < 560) { return COLS_NARROW; }
     if (w < 1250) { return COLS_DEFAULT; }
-    if (w < 1650) { return ['status', 'firewall', 'customer', 'site', 'version', 'health', 'scan', 'gateway', 'vpn', 'updates', 'backup', 'seen', 'alerts']; }
+    if (w < 1650) { return ['status', 'firewall', 'profile', 'customer', 'site', 'version', 'health', 'scan', 'gateway', 'vpn', 'updates', 'backup', 'seen', 'alerts']; }
     return COLS_WIDE;
   }
   // 3.120.0: the automatic column sets are chosen by width, but real cell widths (names, buttons, meters) vary, so the
   // table could still need a horizontal scroll. After rendering, the least important automatic columns are dropped,
   // in this order, until the table fits. Status, firewall, OS version and health are never dropped; columns the user
   // chose explicitly are never touched.
-  var INV_DROP_ORDER = ['alerts', 'drift', 'agent', 'backup', 'scan', 'site', 'platform', 'disk', 'memory', 'cpu', 'gateway', 'updates', 'vpn', 'seen', 'customer'];
+  var INV_DROP_ORDER = ['alerts', 'drift', 'agent', 'backup', 'scan', 'site', 'platform', 'disk', 'memory', 'cpu', 'gateway', 'updates', 'vpn', 'seen', 'customer'];   // never dropped: status, firewall, security profile (3.133.0), OS version, health
   function invFit(ctx, wrap, table, cols) {
     var chosen = (ctx.item.config && ctx.item.config.columns) || [];
     ctx.state.dropped = 0;

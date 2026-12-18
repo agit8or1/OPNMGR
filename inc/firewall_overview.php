@@ -39,7 +39,7 @@ if (!function_exists('fd_overview_data')) {
                                      WHERE s.firewall_id = ? AND s.template_id = ?');
                 $q->execute([$id, $tid]);
                 $d['compliance'] = $q->fetch(PDO::FETCH_ASSOC) ?: null;
-                $q = db()->prepare('SELECT d.id, d.status AS deployment_status, t.status, t.blockers, t.applied_at
+                $q = db()->prepare('SELECT d.id, d.status AS deployment_status, t.status, t.blockers, t.applied_at, t.change_count, t.plan_json
                                       FROM policy_deployment_targets t JOIN policy_deployments d ON d.id = t.deployment_id
                                      WHERE t.firewall_id = ? AND d.template_id = ? ORDER BY t.id DESC LIMIT 1');
                 $q->execute([$id, $tid]);
@@ -129,10 +129,10 @@ if (!function_exists('fd_overview_data')) {
     {
         if (!$d['profile']) {
             return fd_tile('Security profile', '<span class="text-muted">None</span>',
-                           can('security.profiles') ? '<a href="/security_profiles.php?firewall=' . (int)$firewall['id'] . '#deploy">Assign a profile</a>' : '');
+                           can('security.profiles') ? '<a href="#security" data-fd-tab="security">Assign a profile</a>' : '');
         }
         [$cl, $ct] = fd_compliance_label($d['compliance']['compliance'] ?? null);
-        return fd_tile('Security profile', '<a href="/security_profile.php?id=' . (int)$d['profile']['id'] . '">' . fd_h($d['profile']['name']) . '</a>',
+        return fd_tile('Security profile', '<a href="#security" data-fd-tab="security">' . fd_h($d['profile']['name']) . '</a>',
                        '<span class="status-badge tone-' . $ct . '">' . fd_h($cl) . '</span>', in_array($ct, ['warning', 'danger'], true) ? $ct : '');
     }
 
@@ -189,9 +189,7 @@ if (!function_exists('fd_overview_data')) {
         $p = $d['profile'];
         if (!$p) {
             $o .= '<p class="mb-2">No security profile applies to this firewall.</p><p class="small text-muted mb-' . (can('security.profiles') ? '2' : '0') . '">A profile is a ready-made set of protections (IP reputation, management lockdown, DNS filtering and others), deployed with a plan, approval, backup and automatic rollback.</p>';
-            if (can('security.profiles')) {
-                $o .= '<a class="btn btn-sm btn-primary" href="/security_profiles.php?firewall=' . $id . '#deploy"><i class="fas fa-shield-halved" aria-hidden="true"></i>Assign a profile</a>';
-            }
+            $o .= fd_profile_plan_form_html($id, 0);
             return $o . '</div></section>';
         }
         $c = $d['compliance'];
@@ -211,17 +209,15 @@ if (!function_exists('fd_overview_data')) {
         if ($dep && !in_array($dep['deployment_status'], ['cancelled', 'stopped', 'succeeded', 'completed'], true)) {
             $blk = json_decode((string)($dep['blockers'] ?? ''), true);
             $o .= '<div class="fd-callout fd-callout-' . ($blk ? 'warning' : 'info') . ' small mb-2">Deployment #' . (int)$dep['id'] . ': ' . $h(str_replace('_', ' ', (string)$dep['status']))
-                . ($blk ? '. ' . $h((string)$blk[0]) : '') . ' <a href="/policy_deploy.php?id=' . (int)$dep['id'] . '">Open the deployment</a></div>';
+                . ($blk ? '. ' . $h((string)$blk[0]) : '') . fd_plan_summary_html($dep) . ' <a href="/policy_deploy.php?id=' . (int)$dep['id'] . '">Open the deployment</a></div>';
         }
         if ($d['pending']) {
             $o .= '<div class="fd-callout fd-callout-warning small mb-2">The profile has unpublished changes (draft revision ' . (int)$d['pending']['draft_revision']
                 . '). <a href="/security_profile.php?id=' . (int)$p['id'] . '#unpublished">Review</a></div>';
         }
-        $o .= '<div class="d-flex flex-wrap gap-2">';
-        if (can('security.profiles') && ($c['compliance'] ?? '') !== 'compliant') {
-            $o .= '<a class="btn btn-sm btn-primary" href="/security_profiles.php?firewall=' . $id . '#deploy">Deploy</a>';
-        }
-        $o .= '<a class="btn btn-sm btn-outline-secondary" href="/policy_compliance.php">Policy compliance</a></div>';
+        $o .= fd_profile_plan_form_html($id, (int)$p['id']);
+        $o .= '<div class="d-flex flex-wrap gap-2 mt-2"><a class="btn btn-sm btn-outline-secondary" href="/policy_compliance.php">Policy compliance</a>'
+            . '<a class="btn btn-sm btn-outline-secondary" href="/security_profile.php?id=' . (int)$p['id'] . '">Edit the profile</a></div>';
         return $o . '</div></section>';
     }
 
@@ -246,5 +242,52 @@ if (!function_exists('fd_overview_data')) {
                 . '</div></li>';
         }
         return $o . '</ul></section>';
+    }
+
+    /** "14 changes: 2 aliases, 9 rules, 3 settings" from a deployment target's stored plan. */
+    function fd_plan_summary_html(array $dep): string
+    {
+        $plan = json_decode((string)($dep['plan_json'] ?? ''), true);
+        $kinds = [];
+        foreach ((array)($plan['changes'] ?? []) as $ch) {
+            $k = (string)($ch['kind'] ?? 'change');
+            $kinds[$k] = ($kinds[$k] ?? 0) + 1;
+        }
+        $n = (int)($dep['change_count'] ?? array_sum($kinds));
+        if ($n === 0) {
+            return '';
+        }
+        arsort($kinds);
+        $parts = array_map(fn($k, $v) => $v . ' ' . str_replace('_', ' ', $k) . ($v === 1 ? '' : 's'), array_keys($kinds), $kinds);
+        return '. ' . $n . ' planned change' . ($n === 1 ? '' : 's') . ($parts ? ' (' . htmlspecialchars(implode(', ', array_slice($parts, 0, 5)), ENT_QUOTES, 'UTF-8') . ')' : '');
+    }
+
+    /**
+     * Plan a published profile for this firewall from its own page (3.133.0). Posts to the profiles page's deploy action
+     * (assign to this firewall, plan, open the plan): the same checks, approval, backup and rollback as from there.
+     */
+    function fd_profile_plan_form_html(int $firewallId, int $currentProfileId): string
+    {
+        if (!can('security.profiles')) {
+            return '';
+        }
+        $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+        $published = array_values(array_filter(security_profile_list(), fn($p) => $p['published_revision']));
+        if (!$published) {
+            return '<p class="small mb-0">No profile is published yet. <a href="/security_profiles.php">Publish one on Security profiles</a> to deploy it here.</p>';
+        }
+        $opts = '';
+        foreach ($published as $p) {
+            $sel = (int)$p['id'] === $currentProfileId || ($currentProfileId === 0 && $p['builtin'] === 'enhanced');
+            $opts .= '<option value="' . (int)$p['id'] . '"' . ($sel ? ' selected' : '') . '>' . $h($p['name']) . ' (rev ' . (int)$p['published_revision'] . ')</option>';
+        }
+        return '<form method="post" action="/security_profiles.php" class="fd-plan-form mt-2" aria-label="Plan a security profile for this firewall">'
+            . '<input type="hidden" name="csrf" value="' . $h(function_exists('csrf_token') ? csrf_token() : '') . '">'
+            . '<input type="hidden" name="action" value="deploy"><input type="hidden" name="firewall_ids[]" value="' . $firewallId . '">'
+            . '<label class="form-label small mb-1" for="fdPlanProfile">' . ($currentProfileId ? 'Deploy or change the profile' : 'Assign a profile') . '</label>'
+            . '<div class="d-flex flex-wrap gap-2"><select class="form-select form-select-sm w-auto" id="fdPlanProfile" name="profile_id">' . $opts . '</select>'
+            . '<button class="btn btn-sm btn-primary"><i class="fas fa-list-check me-1" aria-hidden="true"></i>Check and plan</button></div>'
+            . '<div class="form-text">Assigns the profile to this firewall and opens the plan: the changes, safety checks, then approve and apply. Nothing changes on the firewall until it is applied.</div>'
+            . '</form>';
     }
 }
