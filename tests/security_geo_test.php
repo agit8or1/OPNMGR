@@ -332,6 +332,36 @@ $r = security_feed_refresh((int)$gp['id'], 'tester', true);
 T::ok($r['outcome'] === 'skipped' && str_contains($r['detail'], 'enable'), 'a disabled dataset says to enable it first');
 db()->prepare('UPDATE security_feed_providers SET enabled = 1 WHERE id = ?')->execute([(int)$gp['id']]);
 
+T::group('Feed health of the country dataset (3.130.1)');
+// Its versions live in security_geo_datasets, not security_feed_versions: every feed list said "Not downloaded yet".
+require_once TEST_ROOT . '/inc/dashboard/data.php';
+$gp = security_geo_provider();
+$ga = security_geo_active();
+db()->prepare('UPDATE security_feed_providers SET enabled = 1, consecutive_failures = 0, last_success_at = NOW() WHERE id = ?')->execute([(int)$gp['id']]);
+$gp = security_geo_provider();
+T::ok($ga !== null, 'precondition: a dataset is active');
+T::eq('ok', security_feed_health($gp)['state'], 'with an active dataset the feed is healthy, not "Not downloaded yet"');
+T::eq((int)$ga['ranges'], (int)(security_feed_geo_version($gp)['active']['entry_count'] ?? -1), 'its entry count is the number of ranges');
+T::eq(null, security_feed_geo_version(['id' => 1, 'data_types' => 'ipv4']), 'other feeds are not affected');
+$r = call_endpoint('security_feeds.php', ['method' => 'GET', 'session' => $users['admin']]);
+$row = substr($r['body'], (int)strpos($r['body'], 'DB-IP IP to Country Lite'), 1500);
+T::ok($r['status'] === 200 && !str_contains($row, 'Not downloaded yet') && str_contains($row, number_format((int)$ga['ranges']) . ' ranges'),
+      'the threat feeds page shows it as downloaded, with its ranges');
+$_SESSION = $users['admin'];
+$feeds = array_values(array_filter((array)dashboard_feed_rows(), fn($f) => $f['geo']));
+T::ok($feeds && $feeds[0]['state'] === 'ok' && $feeds[0]['entries'] === (int)$ga['ranges'], 'the dashboard feed widget too');
+$_SESSION = [];
+db()->prepare('UPDATE security_feed_providers SET last_success_at = NOW() - INTERVAL 4 DAY WHERE id = ?')->execute([(int)$gp['id']]);
+T::eq('ok', security_feed_health(security_geo_provider())['state'], 'refreshed weekly: not stale four days after the last refresh (stale after 72 hours applied to a weekly feed)');
+T::eq(336, security_feed_stale_hours(security_geo_provider()), 'stale after two refresh intervals at the least: 14 days');
+db()->prepare('UPDATE security_feed_providers SET last_success_at = NOW() - INTERVAL 15 DAY WHERE id = ?')->execute([(int)$gp['id']]);
+T::eq('stale', security_feed_health(security_geo_provider())['state'], 'stale after 15 days without a refresh');
+T::eq(24, security_feed_stale_hours(['stale_after_hours' => 24, 'refresh_minutes' => 60, 'min_refresh_minutes' => 60]), 'an hourly feed keeps its own 24-hour setting');
+db()->prepare('UPDATE security_feed_providers SET last_success_at = NOW() WHERE id = ?')->execute([(int)$gp['id']]);
+db()->prepare('UPDATE security_geo_datasets SET status = "held" WHERE id = ?')->execute([(int)$ga['id']]);
+T::eq('held', security_feed_health(security_geo_provider())['state'], 'a held dataset shows as held');
+db()->prepare('UPDATE security_geo_datasets SET status = "active" WHERE id = ?')->execute([(int)$ga['id']]);
+
 T::group('Destinations, trusted networks and VPN-only (3.113.0)');
 $xmlG = file_get_contents("{$FIX}/opnsense-26.7-home-sanitized.xml");
 $rules = fn(array $p) => array_values(array_map(fn($c) => $c['object'], array_filter($p['changes'] ?? [], fn($c) => ($c['kind'] ?? '') === 'rule')));

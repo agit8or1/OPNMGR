@@ -11,8 +11,8 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
-if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-17'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Updates in the maintenance window'); }
+if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-18'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Country dataset feed status'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,16 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.130.1',
+            'date' => '2026-12-18',
+            'type' => 'patch',
+            'title' => 'Country dataset feed status',
+            'changes' => [
+                'FIXED: The DB-IP country dataset showed "Not downloaded yet" with no entries on the threat feeds page, the dashboard, the Security Center and the security tools page although a dataset was downloaded and in use. Its versions are kept apart from other feeds\' and those pages did not look there',
+                'FIXED: A feed now counts as stale only after at least two of its refresh intervals without a successful refresh, so the weekly country dataset no longer shows as stale from the fourth day of every week',
+            ],
+        ],
         [
             'version' => '3.130.0',
             'date' => '2026-12-17',

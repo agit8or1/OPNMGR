@@ -380,6 +380,10 @@ if (!function_exists('dashboard_data')) {
                                    FROM security_feed_providers p LEFT JOIN security_feed_versions v ON v.provider_id = p.id AND v.status = "active"
                                   WHERE p.enabled = 1 ORDER BY p.name')->fetchAll(PDO::FETCH_ASSOC);
             foreach ($rows as $p) {
+                if ($p['entry_count'] === null && ($geo = security_feed_geo_version($p)) !== null && $geo['active']) {
+                    $p['entry_count'] = $geo['active']['entry_count'];   // the country dataset: number of ranges
+                    $p['activated_at'] = $geo['active']['activated_at'];
+                }
                 $h = security_feed_health($p, $p['entry_count'] !== null ? ['entry_count' => $p['entry_count'], 'activated_at' => $p['activated_at']] : null, (int)$p['held'] > 0);
                 $cache[] = ['id' => (int)$p['id'], 'name' => $p['name'], 'state' => $h['state'], 'label' => $h['label'] ?? ucfirst($h['state']),
                             'bad' => in_array($h['state'], ['failing', 'stale', 'failed', 'held'], true), 'last' => $p['last_success_at'],
