@@ -289,6 +289,10 @@ T::ok((int)db()->query("SELECT COUNT(*) FROM policy_assignments WHERE scope_type
 
 T::group('Dashboard inventory lists the profile beside each firewall (3.133.0)');
 require_once TEST_ROOT . '/inc/dashboard/data.php';
+// A firewall with no customer: no assignment can reach it.
+db()->prepare('INSERT INTO firewalls (hostname, hardware_id, ip_address, status) VALUES (?, ?, ?, "online")')
+    ->execute(['__sp_noprof_' . bin2hex(random_bytes(3)) . '.example', 'hw-sp-noprof-' . bin2hex(random_bytes(4)), '198.51.100.77']);
+$fwNone = (int)db()->lastInsertId();
 $_SESSION = $U['admin'];
 if (function_exists('scope_reset_cache')) { scope_reset_cache(); }
 $inv = dashboard_provider_inventory(new DashCtx([], $U['admin']['user_id']), ['page_size' => 100], ['q' => ''], []);
@@ -297,8 +301,8 @@ foreach ($inv['rows'] as $row) { $byId[(int)$row['id']] = $row; }
 $pr = $byId[$fw1]['profile'] ?? null;
 T::ok(is_array($pr) && $pr['id'] === $enh && $pr['name'] === 'Enhanced' && in_array($pr['tone'], ['success', 'info', 'warning', 'danger', 'neutral'], true) && $pr['label'] !== '',
       'a firewall with a profile: its name, link target and compliance (' . json_encode($pr) . ')');
-$noProf = array_filter($inv['rows'], fn($row) => $row['profile'] === null);
-T::ok((bool)$noProf || count($inv['rows']) === 0, 'a firewall without a profile has none');
+T::ok(array_key_exists($fwNone, $byId) && $byId[$fwNone]['profile'] === null, 'a firewall without a profile has none');
+db()->prepare('DELETE FROM firewalls WHERE id = ?')->execute([$fwNone]);
 $_SESSION = [];
 $js = (string)file_get_contents(TEST_ROOT . '/assets/js/dashboard/widgets.js');
 T::ok(str_contains($js, "var COLS_DEFAULT = ['status', 'firewall', 'profile',") && str_contains($js, "profile: { label: 'Security profile'"),
