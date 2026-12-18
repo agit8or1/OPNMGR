@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-17'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'CI scanner dependency updates'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Updates in the maintenance window'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,20 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.130.0',
+            'date' => '2026-12-17',
+            'type' => 'minor',
+            'title' => 'Updates in the maintenance window',
+            'changes' => [
+                'NEW: Firewall updates can wait for the weekly maintenance window of the firewall\'s site or customer. "Install in next window" on a firewall\'s Commands tab or for a selection on Fleet updates queues the update when the window opens; it waits across windows until it runs or is cancelled',
+                'NEW: Automatic updates in the window, off by default: switch them on for a firewall, a site or a customer (the most specific setting wins). Each window installs an available update once',
+                'NEW: Optional reboot inside the window, only when the update reports it needs one ("Please reboot." after a new base or kernel). A reboot that cannot happen before the window closes waits for the next one; the job completes when the firewall checks in again',
+                'Safeguards as for campaigns: online only, an update available, nothing else updating it, HA partners never together, at least 20 minutes of the window left (setting window_update_min_minutes). Runs from the existing five-minute fleet update job; no new cron line',
+                'FIXED: Editing a site or customer on the Customers page reset its maintenance window days to every day, and a customer window could not be limited to some days. Both forms now carry the days',
+                'CHANGED: The maintenance window forms no longer claim the weekly window mutes alerts; it never did (the Maintenance page does)',
+            ],
+        ],
         [
             'version' => '3.129.3',
             'date' => '2026-12-17',

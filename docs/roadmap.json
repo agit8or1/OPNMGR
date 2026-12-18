@@ -359,6 +359,13 @@
       "tests": ["tests/campaign_tick_test.php"]
     },
     {
+      "id": "updates.maintenance_window", "category": "updates", "title": "Updates in the weekly maintenance window, scheduled or automatic",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.130.0: jobs wait for the site's or customer's weekly window (timezone-aware, overnight windows); scheduled per firewall or for a Fleet updates selection, or automatic (opt-in per firewall, site or customer, off by default); reboot only when the update prints \"Please reboot.\" and the job allows it, only inside a window, confirmed by the next check-in. Campaign safeguards (online, update available, nothing else updating, HA one at a time, minimum time left). Driven by cron/fleet_update_dispatch.php. Integration-tested on a simulated fleet; no job has run on a real firewall, and neither production site has a window set.",
+      "implementation": ["inc/window_updates.php", "inc/window_updates_panel.php", "database/migrations/0081_window_updates.sql", "cron/fleet_update_dispatch.php", "fleet_updates.php"],
+      "tests": ["tests/window_updates_test.php"]
+    },
+    {
       "id": "updates.customer_checks", "category": "updates", "title": "Customer-side path checks gating each ring",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
       "note": "DNS, TCP and HTTPS checks from a probe; the real probe runs end to end against a local manager in CI. Opt-in per campaign; no probe is deployed.",

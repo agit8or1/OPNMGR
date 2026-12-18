@@ -8,6 +8,7 @@
  */
 require_once __DIR__ . '/inc/bootstrap.php';
 require_once __DIR__ . '/inc/customers.php';
+require_once __DIR__ . '/inc/window_updates.php';
 
 // Authorise BEFORE any output. inc/header.php was previously included first,
 // so the page shell was already on the wire by the time requireLogin() tried to
@@ -68,6 +69,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif (isset($_POST['add_customer']) || isset($_POST['edit_customer'])) {
         $editing = isset($_POST['edit_customer']);
         $result  = customer_save($_POST, $editing ? (int)$_POST['customer_id'] : null);
+        if ($result['ok']) {
+            wu_save_policy_from_post('customer', (int)$result['id'], $_POST);
+        }
 
         $message = $result['ok']
             ? '<div class="alert alert-success">Customer ' . ($editing ? 'updated' : 'added') . '.' . customers_location_note((string)($_POST['address'] ?? '')) . '</div>'
@@ -76,6 +80,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif (isset($_POST['add_site']) || isset($_POST['edit_site'])) {
         $editing = isset($_POST['edit_site']);
         $result  = site_save($_POST, $editing ? (int)$_POST['site_id'] : null);
+        if ($result['ok']) {
+            wu_save_policy_from_post('site', (int)$result['id'], $_POST);
+        }
 
         $message = $result['ok']
             ? '<div class="alert alert-success">Site ' . ($editing ? 'updated' : 'added') . '.' . customers_location_note((string)($_POST['address'] ?? '')) . '</div>'
@@ -198,6 +205,10 @@ require_once __DIR__ . '/inc/header.php';
                                     <input type="time" class="form-control" name="maintenance_window_end" aria-label="Maintenance window end">
                                 </div>
                             </div>
+                            <div class="col-12 small">
+                                <?php echo wu_days_fields('addDay', 'add-day'); ?>
+                                <?php echo wu_policy_fields('addWu', 'customer'); ?>
+                            </div>
                             <div class="col-md-3 d-flex align-items-end">
                                 <div class="form-check">
                                     <input class="form-check-input" type="checkbox" name="is_active" id="addActive" value="1" checked>
@@ -266,7 +277,7 @@ require_once __DIR__ . '/inc/header.php';
                                                         <?php if (!empty($st['address'])): ?><br><span class="text-muted ms-3"><?php echo htmlspecialchars($st['address']); ?></span><?php endif; ?></span>
                                                     <?php if ($can_manage): ?>
                                                     <button type="button" class="btn btn-link btn-sm p-0 ms-2" title="Edit site" aria-label="Edit site <?php echo htmlspecialchars($st['name']); ?>"
-                                                            data-site="<?php echo htmlspecialchars(json_encode(array_intersect_key($st, array_flip(['id', 'customer_id', 'name', 'code', 'address', 'timezone', 'notes', 'is_active', 'maintenance_window_start', 'maintenance_window_end'])))); ?>"
+                                                            data-site="<?php echo htmlspecialchars(json_encode(array_intersect_key($st, array_flip(['id', 'customer_id', 'name', 'code', 'address', 'timezone', 'notes', 'is_active', 'maintenance_window_start', 'maintenance_window_end', 'maintenance_window_days', 'window_auto_update', 'window_auto_reboot'])))); ?>"
                                                             data-edit-site="1"><i class="fa fa-pen"></i></button>
                                                     <?php endif; ?>
                                                     <?php if ($can_manage && (int)$st['firewall_count'] === 0): ?>
@@ -379,7 +390,9 @@ require_once __DIR__ . '/inc/header.php';
                             <span class="input-group-text">to</span>
                             <input type="time" class="form-control" id="editMwEnd" name="maintenance_window_end" aria-label="Maintenance window end">
                         </div>
-                        <div class="form-text">Used to suppress alerts during planned work.</div>
+                        <?php echo wu_days_fields('editDay', 'edit-day'); ?>
+                        <div class="form-text">Firewall updates can run in this window; it does not mute alerts, which the Maintenance page does.</div>
+                        <?php echo wu_policy_fields('editWu', 'customer'); ?>
                     </div>
                     <div class="mb-3 form-check">
                         <input class="form-check-input" type="checkbox" id="editIsActive" name="is_active" value="1">
@@ -425,7 +438,9 @@ require_once __DIR__ . '/inc/header.php';
                         <?php foreach (timezone_identifiers_list() as $tz): ?><option value="<?php echo htmlspecialchars($tz); ?>"><?php echo htmlspecialchars($tz); ?></option><?php endforeach; ?></select></div>
                     <div class="mb-3"><label class="form-label fw-bold">Default maintenance window</label>
                         <div class="input-group"><input type="time" class="form-control" id="siteMwStart" name="maintenance_window_start" aria-label="Window start">
-                        <span class="input-group-text">to</span><input type="time" class="form-control" id="siteMwEnd" name="maintenance_window_end" aria-label="Window end"></div></div>
+                        <span class="input-group-text">to</span><input type="time" class="form-control" id="siteMwEnd" name="maintenance_window_end" aria-label="Window end"></div>
+                        <?php echo wu_days_fields('siteDay', 'site-day'); ?>
+                        <?php echo wu_policy_fields('siteWu', 'site'); ?></div>
                     <div class="mb-3 form-check"><input class="form-check-input" type="checkbox" id="siteIsActive" name="is_active" value="1">
                         <label class="form-check-label" for="siteIsActive">Active</label></div>
                     <div class="mb-3"><label for="siteNotes" class="form-label fw-bold">Notes</label>
@@ -447,6 +462,8 @@ document.addEventListener('click', function (e) {
     var c = e.target.closest('[data-edit-customer]');
     if (c) { editCustomer(parseInt(c.getAttribute('data-edit-customer'), 10)); }
 });
+// Stored automatic-update policy (NULL, 0, 1) as the form's select value (3.130.0).
+function wuPolicy(v, unset) { return v === null || v === undefined || v === '' ? unset : (String(v) === '1' ? 'on' : 'off'); }
 function editSite(btn) {
     var d = JSON.parse(btn.getAttribute('data-site'));
     document.getElementById('siteId').value = d.id;
@@ -459,6 +476,12 @@ function editSite(btn) {
     document.getElementById('siteMwStart').value = (d.maintenance_window_start || '').substring(0, 5);
     document.getElementById('siteMwEnd').value = (d.maintenance_window_end || '').substring(0, 5);
     document.getElementById('siteIsActive').checked = String(d.is_active) === '1';
+    var sdays = d.maintenance_window_days ? String(d.maintenance_window_days).split(',') : [];
+    document.querySelectorAll('.site-day').forEach(function (c) { c.checked = sdays.indexOf(c.value) !== -1; });
+    if (document.getElementById('siteWuAuto')) {
+        document.getElementById('siteWuAuto').value = wuPolicy(d.window_auto_update, 'inherit');
+        document.getElementById('siteWuReboot').value = wuPolicy(d.window_auto_reboot, 'inherit');
+    }
     new bootstrap.Modal(document.getElementById('editSiteModal')).show();
 }
 
@@ -481,6 +504,12 @@ function editCustomer(customerId) {
             document.getElementById('editMwStart').value = (data.maintenance_window_start || '').substring(0, 5);
             document.getElementById('editMwEnd').value = (data.maintenance_window_end || '').substring(0, 5);
             document.getElementById('editIsActive').checked = String(data.is_active) === '1';
+            var cdays = data.maintenance_window_days ? String(data.maintenance_window_days).split(',') : [];
+            document.querySelectorAll('.edit-day').forEach(function (c) { c.checked = cdays.indexOf(c.value) !== -1; });
+            if (document.getElementById('editWuAuto')) {
+                document.getElementById('editWuAuto').value = wuPolicy(data.window_auto_update, 'off');
+                document.getElementById('editWuReboot').value = wuPolicy(data.window_auto_reboot, 'off');
+            }
 
             new bootstrap.Modal(document.getElementById('editCustomerModal')).show();
         })

@@ -251,6 +251,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_alert_policy']))
     }
 }
 
+// Updates in the maintenance window (3.130.0, inc/window_updates.php): schedule one, cancel it, or set this
+// firewall's automatic policy. All three require update.install, like the Update button.
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['window_update_action'])) {
+    require_once __DIR__ . '/inc/window_updates.php';
+    if (!csrf_verify($_POST['csrf'] ?? '')) {
+        $notice = 'CSRF verification failed.';
+    } elseif (!can('update.install')) {
+        $notice = 'You do not have permission to install updates.';
+    } else {
+        $op = (string)($_POST['wu_op'] ?? '');
+        $tri = fn($v) => match ((string)$v) { 'on' => true, 'off' => false, default => null };
+        if ($op === 'schedule') {
+            $r = wu_schedule($id, !empty($_POST['reboot_if_required']));
+            $notice = $r['ok'] ? 'Update scheduled for the next maintenance window.' : 'Not scheduled: ' . $r['error'];
+        } elseif ($op === 'cancel') {
+            $jobId = (int)($_POST['job_id'] ?? 0);
+            $own = db()->prepare('SELECT firewall_id FROM window_update_jobs WHERE id = ?');
+            $own->execute([$jobId]);
+            $r = (int)$own->fetchColumn() === $id ? wu_cancel($jobId) : ['ok' => false, 'error' => 'Job not found'];
+            $notice = $r['ok'] ? 'Maintenance-window update cancelled.' : 'Not cancelled: ' . $r['error'];
+        } elseif ($op === 'policy') {
+            wu_set_policy('firewall', $id, $tri($_POST['auto'] ?? ''), $tri($_POST['reboot'] ?? ''));
+            $notice = 'Automatic update policy saved.';
+        } else {
+            $notice = 'Unknown action.';
+        }
+    }
+}
+
 // Handle configuration updates
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_config'])) {
     // Check-in interval, customer, tags and allowed WebGUI IPs: this edits the
@@ -1141,6 +1170,7 @@ function connectViaOnDemandTunnel(firewallId) {
                         
                         <!-- Commands Tab -->
                         <div class="tab-pane fade" id="commands" role="tabpanel">
+                    <?php require_once __DIR__ . '/inc/window_updates_panel.php'; window_updates_panel($firewall, can('update.install')); ?>
                     
                     <!-- Command Log Section -->
                     <div class="row mb-4">
@@ -2813,6 +2843,11 @@ document.addEventListener('DOMContentLoaded', function() {
     // #vpn opens the VPN tab (linked from the VPN pages and the topology).
     if ((window.location.hash === '#vpn' || new URLSearchParams(window.location.search).has('s2s_peer') || new URLSearchParams(window.location.search).has('ipsec_peer')) && document.getElementById('vpn-tab')) {
         new bootstrap.Tab(document.getElementById('vpn-tab')).show();
+    }
+
+    // #commands opens the Commands tab (the maintenance-window update forms post back to it, 3.130.0).
+    if (window.location.hash === '#commands' && document.getElementById('commands-tab')) {
+        new bootstrap.Tab(document.getElementById('commands-tab')).show();
     }
 
     // Debug: Check if tab elements exist

@@ -8,6 +8,7 @@
  */
 require_once __DIR__ . '/inc/bootstrap.php';
 require_once __DIR__ . '/inc/customers.php';
+require_once __DIR__ . '/inc/window_updates.php';
 require_permission('customer.view');
 
 $canManage = can('customer.manage');
@@ -38,6 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($action === 'save') {
             $r = site_save($_POST, $siteId > 0 ? $siteId : null);
             if ($r['ok']) {
+                wu_save_policy_from_post('site', (int)$r['id'], $_POST);
                 $note = '';
                 if (trim((string)($_POST['address'] ?? '')) !== '') {
                     require_once __DIR__ . '/inc/firewall_location.php';
@@ -117,7 +119,7 @@ include __DIR__ . '/inc/header.php';
           <td class="text-end text-nowrap">
             <?php if ($canManage): ?>
             <button type="button" class="icon-button" aria-label="Edit site <?= $h($s['name']) ?>" title="Edit" data-bs-toggle="modal" data-bs-target="#siteModal"
-                    data-site="<?= $h(json_encode(array_intersect_key($s, array_flip(['id', 'customer_id', 'name', 'code', 'address', 'timezone', 'notes', 'is_active', 'maintenance_window_start', 'maintenance_window_end', 'maintenance_window_days'])))) ?>"
+                    data-site="<?= $h(json_encode(array_intersect_key($s, array_flip(['id', 'customer_id', 'name', 'code', 'address', 'timezone', 'notes', 'is_active', 'maintenance_window_start', 'maintenance_window_end', 'maintenance_window_days', 'window_auto_update', 'window_auto_reboot'])))) ?>"
                     data-site-form><i class="fas fa-pen" aria-hidden="true"></i></button>
             <?php if ($fwc === 0): ?>
             <form method="post" class="d-inline" data-confirm="Delete the site <?= $h($s['customer_name'] . ' / ' . $s['name']) ?>?" data-confirm-danger>
@@ -165,7 +167,8 @@ include __DIR__ . '/inc/header.php';
             <div class="form-check form-check-inline m-0"><input class="form-check-input s-day" type="checkbox" id="s-day<?= $di ?>" name="maintenance_window_days[]" value="<?= $di ?>"><label class="form-check-label" for="s-day<?= $di ?>"><?= $dn ?></label></div>
             <?php endforeach; ?>
           </div>
-          <div class="form-text">No day ticked means every day.</div></div>
+          <div class="form-text">No day ticked means every day. Firewall updates can run in this window (below, or from Fleet updates); it does not mute alerts, which the Maintenance page does.</div>
+          <?= wu_policy_fields('s-wu', 'site') ?></div>
         <div><label class="form-label" for="s-notes">Notes</label><textarea class="form-control" id="s-notes" name="notes" rows="2"></textarea></div>
         <div class="form-check"><input class="form-check-input" type="checkbox" id="s-active" name="is_active" value="1" checked><label class="form-check-label" for="s-active">Active</label></div>
       </div>
@@ -190,6 +193,11 @@ function siteForm(btn) {
   var days = d && d.maintenance_window_days ? String(d.maintenance_window_days).split(',') : [];
   document.querySelectorAll('.s-day').forEach(function (c) { c.checked = days.indexOf(c.value) !== -1; });
   document.getElementById('s-active').checked = d ? String(d.is_active) === '1' : true;
+  var pv = function (v) { return v === null || v === undefined || v === '' ? 'inherit' : (String(v) === '1' ? 'on' : 'off'); };
+  if (document.getElementById('s-wuAuto')) {
+    document.getElementById('s-wuAuto').value = d ? pv(d.window_auto_update) : 'inherit';
+    document.getElementById('s-wuReboot').value = d ? pv(d.window_auto_reboot) : 'inherit';
+  }
 }
 // Add site (no data-site) and each row's Edit button fill the form before the modal opens.
 document.querySelectorAll('[data-site-form]').forEach(function (b) {
