@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-18'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Unpublished profile changes shown'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Firewall overview redesign'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,19 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.132.0',
+            'date' => '2026-12-18',
+            'type' => 'minor',
+            'title' => 'Firewall overview redesign',
+            'changes' => [
+                'CHANGED: The firewall page leads with a summary (status and last check-in, OPNsense version and updates, agent, addresses, customer and site, security profile), then details and network beside the security profile and WAN interfaces, then performance charts (three per row on wide screens) and the agent. The tabs are one compact row',
+                'NEW: The firewall page shows the security profile that applies to it: where it is assigned, compliance, the revision it should have and the one applied, an open deployment and unpublished profile changes, with links to deploy and to Policy compliance',
+                'CHANGED: The firewall settings (check-in and speed test schedule, customer, site, tags, outbound and web GUI lockdowns) moved to a Settings tab; "Open firewall" (the secure tunnel) is a button in the page header',
+                'FIXED: WAN interfaces reported as "up" were shown with a red badge',
+                'FIXED: Removing a policy or profile assignment left its compliance row "pending" for good when it had never been applied',
+            ],
+        ],
         [
             'version' => '3.131.1',
             'date' => '2026-12-18',

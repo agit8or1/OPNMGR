@@ -1,0 +1,250 @@
+<?php
+/**
+ * Overview tab of firewall_details.php (3.132.0): a summary strip, identity and network details, the security profile
+ * (assigned, deployed, compliant), interfaces and the agent. Rendering only; every value is escaped here.
+ */
+
+require_once __DIR__ . '/health.php';   // timeAgo()
+
+if (!function_exists('fd_overview_data')) {
+    /** Everything the overview shows that the page does not already have. */
+    function fd_overview_data(array $firewall, array $agents): array
+    {
+        $id = (int)$firewall['id'];
+        $d = ['customer' => null, 'site' => null, 'profile' => null, 'compliance' => null, 'deployment' => null, 'pending' => null];
+        try {
+            if (!empty($firewall['customer_id'])) {
+                $q = db()->prepare('SELECT name FROM customers WHERE id = ?');
+                $q->execute([(int)$firewall['customer_id']]);
+                $d['customer'] = $q->fetchColumn() ?: null;
+            }
+            if (!empty($firewall['site_id'])) {
+                $q = db()->prepare('SELECT name FROM sites WHERE id = ?');
+                $q->execute([(int)$firewall['site_id']]);
+                $d['site'] = $q->fetchColumn() ?: null;
+            }
+        } catch (Throwable $e) {
+            // customers/sites absent: shown as not assigned
+        }
+        try {
+            require_once __DIR__ . '/security/profiles.php';
+            $p = security_profiles_for_firewalls([['id' => $id, 'customer_id' => $firewall['customer_id'] ?? null, 'site_id' => $firewall['site_id'] ?? null]])[$id] ?? null;
+            if ($p) {
+                $d['profile'] = $p;
+                $tid = (int)$p['template_id'];
+                $q = db()->prepare('SELECT s.compliance, s.last_applied_at, s.last_evaluated_at, s.out_of_band_changes, rd.revision AS desired, ra.revision AS applied
+                                      FROM policy_firewall_state s
+                                      LEFT JOIN policy_template_revisions rd ON rd.id = s.desired_revision_id
+                                      LEFT JOIN policy_template_revisions ra ON ra.id = s.last_applied_revision_id
+                                     WHERE s.firewall_id = ? AND s.template_id = ?');
+                $q->execute([$id, $tid]);
+                $d['compliance'] = $q->fetch(PDO::FETCH_ASSOC) ?: null;
+                $q = db()->prepare('SELECT d.id, d.status AS deployment_status, t.status, t.blockers, t.applied_at
+                                      FROM policy_deployment_targets t JOIN policy_deployments d ON d.id = t.deployment_id
+                                     WHERE t.firewall_id = ? AND d.template_id = ? ORDER BY t.id DESC LIMIT 1');
+                $q->execute([$id, $tid]);
+                $d['deployment'] = $q->fetch(PDO::FETCH_ASSOC) ?: null;
+                $d['pending'] = security_profile_pending_changes((int)$p['id']);
+            }
+        } catch (Throwable $e) {
+            error_log('firewall overview: profile for firewall ' . $id . ': ' . $e->getMessage());
+        }
+        return $d;
+    }
+
+    /** [label, tone] for a compliance state (the Security Center's wording). */
+    function fd_compliance_label(?string $state): array
+    {
+        return ['compliant' => ['Match', 'success'], 'exception' => ['Match (exception)', 'success'], 'drifted' => ['Drifted', 'warning'],
+                'pending' => ['Not applied yet', 'info'], 'conflict' => ['Conflict', 'danger'], 'invalid' => ['Invalid', 'danger'],
+                'unknown' => ['Unknown', 'neutral']][$state ?? 'unknown'] ?? ['Not evaluated yet', 'neutral'];
+    }
+
+    function fd_tile(string $label, string $valueHtml, string $metaHtml = '', string $tone = ''): string
+    {
+        return '<div class="col"><div class="kpi-tile fd-tile' . ($tone !== '' ? ' tone-' . $tone : '') . '"><div class="kpi-label">' . $label . '</div>'
+             . '<div class="fd-tile-value">' . $valueHtml . '</div>' . ($metaHtml !== '' ? '<div class="kpi-meta">' . $metaHtml . '</div>' : '') . '</div></div>';
+    }
+
+    /** The summary strip: status, platform, agent, addresses, customer, security profile. */
+    function fd_overview_summary_html(array $firewall, array $agents, array $d): string
+    {
+        $primary = $agents['primary'] ?? null;
+        $tiles = fd_tile_status($firewall, $primary) . fd_tile_platform($firewall) . fd_tile_agent($firewall, $primary)
+               . fd_tile_addresses($firewall, $primary) . fd_tile_customer($d) . fd_tile_profile($firewall, $d);
+        return '<div class="row row-cols-2 row-cols-md-3 row-cols-xl-6 g-2 mb-3 fd-summary" aria-label="Summary">' . $tiles . '</div>';
+    }
+
+    function fd_h($s): string
+    {
+        return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+    }
+
+    function fd_tile_status(array $firewall, ?array $primary): string
+    {
+        $status = (string)($firewall['agent_status'] ?? $firewall['status'] ?? 'unknown');
+        $tone = $status === 'online' ? 'success' : ($status === 'offline' ? 'danger' : 'warning');
+        $seen = $primary ? fd_seconds_ago((int)$primary['seconds_ago'])
+              : (!empty($firewall['last_checkin']) ? strip_tags((string)timeAgo($firewall['last_checkin'])) : 'never');
+        return fd_tile('Status', '<span class="status-badge tone-' . $tone . '">' . fd_h(ucfirst($status)) . '</span>', 'Last check-in ' . fd_h($seen),
+                       $tone === 'danger' ? 'danger' : '');
+    }
+
+    function fd_tile_platform(array $firewall): string
+    {
+        $platform = ($firewall['platform_family'] ?? '') === 'pfsense' ? 'pfSense' : 'OPNsense';
+        $ver = (string)($firewall['opnsense_version'] ?: ($firewall['platform_os_version'] ?: ($firewall['version'] ?? '')));
+        $upd = (int)($firewall['updates_available'] ?? 0) === 1;
+        $meta = $upd ? '<span class="text-warning">Update available</span>' : 'Up to date';
+        if ((int)($firewall['reboot_required'] ?? 0) === 1) {
+            $meta .= ' · <span class="text-warning">reboot required</span>';
+        }
+        return fd_tile(fd_h($platform), fd_h($ver !== '' ? $ver : 'Unknown'), $meta, $upd ? 'warning' : '');
+    }
+
+    function fd_tile_agent(array $firewall, ?array $primary): string
+    {
+        $av = (string)($primary['agent_version'] ?? $firewall['agent_version'] ?? '');
+        if ($av === '') {
+            return fd_tile('Agent', 'Not connected');
+        }
+        $upd = function_exists('isUpdateAvailable') && isUpdateAvailable($av);
+        return fd_tile('Agent', fd_h('v' . $av), $upd ? '<span class="text-warning">' . fd_h(LATEST_AGENT_VERSION) . ' available</span>' : 'Current');
+    }
+
+    function fd_tile_addresses(array $firewall, ?array $primary): string
+    {
+        $wan = (string)(($primary['wan_ip'] ?? null) ?: ($firewall['wan_ip'] ?? ''));
+        $lan = (string)(($primary['lan_ip'] ?? null) ?: ($firewall['lan_ip'] ?? ''));
+        return fd_tile('Addresses', '<span class="fd-mono">' . fd_h($wan !== '' ? $wan : '-') . '</span>',
+                       'LAN <span class="fd-mono">' . fd_h($lan !== '' ? $lan : '-') . '</span>' . (!empty($firewall['lan_network']) ? ' · ' . fd_h($firewall['lan_network']) : ''));
+    }
+
+    function fd_tile_customer(array $d): string
+    {
+        return fd_tile('Customer', fd_h($d['customer'] ?? 'Not assigned'), $d['site'] ? 'Site ' . fd_h($d['site']) : 'No site');
+    }
+
+    function fd_tile_profile(array $firewall, array $d): string
+    {
+        if (!$d['profile']) {
+            return fd_tile('Security profile', '<span class="text-muted">None</span>',
+                           can('security.profiles') ? '<a href="/security_profiles.php?firewall=' . (int)$firewall['id'] . '#deploy">Assign a profile</a>' : '');
+        }
+        [$cl, $ct] = fd_compliance_label($d['compliance']['compliance'] ?? null);
+        return fd_tile('Security profile', '<a href="/security_profile.php?id=' . (int)$d['profile']['id'] . '">' . fd_h($d['profile']['name']) . '</a>',
+                       '<span class="status-badge tone-' . $ct . '">' . fd_h($cl) . '</span>', in_array($ct, ['warning', 'danger'], true) ? $ct : '');
+    }
+
+    function fd_seconds_ago(int $s): string
+    {
+        if ($s < 90) { return $s . 's ago'; }
+        if ($s < 5400) { return round($s / 60) . ' min ago'; }
+        if ($s < 172800) { return round($s / 3600) . ' h ago'; }
+        return round($s / 86400) . ' days ago';
+    }
+
+    /** Identity and network, as a definition list in two groups. */
+    function fd_details_card_html(array $firewall, array $agents, array $d): string
+    {
+        $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+        $primary = $agents['primary'] ?? null;
+        $row = fn(string $k, ?string $v, bool $mono = false) => ($v === null || $v === '') ? ''
+            : '<dt>' . $k . '</dt><dd' . ($mono ? ' class="fd-mono"' : '') . '>' . $h($v) . '</dd>';
+        $tags = '';
+        if (!empty($firewall['tag_names'])) {
+            $names = array_map('trim', explode(',', (string)$firewall['tag_names']));
+            foreach ($names as $i => $n) {
+                $tags .= '<span class="status-badge tone-neutral">' . $h($n) . '</span> ';
+            }
+        }
+        $o = '<section class="card h-100" aria-labelledby="fd-details-h"><div class="card-header"><h2 class="section-title mb-0" id="fd-details-h">Details</h2></div>'
+           . '<div class="card-body"><div class="fd-details-grid"><div><h3 class="fd-group-title">Identity</h3><dl class="fd-dl mb-0">'
+           . $row('Hostname', (string)$firewall['hostname'])
+           . $row('Customer', $d['customer'] ?? 'Not assigned')
+           . $row('Site', $d['site'])
+           . $row('Hardware ID', (string)($firewall['hardware_id'] ?? ''), true)
+           . $row('Uptime', (string)($firewall['uptime'] ?? ''))
+           . $row('Last backup', !empty($firewall['last_backup_at']) ? strip_tags((string)timeAgo($firewall['last_backup_at'])) . (($firewall['last_backup_status'] ?? '') !== '' ? ' (' . $firewall['last_backup_status'] . ')' : '') : 'None yet')
+           . ($tags !== '' ? '<dt>Tags</dt><dd class="fd-tags">' . $tags . '</dd>' : '')
+           . '</dl></div><div><h3 class="fd-group-title">Network</h3><dl class="fd-dl mb-0">'
+           . $row('WAN IP', (string)(($primary['wan_ip'] ?? null) ?: ($firewall['wan_ip'] ?? '')), true)
+           . $row('WAN subnet', (string)($firewall['wan_netmask'] ?? ''), true)
+           . $row('WAN gateway', (string)($firewall['wan_gateway'] ?? ''), true)
+           . $row('DNS', trim(($firewall['wan_dns_primary'] ?? '') . (!empty($firewall['wan_dns_secondary']) ? ', ' . $firewall['wan_dns_secondary'] : ''), ', '), true)
+           . $row('LAN IP', (string)(($primary['lan_ip'] ?? null) ?: ($firewall['lan_ip'] ?? $firewall['ip_address'] ?? '')), true)
+           . $row('LAN network', (string)($firewall['lan_network'] ?? ''), true)
+           . $row('IPv6', (string)($firewall['ipv6_address'] ?? ''), true)
+           . '</dl></div></div></div></section>';
+        return $o;
+    }
+
+    /** Security profile: which one applies, whether it is deployed, and whether the firewall still matches it. */
+    function fd_profile_card_html(array $firewall, array $d): string
+    {
+        $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+        $id = (int)$firewall['id'];
+        $o = '<section class="card" aria-labelledby="fd-profile-h" id="security-profile"><div class="card-header d-flex align-items-center gap-2">'
+           . '<h2 class="section-title mb-0" id="fd-profile-h">Security profile</h2></div><div class="card-body">';
+        $p = $d['profile'];
+        if (!$p) {
+            $o .= '<p class="mb-2">No security profile applies to this firewall.</p><p class="small text-muted mb-' . (can('security.profiles') ? '2' : '0') . '">A profile is a ready-made set of protections (IP reputation, management lockdown, DNS filtering and others), deployed with a plan, approval, backup and automatic rollback.</p>';
+            if (can('security.profiles')) {
+                $o .= '<a class="btn btn-sm btn-primary" href="/security_profiles.php?firewall=' . $id . '#deploy"><i class="fas fa-shield-halved" aria-hidden="true"></i>Assign a profile</a>';
+            }
+            return $o . '</div></section>';
+        }
+        $c = $d['compliance'];
+        [$cl, $ct] = fd_compliance_label($c['compliance'] ?? null);
+        $scope = $p['assignment']['scope_type'] ?? '';
+        $via = ['customer' => 'assigned to the customer', 'site' => 'assigned to the site', 'firewall' => 'assigned to this firewall', 'global' => 'assigned to every firewall'][$scope] ?? 'assigned';
+        $o .= '<div class="d-flex flex-wrap align-items-baseline gap-2 mb-2"><a class="fw-semibold fs-6" href="/security_profile.php?id=' . (int)$p['id'] . '">' . $h($p['name']) . '</a>'
+            . '<span class="small text-muted">' . $h($via) . '</span></div>'
+            . '<dl class="fd-dl mb-2">'
+            . '<dt>Compliance</dt><dd><span class="status-badge tone-' . $ct . '">' . $h($cl) . '</span>'
+            . (!empty($c['out_of_band_changes']) ? ' <span class="small text-warning">changed on the firewall</span>' : '') . '</dd>'
+            . '<dt>Should have</dt><dd>' . ($c && $c['desired'] !== null ? 'revision ' . (int)$c['desired'] : '-') . '</dd>'
+            . '<dt>Applied</dt><dd>' . ($c && $c['applied'] !== null ? 'revision ' . (int)$c['applied'] . ($c['last_applied_at'] ? ', ' . $h(strip_tags((string)timeAgo($c['last_applied_at']))) : '') : '<span class="text-muted">never</span>') . '</dd>'
+            . ($c && $c['last_evaluated_at'] ? '<dt>Checked</dt><dd>' . $h(strip_tags((string)timeAgo($c['last_evaluated_at']))) . ' <span class="small text-muted">(from the latest backup)</span></dd>' : '')
+            . '</dl>';
+        $dep = $d['deployment'];
+        if ($dep && !in_array($dep['deployment_status'], ['cancelled', 'stopped', 'succeeded', 'completed'], true)) {
+            $blk = json_decode((string)($dep['blockers'] ?? ''), true);
+            $o .= '<div class="fd-callout fd-callout-' . ($blk ? 'warning' : 'info') . ' small mb-2">Deployment #' . (int)$dep['id'] . ': ' . $h(str_replace('_', ' ', (string)$dep['status']))
+                . ($blk ? '. ' . $h((string)$blk[0]) : '') . ' <a href="/policy_deploy.php?id=' . (int)$dep['id'] . '">Open the deployment</a></div>';
+        }
+        if ($d['pending']) {
+            $o .= '<div class="fd-callout fd-callout-warning small mb-2">The profile has unpublished changes (draft revision ' . (int)$d['pending']['draft_revision']
+                . '). <a href="/security_profile.php?id=' . (int)$p['id'] . '#unpublished">Review</a></div>';
+        }
+        $o .= '<div class="d-flex flex-wrap gap-2">';
+        if (can('security.profiles') && ($c['compliance'] ?? '') !== 'compliant') {
+            $o .= '<a class="btn btn-sm btn-primary" href="/security_profiles.php?firewall=' . $id . '#deploy">Deploy</a>';
+        }
+        $o .= '<a class="btn btn-sm btn-outline-secondary" href="/policy_compliance.php">Policy compliance</a></div>';
+        return $o . '</div></section>';
+    }
+
+    /** Interfaces with traffic counters; "up" and "active" are healthy. */
+    function fd_interfaces_card_html(array $ifaces): string
+    {
+        if (!$ifaces) {
+            return '';
+        }
+        $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+        $o = '<section class="card" aria-labelledby="fd-if-h"><div class="card-header"><h2 class="section-title mb-0" id="fd-if-h">WAN interfaces</h2></div>'
+           . '<ul class="list-group list-group-flush">';
+        foreach ($ifaces as $i) {
+            $st = strtolower((string)$i['status']);
+            $tone = in_array($st, ['up', 'active', 'online'], true) ? 'success' : (in_array($st, ['down', 'no carrier', 'offline'], true) ? 'danger' : 'neutral');
+            $o .= '<li class="list-group-item"><div class="d-flex justify-content-between align-items-center gap-2"><div><span class="fw-semibold">' . $h($i['interface_name']) . '</span>'
+                . (!empty($i['ip_address']) ? ' <span class="small text-muted fd-mono">' . $h($i['ip_address']) . '</span>' : '') . '</div>'
+                . '<span class="status-badge tone-' . $tone . '">' . $h($st !== '' ? $st : 'unknown') . '</span></div>'
+                . '<div class="small text-muted mt-1"><i class="fas fa-arrow-down me-1" aria-hidden="true"></i>' . number_format((float)$i['rx_bytes'] / 1073741824, 2) . ' GB received · '
+                . '<i class="fas fa-arrow-up me-1" aria-hidden="true"></i>' . number_format((float)$i['tx_bytes'] / 1073741824, 2) . ' GB sent'
+                . (((int)$i['rx_errors'] > 0 || (int)$i['tx_errors'] > 0) ? ' · <span class="text-warning">errors ' . number_format((int)$i['rx_errors']) . ' / ' . number_format((int)$i['tx_errors']) . '</span>' : '')
+                . '</div></li>';
+        }
+        return $o . '</ul></section>';
+    }
+}

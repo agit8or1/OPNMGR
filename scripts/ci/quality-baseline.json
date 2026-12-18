@@ -10,13 +10,13 @@
         "js": 17,
         "lines": 143279
     },
-    "duplicate_percent": 4.58,
+    "duplicate_percent": 4.54,
     "bundle_bytes": 398522,
     "oversized_files": {
         "agent_checkin.php": 1137,
         "api/ai_scan.php": 1430,
         "assets/js/dashboard/core.js": 1126,
-        "firewall_details.php": 4353,
+        "firewall_details.php": 4246,
         "firewalls.php": 1448,
         "inc/agent_auth.php": 1026,
         "inc/dashboard/data.php": 1620,

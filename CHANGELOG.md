@@ -6,6 +6,22 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.132.0
+**Released**: December 18, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
+
+### Changed
+- Firewall details overview reorganised (`inc/firewall_overview.php`): a summary strip (status and last check-in, OPNsense version and updates, agent, WAN/LAN addresses, customer and site, security profile); Details (identity and network) beside the security profile and WAN interfaces; performance charts, three per row on wide screens; the agent. The tabs are one compact row that scrolls on narrow screens.
+- The firewall's settings form moved to a **Settings** tab (saving returns to it); **Open firewall** (on-demand secure tunnel) moved to the page header.
+
+### Added
+- **Security profile** on the firewall overview: the profile that applies and where it is assigned, compliance, the revision it should have and the one last applied, an open deployment (with its blocker), unpublished profile changes, and links to deploy and to Policy compliance.
+
+### Fixed
+- WAN interfaces reported as `up` showed a red badge.
+- Removing an assignment that never reached a firewall left its compliance row as "pending" forever; the next evaluation now removes it (rows of templates that were applied stay, since their objects remain on the firewall).
+
+---
+
 ## Version 3.131.1
 **Released**: December 18, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
 

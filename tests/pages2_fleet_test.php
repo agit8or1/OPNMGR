@@ -212,8 +212,14 @@ $b = $r['body'];
 T::ok(str_contains($b, htmlspecialchars($fd['hostname'])), 'the page renders for an administrator');
 T::ok(str_contains($b, '255.255.255.240') && str_contains($b, '198.51.100.33') && str_contains($b, '192.0.2.54'), 'reported WAN mask, gateway and DNS are shown');
 T::ok(str_contains($b, '192.168.50.0/24'), 'the reported LAN network is shown');
-T::ok(str_contains($b, 'igc0') && str_contains($b, 'RX: 2.00 GB') && str_contains($b, 'Errors: RX 3 / TX 0'), 'WAN interface traffic and errors are shown');
-T::ok(str_contains($b, 'Update Available'), 'an old primary agent is offered an update');
+T::ok(str_contains($b, 'igc0') && str_contains($b, '2.00 GB received') && str_contains($b, 'errors 3 / 0'), 'WAN interface traffic and errors are shown');
+require_once TEST_ROOT . '/inc/agent_version.php';
+T::ok(str_contains($b, 'Update agent to ' . LATEST_AGENT_VERSION) && str_contains($b, LATEST_AGENT_VERSION . ' available'), 'an old primary agent is offered an update');
+// 3.132.0 layout: summary first, settings on their own tab, the security profile on the overview.
+T::ok(strpos($b, 'aria-label="Summary"') < strpos($b, 'id="fd-details-h"') && strpos($b, 'id="fd-details-h"') < strpos($b, 'id="trafficChart"'),
+      'the overview leads with the summary and details, then the charts');
+T::ok(str_contains($b, 'id="settings-tab"') && strpos($b, 'name="checkin_interval"') > strpos($b, 'id="settings" role="tabpanel"'), 'the settings form is on the Settings tab');
+T::ok(str_contains($b, 'id="security-profile"') && str_contains($b, 'No security profile applies to this firewall'), 'the overview says which security profile applies (none here)');
 T::ok(str_contains($b, 'Port scan from 203.0.113.9') && str_contains($b, '{&quot;kind&quot;:&quot;brute force&quot;}'), 'flagged threats are listed, structured ones as JSON');
 T::ok(str_contains($b, 'report #' . $rep), 'each threat links to its report');
 T::ok((bool)preg_match('#Blocked Attempts</h2>\s*<h2[^>]*>5</h2>#', $b), 'blocked attempts are counted once per scan (5, not 10 for two logs)');

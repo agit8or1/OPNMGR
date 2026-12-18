@@ -415,6 +415,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_config'])) {
             if (isset($policy_warning) && $policy_warning !== '') {
                 $redirect .= '&policy_warn=' . urlencode($policy_warning);
             }
+            $redirect .= '#settings';   // the form is on the Settings tab (3.132.0)
             header('Location: ' . $redirect);
             exit;
         } catch (RuntimeException $e) {
@@ -436,6 +437,14 @@ include __DIR__ . '/inc/header.php';
                     <a href="/firewalls.php" class="btn btn-outline-secondary btn-sm">
                         <i class="fas fa-arrow-left me-1"></i>Back to Firewalls
                     </a>
+                    <?php if (isset($agents['primary']) && $agents['primary']['status'] === 'online'): ?>
+                    <button data-fd-click="connectViaOnDemandTunnel" data-id="<?php echo (int)$firewall['id']; ?>" class="btn btn-success btn-sm"
+                            title="Encrypted on-demand SSH tunnel to the firewall's web interface; no exposed ports, closes after 30 minutes">
+                        <i class="fas fa-up-right-from-square me-1" aria-hidden="true"></i>Open firewall
+                    </button>
+                    <?php else: ?>
+                    <button class="btn btn-outline-secondary btn-sm" disabled title="The agent must be online to open a tunnel"><i class="fas fa-link-slash me-1" aria-hidden="true"></i>Open firewall</button>
+                    <?php endif; ?>
                     <?php if (can('security.emergency_block')): ?><a href="/security_emergency.php?firewall_id=<?php echo (int)$firewall['id']; ?>" class="btn btn-outline-danger btn-sm"><i class="fas fa-ban me-1" aria-hidden="true"></i>Emergency block</a><?php endif; ?>
                     <a href="firewall_edit.php?id=<?php echo $firewall['id']; ?>" class="btn btn-warning btn-sm">
                         <i class="fas fa-edit me-1"></i>Edit
@@ -447,7 +456,7 @@ include __DIR__ . '/inc/header.php';
                         <i class="fas fa-sync me-1"></i>Reset Agent
                     </button>
                 </div>
-                <p class="page-description">Firewall details: status, telemetry, backups, analysis, network tools, VPN, command log, security and alert policy.</p></div>
+                <p class="page-description">Status, performance, backups, network tools, VPN, commands, security and alerts for this firewall.</p></div>
 
             <?php if (firewall_never_checked_in($firewall, $agents)): ?>
             <div class="alert alert-warning" role="status" id="pendingEnrol">
@@ -538,6 +547,11 @@ include __DIR__ . '/inc/header.php';
                                 <i class="fas fa-bell me-2"></i>Alerts
                             </button>
                         </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="settings-tab" data-bs-toggle="tab" data-bs-target="#settings" type="button" role="tab">
+                                <i class="fas fa-sliders me-2"></i>Settings
+                            </button>
+                        </li>
                         <?php if (can('config.search')): ?>
                         <li class="nav-item" role="presentation">
                             <!-- policy.rules_ui: read-only rule viewer, a page of its own (parsing a backup on every details load is wasted work). -->
@@ -553,16 +567,21 @@ include __DIR__ . '/inc/header.php';
                         <!-- Overview Tab -->
                         <div class="tab-pane fade show active" id="overview" role="tabpanel">
                     
-                    <!-- System Statistics -->
-                    <div class="row mb-4">
-                        <div class="col-12">
-                            <div class="card p-4 border border-secondary">
-                                <div class="d-flex justify-content-between align-items-center mb-3">
-                                    <h2 class="h6 fw-bold mb-0 text-xl">
-                                        <i class="fas fa-chart-area me-2"></i>System Statistics
-                                    </h2>
+                    <?php require_once __DIR__ . '/inc/firewall_overview.php'; $fdo = fd_overview_data($firewall, $agents); ?>
+                    <?php echo fd_overview_summary_html($firewall, $agents, $fdo); ?>
+                    <div class="row g-3 mb-3 fd-cols">
+                        <div class="col-xl-7"><?php echo fd_details_card_html($firewall, $agents, $fdo); ?></div>
+                        <div class="col-xl-5 vstack gap-3"><?php echo fd_profile_card_html($firewall, $fdo); ?><?php echo fd_interfaces_card_html($wan_stats); ?></div>
+                    </div>
+
+                    <!-- Performance -->
+                    <div class="mb-3">
+                        <div>
+                            <div class="card fd-perf">
+                                <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                    <h2 class="section-title mb-0">Performance</h2>
                                     <div>
-                                        <label for="timeFrameSelect" class="text-muted me-2 text-md">Time Frame:</label>
+                                        <label for="timeFrameSelect" class="text-muted me-2 small">Time frame</label>
                                         <select id="timeFrameSelect" class="form-select form-select-sm d-inline-block w-auto" data-fd-change="updateCharts">
                                             <option value="1">1 Hour</option>
                                             <option value="4">4 Hours</option>
@@ -576,7 +595,7 @@ include __DIR__ . '/inc/header.php';
                                 
                                 <div class="row">
                                     <!-- Traffic Graph -->
-                                    <div class="col-md-6 mb-3">
+                                    <div class="col-md-6 col-xxl-4 mb-3">
                                         <div class="p-3 rounded">
                                             <h2 class="h6 text-muted mb-2 text-md">
                                                 <i class="fas fa-network-wired me-1"></i> WAN Traffic <span id="trafficTimeLabel"></span>
@@ -613,7 +632,7 @@ include __DIR__ . '/inc/header.php';
                                     </div>
                                     
                                     <!-- CPU Graph -->
-                                    <div class="col-md-6 mb-3">
+                                    <div class="col-md-6 col-xxl-4 mb-3">
                                         <div class="p-3 rounded">
                                             <h2 class="h6 text-muted mb-2 text-md">
                                                 <i class="fas fa-microchip me-1"></i> CPU Usage
@@ -635,7 +654,7 @@ include __DIR__ . '/inc/header.php';
                                     </div>
                                     
                                     <!-- Memory Graph -->
-                                    <div class="col-md-6 mb-3">
+                                    <div class="col-md-6 col-xxl-4 mb-3">
                                         <div class="p-3 rounded">
                                             <h2 class="h6 text-muted mb-2 text-md">
                                                 <i class="fas fa-memory me-1"></i> Memory Usage
@@ -657,7 +676,7 @@ include __DIR__ . '/inc/header.php';
                                     </div>
                                     
                                     <!-- Disk Graph -->
-                                    <div class="col-md-6 mb-3">
+                                    <div class="col-md-6 col-xxl-4 mb-3">
                                         <div class="p-3 rounded">
                                             <h2 class="h6 text-muted mb-2 text-md">
                                                 <i class="fas fa-hdd me-1"></i> Disk Usage
@@ -679,7 +698,7 @@ include __DIR__ . '/inc/header.php';
                                     </div>
                                     
                                     <!-- Latency Graph -->
-                                    <div class="col-md-6 mb-3">
+                                    <div class="col-md-6 col-xxl-4 mb-3">
                                         <div class="p-3 rounded">
                                             <h2 class="h6 text-muted mb-2 text-md">
                                                 <i class="fas fa-stopwatch me-1"></i> Latency (ms) <span id="latencyTimeLabel" class="text-muted small"></span>
@@ -701,7 +720,7 @@ include __DIR__ . '/inc/header.php';
                                     </div>
                                     
                                     <!-- SpeedTest Graph -->
-                                    <div class="col-md-6 mb-3">
+                                    <div class="col-md-6 col-xxl-4 mb-3">
                                         <div class="p-3 rounded">
                                             <div class="d-flex justify-content-between align-items-center mb-2">
                                                 <h2 class="h6 text-muted mb-0 text-md">
@@ -746,169 +765,34 @@ include __DIR__ . '/inc/header.php';
                             </div>
                         </div>
                     </div>
-                    
-                    <!-- Basic Information -->
-                    <div class="row mb-4">
-                        <div class="col-md-12">
-                            <div class="card p-4 border border-secondary">
-                                <h2 class="h6 fw-bold mb-3 text-xl">Basic Information</h2>
-                                <div class="row">
-                                    <div class="col-md-6">
-                                        <div class="mb-2">
-                                            <strong>Hostname:</strong>
-                                            <span><?php echo htmlspecialchars($firewall['hostname']); ?></span>
-                                        </div>
-                                        <div class="mb-2">
-                                            <strong>IP Address:</strong>
-                                            <span><?php echo htmlspecialchars($firewall['wan_ip'] ?? 'N/A'); ?></span>
-                                        </div>
-                                        <div class="mb-2">
-                                            <strong>Hardware ID:</strong>
-                                            <span><?php echo htmlspecialchars($firewall['hardware_id'] ?? 'Not set'); ?></span>
-                                        </div>
-                                        <div class="mb-2">
-                                            <strong>Customer:</strong>
-                                            <span><?php echo htmlspecialchars($firewall['customer_name'] ?: 'N/A'); ?><?php
-                                                if (!empty($firewall['site_id'])) {
-                                                    $sn = db()->prepare('SELECT name FROM sites WHERE id = ?');
-                                                    $sn->execute([(int)$firewall['site_id']]);
-                                                    $snv = $sn->fetchColumn();
-                                                    if ($snv !== false) { echo ' / ' . htmlspecialchars((string)$snv); }
-                                                } ?></span>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <div class="mb-2">
-                                            <strong>Status:</strong>
-                                            <?php
-                                            $status = $firewall['agent_status'] ?? $firewall['status'] ?? 'unknown';
-                                            $status_class = $status === 'online' ? 'text-success' : ($status === 'offline' ? 'text-danger' : 'text-warning');
-                                            ?>
-                                            <span class="<?php echo $status_class; ?> fw-bold text-xl"><?php echo htmlspecialchars(ucfirst($status)); ?></span>
-                                        </div>
-                                        <div class="mb-2">
-                                            <strong>Version:</strong>
-                                            <span><?php echo htmlspecialchars($firewall['agent_version'] ?? $firewall['version'] ?? 'N/A'); ?></span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <!-- Agent Information -->
-                    <div class="row mb-4">
-                        <div class="col-md-12">
-                            <div class="card p-4 border border-secondary">
-                                <h2 class="h6 fw-bold mb-3 text-xl">Agent Information</h2>
-                                <div class="row">
-                                    <div class="col-md-6">
-                                        <?php if (isset($agents['primary'])): 
+
+                    <!-- Agent -->
+                    <section class="card mb-3" aria-labelledby="fd-agent-h">
+                        <div class="card-header"><h2 class="section-title mb-0" id="fd-agent-h">Agent</h2></div>
+                        <div class="card-body"><div class="row g-3">
+                            <div class="col-lg-6">
+                                        <?php if (isset($agents['primary'])):
                                             $primary = $agents['primary'];
-                                            $status_class = $primary['status'] === 'online' ? 'success' : 'danger';
-                                            $status_dot = $primary['status'] === 'online' ? '●' : '○';
-                                        ?>
-                                        <div class="mb-3">
-                                            <strong>
-                                                <span class="text-<?php echo $status_class; ?>"><?php echo $status_dot; ?></span>
-                                                Primary Agent:
-                                            </strong><br>
-                                            <span>Version: <?php echo htmlspecialchars($primary['agent_version']); ?></span>
-                                            <?php
                                             $update_available = isUpdateAvailable($primary['agent_version']);
-                                            if ($update_available):
-                                            ?>
-                                                <span class="badge bg-warning text-white ms-2 text-xs">
-                                                    <i class="fa fa-arrow-circle-up"></i> Update Available (<?php echo LATEST_AGENT_VERSION; ?>)
-                                                </span>
-                                            <?php else: ?>
-                                                <span class="badge bg-success ms-2 text-xs">
-                                                    <i class="fa fa-check-circle"></i> Up to date
-                                                </span>
-                                            <?php endif; ?>
-                                            <br>
-                                            <small class="text-muted">Last checkin: <?php echo $primary['seconds_ago']; ?>s ago</small>
-                                            <?php if ($update_available): ?>
-                                                <br>
-                                                <button class="btn btn-sm btn-warning mt-2" data-fd-click="updateAgent" data-id="<?php echo (int)$id; ?>">
-                                                    <i class="fa fa-refresh"></i> Update Agent to <?php echo LATEST_AGENT_VERSION; ?>
-                                                </button>
-                                            <?php endif; ?>
-                                        </div>
+                                        ?>
+                                        <dl class="fd-dl mb-3">
+                                            <dt>Status</dt><dd><span class="status-badge tone-<?php echo $primary['status'] === 'online' ? 'success' : 'danger'; ?>"><?php echo htmlspecialchars(ucfirst((string)$primary['status'])); ?></span></dd>
+                                            <dt>Version</dt><dd>v<?php echo htmlspecialchars($primary['agent_version']); ?>
+                                                <?php if ($update_available): ?><span class="status-badge tone-warning ms-1"><?php echo htmlspecialchars(LATEST_AGENT_VERSION); ?> available</span>
+                                                <?php else: ?><span class="status-badge tone-success ms-1">Current</span><?php endif; ?></dd>
+                                            <dt>Last check-in</dt><dd><?php echo htmlspecialchars(fd_seconds_ago((int)$primary['seconds_ago'])); ?></dd>
+                                            <dt>Check-in every</dt><dd><?php echo (int)($firewall['checkin_interval'] ?? 120); ?> seconds <a class="small ms-1" href="#settings" data-bs-toggle="tab" data-bs-target="#settings">change</a></dd>
+                                        </dl>
+                                        <?php if ($update_available): ?>
+                                        <button class="btn btn-sm btn-warning" data-fd-click="updateAgent" data-id="<?php echo (int)$id; ?>">
+                                            <i class="fas fa-arrows-rotate me-1" aria-hidden="true"></i>Update agent to <?php echo htmlspecialchars(LATEST_AGENT_VERSION); ?>
+                                        </button>
+                                        <?php endif; ?>
                                         <?php else: ?>
-                                        <div class="mb-3">
-                                            <strong><span class="text-danger">○</span> Primary Agent:</strong><br>
-                                            <span>Not connected</span>
-                                        </div>
+                                        <p class="mb-0"><span class="status-badge tone-danger">Not connected</span> No agent has checked in for this firewall.</p>
                                         <?php endif; ?>
-                                        
-                                        <div class="mb-2">
-                                            <strong>WAN IP:</strong>
-                                            <span><?php echo htmlspecialchars(($agents['primary']['wan_ip'] ?? $firewall['wan_ip']) ?? 'N/A'); ?></span>
-                                        </div>
-                                        <?php if (!empty($firewall['wan_netmask']) || !empty($firewall['wan_gateway'])): ?>
-                                        <div class="mb-2">
-                                            <strong>WAN Subnet:</strong>
-                                            <span><?php echo htmlspecialchars($firewall['wan_netmask'] ?? 'N/A'); ?></span>
-                                        </div>
-                                        <div class="mb-2">
-                                            <strong>WAN Gateway:</strong>
-                                            <span><?php echo htmlspecialchars($firewall['wan_gateway'] ?? 'N/A'); ?></span>
-                                        </div>
-                                        <div class="mb-2">
-                                            <strong>WAN DNS Primary:</strong>
-                                            <span><?php echo htmlspecialchars($firewall['wan_dns_primary'] ?? 'N/A'); ?></span>
-                                        </div>
-                                        <?php if (!empty($firewall['wan_dns_secondary'])): ?>
-                                        <div class="mb-2">
-                                            <strong>WAN DNS Secondary:</strong>
-                                            <span><?php echo htmlspecialchars($firewall['wan_dns_secondary']); ?></span>
-                                        </div>
-                                        <?php endif; ?>
-                                        <?php endif; ?>
-                                        <div class="mb-2">
-                                            <strong>LAN IP:</strong>
-                                            <span><?php echo htmlspecialchars(($agents['primary']['lan_ip'] ?? $firewall['lan_ip'] ?? $firewall['ip_address']) ?? 'N/A'); ?></span>
-                                        </div>
-                                        <?php if (!empty($firewall['lan_netmask']) || !empty($firewall['lan_network'])): ?>
-                                        <div class="mb-2">
-                                            <strong>LAN Subnet:</strong>
-                                            <span><?php echo htmlspecialchars($firewall['lan_netmask'] ?? 'N/A'); ?></span>
-                                        </div>
-                                        <div class="mb-2">
-                                            <strong>LAN Network:</strong>
-                                            <span><?php echo htmlspecialchars($firewall['lan_network'] ?? 'N/A'); ?></span>
-                                        </div>
-                                        <?php endif; ?>
-                                        <?php if (!empty($wan_stats)): ?>
-                                        <div class="mt-3 pt-3 border-top-subtle">
-                                            <strong class="d-block mb-2"><i class="fas fa-ethernet me-1"></i> Interface Status:</strong>
-                                            <?php foreach ($wan_stats as $iface): ?>
-                                            <div class="mb-2 p-2 rounded fd-iface">
-                                                <div class="d-flex justify-content-between align-items-center">
-                                                    <span class="fw-bold"><?php echo htmlspecialchars($iface['interface_name']); ?></span>
-                                                    <span class="badge <?php echo ($iface['status'] === 'active') ? 'bg-success' : 'bg-danger'; ?>">
-                                                        <?php echo htmlspecialchars($iface['status']); ?>
-                                                    </span>
-                                                </div>
-                                                <?php if (!empty($iface['ip_address'])): ?>
-                                                <small><?php echo htmlspecialchars($iface['ip_address']); ?></small>
-                                                <?php endif; ?>
-                                                <div class="d-flex justify-content-between mt-1 text-xs">
-                                                    <span class="text-success"><i class="fas fa-arrow-down me-1"></i>RX: <?php echo number_format($iface['rx_bytes'] / 1073741824, 2); ?> GB</span>
-                                                    <span class="text-primary"><i class="fas fa-arrow-up me-1"></i>TX: <?php echo number_format($iface['tx_bytes'] / 1073741824, 2); ?> GB</span>
-                                                </div>
-                                                <?php if ($iface['rx_errors'] > 0 || $iface['tx_errors'] > 0): ?>
-                                                <div class="text-warning mt-1 text-xs">
-                                                    <i class="fas fa-exclamation-triangle me-1"></i>Errors: RX <?php echo number_format($iface['rx_errors']); ?> / TX <?php echo number_format($iface['tx_errors']); ?>
-                                                </div>
-                                                <?php endif; ?>
-                                            </div>
-                                            <?php endforeach; ?>
-                                        </div>
-                                        <?php endif; ?>
-                                    </div>
-                                    <div class="col-md-6">
+                            </div>
+                            <div class="col-lg-6">
                                         <div class="mb-3 fd-callout fd-callout-info">
                                             <strong><i class="fas fa-wrench"></i> Agent Maintenance:</strong><br>
                                             <small>Fix, update, or reinstall the agent via SSH</small><br>
@@ -972,50 +856,28 @@ include __DIR__ . '/inc/header.php';
                                             Set this manager's URL in Settings to show a reinstall command.
                                         </div>
                                         <?php endif; ?>
-                                    </div>
-                                </div>
                             </div>
-                        </div>
-                    </div>
-                    
-                    <!-- On-Demand Secure Tunnel Connection -->
-                    <div class="row mb-4">
-                        <div class="col-md-12">
-                            <div class="card p-4 border-success fd-tunnel-card">
-                                <div class="row align-items-center">
-                                    <div class="col-md-8">
-                                        <h2 class="h6 fw-bold mb-2 text-xl">
-                                            <i class="fas fa-link me-2 fd-tone-success"></i>Secure SSH Tunnel Access
-                                        </h2>
-                                        <p class="mb-0 text-md">
-                                            <i class="fas fa-check me-1 fd-tone-success"></i>Encrypted on-demand tunnel to firewall web interface
-                                        </p>
-                                        <small class="text-muted d-block mt-1">
-                                            <i class="fas fa-shield-alt me-1"></i>No exposed ports • Session timeout: 30 minutes • Automatic cleanup
-                                        </small>
-                                    </div>
-                                    <div class="col-md-4 text-end">
-                                        <?php if (isset($agents['primary']) && $agents['primary']["status"] == "online"): ?>
-                                            <button data-fd-click="connectViaOnDemandTunnel" data-id="<?php echo (int)$firewall["id"]; ?>"
-                                               class="btn btn-success btn-lg">
-                                                <i class="fas fa-link me-2"></i>Open Firewall
-                                            </button>
-                                        <?php else: ?>
-                                            <button class="btn btn-secondary btn-lg" disabled title="Primary agent must be online">
-                                                <i class="fas fa-unlink me-2"></i>Unavailable
-                                            </button>
-                                        <?php endif; ?>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                        </div></div>
+                    </section>
+<script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
+                                            (function () {
+                                              var c = document.getElementById('d_customer_id'), s = document.getElementById('d_site_id');
+                                              if (!c || !s) return;
+                                              function sync() { Array.prototype.forEach.call(s.options, function (o) {
+                                                if (o.value === '0') return; var m = c.value === '0' || o.dataset.customer === c.value; o.hidden = !m; if (!m && o.selected) s.value = '0'; }); }
+                                              c.addEventListener('change', sync); sync();
+                                            })();
+                                            </script>
+                        </div><!-- End Overview Tab -->
 
+                        <!-- Settings Tab (3.132.0: moved off the overview) -->
+                        <div class="tab-pane fade" id="settings" role="tabpanel" aria-labelledby="settings-tab">
                     <!-- Configuration -->
                     <div class="row">
                         <div class="col-md-12">
-                            <div class="card p-4 border border-secondary">
-                                <h2 class="h6 fw-bold mb-3 text-xl">Configuration</h2>
+                            <div class="card p-4">
+                                <h2 class="h6 fw-bold mb-3 text-xl">Settings</h2>
+                                <p class="small text-muted mb-3">Check-in and speed test schedule, customer, site and tags, and the outbound and web GUI lockdowns.</p>
                                 <form method="post">
                                     <input type="hidden" name="csrf" value="<?php echo csrf_token(); ?>">
                                     <div class="row">
@@ -1067,15 +929,7 @@ include __DIR__ . '/inc/header.php';
                                                 </select>
                                                 <small>Optional. The site's address places the firewall on the map.</small>
                                             </div>
-                                            <script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
-                                            (function () {
-                                              var c = document.getElementById('d_customer_id'), s = document.getElementById('d_site_id');
-                                              if (!c || !s) return;
-                                              function sync() { Array.prototype.forEach.call(s.options, function (o) {
-                                                if (o.value === '0') return; var m = c.value === '0' || o.dataset.customer === c.value; o.hidden = !m; if (!m && o.selected) s.value = '0'; }); }
-                                              c.addEventListener('change', sync); sync();
-                                            })();
-                                            </script>
+                                            
                                         </div>
                                         <div class="col-md-4">
                                             <div class="mb-3">
@@ -1159,14 +1013,13 @@ function connectViaOnDemandTunnel(firewallId) {
 
                                     </div>
                                     <button type="submit" name="update_config" class="btn btn-primary">
-                                        <i class="fas fa-save me-1"></i>Update Configuration
+                                        <i class="fas fa-save me-1" aria-hidden="true"></i>Save settings
                                     </button>
                                 </form>
                             </div>
                         </div>
                     </div>
-                    
-                        </div><!-- End Overview Tab -->
+                        </div><!-- End Settings Tab -->
                         
                         <!-- Commands Tab -->
                         <div class="tab-pane fade" id="commands" role="tabpanel">
@@ -2849,6 +2702,11 @@ document.addEventListener('DOMContentLoaded', function() {
     if (window.location.hash === '#commands' && document.getElementById('commands-tab')) {
         new bootstrap.Tab(document.getElementById('commands-tab')).show();
     }
+    // #settings, #security, #backups, #alertpolicy open their tab (3.132.0: the settings form posts back to #settings).
+    ['settings', 'security', 'backups', 'alertpolicy'].forEach(function (t) {
+        var btn = document.querySelector('[data-bs-target="#' + t + '"]');
+        if (window.location.hash === '#' + t && btn) { new bootstrap.Tab(btn).show(); }
+    });
 
     // Debug: Check if tab elements exist
     const aiTab = document.getElementById('ai');

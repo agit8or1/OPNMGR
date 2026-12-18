@@ -95,6 +95,13 @@ if (!function_exists('policy_evaluate_compliance')) {
                 $store($tid, $e['revision_id'], 'pending', 0, $detail);
             }
         }
+        // 3.132.0: a template no longer assigned to this firewall that never reached it leaves no state behind (its row
+        // stayed "pending" forever after the assignment was removed). One that was applied keeps its row: its objects
+        // are still on the firewall until another plan removes them.
+        $keep = array_map('intval', array_keys($out));
+        $del = 'DELETE FROM policy_firewall_state WHERE firewall_id = ? AND last_applied_revision_id IS NULL'
+             . ($keep ? ' AND template_id NOT IN (' . implode(',', array_fill(0, count($keep), '?')) . ')' : '');
+        db()->prepare($del)->execute(array_merge([$firewallId], $keep));
         return $out;
     }
 }
