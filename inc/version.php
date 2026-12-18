@@ -63,6 +63,16 @@ function getChangelogEntries($limit = 10) {
             ],
         ],
         [
+            'version' => '3.130.1',
+            'date' => '2026-12-18',
+            'type' => 'patch',
+            'title' => 'Country dataset feed status',
+            'changes' => [
+                'FIXED: The DB-IP country dataset showed "Not downloaded yet" with no entries on the threat feeds page, the dashboard, the Security Center and the security tools page although a dataset was downloaded and in use. Its versions are kept apart from other feeds\' and those pages did not look there',
+                'FIXED: A feed now counts as stale only after at least two of its refresh intervals without a successful refresh, so the weekly country dataset no longer shows as stale from the fourth day of every week',
+            ],
+        ],
+        [
             'version' => '3.130.0',
             'date' => '2026-12-17',
             'type' => 'minor',

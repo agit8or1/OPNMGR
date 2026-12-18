@@ -18,6 +18,15 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.130.1
+**Released**: December 18, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
+
+### Fixed
+- The DB-IP IP to Country Lite dataset showed "Not downloaded yet" and no entries on the threat feeds page, the dashboard feed widget, the Security Center and the security tools page, although a dataset was downloaded and in use. The country dataset is versioned in `security_geo_datasets`, which those pages did not read; `security_feed_health()` and the pages now use it (`security_feed_geo_version()`).
+- A feed is stale only after at least two of its refresh intervals without a successful refresh (`security_feed_stale_hours()`). The weekly country dataset has the default 72-hour limit, so it would have shown as stale from the fourth day of every week.
+
+---
+
 ## Version 3.130.0
 **Released**: December 17, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
 

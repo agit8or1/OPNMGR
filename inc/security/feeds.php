@@ -884,6 +884,43 @@ if (!function_exists('security_feed_request')) {
     }
 
     /**
+     * Hours without a successful refresh after which a feed is stale: its own setting, but never less than two of its
+     * refresh intervals, so a weekly feed (the country dataset) is not "stale" from the fourth day of every week.
+     */
+    function security_feed_stale_hours(array $p): int
+    {
+        $every = max((int)($p['refresh_minutes'] ?? 0), (int)($p['min_refresh_minutes'] ?? 0));
+        return max((int)$p['stale_after_hours'], (int)ceil($every * 2 / 60));
+    }
+
+    /**
+     * For a geolocation provider: its active dataset shaped like a security_feed_versions row (entry_count = ranges),
+     * and whether a downloaded dataset is held for review. Null for any other provider.
+     * @return null|array{active:?array, held:bool}
+     */
+    function security_feed_geo_version(array $p): ?array
+    {
+        if (!str_contains((string)($p['data_types'] ?? ''), 'geo')) {
+            return null;
+        }
+        try {
+            $q = db()->prepare('SELECT id, version, status, ranges AS entry_count, ipv4_ranges AS ipv4_count, ipv6_ranges AS ipv6_count, fetched_at, activated_at, activated_by
+                                  FROM security_geo_datasets WHERE provider_id = ? AND status IN ("active", "held") ORDER BY id DESC');
+            $q->execute([(int)$p['id']]);
+            $rows = $q->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) {
+            return null;   // geolocation tables absent
+        }
+        $active = null;
+        $held = false;
+        foreach ($rows as $r) {
+            $active ??= $r['status'] === 'active' ? $r : null;
+            $held = $held || $r['status'] === 'held';
+        }
+        return ['active' => $active, 'held' => $held];
+    }
+
+    /**
      * Health of a provider for display.
      * @return array{state:string, label:string}  state: disabled|never|ok|failing|stale|failed|held
      */
@@ -892,10 +929,16 @@ if (!function_exists('security_feed_request')) {
         if (!(int)$p['enabled']) {
             return ['state' => 'disabled', 'label' => 'Disabled'];
         }
+        // The country dataset is versioned in security_geo_datasets, not security_feed_versions (3.130.1: it showed as
+        // "Not downloaded yet" everywhere although a dataset was active).
+        if ($active === null && ($geo = security_feed_geo_version($p)) !== null) {
+            $active = $geo['active'];
+            $held = $held || $geo['held'];
+        }
         if ($held) {
             return ['state' => 'held', 'label' => 'Update held for review'];
         }
-        $stale = $p['last_success_at'] && strtotime($p['last_success_at']) < time() - (int)$p['stale_after_hours'] * 3600;
+        $stale = $p['last_success_at'] && strtotime($p['last_success_at']) < time() - security_feed_stale_hours($p) * 3600;
         if (!$active) {
             return (int)$p['consecutive_failures'] > 0 ? ['state' => 'failed', 'label' => 'Failed, no dataset'] : ['state' => 'never', 'label' => 'Not downloaded yet'];
         }
@@ -921,7 +964,7 @@ if (!function_exists('security_feed_request')) {
         if (!$active) {
             return ['entries' => [], 'version' => null, 'reason' => 'no dataset downloaded yet'];
         }
-        $stale = $p['last_success_at'] && strtotime($p['last_success_at']) < time() - (int)$p['stale_after_hours'] * 3600;
+        $stale = $p['last_success_at'] && strtotime($p['last_success_at']) < time() - security_feed_stale_hours($p) * 3600;
         if ($stale && $p['stale_action'] === 'suspend') {
             return ['entries' => [], 'version' => (int)$active['version'], 'reason' => 'stale: suspended until a refresh succeeds'];
         }

@@ -128,6 +128,10 @@ foreach (db()->query('SELECT p.*, c.name AS customer_name FROM security_feed_pro
         $active ??= $v['status'] === 'active' ? $v : null;
         $held = $held || $v['status'] === 'held';
     }
+    if (!$active && ($geo = security_feed_geo_version($p)) !== null) {
+        // The country dataset's versions live in security_geo_datasets (managed on Geographic Restrictions).
+        [$active, $held] = [$geo['active'], $held || $geo['held']];
+    }
     $p['active'] = $active;
     $p['health'] = security_feed_health($p, $active, $held);
     $ev = db()->prepare('SELECT at, kind, detail, actor FROM security_feed_events WHERE provider_id = ? ORDER BY id DESC LIMIT 8');
