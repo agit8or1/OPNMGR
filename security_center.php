@@ -146,6 +146,7 @@ include __DIR__ . '/inc/header.php';
         <td class="text-nowrap"><?php $vs = $vulns[(int)$r['id']] ?? null; if ($vs && $vs['reported'] && $vs['packages'] > 0): ?>
           <a class="status-badge tone-danger text-decoration-none" href="/firewall_details.php?id=<?= (int)$r['id'] ?>#vulnerable-packages"
              title="<?= $h(implode(', ', array_slice($vs['names'], 0, 8))) ?>"><?= (int)$vs['packages'] ?> package<?= $vs['packages'] === 1 ? '' : 's' ?></a>
+          <?php if ($vs['kev'] > 0): ?><span class="status-badge tone-danger" title="CVEs in the CISA Known Exploited Vulnerabilities catalog (<?= $h(implode(', ', $vs['kev_packages'])) ?>)"><?= (int)$vs['kev'] ?> known exploited</span><?php endif; ?>
           <?php elseif ($vs && $vs['reported']): ?><span class="status-badge tone-success">None known</span>
           <?php else: ?><span class="text-muted small" title="<?= $h($vs['not_reported'] ?? '') ?>">Not reported</span><?php endif; ?></td>
         <td class="small"><?= $r['top'] ? $h($r['top']['title']) : '<span class="text-muted">-</span>' ?></td>

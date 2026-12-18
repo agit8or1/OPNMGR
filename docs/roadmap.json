@@ -332,10 +332,17 @@
     },
     {
       "id": "secmon.firewall_cve", "category": "secmon", "title": "Firewall package and firmware vulnerability checks",
-      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "3.120.0: agent 1.9.4 (published, held) runs pkg audit -F -q --raw=json every six hours in the background; migration 0067; dashboard widget, firewall Security tab section, Security Center column, opt-in alert security.vulnerable_packages. Parsers tested on synthetic output shaped after pkg's source; no firewall runs 1.9.4 yet; base system and kernel are probably not covered; the pfSense agent does not report it.",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "not_ready",
+      "note": "3.120.0: agent 1.9.4+ runs pkg audit -F -q --raw=json every six hours in the background; migration 0067; dashboard widget, firewall Security tab section, Security Center column, opt-in alert security.vulnerable_packages. Production: both OPNsense firewalls have reported audits since 2026-12-15 (agent 1.9.4, now 1.9.8) and their vulnerable packages are listed. Base system and kernel are probably not covered; the pfSense agent does not report it. 3.131.0 adds CISA KEV and EPSS (secmon.exploitation_intel).",
       "implementation": ["inc/firewall_vulns.php", "database/migrations/0067_firewall_vulnerable_packages.sql", "plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/health_collect.py"],
       "tests": ["tests/firewall_vulns_test.php"]
+    },
+    {
+      "id": "secmon.exploitation_intel", "category": "secmon", "title": "Known exploited vulnerabilities (CISA KEV) and EPSS for reported CVEs",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.131.0: migration 0082; the CISA KEV catalog and FIRST EPSS scores, downloaded whole by cron/security_feed_refresh.php (KEV every 12 hours, EPSS daily), refused when malformed, truncated or shrinking; KEV marks, ransomware use and EPSS on the firewall panel, Security Center, dashboard widget and API; opt-in critical alert security.known_exploited; CI dependency audit marks CVE-identified findings (npm GHSA findings are not marked). Tested on synthetic files; a manual run against the real published files loaded 1,853 KEV entries and 430,243 EPSS scores into a test database. Not yet deployed to the production manager.",
+      "implementation": ["inc/cve_intel.php", "inc/cve_intel_parse.php", "database/migrations/0082_cve_intel.sql", "cron/security_feed_refresh.php", "scripts/ci/dependency_audit.php"],
+      "tests": ["tests/cve_intel_test.php"]
     },
     {
       "id": "updates.single", "category": "updates", "title": "Single-firewall OPNsense firmware update",

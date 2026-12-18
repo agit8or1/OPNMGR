@@ -11,8 +11,8 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
-if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-17'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Updates in the maintenance window'); }
+if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-18'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Known exploited vulnerabilities'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,18 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.131.0',
+            'date' => '2026-12-18',
+            'type' => 'minor',
+            'title' => 'Known exploited vulnerabilities',
+            'changes' => [
+                'NEW: Vulnerable packages now show which CVEs are in the CISA Known Exploited Vulnerabilities catalog (with known ransomware use) and each CVE\'s FIRST EPSS score, the probability of exploitation in the next 30 days, so the advisories to fix first stand out. On the firewall Security tab, the Security Center, the dashboard widget and the API',
+                'NEW: Opt-in alert "Known exploited vulnerability installed" (critical), raised when a firewall reports a CVE in the KEV catalog; silent until a threshold is set',
+                'Both datasets are public and free, downloaded whole by the existing security feed job (KEV every 12 hours, EPSS daily), so no CVE list leaves the server. A failed, malformed or truncated download keeps the previous data. Setting cve_intel_enabled = 0 turns the downloads off',
+                'CI: the dependency audit marks findings that are known exploited or have an EPSS score; when the data cannot be downloaded it says so and the result is unchanged',
+            ],
+        ],
         [
             'version' => '3.130.0',
             'date' => '2026-12-17',

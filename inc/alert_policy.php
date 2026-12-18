@@ -63,6 +63,9 @@ function alert_policy_catalogue(): array
         // secmon.firewall_cve: installed packages with a published advisory (agent 1.9.4 pkg audit). Opt-in like every
         // new condition: the threshold is the number of vulnerable packages that raises it (1 = any).
         'security.vulnerable_packages' => ['label' => 'Vulnerable packages installed', 'scope' => 'firewall', 'threshold' => 'packages'],
+        // 3.131.0: a reported CVE is in the CISA Known Exploited Vulnerabilities catalog. Opt-in; threshold = number of
+        // such CVEs (1 = any).
+        'security.known_exploited' => ['label' => 'Known exploited vulnerability installed', 'scope' => 'firewall', 'threshold' => 'CVEs'],
     ];
 }
 
@@ -164,7 +167,7 @@ function alert_policy_threshold(string $type, ?int $firewallId, ?string $objectK
  */
 function alert_policy_is_opt_in(string $type): bool
 {
-    return in_array($type, ['speedtest.slow', 'latency.high', 'security.blocked_surge', 'security.vulnerable_packages'], true);
+    return in_array($type, ['speedtest.slow', 'latency.high', 'security.blocked_surge', 'security.vulnerable_packages', 'security.known_exploited'], true);
 }
 
 /**

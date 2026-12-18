@@ -61,6 +61,8 @@ if (!defined('ALERT_TYPES')) {
         'security.unblock_failed' => ['severity' => 'critical', 'label' => 'Emergency block could not be removed'],
         // secmon.firewall_cve (3.120.0): opt-in, threshold = number of vulnerable packages.
         'security.vulnerable_packages' => ['severity' => 'warning', 'label' => 'Vulnerable packages installed'],
+        // 3.131.0: opt-in, threshold = number of reported CVEs in the CISA Known Exploited Vulnerabilities catalog.
+        'security.known_exploited' => ['severity' => 'critical', 'label' => 'Known exploited vulnerability installed'],
     ]);
 }
 

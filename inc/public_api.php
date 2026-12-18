@@ -565,13 +565,27 @@ if (!function_exists('papi_firewall_vulns')) {
         $id = (int)$f['id'];
         $sum = vulns_summary([$id])[$id];
         $packages = [];
-        foreach (vulns_for_firewall($id) as $name => $pkg) {
+        $byPkg = vulns_for_firewall($id);
+        $ids = [];
+        foreach ($byPkg as $pkg) { foreach ($pkg['issues'] as $i) { foreach (array_filter(explode(',', (string)$i['cves'])) as $c) { $ids[] = $c; } } }
+        $intel = cve_intel_lookup($ids);
+        foreach ($byPkg as $name => $pkg) {
             $issues = [];
             foreach ($pkg['issues'] as $i) {
+                $cves = array_values(array_filter(explode(',', (string)$i['cves'])));
                 $issues[] = [
                     'advisory_id'   => $i['advisory_id'],
                     'description'   => $i['description'],
-                    'cves'          => array_values(array_filter(explode(',', (string)$i['cves']))),
+                    'cves'          => $cves,
+                    // 3.131.0: CISA KEV membership and FIRST EPSS per CVE (null when there is no data for it).
+                    'exploitation'  => array_map(fn($c) => [
+                        'cve'              => $c,
+                        'known_exploited'  => $intel[$c]['kev'] !== null,
+                        'kev_date_added'   => $intel[$c]['kev']['date_added'] ?? null,
+                        'kev_ransomware'   => isset($intel[$c]['kev']) ? (int)$intel[$c]['kev']['ransomware'] === 1 : null,
+                        'epss'             => $intel[$c]['epss'],
+                        'epss_percentile'  => $intel[$c]['percentile'],
+                    ], $cves),
                     'url'           => $i['url'],
                     'first_seen_at' => papi_time($i['first_seen_at']),
                 ];
@@ -587,6 +601,8 @@ if (!function_exists('papi_firewall_vulns')) {
             'package_count'   => (int)$sum['packages'],
             'advisory_count'  => (int)$sum['advisories'],
             'cve_count'       => (int)$sum['cves'],
+            'known_exploited_count' => (int)$sum['kev'],
+            'max_epss'        => $sum['max_epss'],
             'packages'        => $packages,
         ];
     }
