@@ -39,7 +39,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         switch ((string)($_POST['action'] ?? '')) {
             case 'save_draft':
                 $r = security_profile_save_draft($id, (array)($_POST['p'] ?? []), (string)($_POST['notes'] ?? ''));
-                $say($r['ok'], 'Draft saved.', $r['error']);
+                $say($r['ok'], security_profile_published($id)
+                    ? 'Draft saved. It is not in use yet: the profiles list, deployments and assigned firewalls keep the published revision until you publish the draft (below).'
+                    : 'Draft saved. Publish it (below) to make the profile deployable.', $r['error']);
                 break;
             case 'publish':
                 if (!can('template.publish')) { $say(false, '', 'Publishing needs the template.publish permission.'); break; }
@@ -95,6 +97,7 @@ $catalog = security_protection_catalog();
 $draft = security_profile_draft($id);
 $pub = security_profile_published($id);
 $edit = $draft['settings_decoded'] ?? $pub['settings_decoded'] ?? security_profile_normalize([]);
+$pending = security_profile_pending_changes($id);
 $revs = security_profile_revisions($id);
 $assign = db()->prepare("SELECT a.*, CASE a.scope_type WHEN 'customer' THEN (SELECT name FROM customers WHERE id = a.scope_id)
                                  WHEN 'firewall' THEN (SELECT hostname FROM firewalls WHERE id = a.scope_id)
@@ -147,6 +150,14 @@ include __DIR__ . '/inc/header.php';
 </div>
 <?php require __DIR__ . '/inc/security_subnav.php'; ?>
 <?php if ($notice !== null): ?><div class="alert alert-<?= $h($noticeType) ?>" role="alert"><?= $h($notice) ?></div><?php endif; ?>
+<?php if ($pending !== null): ?>
+<div class="alert alert-warning" role="status" id="unpublished">
+  <strong>Draft revision <?= (int)$pending['draft_revision'] ?> has changes that are not published:</strong>
+  <?= $h(implode(', ', array_map(fn($k) => ($catalog[$k]['label'] ?? $k) . ' (' . security_profile_mode_label($pending['changed'][$k]['from']) . ' → ' . security_profile_mode_label($pending['changed'][$k]['to']) . ')', array_keys($pending['changed'])))) ?>.
+  The profiles list, deployments and assigned firewalls use revision <?= (int)$pending['published_revision'] ?> until you
+  <a href="#publish">publish the draft</a>.
+</div>
+<?php endif; ?>
 
 <form method="post" class="card mb-3" aria-labelledby="prot-title">
   <div class="card-header d-flex align-items-center gap-2"><h2 class="section-title mb-0" id="prot-title">Protections</h2>
@@ -192,7 +203,7 @@ include __DIR__ . '/inc/header.php';
   <?php endif; ?>
 </form>
 <?php if ($can && $draft): ?>
-<form method="post" class="mb-3" data-confirm="Publish revision <?= (int)$draft['revision'] ?> of <?= $h($prof['name']) ?>? Firewalls it is assigned to become pending until it is deployed.">
+<form method="post" class="mb-3" id="publish" data-confirm="Publish revision <?= (int)$draft['revision'] ?> of <?= $h($prof['name']) ?>? Firewalls it is assigned to become pending until it is deployed.">
   <?= $hidden ?><input type="hidden" name="action" value="publish"><button class="btn btn-primary"><i class="fas fa-upload" aria-hidden="true"></i>Publish the draft</button>
 </form>
 <?php endif; ?>

@@ -6,6 +6,14 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.131.1
+**Released**: December 18, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
+
+### Fixed
+- Saving changes to a published security profile seemed to do nothing. The profiles page compares published revisions (what deployments and assigned firewalls use), and nothing said that a saved draft with different settings was waiting. Now the profiles page marks the profile **Unpublished changes** and shows `draft: …` under each changed protection; the profile page lists the changes (old → new) and links to *Publish the draft*; saving a draft says it is not in use until published (`security_profile_pending_changes()`).
+
+---
+
 ## Version 3.131.0
 **Released**: December 18, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
 
