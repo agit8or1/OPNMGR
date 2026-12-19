@@ -5,6 +5,7 @@
  *   php scripts/ci/coverage.php run    --out=DIR [--job=security-tests] [--suites=tests/a_test.php,...]
  *                                      [--extension=/path/pcov.so] [--summary=FILE] [--gaps=FILE] [--ci=ci.yml]
  *   php scripts/ci/coverage.php report --data=DIR [--suites-file=FILE] [--json=FILE] [--summary=FILE] [--gaps=FILE]
+ *   Either command takes --min=PCT (3.135.0): exit 3 when line coverage is below PCT (CI passes the project minimum).
  *
  * run: runs every suite the named job of .github/workflows/ci.yml runs (the literal `php tests/<x>_test.php`
  * lines, in order), each with the environment of its CI step (a step's `env:` block: the clean-install suite gets
@@ -346,7 +347,12 @@ function cov_run_suites(array $argv): int {
     cov_rmtree($tmp);
 
     $reportRc = cov_report(array_merge($argv, ["--data={$data}", "--suites-file={$out}/suites.json"]));
-    if ($reportRc !== 0 || $unsafe) {
+    return cov_run_outcome($reportRc, $unsafe, $results);
+}
+
+/** The run's exit code: 2 broken or unsafe, 1 a suite failed, 3 below --min (3.135.0), 0 otherwise. */
+function cov_run_outcome(int $reportRc, bool $unsafe, array $results): int {
+    if ($unsafe || ($reportRc !== 0 && $reportRc !== 3)) {
         return 2;
     }
     foreach ($results as $r) {
@@ -354,7 +360,7 @@ function cov_run_suites(array $argv): int {
             return 1;
         }
     }
-    return 0;
+    return $reportRc;
 }
 
 /**
@@ -606,7 +612,26 @@ function cov_report(array $argv): int {
         fwrite(STDERR, "coverage collection is broken:\n  " . implode("\n  ", $broken) . "\n");
         return 2;
     }
-    return 0;
+    return cov_min_check($argv, (float)$t['percent']);
+}
+
+/** --min (3.135.0): 3 when line coverage is below it (said on stderr and in the summary), else 0. */
+function cov_min_check(array $argv, float $percent): int {
+    $min = cov_opt($argv, 'min');
+    if ($min === null || $min === '' || !cov_below_min($percent, (float)$min)) {
+        return 0;
+    }
+    $msg = sprintf('Line coverage %.1f%% is below the minimum of %.1f%%.', $percent, (float)$min);
+    fwrite(STDERR, $msg . "\n");
+    if ($summary = cov_opt($argv, 'summary')) {
+        file_put_contents($summary, "\n**{$msg}** Add tests for the code that lost coverage, or record a reviewed lower minimum.\n", FILE_APPEND);
+    }
+    return 3;
+}
+
+/** Whether a measured coverage is below the required minimum (3.135.0). Rounded as reported, to one decimal. */
+function cov_below_min(float $percent, float $min): bool {
+    return round($percent, 1) < round($min, 1);
 }
 
 /** The untested-file list: per area in COV_AREA_ORDER, largest file first. */

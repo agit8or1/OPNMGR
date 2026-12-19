@@ -11,8 +11,8 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
-if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-18'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Management guard, remove a profile from a firewall'); }
+if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-19'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'pfSense package audit, coverage minimum'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -28,7 +28,7 @@ if (!defined('AGENT_VERSION_DATE')) { define('AGENT_VERSION_DATE', '2026-12-16')
 if (!defined('AGENT_MIN_MANAGER_VERSION')) { define('AGENT_MIN_MANAGER_VERSION', '3.80.0'); }
 // The pfSense agent (agent/pfsense/) is a separate package with its own
 // version line: it shares the check-in protocol, not the OPNsense plugin.
-if (!defined('PFSENSE_AGENT_VERSION')) { define('PFSENSE_AGENT_VERSION', '1.0.2'); }
+if (!defined('PFSENSE_AGENT_VERSION')) { define('PFSENSE_AGENT_VERSION', '1.0.3'); }
 if (!defined('AGENT_MIN_VERSION')) { define('AGENT_MIN_VERSION', '1.3.0'); } // Minimum supported agent version
 
 // First agent release that collects OPNsense health telemetry (gateways, VPN,
@@ -50,6 +50,17 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.135.0',
+            'date' => '2026-12-19',
+            'type' => 'minor',
+            'title' => 'pfSense package audit, coverage minimum',
+            'changes' => [
+                'NEW: pfSense agent 1.0.3 reports vulnerable packages: pkg audit runs as a detached job at most every six hours (never inside a check-in), and the cached result is reported like the OPNsense agent\'s, so pfSense firewalls get the vulnerable packages panel, KEV/EPSS and the alert. Not yet run on a real pfSense firewall',
+                'CHANGED: Code coverage has a minimum: CI fails below 85% line coverage (86.5% today)',
+                'CHANGED: The last status labels (alert history, alerts, logs, firewall health grades, capabilities, VPN routes, log analysis) use the standard status badge; log analysis used Bootstrap 4 classes that showed no colour',
+            ],
+        ],
         [
             'version' => '3.134.0',
             'date' => '2026-12-18',

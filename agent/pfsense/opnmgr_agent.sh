@@ -13,7 +13,7 @@
 # Configuration: /usr/local/etc/opnmgr_agent.conf (shell KEY=value), written by
 # the installer. config.xml is never edited by this agent.
 
-AGENT_VERSION="1.0.2"
+AGENT_VERSION="1.0.3"
 
 # Private scratch directory (1.0.2): command output and request headers live here, root-only, not under /tmp with
 # fixed names (a local user could pre-create those as symlinks and have root overwrite a file of their choosing).

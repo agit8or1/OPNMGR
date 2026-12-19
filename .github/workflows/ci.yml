@@ -1257,9 +1257,12 @@ jobs:
         run: php tests/coverage_runner_test.php
 
       # Exit 1: a suite failed. Exit 2: the collection is broken (pcov not loaded, no data, a suite or its PHP
-      # children left none, a destructive suite on the shared database). Either fails the job.
+      # children left none, a destructive suite on the shared database). Exit 3: coverage below the minimum.
+      # Any of them fails the job.
       - name: Run the suites under pcov
-        run: php scripts/ci/coverage.php run --out="$RUNNER_TEMP/coverage" --job=security-tests --summary="$GITHUB_STEP_SUMMARY" --gaps="$RUNNER_TEMP/coverage/coverage-gaps.md"
+        # 3.135.0: --min enforces the project minimum (exit 3 below it). Lower it only after a review recorded in
+        # docs/CODE_ASSURANCE.md, like any other baseline.
+        run: php scripts/ci/coverage.php run --out="$RUNNER_TEMP/coverage" --job=security-tests --summary="$GITHUB_STEP_SUMMARY" --gaps="$RUNNER_TEMP/coverage/coverage-gaps.md" --min=85
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

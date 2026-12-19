@@ -313,7 +313,7 @@ check are in [CODE_ASSURANCE.md](CODE_ASSURANCE.md); development rules are in [A
 | 4. Performance | `tests/performance_test.php` profiles real requests; `tests/perf_fleet_test.php` benchmarks a 1,000-firewall fleet. | — |
 | 5. Automated checks | Gitleaks (tree and pull-request commits), PHPStan, ESLint, ShellCheck, actionlint, Composer and npm audit, OSV-Scanner, Semgrep (PHP), CodeQL (JavaScript, Python, workflows; 3.129.0), code quality metrics (3.129.0), SBOM; actions pinned to SHAs, read-only workflow permissions, no `pull_request_target` (`tests/code_assurance_test.php`); a scanner that cannot run fails the job. | CodeQL does not analyse PHP (PHPStan and Semgrep do). Trivy does not apply: nothing is shipped as a container. Bandit and Ruff are not run on the agent's two Python helpers and the customer probe; CodeQL covers their security queries. |
 | 6. ExploitHound | — | No ExploitHound results have been received or reviewed for this repository. |
-| 7. Testing | Every database suite runs in CI against a throwaway database; upgrade from the previous schema; coverage measured (86.2% in CI) and shown in the audit report. Security fixes ship with regression tests. | Coverage is reported, not enforced as a threshold; untested files listed in [COVERAGE_GAPS.md](COVERAGE_GAPS.md). Coverage of security-sensitive code and of new code is not measured separately. |
+| 7. Testing | Every database suite runs in CI against a throwaway database; upgrade from the previous schema; coverage measured (86.5% in CI) and shown in the audit report, with a minimum of 85% that fails CI (3.135.0). Security fixes ship with regression tests. | Untested files listed in [COVERAGE_GAPS.md](COVERAGE_GAPS.md). Coverage of security-sensitive code and of new code is not measured separately. |
 | 8. Audit schedule | Every push and pull request runs the full pipeline. The full pipeline and CodeQL also run weekly on `main`, at the weekend, and on demand. The daily and weekly reviews themselves are external. | — |
 | 9. Severity and remediation | Private reporting in [SECURITY.md](../SECURITY.md); exceptions documented in CODE_ASSURANCE.md. | Remediation targets were not written down before this document. The remaining exceptions were given an owner and a review date (2027-01-16) on 2026-12-16. |
 | 10–11. Release and reporting | Version, changelog and roadmap reconciled on every change (AGENTS.md); deploys only on the maintainer's instruction. | — |
@@ -379,7 +379,7 @@ OPNManager holds credentials for, and runs commands on, every firewall it manage
 | Code quality metrics | `scripts/ci/quality_metrics.php` (baseline below) | Every push and pull request, weekly | Yes, when debt rises |
 | Regression, security and integration tests | 190+ suites on a throwaway database; clean install; upgrade from the previous schema | Every push and pull request, weekly | Yes |
 | Performance | Statement-count ceilings and seeded 1,000-firewall fleet guards | Every push and pull request, weekly | Yes |
-| Coverage | pcov line coverage of application PHP | Every push and pull request, weekly | Reported, not a threshold |
+| Coverage | pcov line coverage of application PHP | Every push and pull request, weekly | Blocking below 85% (3.135.0) |
 | SBOM | CycloneDX 1.5, schema-validated, uploaded as an artifact | Every push and pull request, weekly | Yes, if invalid |
 | Audit report | `scripts/ci/audit_report.php` (job summary and `audit-report.json`) | Every CI run | No: it reports, the jobs decide |
 | Release integrity | Agent built twice with identical bytes, signed, verified as a manager would | Every release (`release.yml`) | Yes |
@@ -431,7 +431,7 @@ benchmark is quoted that was not run.
 | Zero new unexplained compiler warnings or lint violations | Enforced: PHPStan, ESLint and ShellCheck baselines |
 | Installation, upgrade and migration tests succeed | Enforced: clean install, upgrade-path job, migrations idempotent |
 | Required security checks succeed | Enforced |
-| No unexplained reduction in coverage | Reported per run in the audit report; not yet a threshold |
+| No unexplained reduction in coverage | Reported per run; CI fails below 85% (`scripts/ci/coverage.php --min`) |
 | Overall production coverage at least 80% (long term 90%) | 86.2% line coverage in CI (3.126.0) |
 | Security-sensitive code coverage 95% | Not measured separately yet |
 | New code coverage 90% | Not measured yet (needs per-change coverage) |

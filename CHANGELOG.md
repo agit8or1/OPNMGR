@@ -2,7 +2,19 @@
 
 All notable changes to OPNManager are documented here.
 
-**Last Updated**: December 18, 2026
+**Last Updated**: December 19, 2026
+
+---
+
+## Version 3.135.0
+**Released**: December 19, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.3
+
+### Added
+- pfSense agent 1.0.3: vulnerable packages. `collect_vulns()` in `agent/pfsense/opnmgr_collect.php` starts `pkg audit -F -q --raw=json` through `daemon -f` at most every six hours (an attempt marker retries a failure after an hour), keeps only a result that is an audit report in `/var/db/opnmgr/pkg_audit.json`, and reports it as `health.vulns` in the OPNsense agent's format. No result yet omits the section. Tested against a simulated pfSense; not yet run on a real one.
+
+### Changed
+- CI coverage minimum: `scripts/ci/coverage.php --min=85` exits 3 below 85% line coverage (main: 86.5%); the coverage job passes it.
+- Remaining badges whose colour was chosen in a variable (alert history, alerts, logs, the firewalls list health grade, firewall capabilities, VPN routes, firewall view) and the log analysis page (Bootstrap 4 `badge-*` classes, no colour in Bootstrap 5) use status badges.
 
 ---
 
