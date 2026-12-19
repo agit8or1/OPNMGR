@@ -347,8 +347,9 @@ on 3.1.1 (`composer.lock`).
   - JavaScript inside PHP pages is not linted.
   - PHPStan runs at level 3 (since 3.126.1; the 32 level 3 findings were stale `@return array{...}` shapes, test
     helpers and one summary whose empty-input return left out two keys). Level 4 reports 356 findings (local run).
-  - Code coverage is reported, not enforced: there is no minimum percentage, and files no suite loads are counted
-    but not measured; they are listed in
+  - Code coverage has a minimum since 3.135.0: the CI coverage job fails below 85% line coverage
+    (`scripts/ci/coverage.php --min=85`; 86.5% measured on main when it was set). Lower it only after a review
+    recorded here, like any baseline. Files no suite loads are counted but not measured; they are listed in
     [COVERAGE_GAPS.md](COVERAGE_GAPS.md).
 - **GitHub Actions are third-party code.** Pinning to a SHA stops a moved tag, not a malicious release that
   Dependabot later proposes; review the release notes and the diff of each action update.

@@ -193,6 +193,12 @@ file_put_contents("{$work}/r3/data/001-a/2-y.json", json_encode(['v' => 2, 'pid'
 [$rc, , $j] = $rep("{$work}/r3/data", ["--suites-file={$work}/r3/suites.json"]);
 T::ok($rc === 0 && ($j['files']['inc/a.php']['covered'] ?? 0) === 2 && ($j['suites'][0]['child_processes'] ?? 0) === 1,
       'with a child record the same report passes and merges both processes');
+// 3.135.0: --min enforces a minimum (CI passes the project minimum); below it is exit 3, not "broken".
+$pct = (float)($j['totals']['percent'] ?? 0);
+[$rc, $txt] = $rep("{$work}/r3/data", ["--suites-file={$work}/r3/suites.json", '--min=' . ($pct + 0.1)]);
+T::ok($rc === 3 && str_contains($txt, 'is below the minimum'), "coverage {$pct}% under a higher --min: exit 3, said so");
+[$rc] = $rep("{$work}/r3/data", ["--suites-file={$work}/r3/suites.json", '--min=' . $pct]);
+T::eq(0, $rc, 'exactly at the minimum passes');
 
 [$rc, $txt] = $run('children', ['PHP_INI_SCAN_DIR' => "{$work}/r1"], ['--extension=/nonexistent/pcov.so']);
 T::ok($rc === 2 && str_contains($txt, 'pcov is not loaded'), 'pcov not loadable in child processes: exit 2 before any suite runs');

@@ -189,7 +189,7 @@ include __DIR__ . '/inc/header.php';
                                         <small class="text-muted"><?php echo date('D', strtotime($alert['sent_at'])); ?></small>
                                     </td>
                                     <td>
-                                        <span class="status-badge tone-neutral border <?php echo str_replace('text-', 'border-', $level_class); ?> <?php echo $level_class; ?>">
+                                        <span class="status-badge tone-<?php echo str_replace(['text-', 'secondary'], ['', 'neutral'], $level_class); ?>">
                                             <i class="fas fa-<?php echo $level_icon; ?> me-1"></i>
                                             <?php echo ucfirst($alert['alert_level']); ?>
                                         </span>
@@ -225,10 +225,10 @@ include __DIR__ . '/inc/header.php';
                                     <td>
                                         <?php
                                         $status = $alert['status'] ?? 'sent';
-                                        $badge  = ['sent' => 'bg-success', 'partial' => 'bg-warning text-dark', 'failed' => 'bg-danger'][$status] ?? 'bg-secondary';
+                                        $badge  = ['sent' => 'tone-success', 'partial' => 'tone-warning', 'failed' => 'tone-danger'][$status] ?? 'tone-neutral';
                                         $icon   = ['sent' => 'fa-check', 'partial' => 'fa-triangle-exclamation', 'failed' => 'fa-times'][$status] ?? 'fa-question';
                                         ?>
-                                        <span class="badge <?php echo $badge; ?>"
+                                        <span class="status-badge <?php echo $badge; ?>"
                                               <?php if (!empty($alert['error_message'])): ?>title="<?php echo htmlspecialchars($alert['error_message']); ?>"<?php endif; ?>>
                                             <i class="fas <?php echo $icon; ?> me-1"></i><?php echo htmlspecialchars(ucfirst($status)); ?>
                                         </span>

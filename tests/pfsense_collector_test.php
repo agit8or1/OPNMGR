@@ -285,4 +285,43 @@ T::eq(['interface' => 'unknown', 'bytes_in' => 0, 'bytes_out' => 0, 'packets_in'
     $c4['traffic_stats'] ?? null, 'no default route: traffic interface unknown');
 T::eq('', $c4['lan_ip'] ?? null, 'no pfSense config: no guessed LAN address');
 
+T::group('Vulnerable packages (pfSense agent 1.0.3)');
+// pkg audit never runs inside a check-in: daemon(8) detaches it. The stand-in daemon runs the job at once, so one
+// collection both starts the refresh and reports its result; the real one returns immediately.
+$auditRaw = (string)file_get_contents(TEST_ROOT . '/tests/fixtures/agent/pkg-audit-raw.json');
+$pkgOut = "pfSense-2.7.2\npfSense-base-2.7.2\nwireguard-tools-1.0\nnginx-1.24\nstrongswan-5.9.11\nnexus-agent-1.0\nopenvpn-2.6.8";
+pfcol_tool($pfcol_dir, 'pkg', ['audit -F -q --raw=json' => $auditRaw, '*' => $pkgOut]);
+file_put_contents("{$pfcol_dir}/bin/daemon", "#!/bin/sh\n[ \"\$1\" = -f ] && shift\necho \"\$*\" >> " . escapeshellarg("{$pfcol_dir}/daemon.log") . "\nexec \"\$@\"\n");
+chmod("{$pfcol_dir}/bin/daemon", 0755);
+$cache = "{$pfcol_dir}/audit/pkg_audit.json";
+[$v1] = pfcol_run($pfcol_dir, [], ['OPNMGR_AUDIT_FILE' => $cache]);
+$vul = $v1['health']['vulns'] ?? null;
+T::ok(is_array($vul) && $vul['source'] === 'pkg-audit' && is_int($vul['checked_at']), 'the audit result is reported as health.vulns, in the OPNsense agent\'s format');
+T::eq(['curl', 'py311-cryptography'], array_column($vul['packages'] ?? [], 'name'), 'the vulnerable packages, by name');
+T::ok(($vul['packages'][0]['version'] ?? '') === '8.10.1' && ($vul['packages'][0]['issues'][1]['cves'] ?? []) === ['CVE-2099-00002', 'CVE-2099-00003']
+      && stripos((string)($vul['packages'][0]['issues'][1]['url'] ?? ''), 'vuxml.freebsd.org') !== false, 'with versions, CVEs and the advisory link');
+T::ok(str_contains((string)@file_get_contents("{$pfcol_dir}/daemon.log"), 'pkg audit -F -q --raw=json'), 'the audit was started through daemon(8), detached from the check-in');
+require_once TEST_ROOT . '/inc/firewall_vulns.php';
+$norm = vulns_normalise($vul);
+T::ok($norm !== null && count($norm['rows']) === 3, 'the manager\'s ingestion accepts it (3 package/advisory rows)');
+@unlink("{$pfcol_dir}/daemon.log");
+[$v2] = pfcol_run($pfcol_dir, [], ['OPNMGR_AUDIT_FILE' => $cache]);
+T::ok(!is_file("{$pfcol_dir}/daemon.log") && ($v2['health']['vulns']['packages'][0]['name'] ?? '') === 'curl', 'a fresh cache is reported without starting another audit');
+// A failing audit (no JSON) never replaces the good result, and is retried only after an hour.
+touch($cache, time() - 7 * 3600);
+pfcol_tool($pfcol_dir, 'pkg', ['audit -F -q --raw=json' => 'pkg: cannot fetch vuln.xml', '*' => $pkgOut]);
+@unlink($cache . '.attempt');
+[$v3] = pfcol_run($pfcol_dir, [], ['OPNMGR_AUDIT_FILE' => $cache]);
+T::ok(($v3['health']['vulns']['packages'][0]['name'] ?? '') === 'curl' && !is_file($cache . '.tmp'), 'a failed audit keeps the previous result');
+@unlink("{$pfcol_dir}/daemon.log");
+pfcol_run($pfcol_dir, [], ['OPNMGR_AUDIT_FILE' => $cache]);
+T::ok(!is_file("{$pfcol_dir}/daemon.log"), 'and is not retried on every check-in (one attempt per hour)');
+// Clean system, and no cache at all.
+pfcol_tool($pfcol_dir, 'pkg', ['audit -F -q --raw=json' => (string)file_get_contents(TEST_ROOT . '/tests/fixtures/agent/pkg-audit-raw-clean.json'), '*' => $pkgOut]);
+$cache2 = "{$pfcol_dir}/audit2/pkg_audit.json";
+[$v4] = pfcol_run($pfcol_dir, [], ['OPNMGR_AUDIT_FILE' => $cache2]);
+T::eq([], $v4['health']['vulns']['packages'] ?? null, 'a clean audit is an explicit empty list');
+[$v5] = pfcol_run($pfcol_dir, [], ['OPNMGR_AUDIT_FILE' => "{$pfcol_dir}/none/pkg_audit.json", 'OPNMGR_AUDIT_NO_REFRESH' => '1']);
+T::ok(!array_key_exists('vulns', $v5['health'] ?? []), 'no result yet: the section is omitted (unknown), never reported as clean');
+
 exit(T::summary());

@@ -439,12 +439,12 @@ include __DIR__ . '/inc/header.php';
                                                     <td>
                                                         <?php
                                                         $badge_class = [
-                                                            'info' => 'bg-info',
-                                                            'warning' => 'bg-warning',
-                                                            'critical' => 'bg-danger'
-                                                        ][$alert['alert_level']];
+                                                            'info' => 'tone-info',
+                                                            'warning' => 'tone-warning',
+                                                            'critical' => 'tone-danger'
+                                                        ][$alert['alert_level']] ?? 'tone-neutral';
                                                         ?>
-                                                        <span class="badge <?php echo $badge_class; ?>">
+                                                        <span class="status-badge <?php echo $badge_class; ?>">
                                                             <?php echo strtoupper($alert['alert_level']); ?>
                                                         </span>
                                                     </td>

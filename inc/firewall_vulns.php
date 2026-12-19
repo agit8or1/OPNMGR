@@ -22,9 +22,9 @@
  * sets, so they are probably not covered (not verified on a real firewall); their updates remain the "Firmware updates
  * available" view.
  *
- * pfSense: the pfSense agent (agent/pfsense, 1.0.x) does not report this yet. Its collector runs synchronously on every
- * check-in and has no background refresher (it does not report package updates either), so a VuXML download there
- * would delay check-ins; pfSense firewalls show "Not reported (the pfSense agent does not audit packages yet)".
+ * pfSense: the pfSense agent reports it from 1.0.3 (3.135.0): its collector starts pkg audit as a detached job
+ * (daemon(8)) at most every six hours and reports the cached result in the same format; older pfSense agents show
+ * "Not reported (pfSense agent 1.0.3 or later)". Not yet run on a real pfSense firewall.
  */
 
 require_once __DIR__ . '/firewall_health.php';
@@ -33,6 +33,7 @@ require_once __DIR__ . '/cve_intel.php';
 if (!defined('VULNS_MAX_PACKAGES')) { define('VULNS_MAX_PACKAGES', 200); }
 if (!defined('VULNS_MAX_ISSUES'))   { define('VULNS_MAX_ISSUES', 25); }
 if (!defined('VULNS_MIN_AGENT'))    { define('VULNS_MIN_AGENT', '1.9.4'); }
+if (!defined('VULNS_MIN_AGENT_PFSENSE')) { define('VULNS_MIN_AGENT_PFSENSE', '1.0.3'); }   // pfSense agent pkg audit (3.135.0)
 if (!defined('VULNS_STALE_HOURS'))  { define('VULNS_STALE_HOURS', 24); }
 
 if (!function_exists('vulns_clean_url')) {
@@ -228,7 +229,7 @@ if (!function_exists('vulns_not_reported_text')) {
     /** Why a firewall has no audit: the OPNsense agent is too old, or the platform's agent does not report it. */
     function vulns_not_reported_text(array $firewall): string {
         if (($firewall['agent_flavor'] ?? '') === 'pfsense-agent' || ($firewall['platform_family'] ?? '') === 'pfsense') {
-            return 'Not reported (the pfSense agent does not audit packages yet)';
+            return 'Not reported (pfSense agent ' . VULNS_MIN_AGENT_PFSENSE . ' or later)';
         }
         return 'Not reported (agent ' . VULNS_MIN_AGENT . ' or later)';
     }

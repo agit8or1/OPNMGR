@@ -48,9 +48,9 @@ $liveLabel = ['present' => ['In kernel', 'text-bg-success'], 'different' => ['Di
 
 $srcLabel = ['connected' => 'Connected', 'default' => 'Default', 'static' => 'Static', 'wireguard' => 'WireGuard',
              'openvpn' => 'OpenVPN', 'ipsec' => 'IPsec'];
-$instLabel = ['yes' => ['Configured', 'text-bg-success'], 'policy' => ['IPsec policy', 'text-bg-info'],
-              'no' => ['Not installed', 'text-bg-warning'], 'disabled' => ['Disabled', 'text-bg-secondary'],
-              'unknown' => ['Decided at runtime', 'text-bg-light']];
+$instLabel = ['yes' => ['Configured', 'tone-success'], 'policy' => ['IPsec policy', 'tone-info'],
+              'no' => ['Not installed', 'tone-warning'], 'disabled' => ['Disabled', 'tone-neutral'],
+              'unknown' => ['Decided at runtime', 'tone-neutral']];
 
 include __DIR__ . '/inc/header.php';
 ?>
@@ -117,7 +117,7 @@ include __DIR__ . '/inc/header.php';
             <?php if (!$routes): ?>
                 <tr><td colspan="<?= $kt ? 9 : 8 ?>" class="text-muted">The configuration defines no routes<?= $fam ? ' for IPv' . (int)$fam : '' ?>.</td></tr>
             <?php endif; ?>
-            <?php foreach ($routes as $r): [$il, $ic] = $instLabel[$r['installed']] ?? [$r['installed'], 'text-bg-light']; ?>
+            <?php foreach ($routes as $r): [$il, $ic] = $instLabel[$r['installed']] ?? [$r['installed'], 'tone-neutral']; ?>
                 <tr>
                     <td>IPv<?= (int)$r['family'] ?></td>
                     <td><code><?= $h($r['destination']) ?></code></td>
@@ -125,7 +125,7 @@ include __DIR__ . '/inc/header.php';
                     <td><?= $r['gateway'] ? $h($r['gateway']) . ' ' : '' ?><?= $r['via'] ? '<code>' . $h($r['via']) . '</code>' : '' ?></td>
                     <td><?= $h($r['interface'] ?? '') ?></td>
                     <td><?= $h($r['tunnel'] ?? '') ?></td>
-                    <td><span class="badge <?= $h($ic) ?>"><?= $h($il) ?></span></td>
+                    <td><span class="status-badge <?= $h($ic) ?>"><?= $h($il) ?></span></td>
                     <?php if ($kt): [$ll, $lc] = $liveLabel[$r['live']['status'] ?? 'unknown'] ?? ['Unknown', 'text-bg-light']; ?>
                     <td><span class="badge <?= $h($lc) ?>"><?= $h($ll) ?></span><?= !empty($r['live']['note']) ? '<div class="small text-muted">' . $h($r['live']['note']) . '</div>' : '' ?></td>
                     <?php endif; ?>

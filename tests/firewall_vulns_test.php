@@ -222,7 +222,7 @@ T::ok($s[$a1['id']]['reported'] && $s[$a1['id']]['packages'] === 2 && $s[$a1['id
       'summary: packages, advisories and distinct CVEs');
 T::ok(!$s[$a2['id']]['reported'] && $s[$a2['id']]['not_reported'] === 'Not reported (agent 1.9.4 or later)', 'summary: an older agent is not reported, with why');
 T::ok($s[$a3['id']]['reported'] && $s[$a3['id']]['packages'] === 0 && $s[$a3['id']]['stale'], 'summary: a clean audit older than a day is stale');
-T::ok(str_contains($s[$pf['id']]['not_reported'], 'pfSense agent'), 'summary: a pfSense firewall says its agent does not audit packages');
+T::ok(str_contains($s[$pf['id']]['not_reported'], 'pfSense agent 1.0.3 or later'), 'summary: a pfSense firewall that has not reported says which pfSense agent reports packages (1.0.3)');
 
 foreach (['admin', 'technician'] as $role) {
     db()->prepare('INSERT INTO users (username, password, role, is_active, totp_secret) VALUES (?, "x", ?, 1, "JBSWY3DPEHPK3PXP")')->execute(['__vt_' . $role . bin2hex(random_bytes(3)), $role]);

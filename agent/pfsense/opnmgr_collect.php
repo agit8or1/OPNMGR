@@ -334,13 +334,95 @@ function collect_certificates(): ?array {
     return $out;
 }
 
+// --- vulnerable packages (pfSense agent 1.0.3) -----------------------------------
+// pkg audit (FreeBSD VuXML, the same check as pfSense's own "pkg audit") downloads the database and takes seconds to
+// minutes, so it never runs inside a check-in: a detached job refreshes a cache at most every six hours (retried
+// after an hour when it fails), and each check-in reports what the cache holds, in the OPNsense agent's
+// health.vulns format. No cache yet means "unknown" (section omitted). A failed audit never replaces a good one.
+function audit_cache_file(): string {
+    $f = getenv('OPNMGR_AUDIT_FILE');
+    return is_string($f) && $f !== '' ? $f : '/var/db/opnmgr/pkg_audit.json';
+}
+
+function audit_refresh_due(string $file, int $now): bool {
+    $fresh = is_file($file) && $now - (int)filemtime($file) < 21600;
+    $tried = is_file($file . '.attempt') && $now - (int)filemtime($file . '.attempt') < 3600;
+    return !$fresh && !$tried;
+}
+
+function audit_start_refresh(string $file): void {
+    $dir = dirname($file);
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0700, true);
+    }
+    @touch($file . '.attempt');
+    $tmp = $file . '.tmp';
+    $job = 'pkg audit -F -q --raw=json > ' . escapeshellarg($tmp) . ' 2>/dev/null; '
+         . 'if grep -q pkg_count ' . escapeshellarg($tmp) . '; then mv -f ' . escapeshellarg($tmp) . ' ' . escapeshellarg($file)
+         . '; else rm -f ' . escapeshellarg($tmp) . '; fi';
+    // daemon(8) detaches the job from the check-in, which returns at once.
+    sh('daemon -f /bin/sh -c ' . escapeshellarg($job) . ' >/dev/null');
+}
+
+/** pkg audit --raw=json output -> the check-in's package list; null when it is not an audit report. */
+function audit_parse(string $text): ?array {
+    $start = strpos($text, '{');
+    $data = $start === false ? null : json_decode(substr($text, $start), true);
+    if (!is_array($data) || !array_key_exists('pkg_count', $data)) {
+        return null;
+    }
+    $pkgs = $data['packages'] ?? [];
+    if (!is_array($pkgs)) {
+        return null;
+    }
+    ksort($pkgs);
+    $out = [];
+    foreach ($pkgs as $name => $info) {
+        if (!is_array($info)) {
+            continue;
+        }
+        $issues = [];
+        foreach (array_slice((array)($info['issues'] ?? []), 0, 25) as $i) {
+            if (!is_array($i)) {
+                continue;
+            }
+            $issues[] = ['description' => substr((string)($i['description'] ?? ''), 0, 300),
+                         'cves' => array_values(array_filter((array)($i['cve'] ?? []), 'is_string')),
+                         'url' => is_string($i['url'] ?? null) ? $i['url'] : null,
+                         'affected' => array_values(array_filter((array)($i['Affected versions'] ?? []), 'is_string'))];
+        }
+        $out[] = ['name' => substr((string)$name, 0, 80), 'version' => is_string($info['version'] ?? null) ? substr($info['version'], 0, 60) : '',
+                  'issues' => $issues];
+        if (count($out) >= 200) {
+            break;
+        }
+    }
+    return $out;
+}
+
+function collect_vulns(): ?array {
+    $file = audit_cache_file();
+    if (getenv('OPNMGR_AUDIT_NO_REFRESH') !== '1' && audit_refresh_due($file, time())) {
+        audit_start_refresh($file);
+    }
+    clearstatcache();
+    if (!is_file($file)) {
+        return null;
+    }
+    $packages = audit_parse((string)@file_get_contents($file));
+    if ($packages === null) {
+        return null;
+    }
+    return ['checked_at' => (int)filemtime($file), 'source' => 'pkg-audit', 'packages' => $packages];
+}
+
 // --- main -------------------------------------------------------------------
 $payload = ['platform' => collect_platform()];
 if (!in_array('--platform-only', $argv ?? [], true)) {
     $payload = array_merge(collect_system(), $payload);
     $health = [];
     foreach (['gateways' => 'collect_gateways', 'vpn' => 'collect_vpn', 'carp' => 'collect_carp',
-              'services' => 'collect_services', 'certificates' => 'collect_certificates'] as $k => $fn) {
+              'services' => 'collect_services', 'certificates' => 'collect_certificates', 'vulns' => 'collect_vulns'] as $k => $fn) {
         try {
             $v = $fn();
         } catch (Throwable $e) {

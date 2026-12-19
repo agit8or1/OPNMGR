@@ -101,7 +101,7 @@ including whether `Config::restoreBackup()` exists). It is published held:
 the rollout gate (`scripts/agent_rollout.php`) must promote it before any
 firewall is offered it.
 
-### pfSense: `agent/pfsense/` (1.0.2)
+### pfSense: `agent/pfsense/` (1.0.3)
 
 Staged and signed like the OPNsense agent; not yet run on a real pfSense device (roadmap `testing.pfsense_lab`).
 
@@ -112,6 +112,7 @@ Staged and signed like the OPNsense agent; not yet run on a real pfSense device 
 | `/usr/local/etc/rc.d/opnmgr_agent.sh` | started at boot; runs the agent under `daemon(8) -r` |
 | `/usr/local/etc/opnmgr_agent.conf` | `SERVER_URL`, `VERIFY_SSL`, one-time `ENROLL_TOKEN` (0600) |
 | `/usr/local/etc/opnmanager_{hardware_id,api_key,api_secret}` | identity and credentials — same names as the OPNsense agent, so manager-side commands are shared |
+| `/var/db/opnmgr/pkg_audit.json` | 1.0.3: cached `pkg audit -F -q --raw=json` result, refreshed by a detached job (`daemon -f`) at most every six hours; reported as `health.vulns` (vulnerable packages). A failed audit never replaces it |
 
 Build, stage, serve — the same path as the OPNsense package
 (`inc/pfsense_agent_package.php`, beside `inc/agent_package.php`):
