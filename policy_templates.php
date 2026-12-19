@@ -108,8 +108,8 @@ include __DIR__ . '/inc/header.php';
                             <tr>
                                 <td><?php echo htmlspecialchars($a['template_name']); ?></td>
                                 <td>rev <?php echo (int)$a['revision']; ?>
-                                    <?php if ($a['revision_status'] !== 'published'): ?><span class="badge bg-danger"><?php echo htmlspecialchars($a['revision_status']); ?></span><?php endif; ?></td>
-                                <td><span class="badge bg-secondary"><?php echo htmlspecialchars($a['scope_type']); ?></span></td>
+                                    <?php if ($a['revision_status'] !== 'published'): ?><span class="status-badge tone-danger"><?php echo htmlspecialchars($a['revision_status']); ?></span><?php endif; ?></td>
+                                <td><span class="status-badge tone-neutral"><?php echo htmlspecialchars($a['scope_type']); ?></span></td>
                                 <td><?php echo htmlspecialchars($a['customer_name'] ?? $a['site_name'] ?? $a['firewall_hostname'] ?? 'all firewalls'); ?></td>
                             </tr>
                         <?php endforeach; endif; ?>
@@ -141,7 +141,7 @@ include __DIR__ . '/inc/header.php';
                     <li class="list-group-item d-flex justify-content-between">
                         <a href="policy_deploy.php?id=<?php echo (int)$d['id']; ?>">#<?php echo (int)$d['id']; ?>
                             <?php echo htmlspecialchars($d['template_name']); ?> rev <?php echo (int)$d['revision']; ?></a>
-                        <span><span class="badge bg-secondary"><?php echo htmlspecialchars($d['status']); ?></span>
+                        <span><span class="status-badge tone-neutral"><?php echo htmlspecialchars($d['status']); ?></span>
                             <?php echo (int)$d['targets']; ?> fw</span>
                     </li>
                     <?php endforeach; ?>

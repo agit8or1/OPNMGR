@@ -164,7 +164,7 @@ include __DIR__ . '/inc/header.php';
                     <tr><td colspan="9" class="text-center text-muted py-4">No maintenance windows.</td></tr>
                 <?php else: foreach ($windows as $w): ?>
                     <tr>
-                        <td><span class="badge bg-<?php echo mw_badge($w['status']); ?>">
+                        <td><span class="status-badge tone-<?php echo mw_badge($w['status']); ?>">
                             <?php echo htmlspecialchars($w['status']); ?></span></td>
                         <td class="small text-muted"><?php echo htmlspecialchars($w['scope']); ?></td>
                         <td class="small"><?php echo htmlspecialchars($w['target_name'] ?: '(deleted)'); ?></td>
@@ -173,9 +173,9 @@ include __DIR__ . '/inc/header.php';
                         <td class="small"><?php echo htmlspecialchars($w['reason'] ?: '—'); ?></td>
                         <td class="small">
                             <?php if ((int)$w['suppress_alerts'] === 1): ?>
-                                <span class="badge bg-secondary">suppressed</span>
+                                <span class="status-badge tone-neutral">suppressed</span>
                             <?php else: ?>
-                                <span class="badge bg-success">still notifying</span>
+                                <span class="status-badge tone-success">still notifying</span>
                             <?php endif; ?>
                         </td>
                         <td class="small text-muted"><?php echo htmlspecialchars($w['created_by_username'] ?: 'system'); ?></td>

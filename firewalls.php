@@ -261,13 +261,13 @@ include __DIR__ . '/inc/header.php';
                         <tr>
                             <th scope="col" class="col-name"><a href="?sort=hostname&order=<?php echo ($sort_by === 'hostname' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>" class="text-decoration-none">Name <?php if($sort_by === 'hostname') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
                             <th scope="col" class="col-ip"><a href="?sort=ip_address&order=<?php echo ($sort_by === 'ip_address' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>" class="text-decoration-none">WAN IP <?php if($sort_by === 'ip_address') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
-                            <th scope="col" class="col-ip">IPv6</th>
-                            <th scope="col" class="col-ip">LAN IP</th>
+                            <th scope="col" class="fw-col-wide col-ip">IPv6</th>
+                            <th scope="col" class="fw-col-wide col-ip">LAN IP</th>
                             <th scope="col" class="col-customer"><a href="?sort=customer_name&order=<?php echo ($sort_by === 'customer_name' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>" class="text-decoration-none">Customer <?php if($sort_by === 'customer_name') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
                             <th scope="col" class="col-version"><a href="?sort=version&order=<?php echo ($sort_by === 'version' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>" class="text-decoration-none">Version <?php if($sort_by === 'version') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
                             <th scope="col" class="col-tags"><a href="?sort=customer_group&order=<?php echo ($sort_by === 'customer_group' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>" class="text-decoration-none">Tags <?php if($sort_by === 'customer_group') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
                             <th scope="col" class="col-checkin"><a href="?sort=agent_last_checkin&order=<?php echo ($sort_by === 'agent_last_checkin' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>" class="text-decoration-none">Checkin <?php if($sort_by === 'agent_last_checkin') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
-                            <th scope="col" class="col-uptime"><a href="?sort=uptime&order=<?php echo ($sort_by === 'uptime' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>" class="text-decoration-none">Uptime <?php if($sort_by === 'uptime') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
+                            <th scope="col" class="fw-col-wide col-uptime"><a href="?sort=uptime&order=<?php echo ($sort_by === 'uptime' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>" class="text-decoration-none">Uptime <?php if($sort_by === 'uptime') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
                             <th scope="col" class="col-status"><a href="?sort=health&order=<?php echo ($sort_by === 'health' && $sort_order === 'ASC') ? 'DESC' : 'ASC'; ?>&search=<?php echo urlencode($search); ?>&status=<?php echo urlencode($status_filter); ?>&tag=<?php echo urlencode($tag_filter); ?><?php echo $group_qs; ?>" class="text-decoration-none">Health <?php if($sort_by === 'health') echo ($sort_order === 'ASC' ? '↑' : '↓'); ?></a></th>
                             <th scope="col" class="col-status">Updates</th>
                             <th scope="col" class="col-status">Status</th>
@@ -392,7 +392,7 @@ include __DIR__ . '/inc/header.php';
                                     <?php endif; ?>
                                 </td>                                <!-- IPv6 WAN Column -->
                                 <!-- IPv6 WAN Column -->
-                                <td>
+                                <td class="fw-col-wide">
                                     <?php if (!empty($firewall["ipv6_address"])): ?>
                                         <?php
                                         $ipv6_full = $firewall["ipv6_address"];
@@ -475,7 +475,7 @@ include __DIR__ . '/inc/header.php';
                                     <?php endif; ?>
                                 </td>                                <!-- LAN IP Column -->
                                                                 <!-- LAN IP Column -->
-                                <td>
+                                <td class="fw-col-wide">
                                     <?php if (!empty($firewall["lan_ip"])): ?>
                                         <?php
                                         $lan_tooltip = "🏠 INTERNAL NETWORK\n";
@@ -673,7 +673,7 @@ include __DIR__ . '/inc/header.php';
                                 </td>
                                 
                                 <!-- Uptime Column -->
-                                <td>
+                                <td class="fw-col-wide">
                                     <?php if (!empty($firewall["uptime"])): ?>
                                         <?php
                                         $uptime_raw = $firewall["uptime"];
@@ -758,7 +758,7 @@ include __DIR__ . '/inc/header.php';
                                 <td>
                                     <?php if (in_array($firewall["status"], ['updating', 'update_pending'])): ?>
                                         <div class="updating-animation">
-                                            <span class="badge bg-primary text-white">
+                                            <span class="status-badge tone-info">
                                                 <i class="fas fa-sync-alt fa-spin me-1"></i>Updating...
                                             </span>
                                             <div class="progress mt-1 fw-progress">
@@ -811,7 +811,7 @@ include __DIR__ . '/inc/header.php';
                                         
                                         $update_tooltip .= "🚀 ACTION: Click the sync button below to update";
                                         ?>
-                                        <span class="badge bg-warning text-white hover-tooltip" data-tooltip="<?php echo htmlspecialchars($update_tooltip); ?>">
+                                        <span class="status-badge tone-warning hover-tooltip" data-tooltip="<?php echo htmlspecialchars($update_tooltip); ?>">
                                             <i class="fas fa-exclamation-triangle me-1"></i>Available
                                         </span>
                                         <button type="button" class="btn btn-sm btn-outline-success mt-1" data-fw-action="update" data-fw-id="<?php echo (int)$firewall['id']; ?>" title="Update Firewall">
@@ -846,7 +846,7 @@ include __DIR__ . '/inc/header.php';
                                             $upgrade_tooltip .= "  • Upgrade via OPNsense web UI\n";
                                             $upgrade_tooltip .= "  • Firmware > Updates > Upgrade";
                                         ?>
-                                        <span class="badge bg-info text-white hover-tooltip" data-tooltip="<?php echo htmlspecialchars($upgrade_tooltip); ?>">
+                                        <span class="status-badge tone-info hover-tooltip" data-tooltip="<?php echo htmlspecialchars($upgrade_tooltip); ?>">
                                             <i class="fas fa-arrow-circle-up me-1"></i>Upgrade
                                         </span>
                                         <button type="button" class="btn btn-sm btn-outline-info mt-1" data-fw-action="update" data-fw-id="<?php echo (int)$firewall['id']; ?>" title="Upgrade Firewall to <?php echo htmlspecialchars($latest_major_version); ?>">
@@ -867,7 +867,7 @@ include __DIR__ . '/inc/header.php';
                                             $uptodate_tooltip .= "  • Running latest stable release\n";
                                             $uptodate_tooltip .= "  • No action required";
                                         ?>
-                                        <span class="badge bg-success text-white hover-tooltip" data-tooltip="<?php echo htmlspecialchars($uptodate_tooltip); ?>">
+                                        <span class="status-badge tone-success hover-tooltip" data-tooltip="<?php echo htmlspecialchars($uptodate_tooltip); ?>">
                                             <i class="fas fa-check me-1"></i>Up to date
                                         </span>
                                         <?php endif; ?>
@@ -904,7 +904,7 @@ include __DIR__ . '/inc/header.php';
                                         $check_tooltip .= "  • This will query for available versions\n";
                                         $check_tooltip .= "  • Status will update after check completes";
                                         ?>
-                                        <span class="badge bg-warning text-white hover-tooltip" data-tooltip="<?php echo htmlspecialchars($check_tooltip); ?>">
+                                        <span class="status-badge tone-warning hover-tooltip" data-tooltip="<?php echo htmlspecialchars($check_tooltip); ?>">
                                             <i class="fas fa-question me-1"></i>Check needed
                                         </span>
                                         <button type="button" class="btn btn-sm btn-outline-info mt-1" data-fw-action="check-updates" data-fw-id="<?php echo (int)$firewall['id']; ?>" title="Check for Updates">
@@ -916,7 +916,7 @@ include __DIR__ . '/inc/header.php';
                                     <?php if (isset($firewall["reboot_required"]) && $firewall["reboot_required"] == 1
                                         && !in_array($firewall["status"], ['updating', 'update_pending'])): ?>
                                         <div class="reboot-badge-wrapper mt-1">
-                                            <button type="button" class="badge bg-danger text-white hover-tooltip cursor-pointer border-0" data-hostname="<?php echo htmlspecialchars($firewall['hostname'], ENT_QUOTES); ?>" data-fw-action="reboot" data-fw-id="<?php echo (int)$firewall['id']; ?>" data-tooltip="Click to reboot this firewall">
+                                            <button type="button" class="status-badge tone-danger hover-tooltip cursor-pointer border-0" data-hostname="<?php echo htmlspecialchars($firewall['hostname'], ENT_QUOTES); ?>" data-fw-action="reboot" data-fw-id="<?php echo (int)$firewall['id']; ?>" data-tooltip="Click to reboot this firewall">
                                                 <i class="fas fa-power-off me-1" aria-hidden="true"></i>Reboot Required
                                             </button>
                                         </div>
@@ -955,27 +955,27 @@ include __DIR__ . '/inc/header.php';
                                         // Set badge style based on status
                                         switch($status) {
                                             case "online":
-                                                $statusClass = "bg-success text-white";
+                                                $statusClass = "tone-success";
                                                 $statusText = "Online";
                                                 break;
                                             case "updating":
-                                                $statusClass = "bg-primary text-white";
+                                                $statusClass = "tone-info";
                                                 $statusText = '<i class="fas fa-sync-alt fa-spin me-1"></i>Updating';
                                                 break;
                                             case "update_pending":
-                                                $statusClass = "bg-info text-white";
+                                                $statusClass = "tone-info";
                                                 $statusText = '<i class="fas fa-clock me-1"></i>Update Queued';
                                                 break;
                                             case "offline":
-                                                $statusClass = "bg-danger text-white";
+                                                $statusClass = "tone-danger";
                                                 $statusText = "Offline";
                                                 break;
                                             default:
-                                                $statusClass = "bg-warning text-white";
+                                                $statusClass = "tone-warning";
                                                 $statusText = "Unknown";
                                         }
                                     ?>
-                                    <span class="badge <?php echo $statusClass; ?>">
+                                    <span class="status-badge <?php echo $statusClass; ?>">
                                         <?php echo $statusText; ?>
                                     </span>
                                 </td>
@@ -1088,7 +1088,7 @@ function checkUpdates(firewallId, event = window.event) {
     const originalCellHTML = cell.innerHTML;
 
     cell.innerHTML = `
-        <span class="badge bg-info text-white">
+        <span class="status-badge tone-info">
             <i class="fas fa-search fa-pulse me-1"></i>Checking...
         </span>
         <div class="progress mt-1 fw-progress-thin">
@@ -1135,7 +1135,7 @@ async function rebootFirewall(firewallId, hostname, clickEvent = window.event) {
 
     if (badge) {
         badge.innerHTML = `
-            <span class="badge bg-warning text-white">
+            <span class="status-badge tone-warning">
                 <i class="fas fa-sync-alt fa-spin me-1"></i>Rebooting...
             </span>`;
     }
@@ -1306,7 +1306,7 @@ async function updateFirewall(firewallId, clickEvent = window.event) {
     // Show updating animation immediately in the cell
     cell.innerHTML = `
         <div class="updating-animation">
-            <span class="badge bg-primary text-white">
+            <span class="status-badge tone-info">
                 <i class="fas fa-sync-alt fa-spin me-1"></i>Updating...
             </span>
             <div class="progress mt-1 fw-progress">

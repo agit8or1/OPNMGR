@@ -104,13 +104,13 @@ include __DIR__ . '/inc/header.php';
                     <td><?php echo ih($d['name']); ?></td>
                     <td><?php echo ih($types[$d['type']] ?? $d['type']); ?></td>
                     <td><?php echo $d['customer_id'] ? ih($customers[$d['customer_id']] ?? '#' . $d['customer_id']) : '<span class="text-muted">all</span>'; ?></td>
-                    <td><?php echo $d['enabled'] ? '<span class="badge bg-success">enabled</span>' : '<span class="badge bg-secondary">disabled</span>'; ?>
-                        <?php if ($d['paused_until'] && strtotime($d['paused_until']) > time()): ?><span class="badge bg-warning text-dark">rate-limited until <?php echo ih($d['paused_until']); ?></span><?php endif; ?>
-                        <?php if ($d['allow_internal']): ?><span class="badge bg-info text-dark">internal allowed</span><?php endif; ?></td>
+                    <td><?php echo $d['enabled'] ? '<span class="status-badge tone-success">enabled</span>' : '<span class="status-badge tone-neutral">disabled</span>'; ?>
+                        <?php if ($d['paused_until'] && strtotime($d['paused_until']) > time()): ?><span class="status-badge tone-warning">rate-limited until <?php echo ih($d['paused_until']); ?></span><?php endif; ?>
+                        <?php if ($d['allow_internal']): ?><span class="status-badge tone-info">internal allowed</span><?php endif; ?></td>
                     <td class="small">
                         <?php echo $d['last_ip'] ? ih($d['last_ip']) : '<span class="text-muted">not contacted</span>'; ?>
                         <?php if ($d['ip_change_pending']): ?>
-                            <span class="badge bg-danger">address changed</span>
+                            <span class="status-badge tone-danger">address changed</span>
                             <?php if ($canManage): ?><form method="post" class="d-inline"><input type="hidden" name="csrf" value="<?php echo ih(csrf_token()); ?>"><input type="hidden" name="action" value="accept_ip"><input type="hidden" name="id" value="<?php echo (int)$d['id']; ?>"><button class="btn btn-sm btn-link p-0">accept</button></form><?php endif; ?>
                         <?php endif; ?>
                     </td>

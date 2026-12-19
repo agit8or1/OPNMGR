@@ -231,7 +231,7 @@ require_once __DIR__ . '/inc/header.php';
                                     // account, including ones with two-factor actually enabled.
                                     $twofa_on = !empty($user_data['totp_secret']);
                                     ?>
-                                    <span class="badge bg-<?php echo $twofa_on ? 'success' : 'warning'; ?>">
+                                    <span class="status-badge tone-<?php echo $twofa_on ? 'success' : 'warning'; ?>">
                                         <?php echo $twofa_on ? 'Enabled' : 'Disabled'; ?>
                                     </span>
                                     <a href="/twofactor_setup.php" class="btn btn-sm btn-primary ms-2">
@@ -334,7 +334,7 @@ require_once __DIR__ . '/inc/header.php';
                         A token acts as you: it sees and does exactly what your role and customer access allow at the
                         time of each request. Changing your password or deactivating the account revokes every token.
                         <?php if (!papi_enabled()): ?>
-                            <span class="badge bg-warning ms-1">The API is turned off on this installation</span>
+                            <span class="status-badge tone-warning ms-1">The API is turned off on this installation</span>
                         <?php endif; ?>
                     </p>
 
@@ -359,7 +359,7 @@ require_once __DIR__ . '/inc/header.php';
                                         <td><?php echo $h($fmt($t['created_at'])); ?></td>
                                         <td><?php echo $t['expires_at'] ? $h($fmt($t['expires_at'])) : 'Never'; ?></td>
                                         <td><?php echo $h($fmt($t['last_used_at'])); ?><?php if ($t['last_used_ip']): ?> <small class="text-muted">from <?php echo $h($t['last_used_ip']); ?></small><?php endif; ?></td>
-                                        <td><span class="badge bg-<?php echo $stateBadge[$t['state']]; ?>"><?php echo $h(ucfirst($t['state'])); ?></span></td>
+                                        <td><span class="status-badge tone-<?php echo $stateBadge[$t['state']]; ?>"><?php echo $h(ucfirst($t['state'])); ?></span></td>
                                         <td class="text-end">
                                             <?php if ($t['state'] === 'active'): ?>
                                                 <form method="post" class="d-inline" data-confirm="Revoke this token? Anything using it stops working." data-confirm-danger>
@@ -463,7 +463,7 @@ require_once __DIR__ . '/inc/header.php';
                                             <td><?php echo $h($fmt($t['created_at'])); ?></td>
                                             <td><?php echo $t['expires_at'] ? $h($fmt($t['expires_at'])) : 'Never'; ?></td>
                                             <td><?php echo $h($fmt($t['last_used_at'])); ?></td>
-                                            <td><span class="badge bg-<?php echo $stateBadge[$t['state']]; ?>"><?php echo $h(ucfirst($t['state'])); ?></span></td>
+                                            <td><span class="status-badge tone-<?php echo $stateBadge[$t['state']]; ?>"><?php echo $h(ucfirst($t['state'])); ?></span></td>
                                             <td class="text-end">
                                                 <?php if ($t['state'] === 'active'): ?>
                                                     <form method="post" class="d-inline" data-confirm="Revoke <?php echo $h($t['username']); ?>'s token <?php echo $h($t['name']); ?>?" data-confirm-danger>

@@ -102,7 +102,7 @@ include __DIR__ . '/inc/header.php';
         <?php else: ?>
             <ul class="small mb-0">
             <?php foreach ($kdiff as $d): ?>
-                <li><span class="badge <?= $d['kind'] === 'different_path' ? 'text-bg-warning' : 'text-bg-danger' ?>"><?= $h(['configured_route_missing' => 'Configured route missing', 'vpn_route_missing' => 'VPN route missing', 'different_path' => 'Different path'][$d['kind']] ?? $d['kind']) ?></span>
+                <li><span class="status-badge <?= $d['kind'] === 'different_path' ? 'tone-warning' : 'tone-danger' ?>"><?= $h(['configured_route_missing' => 'Configured route missing', 'vpn_route_missing' => 'VPN route missing', 'different_path' => 'Different path'][$d['kind']] ?? $d['kind']) ?></span>
                     <?= $h($d['text']) ?></li>
             <?php endforeach; ?>
             </ul>

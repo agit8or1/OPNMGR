@@ -220,7 +220,7 @@ include __DIR__ . '/inc/header.php';
                     </td></tr>
                 <?php else: foreach ($incidents as $i): ?>
                     <tr>
-                        <td><span class="badge bg-<?php echo sev_class($i['severity']); ?>">
+                        <td><span class="status-badge tone-<?php echo sev_class($i['severity']); ?>">
                             <?php echo htmlspecialchars($i['severity']); ?></span></td>
                         <td class="small">
                             <?php // The title is the way in: "History" was a small button at the
@@ -238,7 +238,7 @@ include __DIR__ . '/inc/header.php';
                                 <a href="firewall_details.php?id=<?php echo (int)$i['firewall_id']; ?>">
                                     <?php echo htmlspecialchars($i['hostname']); ?></a>
                                 <?php if (in_array((int)$i['firewall_id'], $inMaint, true)): ?>
-                                    <span class="badge bg-secondary ms-1" title="Alerts suppressed">MAINTENANCE</span>
+                                    <span class="status-badge tone-neutral ms-1" title="Alerts suppressed">MAINTENANCE</span>
                                 <?php endif; ?>
                             <?php else: ?><span class="text-muted">—</span><?php endif; ?>
                         </td>
@@ -247,17 +247,17 @@ include __DIR__ . '/inc/header.php';
                         <td class="small text-muted"><?php echo (int)$i['occurrence_count']; ?>&times;</td>
                         <td class="small text-muted">
                             <?php if ((int)$i['suppressed'] === 1): ?>
-                                <span class="badge bg-secondary" title="<?php echo htmlspecialchars($i['suppressed_reason'] ?? ''); ?>">held</span>
+                                <span class="status-badge tone-neutral" title="<?php echo htmlspecialchars($i['suppressed_reason'] ?? ''); ?>">held</span>
                             <?php else: ?>
                                 <?php echo (int)$i['notify_count']; ?>&times;
                             <?php endif; ?>
                         </td>
                         <td class="small">
                             <?php if ($i['status'] === 'acknowledged'): ?>
-                                <span class="badge bg-secondary" title="<?php echo htmlspecialchars($i['acknowledged_note'] ?? ''); ?>">
+                                <span class="status-badge tone-neutral" title="<?php echo htmlspecialchars($i['acknowledged_note'] ?? ''); ?>">
                                     ack <?php echo htmlspecialchars($i['acknowledged_by'] ?? ''); ?></span>
                             <?php else: ?>
-                                <span class="badge bg-<?php echo sev_class($i['severity']); ?>">open</span>
+                                <span class="status-badge tone-<?php echo sev_class($i['severity']); ?>">open</span>
                             <?php endif; ?>
                         </td>
                         <td class="text-end text-nowrap">
@@ -308,7 +308,7 @@ include __DIR__ . '/inc/header.php';
     <div class="card mt-3" id="incident-detail">
         <div class="card-header d-flex justify-content-between align-items-center">
             <div>
-                <span class="badge bg-<?php echo sev_class($incident['severity']); ?> me-2">
+                <span class="status-badge tone-<?php echo sev_class($incident['severity']); ?> me-2">
                     <?php echo htmlspecialchars($incident['severity']); ?></span>
                 <strong>Incident #<?php echo (int) $incident['id']; ?></strong>
                 <span class="text-muted ms-2"><?php echo htmlspecialchars($incident['title']); ?></span>
@@ -351,7 +351,7 @@ include __DIR__ . '/inc/header.php';
                         <tr><th scope="row">Status</th>
                             <td><?php echo htmlspecialchars($incident['status']); ?>
                                 <?php if ((int) $incident['suppressed'] === 1): ?>
-                                    <span class="badge bg-secondary ms-1">notifications held</span>
+                                    <span class="status-badge tone-neutral ms-1">notifications held</span>
                                     <div class="small text-muted"><?php echo htmlspecialchars($incident['suppressed_reason'] ?? ''); ?></div>
                                 <?php endif; ?></td></tr>
                         </tbody>
@@ -433,7 +433,7 @@ include __DIR__ . '/inc/header.php';
                         <li class="mb-1">
                             <span class="text-muted timeline-when">
                                 <?php echo htmlspecialchars($e['occurred_at']); ?></span>
-                            <span class="badge bg-secondary"><?php echo htmlspecialchars($e['event']); ?></span>
+                            <span class="status-badge tone-neutral"><?php echo htmlspecialchars($e['event']); ?></span>
                             <?php echo htmlspecialchars($e['detail'] ?? ''); ?>
                             <?php if ($e['actor']): ?>
                                 <span class="text-muted">by <?php echo htmlspecialchars($e['actor']); ?></span>

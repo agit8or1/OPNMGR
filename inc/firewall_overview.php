@@ -244,6 +244,16 @@ if (!function_exists('fd_overview_data')) {
         return $o . '</ul></section>';
     }
 
+    /** "alias" -> "aliases", "rule" -> "rules", "dnsbl" -> "DNS blocklists" (3.133.1: it printed "aliass"). */
+    function fd_plural(string $kind, int $n): string
+    {
+        $kind = ['dnsbl' => 'DNS blocklist', 'cron' => 'scheduled job', 'nat' => 'NAT rule'][$kind] ?? $kind;
+        if ($n === 1) {
+            return $kind;
+        }
+        return preg_match('/(s|x|z|ch|sh)$/', $kind) ? $kind . 'es' : $kind . 's';
+    }
+
     /** "14 changes: 2 aliases, 9 rules, 3 settings" from a deployment target's stored plan. */
     function fd_plan_summary_html(array $dep): string
     {
@@ -258,7 +268,7 @@ if (!function_exists('fd_overview_data')) {
             return '';
         }
         arsort($kinds);
-        $parts = array_map(fn($k, $v) => $v . ' ' . str_replace('_', ' ', $k) . ($v === 1 ? '' : 's'), array_keys($kinds), $kinds);
+        $parts = array_map(fn($k, $v) => $v . ' ' . fd_plural(str_replace('_', ' ', $k), $v), array_keys($kinds), $kinds);
         return '. ' . $n . ' planned change' . ($n === 1 ? '' : 's') . ($parts ? ' (' . htmlspecialchars(implode(', ', array_slice($parts, 0, 5)), ENT_QUOTES, 'UTF-8') . ')' : '');
     }
 

@@ -93,10 +93,10 @@ include __DIR__ . '/inc/header.php';
                             <i class="fas fa-building me-2 text-muted"></i>
                             <?php echo htmlspecialchars($c['name']); ?>
                             <?php if (!empty($c['code'])): ?>
-                                <span class="badge bg-secondary ms-1"><?php echo htmlspecialchars($c['code']); ?></span>
+                                <span class="status-badge tone-neutral ms-1"><?php echo htmlspecialchars($c['code']); ?></span>
                             <?php endif; ?>
                             <?php if (!$c['is_active']): ?>
-                                <span class="badge bg-warning text-dark ms-1">Inactive</span>
+                                <span class="status-badge tone-warning ms-1">Inactive</span>
                             <?php endif; ?>
                         </span>
                         <span class="small text-muted"><?php echo (int)$c['firewall_count']; ?> firewall(s)</span>
@@ -121,7 +121,7 @@ include __DIR__ . '/inc/header.php';
         <div class="card">
             <div class="card-header py-2 d-flex justify-content-between align-items-center">
                 <strong class="small">Firewalls</strong>
-                <span class="badge bg-secondary"><?php echo number_format($results['total']); ?> match(es)</span>
+                <span class="status-badge tone-neutral"><?php echo number_format($results['total']); ?> match(es)</span>
             </div>
             <div class="table-responsive">
                 <table class="table table-sm table-hover align-middle mb-0">
@@ -145,7 +145,7 @@ include __DIR__ . '/inc/header.php';
                     <?php else: foreach ($results['results'] as $fw): ?>
                         <tr>
                             <td>
-                                <span class="badge bg-<?php echo $fw['status'] === 'online' ? 'success' : 'danger'; ?> me-1">&nbsp;</span>
+                                <span class="status-badge tone-<?php echo $fw['status'] === 'online' ? 'success' : 'danger'; ?> me-1">&nbsp;</span>
                                 <a href="firewall_details.php?id=<?php echo (int)$fw['id']; ?>">
                                     <?php echo htmlspecialchars($fw['hostname']); ?>
                                 </a>
@@ -166,7 +166,7 @@ include __DIR__ . '/inc/header.php';
                             <td class="small"><?php echo htmlspecialchars($fw['agent_version'] ?: '—'); ?></td>
                             <td class="small">
                                 <?php foreach (array_filter(explode(',', (string)$fw['tag_names'])) as $t): ?>
-                                    <span class="badge bg-secondary"><?php echo htmlspecialchars($t); ?></span>
+                                    <span class="status-badge tone-neutral"><?php echo htmlspecialchars($t); ?></span>
                                 <?php endforeach; ?>
                             </td>
                             <td class="small text-muted"><?php echo htmlspecialchars(search_last_seen($fw['last_checkin'])); ?></td>

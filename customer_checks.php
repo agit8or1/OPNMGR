@@ -99,7 +99,7 @@ function cc_state_badge(string $state): string {
     $map = ['pass' => ['success', 'healthy'], 'fail' => ['danger', 'failing'], 'stale' => ['warning text-dark', 'stale'],
             'waiting' => ['info', 'waiting']];
     [$cls, $txt] = $map[$state] ?? ['secondary', $state];
-    return '<span class="badge bg-' . $cls . '">' . $txt . '</span>';
+    return '<span class="status-badge tone-' . $cls . '">' . $txt . '</span>';
 }
 
 include __DIR__ . '/inc/header.php';
@@ -140,10 +140,10 @@ include __DIR__ . '/inc/header.php';
                     &middot; behind <?php echo htmlspecialchars($p['hostname'] ?? ('#' . $p['firewall_id'])); ?>
                     <?php if ($p['peer_hostname']): ?>(and CARP partner <?php echo htmlspecialchars($p['peer_hostname']); ?>)<?php endif; ?>
                     &middot; <?php echo $p['kind'] === 'rem0te' ? 'Rem0te' : 'standalone'; ?></span>
-                <?php if (!(int)$p['enabled']): ?><span class="badge bg-secondary ms-1">disabled</span>
-                <?php elseif ($silent === null): ?><span class="badge bg-warning text-dark ms-1">never reported</span>
-                <?php elseif ($fresh): ?><span class="badge bg-success ms-1">reporting</span>
-                <?php else: ?><span class="badge bg-warning text-dark ms-1">offline <?php echo intdiv($silent, 60); ?> min</span><?php endif; ?>
+                <?php if (!(int)$p['enabled']): ?><span class="status-badge tone-neutral ms-1">disabled</span>
+                <?php elseif ($silent === null): ?><span class="status-badge tone-warning ms-1">never reported</span>
+                <?php elseif ($fresh): ?><span class="status-badge tone-success ms-1">reporting</span>
+                <?php else: ?><span class="status-badge tone-warning ms-1">offline <?php echo intdiv($silent, 60); ?> min</span><?php endif; ?>
             </div>
             <?php if ($canManage): ?>
             <form method="post" class="d-flex gap-1">

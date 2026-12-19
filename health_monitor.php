@@ -181,7 +181,7 @@ function escHtml(v) {
                     servicesHtml += '<div class="card-body">';
                     servicesHtml += '<div class="d-flex justify-content-between align-items-center">';
                     servicesHtml += '<h3 class="h6 card-title mb-0">' + escHtml(key.replace('_', ' ').toUpperCase()) + '</h3>';
-                    servicesHtml += '<span class="badge bg-' + statusClass + '">' + escHtml(component.status) + '</span>';
+                    servicesHtml += '<span class="status-badge tone-' + statusClass + '">' + escHtml(component.status) + '</span>';
                     servicesHtml += '</div>';
                     servicesHtml += '<p class="card-text mt-2 mb-0">' + escHtml(component.message) + '</p>';
                     servicesHtml += '</div></div></div>';

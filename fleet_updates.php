@@ -200,10 +200,10 @@ include __DIR__ . '/inc/header.php';
                             <div class="text-muted"><?php echo htmlspecialchars($c['created_by_username'] ?: 'system'); ?>
                                 &middot; <?php echo htmlspecialchars($c['operation']); ?></div>
                         </td>
-                        <td><span class="badge bg-<?php echo $c['status'] === 'running' ? 'primary' : 'secondary'; ?>">
+                        <td><span class="status-badge tone-<?php echo $c['status'] === 'running' ? 'primary' : 'secondary'; ?>">
                             <?php echo htmlspecialchars($c['status']); ?></span></td>
                         <td><?php if ($c['current_ring']): ?>
-                            <span class="badge bg-<?php echo ring_badge($c['current_ring']); ?>">
+                            <span class="status-badge tone-<?php echo ring_badge($c['current_ring']); ?>">
                                 <?php echo htmlspecialchars($c['current_ring']); ?></span>
                             <?php else: ?><span class="text-muted">—</span><?php endif; ?></td>
                         <td class="small">
@@ -211,7 +211,7 @@ include __DIR__ . '/inc/header.php';
                                 $s = $c['rings'][$ring];
                                 if ($s['total'] === 0) continue; ?>
                                 <div>
-                                    <span class="badge bg-<?php echo ring_badge($ring); ?>"><?php echo $ring; ?></span>
+                                    <span class="status-badge tone-<?php echo ring_badge($ring); ?>"><?php echo $ring; ?></span>
                                     <span class="text-success"><?php echo $s['succeeded']; ?> ok</span>
                                     <?php if ($s['failed']): ?><span class="text-danger"><?php echo $s['failed']; ?> failed</span><?php endif; ?>
                                     <?php if ($s['dispatched']): ?><span class="text-primary"><?php echo $s['dispatched']; ?> running</span><?php endif; ?>
@@ -225,7 +225,7 @@ include __DIR__ . '/inc/header.php';
                                         if ($gate['state'] !== 'none'): ?>
                                     <div class="ms-2 text-xs">
                                         <i class="fas fa-route me-1"></i>client paths:
-                                        <span class="badge bg-<?php echo ['pass' => 'success', 'waiting' => 'info', 'stale' => 'warning text-dark', 'fail' => 'danger'][$gate['state']] ?? 'secondary'; ?>">
+                                        <span class="status-badge tone-<?php echo ['pass' => 'success', 'waiting' => 'info', 'stale' => 'warning text-dark', 'fail' => 'danger'][$gate['state']] ?? 'secondary'; ?>">
                                             <?php echo htmlspecialchars($gate['state']); ?></span>
                                         <?php foreach ($gate['targets'] as $te):
                                             foreach ($te['checks'] as $ck):
@@ -294,13 +294,13 @@ include __DIR__ . '/inc/header.php';
                         <td class="small"><?php echo htmlspecialchars(wu_describe_window($w['win'])); ?></td>
                         <td class="small text-nowrap"><?php
                             if (!$w['state']) { echo '—'; }
-                            elseif ($w['state']['open']) { echo '<span class="badge bg-success">Open</span> until ' . htmlspecialchars(wu_when($w['state']['closes_at'])); }
+                            elseif ($w['state']['open']) { echo '<span class="status-badge tone-success">Open</span> until ' . htmlspecialchars(wu_when($w['state']['closes_at'])); }
                             else { echo htmlspecialchars(wu_when($w['state']['next_open'])); } ?></td>
-                        <td class="small"><?php echo $w['policy']['auto'] ? '<span class="badge bg-warning text-dark">On</span>' : 'Off'; ?>
+                        <td class="small"><?php echo $w['policy']['auto'] ? '<span class="status-badge tone-warning">On</span>' : 'Off'; ?>
                             <?php if ($w['policy']['auto']): ?><span class="text-muted text-xs">(<?php echo htmlspecialchars($w['policy']['auto_source']); ?><?php echo $w['policy']['reboot'] ? ', reboot if required' : ''; ?>)</span><?php endif; ?></td>
                         <td class="small">
                             <?php if ($job): ?>
-                                <span class="badge bg-<?php echo htmlspecialchars(wu_status_tone($job['status'])); ?>"><?php echo htmlspecialchars(wu_status_label($job['status'])); ?></span>
+                                <span class="status-badge tone-<?php echo htmlspecialchars(wu_status_tone($job['status'])); ?>"><?php echo htmlspecialchars(wu_status_label($job['status'])); ?></span>
                                 <?php echo htmlspecialchars($job['kind']); ?>
                                 <?php if ($job['hold_reason']): ?><div class="text-muted text-xs"><?php echo htmlspecialchars($job['hold_reason']); ?></div><?php endif; ?>
                                 <?php if ($canUpdate && in_array($job['status'], ['pending', 'reboot_wait'], true)): ?>
@@ -356,7 +356,7 @@ include __DIR__ . '/inc/header.php';
                     <tr>
                         <td><input type="checkbox" name="targets[]" value="<?php echo (int)$f['id']; ?>" class="form-check-input row-sel" aria-label="Select <?php echo htmlspecialchars((string)($f['hostname'] ?? ('firewall ' . $f['id']))); ?>"></td>
                         <td class="small">
-                            <span class="badge bg-<?php echo $f['status'] === 'online' ? 'success' : 'danger'; ?> me-1" aria-hidden="true">&nbsp;</span><span class="visually-hidden"><?php echo $f['status'] === 'online' ? 'Online' : 'Offline'; ?>:</span>
+                            <span class="status-badge tone-<?php echo $f['status'] === 'online' ? 'success' : 'danger'; ?> me-1" aria-hidden="true">&nbsp;</span><span class="visually-hidden"><?php echo $f['status'] === 'online' ? 'Online' : 'Offline'; ?>:</span>
                             <a href="firewall_details.php?id=<?php echo (int)$f['id']; ?>"><?php echo htmlspecialchars($f['hostname']); ?></a>
                         </td>
                         <td class="small text-muted">
@@ -372,7 +372,7 @@ include __DIR__ . '/inc/header.php';
                                 <?php endforeach; ?>
                             </select>
                             <?php else: ?>
-                                <span class="badge bg-<?php echo ring_badge($f['update_ring']); ?>">
+                                <span class="status-badge tone-<?php echo ring_badge($f['update_ring']); ?>">
                                     <?php echo htmlspecialchars($f['update_ring']); ?></span>
                             <?php endif; ?>
                         </td>
@@ -380,13 +380,13 @@ include __DIR__ . '/inc/header.php';
                         <td class="small"><?php echo htmlspecialchars(substr((string)$f['available_version'], 0, 18) ?: '—'); ?></td>
                         <td class="small text-muted"><?php echo htmlspecialchars($f['agent_version'] ?: '—'); ?></td>
                         <td><?php echo (int)$f['updates_available'] === 1
-                                ? '<span class="badge bg-warning text-dark">available</span>'
+                                ? '<span class="status-badge tone-warning">available</span>'
                                 : '<span class="text-muted small">up to date</span>'; ?></td>
                         <td><?php echo (int)$f['reboot_required'] === 1
-                                ? '<span class="badge bg-danger">required</span>' : ''; ?></td>
+                                ? '<span class="status-badge tone-danger">required</span>' : ''; ?></td>
                         <td class="small">
                             <?php if ((int)$f['carp_enabled'] === 1): ?>
-                                <span class="badge bg-<?php echo $f['carp_state'] === 'MASTER' ? 'primary' : 'secondary'; ?>">
+                                <span class="status-badge tone-<?php echo $f['carp_state'] === 'MASTER' ? 'primary' : 'secondary'; ?>">
                                     <?php echo htmlspecialchars($f['carp_state'] ?: 'INIT'); ?></span>
                                 <?php if ($f['ha_peer_hostname']): ?>
                                     <div class="text-muted text-xs">

@@ -51,7 +51,7 @@ include __DIR__ . '/inc/header.php';
                                     <th scope="row" width="40%">Application</th>
                                     <td>
                                         <strong><?= $versionInfo['app']['version'] ?></strong>
-                                        <span class="badge bg-success ms-2"><?= $versionInfo['app']['codename'] ?></span>
+                                        <span class="status-badge tone-success ms-2"><?= $versionInfo['app']['codename'] ?></span>
                                     </td>
                                 </tr>
                                 <tr>
@@ -87,9 +87,9 @@ include __DIR__ . '/inc/header.php';
                                     <th scope="row" width="40%">Overall Status</th>
                                     <td>
                                         <?php if ($systemHealth['status'] == 'healthy'): ?>
-                                            <span class="badge bg-success"><i class="fas fa-check me-1"></i>Healthy</span>
+                                            <span class="status-badge tone-success"><i class="fas fa-check me-1"></i>Healthy</span>
                                         <?php else: ?>
-                                            <span class="badge bg-danger"><i class="fas fa-exclamation-triangle me-1"></i>Issues Detected</span>
+                                            <span class="status-badge tone-danger"><i class="fas fa-exclamation-triangle me-1"></i>Issues Detected</span>
                                         <?php endif; ?>
                                     </td>
                                 </tr>
@@ -243,7 +243,7 @@ include __DIR__ . '/inc/header.php';
                             <div class="card changelog-card mb-2">
                                 <div class="card-header">
                                     <strong>v<?= $entry['version'] ?></strong> - <?= $entry['title'] ?>
-                                    <span class="badge bg-<?= $entry['type'] == 'major' ? 'danger' : 'info' ?> float-end">
+                                    <span class="status-badge tone-<?= $entry['type'] == 'major' ? 'danger' : 'info' ?> float-end">
                                         <?= ucfirst($entry['type']) ?> Release
                                     </span>
                                     <small class="text-muted ms-2"><?= $entry['date'] ?></small>

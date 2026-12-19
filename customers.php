@@ -246,10 +246,10 @@ require_once __DIR__ . '/inc/header.php';
                                     <td>
                                         <?php echo htmlspecialchars($customer['name']); ?>
                                         <?php if (!$customer['is_active']): ?>
-                                            <span class="badge bg-warning text-dark ms-1">Inactive</span>
+                                            <span class="status-badge tone-warning ms-1">Inactive</span>
                                         <?php endif; ?>
                                         <?php foreach (array_filter(explode(',', (string)$customer['tags'])) as $t): ?>
-                                            <span class="badge bg-secondary ms-1"><?php echo htmlspecialchars($t); ?></span>
+                                            <span class="status-badge tone-neutral ms-1"><?php echo htmlspecialchars($t); ?></span>
                                         <?php endforeach; ?>
                                     </td>
                                     <td class="small"><?php echo htmlspecialchars($customer['code'] ?? ''); ?></td>
@@ -300,7 +300,7 @@ require_once __DIR__ . '/inc/header.php';
                                         </a>
                                     </td>
                                     <td>
-                                        <a class="badge bg-info text-decoration-none"
+                                        <a class="status-badge tone-info text-decoration-none"
                                            href="search.php?q=<?php echo urlencode('customer:' . $customer['name']); ?>"
                                            title="Show these firewalls"><?php echo (int)$customer['firewall_count']; ?></a>
                                     </td>

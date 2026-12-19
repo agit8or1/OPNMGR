@@ -90,7 +90,7 @@ include __DIR__ . '/inc/header.php';
         <thead><tr><th scope="col">#</th><th scope="col">When</th><th scope="col">Event</th><th scope="col">Destination</th><th scope="col">Customer</th><th scope="col">Status</th><th scope="col">Tries</th><th scope="col">Next / error</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead><tbody>
         <?php foreach ($dlvRows as $dl): ?>
             <tr><td><a href="?id=<?php echo (int)$dl['id']; ?>"><?php echo (int)$dl['id']; ?></a></td><td class="small"><?php echo ih($dl['created_at']); ?></td>
-                <td class="small"><?php echo ih($dl['event_type']); echo $dl['is_test'] ? ' <span class="badge bg-info text-dark">test</span>' : ''; ?></td>
+                <td class="small"><?php echo ih($dl['event_type']); echo $dl['is_test'] ? ' <span class="status-badge tone-info">test</span>' : ''; ?></td>
                 <td><?php echo ih($dl['dest_name']); ?></td><td><?php echo ih($dl['customer_name'] ?? '-'); ?></td>
                 <td><?php echo integration_status_badge($dl['status']); ?></td><td><?php echo (int)$dl['attempts'] . '/' . (int)$dl['max_attempts']; ?></td>
                 <td class="small"><?php echo in_array($dl['status'], ['pending', 'retry'], true) ? 'next ' . ih($dl['next_attempt_at']) : ih($dl['last_error'] ?: $dl['suppress_reason']); ?></td>

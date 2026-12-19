@@ -61,8 +61,8 @@ include __DIR__ . '/inc/header.php';
   <div class="card"><div class="card-body d-flex flex-wrap gap-2 align-items-center">
     <?php foreach ($tones as $t => $label): ?><span class="status-badge tone-<?= $t ?>"><?= $label ?></span><?php endforeach; ?>
     <span class="ms-3"></span>
-    <span class="badge bg-success">Online</span><span class="badge bg-warning">Degraded</span><span class="badge bg-danger">Offline</span>
-    <span class="badge bg-info">Info</span><span class="badge bg-secondary">Draft</span><span class="badge bg-primary">New</span>
+    <span class="status-badge tone-success">Online</span><span class="status-badge tone-warning">Degraded</span><span class="status-badge tone-danger">Offline</span>
+    <span class="status-badge tone-info">Info</span><span class="status-badge tone-neutral">Draft</span><span class="status-badge tone-info">New</span>
     <span class="ms-3"></span>
     <?php foreach (array_keys($tones) as $t): ?><span><span class="status-dot status-dot-<?= $t ?>" aria-hidden="true"></span><span class="small"><?= $t ?></span></span><?php endforeach; ?>
   </div></div>

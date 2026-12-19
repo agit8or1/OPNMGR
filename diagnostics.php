@@ -63,7 +63,7 @@ include __DIR__ . '/inc/header.php';
                                 </td>
                                 <td><?php echo $agent['minutes_ago'] ?? 'N/A'; ?></td>
                                 <td>
-                                    <span class="badge bg-<?php echo $agent['status'] === 'Online' ? 'success' : 'danger'; ?>">
+                                    <span class="status-badge tone-<?php echo $agent['status'] === 'Online' ? 'success' : 'danger'; ?>">
                                         <?php echo $agent['status']; ?>
                                     </span>
                                 </td>

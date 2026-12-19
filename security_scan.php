@@ -412,14 +412,14 @@ include __DIR__ . '/inc/header.php';
                             <dl class="row mb-0">
                                 <dt class="col-sm-5 text-muted">Snyk CLI</dt>
                                 <dd class="col-sm-7">
-                                    <span class="badge bg-<?php echo $snyk_available ? 'success' : 'danger'; ?>">
+                                    <span class="status-badge tone-<?php echo $snyk_available ? 'success' : 'danger'; ?>">
                                         <?php echo $snyk_available ? 'Installed' : 'Not Installed'; ?>
                                     </span>
                                 </dd>
 
                                 <dt class="col-sm-5 text-muted">Authentication</dt>
                                 <dd class="col-sm-7">
-                                    <span class="badge bg-<?php echo $snyk_authenticated ? 'success' : 'warning'; ?>">
+                                    <span class="status-badge tone-<?php echo $snyk_authenticated ? 'success' : 'warning'; ?>">
                                         <?php echo $snyk_authenticated ? 'Authenticated' : 'Not Configured'; ?>
                                     </span>
                                 </dd>
@@ -435,13 +435,13 @@ include __DIR__ . '/inc/header.php';
                                 <dd class="col-sm-7 text-ink">
                                     <?php echo htmlspecialchars($snyk_version); ?>
                                     <?php if ($snyk_update_available): ?>
-                                        <span class="badge bg-warning ms-2">Update Available</span>
+                                        <span class="status-badge tone-warning ms-2">Update Available</span>
                                     <?php endif; ?>
                                 </dd>
 
                                 <dt class="col-sm-5 text-muted">NPM</dt>
                                 <dd class="col-sm-7">
-                                    <span class="badge bg-<?php echo $npm_available ? 'success' : 'danger'; ?>">
+                                    <span class="status-badge tone-<?php echo $npm_available ? 'success' : 'danger'; ?>">
                                         <?php echo $npm_available ? 'Available' : 'Not Found'; ?>
                                     </span>
                                 </dd>

@@ -163,11 +163,11 @@ $firewalls = $stmt->fetchAll();
                                     <td><?= htmlspecialchars($fw['last_checkin']) ?></td>
                                     <td>
                                         <?php if ($fw['hours_since_checkin'] >= 24): ?>
-                                            <span class="badge bg-danger"><?= $fw['hours_since_checkin'] ?>h</span>
+                                            <span class="status-badge tone-danger"><?= $fw['hours_since_checkin'] ?>h</span>
                                         <?php elseif ($fw['hours_since_checkin'] >= 2): ?>
-                                            <span class="badge bg-warning"><?= $fw['hours_since_checkin'] ?>h</span>
+                                            <span class="status-badge tone-warning"><?= $fw['hours_since_checkin'] ?>h</span>
                                         <?php else: ?>
-                                            <span class="badge bg-success"><?= $fw['hours_since_checkin'] ?>h</span>
+                                            <span class="status-badge tone-success"><?= $fw['hours_since_checkin'] ?>h</span>
                                         <?php endif; ?>
                                     </td>
                                     <td><?= htmlspecialchars($fw['agent_version'] ?: 'Unknown') ?></td>

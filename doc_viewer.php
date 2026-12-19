@@ -111,7 +111,7 @@ include __DIR__ . '/inc/header.php';
                                             <tr>
                                                 <th scope="row" width="40%">Application</th>
                                                 <td>
-                                                    <span class="badge bg-success"><?= $versionInfo['app']['version'] ?></span>
+                                                    <span class="status-badge tone-success"><?= $versionInfo['app']['version'] ?></span>
                                                     <small class="text-secondary ms-2"><?= $versionInfo['app']['codename'] ?></small>
                                                 </td>
                                             </tr>
@@ -122,7 +122,7 @@ include __DIR__ . '/inc/header.php';
                                             <tr>
                                                 <th scope="row">Agent Version</th>
                                                 <td>
-                                                    <span class="badge bg-info"><?= $versionInfo['agent']['version'] ?? 'N/A' ?></span>
+                                                    <span class="status-badge tone-info"><?= $versionInfo['agent']['version'] ?? 'N/A' ?></span>
                                                     <small class="text-secondary ms-2">(Released: <?= $versionInfo['agent']['date'] ?? 'N/A' ?>)</small>
                                                 </td>
                                             </tr>
@@ -132,15 +132,15 @@ include __DIR__ . '/inc/header.php';
                                             </tr>
                                             <tr>
                                                 <th scope="row">Tunnel Proxy</th>
-                                                <td><span class="badge bg-info"><?= $versionInfo['tunnel_proxy']['version'] ?? 'N/A' ?></span></td>
+                                                <td><span class="status-badge tone-info"><?= $versionInfo['tunnel_proxy']['version'] ?? 'N/A' ?></span></td>
                                             </tr>
                                             <tr>
                                                 <th scope="row">Database Schema</th>
-                                                <td><span class="badge bg-secondary"><?= $versionInfo['database']['version'] ?? 'N/A' ?></span></td>
+                                                <td><span class="status-badge tone-neutral"><?= $versionInfo['database']['version'] ?? 'N/A' ?></span></td>
                                             </tr>
                                             <tr>
                                                 <th scope="row">API Version</th>
-                                                <td><span class="badge bg-secondary"><?= $versionInfo['api']['version'] ?? 'N/A' ?></span></td>
+                                                <td><span class="status-badge tone-neutral"><?= $versionInfo['api']['version'] ?? 'N/A' ?></span></td>
                                             </tr>
                                         </table>
 
@@ -149,7 +149,7 @@ include __DIR__ . '/inc/header.php';
                                             <tr>
                                                 <th scope="row" width="40%">PHP Version</th>
                                                 <td>
-                                                    <span class="badge bg-primary"><?= $versionInfo['dependencies']['php_current'] ?? PHP_VERSION ?></span>
+                                                    <span class="status-badge tone-info"><?= $versionInfo['dependencies']['php_current'] ?? PHP_VERSION ?></span>
                                                     <small class="text-secondary ms-2">(Min: <?= $versionInfo['dependencies']['php_min'] ?? '8.0' ?>)</small>
                                                 </td>
                                             </tr>
@@ -172,16 +172,16 @@ include __DIR__ . '/inc/header.php';
                                         <table class="table table-sm table-dark mb-0">
                                             <tr>
                                                 <th scope="row" width="40%">Total Firewalls</th>
-                                                <td><span class="badge bg-primary"><?= $firewall_count ?></span></td>
+                                                <td><span class="status-badge tone-info"><?= $firewall_count ?></span></td>
                                             </tr>
                                             <tr>
                                                 <th scope="row">Active Agents</th>
-                                                <td><span class="badge bg-success"><?= $active_agents ?></span></td>
+                                                <td><span class="status-badge tone-success"><?= $active_agents ?></span></td>
                                             </tr>
                                             <tr>
                                                 <th scope="row">Health Score</th>
                                                 <td>
-                                                    <span class="badge bg-<?= $systemHealth['color'] ?>">
+                                                    <span class="status-badge tone-<?= $systemHealth['color'] ?>">
                                                         <?= number_format($systemHealth['score'], 1) ?>%
                                                     </span>
                                                 </td>

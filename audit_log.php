@@ -156,7 +156,7 @@ include __DIR__ . '/inc/header.php';
 
 <div class="container-fluid">
     <div class="page-header"><h1>Audit Log</h1>
-        <div class="page-actions"><span class="badge bg-secondary"><?php echo number_format($total); ?> entries</span></div>
+        <div class="page-actions"><span class="status-badge tone-neutral"><?php echo number_format($total); ?> entries</span></div>
         <p class="page-description">
                 Who did what, to which firewall, from where.
                 Credentials are never recorded.
@@ -254,7 +254,7 @@ include __DIR__ . '/inc/header.php';
                             <?php echo htmlspecialchars(date('Y-m-d H:i:s', strtotime($r['occurred_at']))); ?>
                         </td>
                         <td>
-                            <span class="badge bg-<?php echo audit_action_class($r['action'], (int)$r['success']); ?>">
+                            <span class="status-badge tone-<?php echo audit_action_class($r['action'], (int)$r['success']); ?>">
                                 <?php echo htmlspecialchars($r['action']); ?>
                             </span>
                             <?php if (!$r['success']): ?>

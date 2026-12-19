@@ -207,10 +207,10 @@ include __DIR__ . '/inc/header.php';
                         <td><?php echo htmlspecialchars($assignment['id']); ?></td>
                         <td><?php echo htmlspecialchars($assignment['hostname']); ?></td>
                         <td>
-                            <span class="badge bg-primary"><?php echo htmlspecialchars($assignment['proxy_port']); ?></span>
+                            <span class="status-badge tone-info"><?php echo htmlspecialchars($assignment['proxy_port']); ?></span>
                         </td>
                         <td>
-                            <span class="badge bg-<?php echo $assignment['status'] === 'Enabled' ? 'success' : 'secondary'; ?>">
+                            <span class="status-badge tone-<?php echo $assignment['status'] === 'Enabled' ? 'success' : 'secondary'; ?>">
                                 <?php echo htmlspecialchars($assignment['status']); ?>
                             </span>
                         </td>

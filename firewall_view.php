@@ -445,7 +445,7 @@ function loadBackups() {
                     
                     row.innerHTML = `
                         <td>${formattedDate}</td>
-                        <td><span class="badge bg-info">${backup.backup_type || 'manual'}</span></td>
+                        <td><span class="status-badge tone-info">${backup.backup_type || 'manual'}</span></td>
                         <td>${fileSize}</td>
                         <td class="text-muted small">${backup.description || 'N/A'}</td>
                         <td class="text-end">

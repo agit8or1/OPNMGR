@@ -969,15 +969,15 @@ function updateTunnelDisplay(data) {
         // Status badge
         let statusBadge;
         if (tunnel.is_zombie) {
-            statusBadge = '<span class="badge bg-danger"><i class="fas fa-skull me-1"></i>ZOMBIE</span>';
+            statusBadge = '<span class="status-badge tone-danger"><i class="fas fa-skull me-1"></i>ZOMBIE</span>';
         } else if (tunnel.status === 'active') {
             if (!tunnel.has_ssh || !tunnel.has_nginx) {
-                statusBadge = '<span class="badge bg-warning"><i class="fas fa-exclamation-triangle me-1"></i>INCOMPLETE</span>';
+                statusBadge = '<span class="status-badge tone-warning"><i class="fas fa-exclamation-triangle me-1"></i>INCOMPLETE</span>';
             } else {
-                statusBadge = '<span class="badge bg-success"><i class="fas fa-check me-1"></i>ACTIVE</span>';
+                statusBadge = '<span class="status-badge tone-success"><i class="fas fa-check me-1"></i>ACTIVE</span>';
             }
         } else {
-            statusBadge = '<span class="badge bg-secondary">CLOSED</span>';
+            statusBadge = '<span class="status-badge tone-neutral">CLOSED</span>';
         }
         
         // SSH indicator
@@ -1003,13 +1003,13 @@ function updateTunnelDisplay(data) {
         
         return `
             <tr class="${rowClass}">
-                <td><span class="badge bg-secondary">#${tunnel.session_id}</span></td>
+                <td><span class="status-badge tone-neutral">#${tunnel.session_id}</span></td>
                 <td>
                     <div class="fw-bold">FW ${tunnel.firewall_id || '?'}</div>
                 </td>
                 <td>
-                    <div><span class="badge bg-info">SSH: ${tunnel.tunnel_port}</span></div>
-                    <div><span class="badge bg-primary">HTTPS: ${tunnel.https_port}</span></div>
+                    <div><span class="status-badge tone-info">SSH: ${tunnel.tunnel_port}</span></div>
+                    <div><span class="status-badge tone-info">HTTPS: ${tunnel.https_port}</span></div>
                 </td>
                 <td>${statusBadge}</td>
                 <td>${age} min</td>

@@ -60,7 +60,7 @@ include __DIR__ . '/inc/header.php';
             <strong>Named checks:</strong>
             <?php foreach ($checks as $key => $c): ?>
                 <a href="?q=<?php echo urlencode('check:' . $key); ?>"
-                   class="badge bg-secondary text-decoration-none me-1"
+                   class="status-badge tone-neutral text-decoration-none me-1"
                    title="<?php echo htmlspecialchars($c['describe']); ?>"><?php echo htmlspecialchars($key); ?></a>
             <?php endforeach; ?>
             <br class="d-block mt-1">
@@ -82,7 +82,7 @@ include __DIR__ . '/inc/header.php';
                 <?php endif; ?>
                 &middot; <?php echo number_format($elapsed, 2); ?>s
             </div>
-            <span class="badge bg-secondary"><?php echo count($result['results']); ?> firewall(s) matched</span>
+            <span class="status-badge tone-neutral"><?php echo count($result['results']); ?> firewall(s) matched</span>
         </div>
 
         <?php if ($query !== '' && !empty($checks[substr($query, 6)]) && str_starts_with($query, 'check:')): ?>

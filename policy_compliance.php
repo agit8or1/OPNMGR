@@ -63,7 +63,7 @@ include __DIR__ . '/inc/header.php';
         <div class="col-6 col-md">
             <div class="card h-100"><div class="card-body py-2">
                 <div class="text-muted small"><?php echo ucfirst($st); ?></div>
-                <div class="fs-4"><span class="badge bg-<?php echo policy_compliance_badge($st); ?>"><?php echo (int)($counts[$st] ?? 0); ?></span></div>
+                <div class="fs-4"><span class="status-badge tone-<?php echo policy_compliance_badge($st); ?>"><?php echo (int)($counts[$st] ?? 0); ?></span></div>
             </div></div>
         </div>
         <?php endforeach; ?>
@@ -85,12 +85,12 @@ include __DIR__ . '/inc/header.php';
                         <?php if (!empty($d['scope'])): ?><div class="small text-muted">via <?php echo $h($d['scope']); ?></div><?php endif; ?></td>
                     <td><?php echo $r['desired_revision'] ? 'rev ' . (int)$r['desired_revision'] : '—'; ?></td>
                     <td><?php echo $r['applied_revision'] ? 'rev ' . (int)$r['applied_revision'] . '<div class="small text-muted">' . $h($r['last_applied_at']) . '</div>' : '—'; ?></td>
-                    <td><span class="badge bg-<?php echo policy_compliance_badge($r['compliance']); ?>"><?php echo $h($r['compliance']); ?></span></td>
+                    <td><span class="status-badge tone-<?php echo policy_compliance_badge($r['compliance']); ?>"><?php echo $h($r['compliance']); ?></span></td>
                     <td><?php echo (int)$r['out_of_band_changes'] ?: '—'; ?></td>
                     <td class="small">
                         <?php if (!empty($d['reason'])): ?><?php echo $h($d['reason']); ?><?php endif; ?>
                         <?php foreach (array_slice($d['changes'] ?? [], 0, 5) as $c): ?>
-                            <div><span class="badge bg-secondary"><?php echo $h($c['op']); ?></span> <?php echo $h($c['kind'] . ' ' . $c['key']); ?></div>
+                            <div><span class="status-badge tone-neutral"><?php echo $h($c['op']); ?></span> <?php echo $h($c['kind'] . ' ' . $c['key']); ?></div>
                         <?php endforeach; ?>
                         <?php if (count($d['changes'] ?? []) > 5): ?><div class="text-muted">+<?php echo count($d['changes']) - 5; ?> more</div><?php endif; ?>
                         <?php foreach ($d['exceptions'] ?? [] as $e): ?>

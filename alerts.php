@@ -283,7 +283,7 @@ include __DIR__ . '/inc/header.php';
                                     <input type="checkbox" class="form-check-input" id="alerts_info_enabled" name="alerts_info_enabled" 
                                            <?php echo $settings['alerts_info_enabled'] ? 'checked' : ''; ?>>
                                     <label class="form-check-label" for="alerts_info_enabled">
-                                        <span class="badge bg-info me-2">INFO</span>
+                                        <span class="status-badge tone-info me-2">INFO</span>
                                         Informational Alerts
                                     </label>
                                     <small class="d-block text-muted ms-4">Backup completed, agent check-ins, routine operations</small>
@@ -293,7 +293,7 @@ include __DIR__ . '/inc/header.php';
                                     <input type="checkbox" class="form-check-input" id="alerts_warning_enabled" name="alerts_warning_enabled" 
                                            <?php echo $settings['alerts_warning_enabled'] ? 'checked' : ''; ?>>
                                     <label class="form-check-label" for="alerts_warning_enabled">
-                                        <span class="badge bg-warning me-2">WARNING</span>
+                                        <span class="status-badge tone-warning me-2">WARNING</span>
                                         Warning Alerts
                                     </label>
                                     <small class="d-block text-muted ms-4">Backup failures, delayed check-ins, certificate expiring</small>
@@ -303,7 +303,7 @@ include __DIR__ . '/inc/header.php';
                                     <input type="checkbox" class="form-check-input" id="alerts_critical_enabled" name="alerts_critical_enabled" 
                                            <?php echo $settings['alerts_critical_enabled'] ? 'checked' : ''; ?>>
                                     <label class="form-check-label" for="alerts_critical_enabled">
-                                        <span class="badge bg-danger me-2">CRITICAL</span>
+                                        <span class="status-badge tone-danger me-2">CRITICAL</span>
                                         Critical Alerts
                                     </label>
                                     <small class="d-block text-muted ms-4">Firewall offline, agent timeout, security events</small>
@@ -374,7 +374,7 @@ include __DIR__ . '/inc/header.php';
                                                 <br>
                                                 <small class="text-muted ms-4"><?php echo htmlspecialchars($admin['email']); ?></small>
                                             </div>
-                                            <span class="badge bg-success">Active</span>
+                                            <span class="status-badge tone-success">Active</span>
                                         </div>
                                     </div>
                                 <?php 
@@ -451,7 +451,7 @@ include __DIR__ . '/inc/header.php';
                                                     <td><small><?php echo htmlspecialchars($alert['alert_type']); ?></small></td>
                                                     <td><?php echo $alert['hostname'] ? htmlspecialchars($alert['hostname']) : '-'; ?></td>
                                                     <td><?php echo htmlspecialchars($alert['subject']); ?></td>
-                                                    <td><span class="badge bg-secondary"><?php echo $alert['recipients_count']; ?></span></td>
+                                                    <td><span class="status-badge tone-neutral"><?php echo $alert['recipients_count']; ?></span></td>
                                                     <td>
                                                         <?php if ($alert['status'] === 'sent'): ?>
                                                             <span class="text-success"><i class="fas fa-check-circle"></i></span>
