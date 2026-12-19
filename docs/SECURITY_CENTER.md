@@ -446,6 +446,22 @@ secrets.
 
 Not built yet: scheduled deployments, UPnP and port-forward detection, malicious domain filtering.
 
+### From the firewall page (3.133.0, 3.134.0)
+
+A firewall's **Security** tab shows the profile that applies to it (and where it is assigned), its compliance, the revision
+it should have and the one applied, and an open deployment with its planned changes. From there:
+
+- **Check and plan** assigns a published profile to this firewall (or changes it) and opens the plan.
+- **Remove from this firewall** stops the profile applying there (a firewall assignment is removed; one inherited from the
+  customer or site gets a recorded exception for this firewall only) and plans a *removal* that deletes everything the
+  profile put on the firewall, reviewed, backed up and rolled back automatically like any change.
+
+The dashboard's firewall inventory lists each firewall's profile next to its name, coloured by compliance.
+
+**OPNManager is never locked out by a profile.** Every plan with a blocking rule puts two management guard rules first
+(see [POLICY_TEMPLATES.md](POLICY_TEMPLATES.md), *Management path*): the manager can always reach the firewall and the
+agent can always reach the manager, so a bad profile or rule change can always be undone from here.
+
 ## Two-person approval (3.104.0)
 
 *Settings > Change approval* decides whether a change to firewalls needs a second person:

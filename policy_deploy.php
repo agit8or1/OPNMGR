@@ -148,7 +148,8 @@ $pdHeaderOpen = fn(): string => '<div class="page-header"><h1>';
     $tpRev = policy_revision_get((int)$dep['revision_id']);
     $tp = policy_two_person_check($dep, $tpRev['content_decoded'] ?? [], policy_actor()); ?>
     <a href="policy_deploy.php" class="small text-muted"><i class="fas fa-arrow-left me-1"></i>Deployments</a>
-    <?= $pdHeaderOpen() ?>Deployment #<?php echo (int)$dep['id']; ?>: <?php echo $h($dep['template_name']); ?> rev <?php echo (int)$dep['revision']; ?>
+    <?php $pdRemove = ($dep['mode'] ?? 'apply') === 'remove'; ?>
+    <?= $pdHeaderOpen() ?><?php echo ($pdRemove ? 'Removal #' : 'Deployment #') . (int)$dep['id']; ?>: <?php echo $h($dep['template_name']); ?><?php if (!$pdRemove): ?> rev <?php echo (int)$dep['revision']; ?><?php endif; ?>
                 <span class="status-badge tone-neutral"><?php echo $h($dep['status']); ?></span></h1>
         <div class="page-actions">
             <?php if ($dep['status'] === 'planned' && $approvable && can('template.approve') && !$tp['allowed']): ?>

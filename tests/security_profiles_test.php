@@ -268,7 +268,7 @@ T::ok(str_contains($exp['body'], '"format": "opnmgr-security-profile/1"'), 'the 
 // ---------------------------------------------------------------------------------------------------------------------
 T::group('The firewall page shows its security profile (3.132.0)');
 $fp = call_endpoint('firewall_details.php', ['method' => 'GET', 'session' => $U['admin'], 'get' => ['id' => $fw1]]);
-$card = substr($fp['body'], (int)strpos($fp['body'], 'id="security-profile"'), 3000);
+$card = substr($fp['body'], (int)strpos($fp['body'], 'id="security-profile"'), 8000);
 T::ok($fp['status'] === 200 && str_contains($card, '/security_profile.php?id=' . $enh . '"') && str_contains($card, 'Enhanced'),
       'the overview names the profile that applies, with a link to it (' . substr(strip_tags($card), 0, 160) . ')');
 T::ok(str_contains($card, 'Compliance') && str_contains($card, 'Applied') && str_contains($card, '/policy_compliance.php'), 'with its compliance, what was applied, and a link to Policy compliance');
@@ -307,6 +307,37 @@ $_SESSION = [];
 $js = (string)file_get_contents(TEST_ROOT . '/assets/js/dashboard/widgets.js');
 T::ok(str_contains($js, "var COLS_DEFAULT = ['status', 'firewall', 'profile',") && str_contains($js, "profile: { label: 'Security profile'"),
       'the widget shows the profile column next to the firewall by default');
+
+T::group('Remove a profile from one firewall (3.134.0)');
+// Inherited from the customer: fw1 gets Enhanced through customer A.
+$fp = call_endpoint('firewall_details.php', ['method' => 'GET', 'session' => $U['admin'], 'get' => ['id' => $fw1]]);
+T::ok(str_contains($fp['body'], 'value="remove_firewall"') && str_contains($fp['body'], 'Remove from this firewall') && str_contains($fp['body'], 'Excepts this firewall from the customer'),
+      'the Security tab offers to remove an inherited profile, saying the rest of the customer keeps it');
+$sibling = sp_fw($cA, $home);
+$depsBefore = (int)db()->query('SELECT COUNT(*) FROM policy_deployments')->fetchColumn();
+call_endpoint('security_profiles.php', ['method' => 'POST', 'session' => $U['readonly'], 'post' => ['csrf' => $csrf, 'action' => 'remove_firewall', 'profile_id' => $enh, 'firewall_id' => $fw1]]);
+T::ok(security_profiles_for_firewalls([['id' => $fw1, 'customer_id' => $cA, 'site_id' => null]])[$fw1] !== null
+      && (int)db()->query('SELECT COUNT(*) FROM policy_deployments')->fetchColumn() === $depsBefore, 'a read-only user cannot remove a profile');
+$rm = call_endpoint('security_profiles.php', ['method' => 'POST', 'session' => $U['admin'], 'post' => ['csrf' => $csrf, 'action' => 'remove_firewall', 'profile_id' => $enh, 'firewall_id' => $fw1]]);
+T::eq(302, $rm['status'], 'removing redirects (to the removal plan, or back to the firewall when nothing was there)');
+$after = security_profiles_for_firewalls([['id' => $fw1, 'customer_id' => $cA, 'site_id' => null], ['id' => $sibling, 'customer_id' => $cA, 'site_id' => null]]);
+T::ok($after[$fw1] === null, 'the profile no longer applies to that firewall');
+T::ok(($after[$sibling]['id'] ?? 0) === $enh, 'the other firewalls of the customer keep it');
+$encT = (int)security_profile_get($enh)['template_id'];
+T::ok((int)db()->query("SELECT COUNT(*) FROM policy_exceptions WHERE firewall_id = {$fw1} AND template_id = {$encT} AND object_key = '*' AND revoked_at IS NULL")->fetchColumn() === 1,
+      'an inherited profile is excepted on that firewall, with a recorded reason');
+$rd = db()->query("SELECT d.mode, t.firewall_id FROM policy_deployments d JOIN policy_deployment_targets t ON t.deployment_id = d.id ORDER BY d.id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+T::ok(($rd['mode'] ?? '') === 'remove' && (int)$rd['firewall_id'] === $fw1, 'a removal deployment is planned for that firewall');
+// Assigned to the firewall itself: the assignment goes.
+$cR = sp_customer('__sp_r');
+$fwA = sp_fw($cR, $home);
+security_profile_assign($enh, 'firewall', $fwA);
+T::ok((int)db()->query("SELECT COUNT(*) FROM policy_assignments WHERE template_id = {$encT} AND scope_type = 'firewall' AND scope_id = {$fwA} AND is_active = 1")->fetchColumn() === 1, 'precondition: assigned to the firewall');
+$r = security_profile_remove_from_firewall($enh, $fwA, 'tester');
+T::ok($r['ok'] && (int)db()->query("SELECT COUNT(*) FROM policy_assignments WHERE template_id = {$encT} AND scope_type = 'firewall' AND scope_id = {$fwA} AND is_active = 1")->fetchColumn() === 0
+      && (int)db()->query("SELECT COUNT(*) FROM policy_exceptions WHERE firewall_id = {$fwA} AND template_id = {$encT}")->fetchColumn() === 0,
+      'a firewall assignment is removed (no exception needed)');
+T::ok((bool)db()->query("SELECT 1 FROM audit_log WHERE action = 'security.profile.remove_firewall' AND firewall_id = {$fwA}")->fetchColumn(), 'and audited');
 
 T::group('Unpublished draft changes are visible (3.131.1)');
 // A saved draft of a published profile changed nothing on the profiles page, which shows the published revision:

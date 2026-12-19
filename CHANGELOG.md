@@ -6,6 +6,16 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.134.0
+**Released**: December 18, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
+
+### Added
+- **Management guard** (`policy_management_guard_objects()`): a plan that contains any rule other than a pass gets two floating, quick pass rules first in the template's block, from the manager's addresses to the firewall and from the firewall to the manager (any protocol, every interface; alias `OPNMGR_MGR_T<template>`). The agent and the manager's SSH, GUI and tunnel access survive a bad rule, so every change can be undone. The existing plan-time refusal of block rules that could match the manager stays.
+- **Removal deployments** (migration 0083, `policy_deployments.mode`): `remove` plans the template as empty, deleting every object that carries its marker; approval, backup, apply, read-back and rollback as for an apply. A successful removal deletes the template's compliance state for the firewall.
+- **Remove from this firewall** on a firewall's Security tab (`security_profile_remove_from_firewall()`): the profile stops applying there (firewall assignment removed; inherited assignment excepted for that firewall with a reason) and its removal is planned. The deployment page titles a removal as such.
+
+---
+
 ## Version 3.133.1
 **Released**: December 18, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.2
 

@@ -401,7 +401,7 @@ points, or grows the browser bundle by more than 10% fails CI. Paid-down debt is
 | Oversized files | 1,000 lines | 18 files |
 | Long functions | 150 lines | 32 functions |
 | Complex functions | cyclomatic complexity 30 | 120 functions |
-| Duplicated code | target below 5% | 4.54% of significant lines (PHP and JavaScript, 6-line windows) |
+| Duplicated code | target below 5% | 4.53% of significant lines (PHP and JavaScript, 6-line windows) |
 | Browser bundle (first-party JS and CSS) | +10% | 398,522 bytes |
 
 Other quality concerns and where they are checked:
@@ -435,7 +435,7 @@ benchmark is quoted that was not run.
 | Overall production coverage at least 80% (long term 90%) | 86.2% line coverage in CI (3.126.0) |
 | Security-sensitive code coverage 95% | Not measured separately yet |
 | New code coverage 90% | Not measured yet (needs per-change coverage) |
-| Duplicate code below 5% | 4.54% |
+| Duplicate code below 5% | 4.53% |
 
 Baselines come first: no threshold is enforced against legacy code before its current value is recorded, and no
 target is met by excluding untested production files, removing functionality or weakening tests.
