@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-18'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Consistent status badges'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Management guard, remove a profile from a firewall'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,17 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.134.0',
+            'date' => '2026-12-18',
+            'type' => 'minor',
+            'title' => 'Management guard, remove a profile from a firewall',
+            'changes' => [
+                'NEW: Management guard: every policy or security profile that blocks anything also puts two rules first that always let the manager reach the firewall and the agent reach the manager, so a bad rule can never cut OPNManager off and every change can be undone from here',
+                'NEW: Remove a security profile from a firewall on its Security tab: it stops applying there (an inherited profile is excepted for that firewall only) and a removal plan deletes everything it put on the firewall, reviewed, backed up and rolled back like any change',
+                'NEW: Removal deployments (migration 0083): a deployment can remove a template\'s objects from firewalls instead of applying a revision',
+            ],
+        ],
         [
             'version' => '3.133.1',
             'date' => '2026-12-18',

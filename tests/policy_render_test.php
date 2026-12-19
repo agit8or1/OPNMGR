@@ -107,8 +107,8 @@ foreach ($fixtures as $file => [$family, $lan, $dialect]) {
     T::eq([], $p['blockers'], 'no blockers');
     T::ok($p['change_count'] >= 10, "semantic changes listed ({$p['change_count']})");
     $ops = array_count_values(array_map(fn($c) => "{$c['op']}:{$c['kind']}", $p['changes']));
-    T::eq(4, $ops['create:alias'] ?? 0, 'four aliases created (two template, two management)');
-    T::eq(4, $ops['create:rule'] ?? 0, 'four rules created');
+    T::eq(5, $ops['create:alias'] ?? 0, 'five aliases created (two template, two management, the management guard\'s manager hosts)');
+    T::eq(6, $ops['create:rule'] ?? 0, 'six rules created (four template, two management guard)');
     T::eq($dialect, $p['dialect']['rules'], "rules are written to the {$dialect} section");
     T::ok($p['xml'] !== null && hash('sha256', $p['xml']) === $p['artifact_sha256'], 'artifact sha256 is of the rendered bytes');
     T::eq($p['plan_hash'], policy_plan($xml, $ctx)['plan_hash'], 'planning is deterministic (same plan hash twice)');
@@ -131,7 +131,20 @@ foreach ($fixtures as $file => [$family, $lan, $dialect]) {
 
     $order = rt_rule_order($p['xml'], $dialect);
     $managedIdx = array_keys(array_filter($order, fn($o) => str_starts_with($o, 'T7:')));
-    T::eq(['T7:allow_web', 'T7:mgmt__allow', 'T7:mgmt__block'], array_slice($order, 0, 3), 'top rules lead the section in template order');
+    T::eq(['T7:opnmgr_mgmt_guard__in', 'T7:opnmgr_mgmt_guard__out', 'T7:allow_web', 'T7:mgmt__allow', 'T7:mgmt__block'], array_slice($order, 0, 5),
+          'the management guard leads the section, then the top rules in template order');
+    // 3.134.0: the management guard. The agent and the manager are never cut off by a template that blocks anything.
+    $g = [];
+    foreach ($p['changes'] as $c) { if (str_starts_with((string)($c['key'] ?? ''), 'opnmgr_mgmt_guard')) { $g[$c['key']] = $c; } }
+    $gin = $g['opnmgr_mgmt_guard__in']['object'] ?? [];
+    $gout = $g['opnmgr_mgmt_guard__out']['object'] ?? [];
+    $xmlOut = (string)$p['xml'];
+    T::ok(isset($g['opnmgr_mgmt_guard__hosts']) && str_contains($xmlOut, 'OPNMGR_MGR_T7') && str_contains($xmlOut, '10.50.0.5'),
+          'guard: an alias of the manager\'s addresses');
+    T::ok(($gin['action'] ?? $gin['type'] ?? '') === 'pass' && ($gout['action'] ?? $gout['type'] ?? '') === 'pass', 'guard: both rules pass');
+    T::ok(str_contains(json_encode($gin), 'OPNMGR_MGR_T7') && str_contains(json_encode($gin), 'self'), 'guard in: from the manager to the firewall itself');
+    T::ok(str_contains(json_encode($gout), 'OPNMGR_MGR_T7') && str_contains(json_encode($gout), 'self') && str_contains(json_encode($gout), '"out"'),
+          'guard out: from the firewall itself to the manager');
     T::eq('T7:block_tel', end($order), 'the bottom rule ends the section');
 
     // A second revision: change content, drop a component, change a description.
@@ -271,5 +284,26 @@ T::eq('v', $r['nested']['ok'], 'ordinary values kept');
 T::eq('h', $r['plan_hash'], 'plan hashes kept');
 T::eq('[redacted]', $r['blob'], 'PEM private keys redacted by shape');
 T::eq('[redacted]', $r['hash'], 'bcrypt hashes redacted by shape');
+
+T::group('Management guard and removal (3.134.0)');
+$xml = file_get_contents("{$FIX}/opnsense-26.7-home-sanitized.xml");
+$guardKeys = fn(array $p) => array_values(array_filter(array_map(fn($c) => (string)($c['key'] ?? ''), $p['changes']), fn($k) => str_starts_with($k, 'opnmgr_mgmt_guard')));
+// Only pass rules (an allow-only template): nothing to guard against.
+$passOnly = array_values(array_filter(rt_full(), fn($c) => ($c['type'] ?? '') === 'filter_rule' && ($c['settings']['action'] ?? '') === 'pass'));
+if ($passOnly) {
+    $pp = policy_plan($xml, rt_ctx(7, rt_content($passOnly), 'opnsense', 'lan'));
+    T::eq([], $guardKeys($pp), 'a template without block rules gets no guard');
+}
+$noMgr = policy_plan($xml, rt_ctx(7, $content, 'opnsense', 'lan', ['manager_ips' => []]));
+T::ok($guardKeys($noMgr) === [] && (bool)array_filter($noMgr['blockers'], fn($b) => str_contains($b, 'policy_manager_source_ips')),
+      'without the manager\'s addresses there is no guard, and block rules stay refused (the plan-time check still applies)');
+$applied = policy_plan($xml, rt_ctx(7, $content, 'opnsense', 'lan'));
+$rem = policy_plan((string)$applied['xml'], rt_ctx(7, ['variables' => $content['variables'] ?? [], 'components' => []], 'opnsense', 'lan', ['mode' => 'remove']));
+$deleted = array_map(fn($c) => $c['key'], array_filter($rem['changes'], fn($c) => $c['op'] === 'delete'));
+T::ok($rem['ok'] && in_array('opnmgr_mgmt_guard__in', $deleted, true) && in_array('allow_web', $deleted, true) && in_array('mgmt__block', $deleted, true),
+      'removal: every object the template put there is deleted, the guard with it (' . count($deleted) . ' deletions)');
+T::eq([], array_filter(rt_rule_order((string)$rem['xml'], 'mvc'), fn($o) => str_starts_with($o, 'T7:')), 'removal: no rule of the template is left');
+$applied2 = policy_plan((string)$rem['xml'], rt_ctx(7, $content, 'opnsense', 'lan'));
+T::ok($applied2['ok'] && $applied2['change_count'] > 0, 'and it can be applied again afterwards');
 
 exit(T::summary());

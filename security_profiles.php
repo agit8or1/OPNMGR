@@ -43,6 +43,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 [$notice, $noticeType] = $r['ok'] ? ['Enhanced is published. Choose where to deploy it below.', 'success']
                                                   : [implode(' ', (array)($r['errors'] ?? [$r['error'] ?? 'Not published'])), 'danger'];
                 break;
+            case 'remove_firewall':
+                // 3.134.0: from the firewall's Security tab. Stops the profile applying there and plans its removal.
+                $rfw = (int)($_POST['firewall_id'] ?? 0);
+                if (!scope_can_firewall($rfw)) { [$notice, $noticeType] = ['Firewall not found', 'danger']; break; }
+                $r = security_profile_remove_from_firewall((int)($_POST['profile_id'] ?? 0), $rfw, policy_actor());
+                if ($r['ok'] && $r['deployment_id'] && $r['changes'] > 0) { header('Location: /policy_deploy.php?id=' . $r['deployment_id']); exit; }
+                if ($r['ok']) { header('Location: /firewall_details.php?id=' . $rfw . '&profile_removed=1#security'); exit; }
+                [$notice, $noticeType] = [$r['error'], 'danger'];
+                break;
             case 'deploy':
                 // Wizard: assign (customer or each firewall) and plan one deployment for the affected firewalls.
                 $pid = (int)($_POST['profile_id'] ?? 0);

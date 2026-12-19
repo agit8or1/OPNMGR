@@ -55,7 +55,7 @@ try {
         $deny(409, 'The approved base configuration is no longer available');
     }
     $fw = platform_firewall($firewallId);
-    $c = policy_context($fw, (int)$t['revision_id']);
+    $c = policy_context($fw, (int)$t['revision_id'], (string)$t['mode']);
     $plan = $c['ok'] ? policy_plan($loaded['xml'], $c['ctx']) : null;
     if ($plan === null || $plan['xml'] === null || !hash_equals((string)$t['artifact_sha256'], (string)$plan['artifact_sha256'])
         || !hash_equals((string)$t['approved_plan_hash'], (string)$plan['plan_hash'])) {

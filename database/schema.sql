@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.130.0.
+-- Generated from the reference installation for OPNManager v3.134.0.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -2395,6 +2395,7 @@ CREATE TABLE IF NOT EXISTS `policy_deployments` (
   `scheduled_for` datetime DEFAULT NULL,
   `scheduled_by` varchar(64) DEFAULT NULL,
   `schedule_backup_requested_at` datetime DEFAULT NULL,
+  `mode` enum('apply','remove') NOT NULL DEFAULT 'apply' COMMENT 'apply a revision, or remove the template''s managed objects',
   PRIMARY KEY (`id`),
   KEY `idx_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
@@ -3929,4 +3930,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0076_f
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0080_performance_indexes.sql', '482bc67c50350ccab16bacc6f68342d20e47b542363d4bc90ea57e72f67b86ca');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0081_window_updates.sql', 'c1eefb40dd28c35cb97ee45f79a8e30445fc09cb7402fdf24183f1dbf46607e5');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0082_cve_intel.sql', '848b01b8d1ebe8570ac442a1d504ef5e4817e55989b59ef8e78d0f6ae431bb89');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0083_policy_remove_deployments.sql', 'fb185ea7255d8d39c710ad641fdd86d48d4be7cb50cb1e2ce0acc4c3afbc79e0');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

@@ -166,10 +166,32 @@ Each deployment goes through these steps:
     that could match the manager's addresses (setting
     `policy_manager_source_ips`) inbound on 22/80/443/8443, or traffic to the
     manager. If that setting is empty, every block rule is blocked.
+    **Management guard (3.134.0).** In addition, any template whose plan
+    contains a rule that is not a pass gets two rules first in its block,
+    `opnmgr_mgmt_guard__in` and `opnmgr_mgmt_guard__out`: floating, quick, pass,
+    on every interface, any protocol and port, from the manager's addresses
+    (alias `OPNMGR_MGR_T<template id>`) to the firewall itself and from the
+    firewall itself to the manager. They are evaluated before every block rule
+    the template adds, so the agent's check-ins and the manager's SSH, GUI and
+    tunnel access survive a rule that the check above failed to recognise, and
+    a bad change can always be undone from OPNManager. Rules made outside
+    OPNManager, above its managed block, are not covered.
 12. **HA**: when a firewall is the sync source (it has `synchronizetoip`) and
     the plan touches sections it syncs, only that firewall is written. Its
     partner is `secondary_verify`: it is checked by read-back and never
     written. Deploying to the secondary on its own is blocked.
+
+### Removal deployments (3.134.0)
+
+A deployment has a mode: `apply` (a revision) or `remove`. A removal plans the
+template as empty against the firewall's configuration, so every object that
+carries the template's marker (rules, aliases, DNS blocklists, cron entries,
+the management guard) is deleted, and nothing else is touched. Exceptions do
+not hold objects back in a removal. It is approved, backed up, applied, read
+back and confirmed like any deployment, with the same automatic rollback; on
+success the template's compliance state for that firewall is deleted.
+Security profiles use it for *Remove from this firewall* on a firewall's
+Security tab.
 
 ### Coordinated deployments (3.96.0)
 

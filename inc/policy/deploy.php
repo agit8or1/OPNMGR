@@ -136,7 +136,11 @@ if (!function_exists('policy_context')) {
      *
      * @return array{ok:bool, errors:string[], ctx:array, revision:?array}
      */
-    function policy_context(array $fw, int $revisionId): array {
+    /**
+     * The planning context for one firewall and revision. $mode 'remove' (3.134.0) plans the template as empty, so
+     * every object carrying its marker is deleted from the firewall; exceptions do not hold objects back then.
+     */
+    function policy_context(array $fw, int $revisionId, string $mode = 'apply'): array {
         $rev = policy_revision_get($revisionId);
         if (!$rev) {
             return ['ok' => false, 'errors' => ['Revision not found'], 'ctx' => [], 'revision' => null];
@@ -163,7 +167,12 @@ if (!function_exists('policy_context')) {
             'mappings'     => policy_mappings_for((int)$fw['id'], $tid),
             'manager_ips'  => policy_manager_ips(),
             'tracked'      => policy_tracked_values((int)$fw['id'], $tid),
+            'mode'         => $mode === 'remove' ? 'remove' : 'apply',
         ];
+        if ($ctx['mode'] === 'remove') {
+            $ctx['content'] = ['variables' => $ctx['content']['variables'] ?? [], 'components' => []];
+            $ctx['exceptions'] = [];
+        }
         return ['ok' => !$errors, 'errors' => $errors, 'ctx' => $ctx, 'revision' => $rev, 'sources' => $vars['sources']];
     }
 }
@@ -200,11 +209,11 @@ if (!function_exists('policy_preview_firewall')) {
      *
      * @return array{plan:array, blockers:string[], approvable:bool, base:array, apply:array, context_errors:string[], preview_only:bool, variable_sources:array<string,string>}
      */
-    function policy_preview_firewall(array $fw, int $revisionId): array {
+    function policy_preview_firewall(array $fw, int $revisionId, string $mode = 'apply'): array {
         $blockers = [];
         $preview = platform_capability_allows($fw, 'policy.preview');
         $apply = platform_capability_allows($fw, 'policy.apply');
-        $c = policy_context($fw, $revisionId);
+        $c = policy_context($fw, $revisionId, $mode);
         $base = policy_base_config((int)$fw['id']);
         $plan = ['ok' => false, 'errors' => [], 'blockers' => [], 'warnings' => [], 'changes' => [], 'unsupported' => [],
                  'skipped' => [], 'managed' => [], 'sync_items' => [], 'change_count' => 0, 'base_fingerprint' => null,
@@ -309,6 +318,22 @@ if (!function_exists('policy_deployment_create')) {
      * ([{firewall_id, vpn_type: 'ipsec'|'openvpn', name}] an IPsec or OpenVPN connection reported up) on
      * each before the confirms are queued (site-to-site links).
      */
+    /** 'remove' (3.134.0) or 'apply' from a deployment's options. */
+    function policy_deployment_mode(array $opts): string {
+        return ($opts['mode'] ?? 'apply') === 'remove' ? 'remove' : 'apply';
+    }
+
+    function policy_deployment_impact_for(string $mode, array $rev, int $targets): string {
+        return $mode === 'remove' ? 'Removes everything this template put on the firewall'
+                                  : policy_deployment_impact($rev['content_decoded'] ?? [], $targets);
+    }
+
+    function policy_deployment_audit_message(string $mode, array $rev, int $targets): string {
+        return $mode === 'remove'
+            ? sprintf('Removal planned: template #%d from %d firewall(s)', $rev['template_id'], $targets)
+            : sprintf('Deployment planned: template #%d rev %d to %d firewall(s)', $rev['template_id'], $rev['revision'], $targets);
+    }
+
     function policy_deployment_create(int $revisionId, array $firewallIds, string $notes = '', array $opts = []): array {
         $fail = fn(string $e) => ['ok' => false, 'error' => $e, 'id' => 0];
         $rev = policy_revision_get($revisionId);
@@ -319,6 +344,7 @@ if (!function_exists('policy_deployment_create')) {
         if (!$firewallIds) {
             return $fail('Select at least one firewall');
         }
+        $mode = policy_deployment_mode($opts);
         $rings = array_flip(UPDATE_RINGS);
         $targets = [];
         foreach ($firewallIds as $fid) {
@@ -329,7 +355,7 @@ if (!function_exists('policy_deployment_create')) {
             if (!$fw) {
                 return $fail("Firewall #{$fid} not found");
             }
-            $pre = policy_preview_firewall($fw, $revisionId);
+            $pre = policy_preview_firewall($fw, $revisionId, $mode);
             $base = policy_base_config($fid);
             $targets[$fid] = ['fw' => $fw, 'preview' => $pre, 'model' => $base['ok'] ? platform_normalize_config($base['xml']) : null,
                               'sync_items' => $pre['plan']['sync_items'] ?? [], 'base' => $base];
@@ -339,11 +365,11 @@ if (!function_exists('policy_deployment_create')) {
         $roles = policy_ha_roles($targets);
 
         $coord = ($opts['coordination'] ?? 'sequential') === 'all_or_nothing' ? 'all_or_nothing' : 'sequential';
-        $impact = policy_deployment_impact($rev['content_decoded'] ?? [], count($targets));
-        db()->prepare('INSERT INTO policy_deployments (template_id, revision_id, notes, created_by, planned_by, impact_reason, coordination, link_check) VALUES (?,?,?,?,?,?,?,?)')
+        $impact = policy_deployment_impact_for($mode, $rev, count($targets));
+        db()->prepare('INSERT INTO policy_deployments (template_id, revision_id, notes, created_by, planned_by, impact_reason, coordination, link_check, mode) VALUES (?,?,?,?,?,?,?,?,?)')
             ->execute([(int)$rev['template_id'], $revisionId, substr($notes, 0, 255) ?: null, policy_actor(),
                        in_array(policy_actor(), ['', 'system'], true) ? '' : policy_actor(), mb_substr($impact, 0, 255), $coord,
-                       !empty($opts['link_check']) ? json_encode(array_values($opts['link_check'])) : null]);
+                       !empty($opts['link_check']) ? json_encode(array_values($opts['link_check'])) : null, $mode]);
         $depId = (int)db()->lastInsertId();
 
         $i = 0;
@@ -371,9 +397,8 @@ if (!function_exists('policy_deployment_create')) {
                            $status === 'skipped' ? 'No changes: the firewall already matches this revision' : null]);
         }
         audit_log('policy.deployment.create', ['object_type' => 'policy_deployment', 'object_id' => (string)$depId,
-            'message' => sprintf('Deployment planned: template #%d rev %d to %d firewall(s)', $rev['template_id'],
-                                 $rev['revision'], count($targets)),
-            'metadata' => ['revision_id' => $revisionId, 'firewalls' => array_keys($targets)]]);
+            'message' => policy_deployment_audit_message($mode, $rev, count($targets)),
+            'metadata' => ['revision_id' => $revisionId, 'firewalls' => array_keys($targets), 'mode' => $mode]]);
         return ['ok' => true, 'error' => '', 'id' => $depId];
     }
 }
@@ -644,7 +669,7 @@ if (!function_exists('policy_target_update')) {
 
 if (!function_exists('policy_target_get')) {
     function policy_target_get(int $id): ?array {
-        $s = db()->prepare('SELECT t.*, d.revision_id, d.template_id, d.status AS deployment_status, d.coordination
+        $s = db()->prepare('SELECT t.*, d.revision_id, d.template_id, d.status AS deployment_status, d.coordination, d.mode
                               FROM policy_deployment_targets t JOIN policy_deployments d ON d.id = t.deployment_id WHERE t.id = ?');
         $s->execute([$id]);
         return $s->fetch(PDO::FETCH_ASSOC) ?: null;
@@ -782,7 +807,7 @@ if (!function_exists('policy_target_start')) {
         // Re-plan from the newest backup. Any difference voids the approval.
         $rev = policy_revision_get((int)$t['revision_id']);
         $base = policy_base_config($fid);
-        $c = policy_context($fw, (int)$t['revision_id']);
+        $c = policy_context($fw, (int)$t['revision_id'], (string)$t['mode']);
         $dep = ['revision_id' => $t['revision_id']];
         $stale = null;
         if (!$base['ok'] || !$base['fresh']) {
@@ -879,7 +904,7 @@ if (!function_exists('policy_replan_target')) {
             return ['ok' => false, 'error' => 'Only planned, blocked or stale targets can be re-planned'];
         }
         $fw = platform_firewall((int)$t['firewall_id']);
-        $p = policy_preview_firewall($fw, (int)$t['revision_id']);
+        $p = policy_preview_firewall($fw, (int)$t['revision_id'], (string)$t['mode']);
         $base = policy_base_config((int)$t['firewall_id']);
         $blockers = $p['blockers'];
         if ($t['ha_role'] === 'secondary_verify') {
@@ -1007,7 +1032,7 @@ if (!function_exists('policy_reconcile')) {
                         continue;
                     }
                     $plan = json_decode((string)$t['plan_json'], true) ?: [];
-                    $c = policy_context($fw, (int)$t['revision_id']);
+                    $c = policy_context($fw, (int)$t['revision_id'], (string)$t['mode']);
                     $v = $c['ctx'] ? policy_verify_readback($xml, $c['ctx'], $plan['managed'] ?? [])
                                    : ['ok' => false, 'reasons' => $c['errors']];
                     if (!$v['ok']) {
@@ -1095,6 +1120,13 @@ if (!function_exists('policy_target_succeed')) {
         policy_target_update((int)$t['id'], ['status' => 'succeeded', 'detail' => $detail, 'finished_at' => date('Y-m-d H:i:s'),
                                              'fetch_token' => null]);
         policy_lock_release((int)$t['firewall_id'], (int)$t['id']);
+        if (($t['mode'] ?? 'apply') === 'remove') {
+            // Everything the template put on the firewall is gone: no compliance state is left to keep (3.134.0).
+            db()->prepare('DELETE FROM policy_firewall_state WHERE firewall_id = ? AND template_id = ?')->execute([(int)$t['firewall_id'], (int)$t['template_id']]);
+            audit_log('policy.target.succeeded', ['actor_type' => 'system', 'object_type' => 'policy_target',
+                'object_id' => (string)$t['id'], 'firewall_id' => (int)$t['firewall_id'], 'message' => 'Removed: ' . $detail]);
+            return;
+        }
         db()->prepare('INSERT INTO policy_firewall_state (firewall_id, template_id, desired_revision_id, last_applied_revision_id,
                                                           last_applied_at, last_deployment_id, compliance, last_evaluated_at)
                        VALUES (?,?,?,?,NOW(),?,"compliant",NOW())

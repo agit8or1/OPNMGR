@@ -415,6 +415,56 @@ if (!function_exists('security_profile_get')) {
     }
 
     /** Plan a deployment of the published profile to firewalls (they must have it assigned). */
+    /**
+     * Remove a security profile from one firewall (3.134.0), in two steps:
+     *  1. it stops applying there: a firewall assignment is removed; an assignment inherited from the customer or site
+     *     gets a recorded exception for the whole profile on this firewall (the rest of the customer keeps it);
+     *  2. a removal deployment is planned, which deletes everything the profile put on the firewall, through the same
+     *     plan, approval, backup, apply and automatic rollback as any change.
+     * The management guard keeps the agent reachable throughout, so this is always possible after a bad change.
+     * @return array{ok:bool, error:string, deployment_id:int, changes:int}
+     */
+    function security_profile_remove_from_firewall(int $profileId, int $firewallId, string $actor): array
+    {
+        $fail = fn(string $e) => ['ok' => false, 'error' => $e, 'deployment_id' => 0, 'changes' => 0];
+        $p = security_profile_get($profileId);
+        if (!$p) {
+            return $fail('Profile not found');
+        }
+        $tid = (int)$p['template_id'];
+        $fw = platform_firewall($firewallId);
+        if (!$fw) {
+            return $fail('Firewall not found');
+        }
+        $q = db()->prepare("SELECT id FROM policy_assignments WHERE template_id = ? AND scope_type = 'firewall' AND scope_id = ? AND is_active = 1");
+        $q->execute([$tid, $firewallId]);
+        $own = $q->fetchAll(PDO::FETCH_COLUMN);
+        foreach ($own as $aid) {
+            policy_assignment_remove((int)$aid);
+        }
+        $applies = security_profiles_for_firewalls([['id' => $firewallId, 'customer_id' => $fw['customer_id'] ?? null, 'site_id' => $fw['site_id'] ?? null]])[$firewallId] ?? null;
+        if ($applies && (int)$applies['id'] === $profileId) {
+            $e = policy_exception_create($firewallId, $tid, '*', "Security profile {$p['name']} removed from this firewall", $actor ?: 'system');
+            if (!$e['ok']) {
+                return $fail('The profile is inherited from the customer or site and could not be excepted here: ' . $e['error']);
+            }
+        }
+        $pub = security_profile_published($profileId);
+        if (!$pub) {
+            return ['ok' => true, 'error' => '', 'deployment_id' => 0, 'changes' => 0];   // never published: nothing can be on the firewall
+        }
+        $d = policy_deployment_create((int)$pub['template_revision_id'], [$firewallId], 'Remove security profile: ' . $p['name'], ['mode' => 'remove']);
+        if (!$d['ok']) {
+            return $fail('It no longer applies here, but the removal could not be planned: ' . $d['error']);
+        }
+        $q = db()->prepare('SELECT change_count FROM policy_deployment_targets WHERE deployment_id = ?');
+        $q->execute([$d['id']]);
+        $changes = (int)$q->fetchColumn();
+        audit_log('security.profile.remove_firewall', ['object_type' => 'security_profile', 'object_id' => (string)$profileId, 'firewall_id' => $firewallId,
+            'message' => "Security profile {$p['name']} removed from firewall #{$firewallId}; removal deployment #{$d['id']} ({$changes} changes)"]);
+        return ['ok' => true, 'error' => '', 'deployment_id' => (int)$d['id'], 'changes' => $changes];
+    }
+
     function security_profile_deploy(int $profileId, array $firewallIds): array
     {
         $p = security_profile_get($profileId);

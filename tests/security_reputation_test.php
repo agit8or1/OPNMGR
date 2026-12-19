@@ -326,7 +326,8 @@ T::ok(in_array('60.0.0.1/32', $e75['entries'], true) && in_array('60.0.0.4/32', 
 $xmlH = file_get_contents("{$FIX}/opnsense-26.7-home-sanitized.xml");
 $objs = function (array $over) use ($mkContent, $ctxFor, $xmlH) {
     $p = policy_plan($xmlH, $ctxFor($mkContent(array_merge(['direction' => 'inbound', 'lan_interfaces' => []], $over)), 'opnsense'));
-    return [$p, array_values(array_filter($p['changes'] ?? [], fn($c) => in_array($c['kind'] ?? '', ['rule', 'alias'], true)))];
+    // The template's own objects; the management guard (3.134.0) is tested in policy_render_test.
+    return [$p, array_values(array_filter($p['changes'] ?? [], fn($c) => in_array($c['kind'] ?? '', ['rule', 'alias'], true) && !str_starts_with((string)($c['key'] ?? ''), 'opnmgr_mgmt_guard')))];
 };
 [$p1, $c1] = $objs([]);
 $in1 = array_values(array_filter($c1, fn($c) => ($c['kind'] ?? '') === 'rule'))[0]['object'] ?? [];

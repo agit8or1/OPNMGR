@@ -1700,6 +1700,7 @@ function connectViaOnDemandTunnel(firewallId) {
                     <?php endif; ?>
                     <div class="tab-pane fade" id="security" role="tabpanel" aria-labelledby="security-tab">
                         <!-- 3.133.0: the security profile, its compliance and planning it for this firewall live here. -->
+                        <?php if (isset($_GET['profile_removed'])): ?><div class="alert alert-success py-2" role="status">The profile no longer applies to this firewall. Nothing of it was on the firewall, so there was nothing to remove.</div><?php endif; ?>
                         <div class="mb-3"><?php echo fd_profile_card_html($firewall, $fdo); ?></div>
                     
                         <!-- SSH Key Management Section -->

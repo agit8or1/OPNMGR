@@ -345,6 +345,20 @@
       "tests": ["tests/cve_intel_test.php"]
     },
     {
+      "id": "policy.management_guard", "category": "policy", "title": "Management guard: OPNManager's own access is never blocked by a policy",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.134.0: any template whose plan blocks anything gets two floating quick pass rules first (manager to firewall, firewall to manager, any protocol, every interface), so the agent's check-ins and the manager's access survive a bad rule and every change can be undone from OPNManager. The plan-time management path check still refuses block rules that could match the manager. Tested on the sanitized OPNsense and synthetic pfSense fixtures; not yet applied to a real firewall (no profile has been applied in production).",
+      "implementation": ["inc/policy/render.php"],
+      "tests": ["tests/policy_render_test.php"]
+    },
+    {
+      "id": "policy.remove_deployments", "category": "policy", "title": "Removal deployments and removing a security profile from one firewall",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.134.0: migration 0083 (policy_deployments.mode). A removal plans the template as empty and deletes every object carrying its marker, with the same approval, backup, read-back and rollback as an apply; success deletes the compliance state. A firewall's Security tab removes a profile from that firewall (assignment removed, or an exception when inherited) and plans the removal. Integration-tested; not yet run on a real firewall.",
+      "implementation": ["inc/policy/deploy.php", "inc/security/profiles.php", "inc/firewall_overview.php", "database/migrations/0083_policy_remove_deployments.sql"],
+      "tests": ["tests/policy_deploy_test.php", "tests/security_profiles_test.php", "tests/policy_render_test.php"]
+    },
+    {
       "id": "updates.single", "category": "updates", "title": "Single-firewall OPNsense firmware update",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
       "note": "Queued through the tracked command path; confirmed on a production firewall (26.1.3 to 26.1.11_10). Not implemented for pfSense.",

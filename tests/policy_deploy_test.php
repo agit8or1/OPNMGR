@@ -244,6 +244,21 @@ $st->execute([$fwC, $tpl['id']]);
 T::eq($rev, (int)($st->fetch(PDO::FETCH_ASSOC)['last_applied_revision_id'] ?? 0), 'last applied revision recorded');
 T::eq('applying', target($d['id'], $fwPi)['status'], 'pilot started after canary succeeded');
 
+// 3.134.0: a removal plans the template as empty, and its success leaves no compliance state behind.
+$dr = policy_deployment_create($rev, [$fwC], 'remove test', ['mode' => 'remove']);
+$drow = db()->query('SELECT mode, impact_reason FROM policy_deployments WHERE id = ' . (int)$dr['id'])->fetch(PDO::FETCH_ASSOC);
+T::ok($dr['ok'] && $drow['mode'] === 'remove' && str_contains((string)$drow['impact_reason'], 'Removes everything'), 'a removal deployment is recorded as such');
+$rt = target($dr['id'], $fwC);
+$rplan = json_decode((string)$rt['plan_json'], true) ?: [];
+T::ok(!array_filter($rplan['changes'] ?? [], fn($c) => ($c['op'] ?? '') !== 'delete'), 'its plan only deletes (' . count($rplan['changes'] ?? []) . ' changes)');
+$rtFull = policy_target_get((int)$rt['id']);
+T::eq('remove', $rtFull['mode'] ?? null, 'the target carries the mode into apply, read-back and the artifact');
+policy_target_succeed($rtFull, 'removed (test)');
+$st->execute([$fwC, $tpl['id']]);
+T::eq(false, $st->fetch(PDO::FETCH_ASSOC), 'a successful removal leaves no compliance state for that template');
+db()->prepare('INSERT INTO policy_firewall_state (firewall_id, template_id, desired_revision_id, last_applied_revision_id, last_applied_at, compliance, last_evaluated_at) VALUES (?,?,?,?,NOW(),"compliant",NOW())')
+    ->execute([$fwC, $tpl['id'], $rev, $rev]);   // restore for the rest of the suite
+
 // Pilot: the read-back does not contain the change.
 $t = target($d['id'], $fwPi);
 complete_cmd((int)$t['apply_command_id'], 'OPNMGR_POLICY_APPLY=ok deadline=1');

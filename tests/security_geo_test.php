@@ -364,7 +364,8 @@ db()->prepare('UPDATE security_geo_datasets SET status = "active" WHERE id = ?')
 
 T::group('Destinations, trusted networks and VPN-only (3.113.0)');
 $xmlG = file_get_contents("{$FIX}/opnsense-26.7-home-sanitized.xml");
-$rules = fn(array $p) => array_values(array_map(fn($c) => $c['object'], array_filter($p['changes'] ?? [], fn($c) => ($c['kind'] ?? '') === 'rule')));
+// The template's own rules; the management guard (3.134.0) leads every block and is tested in policy_render_test.
+$rules = fn(array $p) => array_values(array_map(fn($c) => $c['object'], array_filter($p['changes'] ?? [], fn($c) => ($c['kind'] ?? '') === 'rule' && !str_starts_with((string)($c['key'] ?? ''), 'opnmgr_mgmt_guard'))));
 $aliasesOf = fn(array $p) => array_column(array_map(fn($c) => $c['object'], array_filter($p['changes'] ?? [], fn($c) => ($c['kind'] ?? '') === 'alias')), 'type', 'name');
 // Trusted networks are left out of the served list, in both modes.
 $trustAllow = security_geo_compose($fw, ['mode' => 'allow', 'countries' => ['US'], 'trusted_networks' => ['5.1.9.0/24']]);

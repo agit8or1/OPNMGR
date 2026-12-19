@@ -39,7 +39,7 @@ if (!function_exists('fd_overview_data')) {
                                      WHERE s.firewall_id = ? AND s.template_id = ?');
                 $q->execute([$id, $tid]);
                 $d['compliance'] = $q->fetch(PDO::FETCH_ASSOC) ?: null;
-                $q = db()->prepare('SELECT d.id, d.status AS deployment_status, t.status, t.blockers, t.applied_at, t.change_count, t.plan_json
+                $q = db()->prepare('SELECT d.id, d.status AS deployment_status, d.mode, t.status, t.blockers, t.applied_at, t.change_count, t.plan_json
                                       FROM policy_deployment_targets t JOIN policy_deployments d ON d.id = t.deployment_id
                                      WHERE t.firewall_id = ? AND d.template_id = ? ORDER BY t.id DESC LIMIT 1');
                 $q->execute([$id, $tid]);
@@ -208,7 +208,7 @@ if (!function_exists('fd_overview_data')) {
         $dep = $d['deployment'];
         if ($dep && !in_array($dep['deployment_status'], ['cancelled', 'stopped', 'succeeded', 'completed'], true)) {
             $blk = json_decode((string)($dep['blockers'] ?? ''), true);
-            $o .= '<div class="fd-callout fd-callout-' . ($blk ? 'warning' : 'info') . ' small mb-2">Deployment #' . (int)$dep['id'] . ': ' . $h(str_replace('_', ' ', (string)$dep['status']))
+            $o .= '<div class="fd-callout fd-callout-' . ($blk ? 'warning' : 'info') . ' small mb-2">' . (($dep['mode'] ?? 'apply') === 'remove' ? 'Removal' : 'Deployment') . ' #' . (int)$dep['id'] . ': ' . $h(str_replace('_', ' ', (string)$dep['status']))
                 . ($blk ? '. ' . $h((string)$blk[0]) : '') . fd_plan_summary_html($dep) . ' <a href="/policy_deploy.php?id=' . (int)$dep['id'] . '">Open the deployment</a></div>';
         }
         if ($d['pending']) {
@@ -216,6 +216,7 @@ if (!function_exists('fd_overview_data')) {
                 . '). <a href="/security_profile.php?id=' . (int)$p['id'] . '#unpublished">Review</a></div>';
         }
         $o .= fd_profile_plan_form_html($id, (int)$p['id']);
+        $o .= fd_profile_remove_form_html($id, $p);
         $o .= '<div class="d-flex flex-wrap gap-2 mt-2"><a class="btn btn-sm btn-outline-secondary" href="/policy_compliance.php">Policy compliance</a>'
             . '<a class="btn btn-sm btn-outline-secondary" href="/security_profile.php?id=' . (int)$p['id'] . '">Edit the profile</a></div>';
         return $o . '</div></section>';
@@ -299,5 +300,26 @@ if (!function_exists('fd_overview_data')) {
             . '<button class="btn btn-sm btn-primary"><i class="fas fa-list-check me-1" aria-hidden="true"></i>Check and plan</button></div>'
             . '<div class="form-text">Assigns the profile to this firewall and opens the plan: the changes, safety checks, then approve and apply. Nothing changes on the firewall until it is applied.</div>'
             . '</form>';
+    }
+
+    /**
+     * Remove the profile from this firewall (3.134.0): it stops applying here and a removal plan deletes what it put on
+     * the firewall, reviewed and applied like any change.
+     */
+    function fd_profile_remove_form_html(int $firewallId, array $profile): string
+    {
+        if (!can('security.profiles')) {
+            return '';
+        }
+        $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+        $scope = $profile['assignment']['scope_type'] ?? 'firewall';
+        $note = $scope === 'firewall' ? 'Removes the assignment' : 'Excepts this firewall from the ' . $scope . '\'s assignment (other firewalls keep the profile)';
+        return '<form method="post" action="/security_profiles.php" class="mt-3 pt-3 border-top" data-confirm="Remove ' . $h($profile['name']) . ' from this firewall? A removal plan opens next; nothing changes on the firewall until it is approved and applied.">'
+            . '<input type="hidden" name="csrf" value="' . $h(function_exists('csrf_token') ? csrf_token() : '') . '">'
+            . '<input type="hidden" name="action" value="remove_firewall"><input type="hidden" name="firewall_id" value="' . $firewallId . '">'
+            . '<input type="hidden" name="profile_id" value="' . (int)$profile['id'] . '">'
+            . '<button class="btn btn-sm btn-outline-danger"><i class="fas fa-circle-minus me-1" aria-hidden="true"></i>Remove from this firewall</button>'
+            . '<div class="form-text">' . $h($note) . ' and plans the removal of everything the profile put on the firewall, with the same review, backup and automatic rollback. '
+            . 'OPNManager\'s own access to the firewall is never blocked by a profile, so a change can always be undone from here.</div></form>';
     }
 }

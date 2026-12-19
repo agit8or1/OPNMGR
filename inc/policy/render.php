@@ -1055,6 +1055,8 @@ if (!function_exists('policy_plan')) {
             $plan['errors'] = array_merge($plan['errors'], $conc['errors']);
             return $plan;
         }
+        // 3.134.0: the management guard. A template that blocks anything also passes the manager's traffic first.
+        $conc['objects'] = policy_management_guard_objects($conc['objects'], $ctx, $tpl, $root);
 
         $objects = [];
         foreach ($conc['objects'] as $o) {
@@ -1854,6 +1856,60 @@ if (!function_exists('policy_plan_upnp_off')) {
 }
 
 // --- management path ----------------------------------------------------------
+
+if (!function_exists('policy_management_guard_objects')) {
+    /**
+     * The management guard (3.134.0): the agent and the manager must never be cut off by a rule OPNManager puts on a
+     * firewall, so that a bad policy can always be undone from here.
+     *
+     * When a template's objects contain any rule that is not a pass, two rules are put first in the template's block:
+     *   in   pass quick, every interface, from the manager's addresses to the firewall itself, any protocol and port
+     *   out  pass quick, every interface, from the firewall itself to the manager's addresses, any protocol and port
+     * both floating with quick, ahead of every block rule of the template (top position, first), with an alias of the
+     * manager's addresses (setting policy_manager_source_ips). The plan-time check (policy_plan_management_path) still
+     * refuses a block rule that could match the manager: the guard is the second layer, not a reason to relax the first.
+     * A removal ('remove' mode) has no objects, so nothing is guarded or kept: the guard goes with the template.
+     *
+     * @param list<array> $objects
+     * @param array $ctx the planning context (manager_ips)
+     * @return list<array>
+     */
+    function policy_management_guard_objects(array $objects, array $ctx, int $tpl, DOMElement $root): array {
+        $managerIps = (array)($ctx['manager_ips'] ?? []);
+        $blocks = false;
+        foreach ($objects as $o) {
+            if (($o['kind'] ?? '') === 'rule' && ($o['action'] ?? 'pass') !== 'pass') { $blocks = true; break; }
+        }
+        $ips = array_values(array_filter($managerIps, fn($ip) => policy_valid_ip((string)$ip)));
+        if (!$blocks || !$ips) {
+            return $objects;
+        }
+        $ifs = [];
+        if ($node = policy_dom_child($root, 'interfaces')) {
+            foreach (policy_dom_children($node) as $c) {
+                if ($c->nodeName !== 'lo0') { $ifs[] = $c->nodeName; }
+            }
+        }
+        if (!$ifs) {
+            return $objects;
+        }
+        $v6 = (bool)array_filter($ips, fn($ip) => str_contains($ip, ':'));
+        $v4 = (bool)array_filter($ips, fn($ip) => !str_contains($ip, ':'));
+        $proto = $v4 && $v6 ? 'inet46' : ($v6 ? 'inet6' : 'inet');
+        $alias = 'OPNMGR_MGR_T' . $tpl;
+        $base = ['kind' => 'rule', 'origin' => 'opnmgr_mgmt_guard', 'action' => 'pass', 'interfaces' => $ifs, 'ipprotocol' => $proto,
+                 'protocol' => 'any', 'source_port' => '', 'destination_port' => '', 'log' => false, 'floating' => true, 'position' => 'top'];
+        $guard = [
+            ['kind' => 'alias', 'key' => 'opnmgr_mgmt_guard__hosts', 'origin' => 'opnmgr_mgmt_guard', 'name' => $alias, 'alias_type' => 'host',
+             'content' => $ips, 'description' => 'OPNManager management guard: the manager\'s addresses'],
+            $base + ['key' => 'opnmgr_mgmt_guard__in', 'direction' => 'in', 'source' => $alias, 'destination' => 'self',
+                     'description' => 'OPNManager management guard: the manager can always reach this firewall'],
+            $base + ['key' => 'opnmgr_mgmt_guard__out', 'direction' => 'out', 'source' => 'self', 'destination' => $alias,
+                     'description' => 'OPNManager management guard: the agent can always reach the manager'],
+        ];
+        return array_merge($guard, $objects);
+    }
+}
 
 if (!function_exists('policy_plan_management_path')) {
     /**
