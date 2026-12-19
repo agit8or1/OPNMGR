@@ -182,9 +182,9 @@ include __DIR__ . '/inc/header.php';
                             </div>
                             <div class="mb-2">
                                 <strong>Status:</strong>
-                                <span class="badge <?php 
+                                <span class="status-badge <?php 
                                     $status = $firewall['current_status'] ?? 'unknown';
-                                    echo $status === 'online' ? 'bg-success' : ($status === 'offline' ? 'bg-danger' : 'bg-warning');
+                                    echo $status === 'online' ? 'tone-success' : ($status === 'offline' ? 'tone-danger' : 'tone-warning');
                                 ?>">
                                     <?php echo htmlspecialchars($status); ?>
                                 </span>

@@ -81,13 +81,13 @@ $pkgs    = json_decode((string)($fw['platform_packages'] ?? ''), true) ?: [];
 
 function cap_badge(string $state): string {
     $cls = match ($state) {
-        'supported'   => 'bg-success',
-        'untested'    => 'bg-warning text-dark',
-        'stale'       => 'bg-warning text-dark',
-        'unavailable' => 'bg-danger',
-        default       => 'bg-secondary',
+        'supported'   => 'tone-success',
+        'untested'    => 'tone-warning',
+        'stale'       => 'tone-warning',
+        'unavailable' => 'tone-danger',
+        default       => 'tone-neutral',
     };
-    return '<span class="badge ' . $cls . '">' . htmlspecialchars($state) . '</span>';
+    return '<span class="status-badge ' . $cls . '">' . htmlspecialchars($state) . '</span>';
 }
 
 $versionPrefix = preg_match('/^(\d+\.\d+)/', (string)$fw['platform_os_version'], $m) ? $m[1] : '';

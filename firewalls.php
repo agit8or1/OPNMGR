@@ -745,11 +745,11 @@ include __DIR__ . '/inc/header.php';
                                     $health_report  = calculateHealthReport($firewall, $latest_major_version);
                                     $health_score   = $health_report['score'];
                                     $health_grade   = $health_report['grade'];
-                                    $health_color   = $health_report['color'];
+                                    $health_color   = str_replace(['bg-', ' text-white'], ['tone-', ''], (string)$health_report['color']);   // status-badge tone (3.135.0)
                                     $health_icon    = $health_report['icon'];
                                     $health_tooltip = buildHealthTooltip($health_report);
                                     ?>
-                                    <span class="badge <?php echo $health_color; ?> hover-tooltip fw-health-badge" data-tooltip="<?php echo htmlspecialchars(trim($health_tooltip)); ?>">
+                                    <span class="status-badge <?php echo $health_color; ?> hover-tooltip fw-health-badge" data-tooltip="<?php echo htmlspecialchars(trim($health_tooltip)); ?>">
                                         <i class="<?php echo $health_icon; ?> me-1"></i><?php echo $health_grade; ?>
                                     </span>
                                     <br><small class="fw-health-score"><?php echo $health_score; ?>/100</small>

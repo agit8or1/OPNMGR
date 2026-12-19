@@ -162,7 +162,7 @@ $firewalls = $fwList->fetchAll();
                             'none' => 'success',
                             'low' => 'info',
                             'medium' => 'warning',
-                            'high' => 'orange',
+                            'high' => 'danger',
                             'critical' => 'danger'
                         ];
                         
@@ -175,7 +175,7 @@ $firewalls = $fwList->fetchAll();
                             $color = $threat_colors[$level];
                         ?>
                         <div class="col">
-                            <div class="badge badge-<?php echo $color; ?> p-3 w-100 text-md">
+                            <div class="status-badge tone-<?php echo $color; ?> p-3 w-100 text-md justify-content-center">
                                 <div><?php echo strtoupper($level); ?></div>
                                 <div class="text-xl fw-bold"><?php echo $count; ?></div>
                             </div>
@@ -267,15 +267,15 @@ $firewalls = $fwList->fetchAll();
                                     ?>
                                     <tr>
                                         <td><strong><?php echo htmlspecialchars($analysis['firewall_name']); ?></strong></td>
-                                        <td><span class="badge badge-secondary"><?php echo strtoupper($analysis['log_type']); ?></span></td>
+                                        <td><span class="status-badge tone-neutral"><?php echo strtoupper($analysis['log_type']); ?></span></td>
                                         <td><?php echo date('M d, Y H:i', strtotime($analysis['scan_date'])); ?></td>
                                         <td><?php echo number_format($analysis['lines_analyzed']); ?></td>
-                                        <td><span class="badge badge-<?php echo $threat_color; ?>"><?php echo strtoupper($analysis['threat_level']); ?></span></td>
+                                        <td><span class="status-badge tone-<?php echo $threat_color; ?>"><?php echo strtoupper($analysis['threat_level']); ?></span></td>
                                         <td><?php echo $threat_count; ?></td>
                                         <td><?php echo number_format($analysis['blocked_attempts']); ?></td>
                                         <td><?php echo number_format($analysis['failed_auth_attempts']); ?></td>
                                         <td><?php echo $analysis['anomaly_score']; ?></td>
-                                        <td><span class="badge badge-info"><?php echo $analysis['overall_grade']; ?></span></td>
+                                        <td><span class="status-badge tone-info"><?php echo $analysis['overall_grade']; ?></span></td>
                                         <td>
                                             <a href="ai_reports.php?report_id=<?php echo $analysis['report_id']; ?>" class="btn btn-sm btn-primary">
                                                 <i class="fas fa-eye"></i> View Report

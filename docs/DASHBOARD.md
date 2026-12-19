@@ -85,7 +85,8 @@ Agent 1.9.4 adds **Vulnerable packages** (security): installed packages with a p
 refresher. Vulnerable firewalls first with packages and CVE counts, then *Not reported (agent 1.9.4 or later)*, then
 *None known*; an audit older than a day is marked stale. The same data is on each firewall's Security tab and in the
 Security Center, and the opt-in alert condition *Vulnerable packages installed* (threshold: number of packages) raises
-an incident. pkg audit sees only what is registered in pkg's database; the base system and kernel, which OPNsense ships
+an incident. The pfSense agent reports the same from 1.0.3 (a detached pkg audit at most every six hours; not yet run on
+a real pfSense firewall). pkg audit sees only what is registered in pkg's database; the base system and kernel, which OPNsense ships
 as sets, are probably not covered (not yet verified on a firewall).
 Since 3.131.0 the widget adds the number of CVEs in the CISA Known Exploited Vulnerabilities catalog and lists those
 firewalls first; see [Known exploited vulnerabilities](SECURITY_CENTER.md#known-exploited-vulnerabilities-and-epss-31310).

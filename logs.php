@@ -220,13 +220,13 @@ include __DIR__ . '/inc/header.php';
                                             <small><?php echo convertToDisplayTimezone($log['timestamp'], 'M j, Y H:i:s'); ?></small>
                                         </td>
                                         <td>
-                                            <span class="badge <?php 
+                                            <span class="status-badge <?php 
                                                 echo match($log['level']) {
-                                                    'ERROR' => 'bg-danger',
-                                                    'WARNING' => 'bg-warning',
-                                                    'INFO' => 'bg-info',
-                                                    'DEBUG' => 'bg-secondary',
-                                                    default => 'bg-light'
+                                                    'ERROR' => 'tone-danger',
+                                                    'WARNING' => 'tone-warning',
+                                                    'INFO' => 'tone-info',
+                                                    'DEBUG' => 'tone-neutral',
+                                                    default => 'tone-neutral'
                                                 };
                                             ?>">
                                                 <?php echo htmlspecialchars($log['level']); ?>
