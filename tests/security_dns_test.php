@@ -150,7 +150,7 @@ $pfA = platform_adapter(['platform_family' => 'pfsense']);
 $args = ['target_id' => 1, 'firewall_id' => $fw, 'token' => str_repeat('a', 64), 'base_sha' => str_repeat('b', 64), 'artifact_sha' => str_repeat('c', 64), 'window' => 300];
 $withDns = policy_build_apply_script($opnA, $args + ['post_actions' => ['unbound_dnsbl']]);
 $without = policy_build_apply_script($opnA, $args);
-T::ok(substr_count($withDns, "/usr/local/sbin/configctl unbound dnsbl") === 2, 'with DNS filtering the apply and the recovery both run the blocklist update');
+T::ok(substr_count($withDns, "daemon -f /bin/sh -c \"/usr/local/sbin/configctl template reload") === 2, 'with DNS filtering the apply and the recovery both run the blocklist update, detached (3.137.0)');
 T::ok(!str_contains($without, 'configctl unbound dnsbl'), 'other plans do not');
 T::ok(!str_contains(policy_build_apply_script($opnA, $args + ['post_actions' => ['rm -rf /']]), 'rm -rf'), 'only allowlisted follow-up actions are accepted');
 T::ok(!str_contains(policy_build_apply_script($pfA, $args + ['post_actions' => ['unbound_dnsbl']]), 'configctl'), 'and only on the platform that has them');

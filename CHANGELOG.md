@@ -6,6 +6,23 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.137.0
+**Released**: December 20, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.3
+
+### Fixed
+- Policy pushes: the reload after installing a configuration runs detached (`opnmgr_detached_shell()`: `daemon -f`, falling back to `nohup`), for the push, the automatic rollback, the follow-up actions (DNS blocklists, UPnP) and a configuration restore. On 2026-12-20 the first real profile push to an OPNsense firewall installed correctly, but its `rc.reload_all`, started as a background job of the agent, stopped after reconfiguring the WAN and before restoring routing; the firewall's own traffic could not reach the manager until the recovery timer (already detached) restored the previous configuration and its reload completed. LAN traffic was not affected.
+- Remote access tunnels: `manage_ssh_access.php cleanup` killed the tunnel on every port any closed session had used. Ports are reused, so a new session on such a port lost its tunnel at the next five-minute run (Launch: "Proxy Error ... Couldn't connect to server"). Ports held by an active session are excluded.
+
+### Changed
+- `policy_reload_scope_for_plan()`: a plan whose changes are only aliases, rules, DNS blocklists or cron jobs reloads the filter (`configctl filter refresh_aliases`, `filter reload`, `cron restart`; pfSense `rc.filter_configure`) instead of `rc.reload_all`, so interfaces, the WAN DHCP lease and routing are left alone. Other plans keep the full reload. The recovery uses the same scope.
+- The management guard rules are logged.
+- README security highlights and new screenshots (firewall overview and security tab, vulnerable packages, custom profile, plan waiting for a fresh backup, push being confirmed).
+
+### Added
+- Plan page progress (`policy_fresh_backup_progress()`, `policy_push_progress_html()`): steps for the fresh-backup wait and for a push, with the rollback deadline; the page reloads every 10 seconds while either runs.
+
+---
+
 ## Version 3.136.0
 **Released**: December 20, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.3
 

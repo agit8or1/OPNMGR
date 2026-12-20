@@ -436,12 +436,15 @@ function cleanup_expired_sessions() {
         $cleaned++;
     }
     
-    // Also clean up orphaned tunnels (tunnels running for closed sessions)
+    // Also clean up orphaned tunnels (tunnels running for closed sessions). Ports are reused, so a port a closed
+    // session once had may belong to an active session now (3.137.0): without the NOT IN this killed the tunnel of
+    // every new session on a reused port at the next five-minute run, which showed up as Launch's "Proxy Error".
     $stmt = db()->query("
-        SELECT DISTINCT tunnel_port FROM ssh_access_sessions 
-        WHERE status = 'closed' 
+        SELECT DISTINCT tunnel_port FROM ssh_access_sessions
+        WHERE status = 'closed'
         AND tunnel_port IS NOT NULL
         AND tunnel_port BETWEEN " . TUNNEL_PORT_MIN . " AND " . TUNNEL_PORT_MAX . "
+        AND tunnel_port NOT IN (SELECT tunnel_port FROM ssh_access_sessions WHERE status = 'active' AND tunnel_port IS NOT NULL)
     ");
     $closed_ports = $stmt->fetchAll(PDO::FETCH_COLUMN);
     

@@ -161,6 +161,20 @@ T::ok(!preg_grep('/kill-tunnel (?!424251|424253)/', $calls), 'nothing else is ki
 T::eq('ok', job_task('ssh_access_cleanup')['last_status'] ?? null, 'the run is recorded as the ssh_access_cleanup job');
 $restore();
 
+T::group('manage_ssh_access.php cleanup: a reused port keeps its new tunnel (3.137.0)');
+// 2026-12-20: session 278 closed on 8101, session 280 then got 8101, and every five-minute cleanup killed 280's tunnel
+// because a closed session had once used the port. Launch showed "Proxy Error ... port 8101".
+$restore = job_save_task_rows(['ssh_access_cleanup']);
+$oldS = sshtools_session($fwId, 8189, '20 MINUTE', 'closed');
+$newS = sshtools_session($fwId, 8189, '20 MINUTE');
+sshtools_ps([[424261, 8189]]);
+sshtools_reset_calls();
+$r = job_run('scripts/manage_ssh_access.php', ['cleanup'], $env);
+T::eq(0, $r['code'], 'cleanup exits 0');
+T::ok(!preg_grep('/kill-tunnel 424261/', job_stub_calls($stub)), "the active session's tunnel on a port a closed session once had is left running");
+T::eq('active', sshtools_row($newS)['status'] ?? null, 'and the new session stays active');
+$restore();
+
 // ---------------------------------------------------------------------------------------------------------------
 T::group('reconcile_tunnel_sessions(): the session table and the machine agree');
 [$pExpired, $pidExpired] = sshtools_sleeper();

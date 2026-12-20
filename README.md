@@ -8,7 +8,7 @@
 [![CodeQL](https://github.com/agit8or1/OPNMGR/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/agit8or1/OPNMGR/actions/workflows/codeql.yml)
 [![Development status check](https://github.com/agit8or1/OPNMGR/actions/workflows/dev-status.yml/badge.svg?branch=main)](https://github.com/agit8or1/OPNMGR/actions/workflows/dev-status.yml)
 [![License](https://img.shields.io/github/license/agit8or1/OPNMGR)](LICENSE)
-[![v3.136.0](https://img.shields.io/badge/version-3.136.0-blue)](CHANGELOG.md)
+[![v3.137.0](https://img.shields.io/badge/version-3.137.0-blue)](CHANGELOG.md)
 [![Development](docs/dev-status-badge.svg)](ROADMAP.md)
 [![Testing and validation](docs/dev-status-testing-badge.svg)](ROADMAP.md#the-three-indicators)
 [![Production readiness](docs/dev-status-readiness-badge.svg)](ROADMAP.md#the-three-indicators)
@@ -45,7 +45,7 @@ organisation and hostname is fictitious.</sub>
 
 **Development 100%** · **Testing & validation 59%** · **Production readiness 24%** — current release, 158 items.
 
-Stages: Production ready **39** · Validated, no CI test **5** · Tested, not validated **114** · Implemented, untested **0** · In development **0** · Not started **0**. Not counted: 5 future items and 3 validation prerequisites.
+Stages: Production ready **38** · Validated, no CI test **6** · Tested, not validated **114** · Implemented, untested **0** · In development **0** · Not started **0**. Not counted: 5 future items and 3 validation prerequisites.
 
 Development measures what is built, weighted by stage; untested work still counts as built. Testing & validation measures CI tests and real use separately. Validation means two OPNsense 26.7 production firewalls: pfSense, CARP pairs and firewall restores have not been run on real hardware.
 
@@ -74,12 +74,31 @@ schedule and kept per firewall. Mark one as the approved baseline and every fire
 is compared against it, ignoring serialisation noise and the fields OPNsense rewrites
 on every save. Nothing is ever restored automatically.
 
-**Protect firewalls from one place.** The Security Center adds IP reputation and
-geographic blocking from threat feeds, ready-made security profiles, emergency blocking
-of an address across a customer or the fleet within a check-in, and an explainable 0–100
-exposure score for every firewall: what it exposes to the internet, which protections are
-missing, and the fix for each point. Every change is planned against the firewall's own
-backup and applied only after approval, with automatic rollback.
+**Protect firewalls from one place.** The Security Center brings it together:
+
+- **Security profiles.** Monitor only, Standard, Enhanced and Strict are ready-made. You can
+  also build **custom profiles**: choose each protection (off, monitor or on), set its options,
+  and make it mandatory. Profiles have drafts, published revisions, history and JSON
+  export/import. Assign one to a customer or a firewall and see, per firewall, whether it is
+  actually applied.
+- **Blocking.** IP reputation and geographic blocking from threat feeds. Block RDP, SMB and
+  Telnet from the internet, restrict firewall management to listed sources, and stop SMB or
+  direct mail (port 25) leaving the LAN. Force DNS through the firewall and filter it with DNS
+  blocklists. **Emergency blocking** stops an address across a customer or the fleet within a
+  check-in, and expires by itself.
+- **Policies.** Policy templates and a rule editor for your own aliases and rules, with
+  variables per customer or firewall.
+- **View plan, then Push plan.** Every change is planned against the firewall's own backup:
+  each alias and rule it adds, changes or removes, plus the safety checks. Nothing changes until
+  someone presses Push plan (optionally a second person). A push takes a backup first, verifies
+  the result and must be confirmed. If it is not confirmed in time, the firewall restores its
+  previous configuration by itself. Every profile starts with rules that keep OPNManager's own
+  connection to the firewall open.
+- **Exposure and vulnerabilities.** An explainable 0–100 exposure score for every firewall: what
+  it exposes to the internet, which protections are missing, and the fix for each point.
+  Vulnerable packages are listed per firewall (pkg audit). CVEs in CISA's Known Exploited
+  Vulnerabilities catalog, and those with known ransomware use, are flagged, and every CVE shows
+  its EPSS score, so you know what to update first.
 
 **Build and run VPNs.** Set up WireGuard or OpenVPN remote access on a firewall in a few
 fields (client profiles are shown once and their keys never stored; OpenVPN can add a
@@ -177,6 +196,25 @@ that cannot be made count as risk, not as safe.
 
 [![Exposure page in light theme for a demo firewall scored 63, band High, listing findings such as no IP reputation blocking, plain-HTTP web GUI and root SSH with a password, each with evidence, points and the fix](docs/images/github/exposure-risk-light.png)](docs/images/github/exposure-risk-light.png)
 
+### Security profiles you can make your own
+
+Start from a ready-made profile or build your own: every protection explains its impact, what it
+needs and which platforms it works on, and can be made mandatory.
+
+[![Custom security profile "Branch office" in dark theme, showing IP reputation blocking on and mandatory, blocking RDP, SMB and Telnet from the internet on, and restricting firewall management, blocking SMB to the internet and outbound mail control off, each with its impact, needs and supported platforms](docs/images/github/custom-profile-dark.png)](docs/images/github/custom-profile-dark.png)
+
+### View the plan, then push it, with a rollback that needs nobody
+
+The plan lists every alias and rule the profile adds, starting with the rules that keep
+OPNManager's connection open. Push plan takes a backup, applies, verifies and waits for
+confirmation; the firewall rolls itself back if that does not come in time.
+
+[![Push being confirmed in dark theme: progress steps approved, backup taken, change applied and verified completed, confirmed pending, with the time by which the firewall rolls back on its own, above the plan's aliases and block rules](docs/images/github/push-plan-dark.png)](docs/images/github/push-plan-dark.png)
+
+### Know which vulnerable packages to update first
+
+[![Vulnerable packages in light theme for a demo firewall: three packages with advisories, one CVE flagged as known exploited and used by ransomware with an EPSS score of 94 percent, the others with lower EPSS scores](docs/images/github/vulnerable-packages-light.png)](docs/images/github/vulnerable-packages-light.png)
+
 ### Remote access without hand-editing VPN configuration
 
 WireGuard and OpenVPN remote access per firewall: OPNManager creates the server, the rules and each
@@ -192,7 +230,7 @@ a default maintenance window.
 
 [![Customer management in light theme listing five customer organisations with code, contact, timezone, default maintenance window, their sites and firewall counts](docs/images/github/fleet-firewalls-light.png)](docs/images/github/fleet-firewalls-light.png)
 
-**[See all 46 screenshots →](docs/SCREENSHOTS.md)** — Security Center, exposure scores, VPN remote access and topology, fleet health, config search,
+**[See all 52 screenshots →](docs/SCREENSHOTS.md)** — security profiles and custom profiles, View plan and Push plan, emergency blocking, exposure scores, vulnerable packages, VPN remote access and topology, fleet health, config search,
 backups, bulk operations, maintenance windows, staff roles, tags, approved commands,
 audit history and more, in both themes.
 
@@ -431,13 +469,13 @@ firewall in OPNManager.
 
 | | Version | Notes |
 |---|---|---|
-| Application | 3.136.0 | Install from `main`. |
+| Application | 3.137.0 | Install from `main`. |
 | Agent | v1.9.8 | Newest published OPNsense package (held behind the rollout gate). Built and signed by the release workflow; stage it with `scripts/stage_agent_package.php`. |
 | pfSense agent | v1.0.3 | Built from `agent/pfsense/` with `scripts/build_pfsense_agent_package.sh`; stage it with `scripts/stage_agent_package.php --platform pfsense`. Not yet run on a real pfSense device. |
 | Minimum supported agent | 1.3.0 | Not enforced at check-in: older agents still report in, but lose health score and version-gated features. |
 | Database schema | 1.4.0 | `database/schema.sql`, regenerated by `scripts/generate_schema.sh`. |
 
-CI enforces these against `VERSION` and the published artifact — application 3.136.0,
+CI enforces these against `VERSION` and the published artifact — application 3.137.0,
 **Agent**: v1.9.8 — so no reference in the tree can drift out of step.
 
 Feature availability depends on the agent version a firewall is actually running:
@@ -526,7 +564,7 @@ history. Tagging was also intermittent before 3.22. The version on `main` is the
 
 | | |
 |---|---|
-| [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) | Full screenshot gallery — 46 captures in both themes. |
+| [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) | Full screenshot gallery — 52 captures in both themes. |
 | [ROADMAP.md](ROADMAP.md) | Development status: every feature, deficiency and future item with its development, testing, validation and readiness. Generated from [docs/roadmap.json](docs/roadmap.json). |
 | [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md) | How the three progress indicators are calculated. |
 | [CHANGELOG.md](CHANGELOG.md) | Full release-by-release history. |

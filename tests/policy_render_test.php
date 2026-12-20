@@ -142,6 +142,7 @@ foreach ($fixtures as $file => [$family, $lan, $dialect]) {
     T::ok(isset($g['opnmgr_mgmt_guard__hosts']) && str_contains($xmlOut, 'OPNMGR_MGR_T7') && str_contains($xmlOut, '10.50.0.5'),
           'guard: an alias of the manager\'s addresses');
     T::ok(($gin['action'] ?? $gin['type'] ?? '') === 'pass' && ($gout['action'] ?? $gout['type'] ?? '') === 'pass', 'guard: both rules pass');
+    T::ok((string)($gin['log'] ?? '') !== '0' && (string)($gout['log'] ?? '') !== '0' && !empty($gin['log']) && !empty($gout['log']), 'guard: both rules are logged (3.137.0)');
     T::ok(str_contains(json_encode($gin), 'OPNMGR_MGR_T7') && str_contains(json_encode($gin), 'self'), 'guard in: from the manager to the firewall itself');
     T::ok(str_contains(json_encode($gout), 'OPNMGR_MGR_T7') && str_contains(json_encode($gout), 'self') && str_contains(json_encode($gout), '"out"'),
           'guard out: from the firewall itself to the manager');

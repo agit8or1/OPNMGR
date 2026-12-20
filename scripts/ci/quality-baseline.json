@@ -27,7 +27,6 @@
         "inc/policy/render_rules_edit.php": 1050,
         "inc/public_api.php": 1614,
         "inc/security/feeds.php": 1397,
-        "inc/version.php": 2954,
         "scripts/demo_fixture.php": 1152,
         "settings.php": 1181,
         "tunnel_proxy.php": 1125
@@ -59,7 +58,6 @@
         "inc/search.php search_fleet": 176,
         "inc/security/exposure.php exposure_config_checks": 161,
         "inc/smtp_mailer.php send_smtp_email": 158,
-        "inc/version.php getChangelogEntries": 2936,
         "inc/vpn/diagnostics.php vpn_diagnose": 507,
         "inc/vpn/routes.php vpn_routing_view": 242,
         "plugin/os-opnmanager-agent/src/opnsense/mvc/app/controllers/OPNsense/OPNManagerAgent/Api/SettingsController.php SettingsController::enrollAction": 223,

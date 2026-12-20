@@ -70,9 +70,9 @@ if (!function_exists('policy_post_install_shell')) {
     function policy_post_install_shell(OpnmgrPlatformAdapter $adapter, array $actions): string {
         $known = [
             'opnsense' => [
-                'unbound_dnsbl' => "( /usr/local/sbin/configctl template reload 'OPNsense/Unbound/*'; /usr/local/sbin/configctl unbound dnsbl ) >/dev/null 2>&1 &",
+                'unbound_dnsbl' => opnmgr_detached_shell("/bin/sh -c \"/usr/local/sbin/configctl template reload 'OPNsense/Unbound/*'; /usr/local/sbin/configctl unbound dnsbl\""),
                 // os-upnp's own configure: stops miniupnpd and starts it again only if the configuration enables it.
-                'miniupnpd_configure' => "[ -f /usr/local/etc/inc/plugins.inc.d/miniupnpd.inc ] && /usr/local/bin/php -r 'require_once \"config.inc\"; require_once \"util.inc\"; require_once \"interfaces.inc\"; require_once \"plugins.inc.d/miniupnpd.inc\"; miniupnpd_configure_do();' >/dev/null 2>&1 &",
+                'miniupnpd_configure' => "[ ! -f /usr/local/etc/inc/plugins.inc.d/miniupnpd.inc ] || " . opnmgr_detached_shell("/usr/local/bin/php -r 'require_once \"config.inc\"; require_once \"util.inc\"; require_once \"interfaces.inc\"; require_once \"plugins.inc.d/miniupnpd.inc\"; miniupnpd_configure_do();'"),
             ],
         ];
         $lines = [];
@@ -95,10 +95,29 @@ if (!function_exists('policy_post_actions_for_plan')) {
     }
 }
 
+if (!function_exists('policy_reload_scope_for_plan')) {
+    /**
+     * How much the firewall must reload after a plan is installed (3.137.0): 'filter' when every change is a firewall
+     * rule, alias, DNS blocklist or cron job (the rules and aliases reload; DNS blocklists have their own follow-up
+     * action), 'full' for anything else. A full reload reconfigures every interface: on 2026-12-20 it bounced the WAN
+     * DHCP lease of the firewall that took the first push.
+     */
+    function policy_reload_scope_for_plan(array $plan): string {
+        $filterOnly = ['alias', 'rule', 'dnsbl', 'dnsbl_cron', 'cron'];
+        foreach ((array)($plan['changes'] ?? []) as $c) {
+            if (!in_array((string)($c['kind'] ?? ''), $filterOnly, true)) {
+                return 'full';
+            }
+        }
+        return 'filter';
+    }
+}
+
 if (!function_exists('policy_build_recover_script')) {
     /** The recovery timer. Static: it reads everything from the state file. */
     function policy_build_recover_script(OpnmgrPlatformAdapter $adapter, array $p): string {
-        $install = $adapter->installConfigShell('SAVED', 'OPNManager policy recovery');
+        // The rollback reloads as much as the apply did (3.137.0), detached like everything else.
+        $install = $adapter->installConfigShell('SAVED', 'OPNManager policy recovery', (string)($p['reload'] ?? 'full'));
         // After reinstalling the saved configuration, the same follow-up actions as the apply (so, for example, a
         // reverted DNS filtering policy does not leave its blocklist loaded).
         $install .= policy_post_install_shell($adapter, (array)($p['post_actions'] ?? [])) . "\n";
@@ -167,12 +186,14 @@ if (!function_exists('policy_build_apply_script')) {
      */
     function policy_build_apply_script(OpnmgrPlatformAdapter $adapter, array $o, array $overrides = []): string {
         $root = $adapter->configRoot();
-        $install = $adapter->installConfigShell('NEW', 'OPNManager policy target #' . (int)$o['target_id']);
+        $reload = ($o['reload'] ?? 'full') === 'filter' ? 'filter' : 'full';
+        $install = $adapter->installConfigShell('NEW', 'OPNManager policy target #' . (int)$o['target_id'], $reload);
         if ($root === null || $install === null) {
             return "echo 'OPNMGR_POLICY_APPLY=unsupported'\nexit 5\n";
         }
         $p = policy_device_paths($adapter, $overrides);
         $p['post_actions'] = (array)($o['post_actions'] ?? []);
+        $p['reload'] = $reload;
         $post = policy_post_install_shell($adapter, $p['post_actions']);
         $url = $p['url'] ?? (opnmgr_server_url() . '/api/policy_artifact.php');
         $recover = policy_build_recover_script($adapter, $p);

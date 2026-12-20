@@ -1,4 +1,14 @@
 <?php
+
+if (!function_exists('opnmgr_detached_shell')) {
+    /**
+     * Run $cmd detached from the calling process group (3.137.0): daemon(8) -f, falling back to nohup in the
+     * background where daemon is missing (as the policy recovery timer already does).
+     */
+    function opnmgr_detached_shell(string $cmd): string {
+        return "daemon -f {$cmd} </dev/null >/dev/null 2>&1 || { nohup {$cmd} </dev/null >/dev/null 2>&1 & }";
+    }
+}
 /**
  * OPNMGR platform adapters.
  *
@@ -53,7 +63,14 @@ interface OpnmgrPlatformAdapter {
      * platform's own locked restore mechanism, then reload. Exit non-zero on
      * failure. Null when not implemented.
      */
-    public function installConfigShell(string $tmpVar, string $reason): ?string;
+    /**
+     * Shell that installs the configuration in $tmpVar and reloads. $reload (3.137.0): 'full' reloads everything
+     * (interfaces, routing, services); 'filter' only the firewall rules and aliases (and cron), for plans that change
+     * nothing else. The reload always runs detached (daemon -f, a session of its own), so it cannot be cut short with
+     * the agent's process group: on 2026-12-20 a push's rc.reload_all stopped after reconfiguring the WAN and before
+     * restoring routing, and the agent lost the manager until the recovery timer (already detached) reverted it.
+     */
+    public function installConfigShell(string $tmpVar, string $reason, string $reload = 'full'): ?string;
 }
 
 abstract class OpnmgrBaseAdapter implements OpnmgrPlatformAdapter {
@@ -156,7 +173,7 @@ final class OpnmgrOpnsenseAdapter extends OpnmgrBaseAdapter {
         return ['pfSsh.php', 'pfSense-upgrade', '/etc/inc/globals.inc', 'opnmgr_agent.sh', '/cf/conf/'];
     }
 
-    public function installConfigShell(string $tmpVar, string $reason): ?string {
+    public function installConfigShell(string $tmpVar, string $reason, string $reload = 'full'): ?string {
         // Config::restoreBackup() takes the config lock, validates the file
         // and falls back to the previous config if loading it fails. It is
         // what OPNsense's own backup restore uses; there is no configd action
@@ -167,9 +184,12 @@ final class OpnmgrOpnsenseAdapter extends OpnmgrBaseAdapter {
              . '$ok = OPNsense\\Core\\Config::getInstance()->restoreBackup($f);'
              . 'echo $ok ? "OPNMGR_INSTALL=ok\\n" : "OPNMGR_INSTALL=rejected\\n";'
              . 'exit($ok ? 0 : 3);';
+        $after = opnmgr_detached_shell($reload === 'filter'
+            ? "/bin/sh -c '/usr/local/sbin/configctl filter refresh_aliases; /usr/local/sbin/configctl filter reload; /usr/local/sbin/configctl cron restart'"
+            : '/usr/local/etc/rc.reload_all');
         return 'cd /usr/local/opnsense/mvc || exit 4' . "\n"
              . 'OPNMGR_CFG="$' . $tmpVar . '" /usr/local/bin/php -r ' . escapeshellarg($php) . ' || exit $?' . "\n"
-             . '/usr/local/etc/rc.reload_all </dev/null >/dev/null 2>&1 &' . "\n";
+             . $after . "\n";
     }
 }
 
@@ -271,7 +291,7 @@ final class OpnmgrPfsenseAdapter extends OpnmgrBaseAdapter {
                 'rc.d/opnmanager_agent', 'rc.syshook.d'];
     }
 
-    public function installConfigShell(string $tmpVar, string $reason): ?string {
+    public function installConfigShell(string $tmpVar, string $reason, string $reload = 'full'): ?string {
         // config_restore() (config.lib.inc) backs up the current config, takes
         // the 'config' lock, replaces /cf/conf/config.xml, drops the cache and
         // writes it back through write_config(). Reloading afterwards is the
@@ -281,8 +301,9 @@ final class OpnmgrPfsenseAdapter extends OpnmgrBaseAdapter {
              . '$ok = config_restore(getenv("OPNMGR_CFG"), ' . var_export(substr($reason, 0, 120), true) . ');'
              . 'echo $ok ? "OPNMGR_INSTALL=ok\\n" : "OPNMGR_INSTALL=rejected\\n";'
              . 'exit($ok ? 0 : 3);';
+        $after = opnmgr_detached_shell($reload === 'filter' ? '/etc/rc.filter_configure' : '/etc/rc.reload_all');
         return 'OPNMGR_CFG="$' . $tmpVar . '" /usr/local/bin/php -r ' . escapeshellarg($php) . ' || exit $?' . "\n"
-             . '/etc/rc.reload_all >/dev/null 2>&1 &' . "\n";
+             . $after . "\n";
     }
 }
 
@@ -314,5 +335,5 @@ final class OpnmgrUnknownAdapter extends OpnmgrBaseAdapter {
     }
 
     public function foreignTools(): array { return []; }
-    public function installConfigShell(string $tmpVar, string $reason): ?string { return null; }
+    public function installConfigShell(string $tmpVar, string $reason, string $reload = 'full'): ?string { return null; }
 }

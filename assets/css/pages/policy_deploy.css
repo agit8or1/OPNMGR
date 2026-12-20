@@ -1,0 +1,8 @@
+/* Policy deployment page (3.136.1): progress of a fresh backup and of a push. Tokens only. */
+.pd-progress { padding: 0.75rem 1rem; border: 1px solid var(--cs-color-border-subtle); border-radius: var(--cs-radius-lg); background: var(--cs-color-bg-surface); }
+.pd-progress .progress { height: 6px; }
+.pd-steps { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
+.pd-steps li { white-space: nowrap; }
+.pd-step-done { color: var(--cs-color-status-success-text); }
+.pd-step-now { color: var(--cs-color-text-primary); font-weight: 600; }
+.pd-step-todo { color: var(--cs-color-text-muted); }

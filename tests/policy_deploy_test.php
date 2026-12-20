@@ -541,10 +541,18 @@ T::eq('blocked', $tv['status'], 'a plan built from an old backup is blocked');
 T::eq(1, policy_deployment_request_fresh_backups($dv['id']), 'View plan asks for a fresh backup itself');
 T::eq(1, count(commands($fwV, 'retrieve_config')), 'one backup command is queued');
 T::eq('waiting', policy_target_fresh_backup(policy_target_get((int)$tv['id'])), 'asking again while it has not arrived only waits');
+// 3.136.1: the progress indicator follows the backup.
+$pgr = policy_fresh_backup_progress($fwV);
+T::ok($pgr !== null && $pgr['step'] === 1 && $pgr['next_checkin'] !== null, 'progress: step 1, requested, with the next expected check-in');
+T::ok(str_contains(policy_fresh_backup_progress_html($pgr, 'fw-v'), 'Picked up by fw-v') && str_contains(policy_fresh_backup_progress_html($pgr, 'fw-v'), 'aria-valuenow="1"'),
+      'the indicator shows the steps and where it is');
+db()->prepare("UPDATE firewall_commands SET status = 'sent', sent_at = NOW() WHERE firewall_id = ? AND action = 'retrieve_config'")->execute([$fwV]);
+T::eq(2, policy_fresh_backup_progress($fwV)['step'], 'progress: step 2 once the firewall has picked it up');
 T::eq(1, count(commands($fwV, 'retrieve_config')), 'and does not queue a second backup');
 T::ok(!policy_target_refresh_from_newer_backup(policy_target_get((int)$tv['id'])), 'nothing to refresh before the backup arrives');
 $bid = (int)db()->query("SELECT id FROM backups WHERE firewall_id = {$fwV} AND storage_path IS NULL ORDER BY id DESC LIMIT 1")->fetchColumn();
 fulfil_backup($bid, $homeXml);
+T::eq(3, policy_fresh_backup_progress($fwV)['step'], 'progress: step 3 when the backup has arrived');
 T::ok(policy_target_refresh_from_newer_backup(policy_target_get((int)$tv['id'])), 'when the backup arrives the plan refreshes itself');
 $tv = target($dv['id'], $fwV);
 T::ok($tv['status'] === 'planned' && (int)$tv['approvable'] === 1 && (int)$tv['base_backup_id'] === $bid, 'and is ready to push, built from the new backup');
@@ -554,6 +562,14 @@ $pp = policy_deployment_push($dv['id']);
 $tv = target($dv['id'], $fwV);
 T::ok($pp['ok'] && $tv['approved_by'] === 'pusher' && $tv['status'] === 'applying', 'Push plan approves and applies in one step (' . ($pp['error'] ?? '') . ')');
 T::ok(strlen((string)$tv['approval_hash']) === 64 && $tv['pre_backup_id'] !== null, 'the approval is still bound to the exact plan, and a backup is taken first');
+// 3.136.1: push progress and verification.
+$ph = policy_push_progress_html(policy_target_get((int)$tv['id']));
+T::ok($ph !== null && str_contains($ph, 'Backup taken') && str_contains($ph, 'Verified: configuration matches the plan') && str_contains($ph, 'rolls back to its previous configuration'),
+      'push progress: the steps, the verification and the automatic rollback deadline');
+$fake = ['status' => 'succeeded', 'approved_at' => date('Y-m-d H:i:s'), 'pre_backup_id' => 1, 'applied_at' => date('Y-m-d H:i:s'), 'finished_at' => date('Y-m-d H:i:s'), 'detail' => '', 'recovery_deadline' => null, 'apply_command_id' => null];
+T::ok(str_contains((string)policy_push_progress_html($fake), 'Pushed and verified') && str_contains((string)policy_push_progress_html($fake), 'aria-valuenow="5"'), 'a finished push says pushed and verified');
+T::ok(str_contains((string)policy_push_progress_html(['status' => 'rolled_back', 'detail' => 'Read-back did not match'] + $fake), 'rolled back'), 'a rolled-back push says so, with the reason');
+T::eq(null, policy_push_progress_html(['status' => 'planned'] + $fake), 'nothing is shown before a push');
 $dn = policy_deployment_create($rev, [deploy_mkfw('opnsense')]);
 T::ok(!policy_deployment_push($dn['id'])['ok'], 'a plan that is not approvable cannot be pushed');
 db()->prepare('INSERT INTO users (username, password, role, is_active, totp_secret) VALUES (?, "x", "admin", 1, "JBSWY3DPEHPK3PXP")')->execute(['__pd_admin_' . bin2hex(random_bytes(3))]);

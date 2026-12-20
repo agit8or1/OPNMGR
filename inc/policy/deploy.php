@@ -854,6 +854,7 @@ if (!function_exists('policy_target_start')) {
             'target_id' => $targetId, 'firewall_id' => $fid, 'token' => $token,
             'base_sha' => $plan['base_fingerprint'], 'artifact_sha' => $plan['artifact_sha256'], 'window' => $window,
             'post_actions' => policy_post_actions_for_plan($plan),
+            'reload'       => policy_reload_scope_for_plan($plan),   // 3.137.0: rules-only plans do not reload interfaces
         ]);
         policy_target_update($targetId, ['fetch_token' => $token, 'pre_backup_id' => $pre['backup_id']]);
         $q = queue_firewall_command($fid, $script, sprintf('Apply template revision (deployment #%d)', $t['deployment_id']),

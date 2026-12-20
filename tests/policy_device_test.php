@@ -178,4 +178,27 @@ T::ok(str_contains(policy_build_apply_script(new OpnmgrUnknownAdapter(), ['targe
     'token' => str_repeat('a', 64), 'base_sha' => str_repeat('a', 64), 'artifact_sha' => str_repeat('a', 64), 'window' => 60]),
     'OPNMGR_POLICY_APPLY=unsupported'), 'an unverified platform gets a script that refuses');
 
+T::group('Reloads are detached and scoped (3.137.0)');
+// 2026-12-20: a push's rc.reload_all, started in the background inside the agent's process group, stopped after
+// reconfiguring the WAN and before restoring routing; the agent lost the manager until the recovery timer (already
+// detached with daemon -f) reverted the change.
+$plan = fn(array $kinds) => ['changes' => array_map(fn($k) => ['op' => 'create', 'kind' => $k], $kinds)];
+T::eq('filter', policy_reload_scope_for_plan($plan(['alias', 'rule', 'dnsbl', 'dnsbl_cron', 'cron'])), 'rules, aliases, DNS blocklists and cron: filter reload only');
+T::eq('full', policy_reload_scope_for_plan($plan(['rule', 'syslog'])), 'anything else: full reload');
+T::eq('full', policy_reload_scope_for_plan($plan(['wg_server'])), 'VPN changes: full reload');
+$opn = platform_adapter(['platform_family' => 'opnsense']);
+$pfs = platform_adapter(['platform_family' => 'pfsense']);
+$args = ['target_id' => 7, 'firewall_id' => 1, 'token' => str_repeat('a', 64), 'base_sha' => str_repeat('b', 64), 'artifact_sha' => str_repeat('c', 64), 'window' => 900];
+$fsh = policy_build_apply_script($opn, $args + ['reload' => 'filter']);
+T::ok(!str_contains($fsh, 'rc.reload_all') && substr_count($fsh, 'daemon -f /bin/sh -c \'/usr/local/sbin/configctl filter refresh_aliases; /usr/local/sbin/configctl filter reload') === 2,
+      'OPNsense, rules-only plan: the apply and the recovery reload the filter, detached, and never rc.reload_all');
+$full = policy_build_apply_script($opn, $args + ['reload' => 'full']);
+T::ok(substr_count($full, 'daemon -f /usr/local/etc/rc.reload_all') === 2 && !preg_match('#^/usr/local/etc/rc\.reload_all [^|]*&\s*$#m', $full),
+      'OPNsense, other plans: rc.reload_all, detached with daemon -f (never a plain background job of the agent)');
+$pf = policy_build_apply_script($pfs, $args + ['reload' => 'filter']);
+T::ok(substr_count($pf, 'daemon -f /etc/rc.filter_configure') === 2 && !str_contains($pf, 'rc.reload_all'), 'pfSense, rules-only plan: rc.filter_configure, detached');
+T::ok(str_contains(opnmgr_detached_shell('/x'), '|| { nohup /x'), 'where daemon(8) is missing it falls back to nohup, like the recovery timer');
+$restore = file_get_contents(TEST_ROOT . '/inc/config_restore.php');
+T::ok(str_contains($restore, 'installConfigShell('), 'a configuration restore uses the same install, so its full reload is detached too');
+
 exit(T::summary());

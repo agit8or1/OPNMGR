@@ -337,8 +337,8 @@ check_reference(
 // VERSION before this check existed, and the 3.21 line went missing before
 // that, so the file-based CHANGELOG check alone was demonstrably not enough.
 check_reference(
-    $root . '/inc/version.php',
-    "/'version'\s*=>\s*'([0-9][0-9.]*)'/",
+    $root . '/inc/changelog.json',   // the history moved out of inc/version.php in 3.137.0
+    '/"version":\s*"([0-9][0-9.]*)"/',
     $appVersion,
     'in-app changelog newest entry',
     fn(string $c) => $c,   // never rewritten: a missing entry is a real omission
