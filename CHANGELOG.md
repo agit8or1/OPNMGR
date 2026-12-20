@@ -6,6 +6,12 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.137.1
+**Released**: December 20, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.3
+
+### Documentation
+- The 3.137.0 tunnel fix is confirmed on production: a Launch session to a firewall on a reused port (8101) stayed up through the 17:20 and 17:25 cleanup runs with no tunnel kill. On-demand tunnels are marked production-ready again in the roadmap.
+
 ## Version 3.137.0
 **Released**: December 20, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.3
 

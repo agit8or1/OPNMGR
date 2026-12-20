@@ -1,5 +1,14 @@
 [
     {
+        "version": "3.137.1",
+        "date": "2026-12-20",
+        "type": "patch",
+        "title": "Tunnel fix confirmed",
+        "changes": [
+            "DOCS: The 3.137.0 tunnel fix is confirmed on production. A Launch session on a reused port stayed open through two cleanup runs, so on-demand tunnels are marked production-ready again"
+        ]
+    },
+    {
         "version": "3.137.0",
         "date": "2026-12-20",
         "type": "minor",
