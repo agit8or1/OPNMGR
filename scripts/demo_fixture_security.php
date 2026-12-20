@@ -7,7 +7,7 @@
 // fixture's $db, $ids, $customerIds and helpers and must likewise issue no firewall commands.
 // ---------------------------------------------------------------------------
 
-if (!isset($db, $ids, $customerIds) || PHP_SAPI !== 'cli') {   // only as part of scripts/demo_fixture.php
+if (!isset($db, $ids, $customerIds, $ts) || PHP_SAPI !== 'cli') {   // only as part of scripts/demo_fixture.php
     fwrite(STDERR, "Run scripts/demo_fixture.php; this file is part of it.\n");
     exit(2);
 }
