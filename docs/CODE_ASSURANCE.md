@@ -224,6 +224,12 @@ history is moved out of PHP (a follow-up, not done here). Every other size basel
 same change; `inc/policy/deploy.php` stayed within its allowance by moving the 3.136.0 helpers to
 `inc/policy/deploy_view_push.php`.
 
+**Follow-up done (3.137.0, 2026-12-20): the release history moved out of PHP.** The entries are in `inc/changelog.json`
+(identical data, checked entry for entry when moved); `getChangelogEntries()` reads it, and `scripts/check_versions.php`
+checks its newest entry. `inc/version.php` is 170 lines, so its oversized-file and long-function baseline entries were
+removed, not raised. `scripts/demo_fixture.php` stayed within its allowance by moving the security section to
+`scripts/demo_fixture_security.php`. No other baseline changed.
+
 Regenerate a baseline only to remove fixed entries:
 `php phpstan.phar analyse -c phpstan.neon.dist --generate-baseline phpstan-baseline.neon` and
 `php scripts/ci/shellcheck_gate.php --update`.

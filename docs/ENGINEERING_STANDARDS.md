@@ -398,8 +398,8 @@ points, or grows the browser bundle by more than 10% fails CI. Paid-down debt is
 
 | Metric | Limit | Baseline (2026-12-17) |
 |---|---|---|
-| Oversized files | 1,000 lines | 18 files |
-| Long functions | 150 lines | 32 functions |
+| Oversized files | 1,000 lines | 17 files |
+| Long functions | 150 lines | 31 functions |
 | Complex functions | cyclomatic complexity 30 | 120 functions |
 | Duplicated code | target below 5% | 4.53% of significant lines (PHP and JavaScript, 6-line windows) |
 | Browser bundle (first-party JS and CSS) | +10% | 398,522 bytes |

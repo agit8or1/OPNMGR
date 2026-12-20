@@ -155,6 +155,7 @@ function render_plan(array $plan, array $blockers, callable $h): string {
 [$sw, $sp] = scope_sql('f.customer_id');
 
 include __DIR__ . '/inc/header.php';
+echo '<link rel="stylesheet" href="/assets/css/pages/policy_deploy.css?v=' . rawurlencode(APP_VERSION) . '">';
 // One page header for the three views (a deployment, planning a revision, the list): each opens it with its own title.
 $pdHeaderOpen = fn(): string => '<div class="page-header"><h1>';
 ?>
@@ -258,11 +259,12 @@ $pdHeaderOpen = fn(): string => '<div class="page-header"><h1>';
             </div>
         </div>
         <div class="card-body">
-            <?php if (isset($pdWaiting[(int)$t['id']])): ?>
-            <div class="alert alert-info small py-2" role="status" data-pd-waiting="1"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>
-                <?php echo $pdWaiting[(int)$t['id']] ? 'Getting a fresh backup from ' . $h($t['hostname']) . '. The plan refreshes by itself when it arrives (usually within a check-in); this page reloads until then.'
-                                                     : 'This plan is built from an old backup. <strong>Refresh plan</strong> gets a fresh one and rebuilds it.'; ?></div>
-            <?php endif; ?>
+            <?php
+            // Progress (3.137.0): the push steps, or the fresh-backup wait. Both helpers escape every value they print.
+            $pdProg = !empty($pdWaiting[(int)$t['id']]) ? policy_fresh_backup_progress((int)$t['firewall_id']) : null;
+            echo (string)policy_push_progress_html($t) . ($pdProg ? policy_fresh_backup_progress_html($pdProg, (string)$t['hostname']) : '');
+            ?>
+            <?php if (isset($pdWaiting[(int)$t['id']]) && !$pdProg): ?><div class="alert alert-info small py-2" role="status">This plan is built from an old backup. <strong>Refresh plan</strong> gets a fresh one and rebuilds it.</div><?php endif; ?>
             <?php if ($t['detail']): ?><div class="small mb-2"><?php echo $h($t['detail']); ?></div><?php endif; ?>
             <?php if ($t['ha_role'] === 'secondary_verify'): ?>
                 <div class="small text-info mb-2">Not written: this member receives the synced sections from its HA primary and is verified by read-back.</div>
@@ -292,8 +294,8 @@ $pdHeaderOpen = fn(): string => '<div class="page-header"><h1>';
         </div>
     </div>
     <?php endforeach; ?>
-    <?php if (array_filter($pdWaiting)): ?>
-    <script nonce="<?= htmlspecialchars(csp_nonce()) ?>">setTimeout(function () { location.reload(); }, 20000);</script>
+    <?php if (array_filter($pdWaiting) || array_filter($dep['targets'], fn($x) => in_array($x['status'], ['approved', 'pre_backup', 'applying', 'verifying', 'awaiting_peers', 'confirming'], true) && $dep['status'] === 'running')): ?>
+    <script nonce="<?= htmlspecialchars(csp_nonce()) ?>">setTimeout(function () { location.reload(); }, 10000);</script>
     <?php endif; ?>
 
 <?php elseif ($revisionId > 0 && ($rev = policy_revision_get($revisionId))):

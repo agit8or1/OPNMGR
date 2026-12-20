@@ -320,6 +320,6 @@ if (!function_exists('fd_overview_data')) {
             . '<input type="hidden" name="profile_id" value="' . (int)$profile['id'] . '">'
             . '<button class="btn btn-sm btn-outline-danger"><i class="fas fa-circle-minus me-1" aria-hidden="true"></i>Remove from this firewall</button>'
             . '<div class="form-text">' . $h($note) . ' and shows the plan to remove everything the profile put on the firewall; Push plan applies it with a backup and automatic rollback. '
-            . 'OPNManager\'s own access to the firewall is never blocked by a profile, so a change can always be undone from here.</div></form>';
+            . 'Every profile starts with rules that keep OPNManager\'s own connection to the firewall open, and a change that is not confirmed is rolled back by the firewall itself.</div></form>';
     }
 }

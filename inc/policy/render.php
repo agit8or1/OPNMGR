@@ -1898,7 +1898,9 @@ if (!function_exists('policy_management_guard_objects')) {
         $proto = $v4 && $v6 ? 'inet46' : ($v6 ? 'inet6' : 'inet');
         $alias = 'OPNMGR_MGR_T' . $tpl;
         $base = ['kind' => 'rule', 'origin' => 'opnmgr_mgmt_guard', 'action' => 'pass', 'interfaces' => $ifs, 'ipprotocol' => $proto,
-                 'protocol' => 'any', 'source_port' => '', 'destination_port' => '', 'log' => false, 'floating' => true, 'position' => 'top'];
+                 // Logged (3.137.0): the manager's own connection must always be visible in the firewall log. Unlogged, the
+                 // 2026-12-20 outage left no trace of whether the agent's traffic was leaving the firewall.
+                 'protocol' => 'any', 'source_port' => '', 'destination_port' => '', 'log' => true, 'floating' => true, 'position' => 'top'];
         $guard = [
             ['kind' => 'alias', 'key' => 'opnmgr_mgmt_guard__hosts', 'origin' => 'opnmgr_mgmt_guard', 'name' => $alias, 'alias_type' => 'host',
              'content' => $ips, 'description' => 'OPNManager management guard: the manager\'s addresses'],

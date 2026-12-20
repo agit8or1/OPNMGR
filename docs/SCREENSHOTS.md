@@ -7,7 +7,7 @@ refuses to run against anything else. Addresses are reserved documentation range
 (RFC 5737, RFC 3849) and hostnames use the reserved `.example` domain (RFC 6761).
 No live firewall is contacted, and no update, reboot or restore is triggered.
 
-**46 captures · 23 light · 23 dark · 1440×1000 at 2× · click any image for full size**
+**52 captures · 26 light · 26 dark · 1440×1000 at 2× · click any image for full size**
 
 [← Back to the README](../README.md) ·
 [Walkthrough video](#walkthrough-video) ·
@@ -80,6 +80,13 @@ with optional rotation through saved layouts.
 OPNsense version and agent version on every row.
 
 [![Firewall list in light theme showing hostname, WAN and LAN addresses, IPv6, customer, OPNsense version, tags, check-in age, uptime and a health grade for eleven firewalls](images/github/fleet-firewalls-light.png)](images/github/fleet-firewalls-light.png)
+
+### One firewall at a glance
+**Light** — A firewall's overview: status, OPNsense and agent versions with available updates, addresses,
+customer and site, its security profile and whether it is applied, WAN interfaces and performance, with Open
+firewall, Emergency block and the other actions in the header.
+
+[![Firewall overview in light theme for a demo firewall: cards for status, OPNsense version with an update available, agent version, addresses, customer and security profile (not applied yet), then details, WAN interfaces and performance charts](images/github/firewall-overview-light.png)](images/github/firewall-overview-light.png)
 
 ### Customers and sites
 **Dark** — Group firewalls the way you actually support them. Customers and sites are
@@ -246,6 +253,36 @@ Ready-made protection sets (Monitor only, Standard, Enhanced, Strict, or your ow
 a customer or chosen firewalls through the policy pipeline.
 
 [![Security profiles in light theme comparing Monitor only, Standard, Enhanced (recommended) and Strict across protections such as IP reputation blocking, blocking RDP, SMB and Telnet from the internet, restricting firewall management, emergency blocking readiness and forcing DNS through the firewall, above deploy and new-profile forms](images/github/security-profiles-light.png)](images/github/security-profiles-light.png)
+
+### A custom profile
+**Dark** — Your own profile: each protection off, monitor or on, with its options, its impact, what it needs, the
+platforms it works on, and whether only administrators may override it per firewall.
+
+[![Custom security profile "Branch office" in dark theme, showing IP reputation blocking on and mandatory, blocking RDP, SMB and Telnet from the internet on, and restricting firewall management, blocking SMB to the internet and outbound mail control off, each with its impact, needs and supported platforms](images/github/custom-profile-dark.png)](images/github/custom-profile-dark.png)
+
+### A firewall's security profile
+**Dark** — Assign, change or remove the profile from the firewall itself, see whether it is applied, and open its
+deployment.
+
+[![Security tab of a demo firewall in dark theme: the Branch office profile assigned, compliance not applied yet, a deployment being confirmed with nine planned changes, View plan and Remove from this firewall buttons, and the security status below](images/github/firewall-security-dark.png)](images/github/firewall-security-dark.png)
+
+### View plan: waiting for a fresh backup
+**Light** — A plan built from an old backup gets a fresh one by itself; the progress shows each step and the next
+check-in, and the page updates on its own.
+
+[![Plan page in light theme waiting for a fresh backup: steps backup requested done, picked up by the firewall at its next check-in, backup received and plan rebuilt pending, a not-ready-to-push notice, and the plan's aliases and rules below](images/github/plan-fresh-backup-light.png)](images/github/plan-fresh-backup-light.png)
+
+### Push plan: verified, waiting for confirmation
+**Dark** — A push takes a backup, applies, verifies and waits for confirmation; if that does not come in time, the
+firewall restores its previous configuration on its own.
+
+[![Push being confirmed in dark theme: progress steps approved, backup taken, change applied and verified completed, confirmed pending, with the time by which the firewall rolls back on its own, above the plan's aliases and block rules](images/github/push-plan-dark.png)](images/github/push-plan-dark.png)
+
+### Vulnerable packages
+**Light** — Installed packages with a published advisory, with CISA KEV and ransomware flags and EPSS scores to
+decide what to update first.
+
+[![Vulnerable packages in light theme for a demo firewall: three packages with advisories, one CVE flagged as known exploited and used by ransomware with an EPSS score of 94 percent, the others with lower EPSS scores](images/github/vulnerable-packages-light.png)](images/github/vulnerable-packages-light.png)
 
 ### IP reputation
 

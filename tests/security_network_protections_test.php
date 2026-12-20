@@ -42,7 +42,7 @@ T::ok($q['ok'] && $q['change_count'] === 0, 'UPnP not installed: nothing to chan
 $adapter = platform_adapter(['platform_family' => 'opnsense']);
 $script = policy_build_apply_script($adapter, ['target_id' => 1, 'firewall_id' => 1, 'token' => str_repeat('a', 64), 'base_sha' => str_repeat('b', 64),
                                                'artifact_sha' => str_repeat('c', 64), 'window' => 300, 'post_actions' => ['miniupnpd_configure']]);
-T::ok(substr_count($script, 'miniupnpd_configure_do()') === 2, 'apply and recovery both reconfigure UPnP from the installed configuration');
+T::ok(substr_count($script, "daemon -f /usr/local/bin/php -r 'require_once") === 2, 'apply and recovery both reconfigure UPnP from the installed configuration, detached (3.137.0)');
 $pf = file_get_contents("{$FIX}/pfsense-ce-2.7.2-synthetic.xml");
 $r = policy_plan($pf, $ctx($upnp, 'pfsense'));
 T::ok((bool)array_filter($r['blockers'], fn($b) => str_contains($b, 'OPNsense only')), 'pfSense is refused with a reason');

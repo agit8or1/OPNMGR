@@ -91,6 +91,10 @@ $tables = [
     'firewall_speedtest', 'bandwidth_tests',
     'audit_log', 'firewall_tags', 'tags', 'alert_history', 'alert_triggers',
     'firewall_agents', 'firewalls', 'sites', 'customers',
+    // 3.136.1: security profiles, plans and exploitation data, so their captures are reproducible too.
+    'policy_deployment_targets', 'policy_deployments', 'policy_firewall_state', 'policy_assignments', 'policy_exceptions',
+    'policy_variable_values', 'security_profile_revisions', 'security_profiles', 'policy_template_revisions', 'policy_templates',
+    'firewall_vulnerable_packages', 'cve_kev', 'cve_epss',
 ];
 $db->exec('SET FOREIGN_KEY_CHECKS=0');
 foreach ($tables as $t) {
@@ -598,6 +602,10 @@ $makeConfig = static function (array $fw, bool $drifted, string $stamp): string 
         . "      </range>\n    </lan>\n  </dhcpd>\n";
 
     $x .= "  <unbound>\n    <enable>1</enable>\n  </unbound>\n";
+    // The MVC sections of a current OPNsense (aliases, Unbound with the 25.7+ multi-policy DNS blocklists), so a
+    // security profile plan on the demo shows every feature as supported, as it is on a current firewall.
+    $x .= "  <OPNsense>\n    <Firewall>\n      <Alias version=\"1.0.1\">\n        <aliases/>\n      </Alias>\n    </Firewall>\n"
+        . "    <unboundplus version=\"1.0.9\">\n      <dnsbl/>\n    </unboundplus>\n  </OPNsense>\n";
     $x .= "</opnsense>\n";
     return $x;
 };
@@ -1134,6 +1142,9 @@ foreach ($history as $h) {
         $h[5], $h[6], $ts($h[7]), $h[8]]);
 }
 echo "  alerting           " . count($triggers) . " triggers, " . count($history) . " notifications\n";
+
+// Security profiles, plans and exploitation data: scripts/demo_fixture_security.php.
+require __DIR__ . '/demo_fixture_security.php';
 
 // ---------------------------------------------------------------------------
 // Verify the fixture issued no commands.

@@ -69,6 +69,11 @@ const TARGETS = [
 
   // --- Visual insight and monitoring --------------------------------------
   { file: 'firewall-statistics', url: '/firewall_details.php?id=4',          theme: 'dark'  },
+  // 3.132.0-3.134.0: the firewall overview (summary strip) and its Security tab (profile, plan, KEV/EPSS).
+  { file: 'firewall-overview',   url: '/firewall_details.php?id=4',          theme: 'light' },
+  { file: 'firewall-security',   url: '/firewall_details.php?id=4',          theme: 'dark', tab: 'Security' },
+  { file: 'vulnerable-packages', url: '/firewall_details.php?id=4',          theme: 'light', tab: 'Security',
+    scrollTo: 'Vulnerable packages' },
   { file: 'firewall-health',     url: '/firewall_health.php?firewall=4',     theme: 'light',
     scrollTo: 'fw-dal-edge01.northwind.example' },
   { file: 'health-overview',     url: '/firewall_health.php',                theme: 'dark'  },
@@ -107,6 +112,10 @@ const TARGETS = [
   { file: 'exposure-risk',       url: '/security_exposure.php?firewall=4',   theme: 'light' },
   { file: 'exposure-fleet',      url: '/security_exposure.php',              theme: 'dark'  },
   { file: 'security-profiles',   url: '/security_profiles.php',              theme: 'light' },
+  // 3.97.0-3.136.1: a custom profile, a plan waiting for its fresh backup, and a push being verified.
+  { file: 'custom-profile',      url: '/security_profile.php?id=5',          theme: 'dark'  },
+  { file: 'plan-fresh-backup',   url: '/policy_deploy.php?id=1',             theme: 'light' },
+  { file: 'push-plan',           url: '/policy_deploy.php?id=2',             theme: 'dark'  },
   { file: 'ip-reputation',       url: '/security_reputation.php',            theme: 'dark'  },
   { file: 'emergency-blocking',  url: '/security_emergency.php',             theme: 'light' },
   { file: 'security-exceptions', url: '/security_exceptions.php',            theme: 'dark'  },

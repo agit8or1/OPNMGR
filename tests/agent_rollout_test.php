@@ -206,7 +206,8 @@ check('APP_VERSION_DATE is not older than the newest changelog entry',
     (function () use ($root): bool {
         $v = (string)@file_get_contents($root . '/inc/version.php');
         if (!preg_match("/APP_VERSION_DATE', '([0-9-]+)'/", $v, $d)) { return false; }
-        if (!preg_match("/'date' => '([0-9-]+)'/", $v, $e)) { return false; }
+        // The history moved to inc/changelog.json in 3.137.0; its first entry is the newest.
+        if (!preg_match('/"date":\s*"([0-9-]+)"/', (string)@file_get_contents($root . '/inc/changelog.json'), $e)) { return false; }
         return $d[1] >= $e[1];
     })(),
     'the date is shown in the dashboard tooltip, so a stale one is visible');
