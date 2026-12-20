@@ -180,10 +180,10 @@ policy_two_person_set('high_impact');
 $as('alice');
 $d = policy_deployment_create($blocking, [$fw1], 'page');
 $page = call_endpoint('policy_deploy.php', ['method' => 'GET', 'session' => $U['alice'], 'get' => ['id' => $d['id']]]);
-T::ok(str_contains($page['body'], 'Two-person approval') && str_contains($page['body'], 'Needs another approver') && !str_contains($page['body'], 'value="approve"'),
-      'the planner sees why, and a disabled button instead of Approve');
+T::ok(str_contains($page['body'], 'Two-person approval') && str_contains($page['body'], 'Needs another person to push') && !str_contains($page['body'], 'value="push"'),
+      'the planner sees why, and a disabled button instead of Push plan (3.136.0)');
 $page = call_endpoint('policy_deploy.php', ['method' => 'GET', 'session' => $U['bob'], 'get' => ['id' => $d['id']]]);
-T::ok(str_contains($page['body'], 'Two-person approval') && str_contains($page['body'], 'value="approve"'), 'another approver sees the rule and the Approve button');
+T::ok(str_contains($page['body'], 'Two-person approval') && str_contains($page['body'], 'value="push"'), 'another approver sees the rule and the Push plan button');
 $r = call_endpoint('policy_deploy.php', ['session' => $U['alice'], 'get' => ['id' => $d['id']], 'post' => ['csrf' => str_repeat('t', 64), 'action' => 'approve']]);
 T::eq('planned', db()->query("SELECT status FROM policy_deployments WHERE id = {$d['id']}")->fetchColumn(), 'posting Approve directly as the planner is refused by the server');
 policy_deployment_cancel($d['id']);

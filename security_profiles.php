@@ -48,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $rfw = (int)($_POST['firewall_id'] ?? 0);
                 if (!scope_can_firewall($rfw)) { [$notice, $noticeType] = ['Firewall not found', 'danger']; break; }
                 $r = security_profile_remove_from_firewall((int)($_POST['profile_id'] ?? 0), $rfw, policy_actor());
-                if ($r['ok'] && $r['deployment_id'] && $r['changes'] > 0) { header('Location: /policy_deploy.php?id=' . $r['deployment_id']); exit; }
+                if ($r['ok'] && $r['deployment_id'] && $r['changes'] > 0) { policy_deployment_request_fresh_backups((int)$r['deployment_id']); header('Location: /policy_deploy.php?id=' . $r['deployment_id']); exit; }
                 if ($r['ok']) { header('Location: /firewall_details.php?id=' . $rfw . '&profile_removed=1#security'); exit; }
                 [$notice, $noticeType] = [$r['error'], 'danger'];
                 break;
@@ -78,7 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (!$errors && !$fws) { $errors[] = 'Choose a customer with firewalls, or firewalls'; }
                 if (!$errors) {
                     $d = security_profile_deploy($pid, $fws);
-                    if ($d['ok']) { header('Location: /policy_deploy.php?id=' . $d['id']); exit; }
+                    if ($d['ok']) { policy_deployment_request_fresh_backups((int)$d['id']); header('Location: /policy_deploy.php?id=' . $d['id']); exit; }
                     $errors[] = $d['error'];
                 }
                 [$notice, $noticeType] = [implode(' ', $errors), 'danger'];
@@ -183,8 +183,8 @@ include __DIR__ . '/inc/header.php';
           <select class="form-select" id="wiz-fws" name="firewall_ids[]" multiple size="4">
             <?php $pre = (int)($_GET['firewall'] ?? 0); foreach ($firewalls as $f): ?><option value="<?= (int)$f['id'] ?>" <?= $pre === (int)$f['id'] ? 'selected' : '' ?>><?= $h(($f['customer_name'] ? $f['customer_name'] . ' / ' : '') . $f['hostname']) ?></option><?php endforeach; ?></select></div>
       </div>
-      <div><button class="btn btn-primary"><i class="fas fa-list-check" aria-hidden="true"></i>3. Check and plan</button>
-        <span class="small text-muted ms-2">Assigns the profile and opens the plan: compatibility and safety checks, proposed changes, then approve and apply.</span></div>
+      <div><button class="btn btn-primary"><i class="fas fa-eye" aria-hidden="true"></i>3. View plan</button>
+        <span class="small text-muted ms-2">Assigns the profile and shows the plan: every change, with the safety checks. Nothing changes until you press Push plan.</span></div>
       <?php endif; ?>
     </form>
   </div>

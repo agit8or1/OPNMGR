@@ -36,8 +36,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             case 'plan':
                 require_permission('template.manage');
                 $r = policy_deployment_create((int)$_POST['revision_id'], (array)($_POST['firewalls'] ?? []), (string)($_POST['notes'] ?? ''));
-                if ($r['ok']) { header('Location: policy_deploy.php?id=' . $r['id']); exit; }
+                if ($r['ok']) { policy_deployment_request_fresh_backups((int)$r['id']); header('Location: policy_deploy.php?id=' . $r['id']); exit; }
                 $out = $r;
+                break;
+            case 'push':
+                // 3.136.0: "Push plan" = approve (when not yet approved) + apply, each with its own permission and checks.
+                require_permission('template.apply');
+                $pd = policy_deployment_get($depId);
+                if ($pd && $pd['status'] === 'planned') { require_permission('template.approve'); }
+                $out = policy_deployment_push($depId);
+                break;
+            case 'refresh':
+                // 3.136.0: one button for "the plan is old": a fresh backup is requested and the plan refreshes itself.
+                require_permission('template.manage');
+                $t = policy_target_get((int)$_POST['target_id']);
+                if ($t && (int)$t['deployment_id'] === $depId && scope_can_firewall((int)$t['firewall_id'])) {
+                    $state = policy_target_fresh_backup($t);
+                    if ($state === 'fresh') { $out = policy_replan_target((int)$t['id']); $out['msg'] = 'The plan was refreshed from the newest backup.'; }
+                    else { $out = ['ok' => $state !== 'failed', 'error' => 'A fresh backup could not be requested', 'msg' => 'A fresh backup was requested from the firewall; the plan refreshes by itself when it arrives (usually within a check-in).']; }
+                } else {
+                    $out = ['ok' => false, 'error' => 'Target not found'];
+                }
                 break;
             case 'approve':
                 require_permission('template.approve');
@@ -82,7 +101,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $fid = (int)$_POST['firewall_id'];
                 $out = scope_can_firewall($fid) ? policy_request_backup($fid, 'Fresh backup for a policy plan')
                                                 : ['ok' => false, 'error' => 'Outside your scope'];
-                if ($out['ok']) { $out['error'] = ''; $out['msg'] = 'Backup requested. Re-plan once it has arrived (next agent check-in).'; }
+                if ($out['ok']) { $out['error'] = ''; $out['msg'] = 'Backup requested. The plan refreshes by itself when it arrives (next agent check-in).'; }
                 break;
         }
         if ($out !== null) {
@@ -97,7 +116,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 function render_plan(array $plan, array $blockers, callable $h): string {
     $o = '';
     if ($blockers) {
-        $o .= '<div class="alert alert-warning small py-2 mb-2"><strong>Not approvable:</strong><ul class="mb-0">'
+        $o .= '<div class="alert alert-warning small py-2 mb-2"><strong>Not ready to push:</strong><ul class="mb-0">'
             . implode('', array_map(fn($b) => '<li>' . $h($b) . '</li>', $blockers)) . '</ul></div>';
     }
     foreach ($plan['warnings'] ?? [] as $w) {
@@ -143,6 +162,21 @@ $pdHeaderOpen = fn(): string => '<div class="page-header"><h1>';
 <?php echo $message; ?>
 <?php if ($depId > 0 && ($dep = policy_deployment_get($depId))):
     $dep['targets'] = array_values(array_filter($dep['targets'], fn($t) => scope_can_firewall((int)$t['firewall_id'])));
+    // 3.136.0: a plan refreshes itself once the fresh backup it waited for has arrived.
+    $pdRefreshed = false;
+    foreach ($dep['targets'] as $pdT) {
+        if (policy_target_refresh_from_newer_backup(policy_target_get((int)$pdT['id']) ?? $pdT)) { $pdRefreshed = true; }
+    }
+    if ($pdRefreshed) { $dep = policy_deployment_get($depId); $dep['targets'] = array_values(array_filter($dep['targets'], fn($t) => scope_can_firewall((int)$t['firewall_id']))); }
+    $pdWaiting = [];
+    foreach ($dep['targets'] as $pdT) {
+        $pdB = in_array($pdT['status'], ['stale', 'blocked', 'planned'], true) ? policy_base_config((int)$pdT['firewall_id']) : ['ok' => true, 'fresh' => true];
+        if (!($pdB['ok'] && $pdB['fresh'])) {
+            $pq = db()->prepare("SELECT COUNT(*) FROM backups WHERE firewall_id = ? AND storage_path IS NULL AND description LIKE 'Fresh backup for a policy plan%' AND created_at > NOW() - INTERVAL 15 MINUTE");
+            $pq->execute([(int)$pdT['firewall_id']]);
+            $pdWaiting[(int)$pdT['id']] = (int)$pq->fetchColumn() > 0;
+        }
+    }
     $approvable = array_filter($dep['targets'], fn($t) => $t['status'] === 'planned' && (int)$t['approvable'] === 1);
     // Two-person approval (3.104.0): shown before anyone tries, enforced in policy_deployment_approve().
     $tpRev = policy_revision_get((int)$dep['revision_id']);
@@ -152,17 +186,15 @@ $pdHeaderOpen = fn(): string => '<div class="page-header"><h1>';
     <?= $pdHeaderOpen() ?><?php echo ($pdRemove ? 'Removal #' : 'Deployment #') . (int)$dep['id']; ?>: <?php echo $h($dep['template_name']); ?><?php if (!$pdRemove): ?> rev <?php echo (int)$dep['revision']; ?><?php endif; ?>
                 <span class="status-badge tone-neutral"><?php echo $h($dep['status']); ?></span></h1>
         <div class="page-actions">
+            <?php $pdCanPush = can('template.apply') && ($dep['status'] === 'approved' || ($dep['status'] === 'planned' && $approvable && can('template.approve') && $tp['allowed'])); ?>
             <?php if ($dep['status'] === 'planned' && $approvable && can('template.approve') && !$tp['allowed']): ?>
-            <button class="btn btn-sm btn-warning" type="button" disabled title="<?php echo $h($tp['message']); ?>"><i class="fas fa-stamp me-1"></i>Needs another approver</button>
-            <?php elseif ($dep['status'] === 'planned' && $approvable && can('template.approve')): ?>
-            <form method="post" data-confirm="Approve these exact plans? The approval is bound to each plan and configuration fingerprint.">
-                <input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>"><input type="hidden" name="action" value="approve">
-                <button class="btn btn-sm btn-warning"><i class="fas fa-stamp me-1"></i>Approve <?php echo count($approvable); ?> plan(s)</button></form>
+            <button class="btn btn-sm btn-warning" type="button" disabled title="<?php echo $h($tp['message']); ?>"><i class="fas fa-user-check me-1"></i>Needs another person to push</button>
+            <?php elseif ($pdCanPush): ?>
+            <form method="post" data-confirm="Push this plan to <?php echo $dep['status'] === 'approved' ? 'the approved firewalls' : count($approvable) . ' firewall(s)'; ?>? Each one takes a backup first, applies exactly the changes shown, is checked, and rolls back on its own if it stops checking in." data-confirm-label="Push plan">
+                <input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>"><input type="hidden" name="action" value="push">
+                <button class="btn btn-sm btn-danger"><i class="fas fa-paper-plane me-1" aria-hidden="true"></i>Push plan</button></form>
             <?php endif; ?>
             <?php if ($dep['status'] === 'approved' && can('template.apply')): ?>
-            <form method="post" data-confirm="Apply to the approved firewalls, one at a time in ring order? Each is re-checked first.">
-                <input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>"><input type="hidden" name="action" value="execute">
-                <button class="btn btn-sm btn-danger"><i class="fas fa-play me-1"></i>Apply</button></form>
             <?php if (!empty($dep['scheduled_for'])): ?>
             <form method="post" class="d-flex align-items-center gap-1"><input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>">
                 <input type="hidden" name="action" value="schedule"><input type="hidden" name="clear" value="1">
@@ -219,16 +251,18 @@ $pdHeaderOpen = fn(): string => '<div class="page-header"><h1>';
             </div>
             <div class="d-flex gap-1">
                 <?php if (in_array($t['status'], ['stale', 'blocked', 'planned'], true) && can('template.manage')): ?>
-                <form method="post"><input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>"><input type="hidden" name="action" value="fresh_backup">
-                    <input type="hidden" name="firewall_id" value="<?php echo (int)$t['firewall_id']; ?>">
-                    <button class="btn btn-sm btn-outline-secondary py-0">Request fresh backup</button></form>
-                <form method="post"><input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>"><input type="hidden" name="action" value="replan">
+                <form method="post"><input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>"><input type="hidden" name="action" value="refresh">
                     <input type="hidden" name="target_id" value="<?php echo (int)$t['id']; ?>">
-                    <button class="btn btn-sm btn-outline-primary py-0">Re-plan</button></form>
+                    <button class="btn btn-sm btn-outline-primary py-0" title="Get a fresh backup from the firewall and rebuild the plan from it"><i class="fas fa-rotate me-1" aria-hidden="true"></i>Refresh plan</button></form>
                 <?php endif; ?>
             </div>
         </div>
         <div class="card-body">
+            <?php if (isset($pdWaiting[(int)$t['id']])): ?>
+            <div class="alert alert-info small py-2" role="status" data-pd-waiting="1"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>
+                <?php echo $pdWaiting[(int)$t['id']] ? 'Getting a fresh backup from ' . $h($t['hostname']) . '. The plan refreshes by itself when it arrives (usually within a check-in); this page reloads until then.'
+                                                     : 'This plan is built from an old backup. <strong>Refresh plan</strong> gets a fresh one and rebuilds it.'; ?></div>
+            <?php endif; ?>
             <?php if ($t['detail']): ?><div class="small mb-2"><?php echo $h($t['detail']); ?></div><?php endif; ?>
             <?php if ($t['ha_role'] === 'secondary_verify'): ?>
                 <div class="small text-info mb-2">Not written: this member receives the synced sections from its HA primary and is verified by read-back.</div>
@@ -247,7 +281,7 @@ $pdHeaderOpen = fn(): string => '<div class="page-header"><h1>';
                 <form method="post" class="mt-2" data-confirm="Allow OPNManager to apply approved changes to <?php echo $h($t['hostname']); ?>? Each change still needs approval, takes a backup first and rolls back automatically if the firewall stops checking in. You can withdraw this under Firewall > Capabilities." data-confirm-label="Allow changes">
                     <input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>"><input type="hidden" name="action" value="allow_live">
                     <input type="hidden" name="target_id" value="<?php echo (int)$t['id']; ?>">
-                    <button class="btn btn-sm btn-primary"><i class="fas fa-unlock me-1" aria-hidden="true"></i>Allow changes on this firewall and re-check</button>
+                    <button class="btn btn-sm btn-primary"><i class="fas fa-unlock me-1" aria-hidden="true"></i>Allow changes on this firewall</button>
                     <a class="small ms-2" href="/firewall_capabilities.php?id=<?php echo (int)$t['firewall_id']; ?>">Firewall capabilities</a></form>
                 <?php else: ?>
                 <div class="mt-1">An administrator can allow it here or under Firewall &gt; Capabilities.</div>
@@ -258,6 +292,9 @@ $pdHeaderOpen = fn(): string => '<div class="page-header"><h1>';
         </div>
     </div>
     <?php endforeach; ?>
+    <?php if (array_filter($pdWaiting)): ?>
+    <script nonce="<?= htmlspecialchars(csp_nonce()) ?>">setTimeout(function () { location.reload(); }, 20000);</script>
+    <?php endif; ?>
 
 <?php elseif ($revisionId > 0 && ($rev = policy_revision_get($revisionId))):
     $tpl = policy_template_get((int)$rev['template_id']);
@@ -312,7 +349,7 @@ $pdHeaderOpen = fn(): string => '<div class="page-header"><h1>';
         <?php if (can('template.manage') && $rev['status'] === 'published'): ?>
         <div class="card-body d-flex gap-2">
             <input class="form-control form-control-sm" name="notes" placeholder="Change notes / ticket">
-            <button class="btn btn-sm btn-primary text-nowrap"><i class="fas fa-list-check me-1"></i>Generate plans</button>
+            <button class="btn btn-sm btn-primary text-nowrap"><i class="fas fa-eye me-1" aria-hidden="true"></i>View plan</button>
         </div>
         <?php endif; ?>
     </form>

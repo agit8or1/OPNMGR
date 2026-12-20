@@ -297,8 +297,8 @@ if (!function_exists('fd_overview_data')) {
             . '<input type="hidden" name="action" value="deploy"><input type="hidden" name="firewall_ids[]" value="' . $firewallId . '">'
             . '<label class="form-label small mb-1" for="fdPlanProfile">' . ($currentProfileId ? 'Deploy or change the profile' : 'Assign a profile') . '</label>'
             . '<div class="d-flex flex-wrap gap-2"><select class="form-select form-select-sm w-auto" id="fdPlanProfile" name="profile_id">' . $opts . '</select>'
-            . '<button class="btn btn-sm btn-primary"><i class="fas fa-list-check me-1" aria-hidden="true"></i>Check and plan</button></div>'
-            . '<div class="form-text">Assigns the profile to this firewall and opens the plan: the changes, safety checks, then approve and apply. Nothing changes on the firewall until it is applied.</div>'
+            . '<button class="btn btn-sm btn-primary"><i class="fas fa-eye me-1" aria-hidden="true"></i>View plan</button></div>'
+            . '<div class="form-text">Assigns the profile to this firewall and shows the plan: every change, with the safety checks. Nothing changes on the firewall until you press Push plan.</div>'
             . '</form>';
     }
 
@@ -314,12 +314,12 @@ if (!function_exists('fd_overview_data')) {
         $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
         $scope = $profile['assignment']['scope_type'] ?? 'firewall';
         $note = $scope === 'firewall' ? 'Removes the assignment' : 'Excepts this firewall from the ' . $scope . '\'s assignment (other firewalls keep the profile)';
-        return '<form method="post" action="/security_profiles.php" class="mt-3 pt-3 border-top" data-confirm="Remove ' . $h($profile['name']) . ' from this firewall? A removal plan opens next; nothing changes on the firewall until it is approved and applied.">'
+        return '<form method="post" action="/security_profiles.php" class="mt-3 pt-3 border-top" data-confirm="Remove ' . $h($profile['name']) . ' from this firewall? The removal plan opens next; nothing changes on the firewall until you press Push plan.">'
             . '<input type="hidden" name="csrf" value="' . $h(function_exists('csrf_token') ? csrf_token() : '') . '">'
             . '<input type="hidden" name="action" value="remove_firewall"><input type="hidden" name="firewall_id" value="' . $firewallId . '">'
             . '<input type="hidden" name="profile_id" value="' . (int)$profile['id'] . '">'
             . '<button class="btn btn-sm btn-outline-danger"><i class="fas fa-circle-minus me-1" aria-hidden="true"></i>Remove from this firewall</button>'
-            . '<div class="form-text">' . $h($note) . ' and plans the removal of everything the profile put on the firewall, with the same review, backup and automatic rollback. '
+            . '<div class="form-text">' . $h($note) . ' and shows the plan to remove everything the profile put on the firewall; Push plan applies it with a backup and automatic rollback. '
             . 'OPNManager\'s own access to the firewall is never blocked by a profile, so a change can always be undone from here.</div></form>';
     }
 }

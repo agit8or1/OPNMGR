@@ -275,8 +275,8 @@ T::ok(str_contains($card, 'Compliance') && str_contains($card, 'Applied') && str
 T::ok(str_contains($card, '/policy_deploy.php?id=') && str_contains($card, 'Open the deployment'), 'an open deployment of the profile is linked');
 T::ok(str_contains($fp['body'], 'aria-label="Summary"') && str_contains($fp['body'], 'Security profile</div>'), 'the summary strip has a security profile tile');
 T::ok(strpos($fp['body'], 'id="security-profile"') > strpos($fp['body'], 'id="security" role="tabpanel"'), 'the profile card is on the Security tab (3.133.0)');
-T::ok(str_contains($card, 'action="/security_profiles.php"') && str_contains($card, 'name="firewall_ids[]" value="' . $fw1 . '"') && str_contains($card, 'Check and plan'),
-      'the card plans a profile for this firewall');
+T::ok(str_contains($card, 'action="/security_profiles.php"') && str_contains($card, 'name="firewall_ids[]" value="' . $fw1 . '"') && str_contains($card, 'View plan'),
+      'the card shows the plan of a profile for this firewall (View plan)');
 T::ok((bool)preg_match('/planned change/', $card) || !str_contains($card, 'Deployment #'), 'an open deployment summarises its planned changes');
 $fwP = sp_fw($cA, $home);
 $depBefore = (int)db()->query('SELECT COUNT(*) FROM policy_deployments')->fetchColumn();

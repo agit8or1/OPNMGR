@@ -216,6 +216,14 @@ New findings fail CI; existing ones are recorded and should only go down.
 | Gitleaks | 3 line-shape allowlists, 1 fingerprint | See [secret scanning](#secret-scanning). Tracked tree clean on 2026-12-15 (Gitleaks 8.30.1). |
 | Dependency advisories | none | 2026-12-15: `composer audit` no advisories (3 packages), `npm audit` 0 vulnerabilities (111 packages), `npm audit signatures` all registry signatures verified. |
 
+**Reviewed raise (3.136.0, 2026-12-20): `inc/version.php getChangelogEntries`, 2,795 → 2,936 lines.** The function is
+the in-app release history (one array entry per release, the text the About page shows); it grows with every release by
+design, not as code complexity, and 3.129.0–3.136.0 added eight entries. It has no branches (complexity unchanged). The
+raise covers exactly the current length; later releases are again held to the 25-line / 5% growth allowance until the
+history is moved out of PHP (a follow-up, not done here). Every other size baseline was lowered or left unchanged in the
+same change; `inc/policy/deploy.php` stayed within its allowance by moving the 3.136.0 helpers to
+`inc/policy/deploy_view_push.php`.
+
 Regenerate a baseline only to remove fixed entries:
 `php phpstan.phar analyse -c phpstan.neon.dist --generate-baseline phpstan-baseline.neon` and
 `php scripts/ci/shellcheck_gate.php --update`.

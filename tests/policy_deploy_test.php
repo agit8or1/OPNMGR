@@ -528,5 +528,42 @@ T::ok(!str_contains($blob, 'FIXTURE-'), 'no fixture secret (PSK, WireGuard key, 
 T::ok(!preg_match('/\$2[aby]\$\d\d\$/', $blob), 'no password hash appears');
 T::ok(!str_contains($blob, '<hasync>') && !str_contains($blob, '<pfsense>'), 'no configuration XML appears');
 
+// ===========================================================================
+T::group('View plan and Push plan (3.136.0)');
+// "Request fresh backup" + "Re-plan" + "Approve" + "Apply" were four buttons. Now: a plan asks for the fresh backup it
+// needs itself and refreshes when it arrives; "Push plan" approves and applies.
+$fwV = deploy_mkfw('opnsense');
+add_backup($fwV, $homeXml, 180);
+set_setting('policy_apply_lab_firewall_ids', (string)$fwV);
+$dv = policy_deployment_create($rev, [$fwV]);
+$tv = target($dv['id'], $fwV);
+T::eq('blocked', $tv['status'], 'a plan built from an old backup is blocked');
+T::eq(1, policy_deployment_request_fresh_backups($dv['id']), 'View plan asks for a fresh backup itself');
+T::eq(1, count(commands($fwV, 'retrieve_config')), 'one backup command is queued');
+T::eq('waiting', policy_target_fresh_backup(policy_target_get((int)$tv['id'])), 'asking again while it has not arrived only waits');
+T::eq(1, count(commands($fwV, 'retrieve_config')), 'and does not queue a second backup');
+T::ok(!policy_target_refresh_from_newer_backup(policy_target_get((int)$tv['id'])), 'nothing to refresh before the backup arrives');
+$bid = (int)db()->query("SELECT id FROM backups WHERE firewall_id = {$fwV} AND storage_path IS NULL ORDER BY id DESC LIMIT 1")->fetchColumn();
+fulfil_backup($bid, $homeXml);
+T::ok(policy_target_refresh_from_newer_backup(policy_target_get((int)$tv['id'])), 'when the backup arrives the plan refreshes itself');
+$tv = target($dv['id'], $fwV);
+T::ok($tv['status'] === 'planned' && (int)$tv['approvable'] === 1 && (int)$tv['base_backup_id'] === $bid, 'and is ready to push, built from the new backup');
+T::eq('fresh', policy_target_fresh_backup(policy_target_get((int)$tv['id'])), 'no further backup is needed');
+$_SESSION['username'] = 'pusher';
+$pp = policy_deployment_push($dv['id']);
+$tv = target($dv['id'], $fwV);
+T::ok($pp['ok'] && $tv['approved_by'] === 'pusher' && $tv['status'] === 'applying', 'Push plan approves and applies in one step (' . ($pp['error'] ?? '') . ')');
+T::ok(strlen((string)$tv['approval_hash']) === 64 && $tv['pre_backup_id'] !== null, 'the approval is still bound to the exact plan, and a backup is taken first');
+$dn = policy_deployment_create($rev, [deploy_mkfw('opnsense')]);
+T::ok(!policy_deployment_push($dn['id'])['ok'], 'a plan that is not approvable cannot be pushed');
+db()->prepare('INSERT INTO users (username, password, role, is_active, totp_secret) VALUES (?, "x", "admin", 1, "JBSWY3DPEHPK3PXP")')->execute(['__pd_admin_' . bin2hex(random_bytes(3))]);
+$pdUid = (int)db()->lastInsertId();
+$pg = call_endpoint('policy_deploy.php', ['method' => 'GET', 'session' => ['user_id' => $pdUid, 'username' => 'pd-admin', 'role' => 'admin', 'session_version' => 0, 'twofa_verified' => true,
+                                                                           'login_time' => time(), 'last_activity' => time(), 'last_regenerated' => time(), 'csrf_token' => str_repeat('p', 64)],
+                                          'get' => ['id' => $dn['id']]]);
+db()->prepare('DELETE FROM users WHERE id = ?')->execute([$pdUid]);
+T::ok(str_contains($pg['body'], 'Refresh plan') && !str_contains($pg['body'], '>Re-plan<') && !str_contains($pg['body'], 'Request fresh backup')
+      && !str_contains($pg['body'], 'Approve 1 plan'), 'the page offers Refresh plan, not Request fresh backup / Re-plan / Approve (' . $pg['status'] . ' ' . substr(strip_tags($pg['body']), 0, 200) . ')');
+
 exit(T::summary());
 
