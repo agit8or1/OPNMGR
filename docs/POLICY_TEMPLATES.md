@@ -108,15 +108,19 @@ only on the config, so re-planning a result never shows a reorder.
 
 Each deployment goes through these steps:
 
-1. Pick a revision and targets.
+1. Pick a revision and targets, then **View plan**.
 2. Plans are built per firewall from the newest **validated** backup. Its age
    must be at most `policy_max_backup_age_minutes` (default 60). If it is
-   older, the plan cannot be approved, and the page offers "Request fresh
-   backup" and "Re-plan".
+   older, the plan cannot be pushed yet: View plan requests a fresh backup
+   itself (at most once every 15 minutes per firewall), and the plan refreshes
+   by itself when it arrives (the page reloads while it waits). **Refresh
+   plan** does the same for a plan opened later (3.136.0).
 3. Each plan lists the creates, modifies (field from → to), adopts, reorders
    and deletes, plus unsupported items, exceptions, warnings and blockers.
-4. **Approval** (`template.approve`) binds the target, firewall, revision,
-   content hash, plan hash and base fingerprint into `approval_hash`.
+4. **Push plan** (3.136.0) approves and applies in one step. **Approval**
+   (`template.approve`) binds the target, firewall, revision, content hash,
+   plan hash and base fingerprint into `approval_hash`; under two-person
+   approval someone other than the planner must push.
 5. **Execution** (`template.apply`) runs one target at a time, in ring order
    (canary → pilot → production, from `firewalls.update_ring`). Before each
    target it:

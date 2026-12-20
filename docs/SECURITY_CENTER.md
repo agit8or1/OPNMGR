@@ -451,7 +451,8 @@ Not built yet: scheduled deployments, UPnP and port-forward detection, malicious
 A firewall's **Security** tab shows the profile that applies to it (and where it is assigned), its compliance, the revision
 it should have and the one applied, and an open deployment with its planned changes. From there:
 
-- **Check and plan** assigns a published profile to this firewall (or changes it) and opens the plan.
+- **View plan** assigns a published profile to this firewall (or changes it) and shows the plan; **Push plan** on the plan
+  page applies it (3.136.0: a fresh backup is fetched and the plan refreshed automatically when the old one is too old).
 - **Remove from this firewall** stops the profile applying there (a firewall assignment is removed; one inherited from the
   customer or site gets a recorded exception for this firewall only) and plans a *removal* that deletes everything the
   profile put on the firewall, reviewed, backed up and rolled back automatically like any change.

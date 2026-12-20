@@ -2,7 +2,16 @@
 
 All notable changes to OPNManager are documented here.
 
-**Last Updated**: December 19, 2026
+**Last Updated**: December 20, 2026
+
+---
+
+## Version 3.136.0
+**Released**: December 20, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.3
+
+### Changed
+- Deployments are **View plan** and **Push plan**. Push plan (`policy_deployment_push()`) approves the plans when they are not yet approved and applies them, each part with its own permission and checks; under two-person approval the planner sees "Needs another person to push". "Generate plans" and "Check and plan" are now View plan.
+- Fresh backups are automatic: View plan requests one for every target whose base backup is too old (`policy_deployment_request_fresh_backups()`, at most once per 15 minutes per firewall), and opening the plan refreshes a target as soon as a newer backup has arrived (`policy_target_refresh_from_newer_backup()`); the page reloads every 20 seconds while it waits. One **Refresh plan** button replaces "Request fresh backup" and "Re-plan". Blocker lists are headed "Not ready to push" and point to Refresh plan.
 
 ---
 

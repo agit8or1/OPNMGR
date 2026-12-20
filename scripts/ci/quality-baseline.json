@@ -59,12 +59,12 @@
         "inc/search.php search_fleet": 176,
         "inc/security/exposure.php exposure_config_checks": 161,
         "inc/smtp_mailer.php send_smtp_email": 158,
-        "inc/version.php getChangelogEntries": 2795,
+        "inc/version.php getChangelogEntries": 2936,
         "inc/vpn/diagnostics.php vpn_diagnose": 507,
         "inc/vpn/routes.php vpn_routing_view": 242,
         "plugin/os-opnmanager-agent/src/opnsense/mvc/app/controllers/OPNsense/OPNManagerAgent/Api/SettingsController.php SettingsController::enrollAction": 223,
         "scripts/ci/coverage.php cov_report": 190,
-        "scripts/ci/coverage.php cov_run_suites": 177
+        "scripts/ci/coverage.php cov_run_suites": 169
     },
     "complex_functions": {
         "api/ai_scan.php filterProhibitedFindings": 48,
@@ -91,7 +91,7 @@
         "inc/integrations/destinations.php integration_destination_save": 42,
         "inc/integrations/events.php integration_build_envelope": 41,
         "inc/integrations/routing.php integration_route_save": 31,
-        "inc/policy/deploy.php policy_deployment_create": 38,
+        "inc/policy/deploy.php policy_deployment_create": 37,
         "inc/policy/deploy.php policy_reconcile": 48,
         "inc/policy/model.php policy_component_compat": 34,
         "inc/policy/model.php policy_validate_content": 39,
@@ -185,7 +185,7 @@
         "inc/vpn/wizard.php vpn_wizard_inventory": 68,
         "plugin/os-opnmanager-agent/src/opnsense/mvc/app/controllers/OPNsense/OPNManagerAgent/Api/SettingsController.php SettingsController::enrollAction": 43,
         "scripts/ci/coverage.php cov_report": 55,
-        "scripts/ci/coverage.php cov_run_suites": 41,
+        "scripts/ci/coverage.php cov_run_suites": 37,
         "scripts/dev_status.php validate": 65
     },
     "_comment": "Recorded code quality debt (scripts/ci/quality_metrics.php). Lower it as it is paid down; CI fails when it rises. Regenerate only after review: php scripts/ci/quality_metrics.php --update"

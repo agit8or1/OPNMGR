@@ -11,8 +11,8 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
-if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-19'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'pfSense package audit, coverage minimum'); }
+if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-20'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'View plan, Push plan'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -50,6 +50,16 @@ function getChangelogEntries($limit = 10) {
     // $limit was accepted and ignored: about.php asks for 3 and rendered the
     // entire history. Slice before returning.
     $entries = [
+        [
+            'version' => '3.136.0',
+            'date' => '2026-12-20',
+            'type' => 'minor',
+            'title' => 'View plan, Push plan',
+            'changes' => [
+                'CHANGED: Deploying a profile or policy is two steps: View plan shows every change, Push plan applies it. Push plan approves and applies in one click, with the same backup, check and automatic rollback; under two-person approval another person must push',
+                'CHANGED: A plan built from an old backup fetches a fresh backup by itself and refreshes when it arrives (the page reloads while it waits). "Request fresh backup" and "Re-plan" are replaced by one Refresh plan button',
+            ],
+        ],
         [
             'version' => '3.135.0',
             'date' => '2026-12-19',

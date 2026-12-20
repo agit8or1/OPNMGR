@@ -230,7 +230,7 @@ if (!function_exists('policy_preview_firewall')) {
         }
         $blockers = array_merge($blockers, $c['errors'], $plan['errors'], $plan['blockers']);
         if ($base['ok'] && !$base['fresh']) {
-            $blockers[] = sprintf('The base configuration is %d minutes old (limit %s); request a fresh backup and re-plan',
+            $blockers[] = sprintf('The base configuration is %d minutes old (limit %s); a fresh backup is needed: Refresh plan gets one',
                 $base['age_minutes'], policy_setting('policy_max_backup_age_minutes', '60'));
         }
         $previewOnly = !$apply['allowed'];
@@ -811,7 +811,7 @@ if (!function_exists('policy_target_start')) {
         $dep = ['revision_id' => $t['revision_id']];
         $stale = null;
         if (!$base['ok'] || !$base['fresh']) {
-            $stale = $base['ok'] ? 'The base configuration is older than the allowed age; request a fresh backup and re-plan'
+            $stale = $base['ok'] ? 'The base configuration is older than the allowed age; Refresh plan gets a fresh backup'
                                  : 'No usable base configuration: ' . $base['error'];
         } elseif (!$c['ok']) {
             $stale = 'The plan context is no longer valid: ' . implode('; ', $c['errors']);
@@ -919,7 +919,7 @@ if (!function_exists('policy_replan_target')) {
             'plan_hash' => $plan['plan_hash'], 'artifact_sha256' => $plan['artifact_sha256'],
             'plan_json' => json_encode($plan + ['ha_primary' => $old['ha_primary'] ?? null], JSON_UNESCAPED_SLASHES),
             'change_count' => (int)$plan['change_count'], 'blockers' => $blockers ? json_encode($blockers) : null,
-            'detail' => $status === 'skipped' ? 'No changes: the firewall already matches this revision' : 'Re-planned',
+            'detail' => $status === 'skipped' ? 'No changes: the firewall already matches this revision' : 'Plan refreshed',
         ]);
         // Whoever re-plans a target shaped what gets approved: they count as a planner for two-person approval.
         policy_deployment_add_planner((int)$t['deployment_id'], policy_actor());
@@ -1261,3 +1261,4 @@ if (!function_exists('policy_coordinated_step')) {
     }
 }
 
+require_once __DIR__ . '/deploy_view_push.php';   // "View plan" / "Push plan" (3.136.0)
