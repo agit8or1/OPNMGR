@@ -1,5 +1,15 @@
 [
     {
+        "version": "3.137.2",
+        "date": "2026-12-20",
+        "type": "patch",
+        "title": "Fresh installs find their agent",
+        "changes": [
+            "FIXED: A fresh install could not download its agent package when its own version had no GitHub release, which was every version after 3.81.3. Staging now falls back to the newest published release that carries the same agent, still verified against the pinned release keys",
+            "DOCS: The release checklist now requires a GitHub release for every deployed version, and v3.137.1 is published with the agent packages attached"
+        ]
+    },
+    {
         "version": "3.137.1",
         "date": "2026-12-20",
         "type": "patch",

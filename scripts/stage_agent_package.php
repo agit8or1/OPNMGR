@@ -11,7 +11,8 @@
  *       already on disk with no record (installs before 3.81.0) is adopted, as is,
  *       if its contents match a fresh build of the tracked source. Otherwise the
  *       package and its signed record are downloaded from this version's GitHub
- *       release and verified.
+ *       release (or, when this version has none, the newest published release that
+ *       carries the same agent) and verified.
  *
  *   php scripts/stage_agent_package.php --import <dir | package.tar.gz> [record.json]
  *       Offline: verify and stage files you copied here yourself. A directory is
@@ -136,6 +137,53 @@ function stage_download(string $url, string $dest): array {
     }
     file_put_contents($dest, $data);
     return ['ok' => true, 'error' => '', 'status' => $status];
+}
+
+/**
+ * Where to download a release from: the explicit mirror if one was given, otherwise this
+ * version's release, then (when that is missing) the newest published release carrying
+ * the same agent files. Returns the bases to try, in order.
+ */
+function stage_release_bases(?string $explicit, array $names): array {
+    if ($explicit !== null && $explicit !== '') {
+        return [rtrim($explicit, '/')];
+    }
+    $own = 'v' . APP_VERSION;
+    $bases = ['https://github.com/agit8or1/OPNMGR/releases/download/' . $own];
+    $api = getenv('OPNMGR_AGENT_RELEASE_API') ?: 'https://api.github.com/repos/agit8or1/OPNMGR/releases?per_page=50';
+    $ctx = stream_context_create([
+        'http' => ['timeout' => 20, 'ignore_errors' => true,
+                   'header' => "User-Agent: OPNManager-stage-agent\r\nAccept: application/vnd.github+json\r\n"],
+        'ssl'  => ['verify_peer' => true, 'verify_peer_name' => true],
+    ]);
+    $json = @file_get_contents($api, false, $ctx, 0, 4 * 1024 * 1024);
+    $list = is_string($json) ? json_decode($json, true) : null;
+    $tag = is_array($list) ? agent_release_fallback_tag($list, $names, $own) : null;
+    if ($tag !== null) {
+        $bases[] = 'https://github.com/agit8or1/OPNMGR/releases/download/' . $tag;
+    }
+    return $bases;
+}
+
+/**
+ * Download both files from the first base that has them. A 404 moves on to the next base;
+ * any other failure stops, so a network problem is reported as one.
+ */
+function stage_fetch_pair(array $bases, array $files, string $label): array {
+    $last = ['ok' => false, 'error' => 'no release to download from', 'status' => 404];
+    foreach ($bases as $i => $base) {
+        echo ($i === 0 ? "Downloading {$label} from {$base}/ ...\n" : "Not found there; trying {$base}/ ...\n");
+        foreach ($files as [$name, $dest]) {
+            $last = stage_download($base . '/' . $name, $dest);
+            if (!$last['ok']) {
+                break;
+            }
+        }
+        if ($last['ok'] || $last['status'] !== 404) {
+            return $last;
+        }
+    }
+    return $last;
 }
 
 /** One informational line about the pfSense package, so --status covers both platforms. */
@@ -267,23 +315,21 @@ function stage_pfsense(array $args, callable $opt, callable $has, string $root, 
         ]));
     }
 
-    $base = rtrim($opt('--release-url') ?? (getenv('OPNMGR_AGENT_RELEASE_URL') ?: 'https://github.com/agit8or1/OPNMGR/releases/download/v' . APP_VERSION), '/');
     $tmp = sys_get_temp_dir() . '/opnmgr-pfsense-fetch-' . bin2hex(random_bytes(6));
     mkdir($tmp, 0700);
     $pkg = $tmp . '/' . pfsense_package_name($version);
     $rec = $tmp . '/' . pfsense_release_record_name($version);
-    echo "Downloading pfSense agent {$version} from {$base}/ ...\n";
-    foreach ([[$base . '/' . pfsense_package_name($version), $pkg], [$base . '/' . pfsense_release_record_name($version), $rec]] as [$url, $dest]) {
-        $d = stage_download($url, $dest);
-        if (!$d['ok']) {
-            stage_cleanup($tmp);
-            stage_fail(agent_package_error($d['status'] === 404 ? 'release_missing' : 'download_failed',
-                'Could not download the pfSense release: ' . $d['error'], [
-                    'Releases made before the release workflow built the pfSense package do not carry it: '
-                    . 'php scripts/stage_agent_package.php --platform pfsense --build-local',
-                    'Offline: download both files elsewhere and run --platform pfsense --import <directory>',
-                ]));
-        }
+    $names = [pfsense_package_name($version), pfsense_release_record_name($version)];
+    $d = stage_fetch_pair(stage_release_bases($opt('--release-url') ?? (getenv('OPNMGR_AGENT_RELEASE_URL') ?: null), $names),
+        [[$names[0], $pkg], [$names[1], $rec]], "pfSense agent {$version}");
+    if (!$d['ok']) {
+        stage_cleanup($tmp);
+        stage_fail(agent_package_error($d['status'] === 404 ? 'release_missing' : 'download_failed',
+            'Could not download the pfSense release: ' . $d['error'], [
+                'Releases made before the release workflow built the pfSense package do not carry it: '
+                . 'php scripts/stage_agent_package.php --platform pfsense --build-local',
+                'Offline: download both files elsewhere and run --platform pfsense --import <directory>',
+            ]));
     }
     $r = pfsense_package_stage_release($pkg, $rec);
     stage_cleanup($tmp);
@@ -378,22 +424,20 @@ if ($ready['code'] === 'unverified') {
 }
 
 // Nothing staged: fetch this version's release.
-$base = rtrim($opt('--release-url') ?? (getenv('OPNMGR_AGENT_RELEASE_URL') ?: 'https://github.com/agit8or1/OPNMGR/releases/download/v' . APP_VERSION), '/');
 $tmp = sys_get_temp_dir() . '/opnmgr-agent-fetch-' . bin2hex(random_bytes(6));
 mkdir($tmp, 0700);
 $pkg = $tmp . '/' . agent_package_name($version);
 $rec = $tmp . '/' . agent_release_record_name($version);
-echo "Downloading agent {$version} from {$base}/ ...\n";
-foreach ([[$base . '/' . agent_package_name($version), $pkg], [$base . '/' . agent_release_record_name($version), $rec]] as [$url, $dest]) {
-    $d = stage_download($url, $dest);
-    if (!$d['ok']) {
-        stage_cleanup($tmp);
-        stage_fail(agent_package_error($d['status'] === 404 ? 'release_missing' : 'download_failed',
-            'Could not download the release: ' . $d['error'], [
-                'Offline or behind a proxy: download both files elsewhere and run --import <directory>, or upload them on Add Firewall',
-                'No release published for v' . APP_VERSION . ' (e.g. running from an unreleased commit): --build-local',
-            ]));
-    }
+$names = [agent_package_name($version), agent_release_record_name($version)];
+$d = stage_fetch_pair(stage_release_bases($opt('--release-url') ?? (getenv('OPNMGR_AGENT_RELEASE_URL') ?: null), $names),
+    [[$names[0], $pkg], [$names[1], $rec]], "agent {$version}");
+if (!$d['ok']) {
+    stage_cleanup($tmp);
+    stage_fail(agent_package_error($d['status'] === 404 ? 'release_missing' : 'download_failed',
+        'Could not download the release: ' . $d['error'], [
+            'Offline or behind a proxy: download both files elsewhere and run --import <directory>, or upload them on Add Firewall',
+            'No published release carries agent ' . $version . ' (e.g. running from an unreleased commit): --build-local',
+        ]));
 }
 $r = agent_package_stage_release($pkg, $rec);
 stage_cleanup($tmp);
