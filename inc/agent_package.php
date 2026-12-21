@@ -758,3 +758,38 @@ if (!function_exists('agent_package_republish_manifest')) {
         return ['ok' => true, 'skipped' => false, 'message' => 'downloads/manifest.json re-signed'];
     }
 }
+
+if (!function_exists('agent_release_fallback_tag')) {
+    /**
+     * Pick the newest published release that carries every file in $names, from a GitHub
+     * "list releases" response. Used when this manager's own version has no release (it was
+     * deployed but never published), so a fresh install still finds a signed package for
+     * the agent version it installs. Drafts and prereleases are skipped. The download is
+     * verified against the pinned release keys exactly as before, so where it comes from
+     * does not change what is trusted. @since 3.137.2
+     *
+     * @param array<int, mixed> $releases decoded JSON, newest first as GitHub returns it
+     * @param list<string>      $names    asset file names that must all be attached
+     */
+    function agent_release_fallback_tag(array $releases, array $names, string $skipTag = ''): ?string {
+        foreach ($releases as $rel) {
+            if (!is_array($rel) || !empty($rel['draft']) || !empty($rel['prerelease'])) {
+                continue;
+            }
+            $tag = (string)($rel['tag_name'] ?? '');
+            if ($tag === '' || $tag === $skipTag || !preg_match('/^v\d+\.\d+\.\d+$/', $tag)) {
+                continue;
+            }
+            $have = [];
+            foreach (is_array($rel['assets'] ?? null) ? $rel['assets'] : [] as $a) {
+                if (is_array($a) && isset($a['name'])) {
+                    $have[(string)$a['name']] = true;
+                }
+            }
+            if (count(array_diff($names, array_keys($have))) === 0) {
+                return $tag;
+            }
+        }
+        return null;
+    }
+}

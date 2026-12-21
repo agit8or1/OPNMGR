@@ -81,7 +81,7 @@
     {
       "id": "agent.package", "category": "agent", "title": "Signed, reproducible agent package and release staging",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
-      "note": "The release workflow builds the OPNsense plugin twice, requires identical bytes and signs it with Ed25519; stage_agent_package.php staged 1.8.2 on the production manager.",
+      "note": "The release workflow builds the OPNsense plugin twice, requires identical bytes and signs it with Ed25519; stage_agent_package.php staged 1.8.2 on the production manager. DEFICIENCY found 2026-12-20: no GitHub release was published after v3.81.3, and staging downloads from the release named after the manager version, so a fresh install of 3.81.4 to 3.137.1 could not fetch its agent (existing managers were unaffected). Fixed in 3.137.2: when this version has no release, staging falls back to the newest published release carrying the same agent files (still verified against the pinned keys; tests/agent_release_staging_test.php), and the release checklist requires a release for every deployed version. v3.137.1 was published 2026-12-20 and its release workflow attached agent 1.9.8 and pfSense 1.0.3; a 3.137.2 checkout (no release yet) then staged both from v3.137.1 through the fallback, with the OPNsense package byte-identical to the one production serves.",
       "implementation": ["plugin/os-opnmanager-agent/Makefile", "scripts/stage_agent_package.php", "scripts/build_agent_package.sh", ".github/workflows/release.yml"],
       "tests": ["tests/agent_package_test.php", "tests/agent_release_staging_test.php"]
     },

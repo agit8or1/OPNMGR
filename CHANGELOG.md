@@ -6,6 +6,15 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.137.2
+**Released**: December 20, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.3
+
+### Fixed
+- A fresh install could not download its agent package. `scripts/stage_agent_package.php` fetches from the GitHub release named after the manager's version, and no release had been published after v3.81.3. When that release is missing, staging now falls back to the newest published release that carries the same agent files (OPNsense and pfSense), and the download is still verified against the pinned release keys. Checked live: a 3.137.2 checkout staged agent 1.9.8 and pfSense agent 1.0.3 from v3.137.1.
+
+### Documentation
+- The release checklist now requires a GitHub release for every deployed version, with the agent packages attached by the release workflow. v3.137.1 is published.
+
 ## Version 3.137.1
 **Released**: December 20, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.3
 

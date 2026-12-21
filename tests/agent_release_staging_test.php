@@ -293,6 +293,27 @@ $r = $run(['OPNMGR_AGENT_SHA256' => $sha]);
 T::ok($r['rc'] === 1 && str_contains($r['out'], 'stage_agent_package.php --status'), 'a package missing on the manager points at the manager-side fix');
 
 // ===========================================================================
+T::group('Release fallback when this version has no release (3.137.2)');
+
+$asset = fn(string ...$n) => array_map(fn($x) => ['name' => $x], $n);
+$want = [$PKG, $REC];
+$list = [
+    ['tag_name' => 'v9.9.9', 'draft' => true, 'assets' => $asset($PKG, $REC)],
+    ['tag_name' => 'v9.9.8', 'prerelease' => true, 'assets' => $asset($PKG, $REC)],
+    ['tag_name' => 'v9.9.7', 'assets' => $asset($PKG)],
+    ['tag_name' => 'v9.9.6', 'assets' => $asset($PKG, $REC, 'other.txt')],
+    ['tag_name' => 'v9.9.5', 'assets' => $asset($PKG, $REC)],
+];
+T::eq('v9.9.6', agent_release_fallback_tag($list, $want), 'newest published release carrying both files; drafts, prereleases and half releases skipped');
+T::eq('v9.9.5', agent_release_fallback_tag($list, $want, 'v9.9.6'), 'the version already tried is skipped');
+T::eq(null, agent_release_fallback_tag([['tag_name' => 'v1.0.0', 'assets' => $asset('os-opnmanager-agent-0.1.tar.gz')]], $want), 'no release carries this agent: null');
+T::eq(null, agent_release_fallback_tag([['tag_name' => '../../evil', 'assets' => $asset($PKG, $REC)], 'junk', null], $want), 'odd tags and malformed entries are ignored');
+T::eq(null, agent_release_fallback_tag([], $want), 'an empty or failed listing: null');
+$src = (string)file_get_contents(TEST_ROOT . '/scripts/stage_agent_package.php');
+T::ok(substr_count($src, 'stage_fetch_pair(stage_release_bases(') === 2, 'both platforms fall back to a release carrying their agent');
+T::ok(str_contains($src, "\$last['status'] !== 404"), 'only a missing release moves on; a network failure is reported as one');
+
+// ===========================================================================
 T::group('Upload endpoint is administrator-only');
 
 $r = call_endpoint('api/agent_package_import.php', ['method' => 'POST']);

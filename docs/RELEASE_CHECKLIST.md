@@ -28,6 +28,15 @@ What a release of OPNManager must satisfy. The targets come from
 - [ ] Load the changed pages and check for PHP errors; restart long-running services whose code changed.
 - [ ] Confirm firewalls still check in after the deploy.
 
+## Publishing the GitHub release (every deployed version)
+
+- [ ] Publish a GitHub release for the deployed version: tag `v<VERSION>` on the merge commit on `main`, title
+      `v<VERSION>: <APP_VERSION_NAME>`, marked Latest. The notes cover every version since the previous release
+      (from `CHANGELOG.md`) and repeat any host steps from [UPGRADING.md](UPGRADING.md).
+- [ ] The **Release agent package** workflow passed and attached the agent packages and their signed records.
+      `scripts/stage_agent_package.php` downloads from `releases/download/v<APP_VERSION>`, so a deployed version
+      without a release leaves a fresh install of that version unable to fetch its agent.
+
 ## Agent releases
 
 - [ ] The release workflow built the agent twice with identical bytes, signed it and verified it as a manager would.
