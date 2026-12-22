@@ -45,6 +45,7 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 30 * * * *    www-data  php /var/www/opnsense/cron/cleanup_stuck_commands.php              >> /var/log/opnmgr/cleanup_stuck_commands.log 2>&1
 
 # --- daily ------------------------------------------------------------------
+40 3 * * *    www-data  php /var/www/opnsense/scripts/php_security_check.php --cron --quiet >> /var/log/opnmgr/php_security_check.log 2>&1
 0 1 * * *     www-data  php /var/www/opnsense/scripts/automated_backup.php                 >> /var/log/opnmgr/automated_backup.log 2>&1
 0 2 * * *     www-data  php /var/www/opnsense/cron/nightly_backups.php                     >> /var/log/opnmgr/nightly_backups.log 2>&1
 0 2 * * *     www-data  php /var/www/opnsense/scripts/run_auto_scans.php                   >> /var/log/opnmgr/run_auto_scans.log 2>&1

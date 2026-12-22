@@ -189,6 +189,7 @@ the fixed lines still appear). Outcome by rule:
 | `tainted-filename`, `unlink-use` | 42, 34 | Paths built from integers, server-generated or random names, `tempnam`, or a fixed directory with `basename`/`realpath` containment |
 | `tainted-sql-string`, `tainted-callable` | 24, 21 | Fixed SQL fragments with bound parameters, a clamped `LIMIT`, allowlisted `ORDER BY`; `db()` is a fixed function |
 | `exec-use` in `scripts/ci/audit_report.php`, `scripts/ci/dependency_diff.php` (3.129.0) | 1, 1 | CI-only scripts: `git -C` with an `escapeshellarg` path, and `git show` with an `escapeshellarg` revision that is first checked against a revision-name pattern |
+| `exec-use` in `inc/php_security/facts.php` (3.141.0) | 1 | The PHP security checker's runner: `proc_open` with an argument array (no shell), stdin `/dev/null`, a fixed `PATH` and `LC_ALL=C`; every caller passes a literal command (`dpkg-query`, `apt-cache policy`) with package names that matched `^php[0-9a-z.+-]+$` in dpkg's own output. Reviewed 2026-12-22 |
 | `weak-crypto` | 15 | MD5 and SHA-1 used for identifiers and file comparison, never for passwords, signatures or integrity against an attacker |
 | `curl-ssl-verifypeer-off` | 2 | `scripts/create_opnmgr_alias.php` (CLI, unused: no firewall has API keys). Firewalls are reached without depending on their certificate by design (3.81.x, see the in-app changelog); the SSH tunnel carries authenticity |
 | `unserialize-use` | 1 | `ai_reports.php` with `allowed_classes => false` |

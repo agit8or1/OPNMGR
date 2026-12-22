@@ -49,7 +49,8 @@
 #   --certbot --certbot-email ADDR  OPNMGR_CERTBOT_EMAIL  request a Let's Encrypt certificate
 #   --agent-source local|release|import:DIR|skip   OPNMGR_AGENT_SOURCE (default local)
 #   --composer                      run composer install if vendor/ is missing (packagist.org)
-#   --skip-packages                 do not run apt (everything must already be installed)
+#   --skip-packages                 do not run apt (everything must already be installed; PHP is still
+#                                   verified, and a vulnerable PHP stops the installation)
 #   --mysql-defaults-file FILE      OPNMGR_MYSQL_DEFAULTS_FILE  root credentials when root has no socket login
 #   --php-version X.Y               OPNMGR_PHP_VERSION    override the PHP version for this release
 #
@@ -364,6 +365,49 @@ fi
 PHP_BIN=php
 FPM_SOCK="/run/php/php$PV-fpm.sock"
 
+# PHP security (3.141.0, docs/PHP_SECURITY.md). The packages above were only checked for presence: an installed but
+# vulnerable PHP passed. Installed PHP packages of this branch are now upgraded within the branch from the repositories
+# APT trusts (existing configuration kept), and scripts/php_security_check.php verifies the result by package revision
+# and origin before any code is deployed. A red verdict stops the installation; --skip-packages still verifies.
+phpsec_check() { OPNMGR_INSTALL_SANDBOX="$SB" "$PHP_BIN" "$SRC/scripts/php_security_check.php" --no-store --branch "$PV" "$@"; }
+PHPSEC_FIX="sudo bash $SRC/deploy/opnmgr-php-remediate (or: sudo apt-get update && sudo apt-get install --only-upgrade 'php$PV*')"
+php_pkgs_installed() {
+    dpkg-query -W -f='${Package} ${db:Status-Abbrev}\n' "php$PV" "php$PV-*" 2>/dev/null \
+        | awk '$2 ~ /^.i/ {print $1}' | grep -E "^php${PV//./\\.}(-[a-z0-9.+-]+)?$" || true
+}
+FPM_BEFORE="$(dpkg-query -W -f='${Version}' "php$PV-fpm" 2>/dev/null || true)"
+PHPFPM_CHANGED=0
+if ! command -v "$PHP_BIN" >/dev/null 2>&1; then
+    [ "$DRY_RUN" = 1 ] || die "the PHP CLI is missing after the package step"
+    note "[dry-run] PHP security check of php$PV once the packages are installed"
+elif [ "$SKIP_PACKAGES" = 1 ]; then
+    note "PHP security: verifying only (--skip-packages)"
+    rc=0; phpsec_check || rc=$?
+    [ "$rc" -ne 2 ] || die "PHP is vulnerable or unsupported (above) and --skip-packages forbids upgrading it; run: $PHPSEC_FIX"
+    [ "$rc" -ne 3 ] || warn "the PHP packages could not be verified (above)"
+else
+    mapfile -t PHP_INSTALLED < <(php_pkgs_installed)
+    if [ "${#MISSING[@]}" -eq 0 ]; then
+        run env DEBIAN_FRONTEND=noninteractive apt-get update -q
+    fi
+    if [ "${#PHP_INSTALLED[@]}" -gt 0 ]; then
+        note "PHP security: upgrading the installed php$PV packages within the branch"
+        run env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --only-upgrade \
+            -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-confdef "${PHP_INSTALLED[@]}" \
+            || die "the PHP security updates could not be installed (apt output above); run: $PHPSEC_FIX"
+    fi
+    rc=0; phpsec_check || rc=$?
+    if [ "$rc" -eq 2 ]; then
+        if [ "$DRY_RUN" = 1 ]; then
+            warn "[dry-run] PHP is vulnerable now; the upgrade above would run first, and the installation stops if it does not fix it"
+        else
+            die "the required PHP security fixes could not be installed or verified (above); the installation stopped before deploying code. Run: $PHPSEC_FIX"
+        fi
+    fi
+    [ "$rc" -ne 3 ] || warn "the PHP packages could not be verified (above)"
+fi
+[ "$(dpkg-query -W -f='${Version}' "php$PV-fpm" 2>/dev/null || true)" = "$FPM_BEFORE" ] || PHPFPM_CHANGED=1
+
 # =============================================================================
 step "3/11 Owner account"
 # =============================================================================
@@ -583,6 +627,7 @@ if [ "$IS_GIT" = 1 ] && [ "$SAME_TREE" = 0 ]; then
     UPD="$(mktemp)"
     sed -e "s#^GIT_DIR=\"/home/administrator/opnsense\"#GIT_DIR=\"$SRC\"#" \
         -e "s#sudo -u administrator git#sudo -u $GIT_OWNER git#" \
+        -e "s#sudo -u administrator /usr/bin/php#sudo -u $GIT_OWNER /usr/bin/php#" \
         -e "s#administrator:administrator#$OWNER:$OWNER#g" \
         -e "s#administrator:www-data#$OWNER:www-data#g" \
         "$SRC/deploy/opnmgr-update-wrapper" >"$UPD"
@@ -600,6 +645,18 @@ else
 fi
 
 copy_file "$SRC/deploy/opnmanager.cron" "$(p /etc/cron.d/opnmanager)" 0644 root root
+
+# PHP security remediation (3.141.0): root-owned, run by administrators and by the optional daily auto job; never by
+# www-data (no sudo rule). Its policy file belongs to the administrator: written once, never overwritten.
+copy_file "$SRC/deploy/opnmgr-php-remediate" "$(p /usr/local/sbin/opnmgr-php-remediate)" 0755 root root
+copy_file "$SRC/deploy/opnmanager-php-security.cron" "$(p /etc/cron.d/opnmanager-php-security)" 0644 root root
+if [ ! -f "$(p /etc/opnmgr/php-security.conf)" ]; then
+    printf '%s\n' "# OPNManager PHP security remediation policy (read by /usr/local/sbin/opnmgr-php-remediate --auto)." \
+        "# AUTO_REMEDIATE=yes applies PHP security updates automatically, only within MAINTENANCE_HOURS (local, from-to)." \
+        "AUTO_REMEDIATE=no" "MAINTENANCE_HOURS=03-05" | put_file "$(p /etc/opnmgr/php-security.conf)" 0644 root root
+else
+    note "$(p /etc/opnmgr/php-security.conf) kept"
+fi
 if [ -z "$SB" ] && crontab -l -u www-data 2>/dev/null | grep -q '/var/www/opnsense/cron/'; then
     warn "www-data's own crontab also runs OPNManager jobs; remove them (crontab -e -u www-data) or each job runs twice"
 fi
@@ -749,6 +806,15 @@ check_nginx() {
 
 write_site
 run systemctl enable --now "php$PV-fpm"
+# A PHP upgrade in step 2: the configuration must load before PHP-FPM is restarted onto the new code.
+if [ "$PHPFPM_CHANGED" = 1 ]; then
+    run "php-fpm$PV" -t || die "php-fpm$PV -t failed after the PHP upgrade; PHP-FPM was not restarted"
+    run systemctl restart "php$PV-fpm"
+fi
+if [ "$DRY_RUN" = 0 ] && command -v "$PHP_BIN" >/dev/null 2>&1; then
+    rc=0; phpsec_check --quiet || rc=$?
+    [ "$rc" -ne 2 ] || die "PHP is still vulnerable after the restart; run: sudo opnmgr-php-remediate"
+fi
 run systemctl enable --now nginx
 check_nginx
 run systemctl reload nginx

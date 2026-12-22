@@ -98,8 +98,26 @@ file_put_contents("{$sb}/etc/os-release", "NAME=\"Ubuntu\"\nID=ubuntu\nVERSION_I
 
 $stubs = [
     // Every stand-in appends "<name> <args>" to the call log: argv is what a process list shows.
-    'apt-get'    => 'seen=0; for a in "$@"; do if [ "$a" = install ]; then seen=1; elif [ "$seen" = 1 ]; then case "$a" in -*) ;; *) touch "$STUB_STATE/pkg_$a" ;; esac; fi; done',
-    'dpkg-query' => 'pkg="${*: -1}"; [ -e "$STUB_STATE/pkg_$pkg" ] && printf "install ok installed"; exit 0',
+    'apt-get'    => '[ -e "$STUB_STATE/apt_fails" ] && exit 100
+seen=0; up=0; for a in "$@"; do if [ "$a" = install ]; then seen=1; elif [ "$a" = --only-upgrade ]; then up=1; elif [ "$seen" = 1 ]; then case "$a" in -*|Dpkg::*) ;; *) touch "$STUB_STATE/pkg_$a"; case "$a" in php*-cli) touch "$STUB_STATE/pkg_${a%-cli}-common" ;; esac ;; esac; fi; done
+[ "$up" = 1 ] && [ -e "$STUB_STATE/php_candidate" ] && ! [ -e "$STUB_STATE/upgrade_noop" ] && cp "$STUB_STATE/php_candidate" "$STUB_STATE/php_rev"; exit 0',
+    // dpkg-query -W [-f FORMAT] PATTERN...: installed packages are the pkg_* files; PHP packages carry the revision in
+    // php_rev (a patched Ubuntu revision unless a test says otherwise); held_<pkg> marks a hold.
+    'dpkg-query' => 'fmt=\'${Package}\t${Version}\n\'; pats=()
+while [ $# -gt 0 ]; do case "$1" in -W) ;; -f) fmt=$2; shift ;; -f=*) fmt=${1#-f=} ;; -f*) fmt=${1#-f} ;; *) pats+=("$1") ;; esac; shift; done
+rev=$(cat "$STUB_STATE/php_rev" 2>/dev/null || echo 8.1.2-1ubuntu2.30)
+for f in "$STUB_STATE"/pkg_*; do [ -e "$f" ] || continue; n=${f##*/pkg_}
+  for p in "${pats[@]}"; do case "$n" in $p)
+    v=1.0; case "$n" in php*) v=$rev ;; esac; st="ii "; [ -e "$STUB_STATE/held_$n" ] && st="hi "
+    o=${fmt//\$\{Package\}/$n}; o=${o//\$\{Version\}/$v}; o=${o//\$\{db:Status-Abbrev\}/$st}; o=${o//\$\{Status\}/install ok installed}
+    printf "$o"; break ;; esac; done; done; exit 0',
+    // apt-cache policy: every PHP package at php_rev, candidate php_candidate (or the same), both from Ubuntu security.
+    'apt-cache'  => 'shift; rev=$(cat "$STUB_STATE/php_rev" 2>/dev/null || echo 8.1.2-1ubuntu2.30); cand=$(cat "$STUB_STATE/php_candidate" 2>/dev/null || echo "$rev")
+if [ $# -eq 0 ]; then printf " 500 http://security.ubuntu.com/ubuntu jammy-security/main amd64 Packages\n     release v=22.04,o=Ubuntu,a=jammy-security,n=jammy,l=Ubuntu,c=main,b=amd64\n"; exit 0; fi
+for n in "$@"; do printf "%s:\n  Installed: %s\n  Candidate: %s\n  Version table:\n" "$n" "$rev" "$cand"
+  [ "$cand" != "$rev" ] && printf "     %s 500\n        500 http://security.ubuntu.com/ubuntu jammy-security/main amd64 Packages\n" "$cand"
+  printf " *** %s 500\n        500 http://security.ubuntu.com/ubuntu jammy-security/main amd64 Packages\n        100 /var/lib/dpkg/status\n" "$rev"; done',
+    'php-fpm8.1' => '[ -e "$STUB_STATE/fpm_config_broken" ] && exit 78; exit 0',
     'systemctl'  => 'exit 0',
     'nginx'      => 'exit 0',
     'certbot'    => 'exit 0',
@@ -134,7 +152,9 @@ foreach ($stubs as $name => $body) {
 function install(array $args, array $env = []): array {
     global $work, $sb, $bin, $state, $srcDir;
     $base = ['PATH' => "{$bin}:/usr/bin:/bin", 'HOME' => "{$work}/home", 'LANG' => 'C.UTF-8', 'TMPDIR' => sys_get_temp_dir(),
-             'OPNMGR_INSTALL_SANDBOX' => $sb, 'STUB_STATE' => $state, 'STUB_LOG' => "{$work}/calls.log", 'REAL_PHP' => PHP_BINARY];
+             'OPNMGR_INSTALL_SANDBOX' => $sb, 'STUB_STATE' => $state, 'STUB_LOG' => "{$work}/calls.log", 'REAL_PHP' => PHP_BINARY,
+             // The simulated host's PHP extensions (the checker would otherwise read this runner's own PHP).
+             'OPNMGR_PHPSEC_MODULES' => 'pdo_mysql,dom,simplexml,xmlwriter,gd,curl,mbstring,sodium,openssl,json,zlib,ctype,intl'];
     $cmd = 'env -i';
     foreach (array_merge($base, $env) as $k => $v) { $cmd .= ' ' . $k . '=' . escapeshellarg($v); }
     $cmd .= ' bash ' . escapeshellarg("{$srcDir}/scripts/install.sh") . ' ' . implode(' ', array_map('escapeshellarg', $args)) . ' </dev/null 2>&1';
@@ -364,7 +384,9 @@ check('the database user keeps the same password', str_contains((string)@file_ge
 check('migrations ran again', (bool)preg_match('/scripts\/migrate\.php$/m', $calls2));
 check('no administrator created', !preg_match('/^(runuser|php) .*create_admin\.php/m', $calls2) && str_contains($out2, 'an administrator exists'));
 check('no password printed', !str_contains($out2, 'Password:'));
-check('no packages installed', !preg_match('/^apt-get /m', $calls2) && str_contains($out2, 'packages are installed'), $calls2);
+check('no missing package installed; only the in-branch PHP security upgrade ran (3.141.0)',
+      !preg_match('/^apt-get .*install -y -q --no-install-recommends/m', $calls2) && str_contains($out2, 'packages are installed')
+      && (bool)preg_match('/^apt-get install -y -q --only-upgrade .*php8\.1-fpm/m', $calls2), $calls2);
 check('no account created', !preg_match('/^useradd /m', $calls2));
 check('the certificate was kept', hash_file('sha256', "{$sb}/etc/ssl/opnmgr/opnmgr.crt") === $certHash && !preg_match('/openssl req/', $out2));
 check('the nginx site was current, so not rewritten', str_contains($out2, 'nginx site is current') && (glob("{$sb}/etc/nginx/sites-available/opnmanager.bak-*") ?: []) === []);
@@ -396,6 +418,93 @@ check('exit 0', $r['rc'] === 0, $r['out']);
 check('nothing changed', tree($sb) === $before);
 check('it recognises the existing installation', str_contains($r['out'], 'Existing installation found') && str_contains($r['out'], 'an administrator exists'), $r['out']);
 check('no state-changing command ran', !preg_match('/^(apt-get|useradd|chown|runuser|systemctl|visudo|nginx) /m', calls()), calls());
+
+// ===========================================================================
+group('6b. PHP security on install, upgrade and repair (3.141.0)');
+
+$git = 'git -c user.name=installer-test -c user.email=installer-test@example.invalid -c commit.gpgsign=false';
+$php = fn(string $f) => "{$state}/{$f}";
+$setRev = function (string $rev, ?string $cand = null) use ($state): void {
+    file_put_contents("{$state}/php_rev", $rev);
+    if ($cand === null) { @unlink("{$state}/php_candidate"); } else { file_put_contents("{$state}/php_candidate", $cand); }
+    foreach (['apt_fails', 'upgrade_noop', 'fpm_config_broken', 'held_php8.1-fpm'] as $f) { @unlink("{$state}/{$f}"); }
+};
+check('the remediation wrapper is installed root-owned 0755', mode("{$sb}/usr/local/sbin/opnmgr-php-remediate") === '0755'
+      && file_get_contents("{$sb}/usr/local/sbin/opnmgr-php-remediate") === file_get_contents("{$srcDir}/deploy/opnmgr-php-remediate"));
+check('its policy file exists with automatic remediation off', str_contains((string)@file_get_contents("{$sb}/etc/opnmgr/php-security.conf"), "AUTO_REMEDIATE=no"));
+check('the root auto job is in /etc/cron.d', str_contains((string)@file_get_contents("{$sb}/etc/cron.d/opnmanager-php-security"), 'opnmgr-php-remediate --auto'));
+check('no sudoers rule lets www-data run it', !str_contains(implode('', array_map('file_get_contents', glob("{$sb}/etc/sudoers.d/*") ?: [])), 'opnmgr-php-remediate'));
+
+// A vulnerable revision with the fixed one published: upgraded, configuration tested, PHP-FPM restarted.
+$setRev('8.1.2-1ubuntu2.29', '8.1.2-1ubuntu2.30');
+reset_calls();
+$r = install($common);
+$c = calls();
+check('vulnerable PHP: upgraded within the branch and the installation completes', $r['rc'] === 0 && trim((string)file_get_contents($php('php_rev'))) === '8.1.2-1ubuntu2.30', $r['out']);
+check('apt-get update, then --only-upgrade of the installed php8.1 packages keeping their configuration',
+      (bool)preg_match('/^apt-get update -q\n(.*\n)*apt-get install -y -q --only-upgrade -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-confdef php8\.1-/m', $c), $c);
+check('php-fpm8.1 -t before PHP-FPM is restarted', (bool)preg_match('/^php-fpm8\.1 -t\n(.*\n)*systemctl restart php8\.1-fpm/m', $c), $c);
+check('it reports the vulnerable revision and the fix', str_contains($r['out'], 'is vulnerable: 8.1.2-1ubuntu2.30 or later is required') || str_contains($r['out'], 'includes the required security fixes'), $r['out']);
+
+// Repeated: nothing to upgrade, nothing restarted.
+reset_calls();
+$r = install($common);
+check('idempotent: a second run on patched PHP restarts nothing', $r['rc'] === 0 && !preg_match('/^systemctl restart php/m', calls()), calls());
+
+// The fixed revision is not available: stopped before any code is deployed.
+$setRev('8.1.2-1ubuntu2.29', '8.1.2-1ubuntu2.29');
+file_put_contents("{$srcDir}/php_gate_marker.php", "<?php\n");
+inst_sh("{$git} add -A && {$git} commit -q -m marker", $srcDir);
+reset_calls();
+$r = install($common);
+check('vulnerable PHP without a fix: the installation stops', $r['rc'] !== 0 && str_contains($r['out'], 'could not be installed or verified'), $r['out']);
+check('before deploying code or running migrations', !is_file("{$T}/php_gate_marker.php") && !preg_match('/migrate\.php/', calls()), calls());
+check('the message gives the exact remediation command', str_contains($r['out'], 'opnmgr-php-remediate') && str_contains($r['out'], "apt-get install --only-upgrade 'php8.1*'"), $r['out']);
+
+// The repositories are unavailable.
+$setRev('8.1.2-1ubuntu2.29', '8.1.2-1ubuntu2.30');
+touch($php('apt_fails'));
+reset_calls();
+$r = install($common);
+check('apt fails: stopped with the remediation command', $r['rc'] !== 0 && !is_file("{$T}/php_gate_marker.php"), $r['out']);
+
+// Held packages are not upgraded (APT keeps a hold): stopped, and the hold is named.
+$setRev('8.1.2-1ubuntu2.29', '8.1.2-1ubuntu2.30');
+touch($php('held_php8.1-fpm'));
+touch($php('upgrade_noop'));
+reset_calls();
+$r = install($common);
+check('a held vulnerable package stops the installation and is named', $r['rc'] !== 0 && str_contains($r['out'], 'Held packages will not be upgraded: php8.1-fpm'), $r['out']);
+
+// A configuration that does not load: never restarted onto it.
+$setRev('8.1.2-1ubuntu2.29', '8.1.2-1ubuntu2.30');
+touch($php('fpm_config_broken'));
+reset_calls();
+$r = install($common);
+check('a PHP-FPM configuration that fails php-fpm -t is not restarted', $r['rc'] !== 0 && str_contains($r['out'], 'php-fpm8.1 -t failed') && !preg_match('/^systemctl restart php/m', calls()), $r['out']);
+
+// --skip-packages: no apt, but still verified.
+$setRev('8.1.2-1ubuntu2.29');
+reset_calls();
+$r = install(array_merge($common, ['--skip-packages']));
+check('--skip-packages with vulnerable PHP: refused, no apt-get', $r['rc'] !== 0 && str_contains($r['out'], '--skip-packages forbids') && !preg_match('/^apt-get /m', calls()), $r['out']);
+$setRev('8.1.2-1ubuntu2.30');
+reset_calls();
+$r = install(array_merge($common, ['--skip-packages']));
+check('--skip-packages with patched PHP: verified and installed, no apt-get', $r['rc'] === 0 && str_contains($r['out'], 'verifying only') && !preg_match('/^apt-get /m', calls()), $r['out']);
+check('now the marker commit is deployed', is_file("{$T}/php_gate_marker.php"));
+
+// --dry-run with vulnerable PHP: still changes nothing.
+$setRev('8.1.2-1ubuntu2.29', '8.1.2-1ubuntu2.30');
+$before = tree($sb);
+reset_calls();
+$r = install(array_merge($common, ['--dry-run']));
+check('--dry-run with vulnerable PHP: exit 0, the upgrade is only printed', $r['rc'] === 0 && str_contains($r['out'], '[dry-run] env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --only-upgrade'), $r['out']);
+check('--dry-run changed nothing and ran no apt-get', tree($sb) === $before && !preg_match('/^apt-get /m', calls()) && trim((string)file_get_contents($php('php_rev'))) === '8.1.2-1ubuntu2.29', calls());
+file_put_contents("{$sb}/etc/opnmgr/php-security.conf", "AUTO_REMEDIATE=yes\nMAINTENANCE_HOURS=01-02\n");
+$setRev('8.1.2-1ubuntu2.30');
+$r = install($common);
+check('the administrator\'s policy file is kept on a re-run', $r['rc'] === 0 && str_contains((string)file_get_contents("{$sb}/etc/opnmgr/php-security.conf"), 'AUTO_REMEDIATE=yes'), $r['out']);
 
 // ===========================================================================
 group('7. Refusals');

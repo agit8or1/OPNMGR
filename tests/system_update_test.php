@@ -71,6 +71,7 @@ function sandbox_wrapper(string $tmp, string $name, string $gitDir, string $prod
         ['/^PROD_DIR="[^"]*"$/m',                'PROD_DIR=' . escapeshellarg($prodDir)],
         ['/sudo -u administrator git /',         'git '],
         ['/sudo -u www-data \/usr\/bin\/php /', escapeshellarg(PHP_BINARY) . ' '],
+        ['/sudo -u administrator \/usr\/bin\/php /', escapeshellarg(PHP_BINARY) . ' '],
         ['/(^|\s)chown /m',                      '$1: chown '],
     ];
     foreach ($subs as [$re, $rep]) {
@@ -266,6 +267,22 @@ $s = sysupdate_parse_status(['upstream=origin/feature=x', 'head=abc1234'], 0);
 T::eq('origin/feature=x', $s['upstream'], 'a value containing = is kept whole');
 
 // ===========================================================================
+T::group('Wrapper: PHP security preflight of the pulled release (3.141.0)');
+[$rc, $out] = $wrap('php-security-preflight');
+T::ok($rc === 0 && json_decode($out, true) === ['status' => 'unavailable'], 'a checkout without the checker (a release before 3.141.0): "unavailable", exit 0');
+@mkdir("$co/scripts", 0755, true);
+file_put_contents("$co/scripts/php_security_check.php", '<?php if (!in_array("--no-store", $argv, true) || !in_array("--json", $argv, true)) { exit(9); }'
+    . ' echo json_encode(["status" => getenv("FAKE_PHPSEC") ?: "red", "summary" => "fake", "checks" => [], "remediation" => ["command" => "sudo opnmgr-php-remediate"]]);'
+    . ' exit(getenv("FAKE_PHPSEC") === "green" ? 0 : 2);');
+[$rc, $out] = $wrap('php-security-preflight');
+T::ok($rc === 2 && (json_decode($out, true)['status'] ?? '') === 'red', "the pulled release's own checker runs read-only (--no-store --json); vulnerable: exit 2 and its JSON");
+putenv('FAKE_PHPSEC=green');
+[$rc, $out] = $wrap('php-security-preflight');
+putenv('FAKE_PHPSEC');
+T::ok($rc === 0 && (json_decode($out, true)['status'] ?? '') === 'green', 'patched: exit 0');
+unlink("$co/scripts/php_security_check.php");
+
+// ===========================================================================
 T::group('Update steps and failure handling');
 
 /** Run sysupdate_run with operations that succeed unless $fail names them. */
@@ -285,6 +302,10 @@ function run_update(array $fail = [], array $over = []): array {
         'write_commit' => function ($sha) use (&$calls) { $calls[] = 'write_commit:' . $sha; return true; },
         'version'      => fn() => '9.9.9',
     ];
+    if (array_key_exists('php', $over)) {
+        // phase => result array, or null (the check could not run)
+        $ops['php_security'] = function (string $phase) use (&$calls, $over) { $calls[] = 'php:' . $phase; return $over['php'][$phase] ?? null; };
+    }
     $ok = sysupdate_run($ops, function ($step, $msg, $status) use (&$events) { $events[] = [$step, $msg, $status]; });
     $last = end($events);
     return ['ok' => $ok, 'calls' => $calls, 'events' => $events, 'done' => $last,
@@ -331,6 +352,36 @@ T::ok(in_array(['post_update', 'Post-update script completed', 'done'], $r['even
 $r = run_update(['sha' => "fatal: not a git repository\n"]);
 T::ok($r['ok'] && !preg_grep('/^write_commit/', $r['calls']), 'git-commit output that is not a hash is never written to COMMIT');
 T::eq('warn', $r['statuses']['version'], 'and is a warning');
+
+// ===========================================================================
+T::group('Update: PHP security gates (3.141.0)');
+$res = fn(string $st) => ['status' => $st, 'summary' => "PHP is {$st}", 'checks' => [], 'remediation' => ['command' => 'sudo /usr/local/sbin/opnmgr-php-remediate']];
+$r = run_update([], ['php' => ['preflight' => $res('green'), 'verify' => $res('green')]]);
+T::eq(['backup_dir', 'db_backup', 'git-stash', 'git-pull', 'php:preflight', 'sync', 'migrate', 'post_update', 'git-commit', 'write_commit:abc1234', 'php:verify'],
+      $r['calls'], 'preflight after the pull and before sync; verification last, after the deployed commit is recorded');
+T::ok($r['ok'] && $r['done'][2] === 'done', 'green before and after: complete');
+$r = run_update([], ['php' => ['preflight' => $res('red'), 'verify' => $res('green')]]);
+T::ok(!$r['ok'] && !array_intersect(['sync', 'migrate', 'php:verify', 'git-commit'], $r['calls']), 'vulnerable PHP for the new release: stopped before sync - production keeps the previous release, no migration');
+T::ok($r['done'][2] === 'error' && str_contains($r['done'][1], 'previous release'), 'and the update says so');
+T::ok((bool)array_filter($r['events'], fn($e) => $e[0] === 'php_preflight' && $e[2] === 'error' && str_contains($e[1], 'opnmgr-php-remediate')),
+      'with the exact remediation command');
+$r = run_update([], ['php' => ['preflight' => null, 'verify' => $res('green')]]);
+T::ok($r['ok'] && in_array('sync', $r['calls'], true) && $r['statuses']['php_preflight'] === 'warn',
+      'first upgrade from a release without the preflight (old wrapper): a warning, and the update goes on');
+T::ok((bool)array_filter($r['events'], fn($e) => $e[0] === 'php_preflight' && str_contains($e[1], 'install -m 0755')), 'naming how to reinstall the wrapper');
+$r = run_update([], ['php' => ['preflight' => $res('yellow'), 'verify' => $res('gray')]]);
+T::ok($r['ok'] && $r['statuses']['php_preflight'] === 'warn' && $r['statuses']['php_verify'] === 'warn' && $r['done'][2] === 'done',
+      'yellow or gray: warnings, the update completes');
+$r = run_update([], ['php' => ['preflight' => $res('green'), 'verify' => $res('red')]]);
+T::ok(!$r['ok'] && $r['done'][2] === 'error' && str_contains($r['done'][1], 'vulnerable') && in_array('write_commit:abc1234', $r['calls'], true),
+      'vulnerable after the update: not reported as success (the deployed commit is still recorded)');
+$r = run_update([], ['php' => ['preflight' => $res('green'), 'verify' => null]]);
+T::ok($r['ok'] && $r['done'][2] === 'warn' && str_contains($r['done'][1], 'could not be verified'), 'verification that could not run: complete with a warning, never a silent success');
+$r = run_update();
+T::ok(!preg_grep('/^php:/', $r['calls']), 'without the operation (an older stream endpoint) the steps are unchanged');
+$streamSrc = (string)file_get_contents(TEST_ROOT . '/api/system_update_stream.php');
+T::ok(str_contains($streamSrc, "' php-security-preflight") && str_contains($streamSrc, "scripts/php_security_check.php') . ' --json"),
+      'the stream wires both gates: the preflight through the wrapper, the verification with the deployed checker');
 
 // ===========================================================================
 T::group('Pages: permissions and CSRF never reach the wrapper');

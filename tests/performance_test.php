@@ -21,7 +21,9 @@ require_once TEST_ROOT . '/inc/crypto.php';
 // 3.103.0: 40 -> 70. The page now also loads the user's layouts, preferences, templates and the filter choices, and
 // the first data for six widgets (incidents, inventory, map, security, fleet, activity) plus the summary cards, all
 // in one request so it paints without a second round trip. Measured: 64 at 20 and at 200 firewalls.
-const PERF_DASHBOARD_MAX = 70;
+// 3.141.0: 70 -> 71. The attention list reads the stored PHP security result of the manager (one primary-key lookup
+// in settings, administrators only, independent of the fleet size). Measured: 71 at 20 and at 200 firewalls.
+const PERF_DASHBOARD_MAX = 71;
 const PERF_DASHDATA_MAX = 85;    // a full request (40 widgets, the most a layout holds); measured 71 at 20 and 200 firewalls (3.103.0)
 const PERF_FIREWALLS_MAX = 25;
 const PERF_CHECKIN_MAX = 40;

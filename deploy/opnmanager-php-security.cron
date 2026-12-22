@@ -1,0 +1,7 @@
+# OPNManager PHP security remediation (3.141.0), for /etc/cron.d (root). Does nothing unless the administrator sets
+# AUTO_REMEDIATE=yes in /etc/opnmgr/php-security.conf, and then only inside its MAINTENANCE_HOURS. The daily read-only
+# check runs as www-data from deploy/opnmanager.cron.
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+20 * * * *   root  /usr/local/sbin/opnmgr-php-remediate --auto >> /var/log/opnmgr/php-remediate.log 2>&1

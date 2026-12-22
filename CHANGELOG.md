@@ -6,6 +6,21 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.141.0
+**Released**: December 22, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.4
+
+### Added
+- **PHP security check of the manager** (`scripts/php_security_check.php`, `inc/php_security/`; System Updates > PHP security; roadmap `security.php_runtime`). Installed PHP is judged by distribution package revision (Debian ordering, checked against the real `dpkg --compare-versions`) and by the origin of the APT `Release` file it comes from, never by `PHP_VERSION`: Ubuntu 24.04's patched `8.3.6-0ubuntu0.24.04.15` is green, and a third-party package with a higher-looking version is "unable to verify". Also checked: unsupported branches and releases with advance end-of-support warnings, CLI/FPM mismatch, held packages, PHP processes started before their package was replaced, required and recommended extensions, FPM status/ping pages and risky `php.ini` settings, APT metadata age, baseline review age, and php.net release data. Status green / yellow / red / gray, with the exact remediation command.
+- **Version-controlled baseline** (`config/php_security_baseline.json`): data only, validated on load; php.net data is validated, cached with a last-known-good copy, and can be switched off (`OPNMGR_PHPSEC_OFFLINE=1`).
+- **`sudo opnmgr-php-remediate`** (`deploy/opnmgr-php-remediate`): in-branch `--only-upgrade` of the installed PHP packages and the required extension packages from the repositories APT trusts, configuration kept (`--force-confold`); refuses held packages and APT configurations that accept unsigned repositories; `php-fpm -t` before a restart; restarts PHP-FPM and the tunnel daemon only when needed; verifies; records the outcome for the page. `--dry-run`, `--check`, and `--auto` (only with `AUTO_REMEDIATE=yes` in the administrator's `/etc/opnmgr/php-security.conf`, inside its maintenance hours; off by default). www-data has no sudo rule for it.
+- **Enforcement**: `scripts/install.sh` upgrades and verifies PHP before deploying code or running migrations, on fresh installs, upgrades and repairs; red stops it; `--skip-packages` verifies without apt; `--dry-run` only prints. The in-app update runs the pulled release's own checker (`opnmgr-update-wrapper php-security-preflight`) before `sync` and the deployed checker after migrations, and reports success only when PHP is not known vulnerable; an older wrapper degrades to a warning. `scripts/deploy.sh` refuses a vulnerable PHP (`OPNMGR_DEPLOY_ALLOW_VULNERABLE_PHP=1` for an emergency rollback).
+- **Daily check** at 03:40 (migration `0085_php_security_check.sql`, `deploy/opnmanager.cron`), dashboard attention row for administrators, audit entries (`system.php_security`) and one email per new red finding, deduplicated by fingerprint.
+
+### Security
+- Baseline for the December 17, 2026 PHP security releases (8.2.37, 8.3.38, 8.4.29, 8.5.14, 8.6.1) and Ubuntu USN-9888-1 (22.04 `8.1.2-1ubuntu2.30`, 24.04 `8.3.6-0ubuntu0.24.04.15`, 26.04 `8.5.4-0ubuntu1.9`, 26.10 `8.5.9-0ubuntu2.5`), 15 CVEs. Application review against them recorded in docs/PHP_SECURITY.md: every database connection uses utf8mb4 and native prepared statements (no mysqli), no `setlocale()`, no FPM status page. The PHP update itself remains required.
+
+---
+
 ## Version 3.140.0
 **Released**: December 22, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.4
 

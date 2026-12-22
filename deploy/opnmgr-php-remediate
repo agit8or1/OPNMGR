@@ -1,0 +1,210 @@
+#!/bin/bash
+# OPNManager PHP security remediation (roadmap security.php_runtime), installed as /usr/local/sbin/opnmgr-php-remediate
+# (root:root 0755) by scripts/install.sh.
+#
+#   sudo opnmgr-php-remediate             apply the PHP security updates of the installed branch, verify, restart if needed
+#   sudo opnmgr-php-remediate --dry-run   show what would happen; changes nothing (no apt-get update either)
+#   sudo opnmgr-php-remediate --check     report only (the checker, read-only)
+#   sudo opnmgr-php-remediate --auto      for the daily root cron job: acts only when /etc/opnmgr/php-security.conf sets
+#                                         AUTO_REMEDIATE=yes and the current hour is inside its MAINTENANCE_HOURS
+#
+# Run by an administrator, the installer, or the auto job - never by the web server: www-data has no sudo rule for it.
+# It takes no package names, versions, URLs or repositories: it upgrades the PHP packages already installed for the
+# branch PHP-FPM uses, plus the extension packages OPNManager needs, from the repositories APT already trusts, with
+# signature checking left on. It never changes the PHP branch or the distribution, keeps existing configuration files
+# (--force-confold), refuses held packages and insecure APT settings, tests the FPM configuration before any restart,
+# restarts only services on a fixed list and only when needed, then verifies with scripts/php_security_check.php.
+#
+# Exit: 0 done (or nothing to do), 2 still vulnerable after remediation, 3 refused (held packages, insecure APT
+# configuration, no PHP-FPM), 5 package repositories unavailable, 6 upgrade or restart failed, 7 usage.
+#
+# OPNMGR_INSTALL_SANDBOX=<dir> is for tests only (as in scripts/install.sh): state paths go under <dir>, the root check is
+# skipped, and the commands are the stand-ins on PATH.
+
+set -uo pipefail
+umask 022
+
+SB="${OPNMGR_INSTALL_SANDBOX:-}"
+APP="${SB}/var/www/opnsense"
+[ -n "$SB" ] && [ -n "${OPNMGR_PHPREM_APP:-}" ] && APP="$OPNMGR_PHPREM_APP"
+STATE_DIR="${SB}/var/lib/opnmgr"
+RECORD="$STATE_DIR/php-remediation.json"
+CONF="${SB}/etc/opnmgr/php-security.conf"
+LOG_DIR="${SB}/var/log/opnmgr"
+export PATH="${SB:+$PATH:}/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+export DEBIAN_FRONTEND=noninteractive LC_ALL=C
+
+MODE=apply
+case "${1:-}" in
+    "") ;;
+    --dry-run) MODE=dry ;;
+    --check) MODE=check ;;
+    --auto) MODE=auto ;;
+    -h|--help) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "usage: opnmgr-php-remediate [--dry-run|--check|--auto]" >&2; exit 7 ;;
+esac
+[ $# -le 1 ] || { echo "usage: opnmgr-php-remediate [--dry-run|--check|--auto]" >&2; exit 7; }
+
+say() { printf '%s\n' "$*"; }
+log() { [ -d "$LOG_DIR" ] && printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >>"$LOG_DIR/php-remediate.log" 2>/dev/null; say "$*"; }
+
+# record <result> <message> <before> <after> <restarted...>: the outcome as data for the System Updates page.
+record() {
+    [ "$MODE" = dry ] && return 0
+    local result=$1 msg=$2 before=$3 after=$4; shift 4
+    mkdir -p "$STATE_DIR" 2>/dev/null || return 0
+    local tmp
+    tmp="$(mktemp "$STATE_DIR/.php-remediation.XXXXXX")" || return 0
+    # shellcheck disable=SC2016 # PHP code, not shell: single quotes are intended
+    php -r '$a = $argv; array_shift($a); [$res, $msg, $b, $af] = array_splice($a, 0, 4);
+            echo json_encode(["finished_at" => time(), "result" => $res, "message" => $msg, "before" => $b, "after" => $af, "restarted" => $a], JSON_UNESCAPED_SLASHES), "\n";' \
+        -- "$result" "$msg" "$before" "$after" "$@" >"$tmp" 2>/dev/null && chmod 0644 "$tmp" && mv -f "$tmp" "$RECORD"
+    rm -f "$tmp" 2>/dev/null
+}
+
+checker() { php "$APP/scripts/php_security_check.php" --no-store "$@"; }
+
+if [ -z "$SB" ] && [ "$(id -u)" -ne 0 ] && [ "$MODE" != check ]; then
+    echo "run as root: sudo $0 $*" >&2
+    exit 7
+fi
+[ -f "$APP/scripts/php_security_check.php" ] || { echo "OPNManager is not installed at $APP" >&2; exit 3; }
+
+if [ "$MODE" = check ]; then
+    checker
+    exit $?
+fi
+
+if [ "$MODE" = auto ]; then
+    AUTO_REMEDIATE=no
+    MAINTENANCE_HOURS=""
+    if [ -f "$CONF" ]; then
+        # Only these two keys, each validated; the file is never sourced.
+        AUTO_REMEDIATE="$(sed -n 's/^AUTO_REMEDIATE=\(yes\|no\)$/\1/p' "$CONF" | tail -n 1)"
+        MAINTENANCE_HOURS="$(sed -n 's/^MAINTENANCE_HOURS=\([0-9]\{1,2\}-[0-9]\{1,2\}\)$/\1/p' "$CONF" | tail -n 1)"
+    fi
+    [ "$AUTO_REMEDIATE" = yes ] || { say "automatic remediation is off ($CONF)"; exit 0; }
+    if [ -n "$MAINTENANCE_HOURS" ]; then
+        h=$((10#$(date +%H))); from=$((10#${MAINTENANCE_HOURS%-*})); to=$((10#${MAINTENANCE_HOURS#*-}))
+        if ! { [ "$from" -le "$to" ] && [ "$h" -ge "$from" ] && [ "$h" -lt "$to" ]; } \
+           && ! { [ "$from" -gt "$to" ] && { [ "$h" -ge "$from" ] || [ "$h" -lt "$to" ]; }; }; then
+            say "outside the maintenance hours $MAINTENANCE_HOURS"; exit 0
+        fi
+    fi
+    checker --quiet; rc=$?
+    [ "$rc" -eq 0 ] && { say "PHP is verified and patched; nothing to do"; exit 0; }
+    MODE=apply
+fi
+
+# --- the branch PHP-FPM serves the application with --------------------------------------------------------------
+FPM_PKGS="$(dpkg-query -W -f='${Package} ${db:Status-Abbrev}\n' 'php*-fpm' 2>/dev/null | awk '$2 ~ /^.i/ {print $1}' | grep -E '^php[0-9]+\.[0-9]+-fpm$' | sort -V | tail -n 1)"
+PV="${FPM_PKGS#php}"; PV="${PV%-fpm}"
+if ! [[ "$PV" =~ ^[0-9]+\.[0-9]+$ ]]; then
+    log "refused: no PHP-FPM package is installed (scripts/install.sh installs one)"
+    record refused "no PHP-FPM package installed" "" ""
+    exit 3
+fi
+BEFORE="$(dpkg-query -W -f='${Version}' "php$PV-fpm" 2>/dev/null)"
+log "PHP $PV, php$PV-fpm $BEFORE (mode $MODE)"
+
+# --- APT must verify signatures --------------------------------------------------------------------------------------
+if apt-config dump 2>/dev/null | grep -Eiq '^(APT::Get::AllowUnauthenticated|Acquire::AllowInsecureRepositories|Acquire::AllowDowngradeToInsecureRepositories) "(1|true|yes)"'; then
+    log "refused: APT is configured to accept unsigned or insecure repositories; fix the APT configuration first"
+    record refused "APT accepts unsigned repositories" "$BEFORE" "$BEFORE"
+    exit 3
+fi
+
+# --- held packages are the administrator's decision ------------------------------------------------------------------
+HELD="$(dpkg-query -W -f='${Package} ${db:Status-Abbrev}\n' "php$PV*" 'php-*' 2>/dev/null | awk '$2 ~ /^h/ {print $1}' | tr '\n' ' ')"
+if [ -n "$HELD" ]; then
+    log "refused: these PHP packages are held and would not be upgraded: $HELD"
+    log "release the hold first: sudo apt-mark unhold $HELD"
+    record refused "held packages: $HELD" "$BEFORE" "$BEFORE"
+    exit 3
+fi
+
+# --- what to upgrade, and what is missing -----------------------------------------------------------------------------
+INSTALLED="$(dpkg-query -W -f='${Package} ${db:Status-Abbrev}\n' "php$PV" "php$PV-*" 2>/dev/null | awk '$2 ~ /^.i/ {print $1}' | grep -E "^php${PV//./\\.}(-[a-z0-9.+-]+)?$" | tr '\n' ' ')"
+MISSING=""
+for ext in cli fpm common mysql xml gd curl mbstring intl; do
+    case " $INSTALLED " in *" php$PV-$ext "*) ;; *) MISSING="$MISSING php$PV-$ext" ;; esac
+done
+# shellcheck disable=SC2086 # word splitting of the validated package lists is intended
+set -- $INSTALLED
+APT_OPTS=(-y -q -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-confdef)
+
+if [ "$MODE" = dry ]; then
+    say "[dry-run] apt-get update"
+    say "[dry-run] apt-get install --only-upgrade ${APT_OPTS[*]} $INSTALLED"
+    [ -n "$MISSING" ] && say "[dry-run] apt-get install --no-install-recommends ${APT_OPTS[*]}$MISSING"
+    say "[dry-run] php-fpm$PV -t, then restart php$PV-fpm only if its package changed or old processes still run"
+    # shellcheck disable=SC2086
+    apt-get -s install --only-upgrade "${APT_OPTS[@]}" "$@" 2>/dev/null | grep -E '^Inst ' | sed 's/^/    would upgrade: /'
+    checker --quiet; rc=$?
+    say "current verdict: exit $rc (0 green, 1 yellow, 2 red, 3 gray)"
+    exit 0
+fi
+
+mkdir -p "$STATE_DIR" "$LOG_DIR" 2>/dev/null
+if ! apt-get update -q >/dev/null 2>"$STATE_DIR/.apt-update.err"; then
+    log "the package repositories could not be refreshed: $(tail -n 3 "$STATE_DIR/.apt-update.err" 2>/dev/null | tr '\n' ' ')"
+    record failed "package repositories unavailable (apt-get update failed)" "$BEFORE" "$BEFORE"
+    rm -f "$STATE_DIR/.apt-update.err"
+    exit 5
+fi
+rm -f "$STATE_DIR/.apt-update.err"
+
+if ! apt-get install --only-upgrade "${APT_OPTS[@]}" "$@"; then
+    log "the PHP package upgrade failed (see apt output above); PHP-FPM was not restarted"
+    record failed "apt-get install --only-upgrade failed" "$BEFORE" "$(dpkg-query -W -f='${Version}' "php$PV-fpm" 2>/dev/null)"
+    exit 6
+fi
+if [ -n "$MISSING" ]; then
+    # shellcheck disable=SC2086
+    apt-get install --no-install-recommends "${APT_OPTS[@]}" $MISSING || log "warning: could not install$MISSING"
+fi
+AFTER="$(dpkg-query -W -f='${Version}' "php$PV-fpm" 2>/dev/null)"
+
+# --- restart only when needed, after the configuration test -------------------------------------------------------
+NEED_RESTART=0
+[ "$AFTER" != "$BEFORE" ] && NEED_RESTART=1
+# shellcheck disable=SC2016 # PHP code, not shell
+if checker --json 2>/dev/null | php -r '$r = json_decode(stream_get_contents(STDIN), true);
+        foreach ((array)($r["checks"] ?? []) as $c) { if ($c["id"] === "processes" && $c["status"] !== "green") { exit(0); } } exit(1);'; then
+    NEED_RESTART=1
+fi
+RESTARTED=()
+if [ "$NEED_RESTART" = 1 ]; then
+    if ! "php-fpm$PV" -t >/dev/null 2>&1; then
+        log "php-fpm$PV -t failed: the configuration does not load; PHP-FPM was NOT restarted (it keeps running the old code)"
+        record failed "php-fpm$PV -t failed; not restarted" "$BEFORE" "$AFTER"
+        exit 6
+    fi
+    for svc in "php$PV-fpm" opnsense-tunnel-daemon; do
+        systemctl cat "$svc" >/dev/null 2>&1 || continue
+        if systemctl restart "$svc" && systemctl is-active --quiet "$svc"; then
+            RESTARTED+=("$svc")
+        else
+            log "restart of $svc failed: systemctl status $svc"
+            record failed "restart of $svc failed" "$BEFORE" "$AFTER" "${RESTARTED[@]}"
+            exit 6
+        fi
+    done
+    log "restarted: ${RESTARTED[*]}"
+fi
+
+# --- verify --------------------------------------------------------------------------------------------------------
+checker; rc=$?
+if [ "$rc" -eq 2 ]; then
+    log "PHP is still vulnerable after remediation (see above): the fixed packages may not be published for this release yet"
+    record failed "still vulnerable after remediation" "$BEFORE" "$AFTER" "${RESTARTED[@]}"
+    exit 2
+fi
+if [ "$AFTER" = "$BEFORE" ] && [ "${#RESTARTED[@]}" -eq 0 ]; then
+    log "nothing to do: php$PV-fpm $AFTER is current"
+    record nothing_to_do "php$PV-fpm $AFTER already current" "$BEFORE" "$AFTER"
+else
+    log "done: php$PV-fpm $BEFORE -> $AFTER"
+    record ok "php$PV-fpm $BEFORE -> $AFTER" "$BEFORE" "$AFTER" "${RESTARTED[@]}"
+fi
+exit 0

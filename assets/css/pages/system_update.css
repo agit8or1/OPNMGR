@@ -23,3 +23,13 @@
 .progress-step.failed { border-left-color: var(--cs-color-status-danger-graphic); color: var(--cs-color-status-danger-text); }
 .progress-step.warned { border-left-color: var(--cs-color-status-warning-graphic); color: var(--cs-color-status-warning-text); }
 .update-progress-bar { transition: width 0.3s ease; }
+/* PHP security (3.141.0): the status strip takes the status colour at its edge; green verified, yellow attention,
+   red vulnerable, gray unable to verify. */
+.phpsec-status { padding: 0.75rem 1rem; border-radius: var(--cs-radius-md); border-left: var(--cs-border-width-indicator) solid var(--cs-color-border-subtle); background: var(--cs-color-bg-sunken); color: var(--cs-color-text-primary); }
+.phpsec-green  { border-left-color: var(--cs-color-status-success-graphic); }
+.phpsec-yellow { border-left-color: var(--cs-color-status-warning-graphic); }
+.phpsec-red    { border-left-color: var(--cs-color-status-danger-graphic); }
+.phpsec-gray   { border-left-color: var(--cs-color-text-muted); }
+.phpsec-checks .list-group-item { background: transparent; color: var(--cs-color-text-secondary); border-color: var(--cs-color-border-subtle); }
+.phpsec-cmd { background: var(--cs-color-bg-sunken); color: var(--cs-color-text-primary); padding: 0.5rem 0.75rem; border-radius: var(--cs-radius-sm); white-space: pre-wrap; word-break: break-all; font-size: var(--cs-font-size-sm); }
+.phpsec details > summary { cursor: pointer; color: var(--cs-color-text-primary); }
