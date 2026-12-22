@@ -1,5 +1,16 @@
 [
     {
+        "version": "3.139.0",
+        "date": "2026-12-22",
+        "type": "minor",
+        "title": "Launch for pfSense",
+        "changes": [
+            "NEW: Launch and Open firewall work on pfSense: an on-demand SSH tunnel to the pfSense web GUI. The manager's key for root is kept in config.xml, where pfSense keeps it, so it survives reboots. The web GUI protocol and port are read from the configuration backup",
+            "NEW: The first Launch on a newly enrolled firewall creates and installs its SSH key through the agent, and Launch works after the next check-in. Before this, nothing gave a new firewall its first key",
+            "CHANGED: The Launch and Open firewall buttons follow the platform's remote-tunnel capability. Where it is not available, the button is disabled with the reason instead of failing"
+        ]
+    },
+    {
         "version": "3.138.2",
         "date": "2026-12-22",
         "type": "patch",

@@ -41,6 +41,40 @@ function is_tunnel_active($port) {
     return tunnel_ssh_pids((int) $port) !== [];
 }
 
+/**
+ * pfSense (3.139.0): the web GUI's protocol and port come from its configuration backup, so web_port is never a guess
+ * (the first pfSense served HTTP on 80 while web_port said 443). HTTPS on a port other than 443 cannot be proxied yet
+ * (the tunnel speaks HTTPS only to 443), so it is refused with the reason. Updates $firewall['web_port'].
+ *
+ * @return string|null an error to show, or null to go on
+ */
+function tunnel_sync_pfsense_webgui(?array $platform_fw, array &$firewall): ?string {
+    if (($platform_fw['platform_family'] ?? '') !== 'pfsense') {
+        return null;
+    }
+    $wg = firewall_webgui_from_backup((int)$firewall['id']);
+    if ($wg === null) {
+        return 'The web GUI address is read from the configuration backup, and there is none yet: create a backup first';
+    }
+    if ($wg['protocol'] === 'https' && $wg['port'] !== 443) {
+        return "The pfSense web GUI uses HTTPS on port {$wg['port']}; the tunnel supports HTTPS on 443 or HTTP on any port";
+    }
+    if ((int)($firewall['web_port'] ?? 0) !== $wg['port']) {
+        db()->prepare('UPDATE firewalls SET web_port = ? WHERE id = ?')->execute([$wg['port'], (int)$firewall['id']]);
+        $firewall['web_port'] = $wg['port'];
+    }
+    return null;
+}
+
+/** No key yet (a newly enrolled firewall): create one and have the agent install it; the next Launch works. */
+function tunnel_first_key_message(array $firewall): string {
+    $prov = provision_ssh_key_async($firewall['id']);
+    $every = max(60, (int)($firewall['checkin_interval'] ?? 120));
+    return $prov['success']
+        ? 'Preparing remote access: the firewall installs the manager\'s SSH key at its next check-in (within about ' . (int)ceil($every / 60) . ' minutes). Try again then.'
+        : 'SSH key setup failed: ' . ($prov['error'] ?? 'unknown error');
+}
+
 function start_tunnel($firewall, $duration_minutes = 30) {
     $firewall_id = $firewall['id'];
 
@@ -54,6 +88,10 @@ function start_tunnel($firewall, $duration_minutes = 30) {
                                    : ['allowed' => false, 'reason' => 'Firewall not found'];
     if (!$tunnel_allowed['allowed']) {
         return ['success' => false, 'error' => 'Remote tunnel not available: ' . $tunnel_allowed['reason']];
+    }
+    $webgui_error = tunnel_sync_pfsense_webgui($platform_fw, $firewall);
+    if ($webgui_error !== null) {
+        return ['success' => false, 'error' => $webgui_error];
     }
     $hostname = $firewall['hostname'];
     $ip = firewall_ssh_host($firewall);   // WAN, else LAN (3.108.2); manage_ssh_keys.php loads inc/ssh_host.php
@@ -87,6 +125,9 @@ function start_tunnel($firewall, $duration_minutes = 30) {
     
     // Ensure SSH key exists and is valid (non-blocking mode - don't wait for agent)
     $key_result = ensure_ssh_key($firewall_id, false, false);  // force_regenerate=false, allow_blocking=false
+    if (!$key_result['success'] && empty($firewall['ssh_private_key'])) {
+        return ['success' => false, 'error' => tunnel_first_key_message($firewall)];
+    }
     if (!$key_result['success']) {
         return ['success' => false, 'error' => 'SSH key setup failed: ' . ($key_result['error'] ?? 'Unknown error')];
     }

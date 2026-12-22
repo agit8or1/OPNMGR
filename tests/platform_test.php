@@ -109,7 +109,7 @@ $c = platform_capabilities($ce);
 T::eq('untested', $c['service.control']['state'], 'pfSense CE service control is implemented but untested');
 T::eq('unsupported', $c['firmware.install']['state'], 'pfSense firmware install is explicitly unsupported');
 T::ok(str_contains($c['firmware.install']['reason'], 'pfSense-upgrade'), 'with a specific explanation');
-T::eq('unsupported', $c['remote.tunnel']['state'], 'pfSense remote tunnel is unsupported, with reason');
+T::eq('untested', $c['remote.tunnel']['state'], 'pfSense remote tunnel is implemented (3.139.0), untested until validated');
 T::eq('untested', $c['config.restore']['state'], 'CE restore is untested (probe present)');
 
 $c = platform_capabilities($plus);
@@ -266,5 +266,21 @@ T::ok(str_contains($t, 'Up to date') && !str_contains($t, 'checked'), 'checked j
 $t = fd_tile_platform(['platform_family' => 'opnsense', 'opnsense_version' => '26.7', 'updates_available' => 0, 'last_update_check' => date('Y-m-d H:i:s', time() - 9 * 86400)]);
 T::ok(str_contains($t, 'Up to date') && str_contains($t, '9 days ago'), 'an old check says how old it is');
 T::ok(str_contains(fd_tile_platform(['updates_available' => 1, 'opnsense_version' => '26.7', 'last_update_check' => null]), 'Update available'), 'an available update is shown');
+
+
+T::group('pfSense Launch (3.139.0)');
+$pk = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIK0wmN/Cr3JXqmLW7u+g9pTh+wyqDHpSQEIQczXkVx9q firewall-1-auto';
+$kc = OpnmgrPfsenseAdapter::pfsenseAuthorizedKeyCommand($pk);
+T::ok(is_string($kc) && str_contains($kc, 'config_set_path("system/user/{$i}/authorizedkeys"') && str_contains($kc, 'local_user_set')
+    && str_contains($kc, 'write_config('), 'the pfSense key install writes config.xml (pfSense rewrites authorized_keys from it)');
+T::ok(str_contains($kc, '$u["uid"]') && !str_contains($kc, '"name"] ?? "") !== "root"'), 'root is the uid 0 user (pfSense has no user named root)');
+T::ok(str_ends_with($kc, escapeshellarg($pk)), 'the key is a separate, quoted argument');
+T::eq(null, OpnmgrPfsenseAdapter::pfsenseAuthorizedKeyCommand("ssh-ed25519 AAAA'; rm -rf /"), 'anything but one public key line is refused');
+T::ok(str_contains((string)platform_adapter('pfsense')->buildAction('ssh_host_keys', []), '/etc/ssh/ssh_host_'), 'host key fingerprints from /etc/ssh');
+$tun = (string)file_get_contents(TEST_ROOT . '/scripts/manage_ssh_tunnel.php');
+T::ok(str_contains($tun, 'firewall_webgui_from_backup(') && str_contains($tun, 'provision_ssh_key_async('),
+    'Launch derives the pfSense web GUI port from the backup and gives a new firewall its first key');
+require_once TEST_ROOT . '/inc/ssh_host.php';
+T::ok(function_exists('firewall_webgui_from_backup'), 'web GUI reader present');
 
 exit(T::summary());
