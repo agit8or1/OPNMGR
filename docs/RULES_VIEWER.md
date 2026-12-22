@@ -65,7 +65,9 @@ legacy, pfSense) and the sanitized OPNsense 26.7 configurations in `tests/fixtur
 
 `rules_edit.php` (roadmap `policy.rules_editor`) changes one OPNsense filter rule at a time: **add**, **edit**,
 **enable/disable**, **delete** and **move**, in the current (MVC) section and in the legacy `<filter>` section.
-NAT rules are not edited. pfSense is not supported: its rules stay read-only, and the page says so.
+NAT rules are not edited. pfSense (3.140.0): rules of the `<filter>` section are edited like OPNsense legacy rules, addressed by their
+`<tracker>`; a new rule gets a fresh tracker and a `<created>` stamp and no XML attribute (pfSense's parser drops attributes, so a
+uuid would not survive the firewall's next write).
 
 Nothing is written to a firewall from this page. A change is:
 

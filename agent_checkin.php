@@ -114,7 +114,9 @@ if ($command_id > 0 && !empty($command_status)) {
         if ($cmd_row && ($cmd_row['action'] ?? '') === 'install_updates') {
             $outcome = interpret_update_result((string)$command_result);
 
-            if (!$outcome['known']) {
+            if (!empty($outcome['started'])) {
+                $verdict = 'started';
+            } elseif (!$outcome['known']) {
                 $verdict = 'unconfirmed';
             } else {
                 $verdict = $outcome['ok'] ? 'success' : 'failed';

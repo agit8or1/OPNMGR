@@ -98,7 +98,9 @@ try {
     // record anywhere, the agent ran it with nohup and never reported a result,
     // and the UI had nothing to show. The update worked; there was simply no
     // evidence of it, which is indistinguishable from failure.
-    $built = build_structured_command('install_updates', [], platform_firewall((int)$firewall_id));
+    $pfw = platform_firewall((int)$firewall_id);
+    $os_label = $pfw && platform_adapter($pfw)->family() === 'pfsense' ? 'pfSense' : 'OPNsense';
+    $built = build_structured_command('install_updates', [], $pfw);
     if (!$built['ok']) {
         echo json_encode(['success' => false, 'message' => $built['error']]);
         exit;
@@ -107,7 +109,7 @@ try {
     $queued = queue_firewall_command(
         $firewall_id,
         $built['command'],
-        sprintf('OPNsense update (%s) requested from the firewall list', $update_type),
+        sprintf('%s update (%s) requested from %s', $os_label, $update_type, ($input['source'] ?? '') === 'details' ? 'the firewall page' : 'the firewall list'),
         [
             'is_raw'     => false,
             'action'     => 'install_updates',
@@ -124,7 +126,7 @@ try {
     db()->prepare('UPDATE firewalls SET last_update_attempt_at = NOW(), last_update_result = "dispatched" WHERE id = ?')
         ->execute([$firewall_id]);
 
-    log_info('firewall', "OPNsense update queued for {$firewall['hostname']} (type: {$update_type}, command #{$queued['command_id']})",
+    log_info('firewall', "{$os_label} update queued for {$firewall['hostname']} (type: {$update_type}, command #{$queued['command_id']})",
         $_SESSION['user_id'] ?? null, $firewall_id, [
             'action'     => 'update_queued',
             'admin_user' => $_SESSION['username'] ?? 'unknown',

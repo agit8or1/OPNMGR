@@ -532,6 +532,14 @@ if (!function_exists('policy_rule_edit_ops')) {
         if ($v['log']) { $fields['log'] = ''; }
         if (!$v['enabled']) { $fields['disabled'] = '1'; }
         $fields['descr'] = $v['description'];
+        // pfSense (3.140.0) keeps no XML attributes - its parser drops them, so a uuid would be gone after the firewall's
+        // next write - and names its rules by <tracker>. A new pfSense rule is referenced as tracker:N, as pfSense's GUI
+        // makes them, with the same <created> stamp.
+        if (preg_match('/^tracker:(\d{1,12})$/', $ref, $m)) {
+            $fields['tracker'] = $m[1];
+            $fields['created'] = ['time' => (string)time(), 'username' => 'OPNManager'];
+            return policy_dom_build($doc, 'rule', $fields, [], $indent, $unit);
+        }
         return policy_dom_build($doc, 'rule', $fields, ['uuid' => $ref], $indent, $unit);
     }
 

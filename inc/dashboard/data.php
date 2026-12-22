@@ -88,12 +88,7 @@ if (!class_exists('DashCtx')) {
                     error_log('dashboard fleet: ' . $e->getMessage());
                     throw $e;
                 }
-                $latest = '';
-                foreach ($rows as $r) {
-                    if (!empty($r['current_version']) && $r['current_version'] !== 'Unknown' && version_compare($r['current_version'], $latest, '>')) {
-                        $latest = $r['current_version'];
-                    }
-                }
+                $latest = healthLatestOpnsenseVersion($rows);
                 $out = [];
                 foreach ($rows as $r) {
                     $r['id'] = (int)$r['id'];
@@ -599,8 +594,8 @@ if (!function_exists('dashboard_data')) {
                 $q->execute($ids);
                 foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $s) { $state[(int)$s['firewall_id']][(int)$s['template_id']] = $s['compliance']; }
             }
-            $labels = ['compliant' => ['Match', 'success'], 'exception' => ['Match (exception)', 'success'], 'drifted' => ['Drifted', 'warning'],
-                       'pending' => ['Not applied yet', 'info'], 'conflict' => ['Conflict', 'danger'], 'invalid' => ['Invalid', 'danger'], 'unknown' => ['Unknown', 'neutral']];
+            require_once __DIR__ . '/../security/compliance_label.php';
+            $labels = array_combine($complianceStates = ['compliant', 'exception', 'drifted', 'pending', 'conflict', 'invalid', 'unknown'], array_map('security_compliance_label', $complianceStates));
             foreach ($map as $fid => $p) {
                 if (!$p) { $out[$fid] = null; continue; }
                 $st = $state[$fid][(int)$p['template_id']] ?? 'unknown';

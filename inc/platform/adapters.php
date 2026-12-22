@@ -228,7 +228,8 @@ final class OpnmgrPfsenseAdapter extends OpnmgrBaseAdapter {
             'service_start'   => self::SVC . 'start '   . escapeshellarg($p['service']),
             'service_stop'    => self::SVC . 'stop '    . escapeshellarg($p['service']),
             'gateway_status'  => '/usr/local/sbin/pfSsh.php playback gatewaystatus',
-            'check_updates'   => '/usr/local/sbin/pfSense-upgrade -c 2>&1; echo "OPNMGR_UPDATE_CHECK_EXIT=$?"',
+            'check_updates'   => self::pfsenseCheckUpdates(),
+            'install_updates' => self::pfsenseInstallUpdates(),
             'vpn_status'      => match ($p['vpn_type']) {
                 'wireguard' => '/usr/local/bin/wg show all',
                 'ipsec'     => '/usr/local/sbin/swanctl --list-sas',
@@ -280,11 +281,40 @@ final class OpnmgrPfsenseAdapter extends OpnmgrBaseAdapter {
         return '/usr/local/bin/php -r ' . escapeshellarg($php) . ' ' . escapeshellarg($publicKey);
     }
 
+    /**
+     * Check for a firmware update now (3.140.0). pfSense-upgrade -c exits 0 even when it cannot reach the repository
+     * (seen on the lab VM without WAN), so the outcome is read from its words, as the collector does. A conclusive answer
+     * replaces the collector's cached check (state dir /var/db/opnmgr), so the next check-in reports it instead of a
+     * result up to six hours old.
+     */
+    public static function pfsenseCheckUpdates(): string {
+        return 'F=/var/db/opnmgr/firmware_check.txt; mkdir -p /var/db/opnmgr; '
+             . '/usr/local/sbin/pfSense-upgrade -c > "$F.tmp" 2>&1; cat "$F.tmp"; '
+             . 'if grep -Eq ' . escapeshellarg('is available|up to date') . ' "$F.tmp"; then mv -f "$F.tmp" "$F"; echo "OPNMGR_UPDATE_CHECK=ok"; '
+             . 'else rm -f "$F.tmp"; echo "OPNMGR_UPDATE_CHECK=failed"; fi';
+    }
+
+    /**
+     * Install a firmware update (3.140.0). pfSense-upgrade -y (non-interactive; flags read from pfSense-upgrade -h on CE
+     * 2.9.2) upgrades and then reboots, which can take longer than the agent's 300 s command limit and would cut the
+     * report short, so: check first (output, not exit code - see pfsenseCheckUpdates), and only when a new version is
+     * reported start the upgrade detached and say so. "Up to date" and a failed check are reported with an
+     * OPNMGR_UPDATE_EXIT marker; a started upgrade has none (OPNMGR_UPDATE_STARTED), and the version the firewall
+     * reports after its reboot is the evidence.
+     */
+    public static function pfsenseInstallUpdates(): string {
+        return 'LOG=/cf/conf/opnmanager_update.log; : >"$LOG" 2>/dev/null; '
+             . 'CHK=$(/usr/local/sbin/pfSense-upgrade -c 2>&1); printf \'%s\\n\' "$CHK" >>"$LOG"; '
+             . 'case "$CHK" in '
+             . '*" is available"*) /usr/sbin/daemon -f /usr/local/sbin/pfSense-upgrade -y -l /cf/conf/upgrade_log.txt; '
+             . 'echo "OPNMGR_UPDATE_STARTED" | tee -a "$LOG"; echo "pfSense-upgrade -y started in the background; the firewall reboots when it finishes (log /cf/conf/upgrade_log.txt)";; '
+             . '*"up to date"*) echo "OPNMGR_UPDATE_EXIT=0" | tee -a "$LOG"; echo "Nothing to install: pfSense reports it is up to date";; '
+             . '*) echo "OPNMGR_UPDATE_EXIT=1" | tee -a "$LOG"; echo "The update check failed, so nothing was installed";; '
+             . 'esac; echo "--- pfSense-upgrade -c ---"; printf \'%s\\n\' "$CHK" | tail -n 40';
+    }
+
     public function unsupportedReason(string $action): string {
         return match ($action) {
-            'install_updates' => 'Firmware installation on pfSense is not implemented: pfSense-upgrade is '
-                . 'distributed outside the pfSense source tree and its non-interactive flags have not been '
-                . 'verified against a lab device. Use the pfSense GUI (System > Update).',
             'vpn_restart' => 'Restarting OpenVPN on pfSense needs the instance id (svc restart openvpn server <id>); '
                 . 'whole-service restart is not offered.',
             default => parent::unsupportedReason($action),
@@ -293,7 +323,8 @@ final class OpnmgrPfsenseAdapter extends OpnmgrBaseAdapter {
 
     public function capabilityImplementation(string $capability, array $firewall): array {
         return match ($capability) {
-            'firmware.install' => ['implemented' => false, 'reason' => $this->unsupportedReason('install_updates')],
+            'firmware.install' => ['implemented' => true,
+                                   'reason' => 'pfSense-upgrade -c, then pfSense-upgrade -y detached when a new version is reported (it reboots when done)'],
             'config.restore'   => ['implemented' => true,
                                    'reason' => 'config_restore() from config.lib.inc (takes the config lock, keeps a backup)',
                                    'requires_probe' => 'pfsense_config_restore'],

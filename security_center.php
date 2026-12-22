@@ -89,8 +89,8 @@ try {
     $vulns = vulns_summary(array_map(fn($r) => (int)$r['id'], $secRows));
 } catch (Throwable $e) {}
 $drifted = count(array_filter($compliance, fn($c) => in_array($c, ['drifted', 'conflict', 'invalid'], true)));
-$complianceLabel = ['compliant' => ['Match', 'success'], 'exception' => ['Match (exception)', 'success'], 'drifted' => ['Drifted', 'warning'],
-                    'pending' => ['Not applied yet', 'info'], 'conflict' => ['Conflict', 'danger'], 'invalid' => ['Invalid', 'danger'], 'unknown' => ['Unknown', 'neutral']];
+require_once __DIR__ . '/inc/security/compliance_label.php';
+$complianceLabel = array_combine($complianceStates = ['compliant', 'exception', 'drifted', 'pending', 'conflict', 'invalid', 'unknown'], array_map('security_compliance_label', $complianceStates));
 $canProtect = can('security.profiles');
 // Worst first: at risk, then without a profile, then by score.
 usort($secRows, fn($a, $b) => [-(int)in_array($a['band'], ['high', 'critical'], true), $a['profile'] !== null, -(int)$a['score'], $a['hostname']]

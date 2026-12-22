@@ -9,7 +9,7 @@
  * Nothing here changes a firewall. The view is as current as the last backup.
  * Access matches configuration search (config.search) plus the firewall's
  * customer scope. Users who may plan policy deployments (template.manage) get
- * links to the rule editor (rules_edit.php, OPNsense only), which plans every
+ * links to the rule editor (rules_edit.php, OPNsense and pfSense), which plans every
  * change through the policy pipeline.
  */
 require_once __DIR__ . '/inc/bootstrap.php';
@@ -95,8 +95,8 @@ $stateCell = function (array $r): string {
     return $r['enabled'] ? '' : ' <span class="badge text-bg-secondary">disabled</span>';
 };
 
-// Rule editor links (policy.rules_editor): OPNsense only, for users who may plan deployments.
-$canEdit = $full['ok'] && $full['platform'] === 'opnsense' && can('template.manage');
+// Rule editor links (policy.rules_editor): OPNsense and pfSense (3.140.0), for users who may plan deployments.
+$canEdit = $full['ok'] && in_array($full['platform'], ['opnsense', 'pfsense'], true) && can('template.manage');
 $editRef = fn(array $r): string => $r['section'] === 'legacy' && ctype_digit($r['id']) ? 'tracker:' . $r['id'] : $r['id'];
 
 $filterCount = $full['ok'] ? count($full['filter']) : 0;
@@ -131,8 +131,7 @@ include __DIR__ . '/inc/header.php';
   From configuration backup #<?= (int)$full['backup']['id'] ?> taken <strong><?= $h($full['backup_at']) ?></strong>
   (<?= $h($full['platform'] === 'pfsense' ? 'pfSense' : 'OPNsense') ?>). This reflects the last backup, not the live state of the firewall:
   changes made since then are not shown.
-  <?php if ($canEdit): ?>Filter rule changes are planned against this backup and reach the firewall only after approval, through the policy deployment page.
-  <?php elseif ($full['platform'] === 'pfsense'): ?>Editing rules is not supported on pfSense; this view is read-only.<?php endif; ?>
+  <?php if ($canEdit): ?>Filter rule changes are planned against this backup and reach the firewall only after approval, through the policy deployment page.<?php endif; ?>
 </div>
 <?php if (!empty($fw['platform_family']) && $fw['platform_family'] !== $full['platform']): ?>
 <div class="alert alert-warning" role="alert">The firewall is recorded as <?= $h($fw['platform_family']) ?>, but the backup is a <?= $h($full['platform']) ?> configuration.</div>
