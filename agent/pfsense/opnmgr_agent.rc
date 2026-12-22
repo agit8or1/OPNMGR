@@ -15,7 +15,9 @@ case "$1" in
         if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
             echo "opnmgr_agent already running"; exit 0
         fi
-        /usr/sbin/daemon -r -R 15 -P "$PIDFILE" -p "$CHILDPID" -T opnmgr_agent /bin/sh "$AGENT"
+        # -f: detach from the caller's stdin/stdout/stderr. Without it the installer's "fetch ... | sh" over SSH never
+        # returned, because the agent held the session's descriptors (first real pfSense, 2.9.2).
+        /usr/sbin/daemon -f -r -R 15 -P "$PIDFILE" -p "$CHILDPID" -T opnmgr_agent /bin/sh "$AGENT"
         echo "opnmgr_agent started"
         ;;
     stop)

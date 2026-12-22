@@ -72,6 +72,7 @@ lo0: flags=1008049<UP,LOOPBACK,RUNNING,MULTICAST,LOWER_UP> metric 0 mtu 16384
 TXT;
 pfcol_tool($pfcol_dir, 'ifconfig', [
     'vtnet0' => "vtnet0: flags=1008843<UP,BROADCAST,RUNNING> metric 0 mtu 1500\n\tinet 198.51.100.10 netmask 0xffffff00 broadcast 198.51.100.255",
+    'vtnet1' => "vtnet1: flags=1008843<UP,BROADCAST,RUNNING> metric 0 mtu 1500\n\tinet 192.168.60.7 netmask 0xffffff00 broadcast 192.168.60.255",
     '*'      => $pfcol_ifconfig_all,
 ]);
 pfcol_tool($pfcol_dir, 'sysctl', [
@@ -81,6 +82,8 @@ pfcol_tool($pfcol_dir, 'sysctl', [
     '-n vm.stats.vm.v_inactive_count' => '50000',
     '-n vm.stats.vm.v_laundry_count'  => '12144',
     '-n hw.pagesize'                  => '4096',
+    '-n kern.cp_time'                 => '1000 0 500 100 8400',
+    '-n hw.ncpu'                      => '4',
 ]);
 pfcol_tool($pfcol_dir, 'df', "Filesystem 1024-blocks Used Avail Capacity Mounted on\n/dev/gpt/rootfs 20971520 5242880 15728640 25% /");
 pfcol_tool($pfcol_dir, 'netstat', "Name    Mtu Network       Address              Ipkts Ierrs Idrop     Ibytes    Opkts Oerrs     Obytes  Coll\nvtnet0 1500 <Link#1>      52:54:00:aa:bb:cc  123456     0     0  987654321    65432     0  123456789     0\nvtnet0    - 198.51.100.0/ 198.51.100.10         10     -     -        800       12     -       1000     -");
@@ -111,6 +114,7 @@ $pfcol_config = [
 ];
 file_put_contents("{$pfcol_dir}/inc/config.inc", '<?php
 $config = ' . var_export($pfcol_config, true) . ';
+if (getenv("PFCOL_LAN_DHCP") === "1") { $config["interfaces"]["lan"] = ["if" => "vtnet1", "ipaddr" => "dhcp"]; }
 if (getenv("PFCOL_CONFIG_GET_PATH") === "1") {
     function config_get_path(string $path, $default = null) {
         global $config;
@@ -323,5 +327,42 @@ $cache2 = "{$pfcol_dir}/audit2/pkg_audit.json";
 T::eq([], $v4['health']['vulns']['packages'] ?? null, 'a clean audit is an explicit empty list');
 [$v5] = pfcol_run($pfcol_dir, [], ['OPNMGR_AUDIT_FILE' => "{$pfcol_dir}/none/pkg_audit.json", 'OPNMGR_AUDIT_NO_REFRESH' => '1']);
 T::ok(!array_key_exists('vulns', $v5['health'] ?? []), 'no result yet: the section is omitted (unknown), never reported as clean');
+
+
+T::group('pfSense agent 1.0.4: DHCP LAN, CPU, resolver, package and firmware updates');
+$st = "{$pfcol_dir}/state";
+@mkdir($st, 0700, true);
+pfcol_tool($pfcol_dir, 'drill', ['*' => ";; ->>HEADER<<- opcode: QUERY, rcode: NOERROR, id: 1\n;; Query time: 7 msec"]);
+[$d1] = pfcol_run($pfcol_dir, [], ['PFCOL_LAN_DHCP' => '1', 'OPNMGR_STATE_DIR' => $st, 'OPNMGR_NO_BG_REFRESH' => '1']);
+T::eq(['192.168.60.7', '255.255.255.0', '192.168.60.0'], [$d1['lan_ip'] ?? null, $d1['lan_netmask'] ?? null, $d1['lan_network'] ?? null],
+    'a DHCP LAN is read from its interface (config holds "dhcp")');
+T::ok(is_file("{$st}/cpu_state.json"), 'cpu: the kern.cp_time sample is kept for the next check-in');
+pfcol_tool($pfcol_dir, 'sysctl', [
+    '-n vm.loadavg' => '{ 0.52 0.40 0.31 }', '-n hw.physmem' => '4294967296', '-n vm.stats.vm.v_active_count' => '100000',
+    '-n vm.stats.vm.v_inactive_count' => '50000', '-n vm.stats.vm.v_laundry_count' => '12144', '-n hw.pagesize' => '4096',
+    '-n kern.cp_time' => '1600 0 800 100 9500', '-n hw.ncpu' => '4']);
+[$d2] = pfcol_run($pfcol_dir, [], ['OPNMGR_STATE_DIR' => $st, 'OPNMGR_NO_BG_REFRESH' => '1']);
+T::eq([45.0, 4], [(float)($d2['health']['cpu']['percent'] ?? -1), $d2['health']['cpu']['cores'] ?? null], 'cpu: busy share between two kern.cp_time samples (900 of 2000 ticks), 4 cores');
+T::eq([true, 7], [$d2['health']['dns']['ok'] ?? null, $d2['health']['dns']['ms'] ?? null], 'dns: the local resolver answered, timed');
+pfcol_tool($pfcol_dir, 'drill', ['*' => ";; ->>HEADER<<- opcode: QUERY, rcode: SERVFAIL, id: 1\n;; Query time: 1 msec"]);
+[$d3] = pfcol_run($pfcol_dir, [], ['OPNMGR_STATE_DIR' => $st, 'OPNMGR_NO_BG_REFRESH' => '1']);
+T::eq(false, $d3['health']['dns']['ok'] ?? null, 'dns: SERVFAIL (no upstream) is reported as failing');
+T::ok(!array_key_exists('packages', $d3['health'] ?? []) && !array_key_exists('updates_available', $d3), 'no package or firmware check yet: both unknown');
+file_put_contents("{$st}/pkg_upgrade.txt", "Updating pfSense repository catalogue...\nThe following 2 package(s) will be affected:\n\nInstalled packages to be UPGRADED:\n\tcurl: 8.10.0 -> 8.11.1\n\tsudo: 1.9.15 -> 1.9.16\n\nNumber of packages to be upgraded: 2\n");
+file_put_contents("{$st}/firmware_check.txt", ">>> Updating repositories metadata... done.\n2.9.3 version of pfSense is available\n");
+[$d4] = pfcol_run($pfcol_dir, [], ['OPNMGR_STATE_DIR' => $st, 'OPNMGR_NO_BG_REFRESH' => '1']);
+T::eq(['curl', 'sudo'], array_column($d4['health']['packages']['packages'] ?? [], 'name'), 'packages: pending upgrades from the cached pkg upgrade -n');
+T::eq([true, '2.9.3'], [$d4['updates_available'] ?? null, $d4['available_version'] ?? null], 'firmware: an available version from pfSense-upgrade -c');
+T::ok(is_int($d4['updates_checked_at'] ?? null), 'firmware: with the time it was checked');
+file_put_contents("{$st}/firmware_check.txt", "Your system is up to date\n");
+[$d5] = pfcol_run($pfcol_dir, [], ['OPNMGR_STATE_DIR' => $st, 'OPNMGR_NO_BG_REFRESH' => '1']);
+T::eq(false, $d5['updates_available'] ?? null, 'firmware: up to date');
+file_put_contents("{$st}/firmware_check.txt", "pfSense-repoc-static: failed to fetch the repo data\nfailed to update the repository settings!!!\n");
+[$d6] = pfcol_run($pfcol_dir, [], ['OPNMGR_STATE_DIR' => $st, 'OPNMGR_NO_BG_REFRESH' => '1']);
+T::ok(!array_key_exists('updates_available', $d6), 'firmware: a failed check (no network) stays unknown, never "up to date"');
+$src = (string)file_get_contents(TEST_ROOT . '/agent/pfsense/opnmgr_collect.php');
+T::ok(str_contains($src, "bg_refresh(\$file, 'pkg upgrade -n'") && str_contains($src, "bg_refresh(\$file, '/usr/local/sbin/pfSense-upgrade -c'"),
+    'both slow checks run detached (bg_refresh), never inside a check-in');
+T::ok(str_contains((string)file_get_contents(TEST_ROOT . '/agent/pfsense/opnmgr_agent.rc'), 'daemon -f -r'), 'the rc script detaches the agent (daemon -f)');
 
 exit(T::summary());

@@ -52,6 +52,34 @@ if (!$firewall) {
     exit;
 }
 
+// pfSense (3.138.1): its agent has its own package and installer. The update is the installer re-run with the staged
+// package's SHA-256 pinned (the same command check-in offers in checkPfsenseAgentUpdate()); identity and credentials
+// are kept. Before this the button queued the OPNsense plugin update on a pfSense firewall.
+require_once __DIR__ . '/../inc/platform/platform.php';
+$pfFw = platform_firewall($firewall_id);
+if ($pfFw && (($pfFw['agent_flavor'] ?? '') === 'pfsense-agent' || ($pfFw['platform_family'] ?? '') === 'pfsense')) {
+    require_once __DIR__ . '/../inc/pfsense_agent_package.php';
+    $ready = pfsense_package_readiness();
+    $base = opnmgr_server_url();
+    if (!$ready['ok'] || $base === '') {
+        http_response_code(503);
+        echo json_encode(['success' => false, 'message' => $ready['ok'] ? 'The manager URL is not configured' : 'No verified pfSense agent package is staged']);
+        exit;
+    }
+    $cmd = 'fetch -o - ' . escapeshellarg($base . '/downloads/pfsense/install_opnmgr_agent_pfsense.sh') . ' | env OPNMGR_BASE_URL=' . escapeshellarg($base)
+         . ' OPNMGR_AGENT_SHA256=' . $ready['sha256'] . ' sh';
+    $queued = queue_firewall_command($firewall_id, $cmd, 'pfSense agent update to v' . PFSENSE_AGENT_VERSION,
+        ['is_raw' => false, 'action' => 'agent_update', 'parameters' => ['version' => PFSENSE_AGENT_VERSION, 'platform' => 'pfsense'], 'risk' => 'HIGH']);
+    if (!$queued['ok']) {
+        http_response_code(409);
+        echo json_encode(['success' => false, 'message' => $queued['error']]);
+        exit;
+    }
+    echo json_encode(['success' => true, 'message' => 'pfSense agent update to v' . PFSENSE_AGENT_VERSION . ' queued for ' . $firewall['hostname'] . '.',
+                      'command_id' => $queued['command_id'], 'version' => PFSENSE_AGENT_VERSION]);
+    exit;
+}
+
 // Resolve the newest agent package from the signed manifest rather than
 // hardcoding a version that drifts out of date.
 $target = latest_agent_artifact();

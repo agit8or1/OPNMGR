@@ -108,8 +108,9 @@ if (!function_exists('fd_overview_data')) {
         if ($av === '') {
             return fd_tile('Agent', 'Not connected');
         }
-        $upd = function_exists('isUpdateAvailable') && isUpdateAvailable($av);
-        return fd_tile('Agent', fd_h('v' . $av), $upd ? '<span class="text-warning">' . fd_h(LATEST_AGENT_VERSION) . ' available</span>' : 'Current');
+        $latest = function_exists('latestAgentVersionFor') ? latestAgentVersionFor($firewall) : LATEST_AGENT_VERSION;
+        $upd = function_exists('isUpdateAvailable') && isUpdateAvailable($av, $latest);
+        return fd_tile('Agent', fd_h('v' . $av), $upd ? '<span class="text-warning">' . fd_h($latest) . ' available</span>' : 'Current');
     }
 
     function fd_tile_addresses(array $firewall, ?array $primary): string
