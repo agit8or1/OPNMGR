@@ -114,6 +114,16 @@ function collect_system(): array {
     $lan_ip = (string)cfg('interfaces/lan/ipaddr', '');
     $lan_bits = (string)cfg('interfaces/lan/subnet', '');
     $lan_mask = $lan_network = '';
+    if (!filter_var($lan_ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+        // A DHCP (or otherwise dynamic) LAN stores "dhcp", not an address: read the live address and prefix
+        // length from the LAN's own interface, as the WAN does (found on the first real pfSense, 2.9.2).
+        $lan_if = (string)cfg('interfaces/lan/if', '');
+        if (preg_match('/^[a-z][a-z0-9_.]{0,15}$/', $lan_if)) {
+            $lan_ip = sh("ifconfig " . escapeshellarg($lan_if) . " | awk '/inet /{print \$2; exit}'");
+            $m = dotted_mask(sh("ifconfig " . escapeshellarg($lan_if) . " | awk '/inet /{print \$4; exit}'"));
+            $lan_bits = filter_var($m, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) ? (string)substr_count(decbin(ip2long($m)), '1') : '';
+        }
+    }
     if (filter_var($lan_ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) && ctype_digit($lan_bits)) {
         $mask = $lan_bits === '0' ? 0 : (~0 << (32 - (int)$lan_bits)) & 0xFFFFFFFF;
         $lan_mask = long2ip($mask);
@@ -416,13 +426,166 @@ function collect_vulns(): ?array {
     return ['checked_at' => (int)filemtime($file), 'source' => 'pkg-audit', 'packages' => $packages];
 }
 
+// --- CPU, resolver, package and firmware updates (pfSense agent 1.0.4) ---------
+// Found missing on the first real pfSense (CE 2.9.2): the manager showed no CPU, no DNS health, no package updates and
+// no firmware update status, because this collector never sent the sections the OPNsense agent sends
+// (health.cpu, health.dns, health.packages; top-level updates_available / available_version / updates_checked_at).
+// Same formats as the OPNsense agent (plugin/.../health_collect.py, agent.sh).
+
+function state_dir(): string {
+    $d = getenv('OPNMGR_STATE_DIR');
+    $d = is_string($d) && $d !== '' ? $d : '/var/db/opnmgr';
+    if (!is_dir($d)) {
+        @mkdir($d, 0700, true);
+    }
+    return $d;
+}
+
+/** kern.cp_time: cumulative ticks user, nice, system, interrupt, idle (all CPUs). */
+function cp_time(): ?array {
+    $parts = preg_split('/\s+/', sh('sysctl -n kern.cp_time'));
+    $parts = array_values(array_filter($parts, 'ctype_digit'));
+    return count($parts) === 5 ? array_map('intval', $parts) : null;
+}
+
+function cpu_busy_percent(?array $prev, ?array $cur): ?float {
+    if (!$prev || !$cur || count($prev) !== 5 || count($cur) !== 5) {
+        return null;
+    }
+    $delta = [];
+    foreach ($cur as $i => $v) {
+        $delta[] = $v - $prev[$i];
+    }
+    $total = array_sum($delta);
+    if ($total <= 0 || min($delta) < 0) {
+        return null;
+    }
+    return round(100.0 * ($total - $delta[4]) / $total, 1);
+}
+
+/** Utilisation since the previous check-in (the load average is not utilisation); a 1 s sample on the first run. */
+function collect_cpu(): ?array {
+    $cur = cp_time();
+    if ($cur === null) {
+        return null;
+    }
+    $file = state_dir() . '/cpu_state.json';
+    $st = json_decode((string)@file_get_contents($file), true) ?: [];
+    $pct = cpu_busy_percent(is_array($st['cp_time'] ?? null) ? $st['cp_time'] : null, $cur);
+    if ($pct === null) {
+        sleep(1);
+        $later = cp_time();
+        $pct = cpu_busy_percent($cur, $later);
+        $cur = $later ?? $cur;
+    }
+    $cores = (int)sh('sysctl -n hw.ncpu');
+    @file_put_contents($file, json_encode(['cp_time' => $cur]));
+    return $pct === null ? null : ['percent' => $pct, 'cores' => $cores > 0 ? $cores : null];
+}
+
+/** Can the firewall's own resolver (127.0.0.1) answer? Two well-known names, timed with drill. */
+function collect_dns(): ?array {
+    if (sh('command -v drill') === '') {
+        return null;
+    }
+    $checks = [];
+    foreach (['www.netgate.com', 'pkg.pfsense.org'] as $name) {
+        $out = sh('drill @127.0.0.1 ' . escapeshellarg($name) . ' A');
+        $rcode = preg_match('/rcode:\s*([A-Z]+)/', $out, $m) ? $m[1] : null;
+        $ms = preg_match('/Query time:\s*(\d+)\s*msec/', $out, $m) ? (int)$m[1] : null;
+        $checks[] = ['name' => $name, 'rcode' => $rcode, 'ms' => $ms, 'ok' => $rcode === 'NOERROR'];
+    }
+    $okMs = array_values(array_filter(array_map(fn($c) => $c['ok'] ? $c['ms'] : null, $checks), fn($v) => $v !== null));
+    return ['resolver' => '127.0.0.1', 'ok' => (bool)array_filter($checks, fn($c) => $c['ok']), 'ms' => $okMs ? min($okMs) : null, 'checks' => $checks];
+}
+
+/**
+ * A slow command refreshed in the background into $file (at most every six hours, retried after an hour), kept only
+ * when its output contains $mustMatch, so a failed run (no network) never replaces a good result.
+ */
+function bg_refresh(string $file, string $command, string $mustMatch): void {
+    $now = time();
+    $fresh = is_file($file) && $now - (int)filemtime($file) < 21600;
+    $tried = is_file($file . '.attempt') && $now - (int)filemtime($file . '.attempt') < 3600;
+    if ($fresh || $tried || getenv('OPNMGR_NO_BG_REFRESH') === '1') {
+        return;
+    }
+    if (!@touch($file . '.attempt')) {
+        return;   // no writable state directory: a result could not be kept, so do not start the job
+    }
+    $tmp = $file . '.tmp';
+    $job = $command . ' > ' . escapeshellarg($tmp) . ' 2>&1; '
+         . 'if grep -Eq ' . escapeshellarg($mustMatch) . ' ' . escapeshellarg($tmp) . '; then mv -f ' . escapeshellarg($tmp) . ' ' . escapeshellarg($file)
+         . '; else rm -f ' . escapeshellarg($tmp) . '; fi';
+    sh('daemon -f /bin/sh -c ' . escapeshellarg($job) . ' >/dev/null');
+}
+
+/** "\tname: 1.0 -> 1.1" lines under "to be UPGRADED" in pkg upgrade -n output. */
+function parse_pkg_upgrade(string $out): array {
+    $pkgs = [];
+    $section = false;
+    foreach (preg_split('/\r?\n/', $out) as $line) {
+        if (preg_match('/^\s*Installed packages to be UPGRADED/', $line)) {
+            $section = true;
+            continue;
+        }
+        if ($section) {
+            if (preg_match('/^\s+([A-Za-z0-9_.+@-]+):\s+(\S+)\s+->\s+(\S+)/', $line, $m)) {
+                $pkgs[] = ['name' => substr($m[1], 0, 80), 'from' => substr($m[2], 0, 40), 'to' => substr($m[3], 0, 40)];
+            } elseif (trim($line) === '' || !preg_match('/^\s/', $line)) {
+                $section = false;
+            }
+        }
+    }
+    return array_slice($pkgs, 0, 300);
+}
+
+function collect_packages(): ?array {
+    $file = state_dir() . '/pkg_upgrade.txt';
+    bg_refresh($file, 'pkg upgrade -n', 'to be UPGRADED|up to date|Your packages are up to date');
+    clearstatcache();
+    if (!is_file($file)) {
+        return null;
+    }
+    return ['checked_at' => (int)filemtime($file), 'source' => 'pkg', 'packages' => parse_pkg_upgrade((string)@file_get_contents($file))];
+}
+
+/**
+ * pfSense-upgrade -c, cached: the update status the manager shows. Unknown output (no network, repository errors)
+ * reports nothing, so the manager keeps "unknown" rather than "up to date".
+ *
+ * @return array{updates_available:bool, available_version:string, updates_checked_at:int}|null
+ */
+function parse_firmware_check(string $out, string $current): ?array {
+    if (preg_match('/\b(\d+\.\d+(?:\.\d+)?(?:[-_.][A-Za-z0-9]+)*)\s+version of pfSense is available/i', $out, $m)
+        || preg_match('/new version[^0-9]*(\d+\.\d+(?:\.\d+)?(?:[-_.][A-Za-z0-9]+)*)\s+is available/i', $out, $m)) {
+        return ['updates_available' => true, 'available_version' => substr($m[1], 0, 40)];
+    }
+    if (preg_match('/your system is up to date/i', $out)) {
+        return ['updates_available' => false, 'available_version' => $current];
+    }
+    return null;
+}
+
+function collect_firmware_updates(string $current): ?array {
+    $file = state_dir() . '/firmware_check.txt';
+    bg_refresh($file, '/usr/local/sbin/pfSense-upgrade -c', 'is available|up to date');
+    clearstatcache();
+    if (!is_file($file)) {
+        return null;
+    }
+    $r = parse_firmware_check((string)@file_get_contents($file), $current);
+    return $r === null ? null : $r + ['updates_checked_at' => (int)filemtime($file)];
+}
+
 // --- main -------------------------------------------------------------------
 $payload = ['platform' => collect_platform()];
 if (!in_array('--platform-only', $argv ?? [], true)) {
     $payload = array_merge(collect_system(), $payload);
     $health = [];
     foreach (['gateways' => 'collect_gateways', 'vpn' => 'collect_vpn', 'carp' => 'collect_carp',
-              'services' => 'collect_services', 'certificates' => 'collect_certificates', 'vulns' => 'collect_vulns'] as $k => $fn) {
+              'services' => 'collect_services', 'certificates' => 'collect_certificates', 'vulns' => 'collect_vulns',
+              'cpu' => 'collect_cpu', 'dns' => 'collect_dns', 'packages' => 'collect_packages'] as $k => $fn) {
         try {
             $v = $fn();
         } catch (Throwable $e) {
@@ -433,5 +596,13 @@ if (!in_array('--platform-only', $argv ?? [], true)) {
         }
     }
     $payload['health'] = $health;
+    try {
+        $fwu = collect_firmware_updates((string)($payload['opnsense_version'] ?? ''));
+    } catch (Throwable $e) {
+        $fwu = null;
+    }
+    if ($fwu !== null) {
+        $payload += $fwu;
+    }
 }
 echo json_encode($payload, JSON_UNESCAPED_SLASHES), "\n";

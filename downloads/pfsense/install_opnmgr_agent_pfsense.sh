@@ -49,7 +49,7 @@
 
 set -eu
 
-AGENT_PKG_VERSION="1.0.3"
+AGENT_PKG_VERSION="1.0.4"
 
 P="${OPNMGR_PREFIX:-}"
 MODE=install

@@ -1,5 +1,17 @@
 [
     {
+        "version": "3.138.1",
+        "date": "2026-12-22",
+        "type": "patch",
+        "title": "First real pfSense",
+        "changes": [
+            "TESTED: The pfSense agent ran on a real device for the first time, a pfSense CE 2.9.2 lab VM. Check-in, health, HA detection, configuration backup, the exposure assessment of its configuration, network diagnostics, service control and reboot all worked, and each is recorded as a lab validation",
+            "FIXED: pfSense agent 1.0.4. The install command over SSH no longer hangs, a DHCP LAN address is reported, and CPU, the local resolver check, package updates and firmware update status are now sent. A check that fails, for example with no internet access, is shown as unknown, never as up to date",
+            "FIXED: A pfSense firewall showed the OPNsense agent version (1.9.8) as an available update, and Update agent would have queued the OPNsense plugin update. It now compares with and installs the pfSense agent",
+            "FIXED: The pfSense install check looked for a file the agent does not install and reported the agent as broken"
+        ]
+    },
+    {
         "version": "3.138.0",
         "date": "2026-12-22",
         "type": "minor",

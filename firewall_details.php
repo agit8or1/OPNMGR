@@ -774,19 +774,20 @@ include __DIR__ . '/inc/header.php';
                             <div class="col-lg-6">
                                         <?php if (isset($agents['primary'])):
                                             $primary = $agents['primary'];
-                                            $update_available = isUpdateAvailable($primary['agent_version']);
+                                            $latest_agent = latestAgentVersionFor($firewall);
+                                            $update_available = isUpdateAvailable($primary['agent_version'], $latest_agent);
                                         ?>
                                         <dl class="fd-dl mb-3">
                                             <dt>Status</dt><dd><span class="status-badge tone-<?php echo $primary['status'] === 'online' ? 'success' : 'danger'; ?>"><?php echo htmlspecialchars(ucfirst((string)$primary['status'])); ?></span></dd>
                                             <dt>Version</dt><dd>v<?php echo htmlspecialchars($primary['agent_version']); ?>
-                                                <?php if ($update_available): ?><span class="status-badge tone-warning ms-1"><?php echo htmlspecialchars(LATEST_AGENT_VERSION); ?> available</span>
+                                                <?php if ($update_available): ?><span class="status-badge tone-warning ms-1"><?php echo htmlspecialchars($latest_agent); ?> available</span>
                                                 <?php else: ?><span class="status-badge tone-success ms-1">Current</span><?php endif; ?></dd>
                                             <dt>Last check-in</dt><dd><?php echo htmlspecialchars(fd_seconds_ago((int)$primary['seconds_ago'])); ?></dd>
                                             <dt>Check-in every</dt><dd><?php echo (int)($firewall['checkin_interval'] ?? 120); ?> seconds <a class="small ms-1" href="#settings" data-fd-tab="settings">change</a></dd>
                                         </dl>
                                         <?php if ($update_available): ?>
                                         <button class="btn btn-sm btn-warning" data-fd-click="updateAgent" data-id="<?php echo (int)$id; ?>">
-                                            <i class="fas fa-arrows-rotate me-1" aria-hidden="true"></i>Update agent to <?php echo htmlspecialchars(LATEST_AGENT_VERSION); ?>
+                                            <i class="fas fa-arrows-rotate me-1" aria-hidden="true"></i>Update agent to <?php echo htmlspecialchars($latest_agent); ?>
                                         </button>
                                         <?php endif; ?>
                                         <?php else: ?>
@@ -3061,7 +3062,7 @@ async function resetAgent() {
 async function updateAgent(firewallId) {
     // The click event, captured before the confirmation dialog (window.event is gone after an await).
     const event = window.event;
-    if (!(await opnmgrConfirm('🔄 Update the agent to the latest version?\n\nThis will:\n• Download version <?php echo LATEST_AGENT_VERSION; ?>\n• Install the update\n• Restart the agent\n\nThe update will complete within 2-3 minutes.\n\nContinue?'))) {
+    if (!(await opnmgrConfirm('🔄 Update the agent to the latest version?\n\nThis will:\n• Download version <?php echo htmlspecialchars(latestAgentVersionFor($firewall)); ?>\n• Install the update\n• Restart the agent\n\nThe update will complete within 2-3 minutes.\n\nContinue?'))) {
         return;
     }
 
@@ -3082,7 +3083,7 @@ async function updateAgent(firewallId) {
     .then(response => response.json())
     .then(data => {
         if (data.success) {
-            alert('✅ Agent update queued!\n\nThe firewall will update to version <?php echo LATEST_AGENT_VERSION; ?> within 2-3 minutes.\n\nThe page will reload to show the new version.');
+            alert('✅ Agent update queued!\n\nThe firewall will update to version <?php echo htmlspecialchars(latestAgentVersionFor($firewall)); ?> within 2-3 minutes.\n\nThe page will reload to show the new version.');
             setTimeout(() => {
                 window.location.reload();
             }, 3000);

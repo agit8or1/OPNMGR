@@ -243,4 +243,17 @@ foreach (glob("$FIX/*.xml") as $f) {
 $evil = '<?xml version="1.0"?><!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]><opnsense><system><hostname>&e;</hostname></system></opnsense>';
 T::ok(!platform_normalize_config($evil)['ok'], 'a DTD/entity config is refused outright');
 
+
+T::group('First real pfSense (2.9.2 lab VM, 3.138.1)');
+require_once TEST_ROOT . '/inc/agent_version.php';
+T::eq(PFSENSE_AGENT_VERSION, latestAgentVersionFor(['agent_flavor' => 'pfsense-agent']), 'a pfSense firewall is compared with the pfSense agent version');
+T::eq(LATEST_AGENT_VERSION, latestAgentVersionFor(['platform_family' => 'opnsense']), 'an OPNsense firewall with the plugin version');
+T::ok(!isUpdateAvailable(PFSENSE_AGENT_VERSION, latestAgentVersionFor(['platform_family' => 'pfsense'])), 'the current pfSense agent is not shown as outdated (it showed "1.9.8 available")');
+$probe = platform_adapter('pfsense')->buildAction('agent_install_verify', []);
+T::ok(str_contains($probe, '/usr/local/opnmgr/opnmgr_collect.php') && !str_contains($probe, 'opnmgr_health.php'),
+    'the pfSense install probe checks the files the installer writes (it reported opnmgr_health.php MISSING)');
+$tau = (string)file_get_contents(TEST_ROOT . '/api/trigger_agent_update.php');
+T::ok(strpos($tau, "'pfsense-agent'") !== false && strpos($tau, 'install_opnmgr_agent_pfsense.sh') !== false
+    && strpos($tau, "'pfsense-agent'") < strpos($tau, 'latest_agent_artifact()'), 'Update agent on pfSense queues the pfSense installer, never the OPNsense plugin update');
+
 exit(T::summary());

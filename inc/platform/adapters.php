@@ -248,7 +248,7 @@ final class OpnmgrPfsenseAdapter extends OpnmgrBaseAdapter {
             'agent_install_verify' =>
                 'printf \'OPNMGR_INSTALL_PROBE_V1\\n\'; '
               . 'for f in /usr/local/etc/rc.d/opnmgr_agent.sh /usr/local/opnmgr/opnmgr_agent.sh '
-              . '/usr/local/opnmgr/opnmgr_health.php; do '
+              . '/usr/local/opnmgr/opnmgr_collect.php; do '
               . 'if [ -f "$f" ]; then printf \'%s=present\\n\' "$f"; '
               . 'else printf \'%s=MISSING\\n\' "$f"; fi; done',
             default => null,

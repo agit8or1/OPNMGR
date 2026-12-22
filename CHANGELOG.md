@@ -6,6 +6,33 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.138.1
+**Released**: December 22, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.4
+
+### Tested
+- First real pfSense: a pfSense CE 2.9.2 lab VM with no WAN access, enrolled with the documented install command and designated a lab firewall.
+- Validated, and recorded on the capabilities page with evidence:
+  - check-in and health telemetry, HA detection,
+  - configuration backup (nightly job, 12 KB config uploaded and validated),
+  - parsing (exposure assessment of the uploaded configuration: score 43, high confidence),
+  - network diagnostics, service status and restart,
+  - reboot: the agent restarts at boot and checks in.
+
+### Fixed
+- **pfSense agent 1.0.4:**
+  - The install command over SSH never returned. The agent kept the session's descriptors, because rc.d did not use `daemon -f`.
+  - A DHCP LAN was reported with no address. It is now read from the interface.
+  - CPU, the local resolver check, pending package updates and the firmware update status (`pfSense-upgrade -c`) are now sent, in the OPNsense agent's formats.
+  - The slow checks run in detached jobs cached for six hours. A failed check (for example without internet access) stays unknown, never "up to date".
+- **Agent version on pfSense:** Firewall details compared a pfSense agent with the OPNsense plugin version and offered "1.9.8". Update agent would have queued the OPNsense plugin update. Both now use the pfSense agent and its installer.
+- **Install check:** the pfSense check looked for `opnmgr_health.php`, which the agent never installs, and reported it missing.
+
+### Not yet on pfSense
+- Firmware installation (no **Update** button), the remote web-UI tunnel and emergency blocking are not implemented for pfSense.
+- VPN diagnostics, the firmware check, policy preview, configuration restore and policy push are still unvalidated. The lab VM has no VPN and no WAN, and pushes wait for approval.
+
+---
+
 ## Version 3.138.0
 **Released**: December 22, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.3
 
