@@ -15,7 +15,31 @@
   "repository": "https://github.com/agit8or1/rem0te",
   "status": "available",
   "connect": {
-    "status": "planned"
+    "status": "planned",
+    "profiles": [
+      {
+        "id": "rem0te-clientst0r/1",
+        "role": "Send alerts and rem0te.device.health to clientst0r, receive ticket status",
+        "status": "planned"
+      },
+      {
+        "id": "opnmgr-rem0te/1",
+        "role": "Send rem0te.device.health to opnmgr",
+        "status": "planned"
+      },
+      {
+        "id": "st0r-rem0te/1",
+        "role": "Send rem0te.device.health to st0r",
+        "status": "planned"
+      }
+    ],
+    "scopes": [
+      {
+        "scope": "customers:discover",
+        "risk": "read",
+        "status": "planned"
+      }
+    ]
   },
   "limitations": [
     "Agit8or Connect support is planned; the existing Rem0te ticket integration in Clientst0r is separate."

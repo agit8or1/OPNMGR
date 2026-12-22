@@ -210,6 +210,16 @@ foreach ($it as $f) {
     }
 }
 check('lib/agit8or-connect holds only pinned files (plus PIN.json and the autoloader)', $pinFiles !== [] && $extra === [], implode(', ', $extra));
+// 3.138.0: *.sql and *.backup.* in .gitignore silently dropped two pinned files from the commit (they existed only on
+// the machine that vendored them). No pinned file may be ignored by git.
+if (is_dir("{$R}/.git")) {
+    $p = proc_open(['git', '-C', $R, 'check-ignore', '--stdin'], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pp);
+    fwrite($pp[0], implode("\n", array_map(fn($f) => "lib/agit8or-connect/{$f}", array_keys($pinFiles))) . "\n");
+    fclose($pp[0]);
+    $ignored = trim((string)stream_get_contents($pp[1]));
+    proc_close($p);
+    check('no pinned lib/agit8or-connect file is ignored by git', $ignored === '', $ignored);
+}
 
 
 echo "Background refresh\n";

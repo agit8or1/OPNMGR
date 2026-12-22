@@ -4,7 +4,7 @@
  * mapping, and an ambiguous candidate is never suggested.
  *
  * Signals, strongest first: the peer's own grant naming our customer id (from its signed pairing result or its
- * capabilities), an earlier mapping of this customer on this connection, an exact name match, the customer code
+ * capabilities), a customer-directory link on the connection (3.138.0), an earlier mapping of this customer on this connection, an exact name match, the customer code
  * equal to the peer's label or id, a normalised name match (case, punctuation and legal suffixes ignored).
  */
 
@@ -32,6 +32,19 @@ if (!function_exists('connect_mapping_suggestions')) {
         $g->execute([$connectionId]);
         foreach ($g->fetchAll(PDO::FETCH_ASSOC) as $r) {
             $out[(int)$r['customer_id']] = ['tenant' => $r['remote_tenant_id'], 'confidence' => 'high', 'reason' => 'the peer granted this customer under that id'];
+        }
+        // 1b. A customer-directory link on this connection (3.138.0): the administrator already confirmed it is the same
+        //     company. Still only a suggestion for the tenant grant: access is approved separately.
+        try {
+            $dl = db()->prepare('SELECT customer_id, remote_id FROM connect_directory_links WHERE connection_id = ?');
+            $dl->execute([$connectionId]);
+            foreach ($dl->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                if (!isset($out[(int)$r['customer_id']])) {
+                    $out[(int)$r['customer_id']] = ['tenant' => $r['remote_id'], 'confidence' => 'high', 'reason' => 'linked in the customer directory'];
+                }
+            }
+        } catch (PDOException $e) {
+            // Before migration 0084: no directory links yet.
         }
         // 2. Earlier mapping on this connection (mapping history).
         $h = db()->prepare("SELECT customer_id, detail FROM connect_mapping_history WHERE connection_id = ? AND action = 'grant' ORDER BY id DESC");

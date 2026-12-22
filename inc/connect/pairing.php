@@ -20,7 +20,7 @@ require_once __DIR__ . '/outbound.php';
 
 use Agit8or\Connect\{Bytes, ConnectError, Json, Jws, Keys, Pairing, Tokens};
 
-const CONNECT_DEFAULT_REQUEST = ['connection:read', 'events:publish'];
+const CONNECT_DEFAULT_REQUEST = ['connection:read', 'events:publish', 'customers:discover'];
 
 if (!function_exists('connect_create_invitation')) {
     /** @return array{code:string, expires_at:int, qr:string} the code is shown once and stored only as an HMAC */
@@ -47,6 +47,7 @@ if (!function_exists('connect_create_invitation')) {
         if ($disc['app']['installation_id'] === connect_installation_id()) {
             throw new ConnectError(ConnectError::INVALID_REQUEST, 'that address is this installation');
         }
+        connect_require_allowed_peer((string)$disc['app']['type']);
         $peerScopes = [];
         foreach ((array)($disc['document']['capabilities'] ?? []) as $cap) {
             if (is_array($cap) && !empty($cap['available']) && in_array($cap['risk'] ?? '', ['read', 'write'], true)) {
@@ -106,7 +107,7 @@ if (!function_exists('connect_create_invitation')) {
     function connect_negotiate(array $peerDoc): array
     {
         $theirs = \Agit8or\Connect\QuickConnect::normalizeExtensions($peerDoc['extensions'] ?? null);
-        $ours = ['qc-bootstrap' => [1], 'qc-source-binding' => [1], CONNECT_PROFILE_EXTENSION => [1]];
+        $ours = ['qc-bootstrap' => [1], 'qc-source-binding' => [1], CONNECT_PROFILE_EXTENSION => [1], 'customer-directory' => [1]];
         return \Agit8or\Connect\QuickConnect::negotiateExtensions($theirs, $ours);
     }
 
@@ -184,6 +185,9 @@ if (!function_exists('connect_create_invitation')) {
         if (!$c || $c['state'] !== 'awaiting_local_approval') {
             throw new ConnectError(ConnectError::INVALID_REQUEST, 'connection is not waiting for approval');
         }
+        if (!$reject) {
+            connect_require_allowed_peer((string)$c['peer_app_type']);
+        }
         if ($reject) {
             connect_update($connectionId, ['state' => 'rejected', 'approved_by' => $actor, 'approved_at' => date('Y-m-d H:i:s')]);
             if ($c['role'] === 'initiator') {
@@ -224,7 +228,7 @@ if (!function_exists('connect_create_invitation')) {
                 $pdo->prepare('INSERT INTO connect_tenant_grants (connection_id, direction, customer_id, remote_tenant_id, scopes, granted_by)
                                VALUES (?, "local", ?, ?, ?, ?) ON DUPLICATE KEY UPDATE customer_id = VALUES(customer_id), scopes = VALUES(scopes),
                                active = 1, granted_by = VALUES(granted_by)')
-                    ->execute([$connectionId, (int)$customerId, $peerTenant, implode(' ', $scopes), $actor]);
+                    ->execute([$connectionId, (int)$customerId, $peerTenant, implode(' ', array_diff($scopes, ['customers:discover'])), $actor]);
                 $pdo->prepare('INSERT INTO connect_mapping_history (connection_id, customer_id, action, detail, actor) VALUES (?, ?, "grant", ?, ?)')
                     ->execute([$connectionId, (int)$customerId, "customer mapped to the peer's {$peerTenant}", $actor]);
             }
@@ -329,7 +333,12 @@ if (!function_exists('connect_create_invitation')) {
             if (!$same) {
                 return $out;
             }
-            connect_update($connectionId, ['peer_app_version' => mb_substr((string)$d['app']['version'], 0, 40)]);
+            connect_update($connectionId, ['peer_app_version' => mb_substr((string)$d['app']['version'], 0, 40),
+                'peer_cert_expires_at' => $d['cert_expires'] !== null ? date('Y-m-d H:i:s', (int)$d['cert_expires']) : null]);
+            require_once __DIR__ . '/directory.php';
+            if (connect_directory_renegotiate($c, $d['document'])) {
+                $c = connect_connection($connectionId);
+            }
         } catch (Throwable $e) {
             $out['discovery'] = ['status' => 'fail', 'detail' => mb_substr($e->getMessage(), 0, 200)];
             return $out;
@@ -338,7 +347,7 @@ if (!function_exists('connect_create_invitation')) {
             $tok = connect_obtain_token($c);
             $out['token'] = ['status' => 'pass', 'detail' => 'DPoP-bound access token obtained'];
             $want = array_values(array_filter(explode(' ', $c['scopes_requested'])));
-            $missing = array_diff($want, $tok['scopes']);
+            $missing = array_diff($want, $tok['scopes'], ['customers:discover']);   // the directory scope is optional and approved separately
             $out['permissions'] = $missing ? ['status' => 'fail', 'detail' => 'not granted: ' . implode(', ', $missing)]
                                            : ['status' => 'pass', 'detail' => implode(', ', $tok['scopes'])];
             $cap = connect_call($c, 'GET', 'capabilities', $tok);

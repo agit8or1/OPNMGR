@@ -139,11 +139,14 @@ if (!function_exists('connect_sync_run')) {
         $state = $st->fetch(PDO::FETCH_ASSOC) ?: null;
         $age = $state && $state['sent_at'] ? time() - strtotime($state['sent_at']) : PHP_INT_MAX;
         $changed = !$state || $state['state_hash'] !== $hash || $state['removed'];
-        if (!$changed && $age < CONNECT_SYNC_RECONCILE_SECONDS) {
+        // Per-connection timing (3.138.0), bounded: health at most every 1-60 minutes, reconciliation every 1-7 days.
+        $healthEvery = max(60, min(3600, (int)($c['sync_health_seconds'] ?? CONNECT_SYNC_HEALTH_MIN_SECONDS)));
+        $reconcileEvery = max(3600, min(604800, (int)($c['sync_reconcile_seconds'] ?? CONNECT_SYNC_RECONCILE_SECONDS)));
+        if (!$changed && $age < $reconcileEvery) {
             return 'unchanged';
         }
         $marker = $kind === 'health' ? ($data['connectivity'] ?? 'null') . '|' . ($data['stale'] ? '1' : '0') : null;
-        if ($kind === 'health' && $state && $age < CONNECT_SYNC_HEALTH_MIN_SECONDS && $state['marker'] === $marker) {
+        if ($kind === 'health' && $state && $age < $healthEvery && $state['marker'] === $marker) {
             // At most every 5 minutes unless connectivity (or staleness) changed.
             return 'unchanged';
         }
@@ -238,6 +241,37 @@ if (!function_exists('connect_sync_run')) {
         return $s->fetch(PDO::FETCH_ASSOC) ?: null;
     }
 
+    /**
+     * The latest exposure assessment if it is recent (48 h) and not low-confidence (3.138.0): its score is the posture
+     * risk_score, and the mgmt_exposed check gives management_exposure. Anything older or weaker stays unknown.
+     */
+    function connect_sync_exposure(int $fwId): ?array
+    {
+        $s = db()->prepare('SELECT score, confidence, findings, computed_at FROM exposure_assessments WHERE firewall_id = ? ORDER BY id DESC LIMIT 1');
+        $s->execute([$fwId]);
+        $a = $s->fetch(PDO::FETCH_ASSOC);
+        if (!$a || $a['confidence'] === 'low' || strtotime((string)$a['computed_at']) < time() - 2 * 86400) {
+            return null;
+        }
+        $f = json_decode((string)$a['findings'], true) ?: [];
+        $keys = fn(string $list) => array_column(is_array($f[$list] ?? null) ? $f[$list] : [], 'key');
+        $mgmt = in_array('mgmt_exposed', [...$keys('findings'), ...$keys('accepted')], true) ? 'exposed'
+              : (in_array('mgmt_exposed', $keys('unknown'), true) ? null : 'restricted');
+        return ['risk_score' => max(0, min(100, (int)$a['score'])), 'management_exposure' => $mgmt];
+    }
+
+    /** The assigned security profile's name, or null (3.138.0). */
+    function connect_sync_profile_name(array $fw): ?string
+    {
+        try {
+            require_once __DIR__ . '/../security/profiles.php';
+            $p = security_profile_for_firewall($fw);
+        } catch (Throwable $e) {
+            return null;
+        }
+        return $p && isset($p['name']) ? mb_substr((string)$p['name'], 0, 60) : null;
+    }
+
     function connect_sync_ts(?string $v): ?int
     {
         if ($v === null || $v === '' || str_starts_with($v, '0000')) {
@@ -298,7 +332,7 @@ if (!function_exists('connect_sync_run')) {
             'agent_version' => $fw['agent_version'] ? mb_substr((string)$fw['agent_version'], 0, 20) : null,
             'backup' => ['status' => $backupStatus, 'last_success_at' => $backupStatus === 'ok' ? connect_sync_ts($fw['last_backup_at'] ?? null) : null],
             'certificates' => ['earliest_expiry_at' => connect_sync_ts($cr['earliest'] ?? null), 'expiring_within_30_days' => isset($cr['soon']) ? (int)$cr['soon'] : null],
-            'security_profile' => null,
+            'security_profile' => connect_sync_profile_name($fw),
             'observed_at' => time(),
         ];
         if (!empty($fw['site_id'])) {
@@ -337,7 +371,8 @@ if (!function_exists('connect_sync_run')) {
         return [
             'schema' => 'opnmgr.firewall.health/1', 'firewall' => connect_sync_ref($fw), 'revision' => 1, 'observed_at' => $last ?? time(),
             'connectivity' => connect_sync_connectivity($fw), 'stale' => $stale, 'gateways' => $gateways,
-            'cpu_pct' => null, 'memory_pct' => $pct($s['memory_percent'] ?? null), 'disk_pct' => $pct($s['disk_percent'] ?? null),
+            'cpu_pct' => isset($fw['cpu_percent'], $fw['cpu_at']) && strtotime((string)$fw['cpu_at']) >= time() - 900 ? $pct($fw['cpu_percent']) : null,
+            'memory_pct' => $pct($s['memory_percent'] ?? null), 'disk_pct' => $pct($s['disk_percent'] ?? null),
             'ha' => (int)($fw['carp_enabled'] ?? 0) === 1
                 ? (in_array(strtolower((string)$fw['carp_state']), ['master', 'backup'], true) ? strtolower((string)$fw['carp_state']) : null)
                 : 'standalone',
@@ -382,10 +417,12 @@ if (!function_exists('connect_sync_run')) {
             return null;
         }
         $drift = connect_sync_drift_row($fwId);
+        $exposure = connect_sync_exposure($fwId);
         $controls = [
-            // Not assessed by OPNManager today: unknown, never "fine".
+            // Whether a protection is actually active on the firewall is not proven yet (no deployment read-back for
+            // these): unknown, never "fine".
             'ip_reputation_inbound' => null, 'ip_reputation_outbound' => null, 'geoip' => null, 'dns_protection' => null,
-            'management_exposure' => null,
+            'management_exposure' => $exposure['management_exposure'] ?? null,
             'firmware' => match ($inv['platform']['support_status']) { 'update_available' => 'update_available', 'supported' => 'current', default => null },
             'backup' => $inv['backup']['status'],
             'config_drift' => match ($drift['status'] ?? null) { 'match' => 'in_sync', 'drifted' => 'drifted', default => null },
@@ -402,7 +439,7 @@ if (!function_exists('connect_sync_run')) {
             $findings[] = ['id' => 'find-' . ($fwId * 10 + 3), 'category' => 'configuration', 'severity' => 'medium', 'title' => 'Configuration changed outside OPNManager', 'status' => 'open'];
         }
         return ['schema' => 'opnmgr.security.posture/1', 'firewall' => connect_sync_ref($fw), 'revision' => 1, 'assessed_at' => time(),
-                'risk_score' => null, 'coverage_pct' => round($known / count($controls) * 100, 1), 'controls' => $controls, 'findings' => $findings];
+                'risk_score' => $exposure['risk_score'] ?? null, 'coverage_pct' => round($known / count($controls) * 100, 1), 'controls' => $controls, 'findings' => $findings];
     }
 
     function connect_sync_drift(int $fwId): ?array

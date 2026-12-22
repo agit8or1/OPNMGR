@@ -798,6 +798,14 @@ jobs:
       - name: Agit8or Connect suite
         run: php tests/agit8or_connect_test.php
 
+      # customer-directory/1 (3.138.0): import and export of customers with simulated ClientSt0r hubs.
+      - name: Agit8or Connect customer directory suite
+        run: php tests/connect_directory_test.php
+
+      # The ClientSt0r hub (3.138.0): ticket events through Sync::apply, correlation, health/posture, timing, pages.
+      - name: Agit8or Connect hub suite
+        run: php tests/connect_hub_test.php
+
       # Vendored SDK units no other suite runs: audit chain/exports, extensions, DPoP nonces, rotation, destinations,
       # Quick Connect helpers, and catalog validation/release verification on tampered copies.
       - name: Agit8or Connect SDK units suite

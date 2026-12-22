@@ -10,13 +10,14 @@ require_once __DIR__ . '/inc/bootstrap.php';
 require_once __DIR__ . '/inc/connect/pairing.php';
 require_once __DIR__ . '/inc/connect/server.php';    // connect_grants(): the page failed as soon as a connection existed
 require_once __DIR__ . '/inc/connect/inbound.php';   // connect_destination_for()
+require_once __DIR__ . '/inc/connect/directory.php'; // connect_health_summary() (3.138.0)
 
 $action = (string)($_POST['action'] ?? '');
 $need = match ($action) {
     '' => 'connect.view',
     'approve', 'reject' => 'connect.approve',
     'map' => 'connect.map',
-    'revoke', 'kill_on', 'kill_off' => 'connect.revoke',
+    'revoke', 'disconnect', 'kill_on', 'kill_off' => 'connect.revoke',
     default => 'connect.manage',
 };
 require_permission($need);
@@ -112,8 +113,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     [$notice, $noticeType] = $r['ok'] ? ['Key rotated; the previous key is accepted for 24 hours.', 'success'] : ['Rotation failed: ' . $r['error'], 'danger'];
                     break;
                 case 'revoke':
-                    connect_revoke($id, $actor, !empty($_POST['notify']));
-                    $notice = 'Connection revoked. Keys wiped, customer access removed; records kept.';
+                case 'disconnect':
+                    // Disconnect tells the peer first (signed connect.connection.revoked, best effort); Revoke acts locally only.
+                    connect_revoke($id, $actor, $action === 'disconnect' || !empty($_POST['notify']));
+                    $notice = ($action === 'disconnect' ? 'Disconnected: the peer was notified. ' : 'Connection revoked. ')
+                        . 'Keys wiped, customer access removed; records kept.';
+                    break;
+                case 'retry_deliveries':
+                    $dest = connect_destination_for($id);
+                    $n = 0;
+                    if ($dest) {
+                        $rs = db()->prepare("UPDATE integration_deliveries SET status = 'pending', next_attempt_at = NOW(), attempts = 0, lease_until = NULL, lease_token = NULL
+                                             WHERE destination_id = ? AND status = 'dead'");
+                        $rs->execute([(int)$dest['id']]);
+                        $n = $rs->rowCount();
+                    }
+                    connect_audit('connect.deliveries.retried', $id, "{$n} failed deliveries queued again by {$actor}");
+                    $notice = "{$n} failed deliveries queued again.";
                     break;
                 case 'kill_on':
                     connect_set_kill_switch(true, $actor);
@@ -132,7 +148,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                     db()->prepare('INSERT INTO connect_tenant_grants (connection_id, direction, customer_id, remote_tenant_id, scopes, granted_by)
                                    VALUES (?, "local", ?, ?, ?, ?) ON DUPLICATE KEY UPDATE customer_id = VALUES(customer_id), active = 1')
-                        ->execute([$id, $cust, $tenant, $c['local_scopes_granted'], $actor]);
+                        ->execute([$id, $cust, $tenant, implode(' ', array_diff(array_filter(explode(' ', $c['local_scopes_granted'])), ['customers:discover'])), $actor]);
                     db()->prepare('INSERT INTO connect_mapping_history (connection_id, customer_id, action, detail, actor) VALUES (?, ?, "grant", ?, ?)')
                         ->execute([$id, $cust, "mapped to the peer's {$tenant}", $actor]);
                     connect_audit('connect.mapping.changed', $id, "Customer {$cust} mapped to the peer's {$tenant} by {$actor}");
@@ -152,6 +168,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $set["sync_{$k}"] = !empty($_POST["sync_{$k}"]) ? 1 : 0;
                     }
                     $set['share_hardware'] = !empty($_POST['share_hardware']) ? 1 : 0;
+                    // Health and VPN at most every N minutes unless connectivity changes; a full reconciliation every N hours.
+                    $set['sync_health_seconds'] = max(1, min(60, (int)($_POST['sync_health_minutes'] ?? 5))) * 60;
+                    $set['sync_reconcile_seconds'] = max(1, min(168, (int)($_POST['sync_reconcile_hours'] ?? 24))) * 3600;
                     connect_update($id, $set);
                     connect_audit('connect.sync.settings', $id, "Synchronisation settings changed by {$actor}", $set);
                     $notice = 'Synchronisation settings saved. Changes are sent every five minutes.';
@@ -285,12 +304,12 @@ include __DIR__ . '/inc/header.php';
       <div class="row g-2">
         <?php
         // Only applications OPNManager can actually connect to: those that share an integration profile with it
-        // (today Clientst0r, through opnmgr-clientst0r/1). The rest of the MSPZero catalog is not shown here.
+        // and are allowed peers in the host kit (ClientSt0r, the hub). The rest of the MSPZero catalog is not shown here.
         $connectable = [];
         foreach ($catalog->profiles as $prof) {
             if (in_array(CONNECT_APP_TYPE, (array)($prof['applications'] ?? []), true)) {
                 foreach ((array)$prof['applications'] as $aid) {
-                    if ($aid !== CONNECT_APP_TYPE && isset($catalog->applications[$aid])) { $connectable[$aid] = $catalog->applications[$aid]; }
+                    if ($aid !== CONNECT_APP_TYPE && isset($catalog->applications[$aid]) && in_array($aid, connect_allowed_peers(), true)) { $connectable[$aid] = $catalog->applications[$aid]; }
                 }
             }
         }
@@ -372,7 +391,16 @@ include __DIR__ . '/inc/header.php';
         <?php if ($c['last_error']): ?><br><span class="text-warning">Last error (<?= $h($c['last_error_at']) ?>): <?= $h($c['last_error']) ?></span><?php endif; ?></div>
       <div class="col-md-4">Outbound: <?= (int)($out['succeeded'] ?? 0) ?> sent, <?= (int)(($out['pending'] ?? 0) + ($out['retry'] ?? 0)) ?> pending, <?= (int)($out['dead'] ?? 0) ?> failed
         <br>Inbound: <?= (int)($in['processed'] ?? 0) ?> processed, <?= (int)($in['failed'] ?? 0) ?> failed, <?= (int)($in['ignored'] ?? 0) ?> ignored
-        <br>Key: <?= $keyRows ? $h($keyRows[0]['state']) . ' since ' . date('Y-m-d', (int)$keyRows[0]['activated_at']) : '—' ?></div>
+        <br>Key: <?= $keyRows ? $h($keyRows[0]['state']) . ' since ' . date('Y-m-d', (int)$keyRows[0]['activated_at']) : '—' ?>
+        <?php if ((int)($out['dead'] ?? 0) > 0 && can('connect.manage')): ?><form method="post" class="d-inline"><input type="hidden" name="csrf" value="<?= $h(csrf_token()) ?>"><input type="hidden" name="id" value="<?= $cid ?>"><button class="btn btn-link btn-sm p-0 ms-1" name="action" value="retry_deliveries">Retry failed</button></form><?php endif; ?></div>
+    </div>
+    <?php $hl = connect_health_summary($c); ?>
+    <div class="row small mt-1 g-2">
+      <div class="col-md-4">Customer mappings: <?= (int)$hl['grants'] ?> · Firewalls synchronised: <?= (int)$hl['firewalls'] ?><br>Customer directory links: <?= (int)$hl['links'] ?><?= $hl['conflicts'] ? ' · <span class="text-warning">' . (int)$hl['conflicts'] . ' conflict(s) at the last preview</span>' : '' ?></div>
+      <div class="col-md-4">Peer version: <?= $h($c['peer_app_version'] ?: 'unknown') ?><br>Negotiated: <?= $h(implode(', ', $hl['extensions']) ?: 'none') ?></div>
+      <div class="col-md-4">Peer certificate: <?php if ($hl['cert_days'] === null): ?><span class="text-muted">not checked yet (Test connection)</span><?php else: ?>
+        <span class="<?= $hl['cert_days'] < 14 ? 'text-danger' : ($hl['cert_days'] < 30 ? 'text-warning' : '') ?>">expires in <?= (int)$hl['cert_days'] ?> days</span><?php endif; ?>
+        <br>Last synchronisation: <?= $h($c['last_sync_at'] ?? 'never') ?></div>
     </div>
     <?php if ($c['state'] === 'awaiting_local_approval' && can('connect.approve')):
           $pp = db()->prepare("SELECT data FROM connect_pairing WHERE connection_id = ? ORDER BY id DESC LIMIT 1"); $pp->execute([$cid]);
@@ -382,7 +410,7 @@ include __DIR__ . '/inc/header.php';
         <p class="mb-1"><strong>Approve only if <code><?= $h($c['sas']) ?></code> matches the code shown in <?= $h($c['peer_display_name']) ?>.</strong></p>
         <div class="mb-1">Allow the peer to:
           <?php foreach (array_filter(explode(' ', $c['peer_requested_scopes'])) as $sc): $known = CONNECT_SCOPES[$sc] ?? null; ?>
-            <label class="me-2"><input type="checkbox" name="scopes[]" value="<?= $h($sc) ?>" <?= $known && $known['available'] ? 'checked' : 'disabled' ?>> <?= $h($sc) ?><?= $known ? '' : ' (not offered here)' ?></label>
+            <label class="me-2"><input type="checkbox" name="scopes[]" value="<?= $h($sc) ?>" <?= $known && $known['available'] ? ($sc === 'customers:discover' ? '' : 'checked') : 'disabled' ?>> <?= $h($sc) ?><?= $known ? '' : ' (not offered here)' ?></label>
           <?php endforeach; ?>
         </div>
         <div class="mb-1">Customers it may name (the peer's id for each; leave empty to keep a customer unreachable):</div>
@@ -435,6 +463,10 @@ include __DIR__ . '/inc/header.php';
             <tr><td><label><input type="checkbox" name="sync_<?= $k ?>" value="1" <?= !empty($c["sync_{$k}"]) ? 'checked' : '' ?> <?= can('connect.manage') ? '' : 'disabled' ?>> <?= $h(ucfirst($k)) ?></label></td>
               <td><?= $acc ? 'yes' : '<span class="text-muted">no</span>' ?></td><td><?= (int)($sr['n'] ?? 0) ?></td><td><?= $h($sr['last'] ?? '—') ?></td><td><?= (int)($sr['errs'] ?? 0) ?></td></tr>
           <?php endforeach; ?></tbody></table>
+          <div class="d-flex flex-wrap gap-2 align-items-center mb-1">
+            <label>Health and VPN at most every <input type="number" name="sync_health_minutes" min="1" max="60" class="form-control form-control-sm d-inline-block w-auto" value="<?= (int)(($c['sync_health_seconds'] ?? 300) / 60) ?>" <?= can('connect.manage') ? '' : 'disabled' ?>> minutes unless connectivity changes</label>
+            <label>Full reconciliation every <input type="number" name="sync_reconcile_hours" min="1" max="168" class="form-control form-control-sm d-inline-block w-auto" value="<?= (int)(($c['sync_reconcile_seconds'] ?? 86400) / 3600) ?>" <?= can('connect.manage') ? '' : 'disabled' ?>> hours</label>
+          </div>
           <label><input type="checkbox" name="share_hardware" value="1" <?= !empty($c['share_hardware']) ? 'checked' : '' ?> <?= can('connect.manage') ? '' : 'disabled' ?>> Include model and serial number (OPNManager does not collect these yet: sent as unknown)</label>
           <div class="text-muted">Only customers the peer granted are synchronised. No configuration, credentials, keys or logs are ever sent. Unknown values are sent as unknown.</div>
           <?php if (can('connect.manage')): ?>
@@ -472,9 +504,11 @@ include __DIR__ . '/inc/header.php';
           echo '<form method="post" class="d-inline"' . ($confirm ? ' data-confirm="' . $h($confirm) . '"' : '') . '><input type="hidden" name="csrf" value="' . $h(csrf_token()) . '"><input type="hidden" name="id" value="' . $cid . '"><input type="hidden" name="action" value="' . $h($act) . '"><button class="btn btn-' . $cls . ' btn-sm">' . $h($label) . '</button></form>';
       }; ?>
       <?php if ($c['state'] === 'awaiting_peer_approval' && can('connect.manage')) { $btn('poll', 'Check status'); } ?>
-      <?php if ($c['state'] === 'active' && can('connect.manage')) { $btn('test', 'Test connection'); $btn('test_alert', 'Send test alert'); $btn('rotate', 'Rotate key'); $btn('suspend', 'Suspend', 'outline-warning'); $btn('retry_inbound', 'Retry failed inbound'); } ?>
+      <?php if ($c['state'] === 'active' && can('connect.manage')) { $btn('test', 'Test connection'); $btn('test_alert', 'Send test alert'); $btn('rotate', 'Rotate key'); $btn('suspend', 'Pause', 'outline-warning'); $btn('retry_inbound', 'Retry failed inbound'); } ?>
+      <?php if (in_array($c['state'], ['active', 'suspended'], true)): ?><a class="btn btn-outline-light btn-sm" href="/connect_directory.php?id=<?= $cid ?>">Customer sync</a><?php endif; ?>
       <?php if ($c['state'] === 'suspended' && can('connect.manage')) { $btn('resume', 'Resume'); } ?>
-      <?php if (!in_array($c['state'], ['revoked', 'rejected', 'expired'], true) && can('connect.revoke')) { $btn('revoke', 'Revoke', 'outline-danger', 'Revoke this connection? Keys are wiped and it cannot be resumed.'); } ?>
+      <?php if (!in_array($c['state'], ['revoked', 'rejected', 'expired'], true) && can('connect.revoke')) { if ($c['state'] === 'active') { $btn('disconnect', 'Disconnect', 'outline-danger', 'Disconnect? The other application is told, keys are wiped and it cannot be resumed.'); }
+         $btn('revoke', 'Revoke', 'outline-danger', 'Revoke this connection here without contacting the other application? Keys are wiped and it cannot be resumed.'); } ?>
     </div>
   </div>
   <?php endforeach; ?>

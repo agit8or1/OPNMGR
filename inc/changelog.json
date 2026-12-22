@@ -1,5 +1,22 @@
 [
     {
+        "version": "3.138.0",
+        "date": "2026-12-22",
+        "type": "minor",
+        "title": "Customer sync with ClientSt0r",
+        "changes": [
+            "NEW: Customer sync for each connection to ClientSt0r, the hub: import companies from it, offer local customers to it, link existing customers, review unmapped customers and conflicts, and schedule previews. Every row starts at Skip, and changes are previewed before they are committed",
+            "NEW: Companies are never merged by name. Links are stable and unique, so retries and two administrators working at once cannot create a duplicate. Deletions, merges and permission changes are never propagated",
+            "NEW: Importing or linking a company never grants access. Which customers' alerts and tickets travel is still decided under customer mapping",
+            "NEW: OPNManager serves its customer directory only for the customers an administrator offers on that connection, with only their identifier and name",
+            "NEW: Ticket events from ClientSt0r are applied through the SDK's Sync engine, with durable receipts, revision order and conflict review. Linked tickets appear on the incident and on the firewall's overview, keeping customer, site and firewall together",
+            "NEW: Connection health on Connected Applications: customer and firewall mappings, directory links and conflicts, negotiated extensions, the peer's certificate expiry, Retry failed deliveries, Pause, Disconnect and Revoke. Health and reconciliation intervals are set per connection",
+            "NEW: Firewall health and posture now include CPU, the assigned security profile, the exposure risk score and management exposure where OPNManager has fresh data. Anything else stays unknown",
+            "FIXED: A ticket update that failed to apply was not retried, because its revision had already been recorded. It now rolls back and is applied on retry",
+            "CHANGED: Agit8or Connect catalog 0.4.0 and the generated OPNManager kit. ClientSt0r is the only application OPNManager pairs with, and rem0te and St0r connect to ClientSt0r directly"
+        ]
+    },
+    {
         "version": "3.137.2",
         "date": "2026-12-20",
         "type": "patch",

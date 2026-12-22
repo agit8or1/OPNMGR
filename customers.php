@@ -110,6 +110,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 $customer = customer_get($customer_id);
                 db()->prepare('DELETE FROM customers WHERE id = ?')->execute([$customer_id]);
+                // A deleted customer keeps no customer-directory link or export selection (3.138.0); the hub is not told.
+                try {
+                    db()->prepare('DELETE FROM connect_directory_links WHERE customer_id = ?')->execute([$customer_id]);
+                    db()->prepare('DELETE FROM connect_directory_exports WHERE customer_id = ?')->execute([$customer_id]);
+                } catch (Throwable $e) {
+                    // Before migration 0084.
+                }
                 audit_log('customer.delete', [
                     'object_type' => 'customer', 'object_id' => (string)$customer_id,
                     'customer_id' => $customer_id,
@@ -238,7 +245,18 @@ require_once __DIR__ . '/inc/header.php';
                                 </tr>
                             </thead>
                             <tbody>
-                                <?php foreach ($customers as $customer):
+                                <?php
+                                // Customers linked to a connected hub through the customer directory (3.138.0).
+                                $dirLinked = [];
+                                try {
+                                    foreach (db()->query('SELECT l.customer_id, MAX(c.peer_display_name) AS peer FROM connect_directory_links l
+                                                          JOIN connect_connections c ON c.id = l.connection_id GROUP BY l.customer_id') as $dl) {
+                                        $dirLinked[(int)$dl['customer_id']] = (string)$dl['peer'];
+                                    }
+                                } catch (Throwable $e) {
+                                    // Before migration 0084.
+                                }
+                                foreach ($customers as $customer):
                                     $cid = (int)$customer['id'];
                                     $csites = $sites_by_customer[$cid] ?? [];
                                 ?>
@@ -247,6 +265,9 @@ require_once __DIR__ . '/inc/header.php';
                                         <?php echo htmlspecialchars($customer['name']); ?>
                                         <?php if (!$customer['is_active']): ?>
                                             <span class="status-badge tone-warning ms-1">Inactive</span>
+                                        <?php endif; ?>
+                                        <?php if (isset($dirLinked[$cid])): ?>
+                                            <span class="status-badge tone-info ms-1" title="Linked in the customer directory">Linked: <?php echo htmlspecialchars($dirLinked[$cid] ?: 'hub'); ?></span>
                                         <?php endif; ?>
                                         <?php foreach (array_filter(explode(',', (string)$customer['tags'])) as $t): ?>
                                             <span class="status-badge tone-neutral ms-1"><?php echo htmlspecialchars($t); ?></span>

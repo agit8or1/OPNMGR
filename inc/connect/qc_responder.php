@@ -186,6 +186,10 @@ if (!function_exists('connect_qc_review_binding')) {
             connect_audit('connect.qc.refused', null, "Quick Connect from {$who} refused: installation already connected or self", ['initiator' => $claims['iss']]);
             return QC::authorizationResponseUrl((string)$claims['redirect_uri'], $state, error: ConnectError::ACCESS_DENIED);
         }
+        if (!in_array((string)($app['type'] ?? ''), connect_allowed_peers(), true)) {
+            connect_audit('connect.qc.refused', null, "Quick Connect from {$who} refused: not an allowed peer (the hub only)", ['initiator' => $claims['iss']]);
+            return QC::authorizationResponseUrl((string)$claims['redirect_uri'], $state, error: ConnectError::ACCESS_DENIED);
+        }
         $requested = array_values(array_filter((array)($claims['requested_scopes'] ?? []), 'is_string'));
         $code = QC::generateCode();
         $pdo = db();
@@ -354,6 +358,7 @@ if (!function_exists('connect_qc_review_binding')) {
                 throw new ConnectError(ConnectError::CODE_USED, 'authorisation code already used', 400);
             }
             $app = Json::members($claims['app']) ?? [];
+            connect_require_allowed_peer((string)($app['type'] ?? ''));
             $requestId = Bytes::randomToken(18);
             $th = QC::transcriptFromMessages($invJws, $acceptJws, $token);
             connect_store_peer_key($connId, (array)$data['initiator_jwk']);

@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.134.0.
+-- Generated from the reference installation for OPNManager v3.138.0.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -700,10 +700,63 @@ CREATE TABLE IF NOT EXISTS `connect_connections` (
   `sync_drift` tinyint(1) NOT NULL DEFAULT 0,
   `share_hardware` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Send model and serial number in inventory',
   `last_sync_at` datetime DEFAULT NULL,
+  `directory_schedule` enum('off','daily','weekly') NOT NULL DEFAULT 'off' COMMENT 'Scheduled customer directory preview; previews never apply anything',
+  `directory_last_preview_at` datetime DEFAULT NULL,
+  `peer_cert_expires_at` datetime DEFAULT NULL COMMENT 'Peer TLS certificate expiry seen at the last Test connection',
+  `sync_health_seconds` int(11) NOT NULL DEFAULT 300 COMMENT 'Health and VPN: at most this often unless connectivity changes',
+  `sync_reconcile_seconds` int(11) NOT NULL DEFAULT 86400 COMMENT 'Full reconciliation snapshot interval',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uniq_uuid` (`uuid`),
   KEY `idx_peer` (`peer_installation_id`),
   KEY `idx_state` (`state`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `connect_directory_exports` (
+  `connection_id` int(11) NOT NULL,
+  `customer_id` int(11) NOT NULL,
+  `selected_by` varchar(100) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`connection_id`,`customer_id`),
+  KEY `idx_customer` (`customer_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `connect_directory_links` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `link_key` char(64) NOT NULL,
+  `connection_id` int(11) NOT NULL,
+  `owner_id` varchar(64) NOT NULL COMMENT 'The operator: this installation (OPNManager serves one MSP)',
+  `peer_installation_id` char(36) NOT NULL,
+  `remote_id` varchar(128) NOT NULL COMMENT 'The peer''s stable customer id',
+  `customer_id` int(11) NOT NULL,
+  `last_label` varchar(200) NOT NULL COMMENT 'Name at the last synchronisation',
+  `authority` enum('hub','local') NOT NULL DEFAULT 'hub' COMMENT 'Which side owns the name: hub = the peer''s renames are proposed; local = OPNManager keeps it',
+  `origin` enum('import','link') NOT NULL COMMENT 'created here from the peer, or linked to an existing customer',
+  `created_by` varchar(100) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `last_synced_at` datetime DEFAULT NULL,
+  `last_seen_at` datetime DEFAULT NULL COMMENT 'Last time the peer''s directory still listed it (absence never deletes)',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_link_key` (`link_key`),
+  UNIQUE KEY `uniq_conn_customer` (`connection_id`,`customer_id`),
+  KEY `idx_conn` (`connection_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `connect_directory_runs` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `connection_id` int(11) NOT NULL,
+  `kind` enum('preview','scheduled','commit','export') NOT NULL,
+  `counts` varchar(500) NOT NULL DEFAULT '{}' COMMENT 'JSON counts by action or outcome',
+  `error` varchar(255) DEFAULT NULL,
+  `actor` varchar(100) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_conn` (`connection_id`,`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -844,12 +897,32 @@ CREATE TABLE IF NOT EXISTS `connect_subject_revisions` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `connect_sync_cursor` (
+  `subject_key` char(64) NOT NULL,
+  `revision` bigint(20) NOT NULL,
+  `payload_hash` char(64) NOT NULL,
+  PRIMARY KEY (`subject_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE IF NOT EXISTS `connect_sync_exclusions` (
   `connection_id` int(11) NOT NULL,
   `firewall_id` int(11) NOT NULL,
   `excluded_by` varchar(100) DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`connection_id`,`firewall_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `connect_sync_receipt` (
+  `event_key` char(64) NOT NULL,
+  `subject_key` char(64) NOT NULL,
+  `payload_hash` char(64) NOT NULL,
+  `outcome` varchar(16) NOT NULL,
+  `received_at` bigint(20) NOT NULL,
+  PRIMARY KEY (`event_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -3749,6 +3822,7 @@ INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `s
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('check_backup_health', 'Checks every firewall has a recent, valid backup.', 'Daily at 04:00', 'active', '1', NULL, NULL, 'scripts/check_backup_health.php', '1440', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('cleanup_old_reports', 'Removes AI reports past the retention window.', 'Daily at 03:00', 'active', '1', NULL, NULL, 'cron/cleanup_old_reports.php', '1440', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('cleanup_stuck_commands', 'Requeues or settles commands left in flight.', 'Hourly at :30', 'active', '1', NULL, NULL, 'cron/cleanup_stuck_commands.php', '60', NULL, NULL, NULL);
+INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('connect_directory_preview', 'Agit8or Connect: scheduled customer directory previews (counts only; nothing is imported without an administrator).', 'Hourly at :35', 'active', '1', NULL, NULL, 'cron/connect_directory_preview.php', '60', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('connect_process_inbound', 'Agit8or Connect: retries failed inbound events, retires rotated keys, prunes single-use records.', 'Every 5 minutes', 'active', '1', NULL, NULL, 'cron/connect_process_inbound.php', '5', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('connect_sync', 'Agit8or Connect: sends changed firewall inventory, health, VPN, posture and drift state to connected applications (only kinds enabled per connection).', 'Every 5 minutes', 'active', '1', NULL, NULL, 'cron/connect_sync.php', '5', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('emergency_reconcile', 'Security Center: records which firewalls confirmed each emergency block or its removal, and marks expired blocks (the firewalls remove expired entries themselves).', 'Every minute', 'active', '1', NULL, NULL, 'cron/emergency_reconcile.php', '1', NULL, NULL, NULL);
@@ -3931,4 +4005,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0080_p
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0081_window_updates.sql', 'c1eefb40dd28c35cb97ee45f79a8e30445fc09cb7402fdf24183f1dbf46607e5');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0082_cve_intel.sql', '848b01b8d1ebe8570ac442a1d504ef5e4817e55989b59ef8e78d0f6ae431bb89');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0083_policy_remove_deployments.sql', 'fb185ea7255d8d39c710ad641fdd86d48d4be7cb50cb1e2ce0acc4c3afbc79e0');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0084_connect_customer_directory.sql', '75decbf71dcc020bdef12754ce3c07eb6d95636c7e1e7491bcc22a52be0e1ef2');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

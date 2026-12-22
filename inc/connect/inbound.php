@@ -129,24 +129,58 @@ if (!function_exists('connect_catalog')) {
         }
     }
 
-    /** @return array{state:string, detail:string} */
+    /**
+     * Apply one recorded ticket event inside the caller's transaction (3.138.0: through the SDK's Sync::prepare and
+     * Sync::apply). The binding is built only from our own records: the connection, its negotiated extensions and
+     * live scopes, and the customer the tenant resolved to at receipt. Sync::apply keeps a durable receipt per event
+     * and a revision cursor per (connection, tenant pair, profile, schema, incident); duplicate, stale and unchanged
+     * events are successful no-ops, and the same revision with different content is recorded as a conflict. The
+     * ticket write runs in the same transaction, so a failure rolls back the cursor too and the retry applies it.
+     *
+     * @return array{state:string, detail:string}
+     */
     function connect_apply_ticket_event(array $c, array $row): array
     {
         $data = Json::members(Json::decode($row['data'])) ?? [];
-        // Ordering: newer revision per subject only.
+        $binding = ['owner_id' => connect_installation_id(), 'connection_id' => (string)$c['uuid'], 'active' => $c['state'] === 'active',
+                    'local_app' => CONNECT_APP_TYPE, 'peer_app' => (string)$c['peer_app_type'], 'peer_installation' => (string)$c['peer_installation_id'],
+                    'local_tenant' => connect_tenant_id((int)$row['customer_id']), 'remote_tenant' => (string)$row['tenant'],
+                    'negotiated' => Json::members(Json::decode($c['negotiated_extensions'] ?: '{}')) ?? [],
+                    'scopes' => array_values(array_filter(explode(' ', (string)$c['local_scopes_granted']))), 'inbound_events' => CONNECT_INBOUND_EVENTS];
+        $env = ['id' => (string)$row['event_id'], 'type' => (string)$row['event_type'], 'tenant' => (string)$row['tenant'],
+                'sender' => (string)$c['peer_installation_id'], 'data' => $data];
+        $change = \Agit8or\Connect\Sync::prepare(connect_catalog(), $binding, $env);
+        // Upgrade from before 3.138.0: seed the SDK cursor once from the revision recorded in connect_subject_revisions,
+        // so an older revision is still stale after the upgrade.
         $cur = db()->prepare('SELECT revision FROM connect_subject_revisions WHERE connection_id = ? AND subject_key = ? FOR UPDATE');
         $cur->execute([$row['connection_id'], $row['subject_key']]);
         $have = $cur->fetchColumn();
-        if ($have !== false && (int)$have >= (int)$row['revision']) {
-            return ['state' => 'ignored', 'detail' => "revision {$row['revision']} not newer than {$have}"];
+        if ($have !== false) {
+            db()->prepare('INSERT INTO connect_sync_cursor (subject_key, revision, payload_hash) VALUES (?, ?, ?)
+                           ON DUPLICATE KEY UPDATE payload_hash = IF(VALUES(revision) > revision, VALUES(payload_hash), payload_hash),
+                                                   revision = GREATEST(revision, VALUES(revision))')
+                ->execute([$change['subject_key'], (int)$have, str_repeat('0', 64)]);
         }
+        $result = null;
+        $outcome = \Agit8or\Connect\Sync::apply(db(), $change, function (array $ch) use ($c, $row, &$result): void {
+            $result = connect_apply_ticket_change($c, $row, $ch['data']);
+            if ($result['state'] === 'failed') {
+                throw new RuntimeException('ticket update failed: ' . $result['detail']);   // rolls back the cursor and receipt
+            }
+        });
         db()->prepare('INSERT INTO connect_subject_revisions (connection_id, subject_key, revision) VALUES (?, ?, ?)
-                       ON DUPLICATE KEY UPDATE revision = VALUES(revision)')->execute([$row['connection_id'], $row['subject_key'], $row['revision']]);
+                       ON DUPLICATE KEY UPDATE revision = GREATEST(revision, VALUES(revision))')->execute([$row['connection_id'], $row['subject_key'], $row['revision']]);
+        return $outcome === 'applied' ? $result : ['state' => 'ignored', 'detail' => "sync outcome {$outcome}"];
+    }
+
+    /** The domain write for a ticket event (called by Sync::apply only for a newer revision). @return array{state:string, detail:string} */
+    function connect_apply_ticket_change(array $c, array $row, array $data): array
+    {
         if (!preg_match('/^inc-([0-9]{1,18})$/', (string)($data['incident_id'] ?? ''), $m)) {
             return ['state' => 'ignored', 'detail' => 'no incident reference'];
         }
         $incidentId = (int)$m[1];
-        $inc = db()->prepare('SELECT id, customer_id FROM alert_incidents WHERE id = ?');
+        $inc = db()->prepare('SELECT i.id, i.customer_id, i.firewall_id, f.site_id FROM alert_incidents i LEFT JOIN firewalls f ON f.id = i.firewall_id WHERE i.id = ?');
         $inc->execute([$incidentId]);
         $incident = $inc->fetch(PDO::FETCH_ASSOC);
         // The incident must belong to the customer the event's tenant resolved to: a peer cannot touch another
@@ -164,9 +198,11 @@ if (!function_exists('connect_catalog')) {
             ? $c['peer_origin'] . $ticket['path'] : null;
         $link = integration_ticket_link((int)$dest['id'], $incidentId);
         if ($link === null) {
+            // Correlation kept on the link: connection (through its destination), incident, customer, site, firewall, ticket.
             db()->prepare('INSERT INTO integration_ticket_links (destination_id, incident_id, active_key, link_state, external_id, external_url, ticket_state,
-                               customer_id, last_inbound_at) VALUES (?, ?, ?, "active", ?, ?, "open", ?, NOW())')
-                ->execute([(int)$dest['id'], $incidentId, integration_link_key((int)$dest['id'], $incidentId), $number, $url, (int)$incident['customer_id']]);
+                               customer_id, site_id, firewall_id, last_inbound_at) VALUES (?, ?, ?, "active", ?, ?, "open", ?, ?, ?, NOW())')
+                ->execute([(int)$dest['id'], $incidentId, integration_link_key((int)$dest['id'], $incidentId), $number, $url, (int)$incident['customer_id'],
+                           $incident['site_id'] !== null ? (int)$incident['site_id'] : null, $incident['firewall_id'] !== null ? (int)$incident['firewall_id'] : null]);
             $link = integration_ticket_link((int)$dest['id'], $incidentId);
         } elseif ($number !== '' && $link['external_id'] !== $number) {
             integration_ticket_link_touch((int)$link['id'], ['external_id' => $number, 'external_url' => $url]);

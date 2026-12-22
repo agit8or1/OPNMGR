@@ -57,8 +57,11 @@ if (!function_exists('connect_dispatch')) {
             if ($path === CONNECT_API . '/test' && $m === 'POST') {
                 return connect_handle_test($req);
             }
-            if ($path === CONNECT_API . '/capabilities' && $m === 'GET') {
-                return connect_handle_capabilities($req);
+            // Authenticated GET resources (customer-directory/1 since 3.138.0, inc/connect/directory.php).
+            $getRoutes = [CONNECT_API . '/capabilities' => 'connect_handle_capabilities', CONNECT_API . '/customer-directory' => 'connect_handle_customer_directory'];
+            if ($m === 'GET' && isset($getRoutes[$path])) {
+                require_once __DIR__ . '/directory.php';
+                return $getRoutes[$path]($req);
             }
             return [404, [], ['error' => ['code' => 'not_found', 'message' => 'not found']]];
         } catch (ConnectError $e) {
@@ -108,6 +111,7 @@ if (!function_exists('connect_dispatch')) {
         // The request is signed by a key carried in its own header: a valid signature authenticates nothing,
         // so nothing is recorded until the code matched.
         [$claims, $initiatorJwk] = Pairing::verifyRequest($body['request'] ?? null, connect_installation_id(), null);
+        connect_require_allowed_peer((string)((Json::members($claims['app']) ?? [])['type'] ?? ''));
         $invites = db()->query("SELECT * FROM connect_pairing WHERE kind = 'code_invitation' AND used_at IS NULL AND expires_at > " . time())->fetchAll(PDO::FETCH_ASSOC);
         if (!$invites) {
             throw new ConnectError(ConnectError::PAIRING_LOCKED, 'no open invitation; create a new pairing code', 403);
@@ -272,6 +276,7 @@ if (!function_exists('connect_dispatch')) {
         if (!$c || $c['state'] !== 'active') {
             throw new ConnectError(ConnectError::CONNECTION_INACTIVE, 'connection is not active', 403);
         }
+        connect_require_allowed_peer((string)$c['peer_app_type']);
         // Binding check: the connection these credentials prove must be admitted by its own temporary rule.
         connect_qc_check_source((int)$c['id'], (string)$req['ip']);
         if ($c['tokens_not_before'] !== null && (int)$claims['iat'] < (int)$c['tokens_not_before']) {
@@ -347,6 +352,7 @@ if (!function_exists('connect_dispatch')) {
         if ($c['state'] !== 'active') {
             throw new ConnectError(ConnectError::CONNECTION_INACTIVE, 'connection is not active', 403);
         }
+        connect_require_allowed_peer((string)$c['peer_app_type']);
         $kidIn = (string)($req['headers']['agit8or-key-id'] ?? '');
         if ($kidIn !== '' && !isset(connect_public_keys((int)$c['id'], 'peer')[$kidIn])) {
             connect_refresh_peer_keys($c);   // the peer may have rotated; new keys only via an endorsement we trust
