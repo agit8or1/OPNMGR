@@ -1,6 +1,6 @@
 {
     "upstream": "https://github.com/agit8or1/agit8or-connect",
-    "commit": "59c843abb9df7e9b7d14d39c20fa943f7f825d25",
+    "commit": "34da9982e3990275e0b738a4558086252b5474b1",
     "note": "Vendored copy of php/src (PHP SDK), catalog/ (application catalog) and kit/ (the OPNMGR host kit from tools/host_kit.py). Update with scripts/update_agit8or_connect.sh; never edit in place. tests/agit8or_connect_test.php checks these hashes; tests/code_assurance_test.php checks that no other file is present.",
     "catalog_version": "0.4.0",
     "catalog_manifest_sha256": "c7f8ad36c7ebc59426510bfde6363726652437d0fd813211220a951fdbaa1332",
@@ -72,7 +72,7 @@
         "catalog/schemas/profiles/opnmgr-clientst0r-1/opnmgr.ref-1.schema.json": "9bb53915311cdef16324dc2fe7480d9d8a188f6a9d143f42c3f1e03a8d942af8",
         "catalog/schemas/profiles/opnmgr-clientst0r-1/opnmgr.security.posture-1.schema.json": "eff81a37aa42a9144dd3621e2c21f82db05e8464b86a31dc64bc21f831222a3d",
         "catalog/schemas/profiles/opnmgr-clientst0r-1/opnmgr.vpn.status-1.schema.json": "8878f889b4be34e829045174daaae9201071264f86518fac1b4650661bd9dfe5",
-        "kit/SHA256SUMS.json": "5ff4f1476d637838f4fbc7adb4d2092cdfbcd291f2f901e59d1cd89ae27bc75e",
+        "kit/SHA256SUMS.json": "0a52fbe18127d1e705ff2de900833a69419fa22369a830d47eeb9ed3139c1051",
         "kit/docs/CUSTOMER_DIRECTORY.md": "2fac1e9568955cce4554501515aa37a567b2883018ae2ad55987db880edd3c40",
         "kit/docs/HOST_SYNC.md": "e2fe28ff2e0f04d6ffc0bf7fef319cd84b58d09d67e9864ac48f527fcdee9ba4",
         "kit/docs/profiles/MSP_INTEROP.md": "730bcf12454d5a8e8bde661df2cb7a51b09bb6982d3f3281babefd53d2de0674",

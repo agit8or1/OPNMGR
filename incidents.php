@@ -348,6 +348,8 @@ include __DIR__ . '/inc/header.php';
                                 <?php else: ?><span class="text-muted">&mdash;</span><?php endif; ?></td></tr>
                         <tr><th scope="row">Customer</th>
                             <td><?php echo htmlspecialchars($incident['customer_name'] ?: '—'); ?></td></tr>
+                        <tr><th scope="row">Linked tickets</th>
+                            <td><?php require_once __DIR__ . '/inc/integrations/ticket_view.php'; echo ticket_links_incident_html((int) $incident['id']); ?></td></tr>
                         <tr><th scope="row">Status</th>
                             <td><?php echo htmlspecialchars($incident['status']); ?>
                                 <?php if ((int) $incident['suppressed'] === 1): ?>

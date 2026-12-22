@@ -333,7 +333,8 @@ if (!function_exists('connect_create_invitation')) {
             if (!$same) {
                 return $out;
             }
-            connect_update($connectionId, ['peer_app_version' => mb_substr((string)$d['app']['version'], 0, 40)]);
+            connect_update($connectionId, ['peer_app_version' => mb_substr((string)$d['app']['version'], 0, 40),
+                'peer_cert_expires_at' => $d['cert_expires'] !== null ? date('Y-m-d H:i:s', (int)$d['cert_expires']) : null]);
             require_once __DIR__ . '/directory.php';
             if (connect_directory_renegotiate($c, $d['document'])) {
                 $c = connect_connection($connectionId);

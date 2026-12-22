@@ -571,7 +571,8 @@ include __DIR__ . '/inc/header.php';
                     <?php echo fd_overview_summary_html($firewall, $agents, $fdo); ?>
                     <div class="row g-3 mb-3 fd-cols">
                         <div class="col-xl-7"><?php echo fd_details_card_html($firewall, $agents, $fdo); ?></div>
-                        <div class="col-xl-5 vstack gap-3"><?php echo fd_interfaces_card_html($wan_stats); ?></div>
+                        <div class="col-xl-5 vstack gap-3"><?php require_once __DIR__ . '/inc/integrations/ticket_view.php';
+                            echo fd_interfaces_card_html($wan_stats) . ticket_links_firewall_card_html((int)$firewall['id']); ?></div>
                     </div>
 
                     <!-- Performance -->

@@ -33,7 +33,9 @@ unchanged; OPNManager never had a connection to any other application.
 | Inbound Clientst0r ticket events shown on the incident | implemented |
 | **Synchronisation**: firewall inventory, health, VPN status, security posture, configuration drift, each enabled per connection, changes plus a daily reconciliation, removals when a firewall leaves a customer | implemented (3.87.0) |
 | Suspend, resume, key rotation, revoke, kill switch | implemented |
-| **Customer directory** (`customer-directory/1`, `customers:discover`): import companies from ClientSt0r, offer local customers to it, link existing customers, conflicts, name authority, scheduled previews | implemented (3.138.0), simulated hubs only |
+| **Customer directory** (`customer-directory/1`, `customers:discover`): import companies from ClientSt0r, offer local customers to it, link existing customers, conflicts, name authority, scheduled previews, import history | implemented (3.138.0), simulated hubs only |
+| Inbound ticket events through the SDK's `Sync::prepare` / `Sync::apply` (durable receipts, revision cursors, conflicts, rollback with retry), correlation of connection, incident, customer, site, firewall and ticket, linked tickets on incidents and firewall details | implemented (3.138.0) |
+| Connection health (mappings, synchronised firewalls, directory links and conflicts, negotiated extensions, peer version, peer TLS certificate expiry), per-connection health/reconciliation timing, Retry failed deliveries, Pause, Disconnect (notifies the peer) and Revoke (local) | implemented (3.138.0) |
 
 ## Setup
 
@@ -110,6 +112,48 @@ Rules the implementation enforces:
   `customers:discover` when pairing.
 - Permissions: viewing needs `connect.view`; fetching, importing, offering, scheduling and changing authority need
   `connect.map` (administrators). Customer lists respect the administrator's customer scope.
+
+## Tickets and incidents (3.138.0)
+
+- Ticket events are recorded before they are acknowledged. They are then applied by `Agit8or\Connect\Sync::apply`
+  in the same transaction as the ticket write. That gives a durable receipt per event (`connect_sync_receipt`) and a
+  revision cursor per (connection, tenant pair, profile, schema, incident) (`connect_sync_cursor`).
+- Outcomes:
+  - Duplicates, older revisions and unchanged events are successful no-ops.
+  - The same revision with different content is recorded as a conflict.
+  - A failed ticket write rolls back the cursor, and the retry job applies the event later.
+- Cursors recorded before 3.138.0 (`connect_subject_revisions`) still apply, so an upgrade never re-applies an
+  older revision. Several workers processing the same event apply it exactly once.
+- The ticket link keeps the whole correlation: connection (through its destination), incident, customer, site,
+  firewall and ticket number. Its link is the origin verified at pairing plus the path ClientSt0r sent.
+- The incident detail shows **Linked tickets**, and a firewall's overview shows a **Linked tickets** card for its
+  open incidents. Ticket state is workflow only: it never resolves an incident, never marks a firewall online or a
+  VPN up, and nothing received queues a firewall command.
+- **Repeated alerts do not create duplicate tickets.** Each incident has one stable `incident_id` and one
+  correlation ID, and the alert outbox delivers each event once, with exponential backoff and jitter, dead letters,
+  and **Retry failed** on the connection.
+
+## What is synchronised (opnmgr-clientst0r/1)
+
+Only members the published schemas declare are sent; anything OPNManager does not know is sent as unknown (null).
+Since 3.138.0, health carries the CPU percentage (latest reading within 15 minutes), inventory the assigned security
+profile's name, and posture the exposure risk score and management exposure (from an exposure assessment at most two
+days old and not low-confidence). IP reputation, GeoIP and DNS protection stay unknown: OPNManager cannot yet prove
+they are active on the firewall. Health and VPN state are coalesced (at most every N minutes per connection, default
+5, unless connectivity changes), with a full reconciliation every N hours (default 24). Monitoring never waits for
+ClientSt0r: synchronisation runs in its own job and a failed send only leaves the newest state pending.
+
+## Upstream contract work
+
+Sites, contacts, company details, hub asset IDs, extra firewall fields (uptime, interfaces, manufacturer) and
+company/asset links on tickets are **not** in the published contracts, so OPNManager does not send or accept them.
+They are proposed upstream as additive, negotiated extensions:
+[msp-company/1 (#32)](https://github.com/agit8or1/agit8or-connect/issues/32),
+[msp-site/1 (#33)](https://github.com/agit8or1/agit8or-connect/issues/33),
+[msp-contact/1 (#34)](https://github.com/agit8or1/agit8or-connect/issues/34),
+[msp-asset/1 (#35)](https://github.com/agit8or1/agit8or-connect/issues/35),
+[msp-ticket-sync/1 (#36)](https://github.com/agit8or1/agit8or-connect/issues/36) and
+[optional inventory and health members (#37)](https://github.com/agit8or1/agit8or-connect/issues/37).
 
 ## How customers are protected
 

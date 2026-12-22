@@ -413,4 +413,15 @@ include __DIR__ . '/inc/header.php';
           <input type="hidden" name="link_id" value="<?= (int)$l['id'] ?>"><button class="btn btn-link btn-sm p-0" name="action" value="unlink" data-confirm="Remove this link? The customer is kept.">Unlink</button></form><?php endif; ?></td></tr>
     <?php endforeach; ?></tbody></table></div></div>
 <?php endif; ?>
+<?php if ($step === 'ongoing'):
+    $hist = db()->prepare("SELECT h.created_at, h.action, h.detail, h.actor FROM connect_mapping_history h
+                           WHERE h.connection_id = ? AND h.action LIKE 'directory\\_%' ORDER BY h.id DESC LIMIT 50");
+    $hist->execute([$id]); ?>
+  <div class="card p-3 mt-3"><h2 class="h6">Import history</h2>
+    <table class="table table-sm mb-0"><thead><tr><th scope="col">When</th><th scope="col">Decision</th><th scope="col">Detail</th><th scope="col">By</th></tr></thead><tbody>
+    <?php foreach ($hist->fetchAll(PDO::FETCH_ASSOC) as $hr): ?>
+      <tr><td class="small"><?= $h($hr['created_at']) ?></td><td><?= $h(str_replace(['directory_', '_'], ['', ' '], $hr['action'])) ?></td>
+        <td class="small"><?= $h($hr['detail']) ?></td><td class="small"><?= $h($hr['actor'] ?? '') ?></td></tr>
+    <?php endforeach; ?></tbody></table></div>
+<?php endif; ?>
 <?php include __DIR__ . '/inc/footer.php'; ?>

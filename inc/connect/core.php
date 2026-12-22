@@ -319,7 +319,7 @@ if (!function_exists('connect_http')) {
     function connect_http(string $method, string $url, array $headers = [], ?string $body = null, bool $allowPrivate = false,
                           int $timeout = 10, int $maxBytes = CONNECT_MAX_RESPONSE_BYTES): array
     {
-        $r = ['ok' => false, 'status' => 0, 'body' => '', 'headers' => [], 'error' => '', 'ip' => '', 'sent' => false];
+        $r = ['ok' => false, 'status' => 0, 'body' => '', 'headers' => [], 'error' => '', 'ip' => '', 'sent' => false, 'cert_expires' => null];
         // Test seam: CLI only (a web request cannot set it), used by tests/agit8or_connect_test.php to route to a
         // simulated peer. Every production request takes the guarded path below.
         if (PHP_SAPI === 'cli' && isset($GLOBALS['CONNECT_TEST_TRANSPORT']) && is_callable($GLOBALS['CONNECT_TEST_TRANSPORT'])) {
@@ -381,6 +381,7 @@ if (!function_exists('connect_http')) {
             CURLOPT_SSLVERSION => CURL_SSLVERSION_TLSv1_2,
             CURLOPT_HTTPHEADER => $headers,
             CURLOPT_USERAGENT => 'OPNManager-Agit8orConnect/1',
+            CURLOPT_CERTINFO => true,   // the peer certificate's expiry, shown as connection health (3.138.0)
             CURLOPT_HEADERFUNCTION => function ($ch, $line) use (&$hdrs) {
                 $kv = explode(':', $line, 2);
                 if (count($kv) === 2) {
@@ -398,6 +399,7 @@ if (!function_exists('connect_http')) {
         }
         $ok = curl_exec($ch);
         $r['status'] = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        $r['cert_expires'] = connect_cert_expiry($ch);
         $r['sent'] = (int)curl_getinfo($ch, CURLINFO_SIZE_UPLOAD) > 0 || $r['status'] > 0;
         if ($ok === false && strlen($buf) > $maxBytes) {
             $r['error'] = 'response too large';
@@ -409,6 +411,14 @@ if (!function_exists('connect_http')) {
         $r['headers'] = $hdrs;
         $r['ok'] = $r['error'] === '' && $r['status'] >= 200 && $r['status'] < 300;
         return $r;
+    }
+
+    /** The peer certificate's expiry (unix time) from a finished curl handle with CURLOPT_CERTINFO, or null. */
+    function connect_cert_expiry(\CurlHandle $ch): ?int
+    {
+        $chain = curl_getinfo($ch, CURLINFO_CERTINFO);
+        $exp = is_array($chain) && isset($chain[0]['Expire date']) ? strtotime((string)$chain[0]['Expire date']) : false;
+        return $exp === false ? null : $exp;
     }
 
     /** scheme://host[:port] with the default port dropped, lower-case. */
@@ -456,7 +466,7 @@ if (!function_exists('connect_http')) {
                 throw new ConnectError(ConnectError::INVALID_REQUEST, "discovery lacks the {$need} endpoint", 502);
             }
         }
-        return ['url' => $url, 'origin' => $origin, 'document' => $doc, 'app' => $app, 'endpoints' => $endpoints];
+        return ['url' => $url, 'origin' => $origin, 'document' => $doc, 'app' => $app, 'endpoints' => $endpoints, 'cert_expires' => $resp['cert_expires'] ?? null];
     }
 }
 

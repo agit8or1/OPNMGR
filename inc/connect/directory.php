@@ -536,6 +536,34 @@ if (!function_exists('connect_directory_negotiated')) {
         return $s->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    /**
+     * Health figures for a connection card (3.138.0): mappings, synchronised firewalls, directory links and conflicts
+     * at the last preview, negotiated extensions and the peer certificate's remaining days.
+     *
+     * @return array{grants:int, firewalls:int, links:int, conflicts:int, extensions:string[], cert_days:?int}
+     */
+    function connect_health_summary(array $c): array
+    {
+        $id = (int)$c['id'];
+        $one = function (string $sql) use ($id): int {
+            $s = db()->prepare($sql);
+            $s->execute([$id]);
+            return (int)$s->fetchColumn();
+        };
+        $last = db()->prepare("SELECT counts FROM connect_directory_runs WHERE connection_id = ? AND kind IN ('preview','scheduled') AND error IS NULL ORDER BY id DESC LIMIT 1");
+        $last->execute([$id]);
+        $counts = json_decode((string)$last->fetchColumn(), true) ?: [];
+        $exp = $c['peer_cert_expires_at'] ?? null;
+        return [
+            'grants' => $one("SELECT COUNT(*) FROM connect_tenant_grants WHERE connection_id = ? AND active = 1 AND direction = 'local'"),
+            'firewalls' => $one("SELECT COUNT(DISTINCT firewall_id) FROM connect_sync_state WHERE connection_id = ? AND removed = 0 AND state_hash IS NOT NULL"),
+            'links' => $one('SELECT COUNT(*) FROM connect_directory_links WHERE connection_id = ?'),
+            'conflicts' => (int)($counts['conflict'] ?? 0),
+            'extensions' => array_map(fn($k, $v) => "{$k}/{$v}", array_keys(connect_directory_extensions($c)), connect_directory_extensions($c)),
+            'cert_days' => $exp ? (int)floor((strtotime((string)$exp) - time()) / 86400) : null,
+        ];
+    }
+
     /** After an identity-checked discovery (Test connection): adopt customer-directory/1 when both sides now support it. */
     function connect_directory_renegotiate(array $c, array $peerDocument): bool
     {

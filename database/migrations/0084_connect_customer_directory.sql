@@ -79,3 +79,9 @@ CREATE TABLE IF NOT EXISTS connect_sync_cursor (
     revision BIGINT NOT NULL,
     payload_hash CHAR(64) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Connection health and per-connection synchronisation timing (Connected Applications, 3.138.0).
+ALTER TABLE connect_connections
+    ADD COLUMN IF NOT EXISTS peer_cert_expires_at DATETIME NULL COMMENT 'Peer TLS certificate expiry seen at the last Test connection',
+    ADD COLUMN IF NOT EXISTS sync_health_seconds INT NOT NULL DEFAULT 300 COMMENT 'Health and VPN: at most this often unless connectivity changes',
+    ADD COLUMN IF NOT EXISTS sync_reconcile_seconds INT NOT NULL DEFAULT 86400 COMMENT 'Full reconciliation snapshot interval';

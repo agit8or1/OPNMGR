@@ -702,6 +702,9 @@ CREATE TABLE IF NOT EXISTS `connect_connections` (
   `last_sync_at` datetime DEFAULT NULL,
   `directory_schedule` enum('off','daily','weekly') NOT NULL DEFAULT 'off' COMMENT 'Scheduled customer directory preview; previews never apply anything',
   `directory_last_preview_at` datetime DEFAULT NULL,
+  `peer_cert_expires_at` datetime DEFAULT NULL COMMENT 'Peer TLS certificate expiry seen at the last Test connection',
+  `sync_health_seconds` int(11) NOT NULL DEFAULT 300 COMMENT 'Health and VPN: at most this often unless connectivity changes',
+  `sync_reconcile_seconds` int(11) NOT NULL DEFAULT 86400 COMMENT 'Full reconciliation snapshot interval',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uniq_uuid` (`uuid`),
   KEY `idx_peer` (`peer_installation_id`),
@@ -4002,5 +4005,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0080_p
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0081_window_updates.sql', 'c1eefb40dd28c35cb97ee45f79a8e30445fc09cb7402fdf24183f1dbf46607e5');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0082_cve_intel.sql', '848b01b8d1ebe8570ac442a1d504ef5e4817e55989b59ef8e78d0f6ae431bb89');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0083_policy_remove_deployments.sql', 'fb185ea7255d8d39c710ad641fdd86d48d4be7cb50cb1e2ce0acc4c3afbc79e0');
-INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0084_connect_customer_directory.sql', 'dd81e4fce7bfece1064a6ecf054ad81d127d07cd820c685076eb8bcf074fdba5');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0084_connect_customer_directory.sql', '75decbf71dcc020bdef12754ce3c07eb6d95636c7e1e7491bcc22a52be0e1ef2');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');
