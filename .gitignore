@@ -293,3 +293,6 @@ COMMIT
 # CycloneDX SBOM: a CI artifact (scripts/ci/sbom.php, uploaded as sbom-cyclonedx), never committed. A copy committed
 # in 3.103.0 described 3.102.1 and went stale.
 /sbom.cdx.json
+
+# Vendored Agit8or Connect SDK, catalog and kit: every pinned file is tracked (PIN.json), whatever its name (3.138.0).
+!lib/agit8or-connect/**
