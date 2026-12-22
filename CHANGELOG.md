@@ -6,6 +6,32 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.139.1
+**Released**: December 22, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.4
+
+### Fixed
+- **Remote window after signing in to pfSense:** pfSense answers a login with `Location: /`. The proxy rewrote that to `tunnel_proxy.php?...&path=`, and its URL fallback then treated the empty value as the literal path `path=`. It requested `/path=` (404), and the window showed a broken login page again. An empty `path=` is now the root, and the fallback only applies when `path` is absent.
+- **Checked through the proxy on the lab VM** with a signed-in pfSense session: Status > Interfaces, Firewall > Rules, the setup wizard, dashboard widgets, Font Awesome fonts and pfSense's stylesheet URLs all load through the tunnel.
+
+---
+
+## Version 3.139.0
+**Released**: December 22, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.4
+
+### Added
+- **Launch / Open firewall on pfSense:** an on-demand SSH tunnel to the pfSense web GUI, the same as on OPNsense.
+  - The manager's public key for root is installed the pfSense way: in `config.xml` on the uid 0 user (pfSense has no user named root), through `write_config()` and `local_user_set()`. A key written only to `authorized_keys` would be lost at the next user sync or reboot.
+  - The web GUI's protocol and port come from the configuration backup (`system/webgui`), so `web_port` is no longer a guess. HTTPS on a port other than 443 is refused with the reason, because the tunnel speaks HTTPS only to 443.
+- **First SSH key for a new firewall:** the first Launch generates the key pair, records it encrypted, and queues its installation through the agent. Launch works after the next check-in. Nothing gave a newly enrolled firewall its first key before.
+
+### Changed
+- Launch (dashboard) and Open firewall (firewall details) follow the platform's `remote.tunnel` capability. Where it is not allowed, the button is disabled with the reason.
+
+### Host
+- `/etc/opnmgr/keys` must be `www-data:www-data` 0700, as `scripts/install.sh` creates it. The production host had `root:root` 0755, so a new firewall's key could not be written; it was corrected on 2026-12-22.
+
+---
+
 ## Version 3.138.2
 **Released**: December 22, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.4
 

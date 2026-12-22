@@ -139,8 +139,10 @@ $protocol = ($web_port == 443) ? 'https' : 'http';
 // Get the request path using proper query parameter parsing
 $path = $_GET['path'] ?? '';
 
-// If no explicit path parameter, try to extract from URI
-if (empty($path)) {
+// If no explicit path parameter, try to extract from URI. Only when "path" is absent altogether: an empty path= is the
+// root (3.139.1: pfSense answers a login with "Location: /", rewritten to path=, which this turned into the literal
+// "path=" and requested /path= - a 404 and a broken window after signing in).
+if (!array_key_exists('path', $_GET)) {
     $request_uri = $_SERVER['REQUEST_URI'];
     if (preg_match('/session=\d+(.*)$/', $request_uri, $matches)) {
         $path = $matches[1];

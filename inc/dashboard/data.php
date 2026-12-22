@@ -685,9 +685,9 @@ if (!function_exists('dashboard_data')) {
                 'seen' => dash_ts($r['seen']), 'alerts' => $r['incidents'], 'critical' => $r['critical'], 'agent' => $r['agent_version'] ?: '',
                 'favorite' => isset($favs[$r['id']]),
                 'profile' => $profiles[(int)$r['id']],
-                // 3.108.2: a Launch button opens the remote session; the session page is administrators-only and the
-                // SSH tunnel exists for OPNsense only, so the button appears exactly where it can work.
-                'launch' => $canLaunch && $r['platform_family'] !== 'pfsense',
+                // 3.108.2: a Launch button opens the remote session; the session page is administrators-only. 3.139.0: shown
+                // where the platform allows the remote tunnel (pfSense: validated, or a designated lab firewall).
+                'launch' => $canLaunch && dash_tunnel_allowed($r),
             ];
         }
         return ['rows' => $rows, 'total' => $total, 'page' => $page, 'pages' => $pages, 'page_size' => $size, 'sort' => $sort, 'dir' => $dir === 1 ? 'asc' : 'desc',
@@ -1232,6 +1232,22 @@ if (!function_exists('dashboard_data')) {
         usort($rows, fn($a, $b) => $b['p'] <=> $a['p']);
         return ['columns' => [['key' => 'fw', 'label' => 'Firewall'], ['key' => 'finding', 'label' => 'Finding'], ['key' => 'pts', 'label' => 'Weight', 'align' => 'end']],
                 'rows' => array_slice($rows, 0, (int)($cfg['rows'] ?? 10)), 'empty' => 'Nothing published to the internet was found.'];
+    }
+
+    /** Whether the remote tunnel (Launch) is allowed: always on OPNsense; on pfSense by the capability gate (cached). */
+    function dash_tunnel_allowed(array $r): bool
+    {
+        if (($r['platform_family'] ?? '') !== 'pfsense') {
+            return true;
+        }
+        $firewallId = (int)$r['id'];
+        static $memo = [];
+        if (!isset($memo[$firewallId])) {
+            require_once __DIR__ . '/../platform/platform.php';
+            $fw = platform_firewall($firewallId);
+            $memo[$firewallId] = $fw !== null && platform_capability_allows($fw, 'remote.tunnel')['allowed'];
+        }
+        return $memo[$firewallId];
     }
 
     function dashboard_provider_update_compliance(DashCtx $ctx, array $cfg, array $params, array $filters): array

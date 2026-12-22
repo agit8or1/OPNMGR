@@ -61,3 +61,32 @@ if (!function_exists('firewall_ssh_host')) {
         return $probe === null ? ($cache[$key] = $pick) : $pick;
     }
 }
+
+if (!function_exists('firewall_webgui_from_backup')) {
+    /**
+     * The web GUI's protocol and port from the newest verified configuration backup (3.139.0, pfSense: system/webgui).
+     * The tunnel and its proxy speak HTTPS only to port 443 and HTTP to any other port, so the firewall's web_port is
+     * derived from this instead of being typed in. null when there is no usable backup.
+     *
+     * @return array{protocol:string, port:int}|null
+     */
+    function firewall_webgui_from_backup(int $firewallId): ?array {
+        require_once __DIR__ . '/policy/deploy.php';
+        $base = policy_base_config($firewallId);
+        if (!$base['ok']) {
+            return null;
+        }
+        $doc = policy_dom_load($base['xml']);
+        if (!$doc) {
+            return null;
+        }
+        $x = new DOMXPath($doc);
+        $proto = strtolower(trim((string)($x->query('/*/system/webgui/protocol')->item(0)?->textContent ?? '')));
+        $port = trim((string)($x->query('/*/system/webgui/port')->item(0)?->textContent ?? ''));
+        if (!in_array($proto, ['http', 'https'], true)) {
+            return null;
+        }
+        $port = ctype_digit($port) && (int)$port > 0 && (int)$port < 65536 ? (int)$port : ($proto === 'https' ? 443 : 80);
+        return ['protocol' => $proto, 'port' => $port];
+    }
+}

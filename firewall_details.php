@@ -437,7 +437,14 @@ include __DIR__ . '/inc/header.php';
                     <a href="/firewalls.php" class="btn btn-outline-secondary btn-sm">
                         <i class="fas fa-arrow-left me-1"></i>Back to Firewalls
                     </a>
-                    <?php if (isset($agents['primary']) && $agents['primary']['status'] === 'online'): ?>
+                    <?php
+                    // 3.139.0: the remote tunnel follows the platform capability (pfSense: validated, or a lab firewall).
+                    require_once __DIR__ . '/inc/platform/platform.php';
+                    $fdTunnel = ($pfw = platform_firewall((int)$firewall['id'])) ? platform_capability_allows($pfw, 'remote.tunnel') : ['allowed' => false, 'reason' => ''];
+                    ?>
+                    <?php if (isset($agents['primary']) && $agents['primary']['status'] === 'online' && !$fdTunnel['allowed']): ?>
+                    <button class="btn btn-outline-secondary btn-sm" disabled title="<?php echo htmlspecialchars('Remote access is not available: ' . $fdTunnel['reason']); ?>"><i class="fas fa-link-slash me-1" aria-hidden="true"></i>Open firewall</button>
+                    <?php elseif (isset($agents['primary']) && $agents['primary']['status'] === 'online'): ?>
                     <button data-fd-click="connectViaOnDemandTunnel" data-id="<?php echo (int)$firewall['id']; ?>" class="btn btn-success btn-sm"
                             title="Encrypted on-demand SSH tunnel to the firewall's web interface; no exposed ports, closes after 30 minutes">
                         <i class="fas fa-up-right-from-square me-1" aria-hidden="true"></i>Open firewall

@@ -258,4 +258,10 @@ foreach (glob(sys_get_temp_dir() . '/opnmgr_tunnel_cookies/tunnel_cookies_*.txt'
         @unlink($f);
     }
 }
+
+T::group('An empty path is the firewall root (3.139.1, pfSense login redirect)');
+$r = $proxy($tech, ['session' => $sid, 'path' => ''], ['server' => ['REQUEST_URI' => "/tunnel_proxy.php?session={$sid}&path=", 'QUERY_STRING' => "session={$sid}&path="]]);
+T::ok(str_contains($r['body'], 'SEEN') && !str_contains($r['body'], 'missing /path='),
+    '"Location: /" rewritten to path= reaches / (it requested /path=, a 404 and a broken window after signing in to pfSense)');
+
 exit(T::summary());
