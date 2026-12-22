@@ -48,6 +48,10 @@ switch ($uri) {
         header('Content-Type: text/plain');
         echo "body{background:url(../img/bg.png)} .a{background:url('/img/b.png')} .c{background:url(data:image/png;base64,AAAA)}";
         break;
+    case '/css/fonts/roboto.css':
+        header('Content-Type: text/css');
+        echo "@font-face{src:url(Roboto-Regular.woff2) format('woff2'),url('./sub/R.woff')}";
+        break;
     case '/ui/js/app.js':
         header('Content-Type: text/html');
         echo "const a = '<a href=\"/keep\">'; import('/ui/js/widgets/' + name); import('/ui/js/one.js'); import('https://cdn.example.com/x.js'); var o = window.location.origin;";
@@ -216,6 +220,9 @@ T::ok(str_contains($b, "url('/tunnel_proxy.php?session={$sid}&path=/ui/img/bg.pn
       'a ../ url() in a stylesheet is resolved against the stylesheet');
 T::ok(str_contains($b, "session={$sid}&path=img/b.png"), 'an absolute url() is rewritten');
 T::ok(str_contains($b, 'url(data:image/png;base64,AAAA)'), 'a data: url() is left alone');
+$b = $proxy($tech, ['session' => $sid, 'path' => 'css/fonts/roboto.css?v=2'])['body'];
+T::ok(str_contains($b, "session={$sid}&path=/css/fonts/Roboto-Regular.woff2'"), 'a bare relative url() is resolved against the stylesheet (pfSense fonts, 3.139.2)');
+T::ok(str_contains($b, "session={$sid}&path=/css/fonts/sub/R.woff'"), 'a ./ url() is resolved against the stylesheet too');
 $b = $proxy($tech, ['session' => $sid, 'path' => '/ui/js/app.js'])['body'];
 T::ok(str_contains($b, '<a href="/keep">'), 'a script is not rewritten as HTML even when the firewall calls it text/html');
 T::ok(str_contains($b, "var __PROXY_URL__ = '") && str_contains($b, "import(__PROXY_URL__ + 'ui/js/widgets/' + name)"), 'concatenated imports in a script go through the proxy');

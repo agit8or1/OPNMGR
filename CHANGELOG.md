@@ -6,6 +6,14 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.139.2
+**Released**: December 22, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.4
+
+### Fixed
+- **Fonts in the pfSense remote window:** pfSense's `css/fonts/roboto.css` names its fonts with bare relative URLs (`url(Roboto-Regular.woff2)`). The stylesheet rewriter only resolved `../` and `./` URLs against the stylesheet, so bare ones were requested from the web root and every Roboto font returned 404 (14 in the first signed-in session). Every relative `url()` is now resolved against the stylesheet's folder, ignoring any `?query` on the stylesheet path; `/`-rooted URLs are unchanged.
+
+---
+
 ## Version 3.139.1
 **Released**: December 22, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.4
 
