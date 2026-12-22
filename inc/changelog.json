@@ -1,5 +1,14 @@
 [
     {
+        "version": "3.139.1",
+        "date": "2026-12-22",
+        "type": "patch",
+        "title": "pfSense window after sign-in",
+        "changes": [
+            "FIXED: The remote window broke after signing in to pfSense. pfSense redirects to / after login, which the proxy rewrote to an empty path and then requested as the literal page \"path=\". That returned 404 and showed a broken login page again. An empty path now reaches the firewall's root"
+        ]
+    },
+    {
         "version": "3.139.0",
         "date": "2026-12-22",
         "type": "minor",
