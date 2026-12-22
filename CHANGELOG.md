@@ -6,6 +6,15 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.139.1
+**Released**: December 22, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.4
+
+### Fixed
+- **Remote window after signing in to pfSense:** pfSense answers a login with `Location: /`. The proxy rewrote that to `tunnel_proxy.php?...&path=`, and its URL fallback then treated the empty value as the literal path `path=`. It requested `/path=` (404), and the window showed a broken login page again. An empty `path=` is now the root, and the fallback only applies when `path` is absent.
+- **Checked through the proxy on the lab VM** with a signed-in pfSense session: Status > Interfaces, Firewall > Rules, the setup wizard, dashboard widgets, Font Awesome fonts and pfSense's stylesheet URLs all load through the tunnel.
+
+---
+
 ## Version 3.139.0
 **Released**: December 22, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.4
 
