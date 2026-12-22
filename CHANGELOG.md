@@ -6,6 +6,17 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.138.2
+**Released**: December 22, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.4
+
+### Fixed
+- A firewall whose updates were never checked successfully showed **Up to date**, for example the pfSense lab VM, which has no internet access. Firewall details now says "Update status not checked yet", a check older than three days shows its age, and the dashboard's update compliance widget has a **Not checked yet** row.
+
+### Tested
+- pfSense agent 1.0.4 reached the lab VM through the normal update path: offered at check-in, installed with the pinned checksum, identity kept. `agent.update` is recorded as validated for pfSense CE 2.9.
+
+---
+
 ## Version 3.138.1
 **Released**: December 22, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.4
 

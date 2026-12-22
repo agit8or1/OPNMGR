@@ -69,7 +69,7 @@ if (!class_exists('DashCtx')) {
                 try {
                     $q = db()->prepare("SELECT f.id, f.hostname, f.customer_id, COALESCE(c.name, f.customer_name) AS customer_name, f.site_id, s.name AS site_name,
                                f.status, f.wan_ip, f.wan_interface_stats, f.lan_ip, f.version, f.current_version, f.available_version, f.opnsense_version,
-                               f.platform_family, f.platform_os_version, f.updates_available, f.reboot_required, f.last_checkin, f.agent_version, f.uptime,
+                               f.platform_family, f.platform_os_version, f.updates_available, f.last_update_check, f.reboot_required, f.last_checkin, f.agent_version, f.uptime,
                                f.latitude, f.longitude, f.location_label, f.last_backup_at, f.last_backup_status, f.last_backup_error,
                                f.cpu_percent, f.cpu_at,
                                fa.last_checkin AS agent_last_checkin,
@@ -1240,9 +1240,12 @@ if (!function_exists('dashboard_data')) {
         $n = max(1, count($f));
         $waiting = count(array_filter($f, fn($r) => (int)$r['updates_available'] === 1));
         $silent = count(array_filter($f, fn($r) => $r['live'] !== 'online' && (int)$r['updates_available'] !== 1));
-        $ok = count($f) - $waiting - $silent;
+        // Never checked successfully (3.138.2: a pfSense without internet access was counted as up to date).
+        $unchecked = count(array_filter($f, fn($r) => $r['live'] === 'online' && (int)$r['updates_available'] !== 1 && empty($r['last_update_check'])));
+        $ok = count($f) - $waiting - $silent - $unchecked;
         return ['rows' => [['label' => 'Up to date', 'value' => $ok, 'max' => $n, 'display' => (string)$ok, 'tone' => 'success', 'href' => '/fleet_updates.php'],
                            ['label' => 'Update waiting', 'value' => $waiting, 'max' => $n, 'display' => (string)$waiting, 'tone' => 'warning', 'href' => '/fleet_updates.php'],
+                           ['label' => 'Not checked yet', 'value' => $unchecked, 'max' => $n, 'display' => (string)$unchecked, 'tone' => 'neutral', 'href' => '/fleet_updates.php'],
                            ['label' => 'Not reporting now', 'value' => $silent, 'max' => $n, 'display' => (string)$silent, 'tone' => 'neutral', 'href' => '/firewalls.php']], 'empty' => 'No firewalls.'];
     }
 

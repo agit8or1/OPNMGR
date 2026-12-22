@@ -95,7 +95,11 @@ if (!function_exists('fd_overview_data')) {
         $platform = ($firewall['platform_family'] ?? '') === 'pfsense' ? 'pfSense' : 'OPNsense';
         $ver = (string)($firewall['opnsense_version'] ?: ($firewall['platform_os_version'] ?: ($firewall['version'] ?? '')));
         $upd = (int)($firewall['updates_available'] ?? 0) === 1;
-        $meta = $upd ? '<span class="text-warning">Update available</span>' : 'Up to date';
+        $checked = !empty($firewall['last_update_check']) ? strtotime((string)$firewall['last_update_check']) : false;
+        // Only a successful check says "up to date" (3.138.2: a pfSense without internet access showed it with no check ever made).
+        $meta = $upd ? '<span class="text-warning">Update available</span>'
+            : ($checked === false ? '<span class="text-muted">Update status not checked yet</span>'
+            : ('Up to date' . (time() - $checked > 3 * 86400 ? ' <span class="text-muted">(checked ' . fd_h(fd_seconds_ago(time() - $checked)) . ')</span>' : '')));
         if ((int)($firewall['reboot_required'] ?? 0) === 1) {
             $meta .= ' · <span class="text-warning">reboot required</span>';
         }
