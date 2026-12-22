@@ -132,7 +132,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                     db()->prepare('INSERT INTO connect_tenant_grants (connection_id, direction, customer_id, remote_tenant_id, scopes, granted_by)
                                    VALUES (?, "local", ?, ?, ?, ?) ON DUPLICATE KEY UPDATE customer_id = VALUES(customer_id), active = 1')
-                        ->execute([$id, $cust, $tenant, $c['local_scopes_granted'], $actor]);
+                        ->execute([$id, $cust, $tenant, implode(' ', array_diff(array_filter(explode(' ', $c['local_scopes_granted'])), ['customers:discover'])), $actor]);
                     db()->prepare('INSERT INTO connect_mapping_history (connection_id, customer_id, action, detail, actor) VALUES (?, ?, "grant", ?, ?)')
                         ->execute([$id, $cust, "mapped to the peer's {$tenant}", $actor]);
                     connect_audit('connect.mapping.changed', $id, "Customer {$cust} mapped to the peer's {$tenant} by {$actor}");
@@ -285,12 +285,12 @@ include __DIR__ . '/inc/header.php';
       <div class="row g-2">
         <?php
         // Only applications OPNManager can actually connect to: those that share an integration profile with it
-        // (today Clientst0r, through opnmgr-clientst0r/1). The rest of the MSPZero catalog is not shown here.
+        // and are allowed peers in the host kit (ClientSt0r, the hub). The rest of the MSPZero catalog is not shown here.
         $connectable = [];
         foreach ($catalog->profiles as $prof) {
             if (in_array(CONNECT_APP_TYPE, (array)($prof['applications'] ?? []), true)) {
                 foreach ((array)$prof['applications'] as $aid) {
-                    if ($aid !== CONNECT_APP_TYPE && isset($catalog->applications[$aid])) { $connectable[$aid] = $catalog->applications[$aid]; }
+                    if ($aid !== CONNECT_APP_TYPE && isset($catalog->applications[$aid]) && in_array($aid, connect_allowed_peers(), true)) { $connectable[$aid] = $catalog->applications[$aid]; }
                 }
             }
         }
@@ -382,7 +382,7 @@ include __DIR__ . '/inc/header.php';
         <p class="mb-1"><strong>Approve only if <code><?= $h($c['sas']) ?></code> matches the code shown in <?= $h($c['peer_display_name']) ?>.</strong></p>
         <div class="mb-1">Allow the peer to:
           <?php foreach (array_filter(explode(' ', $c['peer_requested_scopes'])) as $sc): $known = CONNECT_SCOPES[$sc] ?? null; ?>
-            <label class="me-2"><input type="checkbox" name="scopes[]" value="<?= $h($sc) ?>" <?= $known && $known['available'] ? 'checked' : 'disabled' ?>> <?= $h($sc) ?><?= $known ? '' : ' (not offered here)' ?></label>
+            <label class="me-2"><input type="checkbox" name="scopes[]" value="<?= $h($sc) ?>" <?= $known && $known['available'] ? ($sc === 'customers:discover' ? '' : 'checked') : 'disabled' ?>> <?= $h($sc) ?><?= $known ? '' : ' (not offered here)' ?></label>
           <?php endforeach; ?>
         </div>
         <div class="mb-1">Customers it may name (the peer's id for each; leave empty to keep a customer unreachable):</div>
@@ -473,6 +473,7 @@ include __DIR__ . '/inc/header.php';
       }; ?>
       <?php if ($c['state'] === 'awaiting_peer_approval' && can('connect.manage')) { $btn('poll', 'Check status'); } ?>
       <?php if ($c['state'] === 'active' && can('connect.manage')) { $btn('test', 'Test connection'); $btn('test_alert', 'Send test alert'); $btn('rotate', 'Rotate key'); $btn('suspend', 'Suspend', 'outline-warning'); $btn('retry_inbound', 'Retry failed inbound'); } ?>
+      <?php if (in_array($c['state'], ['active', 'suspended'], true)): ?><a class="btn btn-outline-light btn-sm" href="/connect_directory.php?id=<?= $cid ?>">Customer sync</a><?php endif; ?>
       <?php if ($c['state'] === 'suspended' && can('connect.manage')) { $btn('resume', 'Resume'); } ?>
       <?php if (!in_array($c['state'], ['revoked', 'rejected', 'expired'], true) && can('connect.revoke')) { $btn('revoke', 'Revoke', 'outline-danger', 'Revoke this connection? Keys are wiped and it cannot be resumed.'); } ?>
     </div>

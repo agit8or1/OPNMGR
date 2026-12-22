@@ -44,6 +44,11 @@
         "scope": "events:publish",
         "risk": "write",
         "status": "preview"
+      },
+      {
+        "scope": "customers:discover",
+        "risk": "read",
+        "status": "planned"
       }
     ],
     "events": [
@@ -142,6 +147,16 @@
         "id": "opnmgr-clientst0r/1",
         "role": "sender of alerts, inventory and posture; receiver of ticket lifecycle",
         "status": "preview"
+      },
+      {
+        "id": "opnmgr-rem0te/1",
+        "role": "Send opnmgr.firewall.health to rem0te",
+        "status": "planned"
+      },
+      {
+        "id": "opnmgr-st0r/1",
+        "role": "Send opnmgr.firewall.health to st0r",
+        "status": "planned"
       }
     ]
   },

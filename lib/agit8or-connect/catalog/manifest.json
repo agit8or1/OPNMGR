@@ -1,10 +1,10 @@
 {
   "schema": "agit8or-catalog/manifest/1",
-  "catalog_version": "0.2.0",
+  "catalog_version": "0.4.0",
   "files": [
     {
       "path": "applications/clientst0r.json",
-      "sha256": "79315135a09c69a8ea5ff6abc349f326dcde9771a3ef1c44a15607a9e7a1991b"
+      "sha256": "f53ccc31b6c9dc79d18402bae92b5c8ffdd9413b1774538d5f86f5c56f89c1e7"
     },
     {
       "path": "applications/depl0y.json",
@@ -20,15 +20,15 @@
     },
     {
       "path": "applications/opnmgr.json",
-      "sha256": "690855db9d86291ac0337acc5106963d6d2142af6acec2c06a5feac229f9421b"
+      "sha256": "4aa0fefe3787f8fc90b0ec54a1fe69911bf1ffeb1ce9132f4bf8c7002468891f"
     },
     {
       "path": "applications/rem0te.json",
-      "sha256": "563e551d6efe78acdd9b15c24ca4a3ecc9d2f7bbb13d4eeb885d7919f42a1b7a"
+      "sha256": "ed27ae0832033649dbb89bc1b62f7d92251e5b5c9209e6278509ed68f5c418e4"
     },
     {
       "path": "applications/st0r.json",
-      "sha256": "2ef6e173527a57eeee97dd62f7c85c4b19f3af21cffb8b36ce0276f98c9a05a6"
+      "sha256": "1c68c003272c49cc581ea88a292a9b641faaeaad021e2ace8ffd6c587ab85047"
     },
     {
       "path": "examples/opnmgr-clientst0r-1/invalid/01-absolute-url-in-path.json",
@@ -119,8 +119,76 @@
       "sha256": "188550188f907bf2cdd13b855dc7e33dacf04333cc15d821700d0f1c891da464"
     },
     {
+      "path": "examples/opnmgr-rem0te-1/valid/opnmgr.json",
+      "sha256": "abf7da1c78fa913f70ca268e9186ce92d574ee0621b450e6ac3baf6b898579d7"
+    },
+    {
+      "path": "examples/opnmgr-rem0te-1/valid/rem0te.json",
+      "sha256": "8f508bf9f6274f293d6ca9c1c08374c747c8478ea6067698454119a02e2a75c9"
+    },
+    {
+      "path": "examples/opnmgr-st0r-1/valid/opnmgr.json",
+      "sha256": "22e3f826e33536530db7f7c6c0af8b18dc355ae12cad651e470db5b9860e54aa"
+    },
+    {
+      "path": "examples/opnmgr-st0r-1/valid/st0r.json",
+      "sha256": "39f2ca8175c5e55b297068d3353a56ebc6f6e7ec95cce33dd3ca474768226fef"
+    },
+    {
+      "path": "examples/rem0te-clientst0r-1/valid/clientst0r.json",
+      "sha256": "091b86eb3df7cc5cffb7099a726b96abd46055324a10f1055657469bedc06631"
+    },
+    {
+      "path": "examples/rem0te-clientst0r-1/valid/health.json",
+      "sha256": "c9acc513c1c530755ba6d39ab3d33742642a20ae9797979fcc5105282e797a6e"
+    },
+    {
+      "path": "examples/rem0te-clientst0r-1/valid/rem0te.json",
+      "sha256": "834f9d3f2f7f5758e62b87e32b6c47594bf39f918bcced6abf4a566caf0ca12a"
+    },
+    {
+      "path": "examples/st0r-clientst0r-1/valid/clientst0r.json",
+      "sha256": "215cef2596131f9b8d6fa854636e7dec8ac2d3b828a3d3deb9521785ce638bb6"
+    },
+    {
+      "path": "examples/st0r-clientst0r-1/valid/health.json",
+      "sha256": "89741e66d78873317dc6f7c9bbd9820771afb754fc3292cbe16f5681609f2052"
+    },
+    {
+      "path": "examples/st0r-clientst0r-1/valid/st0r.json",
+      "sha256": "152d3efb3846fdaa431b295da5a9e8b806f357e0280f323ed9ff3050783c1527"
+    },
+    {
+      "path": "examples/st0r-rem0te-1/valid/rem0te.json",
+      "sha256": "9ce353c73d715b9cc1dc04d29b47027ea1a18ff8036c439e102a1c0bcf29d3c9"
+    },
+    {
+      "path": "examples/st0r-rem0te-1/valid/st0r.json",
+      "sha256": "6749f1d414a9c45e3ebef66809f47c64612805611bbdab3649396440dcefede9"
+    },
+    {
       "path": "integration-profiles/opnmgr-clientst0r-1.json",
       "sha256": "552f0b30cc33493cf00f638bed82a38c5137796335777b564a96219b87d48e53"
+    },
+    {
+      "path": "integration-profiles/opnmgr-rem0te-1.json",
+      "sha256": "4190b5949b3e3a26be375c83dd42de0a8a8d272e8cac9dfe70dd82dd795b2fc3"
+    },
+    {
+      "path": "integration-profiles/opnmgr-st0r-1.json",
+      "sha256": "a34f84cbb97937804e4b6bc26de295a326ffee12a64c62ca9af8b7d1d15054ed"
+    },
+    {
+      "path": "integration-profiles/rem0te-clientst0r-1.json",
+      "sha256": "8174a1d39f106a7b4f1106a923b71ba572ff1df20bf5d20756ea20c1797fc77c"
+    },
+    {
+      "path": "integration-profiles/st0r-clientst0r-1.json",
+      "sha256": "0a10a11fffce88eaed166279d574498d0de784d6597ab78737b0444ae59bf605"
+    },
+    {
+      "path": "integration-profiles/st0r-rem0te-1.json",
+      "sha256": "a53def119cb91a6af47a923a1f008996ece485b5217e863558a2da45308bb5e1"
     },
     {
       "path": "reserved-identifiers.json",
@@ -141,6 +209,26 @@
     {
       "path": "schemas/Status.schema.json",
       "sha256": "1198898a170b96c1b7e61695fe6266b73df922c4d3fbb3358115b7b3ea6d5ddc"
+    },
+    {
+      "path": "schemas/profiles/msp/msp.ticket-1.schema.json",
+      "sha256": "e82a7153591565a72c66f9c7dc8f1f1caa6732947a6e38ac6aee4994d64f7046"
+    },
+    {
+      "path": "schemas/profiles/msp/rem0te.alert-1.schema.json",
+      "sha256": "3e9d24dba72b1b220846722f43d40df7890eee1b18fa0f249d27f0de1145c730"
+    },
+    {
+      "path": "schemas/profiles/msp/rem0te.device.health-1.schema.json",
+      "sha256": "b3aff93b37b5f7dd9ac0c48309e81b7c55ca008a1c364712380ceda80d6cb986"
+    },
+    {
+      "path": "schemas/profiles/msp/st0r.alert-1.schema.json",
+      "sha256": "a205c77317066ef9bcedc39bd34ec2fda93144f5267591bd9dd3ada3fc9015b6"
+    },
+    {
+      "path": "schemas/profiles/msp/st0r.backup.health-1.schema.json",
+      "sha256": "c407e3a3093b317d938b4ff9c60ff6178ab07d56c13144bd181a6db5610980fe"
     },
     {
       "path": "schemas/profiles/opnmgr-clientst0r-1/clientst0r.ticket-1.schema.json",

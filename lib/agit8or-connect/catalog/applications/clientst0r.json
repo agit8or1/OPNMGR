@@ -75,6 +75,11 @@
         "scope": "connection:admin",
         "risk": "admin",
         "status": "planned"
+      },
+      {
+        "scope": "customers:discover",
+        "risk": "read",
+        "status": "planned"
       }
     ],
     "events": [
@@ -173,12 +178,34 @@
         "direction": "publishes",
         "status": "planned",
         "profile": "opnmgr-clientst0r/1"
+      },
+      {
+        "type": "rem0te.device.health",
+        "direction": "accepts",
+        "status": "planned",
+        "profile": "rem0te-clientst0r/1"
+      },
+      {
+        "type": "st0r.backup.health",
+        "direction": "accepts",
+        "status": "planned",
+        "profile": "st0r-clientst0r/1"
       }
     ],
     "profiles": [
       {
         "id": "opnmgr-clientst0r/1",
         "role": "receiver of alerts, inventory and posture; sender of ticket lifecycle",
+        "status": "planned"
+      },
+      {
+        "id": "rem0te-clientst0r/1",
+        "role": "Receive alerts and rem0te.device.health, return ticket status to rem0te",
+        "status": "planned"
+      },
+      {
+        "id": "st0r-clientst0r/1",
+        "role": "Receive alerts and st0r.backup.health, return ticket status to st0r",
         "status": "planned"
       }
     ]

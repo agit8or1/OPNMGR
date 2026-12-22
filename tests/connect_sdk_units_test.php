@@ -504,8 +504,8 @@ T::ok(in_array('clientst0r: new scope assets:write (preview)', $exp, true), 'a n
 T::ok(in_array('clientst0r: scope assets:read planned -> preview', $exp, true), 'a scope status upgrade is shown');
 T::eq([], Catalog::capabilityExpansions($old, $old), 'the same release expands nothing');
 $d = $copy('newapp');
-unlink("{$d}/applications/st0r.json");
-T::ok(in_array('st0r: new application (' . $old->applications['st0r']['status'] . ')', Catalog::capabilityExpansions(Catalog::load($d), $old), true),
+unlink("{$d}/applications/depl0y.json");   // depl0y is in no integration profile (catalog 0.4.0 profiles name st0r)
+T::ok(in_array('depl0y: new application (' . $old->applications['depl0y']['status'] . ')', Catalog::capabilityExpansions(Catalog::load($d), $old), true),
     'an application missing from the old release is shown as new');
 
 exit(T::summary());

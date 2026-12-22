@@ -195,6 +195,14 @@ foreach (array_merge(array_keys($pinned), array_keys($openToAllRoles), array_key
 // $pinned cannot list them): their gate is pinned here, and must come before
 // the first call that changes state.
 $pinnedIndirect = [
+    // Customer sync (connect.customer_directory, 3.138.0): viewing needs connect.view, every POST connect.map, then CSRF,
+    // before any inc/connect/directory.php writer runs.
+    'connect_directory.php' => [
+        'gates'  => ['require_permission($need)'],
+        'writes' => ['connect_directory_preview(', 'connect_directory_apply(', 'connect_directory_set_exports(', 'connect_update(',
+                     'connect_directory_set_schedule(', 'connect_directory_set_authority(', 'connect_directory_unlink('],
+        'csrf'   => 'connect_directory_preview(',
+    ],
     'connect_qc_authorize.php' => [
         'gates'  => ['require_permission(\'connect.manage\')'],
         'writes' => ['connect_qc_review_open(', 'connect_qc_review_decide(', 'connect_qc_expire_stale('],

@@ -130,6 +130,7 @@ if (!function_exists('connect_qc_start')) {
                 throw new ConnectError($code, 'the other application refused the exchange: ' . ($body['error']['code'] ?? ($http['error'] ?: "HTTP {$http['status']}")), 502);
             }
             [$ack, $ackJwk] = Pairing::verifyAck($body['ack'], connect_installation_id(), (string)$accept['iss'], (string)$xclaims['jti']);
+            connect_require_allowed_app($disc['app']);
             QC::checkAckKey($ackJwk, $peerJwk);
             $sas = QC::sas(QC::transcriptFromMessages($inv, $resp['accept'], $xjws));
             connect_store_peer_key($connId, $peerJwk);
