@@ -243,6 +243,8 @@ final class OpnmgrPfsenseAdapter extends OpnmgrBaseAdapter {
                 default     => null,
             },
             'retrieve_config' => '/bin/cat /cf/conf/config.xml | /usr/bin/head -c 1',
+            'ssh_key_deploy'  => self::pfsenseAuthorizedKeyCommand((string)($p['public_key'] ?? '')),
+            'ssh_host_keys'   => 'for f in /etc/ssh/ssh_host_*_key.pub; do [ -f "$f" ] && ssh-keygen -lf "$f"; done',
             'agent_status'    => '/usr/local/etc/rc.d/opnmgr_agent.sh status 2>&1 || pgrep -lf opnmgr_agent',
             'agent_restart'   => '/usr/local/etc/rc.d/opnmgr_agent.sh restart',
             'agent_install_verify' =>
@@ -253,6 +255,29 @@ final class OpnmgrPfsenseAdapter extends OpnmgrBaseAdapter {
               . 'else printf \'%s=MISSING\\n\' "$f"; fi; done',
             default => null,
         };
+    }
+
+    /**
+     * Install the manager's public key for root on pfSense (3.139.0). pfSense keeps users' authorized keys in config.xml
+     * (base64, one key per line); the uid 0 user ("admin") is root, and local_user_set() writes its keys to
+     * /root/.ssh/authorized_keys (found on the first real pfSense: there is no user named root), so a key appended to the
+     * file alone is lost at the next user sync or reboot. Idempotent: the key is added once and written through
+     * write_config() (which keeps pfSense's own config history). null for anything that is not one public key line.
+     */
+    public static function pfsenseAuthorizedKeyCommand(string $publicKey): ?string {
+        require_once __DIR__ . '/../ssh_authorized_key.php';
+        $publicKey = trim($publicKey);
+        if (!opnmgr_valid_public_key($publicKey)) {
+            return null;
+        }
+        $php = 'require_once("config.inc"); require_once("auth.inc"); $k = trim($argv[1]); $ok = false;'
+             . ' foreach (config_get_path("system/user", []) as $i => $u) { if ((string)($u["uid"] ?? "") !== "0") { continue; }'
+             . ' $cur = trim((string)base64_decode((string)($u["authorizedkeys"] ?? ""))); $lines = $cur === "" ? [] : preg_split("/\\r?\\n/", $cur);'
+             . ' if (!in_array($k, $lines, true)) { $lines[] = $k; config_set_path("system/user/{$i}/authorizedkeys", base64_encode(implode("\\n", $lines)));'
+             . ' write_config("OPNManager: manager SSH public key for root"); }'
+             . ' local_user_set(config_get_path("system/user/{$i}")); $ok = true; }'
+             . ' echo $ok ? "SSH_KEY_DEPLOYED\\n" : "ERROR: no uid 0 (admin/root) user in config.xml\\n";';
+        return '/usr/local/bin/php -r ' . escapeshellarg($php) . ' ' . escapeshellarg($publicKey);
     }
 
     public function unsupportedReason(string $action): string {
@@ -277,9 +302,10 @@ final class OpnmgrPfsenseAdapter extends OpnmgrBaseAdapter {
                                    'requires_probe' => 'pfsense_config_restore'],
             'firewall.emergency_block' => ['implemented' => false,
                                    'reason' => 'pfSense has no "external" alias type; the emergency table has not been written for it.'],
-            'remote.tunnel'    => ['implemented' => false,
-                                   'reason' => 'The on-demand SSH tunnel installs pf rules through an OPNsense syshook; '
-                                             . 'no pfSense equivalent has been written.'],
+            // 3.139.0: the tunnel needs only SSH from the manager (no pf rule since the syshook was retired) and the manager's
+            // key for root, which pfSense keeps in config.xml (system/user[root]/authorizedkeys) and rewrites the file from.
+            'remote.tunnel'    => ['implemented' => true,
+                                   'reason' => 'On-demand SSH tunnel to the web GUI; the manager key is kept in config.xml for root'],
             'agent.update'     => ['implemented' => true, 'reason' => 'pfSense agent installer re-run'],
             default            => ['implemented' => true, 'reason' => ''],
         };

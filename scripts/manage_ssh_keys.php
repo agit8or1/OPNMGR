@@ -126,6 +126,32 @@ function deploy_ssh_key_to_firewall($firewall_id, $public_key) {
     return $result;
 }
 
+/**
+ * First Launch for a firewall without a key (3.139.0): generate the key pair, record it (encrypted) before the firewall
+ * is told to trust it, and queue its installation through the agent without waiting. The agent installs it at its next
+ * check-in, and the next Launch uses it. Nothing was able to give a newly enrolled firewall its first key before.
+ *
+ * @return array{success:bool, error?:string, command_id?:int}
+ */
+function provision_ssh_key_async($firewall_id) {
+    if (!opnmgr_crypto_available()) {
+        return ['success' => false, 'error' => opnmgr_crypto_status()['message']];
+    }
+    $key = generate_ssh_keypair($firewall_id);
+    if (!$key['success']) {
+        return $key;
+    }
+    update_firewall_ssh_key($firewall_id, $key['private_key_base64'], $key['public_key']);
+    require_once __DIR__ . '/../inc/agent_commands.php';
+    $built = build_structured_command('ssh_key_deploy', ['public_key' => (string)$key['public_key']], platform_firewall((int)$firewall_id));
+    if (!$built['ok']) {
+        return ['success' => false, 'error' => $built['error']];
+    }
+    $queued = queue_firewall_command((int)$firewall_id, $built['command'], 'Install the manager SSH key (first remote session)',
+        ['is_raw' => false, 'action' => 'ssh_key_deploy', 'parameters' => [], 'risk' => $built['risk']]);
+    return $queued['ok'] ? ['success' => true, 'command_id' => (int)$queued['command_id']] : ['success' => false, 'error' => $queued['error']];
+}
+
 function ensure_ssh_key($firewall_id, $force_regenerate = false, $allow_blocking = false) {
     $firewall = get_firewall_by_id($firewall_id);
 
