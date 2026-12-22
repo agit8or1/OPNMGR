@@ -256,4 +256,15 @@ $tau = (string)file_get_contents(TEST_ROOT . '/api/trigger_agent_update.php');
 T::ok(strpos($tau, "'pfsense-agent'") !== false && strpos($tau, 'install_opnmgr_agent_pfsense.sh') !== false
     && strpos($tau, "'pfsense-agent'") < strpos($tau, 'latest_agent_artifact()'), 'Update agent on pfSense queues the pfSense installer, never the OPNsense plugin update');
 
+
+T::group('Firmware status is "up to date" only after a successful check (3.138.2)');
+require_once TEST_ROOT . '/inc/firewall_overview.php';
+$t = fd_tile_platform(['platform_family' => 'pfsense', 'platform_os_version' => '2.9.2-RELEASE', 'opnsense_version' => '', 'updates_available' => 0, 'last_update_check' => null]);
+T::ok(str_contains($t, 'not checked yet') && !str_contains($t, 'Up to date'), 'never checked (a pfSense with no internet access): not "Up to date"');
+$t = fd_tile_platform(['platform_family' => 'opnsense', 'opnsense_version' => '26.7', 'updates_available' => 0, 'last_update_check' => date('Y-m-d H:i:s')]);
+T::ok(str_contains($t, 'Up to date') && !str_contains($t, 'checked'), 'checked just now: up to date');
+$t = fd_tile_platform(['platform_family' => 'opnsense', 'opnsense_version' => '26.7', 'updates_available' => 0, 'last_update_check' => date('Y-m-d H:i:s', time() - 9 * 86400)]);
+T::ok(str_contains($t, 'Up to date') && str_contains($t, '9 days ago'), 'an old check says how old it is');
+T::ok(str_contains(fd_tile_platform(['updates_available' => 1, 'opnsense_version' => '26.7', 'last_update_check' => null]), 'Update available'), 'an available update is shown');
+
 exit(T::summary());

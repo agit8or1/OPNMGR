@@ -1,5 +1,14 @@
 [
     {
+        "version": "3.138.2",
+        "date": "2026-12-22",
+        "type": "patch",
+        "title": "Update status only after a check",
+        "changes": [
+            "FIXED: A firewall whose updates were never checked successfully showed \"Up to date\", for example the pfSense lab VM without internet access. Firewall details now says \"Update status not checked yet\", an old check shows its age, and the dashboard's update widget counts these firewalls as not checked yet"
+        ]
+    },
+    {
         "version": "3.138.1",
         "date": "2026-12-22",
         "type": "patch",
