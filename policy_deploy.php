@@ -243,14 +243,14 @@ $pdHeaderOpen = fn(): string => '<div class="page-header"><h1>';
     </div>
     <?php if (!empty($dep['push_when_ready_user_id']) && $dep['status'] === 'planned'): ?>
     <div class="alert alert-info small py-2 d-flex flex-wrap align-items-center gap-2" role="status"><span class="status-badge tone-warning status-pulse">Pushing when ready</span>
-        <span>Asked <?php echo $h(substr((string)$dep['push_when_ready_at'], 11, 5)); ?>. It is pushed as soon as every firewall's fresh backup has arrived and its plan has no blocker (checked every two minutes; it gives up after 30 minutes). You can leave this page.</span>
-        <?php if (can('template.apply')): ?><form method="post" class="ms-auto"><input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>"><input type="hidden" name="action" value="push_when_ready_cancel">
+        <span>Asked <?php echo htmlspecialchars(substr((string)$dep['push_when_ready_at'], 11, 5), ENT_QUOTES, 'UTF-8'); ?>. It is pushed as soon as every firewall's fresh backup has arrived and its plan has no blocker (checked every two minutes; it gives up after 30 minutes). You can leave this page.</span>
+        <?php if (can('template.apply')): ?><form method="post" class="ms-auto"><input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8'); ?>"><input type="hidden" name="action" value="push_when_ready_cancel">
             <button class="btn btn-sm btn-outline-secondary">Withdraw</button></form><?php endif; ?></div>
     <?php elseif (!empty($dep['push_when_ready_result']) && $dep['status'] === 'planned'): ?>
-    <div class="alert alert-warning small py-2" role="status"><?php echo $h($dep['push_when_ready_result']); ?></div>
+    <div class="alert alert-warning small py-2" role="status"><?php echo htmlspecialchars((string)$dep['push_when_ready_result'], ENT_QUOTES, 'UTF-8'); ?></div>
     <?php endif; ?>
     <?php if (isset($_GET['push_refused']) && !$tp['allowed']): ?>
-    <div class="alert alert-warning small py-2" role="status">This plan was not pushed automatically: <?php echo $h($tp['message']); ?></div>
+    <div class="alert alert-warning small py-2" role="status">This plan was not pushed automatically: <?php echo htmlspecialchars((string)$tp['message'], ENT_QUOTES, 'UTF-8'); ?></div>
     <?php endif; ?>
     <div class="mb-3">
             <?php if ($tp['required'] && $dep['status'] === 'planned'): ?>
