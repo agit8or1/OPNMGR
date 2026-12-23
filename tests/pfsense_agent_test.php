@@ -120,6 +120,59 @@ if (is_array($report)) {
 check('commands run under timeout --foreground (a reaping timeout killed policy recovery timers)',
       str_starts_with(trim((string)@file_get_contents($dir . '/bin/timeout.args')), '--foreground 300 sh -c'), (string)@file_get_contents($dir . '/bin/timeout.args'));
 
+// --- speed test and latency (1.0.6) -----------------------------------------
+// Until 1.0.6 the manager's "run_speedtest" word ran as a shell command ("run_speedtest: not found") and was reported
+// as completed, and no check-in carried latency_stats, so the pfSense firewall showed neither.
+$st = $dir . '/speedtest_fns.sh';
+shell_exec(sprintf('sed -n %s %s | sed %s > %s', escapeshellarg('/^latency_stats()/,/^run_queued_commands()/p'), escapeshellarg($agent), escapeshellarg('$d'), escapeshellarg($st)));
+check('speed test and latency functions extracted', filesize($st) > 2000 && str_contains((string)file_get_contents($st), 'run_speedtest()'));
+$stPrelude = $prelude . "AGENT_DIR={$dir}/agentdir\nOPNMGR_OOKLA_BIN={$dir}/agentdir/bin/speedtest\n. {$st}\n";
+$stRun = function (string $body) use ($dir, $stPrelude): string {
+    file_put_contents($dir . '/run.sh', $stPrelude . $body);
+    return (string)shell_exec('PATH=' . escapeshellarg($dir . '/bin') . ':/usr/bin:/bin sh ' . escapeshellarg($dir . '/run.sh') . ' 2>&1');
+};
+file_put_contents($dir . '/bin/ping', "#!/bin/sh\necho \"\$*\" >> {$dir}/ping.args\ncase \"\$*\" in *manager.test*) [ -f {$dir}/ping.manager.down ] && exit 2 ;; esac\n"
+    . "case \"\$*\" in *1.1.1.1*) v=20.000 ;; *8.8.8.8*) v=10.000 ;; *) v=0.447 ;; esac\necho \"round-trip min/avg/max/stddev = 0.1/\$v/0.9/0.1 ms\"\n");
+chmod($dir . '/bin/ping', 0700);
+$lat = json_decode(trim($stRun('latency_stats')), true);
+check('latency: the round trip to the manager, as the OPNsense agent reports it', is_array($lat) && ($lat['average_latency'] ?? null) == 0.447 && ($lat['target3'] ?? '') === 'manager.test', json_encode($lat));
+touch($dir . '/ping.manager.down');
+$lat = json_decode(trim($stRun('latency_stats')), true);
+check('latency: when the manager does not answer ICMP, the average of 8.8.8.8 and 1.1.1.1', is_array($lat) && (float)($lat['average_latency'] ?? 0) === 15.0, json_encode($lat));
+unlink($dir . '/ping.manager.down');
+check('every check-in carries latency_stats', str_contains($src, 'latency=$(latency_stats)') && str_contains($src, '$d["latency_stats"]=$l'));
+
+$ooklaOut = "{\"type\":\"log\",\"message\":\"ok\"}\n" . json_encode(['type' => 'result', 'ping' => ['latency' => 0.41, 'jitter' => 0.03],
+    'download' => ['bandwidth' => 281976873], 'upload' => ['bandwidth' => 284476769], 'packetLoss' => 0,
+    'server' => ['id' => 69174, 'name' => 'Fiber <x>', 'location' => 'Jacksonville, FL'], 'result' => ['url' => 'https://www.speedtest.net/result/c/abc']]);
+file_put_contents($dir . '/ookla.json', $ooklaOut);
+$o = json_decode(trim($stRun('"$PHP" -r "$OOKLA_PARSE" < ' . escapeshellarg($dir . '/ookla.json'))), true);
+check('Ookla result: bytes per second to Mbps, the fields the manager stores', is_array($o) && $o['download_mbps'] === 2255 && $o['upload_mbps'] === 2275
+      && $o['ping_ms'] == 0.41 && $o['engine'] === 'ookla' && $o['server'] === 'OOKLA-Fiber <x> (Jacksonville, FL) #69174', json_encode($o));
+file_put_contents($dir . '/ookla.json', "Error: [0] Cannot open socket\n");
+$o = json_decode(trim($stRun('"$PHP" -r "$OOKLA_PARSE" < ' . escapeshellarg($dir . '/ookla.json'))), true);
+check('a failed Ookla run reports an error, not zeros', is_array($o) && str_contains($o['error'] ?? '', 'Cannot open socket') && !isset($o['download_mbps']), json_encode($o));
+file_put_contents($dir . '/bin/fetch', "#!/bin/sh\necho \"\$*\" >> {$dir}/fetch.args\nexit 1\n");
+chmod($dir . '/bin/fetch', 0700);
+$o = json_decode(trim($stRun('run_speedtest engine=ookla')), true);
+check('no CLI and no download: an honest error', ($o['error'] ?? '') === 'Ookla CLI unavailable: download failed', json_encode($o));
+check('the CLI comes only from the pinned Ookla URL', str_contains((string)@file_get_contents($dir . '/fetch.args'), 'https://install.speedtest.net/app/cli/ookla-speedtest-1.2.0-freebsd13-x86_64.pkg'));
+check('both checksums are pinned', str_contains($src, 'OOKLA_PKG_SHA256="23b20119066df5b08c4f3a8920334ccaab0783780f9b2494629394d1ef33e6f8"')
+      && str_contains($src, 'OOKLA_BIN_SHA256="a3a65ac2a40ab28061af3fa803afabe8f3a3d58bf3fc58041c2c1be84dd43997"'));
+$o = json_decode(trim($stRun('( PATH=' . $dir . '/bin; run_speedtest streams=4 duration=5 )')), true);   // no iperf3 on the PATH
+check('iperf3 not installed: it says so and points at the Ookla engine (nothing is installed)', str_contains($o['error'] ?? '', 'choose the Ookla engine'), json_encode($o));
+check('the agent never installs packages', !preg_match('/pkg\s+install/', $src));
+
+@unlink($dir . '/curl.bodies');
+$pwn = $dir . '/pwned';
+$queued = json_encode(['success' => true, 'queued_commands' => [['id' => 78, 'command' => 'run_speedtest engine=ookla ; touch ' . $pwn . ' $(touch ' . $pwn . '2) * `touch ' . $pwn . '3`']]]);
+$stRun('run_queued_commands ' . escapeshellarg($queued));
+$bodies = array_values(array_filter(explode("\n", (string)@file_get_contents($dir . '/curl.bodies'))));
+$report = $bodies ? json_decode(end($bodies), true) : null;
+$res = is_array($report) ? (string)base64_decode((string)$report['result'], true) : '';
+check('run_speedtest is handled by the agent, never run as shell', !file_exists($pwn) && !file_exists($pwn . '2') && !file_exists($pwn . '3') && str_contains($res, 'Ookla CLI unavailable') && !str_contains($res, 'not found'), $res);
+check('a failed speed test is reported as failed', ($report['status'] ?? '') === 'failed', json_encode($report));
+
 // --- installer refuses anything that is not pfSense -------------------------
 file_put_contents($dir . '/bin/id', "#!/bin/sh\necho 0\n");
 chmod($dir . '/bin/id', 0700);

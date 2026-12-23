@@ -18,6 +18,9 @@
 
 const SPEEDTEST_ARGS_MIN_AGENT = '1.8.1';
 const SPEEDTEST_OOKLA_MIN_AGENT = '1.8.2';
+// 3.143.1: the pfSense agent handles "run_speedtest ..." (Ookla, iperf3, the same arguments) from 1.0.6. Before that it
+// ran the word as a shell command, which failed and was reported as completed.
+const SPEEDTEST_PFSENSE_MIN_AGENT = '1.0.6';
 const SPEEDTEST_OOKLA_TERMS_URLS = [
     'EULA'    => 'https://www.speedtest.net/about/eula',
     'Terms'   => 'https://www.speedtest.net/about/terms',
@@ -106,8 +109,13 @@ if (!function_exists('speedtest_command_for')) {
      */
     function speedtest_command_for(array $fw, ?int $siteServerId = null): string {
         $v = preg_replace('/[^0-9.]/', '', (string)($fw['agent_version'] ?? ''));
-        if ($v === '' || version_compare($v, SPEEDTEST_ARGS_MIN_AGENT, '<')
-            || ($fw['agent_flavor'] ?? 'opnsense-plugin') === 'pfsense-agent') {
+        if (($fw['agent_flavor'] ?? 'opnsense-plugin') === 'pfsense-agent') {
+            if ($v === '' || version_compare($v, SPEEDTEST_PFSENSE_MIN_AGENT, '<')) {
+                return 'run_speedtest';
+            }
+            $v = SPEEDTEST_OOKLA_MIN_AGENT;   // 1.0.6 understands what OPNsense agent 1.8.2 does
+        }
+        if ($v === '' || version_compare($v, SPEEDTEST_ARGS_MIN_AGENT, '<')) {
             return 'run_speedtest';
         }
         $c = speedtest_config($fw);
@@ -131,6 +139,17 @@ if (!function_exists('speedtest_command_for')) {
         $parts[] = 'streams=' . $c['streams'];
         $parts[] = 'duration=' . $c['duration'];
         return implode(' ', $parts);
+    }
+}
+
+if (!function_exists('speedtest_agent_supported')) {
+    /** Whether the firewall's agent runs speed tests: every OPNsense agent; the pfSense agent from 1.0.6 (3.143.1). */
+    function speedtest_agent_supported(array $fw): bool {
+        if (($fw['agent_flavor'] ?? 'opnsense-plugin') !== 'pfsense-agent') {
+            return true;
+        }
+        $v = preg_replace('/[^0-9.]/', '', (string)($fw['agent_version'] ?? ''));
+        return $v !== '' && version_compare($v, SPEEDTEST_PFSENSE_MIN_AGENT, '>=');
     }
 }
 
@@ -353,6 +372,9 @@ if (!function_exists('speedtest_queue')) {
         $fw = platform_firewall($firewallId);
         if (!$fw) {
             return ['ok' => false, 'error' => 'Firewall not found', 'command_id' => 0];
+        }
+        if (!speedtest_agent_supported($fw)) {
+            return ['ok' => false, 'error' => 'Speed tests need pfSense agent ' . SPEEDTEST_PFSENSE_MIN_AGENT . ' or later on this firewall', 'command_id' => 0];
         }
         $q = queue_firewall_command($firewallId, speedtest_command_for($fw, $site), $description,
             ['is_raw' => false, 'action' => 'speedtest_run', 'risk' => 'LOW', 'command_type' => 'speedtest',

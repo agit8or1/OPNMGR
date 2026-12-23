@@ -145,6 +145,8 @@
       var name = h('span', null, link(r.firewall, '/firewall_details.php?id=' + encodeURIComponent(r.id), 'fw-name', r.firewall));
       if (r.wan && ctx.state.wide) { name.appendChild(h('span', { class: 'sub', text: r.wan })); }
       wrap.appendChild(name);
+      // 3.143.1: no OS version column (narrow set, or columns chosen without it): the update mark goes by the name.
+      if (ctx.state.cols && ctx.state.cols.indexOf('version') < 0) { var um = updateMark(r); if (um) { wrap.appendChild(um); } }
       // 3.108.2: Details and Launch sit next to the name, so they are visible however far the table scrolls.
       if (!ctx.data.presentation) { wrap.appendChild(invButtons(r)); }
       return wrap;
@@ -160,7 +162,13 @@
     customer: { label: 'Customer', sort: 'customer', cell: function (r) { return r.customer || h('span', { class: 'text-muted', text: 'Unassigned' }); } },
     site: { label: 'Site', sort: 'site', cell: function (r) { return r.site || '—'; } },
     platform: { label: 'Platform', sort: 'platform', cell: function (r) { return r.platform || '—'; } },
-    version: { label: 'OS version', sort: 'version', cell: function (r) { return r.version || '—'; } },
+    // 3.143.1: a firewall with an update waiting says so in its OS version cell, which is never dropped to fit (the
+    // Updates column often was, and the narrow set has no Updates column at all).
+    version: { label: 'OS version', sort: 'version', cell: function (r) {
+      var v = h('span', { class: 'd-inline-flex align-items-center flex-wrap gap-1' }, r.version || '—');
+      var m = updateMark(r); if (m) { v.appendChild(m); }
+      return v;
+    } },
     wan: { label: 'WAN', cell: function (r) { return h('span', { class: 'font-monospace', text: r.wan || '—' }); } },
     health: { label: 'Health', sort: 'health', cell: function (r) {
       var t = healthTone(r.health);
@@ -261,6 +269,13 @@
     var t = v > 90 ? 'danger' : (v > 80 ? 'warning' : 'success');
     return h('span', { class: 'd-inline-flex align-items-center gap-1' }, h('span', { class: 'meter', 'aria-hidden': 'true' }, h('span', { class: t, style: { width: Math.round(v) + '%' } })), h('span', { class: 'num', text: Math.round(v) + '%' }));
   }
+  // 3.143.1: "update available" mark for the OS version cell (or next to the name when there is no version column).
+  function updateMark(r) {
+    if (!r.updates) { return null; }
+    var what = r.available_version ? 'Update to ' + r.available_version + ' available' : 'Update available';
+    return h('a', { class: 'status-badge tone-warning text-decoration-none inv-update-mark', href: '/fleet_updates.php', title: what, 'aria-label': r.firewall + ': ' + what },
+      icon('circle-arrow-up', 'me-1'), r.available_version ? r.available_version : 'Update');
+  }
   var COLS_NARROW = ['status', 'firewall', 'health', 'seen'];
   var COLS_DEFAULT = ['status', 'firewall', 'profile', 'customer', 'version', 'health', 'gateway', 'vpn', 'updates', 'seen'];
   var COLS_WIDE = ['status', 'firewall', 'profile', 'customer', 'site', 'platform', 'version', 'health', 'scan', 'memory', 'disk', 'gateway', 'vpn', 'updates', 'backup', 'drift', 'seen', 'alerts', 'agent'];
@@ -350,6 +365,7 @@
             if (e.target.closest('a,button,input,select')) { return; }
             window.location.href = '/firewall_details.php?id=' + encodeURIComponent(r.id);
           });
+          st.cols = cols;
           cols.forEach(function (c) { var def = INV_COLS[c]; tr.appendChild(h('td', { class: def.end ? 'end' : null }, def.cell(r, ctx))); });
           tb.appendChild(tr);
         });

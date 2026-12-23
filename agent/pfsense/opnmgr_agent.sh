@@ -14,8 +14,10 @@
 # the installer. config.xml is never edited by this agent.
 # Status (1.0.5): each check-in's outcome goes to /var/db/opnmgr_agent/status, shown by the dashboard widget and
 # Status > OPNManager Agent page (/usr/local/www/status_opnmanager_agent.php) that the installer adds.
+# Speed test and latency (1.0.6): the manager's "run_speedtest ..." word (Ookla or iperf3, as the OPNsense agent) and
+# the round trip to the manager in every check-in (latency_stats). Until 1.0.6 the word ran as a shell command and failed.
 
-AGENT_VERSION="1.0.5"
+AGENT_VERSION="1.0.6"
 
 # Private scratch directory (1.0.2): command output and request headers live here, root-only, not under /tmp with
 # fixed names (a local user could pre-create those as symlinks and have root overwrite a file of their choosing).
@@ -142,6 +144,140 @@ enroll_if_needed() {
     fi
 }
 
+# Round trip to the manager (1.0.6), the number the manager charts (latency_stats.average_latency), as the OPNsense
+# agent: three pings to the manager's host; when it does not answer ICMP, the average of 8.8.8.8 and 1.1.1.1.
+latency_stats() {
+    host="${SERVER_URL#*://}"; host="${host%%/*}"; host="${host%%:*}"
+    avg=$(ping -c 3 -W 2000 "$host" 2>/dev/null | awk -F'/' '/round-trip/ {print $5; exit}')
+    case "$avg" in ''|*[!0-9.]*) avg="" ;; esac
+    if [ -n "$avg" ] && [ "$avg" != "0" ] && [ "$avg" != "0.000" ]; then
+        printf '{"target3":"%s","latency3":%s,"average_latency":%s}' "$host" "$avg" "$avg"
+        return 0
+    fi
+    p1=$(ping -c 3 -W 2000 8.8.8.8 2>/dev/null | awk -F'/' '/round-trip/ {print $5; exit}')
+    p2=$(ping -c 3 -W 2000 1.1.1.1 2>/dev/null | awk -F'/' '/round-trip/ {print $5; exit}')
+    case "$p1" in ''|*[!0-9.]*) p1=0 ;; esac
+    case "$p2" in ''|*[!0-9.]*) p2=0 ;; esac
+    avg=$(awk -v a="$p1" -v b="$p2" 'BEGIN { n = 0; s = 0; if (a + 0 > 0) { s += a; n++ } if (b + 0 > 0) { s += b; n++ }
+                                          if (n) printf "%.2f", s / n; else printf "0" }')
+    printf '{"target1":"8.8.8.8","latency1":%s,"target2":"1.1.1.1","latency2":%s,"target3":"%s","latency3":0,"average_latency":%s}' \
+        "$p1" "$p2" "$host" "$avg"
+}
+
+# Ookla Speedtest CLI (1.0.6), the OPNsense agent's engine: Ookla's own FreeBSD package, fetched from Ookla,
+# checksum-pinned (package and binary), only the binary unpacked to /usr/local/opnmgr/bin. Never installed through pkg.
+# The manager sends engine=ookla only for firewalls an administrator enabled after recording acceptance of Ookla's terms.
+OOKLA_PKG_URL="https://install.speedtest.net/app/cli/ookla-speedtest-1.2.0-freebsd13-x86_64.pkg"
+OOKLA_PKG_SHA256="23b20119066df5b08c4f3a8920334ccaab0783780f9b2494629394d1ef33e6f8"
+OOKLA_BIN_SHA256="a3a65ac2a40ab28061af3fa803afabe8f3a3d58bf3fc58041c2c1be84dd43997"
+OOKLA_BIN="${OPNMGR_OOKLA_BIN:-$AGENT_DIR/bin/speedtest}"
+OOKLA_HOME="/var/db/opnmgr-ookla"
+
+ensure_ookla() {
+    [ -x "$OOKLA_BIN" ] && [ "$(sha256 -q "$OOKLA_BIN" 2>/dev/null)" = "$OOKLA_BIN_SHA256" ] && return 0
+    log_message "Fetching Ookla Speedtest CLI (checksum-pinned)"
+    okt=$(mktemp -d "$AGENT_STATE_DIR/ookla.XXXXXXXX") || return 1
+    if ! fetch -q -o "$okt/ookla.pkg" "$OOKLA_PKG_URL" 2>/dev/null; then
+        rm -rf "$okt"; echo "download failed"; return 1
+    fi
+    if [ "$(sha256 -q "$okt/ookla.pkg" 2>/dev/null)" != "$OOKLA_PKG_SHA256" ]; then
+        rm -rf "$okt"; echo "package checksum mismatch"; return 1
+    fi
+    tar -xf "$okt/ookla.pkg" -C "$okt" /usr/local/bin/speedtest 2>/dev/null || tar -xf "$okt/ookla.pkg" -C "$okt" usr/local/bin/speedtest 2>/dev/null
+    if [ "$(sha256 -q "$okt/usr/local/bin/speedtest" 2>/dev/null)" != "$OOKLA_BIN_SHA256" ]; then
+        rm -rf "$okt"; echo "binary checksum mismatch"; return 1
+    fi
+    mkdir -p "$(dirname "$OOKLA_BIN")" && install -m 0755 "$okt/usr/local/bin/speedtest" "$OOKLA_BIN"
+    rm -rf "$okt"
+    [ -x "$OOKLA_BIN" ]
+}
+
+# Ookla's JSON (bandwidth in bytes per second) to the manager's result fields; null, never 0, for a missing leg.
+OOKLA_PARSE='$raw = stream_get_contents(STDIN); $d = null;
+foreach (preg_split("/\r?\n/", (string)$raw) as $l) { $l = trim($l);
+    if ($l !== "" && $l[0] === "{") { $j = json_decode($l, true); if (is_array($j) && (($j["type"] ?? "") === "result" || isset($j["download"]))) { $d = $j; } } }
+if ($d === null) { $ls = array_values(array_filter(preg_split("/\r?\n/", trim((string)$raw))));
+    echo json_encode(["error" => "Ookla test failed: " . substr($ls ? (string)end($ls) : "no output", 0, 200), "engine" => "ookla"]); exit(1); }
+$mb = function ($leg) use ($d) { $b = $d[$leg]["bandwidth"] ?? null; return (is_int($b) || is_float($b)) && $b > 0 ? (int)($b * 8 / 1e6) : null; };
+$s = $d["server"] ?? [];
+$r = ["download_mbps" => $mb("download"), "upload_mbps" => $mb("upload"), "ping_ms" => $d["ping"]["latency"] ?? null,
+      "jitter_ms" => $d["ping"]["jitter"] ?? null, "packet_loss" => $d["packetLoss"] ?? null, "engine" => "ookla",
+      "server" => sprintf("OOKLA-%s (%s) #%s", $s["name"] ?? "?", $s["location"] ?? "?", $s["id"] ?? "?"),
+      "result_url" => $d["result"]["url"] ?? null, "test_type" => "ookla"];
+if ($r["download_mbps"] === null) { $r = ["error" => "Ookla test returned no download measurement", "engine" => "ookla"]; }
+elseif ($r["upload_mbps"] === null) { $r["upload_error"] = "upload leg did not complete"; }
+echo json_encode($r, JSON_UNESCAPED_SLASHES);'
+
+run_ookla_test() {
+    sid="$1"
+    case "$sid" in *[!0-9]*) sid="" ;; esac
+    if ! why=$(ensure_ookla); then
+        printf '{"error":"Ookla CLI unavailable: %s","engine":"ookla"}\n' "${why:-install failed}"
+        return 1
+    fi
+    mkdir -p "$OOKLA_HOME" && chmod 700 "$OOKLA_HOME"
+    HOME="$OOKLA_HOME" timeout 150 "$OOKLA_BIN" --accept-license --accept-gdpr -f json -p no ${sid:+-s "$sid"} 2>&1 \
+        | "$PHP" -r "$OOKLA_PARSE"
+}
+
+# iperf3 (1.0.6): only when iperf3 is already installed; pfSense's packages are the administrator's, so this agent
+# does not install one. Receiver-side throughput for both directions, as the OPNsense agent reports it.
+IPERF_PARSE='$d = json_decode(stream_get_contents(STDIN), true); $r = $d["end"]["sum_received"]["bits_per_second"] ?? null;
+echo (is_int($r) || is_float($r)) && $r > 0 ? (int)($r / 1e6) : "x";'
+
+run_iperf3_test() {
+    servers="${1:-iperf.he.net,bouygues.iperf.fr,speedtest.wtnet.de,iperf.par2.as49434.net}"
+    streams="${2:-16}"; duration="${3:-10}"
+    case "$streams" in ''|*[!0-9]*) streams=16 ;; esac
+    case "$duration" in ''|*[!0-9]*) duration=10 ;; esac
+    [ "$streams" -lt 1 ] && streams=1;   [ "$streams" -gt 128 ] && streams=128
+    [ "$duration" -lt 5 ] && duration=5; [ "$duration" -gt 60 ] && duration=60
+    if ! command -v iperf3 >/dev/null 2>&1; then
+        echo '{"error":"iperf3 is not installed on this pfSense; choose the Ookla engine for this firewall in OPNManager"}'
+        return 1
+    fi
+    tmo=$((duration + 20))
+    for entry in $(echo "$servers" | tr ',' ' '); do
+        host="${entry%%:*}"; port=5201
+        [ "$entry" != "$host" ] && port="${entry##*:}"
+        echo "$host" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$' || continue
+        case "$port" in ''|*[!0-9]*) continue ;; esac
+        down=$(timeout "$tmo" iperf3 -c "$host" -p "$port" -R -P "$streams" -t "$duration" -O 2 -J --connect-timeout 3000 2>/dev/null | "$PHP" -r "$IPERF_PARSE")
+        [ "$down" = "x" ] || [ -z "$down" ] && continue
+        sleep 2
+        up=$(timeout "$tmo" iperf3 -c "$host" -p "$port" -P "$streams" -t "$duration" -O 2 -J --connect-timeout 3000 2>/dev/null | "$PHP" -r "$IPERF_PARSE")
+        upj=null; uperr=null
+        if [ -n "$up" ] && [ "$up" != "x" ]; then upj=$up; else uperr='"upload leg did not complete"'; fi
+        png=$(ping -c 3 -t 5 "$host" 2>/dev/null | awk -F'/' '/round-trip/ {print $5}')
+        case "$png" in ''|*[!0-9.]*) png=null ;; esac
+        printf '{"download_mbps":%s,"upload_mbps":%s,"ping_ms":%s,"server":"WAN-%s","server_port":%s,"streams":%s,"duration_s":%s,"upload_error":%s,"timestamp":"%s","test_type":"iperf3"}\n' \
+            "$down" "$upj" "$png" "$host" "$port" "$streams" "$duration" "$uperr" "$(date '+%Y-%m-%d %H:%M:%S')"
+        return 0
+    done
+    echo '{"error":"iperf3 test failed - all servers busy or unreachable"}'
+    return 1
+}
+
+# The manager's "run_speedtest [key=value ...]" word (1.0.6): servers=, streams=, duration=, engine=ookla, ookla_server=.
+run_speedtest() {
+    servers=""; streams=""; duration=""; engine=iperf3; ookla_server=""
+    for kv in "$@"; do
+        case "$kv" in
+            servers=*)      servers="${kv#servers=}" ;;
+            streams=*)      streams="${kv#streams=}" ;;
+            duration=*)     duration="${kv#duration=}" ;;
+            engine=ookla)   engine=ookla ;;
+            ookla_server=*) ookla_server="${kv#ookla_server=}" ;;
+        esac
+    done
+    log_message "Running bandwidth test ($engine)"
+    if [ "$engine" = "ookla" ]; then
+        run_ookla_test "$ookla_server"
+    else
+        run_iperf3_test "$servers" "$streams" "$duration"
+    fi
+}
+
 run_queued_commands() {
     printf '%s' "$1" | "$PHP" -r '$d=json_decode(stream_get_contents(STDIN),true);
         foreach(($d["queued_commands"] ?? []) as $c){ echo (int)$c["id"], "|", base64_encode((string)$c["command"]), "\n"; }' 2>/dev/null \
@@ -154,7 +290,14 @@ run_queued_commands() {
         status="completed"
         # timeout(1) bounds the run; output is capped before it is reported. --foreground (1.0.1): otherwise
         # timeout reaps and kills every descendant at the limit, including a policy apply's recovery timer.
-        timeout --foreground 300 sh -c "$cmd" > "$out" 2>&1 || [ $? -ne 124 ] || status="failed"
+        case "$cmd" in
+            run_speedtest|run_speedtest\ *)
+                # A word this agent handles itself (1.0.6), never shell: the arguments are split without globbing.
+                # shellcheck disable=SC2086  # word splitting of the key=value arguments is the point
+                (set -f; run_speedtest ${cmd#run_speedtest}) > "$out" 2>&1 || status="failed" ;;
+            *)
+                timeout --foreground 300 sh -c "$cmd" > "$out" 2>&1 || [ $? -ne 124 ] || status="failed" ;;
+        esac
         result=$(head -c 200000 "$out" | openssl base64 -A)
         rm -f "$out"
         post_to_manager "/agent_checkin.php" \
@@ -180,9 +323,11 @@ main() {
 
         collected=$("$PHP" -f "$AGENT_DIR/opnmgr_collect.php" 2>/dev/null)
         case "$collected" in \{*\}) ;; *) collected='{}' ;; esac
+        latency=$(latency_stats)
         payload=$(printf '%s' "$collected" | "$PHP" -r '$d=json_decode(stream_get_contents(STDIN),true) ?: [];
             $d["hardware_id"]=$argv[1]; $d["agent_version"]=$argv[2]; $d["agent_type"]="primary";
-            echo json_encode($d, JSON_UNESCAPED_SLASHES);' "$HARDWARE_ID" "$AGENT_VERSION")
+            $l=json_decode($argv[3], true); if (is_array($l)) { $d["latency_stats"]=$l; }
+            echo json_encode($d, JSON_UNESCAPED_SLASHES);' "$HARDWARE_ID" "$AGENT_VERSION" "$latency")
 
         resp=$(post_to_manager "/agent_checkin.php" "$payload" 30)
         if [ "$(json_get "$resp" success)" = "true" ]; then

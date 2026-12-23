@@ -1,5 +1,15 @@
 [
     {
+        "version": "3.143.1",
+        "date": "2026-12-23",
+        "type": "patch",
+        "title": "pfSense speed tests and latency",
+        "changes": [
+            "FIX: pfSense agent 1.0.6 runs speed tests (Ookla, or iperf3 when installed) and reports latency to the manager; until now a pfSense firewall showed neither, and its speed tests failed while being recorded as completed",
+            "NEW: the dashboard's firewall table shows a firewall with an update waiting in its OS version cell, which is always visible"
+        ]
+    },
+    {
         "version": "3.143.0",
         "date": "2026-12-23",
         "type": "minor",
