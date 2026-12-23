@@ -107,7 +107,7 @@ including whether `Config::restoreBackup()` exists). It is published held:
 the rollout gate (`scripts/agent_rollout.php`) must promote it before any
 firewall is offered it.
 
-### pfSense: `agent/pfsense/` (1.0.4)
+### pfSense: `agent/pfsense/` (1.0.5)
 
 Staged and signed like the OPNsense agent. First run on a real device on 2026-12-22: a pfSense CE 2.9.2 lab VM
 (roadmap `testing.pfsense_lab`). That run found the gaps fixed in 1.0.4:
@@ -116,6 +116,13 @@ Staged and signed like the OPNsense agent. First run on a real device on 2026-12
 - **Missing sections:** CPU, the resolver check, package updates and the firmware update status were never sent.
   They now are, in the OPNsense agent's formats.
 
+**Status on the firewall (1.0.5).** The installer adds an **OPNManager Agent** dashboard widget (Dashboard, "+",
+Available Widgets) and the page **Status: OPNManager Agent** (`/status_opnmanager_agent.php`, the widget's title link).
+They show whether the agent runs, the manager it reports to, enrolment, the last successful check-in, the last
+failure with the manager's reply, and the last 60 log lines. Both only read files; config.xml is not changed (pfSense
+lists every `widgets/widgets/*.widget.php` on its own, so no menu entry is written). The page is covered by its own
+privilege (`page-status-opnmanager-agent`); administrators have it through "All pages".
+
 | File on the firewall | Purpose |
 |---|---|
 | `/usr/local/opnmgr/opnmgr_agent.sh` | check-in loop, credential adoption, request signing, command execution |
@@ -123,6 +130,9 @@ Staged and signed like the OPNsense agent. First run on a real device on 2026-12
 | `/usr/local/etc/rc.d/opnmgr_agent.sh` | started at boot; runs the agent under `daemon(8) -f -r` |
 | `/usr/local/etc/opnmgr_agent.conf` | `SERVER_URL`, `VERIFY_SSL`, one-time `ENROLL_TOKEN` (0600) |
 | `/usr/local/etc/opnmanager_{hardware_id,api_key,api_secret}` | identity and credentials — same names as the OPNsense agent, so manager-side commands are shared |
+| `/usr/local/opnmgr/opnmgr_status.php` | 1.0.5: reads the agent's state for the status page and widget |
+| `/usr/local/www/status_opnmanager_agent.php`, `widgets/widgets/opnmanager_agent.widget.php`, `widgets/include/opnmanager_agent.inc` | 1.0.5: Status: OPNManager Agent page and dashboard widget (removed by `--uninstall`) |
+| `/var/db/opnmgr_agent/status` | 1.0.5: outcome of the last check-ins (times, consecutive failures, last error), `key=value`, parsed by the page, never sourced |
 | `/var/db/opnmgr/cpu_state.json` | 1.0.4: the previous `kern.cp_time` sample, so `health.cpu` is utilisation since the last check-in |
 | `/var/db/opnmgr/pkg_upgrade.txt`, `firmware_check.txt` | 1.0.4: cached `pkg upgrade -n` and `pfSense-upgrade -c` output, refreshed by a detached job at most every six hours (retried after an hour); a failed run (no network) never replaces a good one, so the manager shows unknown rather than "up to date" |
 | `/var/db/opnmgr/pkg_audit.json` | 1.0.3: cached `pkg audit -F -q --raw=json` result, refreshed by a detached job (`daemon -f`) at most every six hours; reported as `health.vulns` (vulnerable packages). A failed audit never replaces it |

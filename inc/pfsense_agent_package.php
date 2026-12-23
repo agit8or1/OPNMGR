@@ -28,7 +28,8 @@ require_once __DIR__ . '/agent_package.php';
 
 if (!defined('PFSENSE_PACKAGE_FILES')) {
     /** Exactly what the package carries; the installer installs these three. */
-    define('PFSENSE_PACKAGE_FILES', ['opnmgr_agent.rc', 'opnmgr_agent.sh', 'opnmgr_collect.php']);
+    define('PFSENSE_PACKAGE_FILES', ['opnmgr_agent.rc', 'opnmgr_agent.sh', 'opnmgr_collect.php', 'opnmgr_status.php',
+                                     'opnmanager_agent.widget.php', 'opnmanager_agent.inc', 'status_opnmanager_agent.php']);   // 1.0.5: status page
 }
 
 if (!function_exists('pfsense_package_dir')) {

@@ -6,6 +6,14 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.142.0
+**Released**: December 22, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.5
+
+### Added
+- **pfSense agent 1.0.5: status on the firewall.** An **OPNManager Agent** dashboard widget (Dashboard, "+") and a **Status: OPNManager Agent** page (`/status_opnmanager_agent.php`, the widget's title link) show whether the agent runs, the manager it reports to, enrolment, the last successful check-in, the last failure with the manager's reply, and the last 60 log lines. The agent now records each check-in's outcome in `/var/db/opnmgr_agent/status`. Read-only; config.xml is not changed (no menu entry is written), and the page has its own pfSense privilege. The installer installs the files, and `--uninstall` removes them.
+
+---
+
 ## Version 3.141.2
 **Released**: December 22, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.4
 

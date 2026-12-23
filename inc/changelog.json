@@ -1,5 +1,14 @@
 [
     {
+        "version": "3.142.0",
+        "date": "2026-12-22",
+        "type": "minor",
+        "title": "pfSense agent status page",
+        "changes": [
+            "NEW: pfSense agent 1.0.5 adds an OPNManager Agent dashboard widget and a Status: OPNManager Agent page on the firewall: whether the agent runs, which manager it reports to, the last check-in, the last failure and the agent log. Read-only; config.xml is not changed"
+        ]
+    },
+    {
         "version": "3.141.2",
         "date": "2026-12-22",
         "type": "patch",

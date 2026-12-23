@@ -32,6 +32,7 @@
 # What it does, and does not do:
 #   - installs /usr/local/opnmgr/{opnmgr_agent.sh,opnmgr_collect.php}
 #   - installs /usr/local/etc/rc.d/opnmgr_agent.sh (started at boot, supervised)
+#   - installs the OPNManager Agent dashboard widget and Status page under /usr/local/www (1.0.5)
 #   - writes /usr/local/etc/opnmgr_agent.conf
 #   - does NOT edit config.xml, install packages, or touch firewall rules
 #   - refuses to run on OPNsense, where the os-opnmanager-agent plugin is the
@@ -49,7 +50,7 @@
 
 set -eu
 
-AGENT_PKG_VERSION="1.0.4"
+AGENT_PKG_VERSION="1.0.5"
 
 P="${OPNMGR_PREFIX:-}"
 MODE=install
@@ -80,6 +81,10 @@ HARDWARE_ID_FILE="$P/usr/local/etc/opnmanager_hardware_id"
 API_KEY_FILE="$P/usr/local/etc/opnmanager_api_key"
 API_SECRET_FILE="$P/usr/local/etc/opnmanager_api_secret"
 STATE_DIR="$P/var/db/opnmgr_agent"
+# The status page (1.0.5): a dashboard widget, its title file and Status > OPNManager Agent. Files only; config.xml is
+# not changed (pfSense lists every widgets/widgets/*.widget.php under the dashboard's "+").
+WWW="$P/usr/local/www"
+GUI_FILES="widgets/widgets/opnmanager_agent.widget.php widgets/include/opnmanager_agent.inc status_opnmanager_agent.php"
 LOG_FILE="$P/var/log/opnmgr_agent.log"
 
 die() { echo "ERROR: $*" >&2; exit 1; }
@@ -115,10 +120,11 @@ if [ "$MODE" = "uninstall" ]; then
         fi
     done
     rm -f "$RC"
+    for g in $GUI_FILES; do rm -f "$WWW/$g"; done
     rm -rf "$AGENT_DIR" "$STATE_DIR"
     rm -f "$CONF" "$HARDWARE_ID_FILE" "$API_KEY_FILE" "$API_SECRET_FILE"
     rm -f "$LOG_FILE" "$LOG_FILE.old" "$P/var/log/opnmgr_agent_update.log"
-    echo "Removed: agent, rc.d script, configuration, identity, credentials, state and logs."
+    echo "Removed: agent, rc.d script, status page and widget, configuration, identity, credentials, state and logs."
     echo "config.xml was not changed. Delete or archive the firewall's record in OPNManager;"
     echo "installing again enrolls it as a new firewall unless you use its reinstall command."
     exit 0
@@ -188,7 +194,7 @@ fi
 
 mkdir "$WORK/pkg"
 tar -xzf "$WORK/agent.tgz" -C "$WORK/pkg" || die "could not extract the package (corrupt or incomplete download)"
-for f in opnmgr_agent.sh opnmgr_collect.php opnmgr_agent.rc; do
+for f in opnmgr_agent.sh opnmgr_collect.php opnmgr_agent.rc opnmgr_status.php opnmanager_agent.widget.php opnmanager_agent.inc status_opnmanager_agent.php; do
     if [ ! -f "$WORK/pkg/$f" ] || [ -L "$WORK/pkg/$f" ]; then
         die "the package has no $f; nothing was installed"
     fi
@@ -235,6 +241,13 @@ install -m 0755 "$WORK/pkg/opnmgr_agent.rc"    "$RC.new"
 mv -f "$AGENT_DIR/.opnmgr_agent.sh.new"    "$AGENT_DIR/opnmgr_agent.sh"
 mv -f "$AGENT_DIR/.opnmgr_collect.php.new" "$AGENT_DIR/opnmgr_collect.php"
 mv -f "$RC.new" "$RC"
+install -m 0644 "$WORK/pkg/opnmgr_status.php" "$AGENT_DIR/.opnmgr_status.php.new"
+mv -f "$AGENT_DIR/.opnmgr_status.php.new" "$AGENT_DIR/opnmgr_status.php"
+for g in $GUI_FILES; do
+    install -d -m 0755 "$(dirname "$WWW/$g")"
+    install -m 0644 "$WORK/pkg/$(basename "$g")" "$WWW/$g.new"
+    mv -f "$WWW/$g.new" "$WWW/$g"
+done
 
 if [ ! -f "$CONF" ]; then
     ( umask 077; : > "$CONF" )

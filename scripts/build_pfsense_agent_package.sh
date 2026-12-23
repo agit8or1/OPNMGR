@@ -38,7 +38,9 @@ done
 sh -n "$SRC/opnmgr_agent.sh"
 sh -n "$SRC/opnmgr_agent.rc"
 sh -n "$INSTALLER"
-php -l "$SRC/opnmgr_collect.php" >/dev/null
+for f in opnmgr_collect.php opnmgr_status.php opnmanager_agent.widget.php opnmanager_agent.inc status_opnmanager_agent.php; do
+    php -l "$SRC/$f" >/dev/null
+done
 
 TARBALL="$OUT/opnmgr-agent-pfsense-${VERSION}.tar.gz"
 if [ -f "$TARBALL" ] && [ "${FORCE:-0}" != "1" ]; then
@@ -48,7 +50,8 @@ fi
 
 mkdir -p "$OUT"
 tar cf - -C "$SRC" --owner=0 --group=0 --numeric-owner --mode=go-w --mtime='@0' --format=gnu \
-    opnmgr_agent.rc opnmgr_agent.sh opnmgr_collect.php | gzip -n > "$TARBALL"
+    opnmanager_agent.inc opnmanager_agent.widget.php opnmgr_agent.rc opnmgr_agent.sh opnmgr_collect.php opnmgr_status.php \
+    status_opnmanager_agent.php | gzip -n > "$TARBALL"
 
 # Refuse to emit something the manager would refuse to stage.
 if ! php -r '

@@ -28,6 +28,10 @@ parameters:
         - scripts/ci/phpstan_bootstrap.php
     scanDirectories:
         - vendor
+    # The pfSense agent's status reader (1.0.5) is self-contained; scanned (not analysed) so the suite that runs it
+    # (tests/pfsense_status_page_test.php) resolves its functions.
+    scanFiles:
+        - agent/pfsense/opnmgr_status.php
     reportUnmatchedIgnoredErrors: true
     treatPhpDocTypesAsCertain: false
     tmpDir: .phpstan-cache
