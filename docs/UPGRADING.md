@@ -18,6 +18,29 @@ a database backup first.
 
 ---
 
+## Upgrading to 3.141.0
+
+Migration `0085_php_security_check.sql` registers the daily PHP security check. Install the host files once (or re-run
+`sudo scripts/install.sh`, which does it):
+
+```bash
+sudo install -m 0755 -o root -g root deploy/opnmgr-php-remediate /usr/local/sbin/opnmgr-php-remediate
+sudo install -m 0644 -o root -g root deploy/opnmanager-php-security.cron /etc/cron.d/opnmanager-php-security
+sudo install -m 0755 -o root -g root deploy/opnmgr-update-wrapper /usr/local/sbin/opnmgr-update-wrapper   # adjust GIT_DIR if needed
+```
+
+and add the daily check to the scheduler you use (`deploy/opnmanager.cron` has it; a www-data crontab needs the line
+`40 3 * * * php /var/www/opnsense/scripts/php_security_check.php --cron --quiet >> /var/log/opnmgr/php_security_check.log 2>&1`).
+
+Then: `php scripts/php_security_check.php` on the server, or System Updates > PHP security > Check now. If it is red,
+`sudo opnmgr-php-remediate`. Until the update wrapper is reinstalled, the in-app update reports its PHP preflight as
+unavailable (a warning) and still verifies after updating. Recovery: the remediation never changes the PHP branch or
+your configuration files; if PHP-FPM does not come back, `sudo php-fpm8.3 -t` shows why (the wrapper never restarts
+onto a configuration that fails it), and `/var/log/opnmgr/php-remediate.log` has the run. See
+[PHP_SECURITY.md](PHP_SECURITY.md).
+
+---
+
 ## Upgrading to 3.104.0
 
 Migration `0052_two_person_approval.sql` (three columns on `policy_deployments`). Two-person approval is off until an

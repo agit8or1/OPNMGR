@@ -195,6 +195,12 @@ foreach (array_merge(array_keys($pinned), array_keys($openToAllRoles), array_key
 // $pinned cannot list them): their gate is pinned here, and must come before
 // the first call that changes state.
 $pinnedIndirect = [
+    // PHP security Check now (security.php_runtime, 3.141.0): administrators only, POST, CSRF, before the store writers.
+    'api/php_security_check.php' => [
+        'gates'  => ['requireAdmin()'],
+        'writes' => ['phpsec_refresh_advisories(', 'phpsec_run('],
+        'csrf'   => 'phpsec_refresh_advisories(',
+    ],
     // Customer sync (connect.customer_directory, 3.138.0): viewing needs connect.view, every POST connect.map, then CSRF,
     // before any inc/connect/directory.php writer runs.
     'connect_directory.php' => [

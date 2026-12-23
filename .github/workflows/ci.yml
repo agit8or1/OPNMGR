@@ -603,6 +603,13 @@ jobs:
       - name: Manager self-update suite
         run: php tests/system_update_test.php
 
+      # PHP security of the manager (security.php_runtime): the verdict from recorded facts (Ubuntu revisions and
+      # origins, third-party packages, source builds, unsupported branches, held packages, stale data), Debian version
+      # ordering against dpkg, php.net data validation, deduplicated notification, and deploy/opnmgr-php-remediate run
+      # against stand-ins for dpkg, APT, systemctl and php-fpm. No network, nothing installed on the runner.
+      - name: PHP security suite
+        run: php tests/php_security_test.php
+
       # OpenVPN remote access: PKI verified with openssl, the plan against the 26.7 fixtures (CA without its key,
       # certificate, tls-crypt key, instance, blocks), collisions, revoke/reissue/remove, secrets, pages and roles.
       - name: OpenVPN remote access suite

@@ -1,5 +1,18 @@
 [
     {
+        "version": "3.141.0",
+        "date": "2026-12-22",
+        "type": "minor",
+        "title": "PHP security enforcement",
+        "changes": [
+            "NEW: PHP security check of the manager server (System Updates > PHP security, and php scripts/php_security_check.php). PHP is judged by distribution package revision and origin, never by the PHP version alone: Ubuntu's patched 8.3.6-0ubuntu0.24.04.15 is green, while a third-party package with a higher-looking version is 'unable to verify'. It also checks unsupported branches and releases (with advance warnings), CLI/FPM mismatches, held packages, processes still running replaced code, extensions, FPM status pages and stale data",
+            "NEW: sudo opnmgr-php-remediate installs the PHP security updates of the installed branch, keeping your configuration. It tests PHP-FPM's configuration before any restart, restarts only when needed and verifies the result. Root only: the web interface never installs packages. Optional automatic mode in your maintenance hours, off by default",
+            "NEW: The installer upgrades and verifies PHP before deploying code, and a PHP that stays vulnerable stops it. --skip-packages still verifies. The in-app update checks PHP against the new release's own requirements before activating it and verifies afterwards. scripts/deploy.sh refuses a vulnerable PHP",
+            "NEW: A daily check refreshes php.net release data (validated and cached; the last good copy is kept when offline). Findings appear on the dashboard and in the audit log, and a new vulnerability is emailed once when email alerts are on",
+            "SECURITY: Baseline for the December 2026 PHP security releases (8.2.37, 8.3.38, 8.4.29, 8.5.14, 8.6.1; Ubuntu USN-9888-1). The application's database connections (utf8mb4, native prepared statements), command execution and FPM configuration were reviewed against them"
+        ]
+    },
+    {
         "version": "3.140.0",
         "date": "2026-12-22",
         "type": "minor",

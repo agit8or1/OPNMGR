@@ -1,0 +1,55 @@
+{
+    "schema": 1,
+    "reviewed_at": "2026-12-22",
+    "review_interval_days": 45,
+    "note": "Data only: versions, dates and references. Nothing here is executed, and nothing fetched at run time can add to it. Update it in a reviewed commit when PHP or a distribution publishes a security release (docs/PHP_SECURITY.md).",
+    "advisories": [
+        {
+            "id": "php-2026-12-17",
+            "title": "PHP 8.2.37, 8.3.38, 8.4.29, 8.5.14 and 8.6.1 security releases",
+            "published": "2026-12-17",
+            "severity": "critical",
+            "urls": [
+                "https://www.php.net/index.php#2026-12-16-1",
+                "https://www.php.net/ChangeLog-8.php",
+                "https://ubuntu.com/security/notices/USN-9888-1"
+            ],
+            "cves": [
+                "CVE-2024-8928", "CVE-2026-128988", "CVE-2026-150185", "CVE-2026-150387", "CVE-2026-150630",
+                "CVE-2026-150690", "CVE-2026-150691", "CVE-2026-150728", "CVE-2026-150739", "CVE-2026-151055",
+                "CVE-2026-151056", "CVE-2026-151070", "CVE-2026-151083", "CVE-2026-151112", "CVE-2026-151113"
+            ],
+            "summary": "Apache SAPI use-after-free and memory corruption, MySQLnd gb18030 escaping bypass (SQL injection) and over-reads, shell escaping bypass with legacy charsets (command injection), FPM status page XSS, OPcache and JIT memory corruption, SOAP and DateTimeZone denial of service, session path disclosure, temporary file exhaustion."
+        }
+    ],
+    "upstream": {
+        "8.1": {"minimum": null, "security_support_until": "2025-12-31", "note": "End of upstream life; only a distribution that still supports it can make it safe."},
+        "8.2": {"minimum": "8.2.37", "security_support_until": "2026-12-31", "advisory": "php-2026-12-17"},
+        "8.3": {"minimum": "8.3.38", "security_support_until": "2027-12-31", "advisory": "php-2026-12-17"},
+        "8.4": {"minimum": "8.4.29", "security_support_until": "2028-12-31", "advisory": "php-2026-12-17"},
+        "8.5": {"minimum": "8.5.14", "security_support_until": "2029-12-31", "advisory": "php-2026-12-17"},
+        "8.6": {"minimum": "8.6.1",  "security_support_until": "2030-12-31", "advisory": "php-2026-12-17"}
+    },
+    "distributions": {
+        "ubuntu": {
+            "trusted_origins": ["Ubuntu"],
+            "releases": {
+                "22.04": {"codename": "jammy",   "php": "8.1", "support_until": "2027-04-30", "minimum": "8.1.2-1ubuntu2.30",       "advisory": "php-2026-12-17", "notice": "USN-9888-1"},
+                "24.04": {"codename": "noble",   "php": "8.3", "support_until": "2029-04-30", "minimum": "8.3.6-0ubuntu0.24.04.15", "advisory": "php-2026-12-17", "notice": "USN-9888-1"},
+                "26.04": {"codename": "resolute","php": "8.5", "support_until": "2031-04-30", "minimum": "8.5.4-0ubuntu1.9",        "advisory": "php-2026-12-17", "notice": "USN-9888-1"},
+                "26.10": {"codename": "stonking","php": "8.5", "support_until": "2027-07-31", "minimum": "8.5.9-0ubuntu2.5",        "advisory": "php-2026-12-17", "notice": "USN-9888-1"}
+            }
+        }
+    },
+    "packages": {
+        "runtime": ["cli", "fpm", "common"],
+        "extensions": ["mysql", "xml", "gd", "curl", "mbstring", "intl"]
+    },
+    "modules": {
+        "required": ["pdo_mysql", "dom", "simplexml", "xmlwriter", "gd", "curl", "mbstring", "sodium", "openssl", "json", "zlib", "ctype"],
+        "recommended": ["intl"]
+    },
+    "end_of_support_warning_days": 90,
+    "apt_metadata_max_age_days": 3,
+    "advisory_cache_max_age_days": 14
+}

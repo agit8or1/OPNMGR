@@ -76,6 +76,19 @@ sysupdate_run([
         exec('bash ' . escapeshellarg($app_dir . '/scripts/post_update.sh') . ' 2>&1', $output, $rc);
         return $rc;
     },
+    // 3.141.0: PHP security gates. The preflight runs the pulled release's checker through the wrapper (it lives in
+    // the git checkout); the verification runs the deployed checker as www-data, which also stores the result.
+    'php_security' => function (string $phase) use ($wrapper, $app_dir): ?array {
+        $output = [];
+        $rc = 1;
+        if ($phase === 'preflight') {
+            exec($wrapper . ' php-security-preflight 2>/dev/null', $output, $rc);
+        } else {
+            exec('/usr/bin/php ' . escapeshellarg($app_dir . '/scripts/php_security_check.php') . ' --json 2>/dev/null', $output, $rc);
+        }
+        $r = json_decode(implode("\n", $output), true);
+        return is_array($r) && isset($r['status'], $r['checks']) ? $r : null;
+    },
     'write_commit' => fn(string $sha): bool => file_put_contents($app_dir . '/COMMIT', $sha . "\n") !== false,
     'version' => fn(): string => file_exists($app_dir . '/VERSION') ? trim(file_get_contents($app_dir . '/VERSION')) : 'Unknown',
 ], 'sendEvent');

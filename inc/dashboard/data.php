@@ -502,6 +502,8 @@ if (!function_exists('dashboard_data')) {
                                                           'firewall' => $c['hostname'], 'firewall_id' => $c['firewall_id'], 'customer' => '', 'when' => null,
                                                           'href' => dash_href('/firewall_health.php', ['firewall' => $c['firewall_id']])], array_slice($certs, 0, 25))];
         }
+        // 3.141.0: the manager's own PHP (scripts/php_security_check.php, stored daily), for administrators.
+        $rows = array_merge($rows, array_filter([dashboard_php_security_row()]));
         if (can('template.view')) {
             [$w, $p] = $ctx->inIds('t.firewall_id', $filters);
             try {
@@ -1671,5 +1673,28 @@ if (!function_exists('dashboard_data')) {
             ['label' => 'Open incidents', 'value' => (string)$inc . ($crit ? " ({$crit} critical)" : ''), 'tone' => $crit ? 'danger' : ($inc ? 'warning' : null), 'href' => '/incidents.php'],
             ['label' => 'Average health', 'value' => $n ? "{$avg}%" : '-', 'tone' => $n ? ($avg >= 80 ? 'success' : ($avg >= 50 ? 'warning' : 'danger')) : null],
             ['label' => 'Failed backups', 'value' => (string)$bf, 'tone' => $bf ? 'warning' : null]]];
+    }
+}
+
+if (!function_exists('dashboard_php_security_row')) {
+    /** The attention row for the manager's PHP when it is red or yellow (administrators only), or null. */
+    function dashboard_php_security_row(): ?array
+    {
+        if (!function_exists('isAdmin') || !isAdmin()) {
+            return null;
+        }
+        try {
+            require_once __DIR__ . '/../php_security/store.php';
+            $ps = phpsec_last_result();
+        } catch (Throwable $e) {
+            error_log('dashboard attention php security: ' . get_class($e));
+            return null;
+        }
+        if (!$ps || !in_array($ps['status'], ['red', 'yellow'], true)) {
+            return null;
+        }
+        return ['key' => 'cond:php_security', 'severity' => $ps['status'] === 'red' ? 'critical' : 'warning', 'category' => 'Server', 'count' => 1,
+                'text' => 'OPNManager server PHP: ' . $ps['summary'], 'firewall' => '', 'customer' => '',
+                'when' => dash_ts(date('Y-m-d H:i:s', (int)$ps['checked_at'])), 'href' => '/system_update.php#php-security', 'children' => []];
     }
 }

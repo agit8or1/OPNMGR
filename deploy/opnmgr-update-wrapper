@@ -144,8 +144,19 @@ case "${1:-}" in
         fi
         ;;
 
+    php-security-preflight)
+        # 3.141.0: the release just pulled, checked against this host's PHP before `sync` activates it - with that
+        # release's own checker and baseline (a release may require a newer PHP security revision). Read-only; run as
+        # the checkout's owner. The JSON result goes to the updater; exit 2 means vulnerable.
+        if [ ! -f "$GIT_DIR/scripts/php_security_check.php" ]; then
+            echo '{"status":"unavailable"}'
+            exit 0
+        fi
+        sudo -u administrator /usr/bin/php "$GIT_DIR/scripts/php_security_check.php" --no-store --json 2>/dev/null
+        ;;
+
     *)
-        echo "Usage: opnmgr-update-wrapper {status|git-pull|git-stash|git-commit|migrate|sync}"
+        echo "Usage: opnmgr-update-wrapper {status|git-pull|git-stash|git-commit|migrate|sync|php-security-preflight}"
         exit 1
         ;;
 esac

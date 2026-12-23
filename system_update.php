@@ -20,6 +20,15 @@ $github_username = env('GITHUB_USERNAME', 'agit8or1');
 // REMOVED: GITHUB_PAT - No longer needed for public repo checks
 
 require_once __DIR__ . '/inc/system_update.php';
+require_once __DIR__ . '/inc/php_security/render.php';
+
+// PHP security (3.141.0): the stored result of the daily check; the first visit runs one.
+$phpsec = null;
+try {
+    $phpsec = phpsec_last_result() ?? phpsec_run([], true, 'first view');
+} catch (Throwable $e) {
+    error_log('system_update php security: ' . $e->getMessage());
+}
 
 /**
  * Read the real state of the git checkout via the privileged wrapper.
@@ -170,6 +179,8 @@ include __DIR__ . '/inc/header.php';
         </div>
     </div>
 
+    <?= phpsec_render_section($phpsec, phpsec_setting('php_security_advisory_error') ?: null) ?>
+
     <?php if ($update_available): ?>
         <div class="warning-box" id="update-prompt">
             <h2 class="h5 text-warning mb-2"><i class="fas fa-exclamation-triangle me-2"></i>Update Available</h2>
@@ -212,6 +223,11 @@ include __DIR__ . '/inc/header.php';
                         <span class="step-label">Pull latest code from GitHub</span>
                         <span class="step-status ms-2"></span>
                     </div>
+                    <div class="progress-step" id="step-php_preflight">
+                        <i class="fas fa-circle text-muted me-2 step-icon"></i>
+                        <span class="step-label">Check PHP against the new release</span>
+                        <span class="step-status ms-2"></span>
+                    </div>
                     <div class="progress-step" id="step-sync">
                         <i class="fas fa-circle text-muted me-2 step-icon"></i>
                         <span class="step-label">Sync to production</span>
@@ -225,6 +241,11 @@ include __DIR__ . '/inc/header.php';
                     <div class="progress-step" id="step-post_update">
                         <i class="fas fa-circle text-muted me-2 step-icon"></i>
                         <span class="step-label">Run post-update scripts</span>
+                        <span class="step-status ms-2"></span>
+                    </div>
+                    <div class="progress-step" id="step-php_verify">
+                        <i class="fas fa-circle text-muted me-2 step-icon"></i>
+                        <span class="step-label">Verify PHP security</span>
                         <span class="step-status ms-2"></span>
                     </div>
                     <div class="progress-step" id="step-version">
@@ -321,7 +342,7 @@ git pull https://YOUR_TOKEN@github.com/<?php echo htmlspecialchars($github_usern
 
 <script nonce="<?= csp_nonce() ?>">
 const csrfToken = '<?php echo csrf_token(); ?>';
-const totalSteps = 7;
+const totalSteps = 9;
 let completedSteps = 0;
 
 async function startUpdate() {
@@ -345,14 +366,14 @@ async function startUpdate() {
         if (step === 'done') {
             evtSource.close();
             document.getElementById('update-progress-bar').style.width = '100%';
-            document.getElementById('update-progress-bar').className = status === 'done'
-                ? 'progress-bar update-progress-bar bg-success' : 'progress-bar update-progress-bar bg-danger';
+            document.getElementById('update-progress-bar').className = 'progress-bar update-progress-bar '
+                + (status === 'done' ? 'bg-success' : (status === 'warn' ? 'bg-warning' : 'bg-danger'));
             document.getElementById('progress-text').textContent = message;
 
             const result = document.getElementById('update-result');
             result.style.display = '';
-            if (status === 'done') {
-                result.innerHTML = '<div class="alert alert-success mb-0"><i class="fas fa-check-circle me-2"></i>' + message + ' <a href="#" class="ms-2" id="update-reload"><strong>Reload page</strong></a></div>';
+            if (status === 'done' || status === 'warn') {
+                result.innerHTML = '<div class="alert alert-' + (status === 'done' ? 'success' : 'warning') + ' mb-0"><i class="fas fa-check-circle me-2"></i>' + message + ' <a href="#" class="ms-2" id="update-reload"><strong>Reload page</strong></a></div>';
                 // A listener, not a javascript: URL (the strict Content-Security-Policy blocks those).
                 document.getElementById('update-reload').addEventListener('click', function(e) {
                     e.preventDefault();
@@ -406,6 +427,24 @@ async function startUpdate() {
 
 // Wired here, not onclick=: the strict Content-Security-Policy runs no inline handlers.
 document.getElementById('btn-update')?.addEventListener('click', function() { startUpdate(); });
+
+// PHP security: Check now (3.141.0). Read-only on the server; the page reloads to show the stored result.
+document.getElementById('phpsec-check')?.addEventListener('click', async function() {
+    const btn = this;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>Checking...';
+    try {
+        const r = await fetch('/api/php_security_check.php', {method: 'POST', credentials: 'same-origin',
+            headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken}, body: JSON.stringify({csrf: csrfToken})});
+        const data = await r.json();
+        if (data.success) { location.hash = 'php-security'; location.reload(); return; }
+        alert(data.message || 'The check failed');
+    } catch (e) {
+        alert('The check failed: ' + e.message);
+    }
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fas fa-rotate me-1" aria-hidden="true"></i>Check now';
+});
 </script>
 
 <?php include __DIR__ . '/inc/footer.php'; ?>

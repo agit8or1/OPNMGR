@@ -460,6 +460,13 @@ directories (`keys/`, `backups/`, `diagnostics/`, `logs/`, `packages/`, `downloa
 maintenance script, applied across `scripts/` and `cron/`. It only rejects direct
 execution, so files that web pages legitimately `require_once` keep working.
 
+**PHP on the server (3.141.0).** `scripts/php_security_check.php` verifies the installed PHP packages by
+distribution revision and origin against a version-controlled baseline (`config/php_security_baseline.json`), never by
+`PHP_VERSION` alone; System Updates shows the result. Security updates are installed with
+`sudo opnmgr-php-remediate` (root only: the web server has no sudo rule for it, for apt, dpkg or systemctl). The
+installer, the in-app update and `scripts/deploy.sh` refuse to activate code on a known-vulnerable PHP. Details:
+[docs/PHP_SECURITY.md](docs/PHP_SECURITY.md).
+
 ---
 
 ## AI and external data

@@ -137,6 +137,17 @@ if (!function_exists('sysupdate_run')) {
         }
         $emit('git_pull', $joined($out) ?: 'Code pulled successfully', 'done');
 
+        // 3.141.0: the release just pulled is checked against this host's PHP before it is synced, with its own
+        // checker and baseline - a release that requires a newer PHP security revision is not activated on a PHP that
+        // lacks it. Production keeps the previous release; installing the PHP fix (CLI) never depends on this update.
+        if (isset($ops['php_security'])) {
+            $pre = sysupdate_php_gate($ops['php_security'], 'preflight', $emit);
+            if ($pre === false) {
+                return $abort('php_preflight', 'PHP on this server does not meet the security requirements of the new release',
+                    'Update stopped before activation - production still runs the previous release. Install the PHP security fix, then update again.');
+            }
+        }
+
         $emit('sync', 'Syncing to production...', 'running');
         [$rc, $out] = ($ops['wrapper'])('sync');
         if ($rc !== 0) {
@@ -171,7 +182,43 @@ if (!function_exists('sysupdate_run')) {
             $emit('version', 'Could not update commit file', 'warn');
         }
 
-        $emit('done', 'Update complete! Now running v' . ($ops['version'])(), 'done');
+        // Post-update verification (3.141.0): success is reported only when PHP is not known vulnerable.
+        // The commit above is recorded either way: the code is deployed, and COMMIT must say which.
+        $verified = isset($ops['php_security']) ? sysupdate_php_gate($ops['php_security'], 'verify', $emit) : true;
+        if ($verified === false) {
+            $emit('done', 'Update installed (v' . ($ops['version'])() . '), but PHP on this server is vulnerable: install the PHP security fix', 'error');
+            return false;
+        }
+        $emit('done', 'Update complete! Now running v' . ($ops['version'])() . ($verified === null ? ' (PHP security could not be verified)' : ''),
+              $verified === null ? 'warn' : 'done');
+        return true;
+    }
+}
+
+if (!function_exists('sysupdate_php_gate')) {
+    /**
+     * One PHP security gate of the update. $check(phase) returns the checker's result (array), or null when the check
+     * could not run (an update wrapper older than 3.141.0, or the checker failed).
+     *
+     * @return bool|null false: known vulnerable (stop); true: passed (green, yellow or gray); null: not checked
+     */
+    function sysupdate_php_gate(callable $check, string $phase, callable $emit): ?bool {
+        $step = $phase === 'preflight' ? 'php_preflight' : 'php_verify';
+        $emit($step, $phase === 'preflight' ? 'Checking PHP against the new release\'s security requirements...' : 'Verifying PHP security...', 'running');
+        $r = $check($phase);
+        if (!is_array($r) || !isset($r['status'])) {
+            $emit($step, $phase === 'preflight'
+                ? 'PHP security preflight unavailable: the update wrapper predates it. Reinstall it once as root: '
+                  . 'sudo install -m 0755 -o root -g root deploy/opnmgr-update-wrapper /usr/local/sbin/opnmgr-update-wrapper'
+                : 'PHP security could not be verified: run php scripts/php_security_check.php on the server', 'warn');
+            return null;
+        }
+        $cmd = (string)($r['remediation']['command'] ?? '') ?: 'sudo opnmgr-php-remediate';
+        if ($r['status'] === 'red') {
+            $emit($step, 'PHP is vulnerable or unsupported: ' . (string)($r['summary'] ?? '') . ' - run on the server: ' . $cmd, 'error');
+            return false;
+        }
+        $emit($step, 'PHP security: ' . (string)($r['summary'] ?? $r['status']), $r['status'] === 'green' ? 'done' : 'warn');
         return true;
     }
 }
