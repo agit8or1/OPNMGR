@@ -324,4 +324,19 @@ T::ok(!array_filter($pOutNarrow['blockers'], fn($b) => str_contains($b, 'managem
 $pOutMgr = policy_plan($fwXml, $mk(['direction' => 'out', 'source' => '198.51.100.0/24', 'destination' => '10.50.0.0/24']));
 T::ok((bool)array_filter($pOutMgr['blockers'], fn($b) => str_contains($b, 'management path to the manager')), 'outbound block covering the manager: refused, as before');
 
+// ===========================================================================
+T::group('pfSense stores descriptions HTML-escaped: not a change (3.145.1)');
+// On the lab VM (pfSense CE 2.9.2, deployment 15) pfSense wrote the guard alias's description as
+// <![CDATA[... the manager&apos;s addresses ...]]>; the read-back saw a change and rolled the push back.
+$pfX = file_get_contents("{$FIX}/pfsense-ce-2.7.2-synthetic.xml");
+$pctx = rt_ctx(7, $content, 'pfsense', 'lan');
+$pp = policy_plan($pfX, $pctx);
+T::ok($pp['ok'] && str_contains((string)$pp['xml'], "the manager's addresses"), 'precondition: the pfSense artifact has the plain apostrophe');
+$stored = preg_replace_callback('~<descr>([^<]*\'[^<]*)</descr>~', fn($m) => '<descr><![CDATA[' . str_replace("'", '&apos;', $m[1]) . ']]></descr>', (string)$pp['xml'], -1, $nEsc);
+T::ok($nEsc > 0 && str_contains($stored, 'manager&apos;s'), "simulated pfSense write: {$nEsc} description(s) escaped in CDATA");
+$re = policy_plan($stored, $pctx);
+T::eq(0, $re['change_count'], 'read back as pfSense stores it: no change (it rolled a real push back)');
+$changed = str_replace('manager&apos;s addresses', 'manager&apos;s hosts', $stored);
+T::ok(policy_plan($changed, $pctx)['change_count'] > 0, 'a description that really differs is still a change');
+
 exit(T::summary());

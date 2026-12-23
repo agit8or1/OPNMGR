@@ -1241,6 +1241,13 @@ if (!function_exists('policy_apply_fields')) {
         $diff = [];
         foreach ($fields as $f => $v) {
             $before = policy_dom_text($n, $f);
+            // 3.145.1: pfSense writes free text HTML-escaped (an apostrophe becomes &apos; inside CDATA), so its <descr>
+            // read back as "manager&apos;s" while the plan says "manager's": the read-back saw a change that was not
+            // there and rolled the push back (lab VM, deployment 15). The same text is not a change.
+            if ($f === 'descr' && $before !== null && $before !== (string)$v
+                && html_entity_decode($before, ENT_QUOTES | ENT_HTML5, 'UTF-8') === (string)$v) {
+                continue;
+            }
             if (policy_dom_set($n, $f, (string)$v)) {
                 $diff[$f] = [$before, (string)$v];
             }
