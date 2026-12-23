@@ -176,6 +176,18 @@ T::eq(0, (int)$col($fw['id'], 'reboot_required'), 'reboot_required is cleared');
 $r = api_req('api/reboot_firewall.php', $admin, ['json' => ['firewall_id' => $fw['id']]]);
 T::ok(($r['json']['success'] ?? true) === false && str_contains((string)($r['json']['message'] ?? ''), 'already queued') && $cmds($fw['id'], 'reboot') === 1,
       'a second reboot while one is pending is refused');
+// Every page that calls the API must POST with the token and read "message": the firewall page sent a GET and
+// read data.error, so its Reboot button only ever showed "Error: undefined".
+foreach (['firewall_details.php', 'firewalls.php'] as $page) {
+    $js = (string)file_get_contents(__DIR__ . '/../' . $page);
+    $at = strpos($js, "api/reboot_firewall.php");
+    $call = $at === false ? '' : substr($js, $at, 400);
+    T::ok($call !== '' && str_contains($call, "method: 'POST'") && preg_match('/csrf:\s*(csrfToken|")/', $call) === 1
+          && !str_contains(substr($js, $at - 10, 40), '?id='),
+          "regression: {$page} POSTs the reboot with its CSRF token");
+}
+T::ok(!preg_match("/reboot_firewall[\s\S]{0,900}'❌ Error: ' \+ data\.error\)/", (string)file_get_contents(__DIR__ . '/../firewall_details.php')),
+      'regression: the firewall page shows the API\'s message, not data.error');
 
 // ---------------------------------------------------------------------------------------------------------------------
 T::group('trigger_agent_update.php');

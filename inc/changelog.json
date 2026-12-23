@@ -1,5 +1,14 @@
 [
     {
+        "version": "3.142.1",
+        "date": "2026-12-23",
+        "type": "patch",
+        "title": "Reboot button fix",
+        "changes": [
+            "FIX: the Reboot button on the firewall page showed \"Error: undefined\" and queued nothing; it now sends the reboot the way the API requires and shows the real reason when one is refused"
+        ]
+    },
+    {
         "version": "3.142.0",
         "date": "2026-12-22",
         "type": "minor",
