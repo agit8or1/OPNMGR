@@ -6,6 +6,14 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.146.1
+**Released**: December 23, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.7
+
+### Fixed
+- **A push blocked by a value nobody has set can now be fixed from the plan.** Pushing Enhanced (or any profile that restricts management) stopped with "Variable management_sources (management_sources) has no value for this firewall", and the only place to set it was the variables section of the profile page. The plan now shows each missing value in plain language with a field to enter it, saves it for that firewall or its customer, and rebuilds the plan. For who may manage the firewall from the internet, **Only OPNManager** saves the manager's own addresses (which the management guard already allows), so no one else is let in.
+
+---
+
 ## Version 3.146.0
 **Released**: December 23, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.7
 
