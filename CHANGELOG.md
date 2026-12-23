@@ -6,6 +6,16 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.145.1
+**Released**: December 23, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.6
+
+### Fixed
+Both found while validating pfSense on the lab firewall (pfSense CE 2.9.2):
+- **Configuration restore on pfSense was refused before it started.** The restore script is shared, and a comment in it named OPNsense's config tool. The platform check, which reads the command text for tools a platform does not have, refused every restore on pfSense ("the command uses configctl, which does not exist on pfSense CE"). The comment no longer names it, and a test checks every platform's restore script against that list.
+- **A policy push to pfSense rolled back after applying cleanly.** pfSense writes free text HTML-escaped: the management guard's description "the manager's addresses" came back as `manager&apos;s` inside CDATA. Read-back verification took that for a change and rolled the push back. Text that decodes to the same value is no longer a change; a description that really differs still is.
+
+---
+
 ## Version 3.145.0
 **Released**: December 23, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.6
 

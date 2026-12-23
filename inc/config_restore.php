@@ -258,7 +258,10 @@ TMP=/tmp/opnmgr-restore-{$restoreId}.xml
 # The fetched file is a complete firewall configuration: user password hashes,
 # IPsec pre-shared keys, RADIUS secrets. It must not survive this script by any
 # path. A trap covers all of them - the fetch failing, the sanity check
-# rejecting it, configctl failing under set -e, or the script being killed.
+# rejecting it, the install failing under set -e, or the script being killed.
+# (3.145.1: this comment named OPNsense's config tool, and the platform gate,
+# which reads the command text for tools a platform does not have, refused the
+# whole restore on pfSense. Keep platform tool names out of shared text.)
 trap 'rm -f "\$TMP"' EXIT HUP INT TERM
 
 echo "Fetching configuration..."

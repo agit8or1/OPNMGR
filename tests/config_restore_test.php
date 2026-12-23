@@ -58,6 +58,10 @@ function restore_suite(OpnmgrPlatformAdapter $adapter, string $ownRoot, string $
     check("[$label] a script was produced", strlen($script) > 200);
     check("[$label] it never uses the non-existent configctl restore action",
         strpos($script, 'configctl firmware restore') === false);
+    // 3.145.1: the platform gate reads the command text for tools the platform does not have. A comment naming
+    // OPNsense's config tool made it refuse every restore on pfSense (found on the lab VM).
+    $foreign = array_values(array_filter($adapter->foreignTools(), fn($t) => str_contains($script, $t)));
+    check("[$label] the script names no tool the platform does not have (the delivery gate would refuse it)", $foreign === [], implode(', ', $foreign));
 
     $dir = sys_get_temp_dir() . '/opnmgr-restore-test-' . getmypid() . '-' . $ownRoot;
     @mkdir($dir . '/bin', 0700, true);
