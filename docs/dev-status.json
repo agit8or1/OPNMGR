@@ -11,8 +11,8 @@
             "max": 16000
         },
         "testing": {
-            "percent": 59,
-            "credit": 9525,
+            "percent": 60,
+            "credit": 9625,
             "max": 16000
         },
         "readiness": {
@@ -30,8 +30,8 @@
     },
     "stages": {
         "ready": 39,
-        "validated": 5,
-        "tested": 116,
+        "validated": 7,
+        "tested": 114,
         "untested": 0,
         "in_development": 0,
         "not_started": 0
@@ -49,9 +49,9 @@
         "none": 0
     },
     "validations": {
-        "production": 44,
+        "production": 46,
         "lab": 0,
-        "none": 116
+        "none": 114
     },
     "method": {
         "development": {
@@ -166,12 +166,12 @@
             "current": 7,
             "future": 1,
             "development": 100,
-            "testing": 42,
+            "testing": 50,
             "readiness": 0,
             "stages": {
                 "ready": 0,
-                "validated": 0,
-                "tested": 7,
+                "validated": 1,
+                "tested": 6,
                 "untested": 0,
                 "in_development": 0,
                 "not_started": 0
@@ -200,12 +200,12 @@
             "current": 16,
             "future": 0,
             "development": 100,
-            "testing": 50,
+            "testing": 53,
             "readiness": 0,
             "stages": {
                 "ready": 0,
-                "validated": 0,
-                "tested": 16,
+                "validated": 1,
+                "tested": 15,
                 "untested": 0,
                 "in_development": 0,
                 "not_started": 0
@@ -804,9 +804,9 @@
             "scope": "current",
             "development": "complete",
             "testLevel": "unit",
-            "validation": "none",
+            "validation": "production",
             "readiness": "not_ready",
-            "stage": "tested"
+            "stage": "validated"
         },
         {
             "id": "policy.lockdown",
@@ -2059,9 +2059,9 @@
             "scope": "current",
             "development": "complete",
             "testLevel": "integration",
-            "validation": "none",
+            "validation": "production",
             "readiness": "not_ready",
-            "stage": "tested"
+            "stage": "validated"
         },
         {
             "id": "seccenter.exceptions",
