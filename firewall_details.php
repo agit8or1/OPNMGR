@@ -3008,14 +3008,21 @@ async function rebootFirewall() {
     btn.disabled = true;
     btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Rebooting...';
     
-    fetch('api/reboot_firewall.php?id=<?php echo $id; ?>')
+    // The API only takes a POST with a CSRF token and answers errors in "message"; this used to send a GET and
+    // read data.error, so every click showed "Error: undefined" and nothing was queued.
+    fetch('api/reboot_firewall.php', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ firewall_id: firewallId, csrf: csrfToken })
+    })
     .then(response => response.json())
     .then(data => {
         if (data.success) {
-            alert('✅ Reboot command sent!\n\nThe firewall is rebooting now.\nIt will be offline for 1-3 minutes.\n\nMonitor the status on this page.');
+            alert('✅ Reboot queued.\n\nThe firewall reboots about a minute after its next check-in\nand is offline for 1-3 minutes.\n\nMonitor the status on this page.');
             setTimeout(() => location.reload(), 3000);
         } else {
-            alert('❌ Error: ' + data.error);
+            alert('❌ Error: ' + (data.message || data.error || 'Failed to queue the reboot'));
             btn.disabled = false;
             btn.innerHTML = '<i class="fas fa-power-off me-1"></i>Reboot';
         }

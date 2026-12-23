@@ -2,7 +2,15 @@
 
 All notable changes to OPNManager are documented here.
 
-**Last Updated**: December 22, 2026
+**Last Updated**: December 23, 2026
+
+---
+
+## Version 3.142.1
+**Released**: December 23, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.5
+
+### Fixed
+- **The Reboot button on the firewall page showed "Error: undefined"** and queued nothing. The page sent a GET without its CSRF token, which the reboot API has refused since it was hardened, and read the error from a field the API does not use. It now POSTs with the token and shows the API's message. The Reboot Required badge on the Firewalls list was not affected.
 
 ---
 
