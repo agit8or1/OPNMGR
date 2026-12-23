@@ -41,7 +41,8 @@ if (!function_exists('fd_overview_data')) {
                                      WHERE s.firewall_id = ? AND s.template_id = ?');
                 $q->execute([$id, $tid]);
                 $d['compliance'] = $q->fetch(PDO::FETCH_ASSOC) ?: null;
-                $q = db()->prepare('SELECT d.id, d.status AS deployment_status, d.mode, t.status, t.blockers, t.applied_at, t.change_count, t.plan_json
+                $q = db()->prepare('SELECT d.id, d.status AS deployment_status, d.mode, t.status, t.blockers, t.applied_at, t.change_count, t.plan_json,
+                                           d.push_when_ready_user_id, d.push_when_ready_at, d.push_when_ready_result
                                       FROM policy_deployment_targets t JOIN policy_deployments d ON d.id = t.deployment_id
                                      WHERE t.firewall_id = ? AND d.template_id = ? ORDER BY t.id DESC LIMIT 1');
                 $q->execute([$id, $tid]);
@@ -169,7 +170,7 @@ if (!function_exists('fd_overview_data')) {
         }
         [$cl, $ct] = fd_compliance_label($d['compliance']['compliance'] ?? null);
         return fd_tile('Security profile', '<a href="#security" data-fd-tab="security">' . fd_h($d['profile']['name']) . '</a>',
-                       '<span class="status-badge tone-' . $ct . '">' . fd_h($cl) . '</span>', in_array($ct, ['warning', 'danger'], true) ? $ct : '');
+                       '<span class="status-badge tone-' . $ct . security_compliance_pulse($d['compliance']['compliance'] ?? null) . '">' . fd_h($cl) . '</span>', in_array($ct, ['warning', 'danger'], true) ? $ct : '');
     }
 
     function fd_seconds_ago(int $s): string
@@ -235,14 +236,15 @@ if (!function_exists('fd_overview_data')) {
         $o .= '<div class="d-flex flex-wrap align-items-baseline gap-2 mb-2"><a class="fw-semibold fs-6" href="/security_profile.php?id=' . (int)$p['id'] . '">' . $h($p['name']) . '</a>'
             . '<span class="small text-muted">' . $h($via) . '</span></div>'
             . '<dl class="fd-dl mb-2">'
-            . '<dt>Compliance</dt><dd><span class="status-badge tone-' . $ct . '">' . $h($cl) . '</span>'
+            . '<dt>Compliance</dt><dd><span class="status-badge tone-' . $ct . security_compliance_pulse($c['compliance'] ?? null) . '">' . $h($cl) . '</span>'
             . (!empty($c['out_of_band_changes']) ? ' <span class="small text-warning">changed on the firewall</span>' : '') . '</dd>'
             . '<dt>Should have</dt><dd>' . ($c && $c['desired'] !== null ? 'revision ' . (int)$c['desired'] : '-') . '</dd>'
             . '<dt>Applied</dt><dd>' . ($c && $c['applied'] !== null ? 'revision ' . (int)$c['applied'] . ($c['last_applied_at'] ? ', ' . $h(strip_tags((string)timeAgo($c['last_applied_at']))) : '') : '<span class="text-muted">never</span>') . '</dd>'
             . ($c && $c['last_evaluated_at'] ? '<dt>Checked</dt><dd>' . $h(strip_tags((string)timeAgo($c['last_evaluated_at']))) . ' <span class="small text-muted">(from the latest backup)</span></dd>' : '')
             . '</dl>';
         $dep = $d['deployment'];
-        if ($dep && !in_array($dep['deployment_status'], ['cancelled', 'stopped', 'succeeded', 'completed'], true)) {
+        $o .= fd_push_status_html($dep);
+        if ($dep && !in_array($dep['deployment_status'], ['cancelled', 'stopped', 'succeeded', 'completed'], true) && empty($dep['push_when_ready_user_id'])) {
             $blk = json_decode((string)($dep['blockers'] ?? ''), true);
             $o .= '<div class="fd-callout fd-callout-' . ($blk ? 'warning' : 'info') . ' small mb-2">' . (($dep['mode'] ?? 'apply') === 'remove' ? 'Removal' : 'Deployment') . ' #' . (int)$dep['id'] . ': ' . $h(str_replace('_', ' ', (string)$dep['status']))
                 . ($blk ? '. ' . $h((string)$blk[0]) : '') . fd_plan_summary_html($dep) . ' <a href="/policy_deploy.php?id=' . (int)$dep['id'] . '">Open the deployment</a></div>';
@@ -256,6 +258,44 @@ if (!function_exists('fd_overview_data')) {
         $o .= '<div class="d-flex flex-wrap gap-2 mt-2"><a class="btn btn-sm btn-outline-secondary" href="/policy_compliance.php">Policy compliance</a>'
             . '<a class="btn btn-sm btn-outline-secondary" href="/security_profile.php?id=' . (int)$p['id'] . '">Edit the profile</a></div>';
         return $o . '</div></section>';
+    }
+
+    /**
+     * "Push profile" progress on the card (3.143.0): waiting for the fresh backup, pushing, or why it was not pushed.
+     * Everything is escaped. While something is in progress the callout asks the page to refresh itself
+     * (data-fd-autorefresh, handled in firewall_details.php only while the Security tab is open).
+     */
+    function fd_push_status_html(?array $dep): string
+    {
+        if (!$dep) {
+            return '';
+        }
+        $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+        $link = ' <a href="/policy_deploy.php?id=' . (int)$dep['id'] . '">Open the plan</a>';
+        if (!empty($dep['push_when_ready_user_id']) && $dep['deployment_status'] === 'planned') {
+            $form = can('template.apply') ? '<form method="post" action="/policy_deploy.php?id=' . (int)$dep['id'] . '" class="d-inline ms-1">'
+                . '<input type="hidden" name="csrf" value="' . $h(function_exists('csrf_token') ? csrf_token() : '') . '"><input type="hidden" name="action" value="push_when_ready_cancel">'
+                . '<input type="hidden" name="return" value="firewall"><button class="btn btn-link btn-sm p-0 align-baseline">Withdraw</button></form>' : '';
+            return '<div class="fd-callout fd-callout-warning small mb-2" role="status" data-fd-autorefresh="15"><span class="status-badge tone-warning status-pulse me-1">Pushing</span>'
+                . 'Waiting for a fresh backup from the firewall (asked ' . $h(date('H:i', strtotime((string)$dep['push_when_ready_at']))) . '); the plan is pushed as soon as it arrives, unless it has a blocker. '
+                . 'Usually a few minutes; you can leave this page.' . $link . $form . '</div>';
+        }
+        if ($dep['deployment_status'] === 'running' || in_array($dep['status'], ['approved', 'pre_backup', 'applying', 'verifying', 'awaiting_peers', 'confirming'], true)) {
+            $step = ['approved' => 'starting', 'pre_backup' => 'taking a backup first', 'applying' => 'applying the change', 'verifying' => 'checking the change on the firewall',
+                     'awaiting_peers' => 'waiting for the other firewalls', 'confirming' => 'confirming'][$dep['status']] ?? str_replace('_', ' ', (string)$dep['status']);
+            return '<div class="fd-callout fd-callout-info small mb-2" role="status" data-fd-autorefresh="15"><span class="status-badge tone-warning status-pulse me-1">Pushing</span>'
+                . (($dep['mode'] ?? 'apply') === 'remove' ? 'Removal' : 'Deployment') . ' #' . (int)$dep['id'] . ': ' . $h($step)
+                . '. It rolls back on its own if the firewall stops checking in.' . $link . '</div>';
+        }
+        if (in_array($dep['status'], ['failed', 'rolled_back'], true)) {
+            return '<div class="fd-callout fd-callout-danger small mb-2" role="alert">The last push (#' . (int)$dep['id'] . ') was '
+                . ($dep['status'] === 'rolled_back' ? 'rolled back: the firewall is on its configuration from before it' : 'not applied') . '.' . $link . '</div>';
+        }
+        $res = (string)($dep['push_when_ready_result'] ?? '');
+        if ($res !== '' && !str_starts_with($res, 'Pushed') && in_array($dep['deployment_status'], ['planned'], true)) {
+            return '<div class="fd-callout fd-callout-warning small mb-2" role="alert">' . $h($res) . $link . '</div>';
+        }
+        return '';
     }
 
     /** Interfaces with traffic counters; "up" and "active" are healthy. */
@@ -323,6 +363,12 @@ if (!function_exists('fd_overview_data')) {
         if (!$published) {
             return '<p class="small mb-0">No profile is published yet. <a href="/security_profiles.php">Publish one on Security profiles</a> to deploy it here.</p>';
         }
+        // 3.143.0: one click for the usual case. Offered to those who may approve and push; two-person approval is checked
+        // when it is pressed (the plan page opens instead).
+        $push = (can('template.approve') && can('template.apply'))
+            ? '<button class="btn btn-sm btn-primary" name="then" value="push" data-confirm="Push this profile to the firewall? OPNManager gets a fresh backup, builds the plan and pushes it if it has no blocker. The firewall takes a backup first and rolls back on its own if it stops checking in." data-confirm-label="Push profile">'
+              . '<i class="fas fa-paper-plane me-1" aria-hidden="true"></i>Push profile</button>'
+            : '';
         $opts = '';
         foreach ($published as $p) {
             $sel = (int)$p['id'] === $currentProfileId || ($currentProfileId === 0 && $p['builtin'] === 'enhanced');
@@ -333,8 +379,12 @@ if (!function_exists('fd_overview_data')) {
             . '<input type="hidden" name="action" value="deploy"><input type="hidden" name="firewall_ids[]" value="' . $firewallId . '">'
             . '<label class="form-label small mb-1" for="fdPlanProfile">' . ($currentProfileId ? 'Deploy or change the profile' : 'Assign a profile') . '</label>'
             . '<div class="d-flex flex-wrap gap-2"><select class="form-select form-select-sm w-auto" id="fdPlanProfile" name="profile_id">' . $opts . '</select>'
-            . '<button class="btn btn-sm btn-primary"><i class="fas fa-eye me-1" aria-hidden="true"></i>View plan</button></div>'
-            . '<div class="form-text">Assigns the profile to this firewall and shows the plan: every change, with the safety checks. Nothing changes on the firewall until you press Push plan.</div>'
+            . $push
+            . '<button class="btn btn-sm ' . ($push !== '' ? 'btn-outline-secondary' : 'btn-primary') . '"><i class="fas fa-eye me-1" aria-hidden="true"></i>View plan' . ($push !== '' ? ' first' : '') . '</button></div>'
+            . '<div class="form-text">' . ($push !== ''
+                ? '<strong>Push profile</strong> assigns it, gets a fresh backup and pushes the plan as soon as it is ready, usually within a few minutes. A plan with a blocker is not pushed; the reason shows here. '
+                  . 'Every push takes a backup first and rolls back on its own if the firewall stops checking in. <strong>View plan first</strong> shows every change before anything is pushed.'
+                : 'Assigns the profile to this firewall and shows the plan: every change, with the safety checks. Nothing changes on the firewall until you press Push plan.') . '</div>'
             . '</form>';
     }
 

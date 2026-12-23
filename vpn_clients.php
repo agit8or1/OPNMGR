@@ -196,7 +196,7 @@ include __DIR__ . '/inc/header.php';
                 <span class="d-block small font-monospace"><?= $h($r['where']) ?></span></span>
               <span class="d-flex gap-2 align-items-center">
                 <span class="small"><?= $h($r['detail']) ?></span>
-                <span class="status-badge tone-<?= $h($tone) ?>"><?= $h($sl) ?></span>
+                <span class="status-badge tone-<?= $h($tone) ?><?= $sl === 'Not applied yet' ? ' status-pulse' : '' ?>"><?= $h($sl) ?></span>
                 <span class="btn btn-sm btn-primary"><i class="fas fa-user-plus" aria-hidden="true"></i>Add a client</span>
               </span>
             </a>

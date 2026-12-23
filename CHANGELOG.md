@@ -6,6 +6,15 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.143.0
+**Released**: December 23, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.5
+
+### Added
+- **Push profile: one click from the firewall page.** The Security tab's profile card has **Push profile** next to **View plan first**. It assigns the profile, asks the firewall for a fresh backup and pushes the plan as soon as the backup has arrived (the policy reconciler checks every two minutes), so nobody has to wait on the plan page and press Push plan. The card shows the progress and refreshes itself while the Security tab is open, and the request can be withdrawn. The push is the same as Push plan: approved as the administrator who asked, bound to the exact plan, with a backup first and automatic rollback. It is never pushed when a plan built from a fresh backup still has a blocker (the reason shows on the card), when the administrator may no longer approve and push, when two-person approval applies, or after 30 minutes without a fresh backup. The plan page offers the same as **Push when ready** while it waits for a backup (migration 0086).
+- **Not pushed yet pulses.** The yellow badge of a security profile that is not applied yet (firewall page, Security Center, dashboard) and of a VPN change that is not applied yet now pulses. With reduced motion it is a steady ring.
+
+---
+
 ## Version 3.142.1
 **Released**: December 23, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.5
 

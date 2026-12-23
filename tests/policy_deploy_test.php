@@ -581,5 +581,124 @@ db()->prepare('DELETE FROM users WHERE id = ?')->execute([$pdUid]);
 T::ok(str_contains($pg['body'], 'Refresh plan') && !str_contains($pg['body'], '>Re-plan<') && !str_contains($pg['body'], 'Request fresh backup')
       && !str_contains($pg['body'], 'Approve 1 plan'), 'the page offers Refresh plan, not Request fresh backup / Re-plan / Approve (' . $pg['status'] . ' ' . substr(strip_tags($pg['body']), 0, 200) . ')');
 
+// ===========================================================================
+T::group('Push when ready: one-click profile push (3.143.0)');
+// "Push profile" on the firewall page: nobody waits on the plan page for the fresh backup. The reconciler pushes as the
+// administrator who asked, through policy_deployment_push(), and never pushes a plan with a real blocker.
+$twoPersonWas = db()->query("SELECT value FROM settings WHERE name = 'policy_two_person'")->fetchColumn();
+set_setting('policy_two_person', 'off');
+$mkUser = function (string $role): array {
+    $name = '__pwr_' . $role . '_' . bin2hex(random_bytes(3));
+    db()->prepare('INSERT INTO users (username, password, role, is_active, totp_secret) VALUES (?, "x", ?, 1, "JBSWY3DPEHPK3PXP")')->execute([$name, $role]);
+    return ['id' => (int)db()->lastInsertId(), 'username' => $name, 'role' => $role];
+};
+$pwrUsers = [];
+$asUser = function (array $u) use (&$pwrUsers) { $pwrUsers[] = $u['id']; $_SESSION = ['user_id' => $u['id'], 'username' => $u['username'], 'role' => $u['role']]; $GLOBALS['OPNMGR_SCOPE_CACHE'] = []; };
+$depRow = fn(int $id) => db()->query('SELECT status, push_when_ready_user_id, push_when_ready_at, push_when_ready_result FROM policy_deployments WHERE id = ' . $id)->fetch(PDO::FETCH_ASSOC);
+$adm = $mkUser('admin');
+
+$fwW = deploy_mkfw('pfsense');
+add_backup($fwW, $pfXml, 180);
+set_setting('policy_apply_lab_firewall_ids', (string)$fwW);
+$asUser($adm);
+$dw = policy_deployment_create($rev, [$fwW]);
+T::eq('blocked', target($dw['id'], $fwW)['status'], 'the plan starts blocked on an old backup');
+$rq = policy_push_when_ready_request($dw['id']);
+T::ok($rq['ok'] && ($rq['pushed'] ?? null) === false && str_contains($rq['msg'] ?? '', 'as soon as'), 'requesting it accepts and says it waits for the backup (' . ($rq['error'] ?? '') . ')');
+T::ok((int)$depRow($dw['id'])['push_when_ready_user_id'] === $adm['id'] && count(commands($fwW, 'retrieve_config')) === 1, 'it records who asked and asks the firewall for a fresh backup');
+$st = policy_push_when_ready_step();
+T::ok($st['waiting'] >= 1 && $depRow($dw['id'])['status'] === 'planned', 'before the backup arrives it waits: nothing pushed');
+T::eq(1, count(commands($fwW, 'retrieve_config')), 'and does not ask again');
+$bid = (int)db()->query("SELECT id FROM backups WHERE firewall_id = {$fwW} AND storage_path IS NULL ORDER BY id DESC LIMIT 1")->fetchColumn();
+fulfil_backup($bid, $pfXml);
+unset($_SESSION);                       // the reconciler runs without a session
+$st = policy_push_when_ready_step();
+$tw = target($dw['id'], $fwW);
+$rw = $depRow($dw['id']);
+T::ok($st['pushed'] === 1 && $tw['status'] === 'applying' && $tw['approved_by'] === $adm['username'] && (int)$tw['base_backup_id'] === $bid,
+      'when it arrives the plan is rebuilt from it and pushed, approved as the administrator who asked (' . $tw['status'] . ', ' . $tw['approved_by'] . ')');
+T::ok($rw['push_when_ready_user_id'] === null && str_starts_with((string)$rw['push_when_ready_result'], 'Pushed when ready for ' . $adm['username']), 'the request is cleared and the outcome kept');
+T::ok(!isset($_SESSION), 'no session is left behind by the reconciler');
+T::ok(strlen((string)$tw['approval_hash']) === 64 && $tw['pre_backup_id'] !== null, 'the same approval binding and backup-first as Push plan');
+succeed_target($dw['id'], $fwW, $rev);
+
+// A real blocker is never pushed: a firewall that is not allowed changes (preview only), with a fresh backup.
+$asUser($adm);
+$fwB = deploy_mkfw('pfsense');
+add_backup($fwB, $pfXml, 1);
+$db_ = policy_deployment_create($rev, [$fwB]);
+$rb = policy_push_when_ready_request($db_['id']);
+$rbRow = $depRow($db_['id']);
+T::ok(!$rb['ok'] && str_contains($rb['error'], 'Not pushed:') && $rbRow['status'] === 'planned' && $rbRow['push_when_ready_user_id'] === null && commands($fwB, 'policy_apply') === [],
+      'a plan with a blocker is not pushed; the reason is returned and kept (' . $rb['error'] . ')');
+
+// It gives up after 30 minutes without a backup.
+$fwE = deploy_mkfw('pfsense');
+add_backup($fwE, $pfXml, 180);
+set_setting('policy_apply_lab_firewall_ids', $fwW . ',' . $fwE);
+$de = policy_deployment_create($rev, [$fwE]);
+policy_push_when_ready_request($de['id']);
+db()->prepare('UPDATE policy_deployments SET push_when_ready_at = NOW() - INTERVAL 31 MINUTE WHERE id = ?')->execute([$de['id']]);
+$st = policy_push_when_ready_step($de['id']);
+T::ok($st['stopped'] === 1 && str_contains((string)$depRow($de['id'])['push_when_ready_result'], 'within 30 minutes'), 'it gives up after 30 minutes without a fresh backup, and says so');
+
+// Withdrawn, and an administrator who lost the right to push.
+policy_push_when_ready_request($de['id']);
+T::ok(policy_push_when_ready_cancel($de['id'])['ok'] && $depRow($de['id'])['push_when_ready_user_id'] === null && str_contains((string)$depRow($de['id'])['push_when_ready_result'], 'withdrawn'),
+      'Withdraw clears it; the plan stays');
+T::ok(!policy_push_when_ready_cancel($de['id'])['ok'], 'withdrawing twice: nothing is waiting');
+policy_push_when_ready_request($de['id']);
+db()->prepare('UPDATE users SET role = "technician" WHERE id = ?')->execute([$adm['id']]);
+$bid = (int)db()->query("SELECT id FROM backups WHERE firewall_id = {$fwE} AND storage_path IS NULL ORDER BY id DESC LIMIT 1")->fetchColumn();
+if ($bid) { fulfil_backup($bid, $pfXml); } else { add_backup($fwE, $pfXml, 1); }
+unset($_SESSION);
+$st = policy_push_when_ready_step($de['id']);
+T::ok($st['stopped'] === 1 && $depRow($de['id'])['status'] === 'planned' && str_contains((string)$depRow($de['id'])['push_when_ready_result'], 'may no longer'),
+      'an administrator who may no longer approve and push: stopped, nothing pushed');
+db()->prepare('UPDATE users SET role = "admin" WHERE id = ?')->execute([$adm['id']]);
+
+// Two-person approval: the planner cannot push their own plan automatically.
+$asUser($adm);
+set_setting('policy_two_person', 'all');
+$fwT = deploy_mkfw('pfsense');
+add_backup($fwT, $pfXml, 1);
+set_setting('policy_apply_lab_firewall_ids', $fwW . ',' . $fwE . ',' . $fwT);
+$dt = policy_deployment_create($rev, [$fwT]);
+$rt = policy_push_when_ready_request($dt['id']);
+T::ok(!$rt['ok'] && str_contains($rt['error'], 'Two-person') && $depRow($dt['id'])['push_when_ready_user_id'] === null, 'two-person approval: refused for the planner, nothing recorded');
+set_setting('policy_two_person', $twoPersonWas === false ? 'off' : (string)$twoPersonWas);
+
+// Only a planned deployment, and a deployment that moved on stops the request.
+T::ok(!policy_push_when_ready_request($dw['id'])['ok'], 'a deployment that is no longer planned cannot be requested');
+$rn = policy_push_when_ready_request($dt['id']);
+T::ok($rn['ok'] && ($rn['pushed'] ?? false) === true && target($dt['id'], $fwT)['status'] === 'applying', 'with a fresh backup and no blocker, Push profile pushes at once');
+succeed_target($dt['id'], $fwT, $rev);
+policy_deployment_cancel($de['id']);
+db()->prepare('UPDATE policy_deployments SET push_when_ready_user_id = ?, push_when_ready_at = NOW() WHERE id = ?')->execute([$adm['id'], $de['id']]);
+T::ok(policy_push_when_ready_step($de['id'])['stopped'] === 1 && str_contains((string)$depRow($de['id'])['push_when_ready_result'], 'already cancelled'), 'a cancelled deployment stops the request');
+
+// The firewall page: progress callout, pulse, Withdraw; the plan page and the reconciler are wired.
+require_once TEST_ROOT . '/inc/firewall_overview.php';
+$_SESSION = ['user_id' => $adm['id'], 'username' => $adm['username'], 'role' => 'admin'];
+$cw = fd_push_status_html(['id' => 7, 'deployment_status' => 'planned', 'status' => 'blocked', 'mode' => 'apply', 'push_when_ready_user_id' => 1, 'push_when_ready_at' => date('Y-m-d H:i:s'), 'push_when_ready_result' => null]);
+T::ok(str_contains($cw, 'status-pulse') && str_contains($cw, 'data-fd-autorefresh') && str_contains($cw, 'push_when_ready_cancel') && str_contains($cw, 'Waiting for a fresh backup'),
+      'firewall page: waiting shows a pulsing badge, refreshes itself and can be withdrawn');
+$cr = fd_push_status_html(['id' => 7, 'deployment_status' => 'running', 'status' => 'applying', 'mode' => 'apply', 'push_when_ready_user_id' => null, 'push_when_ready_at' => null, 'push_when_ready_result' => null]);
+T::ok(str_contains($cr, 'applying the change') && str_contains($cr, 'data-fd-autorefresh'), 'firewall page: a running push shows its step');
+$cn = fd_push_status_html(['id' => 7, 'deployment_status' => 'planned', 'status' => 'blocked', 'mode' => 'apply', 'push_when_ready_user_id' => null, 'push_when_ready_at' => null, 'push_when_ready_result' => 'Not pushed: fw <b>x</b>: Preview only.']);
+T::ok(str_contains($cn, 'Not pushed: fw &lt;b&gt;x&lt;/b&gt;') && !str_contains($cn, 'data-fd-autorefresh'), 'firewall page: why it was not pushed, escaped');
+$cb = fd_push_status_html(['id' => 7, 'deployment_status' => 'stopped', 'status' => 'rolled_back', 'mode' => 'apply', 'push_when_ready_user_id' => null, 'push_when_ready_at' => null, 'push_when_ready_result' => null]);
+T::ok(str_contains($cb, 'rolled back'), 'firewall page: a rolled-back push says so');
+T::eq('', fd_push_status_html(['id' => 7, 'deployment_status' => 'completed', 'status' => 'succeeded', 'mode' => 'apply', 'push_when_ready_user_id' => null, 'push_when_ready_at' => null, 'push_when_ready_result' => 'Pushed when ready for a at 10:00.']),
+      'firewall page: nothing extra once pushed (the compliance badge shows it)');
+T::eq(' status-pulse', security_compliance_pulse('pending'), 'a profile not applied yet pulses');
+T::eq('', security_compliance_pulse('compliant'), 'a matching profile does not');
+$ov = (string)file_get_contents(TEST_ROOT . '/inc/firewall_overview.php');
+T::ok(str_contains($ov, 'name="then" value="push"') && str_contains($ov, 'data-confirm="Push this profile'), 'the Security card offers Push profile, with a confirmation');
+T::ok(str_contains((string)file_get_contents(TEST_ROOT . '/cron/policy_reconcile.php'), 'policy_push_when_ready_step()'), 'the reconciler advances push-when-ready requests');
+T::ok(str_contains((string)file_get_contents(TEST_ROOT . '/security_profiles.php'), 'policy_push_when_ready_request('), 'Push profile requests it from the profile deploy action');
+foreach (array_unique($pwrUsers) as $u) { db()->prepare('DELETE FROM users WHERE id = ?')->execute([$u]); }
+$_SESSION = ['user_id' => 1, 'username' => 'policy-deploy-test', 'role' => 'admin'];
+
 exit(T::summary());
 

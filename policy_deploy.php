@@ -46,6 +46,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($pd && $pd['status'] === 'planned') { require_permission('template.approve'); }
                 $out = policy_deployment_push($depId);
                 break;
+            case 'push_when_ready':
+                // 3.143.0: push as soon as the fresh backup has arrived and the plan has no blocker (the reconciler does it).
+                require_permission('template.apply');
+                require_permission('template.approve');
+                $out = policy_push_when_ready_request($depId);
+                break;
+            case 'push_when_ready_cancel':
+                require_permission('template.apply');
+                $pd = policy_deployment_get($depId);
+                $out = $pd && array_filter($pd['targets'], fn($t) => scope_can_firewall((int)$t['firewall_id'])) ? policy_push_when_ready_cancel($depId) : ['ok' => false, 'error' => 'Deployment not found'];
+                if (($_POST['return'] ?? '') === 'firewall' && $pd && count($pd['targets']) === 1) {
+                    header('Location: /firewall_details.php?id=' . (int)$pd['targets'][0]['firewall_id'] . '#security'); exit;
+                }
+                break;
             case 'refresh':
                 // 3.136.0: one button for "the plan is old": a fresh backup is requested and the plan refreshes itself.
                 require_permission('template.manage');
@@ -190,6 +204,11 @@ $pdHeaderOpen = fn(): string => '<div class="page-header"><h1>';
             <?php $pdCanPush = can('template.apply') && ($dep['status'] === 'approved' || ($dep['status'] === 'planned' && $approvable && can('template.approve') && $tp['allowed'])); ?>
             <?php if ($dep['status'] === 'planned' && $approvable && can('template.approve') && !$tp['allowed']): ?>
             <button class="btn btn-sm btn-warning" type="button" disabled title="<?php echo $h($tp['message']); ?>"><i class="fas fa-user-check me-1"></i>Needs another person to push</button>
+            <?php elseif ($dep['status'] === 'planned' && empty($dep['push_when_ready_user_id']) && can('template.apply') && can('template.approve') && $tp['allowed']
+                          && (array_filter($pdWaiting) || count($approvable) < count(array_filter($dep['targets'], fn($t) => $t['status'] !== 'skipped')))): ?>
+            <form method="post" data-confirm="Push this plan as soon as it is ready? OPNManager waits for the fresh backup, rebuilds the plan and pushes it if it has no blocker. Each firewall takes a backup first and rolls back on its own if it stops checking in." data-confirm-label="Push when ready">
+                <input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>"><input type="hidden" name="action" value="push_when_ready">
+                <button class="btn btn-sm btn-danger"><i class="fas fa-paper-plane me-1" aria-hidden="true"></i>Push when ready</button></form>
             <?php elseif ($pdCanPush): ?>
             <form method="post" data-confirm="Push this plan to <?php echo $dep['status'] === 'approved' ? 'the approved firewalls' : count($approvable) . ' firewall(s)'; ?>? Each one takes a backup first, applies exactly the changes shown, is checked, and rolls back on its own if it stops checking in." data-confirm-label="Push plan">
                 <input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>"><input type="hidden" name="action" value="push">
@@ -222,6 +241,17 @@ $pdHeaderOpen = fn(): string => '<div class="page-header"><h1>';
                 <?php if ($dep['approved_by']): ?> · approved by <?php echo $h($dep['approved_by']); ?> <?php echo $h($dep['approved_at']); ?><?php endif; ?>
                 <?php if ($dep['detail']): ?><br><?php echo $h($dep['detail']); ?><?php endif; ?></p>
     </div>
+    <?php if (!empty($dep['push_when_ready_user_id']) && $dep['status'] === 'planned'): ?>
+    <div class="alert alert-info small py-2 d-flex flex-wrap align-items-center gap-2" role="status"><span class="status-badge tone-warning status-pulse">Pushing when ready</span>
+        <span>Asked <?php echo $h(substr((string)$dep['push_when_ready_at'], 11, 5)); ?>. It is pushed as soon as every firewall's fresh backup has arrived and its plan has no blocker (checked every two minutes; it gives up after 30 minutes). You can leave this page.</span>
+        <?php if (can('template.apply')): ?><form method="post" class="ms-auto"><input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>"><input type="hidden" name="action" value="push_when_ready_cancel">
+            <button class="btn btn-sm btn-outline-secondary">Withdraw</button></form><?php endif; ?></div>
+    <?php elseif (!empty($dep['push_when_ready_result']) && $dep['status'] === 'planned'): ?>
+    <div class="alert alert-warning small py-2" role="status"><?php echo $h($dep['push_when_ready_result']); ?></div>
+    <?php endif; ?>
+    <?php if (isset($_GET['push_refused']) && !$tp['allowed']): ?>
+    <div class="alert alert-warning small py-2" role="status">This plan was not pushed automatically: <?php echo $h($tp['message']); ?></div>
+    <?php endif; ?>
     <div class="mb-3">
             <?php if ($tp['required'] && $dep['status'] === 'planned'): ?>
             <div class="alert alert-<?php echo $tp['allowed'] ? 'info' : 'warning'; ?> small mt-2 mb-0"><strong>Two-person approval.</strong>
@@ -294,7 +324,7 @@ $pdHeaderOpen = fn(): string => '<div class="page-header"><h1>';
         </div>
     </div>
     <?php endforeach; ?>
-    <?php if (array_filter($pdWaiting) || array_filter($dep['targets'], fn($x) => in_array($x['status'], ['approved', 'pre_backup', 'applying', 'verifying', 'awaiting_peers', 'confirming'], true) && $dep['status'] === 'running')): ?>
+    <?php if (array_filter($pdWaiting) || !empty($dep['push_when_ready_user_id']) || array_filter($dep['targets'], fn($x) => in_array($x['status'], ['approved', 'pre_backup', 'applying', 'verifying', 'awaiting_peers', 'confirming'], true) && $dep['status'] === 'running')): ?>
     <script nonce="<?= htmlspecialchars(csp_nonce()) ?>">setTimeout(function () { location.reload(); }, 10000);</script>
     <?php endif; ?>
 

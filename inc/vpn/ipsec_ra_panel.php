@@ -82,7 +82,7 @@ if (!function_exists('vpn_ipsec_ra_panel')) {
           <dt class="col-sm-3">Clients reach</dt><dd class="col-sm-9"><?= $srv['access_mode'] === 'full' ? 'Everything (full tunnel)' : $h(implode(', ', $nets)) ?></dd>
           <dt class="col-sm-3">Last change</dt><dd class="col-sm-9"><?php if ($dep): ?>
             <a href="/policy_deploy.php?id=<?= (int)$dep['id'] ?>">Deployment #<?= (int)$dep['id'] ?></a>: <?= $h(str_replace('_', ' ', (string)($dep['target_status'] ?: $dep['status']))) ?>
-            <?php if (in_array($dep['target_status'], ['planned', 'blocked', 'stale'], true)): ?><span class="status-badge tone-warning">not applied yet</span><?php endif; ?>
+            <?php if (in_array($dep['target_status'], ['planned', 'blocked', 'stale'], true)): ?><span class="status-badge tone-warning status-pulse">not applied yet</span><?php endif; ?>
           <?php else: ?><span class="text-muted">none</span><?php endif; ?></dd>
         </dl>
         <details class="mb-2 content-narrow"><summary class="small">CA certificate for client devices</summary>
