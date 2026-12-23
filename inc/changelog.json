@@ -1,5 +1,14 @@
 [
     {
+        "version": "3.141.1",
+        "date": "2026-12-22",
+        "type": "patch",
+        "title": "pfSense rule plans stable",
+        "changes": [
+            "FIX: Adding a pfSense rule from the rule editor could never be approved: the plan took a new time stamp each time it was checked, so approval always found it changed and re-planned it. The new rule's stamp is now fixed when the change is planned"
+        ]
+    },
+    {
         "version": "3.141.0",
         "date": "2026-12-22",
         "type": "minor",

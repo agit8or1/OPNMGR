@@ -6,6 +6,14 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.141.1
+**Released**: December 22, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.4
+
+### Fixed
+- **Adding a pfSense rule could never be approved** (rule editor, 3.140.0). The new rule's `<created>` stamp was taken from the clock each time the plan was rendered, so the approval check, which re-renders the plan, always saw a change ("the configuration or the plan changed after approval") and re-planned it again. The stamp is now the rule's tracker, chosen once when the change is planned. Found on the first live push to the pfSense lab firewall.
+
+---
+
 ## Version 3.141.0
 **Released**: December 22, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.4
 
