@@ -1,5 +1,20 @@
 [
     {
+        "version": "3.140.0",
+        "date": "2026-12-22",
+        "type": "minor",
+        "title": "pfSense rules and updates",
+        "changes": [
+            "NEW: Add, edit, enable/disable, delete and move pfSense filter rules from the rule viewer, through the same reviewed pipeline as OPNsense: preview, approval, lab-only apply, backup first, read-back verification and automatic rollback. pfSense rules are addressed by their tracker; a new rule gets a fresh tracker, because pfSense drops XML attributes",
+            "NEW: Check for updates and Update buttons on the firewall page (Platform tile). Updates could only be started from the firewall list",
+            "NEW: pfSense firmware updates: pfSense-upgrade -c, then pfSense-upgrade -y in the background when a new version is reported. Not yet validated, so only on lab firewalls. The Check button runs a fresh pfSense check, not the agent's six-hour cached one",
+            "FIXED: The health score compared pfSense with the newest OPNsense release and the OPNsense agent minimum. A current pfSense CE 2.9.2 scored 65/100 and now scores 80. A firewall never checked for updates is scored update status unknown, not fully patched",
+            "FIXED: The firewall list could show an OPNsense major-upgrade badge on pfSense, and its tooltips always said OPNsense",
+            "CHANGED: Security profile colours. A profile that is not applied yet is yellow, like a drifted one, because the firewall is not protected as the profile says. Blue now means applied and matching. One definition is shared by the firewall page, Security Center and dashboard; it was copied three times",
+            "SECURITY: The update-check endpoint had no customer-scope check. It now has one (it stays administrator-only)"
+        ]
+    },
+    {
         "version": "3.139.2",
         "date": "2026-12-22",
         "type": "patch",

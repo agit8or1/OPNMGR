@@ -107,8 +107,8 @@ T::eq('unavailable', $c['policy.apply']['state'], 'OPNsense policy apply needs t
 
 $c = platform_capabilities($ce);
 T::eq('untested', $c['service.control']['state'], 'pfSense CE service control is implemented but untested');
-T::eq('unsupported', $c['firmware.install']['state'], 'pfSense firmware install is explicitly unsupported');
-T::ok(str_contains($c['firmware.install']['reason'], 'pfSense-upgrade'), 'with a specific explanation');
+T::eq('untested', $c['firmware.install']['state'], 'pfSense firmware install is implemented (3.140.0), untested until validated');
+T::ok(str_contains($c['firmware.install']['reason'], 'pfSense-upgrade -y'), 'naming how it is done');
 T::eq('untested', $c['remote.tunnel']['state'], 'pfSense remote tunnel is implemented (3.139.0), untested until validated');
 T::eq('untested', $c['config.restore']['state'], 'CE restore is untested (probe present)');
 
@@ -144,7 +144,7 @@ T::ok(!str_contains($b['command'], 'configctl'), 'and never configctl');
 $b = build_structured_command('gateway_status', [], $ce);
 T::ok($b['ok'] && str_contains($b['command'], 'playback gatewaystatus'), 'pfSense gateway status via playback');
 $b = build_structured_command('install_updates', [], $ce);
-T::ok(!$b['ok'] && str_contains($b['error'], 'not implemented'), 'pfSense firmware install refused with reason');
+T::ok(!$b['ok'] && str_contains($b['error'], 'lab'), 'pfSense firmware install is refused outside the lab list, naming the lab rule');
 $b = build_structured_command('service_restart', ['service' => 'configd'], $ce);
 T::ok(!$b['ok'], 'an OPNsense-only service is refused on pfSense');
 $b = build_structured_command('service_restart', ['service' => 'unbound'], $plus);
@@ -282,5 +282,43 @@ T::ok(str_contains($tun, 'firewall_webgui_from_backup(') && str_contains($tun, '
     'Launch derives the pfSense web GUI port from the backup and gives a new firewall its first key');
 require_once TEST_ROOT . '/inc/ssh_host.php';
 T::ok(function_exists('firewall_webgui_from_backup'), 'web GUI reader present');
+
+T::group('pfSense firmware updates, health score, update buttons (3.140.0)');
+$iu = OpnmgrPfsenseAdapter::pfsenseInstallUpdates();
+T::ok(str_contains($iu, '/usr/local/sbin/pfSense-upgrade -c') && str_contains($iu, '/usr/sbin/daemon -f /usr/local/sbin/pfSense-upgrade -y')
+    && str_contains($iu, 'OPNMGR_UPDATE_STARTED') && !str_contains($iu, 'opnsense-update'), 'install checks first, then starts pfSense-upgrade -y detached');
+$stub = TEST_ROOT . '/tests/.tmp-pfup-' . bin2hex(random_bytes(4));
+mkdir($stub . '/usr/local/sbin', 0700, true);
+$runIu = function (string $checkOut) use ($iu, $stub): string {
+    file_put_contents($stub . '/usr/local/sbin/pfSense-upgrade', "#!/bin/sh\nif [ \"\$1\" = -c ]; then printf '%s\\n' " . escapeshellarg($checkOut) . "; exit 0; fi\necho STARTED-UPGRADE >> {$stub}/started\n");
+    chmod($stub . '/usr/local/sbin/pfSense-upgrade', 0700);
+    @unlink($stub . '/started');
+    $cmd = str_replace(['/usr/local/sbin/', '/cf/conf/', '/usr/sbin/daemon -f '], [$stub . '/usr/local/sbin/', $stub . '/', ''], $iu);
+    return (string)shell_exec('/bin/sh -c ' . escapeshellarg($cmd) . ' 2>&1');
+};
+$o = $runIu("failed to update the repository settings!!!");
+T::ok(str_contains($o, 'OPNMGR_UPDATE_EXIT=1') && !is_file($stub . '/started') && !interpret_update_result($o)['ok'],
+      'a failed check (exit 0, as on the lab VM without WAN) is a failed update and starts nothing');
+$o = $runIu('Your system is up to date');
+T::ok(str_contains($o, 'OPNMGR_UPDATE_EXIT=0') && !is_file($stub . '/started'), 'up to date: nothing is installed');
+$o = $runIu('2.9.3 version of pfSense is available');
+T::ok(str_contains($o, 'OPNMGR_UPDATE_STARTED') && is_file($stub . '/started') && !empty(interpret_update_result($o)['started']),
+      'a reported version starts the upgrade, recorded as started (no exit code)');
+exec('rm -rf ' . escapeshellarg($stub));
+T::ok(str_contains(OpnmgrPfsenseAdapter::pfsenseCheckUpdates(), '/var/db/opnmgr/firmware_check.txt') , 'the check replaces the collector cache');
+require_once TEST_ROOT . '/inc/health.php';
+$pfRow = ['platform_family' => 'pfsense', 'current_version' => '2.9.2-RELEASE', 'agent_version' => PFSENSE_AGENT_VERSION, 'updates_available' => 0,
+          'last_update_check' => date('Y-m-d H:i:s'), 'last_checkin' => date('Y-m-d H:i:s'), 'uptime' => '3 days', 'version' => '2.9.2', 'reboot_required' => 0];
+$hr = calculateHealthReport($pfRow, '26.7');
+T::ok($hr['breakdown']['Patch level'][0] === 30 && $hr['breakdown']['Agent version'][0] === 15,
+      'a current pfSense is not compared with OPNsense 26.7 or the OPNsense agent: ' . implode(' | ', $hr['issues']));
+T::eq(12, calculateHealthReport(['last_update_check' => null] + $pfRow, '')['breakdown']['Patch level'][0], 'never checked: update status unknown, not fully patched');
+T::eq('26.7.8', healthLatestOpnsenseVersion([['current_version' => '26.7.8', 'platform_family' => 'opnsense'], ['current_version' => '27.0', 'platform_family' => 'pfsense']]),
+      'the newest-release reference comes from OPNsense firewalls only');
+T::eq(6, calculateHealthReport(['platform_family' => 'opnsense', 'current_version' => '26.1.3'] + $pfRow, '26.7')['breakdown']['Patch level'][0],
+      'OPNsense still gets the major-upgrade penalty');
+require_once TEST_ROOT . '/inc/firewall_overview.php';
+$_SESSION['role'] = 'admin';
+T::ok(!str_contains(fd_tile_platform(['platform_family' => 'pfsense', 'updates_available' => 0]), 'checkFirmwareUpdates'), 'no buttons without a firewall id');
 
 exit(T::summary());

@@ -78,14 +78,8 @@ if ($group_filter > 0) {
 // Determine the latest OPNsense major version across all firewalls for upgrade detection
 $latest_major_version = '';
 try {
-    $ver_stmt = db()->query("SELECT current_version FROM firewalls WHERE current_version IS NOT NULL AND current_version != '' AND current_version != 'Unknown'");
-    $all_versions = $ver_stmt->fetchAll(PDO::FETCH_COLUMN);
-    foreach ($all_versions as $ver) {
-        // Extract major.minor (e.g., "26.1" from "26.1.1")
-        if (version_compare($ver, $latest_major_version, '>')) {
-            $latest_major_version = $ver;
-        }
-    }
+    // pfSense rows are left out: their 2.x versions are not OPNsense releases (3.140.0).
+    $latest_major_version = healthLatestOpnsenseVersion(db()->query("SELECT current_version, platform_family FROM firewalls WHERE current_version IS NOT NULL AND current_version != '' AND current_version != 'Unknown'")->fetchAll(PDO::FETCH_ASSOC));
 } catch (PDOException $e) {
     $latest_major_version = '';
 }
@@ -822,7 +816,7 @@ include __DIR__ . '/inc/header.php';
                                         // Check if a major version upgrade is available
                                         $current_ver = $firewall['current_version'] ?: '';
                                         $upgrade_available = false;
-                                        if (!empty($current_ver) && !empty($latest_major_version) && $current_ver !== 'Unknown') {
+                                        if (!healthIsPfsense($firewall) && !empty($current_ver) && !empty($latest_major_version) && $current_ver !== 'Unknown') {
                                             // Compare major.minor branches (e.g., 25.7 vs 26.1)
                                             $cur_parts = explode('.', $current_ver);
                                             $lat_parts = explode('.', $latest_major_version);
@@ -858,7 +852,7 @@ include __DIR__ . '/inc/header.php';
                                             $uptodate_tooltip = "✅ SYSTEM UP TO DATE\n";
                                             $uptodate_tooltip .= "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n";
                                             $uptodate_tooltip .= "📦 CURRENT VERSION:\n";
-                                            $uptodate_tooltip .= "  • OPNsense: " . $current_display . "\n\n";
+                                            $uptodate_tooltip .= "  • " . (healthIsPfsense($firewall) ? "pfSense" : "OPNsense") . ": " . $current_display . "\n\n";
                                             $uptodate_tooltip .= "🔍 UPDATE STATUS:\n";
                                             $last_check = date('M j, Y H:i:s', strtotime($firewall['last_update_check']));
                                             $uptodate_tooltip .= "  • Last Check: " . $last_check . "\n";
@@ -892,7 +886,7 @@ include __DIR__ . '/inc/header.php';
                                         }
                                         
                                         $check_tooltip .= "📦 CURRENT VERSION:\n";
-                                        $check_tooltip .= "  • OPNsense: " . $current_display . "\n\n";
+                                        $check_tooltip .= "  • " . (healthIsPfsense($firewall) ? "pfSense" : "OPNsense") . ": " . $current_display . "\n\n";
                                         
                                         $check_tooltip .= "🔍 UPDATE STATUS:\n";
                                         $last_check = $firewall['last_update_check'] ? date('M j, Y H:i:s', strtotime($firewall['last_update_check'])) : 'Never';

@@ -1,6 +1,6 @@
 <?php
 /**
- * Change one OPNsense filter rule (roadmap policy.rules_editor), opened from the rule viewer (rules.php).
+ * Change one OPNsense or pfSense filter rule (roadmap policy.rules_editor), opened from the rule viewer (rules.php).
  *
  *   GET   ?id=N&op=add[&group=K]                 a new rule
  *   GET   ?id=N&op=edit|toggle|delete|move&section=mvc|legacy&ref=R
@@ -9,7 +9,7 @@
  *
  * Nothing reaches the firewall until the deployment is approved and applied on the policy deployment page, which only
  * applies on lab firewalls (policy_apply_lab_firewall_ids) with a pre-change backup and automatic rollback.
- * Requires template.manage (planning a deployment) and the firewall's customer scope; pfSense is not supported.
+ * Requires template.manage (planning a deployment) and the firewall's customer scope.
  */
 require_once __DIR__ . '/inc/bootstrap.php';
 require_once __DIR__ . '/inc/rules_editor.php';

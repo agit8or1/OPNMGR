@@ -3107,6 +3107,39 @@ async function updateAgent(firewallId) {
     });
 }
 
+// Check for updates / Update on the Platform tile (3.140.0), through the same endpoints as the firewall list.
+async function firmwareRequest(btn, url, body, busyHtml) {
+    btn.disabled = true;
+    const originalHtml = btn.innerHTML;
+    btn.innerHTML = busyHtml;
+    try {
+        const r = await fetch(url, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken},
+                                    body: JSON.stringify(Object.assign({csrf: csrfToken}, body))});
+        const data = await r.json();
+        alert((data.success ? '✅ ' : '❌ ') + (data.message || (data.success ? 'Done' : 'Unknown error')));
+        if (data.success) { setTimeout(() => window.location.reload(), 1500); return; }
+    } catch (e) {
+        alert('❌ Error: ' + e.message);
+    }
+    btn.disabled = false;
+    btn.innerHTML = originalHtml;
+}
+
+function checkFirmwareUpdates(btn) {
+    return firmwareRequest(btn, '/api/check_updates.php', {firewall_id: Number(btn.dataset.id)},
+                           '<i class="fas fa-search fa-pulse me-1"></i>Checking...');
+}
+
+async function installFirmwareUpdates(btn) {
+    const v = btn.dataset.version ? ' to ' + btn.dataset.version : '';
+    if (!(await opnmgrConfirm('Install the firmware update' + v + '?\n\nThe firewall downloads and installs the update and reboots when it is done. '
+                              + 'It is unreachable while it reboots.\n\nContinue?'))) {
+        return;
+    }
+    return firmwareRequest(btn, '/api/update_firewall.php', {firewall_id: Number(btn.dataset.id), update_type: 'full', source: 'details'},
+                           '<i class="fas fa-spinner fa-spin me-1"></i>Queueing...');
+}
+
 function generateEnrollmentKey() {
     const btn = document.getElementById('enrollKeyBtn');
     btn.disabled = true;
@@ -4224,6 +4257,8 @@ initializeSSHKeys();
         generateForFirewall: el => opnmgrAgentInstall.generateForFirewall(el),
         triggerSpeedtest: () => triggerSpeedtest(),
         updateAgent: el => updateAgent(id(el)),
+        checkFirmwareUpdates: el => checkFirmwareUpdates(el),
+        installFirmwareUpdates: el => installFirmwareUpdates(el),
         repairAgent: () => repairAgent(),
         copyReinstallCmd: el => copyReinstallCmd(el),
         connectViaOnDemandTunnel: el => connectViaOnDemandTunnel(id(el)),

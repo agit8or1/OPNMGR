@@ -34,6 +34,103 @@ function healthTargetAgentVersion() {
 }
 
 /**
+ * Whether a firewall row is pfSense (3.140.0). The patch-level and agent checks below compare against OPNsense
+ * releases and the OPNsense plugin unless told otherwise: pfSense CE 2.9.2 scored 65/100 against OPNsense 26.7
+ * ("major upgrade available") and agent 1.9.8's minimum ("agent needs update") although both were current.
+ */
+if (!function_exists('healthIsPfsense')) {
+function healthIsPfsense($firewall) {
+    return (string)($firewall['platform_family'] ?? '') === 'pfsense' || (string)($firewall['agent_flavor'] ?? '') === 'pfsense-agent';
+}
+}
+
+/**
+ * The newest OPNsense version among firewall rows: the "major upgrade available" reference. pfSense rows are left out
+ * (their 2.x versions are not OPNsense releases).
+ */
+if (!function_exists('healthLatestOpnsenseVersion')) {
+function healthLatestOpnsenseVersion(array $rows) {
+    $latest = '';
+    foreach ($rows as $r) {
+        $v = (string)($r['current_version'] ?? '');
+        if ($v !== '' && $v !== 'Unknown' && !healthIsPfsense($r) && version_compare($v, $latest, '>')) {
+            $latest = $v;
+        }
+    }
+    return $latest;
+}
+}
+
+/**
+ * Patch level (30 points): [name, points, max, details, issues]. Split out of calculateHealthReport() in 3.140.0.
+ */
+if (!function_exists('healthPatchLevel')) {
+function healthPatchLevel($firewall, $latest_major_version) {
+    $details = [];
+    $issues = [];
+    $major_upgrade = false;
+    $cur = isset($firewall['current_version']) ? $firewall['current_version'] : '';
+    $pfsense = healthIsPfsense($firewall);
+    // Never checked: unknown, not "fully patched" (updates_available defaults to 0 before any check; 3.138.2 tile rule).
+    $never_checked = array_key_exists('last_update_check', $firewall) && empty($firewall['last_update_check']);
+    if (!$pfsense && !empty($cur) && !empty($latest_major_version) && $cur !== 'Unknown') {
+        $cp = explode('.', $cur);
+        $lp = explode('.', $latest_major_version);
+        $cur_major = (isset($cp[0]) ? (int)$cp[0] : 0) * 100 + (isset($cp[1]) ? (int)explode('_', $cp[1])[0] : 0);
+        $lat_major = (isset($lp[0]) ? (int)$lp[0] : 0) * 100 + (isset($lp[1]) ? (int)explode('_', $lp[1])[0] : 0);
+        $major_upgrade = $lat_major > $cur_major;
+    }
+    if ($major_upgrade) {
+        $pts = 6;
+        $issues[] = "⚠ Major upgrade available (v" . $cur . " → v" . $latest_major_version . ")";
+    } elseif ($never_checked || !isset($firewall['updates_available']) || $firewall['updates_available'] === null) {
+        $pts = 12;
+        $issues[] = "⚠ Update status unknown - update check needed";
+    } elseif ((int)$firewall['updates_available'] === 0) {
+        $pts = 30;
+        $details[] = "✓ Fully patched";
+    } else {
+        $pts = 14;
+        $avail = !empty($firewall['available_version']) ? " (v" . $firewall['available_version'] . " available)" : "";
+        $issues[] = "⚠ Pending system updates" . $avail;
+    }
+    return ['Patch level', $pts, 30, $details, $issues];
+}
+}
+
+/**
+ * Agent version (15 points): [name, points, max, details, issues]. pfSense runs its own agent line (1.0.x), with no
+ * minimum beyond 1.0.0 (3.140.0).
+ */
+if (!function_exists('healthAgentLevel')) {
+function healthAgentLevel($firewall) {
+    $details = [];
+    $issues = [];
+    $pfsense = healthIsPfsense($firewall);
+    $target = $pfsense && defined('PFSENSE_AGENT_VERSION') ? PFSENSE_AGENT_VERSION : healthTargetAgentVersion();
+    $min    = $pfsense ? '1.0.0' : (defined('AGENT_MIN_VERSION') ? AGENT_MIN_VERSION : '1.0.0');
+    $pts = 0;
+    $av = (string)($firewall['agent_version'] ?? '');
+    if ($av === '') {
+        $issues[] = "✗ No agent version reported";
+    } elseif (version_compare($av, $target, '>=')) {
+        $pts = 15;
+        $details[] = "✓ Agent up to date (v" . $av . ")";
+    } elseif (version_compare($av, $min, '>=')) {
+        $pts = 11;
+        $issues[] = "⚠ Agent behind latest (v" . $av . " → v" . $target . ")";
+    } elseif (version_compare($av, '1.0.0', '>=')) {
+        $pts = 6;
+        $issues[] = "⚠ Agent needs update (v" . $av . ", minimum supported v" . $min . ")";
+    } else {
+        $pts = 2;
+        $issues[] = "⚠ Agent severely outdated (v" . $av . ")";
+    }
+    return ['Agent version', $pts, 15, $details, $issues];
+}
+}
+
+/**
  * Parse an uptime string into days (float). Returns null if unparseable.
  * Handles: "13 days", "6 mins", "0d 0h 4m", "up 5 days, 3:14", "1 day, 2 hours"
  */
@@ -138,58 +235,13 @@ function calculateHealthReport($firewall, $latest_major_version = '') {
     $score += $pts;
     $breakdown['Connectivity'] = [$pts, 25];
 
-    // ── Patch level (30) ────────────────────────────────────────────────
-    $major_upgrade = false;
-    $cur = isset($firewall['current_version']) ? $firewall['current_version'] : '';
-    if (!empty($cur) && !empty($latest_major_version) && $cur !== 'Unknown') {
-        $cp = explode('.', $cur);
-        $lp = explode('.', $latest_major_version);
-        $cur_major = (isset($cp[0]) ? (int)$cp[0] : 0) * 100 + (isset($cp[1]) ? (int)explode('_', $cp[1])[0] : 0);
-        $lat_major = (isset($lp[0]) ? (int)$lp[0] : 0) * 100 + (isset($lp[1]) ? (int)explode('_', $lp[1])[0] : 0);
-        $major_upgrade = $lat_major > $cur_major;
+    // ── Patch level (30) and agent version (15) ─────────────────────────
+    foreach ([healthPatchLevel($firewall, $latest_major_version), healthAgentLevel($firewall)] as [$name, $pts, $max, $d, $i]) {
+        $score += $pts;
+        $breakdown[$name] = [$pts, $max];
+        $details = array_merge($details, $d);
+        $issues = array_merge($issues, $i);
     }
-
-    if ($major_upgrade) {
-        $pts = 6;
-        $issues[] = "⚠ Major upgrade available (v" . $cur . " → v" . $latest_major_version . ")";
-    } elseif (!isset($firewall['updates_available']) || $firewall['updates_available'] === null) {
-        $pts = 12;
-        $issues[] = "⚠ Update status unknown - update check needed";
-    } elseif ((int)$firewall['updates_available'] === 0) {
-        $pts = 30;
-        $details[] = "✓ Fully patched";
-    } else {
-        $pts = 14;
-        $avail = !empty($firewall['available_version']) ? " (v" . $firewall['available_version'] . " available)" : "";
-        $issues[] = "⚠ Pending system updates" . $avail;
-    }
-    $score += $pts;
-    $breakdown['Patch level'] = [$pts, 30];
-
-    // ── Agent version (15) ──────────────────────────────────────────────
-    $target = healthTargetAgentVersion();
-    $min    = defined('AGENT_MIN_VERSION') ? AGENT_MIN_VERSION : '1.0.0';
-    $pts = 0;
-    if (!empty($firewall['agent_version'])) {
-        $av = $firewall['agent_version'];
-        if (version_compare($av, $target, '>=')) {
-            $pts = 15;
-            $details[] = "✓ Agent up to date (v" . $av . ")";
-        } elseif (version_compare($av, $min, '>=')) {
-            $pts = 11;
-            $issues[] = "⚠ Agent behind latest (v" . $av . " → v" . $target . ")";
-        } elseif (version_compare($av, '1.0.0', '>=')) {
-            $pts = 6;
-            $issues[] = "⚠ Agent needs update (v" . $av . ", minimum supported v" . $min . ")";
-        } else {
-            $pts = 2;
-            $issues[] = "⚠ Agent severely outdated (v" . $av . ")";
-        }
-    } else {
-        $issues[] = "✗ No agent version reported";
-    }
-    $score += $pts;
-    $breakdown['Agent version'] = [$pts, 15];
 
     // ── Stability (15) ──────────────────────────────────────────────────
     $updays = healthParseUptimeDays(isset($firewall['uptime']) ? $firewall['uptime'] : null);
@@ -215,7 +267,7 @@ function calculateHealthReport($firewall, $latest_major_version = '') {
     // ── Configuration completeness (15) ─────────────────────────────────
     $pts = 0;
     $missing = [];
-    if (!empty($firewall['version'])) { $pts += 5; } else { $missing[] = 'OPNsense version'; }
+    if (!empty($firewall['version'])) { $pts += 5; } else { $missing[] = 'OS version'; }
     if (!empty($firewall['wan_ip'])) { $pts += 5; } else { $missing[] = 'WAN IP'; }
     if (!empty($firewall['lan_ip'])) { $pts += 5; } else { $missing[] = 'LAN IP'; }
     if ($pts === 15) {

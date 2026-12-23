@@ -1,6 +1,6 @@
 <?php
 /**
- * Firewall rule editor (roadmap policy.rules_editor): add, edit, enable/disable, delete and move OPNsense filter rules
+ * Firewall rule editor (roadmap policy.rules_editor): add, edit, enable/disable, delete and move OPNsense and pfSense filter rules
  * from the rule viewer, through the policy pipeline.
  *
  * Nothing here writes to a firewall. A change is validated against the firewall's newest validated configuration
@@ -11,7 +11,8 @@
  * on firewalls listed in policy_apply_lab_firewall_ids whose agent keeps the recovery timer alive, a pre-change backup,
  * read-back verification and automatic rollback.
  *
- * Refused: pfSense (rules are shown read-only there), rules managed by an OPNManager template, a rule that changed
+ * pfSense (3.140.0): the <filter> section, rules by tracker (new rules get one; pfSense keeps no XML attributes).
+ * Refused: rules managed by an OPNManager template, a rule that changed
  * since the form was opened, values that do not exist in the configuration, and any change that could block the
  * manager's management path (policy_manager_source_ips).
  */
@@ -21,11 +22,12 @@ require_once __DIR__ . '/platform/platform.php';
 require_once __DIR__ . '/audit.php';
 
 if (!function_exists('rules_editor_root')) {
-    /** The configuration root of the newest validated backup of an OPNsense firewall, or null with an error. */
+    /** The configuration root of the newest validated backup of an OPNsense or pfSense firewall, or null with an error. */
     function rules_editor_root(array $fw, ?string &$error = null, ?array &$backup = null): ?DOMElement
     {
-        if (platform_adapter($fw)->family() !== 'opnsense') {
-            $error = 'Editing firewall rules is available on verified OPNsense firewalls only; pfSense rules are shown read-only';
+        $family = platform_adapter($fw)->family();
+        if (!in_array($family, ['opnsense', 'pfsense'], true)) {
+            $error = 'Editing firewall rules is available on verified OPNsense and pfSense firewalls only';
             return null;
         }
         $base = policy_base_config((int)$fw['id']);
@@ -34,8 +36,8 @@ if (!function_exists('rules_editor_root')) {
             return null;
         }
         $doc = policy_dom_load($base['xml']);
-        if (!$doc || $doc->documentElement->nodeName !== 'opnsense') {
-            $error = 'The newest backup is not an OPNsense configuration';
+        if (!$doc || $doc->documentElement->nodeName !== $family) {
+            $error = 'The newest backup is not ' . ($family === 'pfsense' ? 'a pfSense' : 'an OPNsense') . ' configuration';
             return null;
         }
         $backup = $base['backup'];
@@ -124,6 +126,19 @@ if (!function_exists('rules_editor_root')) {
     }
 
     /**
+     * A tracker for a new pfSense rule (3.140.0): pfSense's own form uses the time, so this does too, moved on past any
+     * tracker the configuration already holds (rules and NAT rules share the label space).
+     */
+    function rules_editor_new_tracker(DOMElement $root): string
+    {
+        $used = [];
+        foreach ((new DOMXPath($root->ownerDocument))->query('//tracker') ?: [] as $t) { $used[trim($t->textContent)] = true; }
+        $t = time();
+        while (isset($used[(string)$t])) { $t++; }
+        return (string)$t;
+    }
+
+    /**
      * Validate a change against the newest backup by running the planner on a copy of it.
      *
      * $req: op (add|edit|toggle|delete|move), section, ref (not for add), fingerprint (the form's guard, not for add),
@@ -152,7 +167,7 @@ if (!function_exists('rules_editor_root')) {
         $fingerprint = '';
         $prev = '';
         if ($op === 'add') {
-            $ref = rules_editor_new_uuid();
+            $ref = $root->nodeName === 'pfsense' ? 'tracker:' . rules_editor_new_tracker($root) : rules_editor_new_uuid();
         } else {
             $rule = rules_editor_rule($root, $section, $ref);
             if ($rule === null) {

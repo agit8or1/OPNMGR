@@ -894,7 +894,7 @@ if (!function_exists('policy_component_compat')) {
                 : $no('Editing hand-made OpenVPN instances is implemented for OPNsense only'),
             'filter_rule_edit' => $family === 'opnsense'
                 ? ['supported' => true, 'reason' => '', 'target' => 'one rule of OPNsense/Firewall/Filter/rules or filter/rule']
-                : $no('The firewall rule editor is implemented for OPNsense only; pfSense rules are shown read-only'),
+                : ['supported' => true, 'reason' => '', 'target' => 'one rule of filter/rule (by tracker)'],   // pfSense since 3.140.0
             'openvpn_site_to_site' => $family === 'opnsense'
                 ? ['supported' => true, 'reason' => '', 'target' => 'ca + cert + OPNsense/OpenVPN (instance, tls-crypt key, override) + aliases + MVC rules']
                 : $no('OpenVPN links are implemented for OPNsense only (pfSense keeps OpenVPN in a different configuration layout)'),

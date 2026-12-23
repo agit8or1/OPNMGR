@@ -657,13 +657,18 @@ if (!function_exists('raw_commands_enabled')) {
  * level. install_updates therefore echoes its own exit code, which this reads.
  *
  * @param string $result Decoded command output
- * @return array{known:bool, exit_code:?int, ok:bool}
+ * @return array{known:bool, exit_code:?int, ok:bool, started?:bool}
  * @since 3.19.1
  */
 function interpret_update_result(string $result): array {
     if (preg_match('/OPNMGR_UPDATE_EXIT=(\d{1,3})\b/', $result, $m)) {
         $code = (int)$m[1];
         return ['known' => true, 'exit_code' => $code, 'ok' => $code === 0];
+    }
+    // pfSense (3.140.0): the upgrade was started detached and reboots the box when done; its outcome is the
+    // version reported after the reboot, not this command.
+    if (strpos($result, 'OPNMGR_UPDATE_STARTED') !== false) {
+        return ['known' => false, 'exit_code' => null, 'ok' => false, 'started' => true];
     }
     // No marker: an older agent, or the box rebooted before it could report.
     // Say so rather than assuming the upgrade worked.

@@ -5,6 +5,8 @@
  */
 
 require_once __DIR__ . '/health.php';   // timeAgo()
+require_once __DIR__ . '/platform/platform.php';
+require_once __DIR__ . '/security/compliance_label.php';
 
 if (!function_exists('fd_overview_data')) {
     /** Everything the overview shows that the page does not already have. */
@@ -52,12 +54,10 @@ if (!function_exists('fd_overview_data')) {
         return $d;
     }
 
-    /** [label, tone] for a compliance state (the Security Center's wording). */
+    /** [label, tone] for a compliance state (the Security Center's wording; inc/security/compliance_label.php). */
     function fd_compliance_label(?string $state): array
     {
-        return ['compliant' => ['Match', 'success'], 'exception' => ['Match (exception)', 'success'], 'drifted' => ['Drifted', 'warning'],
-                'pending' => ['Not applied yet', 'info'], 'conflict' => ['Conflict', 'danger'], 'invalid' => ['Invalid', 'danger'],
-                'unknown' => ['Unknown', 'neutral']][$state ?? 'unknown'] ?? ['Not evaluated yet', 'neutral'];
+        return security_compliance_label($state);
     }
 
     function fd_tile(string $label, string $valueHtml, string $metaHtml = '', string $tone = ''): string
@@ -93,7 +93,7 @@ if (!function_exists('fd_overview_data')) {
     function fd_tile_platform(array $firewall): string
     {
         $platform = ($firewall['platform_family'] ?? '') === 'pfsense' ? 'pfSense' : 'OPNsense';
-        $ver = (string)($firewall['opnsense_version'] ?: ($firewall['platform_os_version'] ?: ($firewall['version'] ?? '')));
+        $ver = (string)(($firewall['opnsense_version'] ?? '') ?: (($firewall['platform_os_version'] ?? '') ?: ($firewall['version'] ?? '')));
         $upd = (int)($firewall['updates_available'] ?? 0) === 1;
         $checked = !empty($firewall['last_update_check']) ? strtotime((string)$firewall['last_update_check']) : false;
         // Only a successful check says "up to date" (3.138.2: a pfSense without internet access showed it with no check ever made).
@@ -103,7 +103,38 @@ if (!function_exists('fd_overview_data')) {
         if ((int)($firewall['reboot_required'] ?? 0) === 1) {
             $meta .= ' · <span class="text-warning">reboot required</span>';
         }
-        return fd_tile(fd_h($platform), fd_h($ver !== '' ? $ver : 'Unknown'), $meta, $upd ? 'warning' : '');
+        return fd_tile(fd_h($platform), fd_h($ver !== '' ? $ver : 'Unknown'), $meta . fd_update_actions($firewall, $upd), $upd ? 'warning' : '');
+    }
+
+    /**
+     * Check for updates / Update, on the firewall page as on the firewall list (3.140.0: updates could only be started
+     * from the list). Update is offered when an update is reported, and disabled with the reason where the platform cannot
+     * install firmware (pfSense: only on a lab firewall until validated).
+     */
+    function fd_update_actions(array $firewall, bool $upd): string
+    {
+        $id = (int)($firewall['id'] ?? 0);
+        if ($id <= 0 || !function_exists('can') || !can('update.install')) {
+            return '';
+        }
+        if (in_array((string)($firewall['status'] ?? ''), ['updating', 'update_pending'], true)) {
+            return '<div class="mt-1"><span class="status-badge tone-info"><i class="fas fa-sync-alt fa-spin me-1" aria-hidden="true"></i>Update in progress</span></div>';
+        }
+        // Checking stays administrator-only, as on the firewall list (api/check_updates.php).
+        $out = function_exists('isAdmin') && isAdmin()
+            ? '<button type="button" class="btn btn-sm btn-outline-info" data-fd-click="checkFirmwareUpdates" data-id="' . $id . '" title="Check for updates">'
+              . '<i class="fas fa-search me-1" aria-hidden="true"></i>Check</button>'
+            : '';
+        if ($upd) {
+            $allow = ($pfw = platform_firewall($id)) ? platform_capability_allows($pfw, 'firmware.install') : ['allowed' => false, 'reason' => 'Unknown platform'];
+            $out .= $allow['allowed']
+                ? ' <button type="button" class="btn btn-sm btn-warning" data-fd-click="installFirmwareUpdates" data-id="' . $id . '"'
+                  . ' data-version="' . fd_h($firewall['available_version'] ?? '') . '" title="Install the update">'
+                  . '<i class="fas fa-download me-1" aria-hidden="true"></i>Update</button>'
+                : ' <span class="d-inline-block" tabindex="0" title="' . fd_h($allow['reason']) . '"><button type="button" class="btn btn-sm btn-warning" disabled>'
+                  . '<i class="fas fa-download me-1" aria-hidden="true"></i>Update</button></span>';
+        }
+        return $out === '' ? '' : '<div class="mt-1 d-flex flex-wrap gap-1">' . $out . '</div>';
     }
 
     function fd_tile_agent(array $firewall, ?array $primary): string

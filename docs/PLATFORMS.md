@@ -64,17 +64,23 @@ designate lab devices and record validations with evidence.
 | Service start/stop/restart | supported (`configctl`) | untested (`pfSsh.php playback svc`) | untested | blocked |
 | Reboot | supported | untested | untested | blocked |
 | Configuration restore | untested (`Config::restoreBackup()`; never executed) | untested (`config_restore()`; needs probe) | untested (needs probe) | blocked |
-| Firmware installation | supported (`opnsense-update -bkp`) | **not implemented** | **not implemented** | blocked |
+| Firmware installation | supported (`opnsense-update -bkp`) | untested (3.140.0: `pfSense-upgrade -c`, then `pfSense-upgrade -y` detached; lab firewalls only) | untested | blocked |
 | Agent update | supported (rollout-gated) | untested | untested | blocked |
-| Remote GUI / SSH tunnel | supported | **not implemented** (relies on an OPNsense syshook) | **not implemented** | blocked |
+| Remote GUI / SSH tunnel | supported | untested (3.139.0: on-demand SSH tunnel, key kept in config.xml; used signed-in on the CE 2.9.2 lab VM) | untested | blocked |
 | Template preview | supported | untested | untested | — |
 | Template application | untested (needs agent 1.8 probe) | untested (needs probe) | untested (needs probe) | blocked |
+| Firewall rule editor (add/edit/enable/delete/move) | through template application | 3.140.0: `<filter>` rules by tracker, through template application | as CE | blocked |
 | Raw shell | supported (admin only) | untested | untested | blocked |
 
-Why pfSense firmware installation is not implemented: `pfSense-upgrade` is
-shipped outside the pfSense source tree, so its non-interactive flags could
-not be verified from source, and there was no lab device to verify them on.
-Requests are closed with that explanation instead of being sent.
+How pfSense firmware installation works (3.140.0): the flags were read from
+`pfSense-upgrade -h` on the CE 2.9.2 lab VM (`-c` check, `-y` assume yes,
+`-l` log file). `pfSense-upgrade -c` exits 0 even when it cannot reach the
+repository, so the command reads its output: only "... is available" starts
+`pfSense-upgrade -y` (detached with `daemon -f`, because the upgrade ends in a
+reboot and can outlast the agent's 300 s command limit); "up to date" and a
+failed check are reported as such and install nothing. A started upgrade is
+recorded as `started`; the version reported after the reboot is the evidence.
+Only the failed-check path has run on a device (the lab VM has no WAN).
 
 ## 4. Where OPNsense was assumed, and what replaced it
 

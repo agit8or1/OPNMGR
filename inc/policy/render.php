@@ -1153,11 +1153,12 @@ if (!function_exists('policy_plan')) {
             policy_plan_hmu($doc, $root, $objects, $plan);
             policy_plan_ipsec_tunnel_edit($root, $objects, $plan, $ctx);
             policy_plan_openvpn_instance_edit($root, $objects, $plan, $ctx);
-            policy_plan_rule_edit($doc, $root, $objects, $plan, $ctx);
             policy_plan_ovpn_s2s($doc, $root, $tpl, $objects, $plan);
             policy_plan_ipsec_ra($doc, $root, $tpl, $objects, $plan);
             policy_plan_acme($doc, $root, $tpl, $objects, $plan, $ctx);
         }
+        // Filter rule edits: OPNsense and pfSense (the legacy <filter> section; 3.140.0).
+        policy_plan_rule_edit($doc, $root, $objects, $plan, $ctx);
         policy_plan_management_path($objects, $configAliases, $ctx['manager_ips'] ?? [], $plan);
 
         // HA: which sync items the changes touch.

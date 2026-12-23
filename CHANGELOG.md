@@ -6,6 +6,26 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.140.0
+**Released**: December 22, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.4
+
+### Added
+- **pfSense rule editor:** add, edit, enable/disable, delete and move rules of pfSense's `<filter>` section from the rule viewer, through the unchanged policy pipeline (before/after preview, anti-lockout analysis, approval, lab-only apply, backup first, read-back verification, automatic rollback). Rules are addressed as `tracker:N`; a new rule gets a fresh tracker and a `<created>` stamp, never a `uuid` attribute (pfSense's `xmlparse.inc` drops attributes, so it would vanish at the firewall's next write). The `filter_rule_edit` planner used to run only inside the OPNsense block of `policy_plan()`, so a pfSense rule change would have planned nothing at all; it now runs for both.
+- **Update buttons on the firewall page:** the Platform tile has Check and, when an update is reported, Update (disabled with the reason where the platform cannot install firmware). Same endpoints as the firewall list.
+- **pfSense firmware installation (untested, lab firewalls only):** `pfSense-upgrade -c`, then `pfSense-upgrade -y` detached with `daemon -f` when a new version is reported. `-c` exits 0 even without repository access (seen on the lab VM), so the output is read, not the exit code. A started upgrade is recorded as `started`. On pfSense, the Check button runs `pfSense-upgrade -c` now and replaces the collector's cached answer.
+
+### Fixed
+- **Health score on pfSense:** it compared pfSense 2.9.2 with the newest OPNsense release ("major upgrade available") and agent 1.0.4 with the OPNsense agent minimum (1.3.0). The lab VM scored 65/100 for that alone and now scores 80. Patch level is "unknown" until a firewall has been checked for updates. The firewall list and dashboard take their newest-release reference from OPNsense firewalls only.
+- **Firewall list on pfSense:** no OPNsense major-upgrade badge, and tooltips name the right product.
+
+### Changed
+- **Security profile colours:** "Not applied yet" is yellow (it was blue): the firewall is not protected the way the profile says. Blue is "Match": applied and matching. One definition (`inc/security/compliance_label.php`) for the firewall page, Security Center and dashboard, which each had a copy.
+
+### Security
+- `api/check_updates.php` had no customer-scope check: it now calls `require_firewall_scope()` (still administrator-only; the Check button shows for administrators).
+
+---
+
 ## Version 3.139.2
 **Released**: December 22, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.4
 

@@ -161,10 +161,10 @@ $if = rules_editor_interfaces($root);
 T::ok(isset($if['wan'], $if['lan'], $if['opt1'], $if['Internal']) && !isset($if['openvpn']), 'interfaces offered: configured ones and groups; no VPN interface that is not configured');
 $fwP = re_fw(file_get_contents(TEST_ROOT . '/tests/fixtures/rules/pfsense.xml'), 'pfsense');
 $FP = platform_firewall($fwP);
-$vp = rules_editor_validate($FP, ['op' => 'add', 'section' => 'legacy', 'placement' => 'top', 'rule_action' => 'pass', 'interfaces' => ['lan']]);
-T::ok(!$vp['ok'] && str_contains($errs($vp), 'OPNsense firewalls only') && rules_editor_root($FP) === null, 'pfSense firewalls are refused: ' . $errs($vp));
-T::ok(!policy_component_compat('filter_rule_edit', 'pfsense')['supported'] && policy_component_compat('filter_rule_edit', 'opnsense')['supported']
-      && !empty(policy_component_catalog()['filter_rule_edit']['internal']), 'the component is OPNsense only and internal (not in the template editor)');
+T::ok(rules_editor_root($FP) !== null && rules_editor_sections(rules_editor_root($FP)) === ['mvc' => false, 'legacy' => true],
+      'a pfSense backup is read: the <filter> section only (3.140.0; pfSense was refused before)');
+T::ok(policy_component_compat('filter_rule_edit', 'pfsense')['supported'] && policy_component_compat('filter_rule_edit', 'opnsense')['supported']
+      && !empty(policy_component_catalog()['filter_rule_edit']['internal']), 'the component supports OPNsense and pfSense and is internal (not in the template editor)');
 
 // ---------------------------------------------------------------------------------------------------------------------
 T::group('Server-side validation');
@@ -313,6 +313,45 @@ $ldp = re_plan($fw, (int)$ld['deployment_id']);
 T::ok($ld['ok'] && re_count($ldp['xml'], "/opnsense/filter/rule[@uuid='{$L3}']") === 0 && re_count($ldp['xml'], '/opnsense/filter/rule') === 2, 'delete a legacy rule');
 
 // ---------------------------------------------------------------------------------------------------------------------
+T::group('pfSense (3.140.0)');
+$PR = fn(string $t) => "/pfsense/filter/rule[tracker='{$t}']";
+$pa = rules_editor_plan($FP, ['op' => 'add', 'section' => 'legacy', 'placement' => 'top', 'rule_action' => 'block', 'enabled' => '1', 'interfaces' => ['lan'],
+                              'direction' => 'in', 'ipprotocol' => 'inet', 'protocol' => 'tcp', 'source' => 'lan', 'destination' => 'any',
+                              'destination_port' => '23', 'log' => '1', 'description' => 'LAN no telnet']);
+$pref = json_decode((string)db()->query('SELECT r.content FROM policy_template_revisions r JOIN policy_deployments d ON d.revision_id = r.id WHERE d.id = ' . (int)$pa['deployment_id'])->fetchColumn(), true)['components'][0]['rule_ref'] ?? '';
+T::ok($pa['ok'] && preg_match('/^tracker:(\d{10,12})$/', $pref, $pm), 'a new pfSense rule is referenced by a new tracker, not a uuid: ' . $pref . ' ' . $errs($pa));
+$pt = $pm[1] ?? '0';
+$pap = re_plan($fwP, (int)$pa['deployment_id']);
+$NP = $PR($pt);
+T::ok($pap['ok'] && !$pap['blockers'] && $pap['change_count'] === 1 && re_count($pap['xml'], $NP) === 1 && re_count($pap['xml'], '/pfsense/filter/rule[@uuid]') === 0
+      && re_x($pap['xml'], "{$NP}/type") === 'block' && re_x($pap['xml'], "{$NP}/interface") === 'lan' && re_x($pap['xml'], "{$NP}/destination/port") === '23'
+      && re_count($pap['xml'], "{$NP}/destination/any") === 1 && re_count($pap['xml'], "{$NP}/log") === 1 && re_x($pap['xml'], "{$NP}/descr") === 'LAN no telnet'
+      && re_x($pap['xml'], "{$NP}/created/username") === 'OPNManager',
+      'the plan adds it with a <tracker>, a <created> stamp and no XML attribute (pfSense drops them): ' . json_encode([$pap['errors'], $pap['blockers']]));
+$porder = array_map(fn($n) => (string)(new DOMXPath($n->ownerDocument))->query('tracker', $n)->item(0)?->textContent, iterator_to_array((new DOMXPath(re_doc((string)$pap['xml'])))->query('/pfsense/filter/rule')));
+T::ok(array_search($pt, $porder, true) < array_search('1700000102', $porder, true), 'placed at the top of LAN, before "LAN to resolvers": ' . json_encode($porder));
+T::ok(re_c14n_without($pap['xml'], [$NP]) === re_c14n_without(policy_base_config($fwP)['xml'], []), 'nothing else in the pfSense configuration changed (C14N)');
+T::ok(re_plan($fwP, (int)$pa['deployment_id'], $pap['xml'])['change_count'] === 0, 'planning again on the result changes nothing (found by its tracker)');
+T::ok($pt !== '1700000101' && $pt !== '1700000102' && rules_editor_new_tracker(rules_editor_root($FP)) !== '', 'the tracker is not one the configuration already uses');
+re_backup($fwP, (string)$pap['xml']);   // the firewall now has the rule
+$FP = platform_firewall($fwP);
+$pe = rules_editor_plan($FP, re_req($FP, 'edit', 'legacy', "tracker:{$pt}", array_replace(re_fields($FP, 'legacy', "tracker:{$pt}"), ['destination_port' => '2323', 'description' => 'LAN no telnet (alt)'])));
+$pep = re_plan($fwP, (int)$pe['deployment_id']);
+T::ok($pe['ok'] && $pep['ok'] && re_x($pep['xml'], "{$NP}/destination/port") === '2323' && re_x($pep['xml'], "{$NP}/descr") === 'LAN no telnet (alt)'
+      && re_x($pep['xml'], "{$NP}/tracker") === $pt, 'edit a pfSense rule by tracker: ' . $errs($pe));
+$pg = rules_editor_plan($FP, re_req($FP, 'toggle', 'legacy', "tracker:{$pt}", ['enabled' => '']));
+$pgp = re_plan($fwP, (int)$pg['deployment_id']);
+T::ok($pg['ok'] && re_count($pgp['xml'], "{$NP}/disabled") === 1, 'disable a pfSense rule: <disabled> is set: ' . $errs($pg));
+$pd = rules_editor_plan($FP, re_req($FP, 'delete', 'legacy', "tracker:{$pt}"));
+$pdp = re_plan($fwP, (int)$pd['deployment_id']);
+T::ok($pd['ok'] && re_count($pdp['xml'], $NP) === 0 && re_c14n_without($pdp['xml'], []) === re_c14n_without(file_get_contents(TEST_ROOT . '/tests/fixtures/rules/pfsense.xml'), []),
+      'delete it again: the configuration is back to the original: ' . $errs($pd));
+$pk = rules_editor_plan($FP, re_req($FP, 'delete', 'legacy', 'tracker:1700000102'));
+T::ok($pk['ok'] && re_count(re_plan($fwP, (int)$pk['deployment_id'])['xml'], $PR('1700000102')) === 0, 'an existing pfSense rule can be deleted: ' . $errs($pk));
+$tP = db()->query('SELECT status FROM policy_deployment_targets WHERE deployment_id = ' . (int)$pk['deployment_id'])->fetchColumn();
+T::eq('blocked', $tP, 'outside the lab list a pfSense rule change is preview only, as on OPNsense');
+
+// ---------------------------------------------------------------------------------------------------------------------
 T::group('Refused at plan time');
 $baseXml = policy_base_config($fw)['xml'];
 $gone = re_doc($baseXml);
@@ -440,9 +479,11 @@ T::ok(str_contains($list['body'], '/rules_edit.php?id=' . $fwA . '&amp;op=edit&a
 $roList = call_endpoint('rules.php', ['method' => 'GET', 'session' => $U['readonly'], 'get' => ['id' => $fwA]]);
 T::ok($roList['status'] === 200 && !str_contains($roList['body'], '/rules_edit.php'), 'read-only users see the rules without editor links');
 $pfList = call_endpoint('rules.php', ['method' => 'GET', 'session' => $U['admin'], 'get' => ['id' => $fwP]]);
-T::ok(!str_contains($pfList['body'], '/rules_edit.php') && str_contains($pfList['body'], 'not supported on pfSense'), 'pfSense: no editor links, and the page says why');
+T::ok(str_contains($pfList['body'], 'op=edit&amp;section=legacy&amp;ref=tracker%3A1700000101') && !str_contains($pfList['body'], 'not supported on pfSense'),
+      'pfSense (3.140.0): every rule links to the editor by its tracker');
 $pfEdit = call_endpoint('rules_edit.php', ['method' => 'GET', 'session' => $U['admin'], 'get' => ['id' => $fwP, 'op' => 'add']]);
-T::ok(str_contains($pfEdit['body'], 'OPNsense firewalls only') && !str_contains($pfEdit['body'], 'name="action"'), 'the editor tells a pfSense user it is not supported and shows no form');
+T::ok($pfEdit['status'] === 200 && str_contains($pfEdit['body'], 'name="rule_action"') && str_contains($pfEdit['body'], 'Branch LAN')
+      && !str_contains($pfEdit['body'], 'OPNsense firewalls only'), "the editor shows a pfSense user the form, with the firewall's own interfaces");
 $form = call_endpoint('rules_edit.php', ['method' => 'GET', 'session' => $U['admin'], 'get' => ['id' => $fwA, 'op' => 'edit', 'section' => 'mvc', 'ref' => $M('2')]]);
 T::ok($form['status'] === 200 && str_contains($form['body'], 'name="destination_port"') && str_contains($form['body'], 'value="WebPorts"')
       && str_contains($form['body'], 'name="fingerprint" value="' . $fpA . '"') && !str_contains($form['body'], '<script>alert(1)</script>')
