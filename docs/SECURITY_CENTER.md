@@ -459,9 +459,11 @@ it should have and the one applied, and an open deployment with its planned chan
 
 The dashboard's firewall inventory lists each firewall's profile next to its name, coloured by compliance.
 
-**OPNManager is never locked out by a profile.** Every plan with a blocking rule puts two management guard rules first
-(see [POLICY_TEMPLATES.md](POLICY_TEMPLATES.md), *Management path*): the manager can always reach the firewall and the
-agent can always reach the manager, so a bad profile or rule change can always be undone from here.
+**OPNManager is not locked out by a profile.** Every plan with a blocking rule puts a management guard rule first, so
+the manager can always reach the firewall, and a plan is refused when a block rule could stop the agent reaching the
+manager: one aimed at the manager's addresses, or applied outbound to any destination (see
+[POLICY_TEMPLATES.md](POLICY_TEMPLATES.md), *Management path*). Since 3.145.0 there is no outbound guard rule: on a
+production OPNsense firewall it cut the agent off instead of protecting it (the push reverted itself after 15 minutes).
 
 ## Two-person approval (3.104.0)
 

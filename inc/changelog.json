@@ -1,5 +1,14 @@
 [
     {
+        "version": "3.145.0",
+        "date": "2026-12-23",
+        "type": "minor",
+        "title": "Management guard fix",
+        "changes": [
+            "FIX: a push to an OPNsense firewall no longer cuts its agent off. The management guard's outbound rule took the firewall's own traffic to the manager away from OPNsense's built-in rule, every check-in timed out, and the push reverted itself after 15 minutes (the cause of the rollback on a production firewall on 2026-12-22). The outbound guard rule is gone; plans that block outbound to any destination are refused instead"
+        ]
+    },
+    {
         "version": "3.144.2",
         "date": "2026-12-23",
         "type": "patch",

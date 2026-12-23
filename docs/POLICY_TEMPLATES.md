@@ -169,17 +169,27 @@ Each deployment goes through these steps:
 11. **Management path**: the plan is blocked by any managed block/reject rule
     that could match the manager's addresses (setting
     `policy_manager_source_ips`) inbound on 22/80/443/8443, or traffic to the
-    manager. If that setting is empty, every block rule is blocked.
-    **Management guard (3.134.0).** In addition, any template whose plan
-    contains a rule that is not a pass gets two rules first in its block,
-    `opnmgr_mgmt_guard__in` and `opnmgr_mgmt_guard__out`: floating, quick, pass,
-    on every interface, any protocol and port, from the manager's addresses
-    (alias `OPNMGR_MGR_T<template id>`) to the firewall itself and from the
-    firewall itself to the manager. They are evaluated before every block rule
-    the template adds, so the agent's check-ins and the manager's SSH, GUI and
-    tunnel access survive a rule that the check above failed to recognise, and
-    a bad change can always be undone from OPNManager. Rules made outside
-    OPNManager, above its managed block, are not covered.
+    manager. Since 3.145.0 it is also blocked by any block/reject rule applied
+    outbound to any destination, because that would also see the firewall's own
+    traffic to the manager. If that setting is empty, every block rule is blocked.
+    **Management guard (3.134.0, one rule since 3.145.0).** In addition, any
+    template whose plan contains a rule that is not a pass gets
+    `opnmgr_mgmt_guard__in` first in its block: floating, quick, pass, on every
+    interface, any protocol and port, from the manager's addresses (alias
+    `OPNMGR_MGR_T<template id>`) to the firewall itself. It is evaluated before
+    every block rule the template adds, so the manager's SSH, GUI and tunnel
+    access survive a rule that the check above failed to recognise. Rules made
+    outside OPNManager, above its managed block, are not covered.
+    *Why there is no outbound guard any more:* until 3.145.0 a second rule,
+    `opnmgr_mgmt_guard__out` (floating, quick, from the firewall itself to the
+    manager), was added too. On an OPNsense 26.7 firewall (push #8, 2026-12-22)
+    it took the firewall's own traffic to the manager away from OPNsense's
+    built-in `pass out route-to (wan gateway) from (wan) … allow-opts` rule, and
+    every agent check-in timed out (ICMP still answered) until the firewall's
+    recovery timer reverted the push 15 minutes later. The agent's check-ins are
+    the firewall's own traffic, which the platform's built-in rule already
+    passes and which only outbound rules can match, so the plan-time check
+    above refuses those instead.
 12. **HA**: when a firewall is the sync source (it has `synchronizetoip`) and
     the plan touches sections it syncs, only that firewall is written. Its
     partner is `secondary_verify`: it is checked by read-back and never

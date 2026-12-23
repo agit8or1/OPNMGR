@@ -1918,6 +1918,25 @@ if (!function_exists('policy_management_guard_objects')) {
     }
 }
 
+if (!function_exists('policy_rule_blocks_own_traffic')) {
+    /**
+     * 3.145.0: a block applied outbound also sees the firewall's own traffic (the agent's check-ins), so one aimed at
+     * any destination could cut the agent off. There is no outbound guard rule any more (it broke fw48's check-ins on
+     * 2026-12-22), so policy_plan_management_path refuses such a rule instead.
+     */
+    function policy_rule_blocks_own_traffic(array $o, callable $portsHit): bool {
+        return ($o['direction'] ?? 'in') !== 'in' && in_array($o['destination'], ['any', ''], true)
+            && ($o['destination_port'] === '' || $portsHit($o['destination_port']));
+    }
+
+    /** Whether a block rule could stop traffic to the manager at $ip: aimed at it, or (3.145.0) outbound to anything. */
+    function policy_rule_blocks_manager_outbound(array $o, string $ip, callable $matches, callable $portsHit): bool {
+        $aimed = $o['destination'] !== 'self' && $o['destination'] !== 'any' && $matches($o['destination'], $ip)
+                 && ($o['destination_port'] === '' || $portsHit($o['destination_port']));
+        return $aimed || policy_rule_blocks_own_traffic($o, $portsHit);
+    }
+}
+
 if (!function_exists('policy_plan_management_path')) {
     /**
      * Refuse plans that could cut the manager off.
@@ -1987,14 +2006,7 @@ if (!function_exists('policy_plan_management_path')) {
                     foreach ($o['mgmt_sources'] as $src) { if (policy_ip_in($ip, $src)) { $covered = true; } }
                     $inbound = !$covered;
                 }
-                $outbound = $o['destination'] !== 'self' && $o['destination'] !== 'any' && $matches($o['destination'], $ip)
-                            && ($o['destination_port'] === '' || $portsHit($o['destination_port']));
-                // 3.145.0: a block applied outbound also sees the firewall's own traffic, so one aimed at any destination
-                // could cut the agent off. There is no outbound guard rule any more (it broke fw48's check-ins): refuse.
-                if (($o['direction'] ?? 'in') !== 'in' && in_array($o['destination'], ['any', ''], true)
-                    && ($o['destination_port'] === '' || $portsHit($o['destination_port']))) {
-                    $outbound = true;
-                }
+                $outbound = policy_rule_blocks_manager_outbound($o, $ip, $matches, $portsHit);
                 if ($inbound || $outbound) {
                     $plan['blockers'][] = sprintf('Rule %s would block the management path %s the manager (%s). '
                         . 'Narrow the rule or add an explicit allow for the manager first.',
