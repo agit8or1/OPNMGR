@@ -706,15 +706,13 @@ if ($is_html || $is_css || $is_js) {
             function($matches) use ($proxy_url, $path) {
                 $url = $matches[1];
                 
-                // If it's a relative path (starts with ../), resolve it relative to the CSS file
-                if (strpos($url, '../') === 0 || strpos($url, './') === 0) {
-                    // Get the directory of the current CSS file
-                    $css_dir = dirname($path);
-                    // Resolve the relative path
-                    $resolved_parts = explode('/', $css_dir);
-                    $url_parts = explode('/', $url);
-                    
-                    foreach ($url_parts as $part) {
+                // A relative url() is relative to the stylesheet, not the page (3.139.2: pfSense's
+                // css/fonts/roboto.css names its fonts bare - url(Roboto-Regular.woff2) - and those
+                // were requested from the web root, a 404 for every font). Only /-rooted urls skip this.
+                if (strpos($url, '/') !== 0) {
+                    $css_dir = dirname(explode('?', (string)$path, 2)[0]);
+                    $resolved_parts = $css_dir === '.' ? [] : explode('/', $css_dir);
+                    foreach (explode('/', $url) as $part) {
                         if ($part === '..') {
                             array_pop($resolved_parts);
                         } elseif ($part !== '.' && $part !== '') {
@@ -725,7 +723,7 @@ if ($is_html || $is_css || $is_js) {
                 } else {
                     $url = ltrim($url, '/');
                 }
-                
+
                 return "url('{$proxy_url}{$url}')";
             },
             $response_body

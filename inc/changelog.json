@@ -1,5 +1,14 @@
 [
     {
+        "version": "3.139.2",
+        "date": "2026-12-22",
+        "type": "patch",
+        "title": "pfSense fonts in the remote window",
+        "changes": [
+            "FIXED: Fonts were missing in the pfSense remote window. pfSense's stylesheet names its fonts with bare relative URLs (url(Roboto-Regular.woff2)). The proxy only resolved ../ and ./ URLs against the stylesheet, so these were requested from the web root and returned 404. Every relative url() in a stylesheet is now resolved against the stylesheet's folder, ignoring any ?query on the stylesheet"
+        ]
+    },
+    {
         "version": "3.139.1",
         "date": "2026-12-22",
         "type": "patch",
