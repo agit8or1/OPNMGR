@@ -435,4 +435,12 @@ function collect_contains(array $rows, string $text): bool
     return false;
 }
 
+// 3.143.1: an update waiting shows in the OS version cell, which is never dropped to fit (the Updates column often
+// was), or by the name when there is no version column.
+$wjs2 = (string)file_get_contents(TEST_ROOT . '/assets/js/dashboard/widgets.js');
+T::ok(preg_match("/version: \{ label: 'OS version'[\s\S]{0,300}updateMark\(r\)/", $wjs2) === 1, 'dashboard: the OS version cell carries the update mark');
+T::ok(str_contains($wjs2, "ctx.state.cols.indexOf('version') < 0") && str_contains($wjs2, 'st.cols = cols;'), 'dashboard: without a version column the mark goes by the firewall name');
+T::ok(preg_match("/var INV_DROP_ORDER = \[[^\]]*'version'/", $wjs2) !== 1, 'dashboard: the OS version column is never dropped to fit');
+T::ok(preg_match("/function updateMark\(r\) \{\s*if \(!r\.updates\) \{ return null; \}/", $wjs2) === 1, 'dashboard: no mark without an update');
+
 exit(T::summary());

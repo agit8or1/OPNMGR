@@ -6,6 +6,17 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.143.1
+**Released**: December 23, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.6
+
+### Fixed
+- **pfSense: speed tests and latency.** pfSense agent 1.0.6 handles the manager's speed test itself, as the OPNsense agent does: Ookla's checksum-pinned FreeBSD CLI (the firewall's engine setting, after the Ookla terms are recorded; it runs on pfSense CE 2.9.2), or iperf3 when it is already installed (the agent installs no packages). Each check-in now carries the round trip to the manager, so the latency chart fills. Until now the pfSense agent ran the speed test word as a shell command, which failed ("run_speedtest: not found") and was recorded as completed; speed tests for pfSense agents before 1.0.6 are now refused instead of queued.
+
+### Added
+- **Update waiting, always visible on the dashboard.** The firewall table shows a firewall with an update waiting in its OS version cell (the available version, linking to Fleet updates), and next to the firewall's name when the table has no version column. The Updates column, which had it before, is often hidden to make the table fit.
+
+---
+
 ## Version 3.143.0
 **Released**: December 23, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.5
 

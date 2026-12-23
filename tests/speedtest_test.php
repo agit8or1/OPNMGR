@@ -148,6 +148,15 @@ $mk = function (array $cols) use (&$made): array {
 };
 T::eq('run_speedtest', speedtest_command_for($mk(['agent_version' => '1.8.0'])), 'agents before 1.8.1 get the bare command');
 T::eq('run_speedtest', speedtest_command_for($mk(['agent_version' => '1.0.0', 'agent_flavor' => 'pfsense-agent'])), 'the pfSense agent gets the bare command');
+// 3.143.1: pfSense agent 1.0.6 handles the word itself, with the same arguments as OPNsense 1.8.2; older ones are refused.
+$pf106 = $mk(['agent_version' => '1.0.6', 'agent_flavor' => 'pfsense-agent', 'speedtest_streams' => 8]);
+T::ok(str_starts_with(speedtest_command_for($pf106), 'run_speedtest servers=') && str_ends_with(speedtest_command_for($pf106), ' streams=8 duration=10'), 'pfSense agent 1.0.6 gets the arguments');
+T::ok(speedtest_agent_supported($pf106) && speedtest_agent_supported($mk(['agent_version' => '1.9.9'])), 'pfSense 1.0.6 and OPNsense agents run speed tests');
+$pf105 = $mk(['agent_version' => '1.0.5', 'agent_flavor' => 'pfsense-agent']);
+T::ok(!speedtest_agent_supported($pf105), 'pfSense agent 1.0.5 does not (it ran the word as shell: "not found", reported completed)');
+$q105 = speedtest_queue((int)$pf105['id'], 'test');
+T::ok(!$q105['ok'] && str_contains($q105['error'], 'pfSense agent 1.0.6') && (int)db()->query('SELECT COUNT(*) FROM firewall_commands WHERE firewall_id = ' . (int)$pf105['id'])->fetchColumn() === 0,
+      'a speed test for an older pfSense agent is refused, nothing queued');
 $dc = $mk(['agent_version' => '1.8.1', 'speedtest_server' => 'iperf.dc.example.net:5201,bad;host', 'speedtest_streams' => 24,
            'wan_link_down_mbps' => 10000, 'wan_link_up_mbps' => 10000]);
 $cmd = speedtest_command_for($dc);
@@ -166,6 +175,8 @@ T::eq('run_speedtest engine=ookla ookla_server=777', speedtest_command_for($ok18
 $ok181 = $mk(['agent_version' => '1.8.1', 'speedtest_engine' => 'ookla']);
 T::ok(!str_contains(speedtest_command_for($ok181), 'engine=ookla'), 'an agent without the engine keeps iperf3');
 T::ok(!str_contains(speedtest_command_for($mk(['agent_version' => '1.8.2'])), 'engine=ookla'), 'a firewall not enabled for Ookla keeps iperf3');
+$pfOk = $mk(['agent_version' => '1.0.6', 'agent_flavor' => 'pfsense-agent', 'speedtest_engine' => 'ookla', 'speedtest_ookla_server_id' => 777]);
+T::eq('run_speedtest engine=ookla ookla_server=777', speedtest_command_for($pfOk), 'after acceptance, an enabled pfSense 1.0.6 agent runs Ookla');
 speedtest_ookla_accept_terms(false);
 T::ok(!str_contains(speedtest_command_for($ok182), 'engine=ookla'), 'withdrawing acceptance stops Ookla tests');
 

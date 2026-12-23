@@ -31,7 +31,7 @@ $put = function (string $path, string $data) { @mkdir(dirname($path), 0700, true
 // ---------------------------------------------------------------------------------------------------------------------
 // The agent records each check-in
 // ---------------------------------------------------------------------------------------------------------------------
-check('agent 1.0.5', (bool)preg_match('/^AGENT_VERSION="1\.0\.5"$/m', $agent));
+check('agent 1.0.5 or later (the status file)', (bool)preg_match('/^AGENT_VERSION="1\.0\.([5-9]|[1-9][0-9])"$/m', $agent));
 check('the agent writes the status after every check-in, success or failure',
     (bool)preg_match('/log_message "Check-in failed:[^\n]*\n(?:[^\n]*\n){0,3}\s*fi\n\s*write_status\n/', $agent));
 $helpers = "{$dir}/helpers.sh";

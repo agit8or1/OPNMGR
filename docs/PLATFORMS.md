@@ -107,7 +107,7 @@ including whether `Config::restoreBackup()` exists). It is published held:
 the rollout gate (`scripts/agent_rollout.php`) must promote it before any
 firewall is offered it.
 
-### pfSense: `agent/pfsense/` (1.0.5)
+### pfSense: `agent/pfsense/` (1.0.6)
 
 Staged and signed like the OPNsense agent. First run on a real device on 2026-12-22: a pfSense CE 2.9.2 lab VM
 (roadmap `testing.pfsense_lab`). That run found the gaps fixed in 1.0.4:
@@ -123,6 +123,17 @@ failure with the manager's reply, and the last 60 log lines. Both only read file
 lists every `widgets/widgets/*.widget.php` on its own, so no menu entry is written). The page is covered by its own
 privilege (`page-status-opnmanager-agent`); administrators have it through "All pages".
 
+**Speed tests and latency (1.0.6).** The agent handles the manager's `run_speedtest` word itself, with the OPNsense
+agent's arguments and result format. Until 1.0.6 the word ran as a shell command, failed with "not found", and was
+reported as completed; the manager now refuses speed tests for pfSense agents before 1.0.6.
+- **Ookla** (the per-firewall engine, after the Ookla terms are recorded): Ookla's FreeBSD CLI package, fetched from
+  Ookla, with the package and binary checksums pinned; only the binary goes to `/usr/local/opnmgr/bin/speedtest`. It
+  is never installed through pkg. It runs on pfSense CE 2.9.2.
+- **iperf3** only when iperf3 is already installed; the agent installs no packages and otherwise reports that the
+  Ookla engine is needed.
+- **Latency:** every check-in carries `latency_stats`, the round trip to the manager (three pings; when the manager
+  does not answer ICMP, the average of 8.8.8.8 and 1.1.1.1), which the manager charts as on OPNsense.
+
 | File on the firewall | Purpose |
 |---|---|
 | `/usr/local/opnmgr/opnmgr_agent.sh` | check-in loop, credential adoption, request signing, command execution |
@@ -133,6 +144,7 @@ privilege (`page-status-opnmanager-agent`); administrators have it through "All 
 | `/usr/local/opnmgr/opnmgr_status.php` | 1.0.5: reads the agent's state for the status page and widget |
 | `/usr/local/www/status_opnmanager_agent.php`, `widgets/widgets/opnmanager_agent.widget.php`, `widgets/include/opnmanager_agent.inc` | 1.0.5: Status: OPNManager Agent page and dashboard widget (removed by `--uninstall`) |
 | `/var/db/opnmgr_agent/status` | 1.0.5: outcome of the last check-ins (times, consecutive failures, last error), `key=value`, parsed by the page, never sourced |
+| `/usr/local/opnmgr/bin/speedtest`, `/var/db/opnmgr-ookla/` | 1.0.6: Ookla's CLI (checksum-pinned, fetched on the first Ookla test) and its licence-acceptance home |
 | `/var/db/opnmgr/cpu_state.json` | 1.0.4: the previous `kern.cp_time` sample, so `health.cpu` is utilisation since the last check-in |
 | `/var/db/opnmgr/pkg_upgrade.txt`, `firmware_check.txt` | 1.0.4: cached `pkg upgrade -n` and `pfSense-upgrade -c` output, refreshed by a detached job at most every six hours (retried after an hour); a failed run (no network) never replaces a good one, so the manager shows unknown rather than "up to date" |
 | `/var/db/opnmgr/pkg_audit.json` | 1.0.3: cached `pkg audit -F -q --raw=json` result, refreshed by a detached job (`daemon -f`) at most every six hours; reported as `health.vulns` (vulnerable packages). A failed audit never replaces it |
