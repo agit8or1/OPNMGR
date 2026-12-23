@@ -901,7 +901,7 @@ jobs:
       - name: Agent telemetry suite
         run: php tests/agent_telemetry_test.php
 
-      # agent.checkin_efficiency: agent 1.9.8's real check-in loop (agent.sh + health_collect.py) against stubbed
+      # agent.checkin_efficiency: agent 1.9.9's real check-in loop (agent.sh + health_collect.py) against stubbed
       # FreeBSD tools - commands and Python interpreters per check-in, update-check and latency cadence, caches that
       # follow their sources, payload compatibility through agent_checkin.php, last-known values for sections a
       # check-in does not carry (no false alerts), and the plugin's uninstall script outside /tmp.

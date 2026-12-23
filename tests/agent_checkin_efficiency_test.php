@@ -79,11 +79,14 @@ T::ok(($fbPl['latency_stats']['average_latency'] ?? null) == 12.34 && ($fbPl['la
       'and their average is reported, truncated to two decimals like bc scale=2 (12.34)');
 
 T::group('Cached values follow their sources');
-// After check-in 1: OPNsense was updated (version file newer, new version) and config.xml was saved. After check-in 2:
-// the manager requests a firmware update (response to POST 2), which drops the cached update check.
+// After check-in 1: OPNsense was updated and config.xml was saved. As pkg does it, the new version file carries the
+// package's BUILD time, older than the agent's stamp (1.9.8 compared mtimes and kept the old version up to an hour, seen
+// on a real firewall 2026-12-22). After check-in 2: the manager requests a firmware update (response to POST 2), which
+// drops the cached update check.
 $future = time() + 5;
+$past = time() - 5 * 86400;
 $chg = $run('change', ['checkins' => 4, 'updates' => '26.7.12',
-    'hooks' => [1 => "echo 26.7.12 > opnsense_version; $touch -d @$future version_core config.xml"],
+    'hooks' => [1 => "echo 26.7.12 > opnsense_version; echo '{\"product_version\":\"26.7.12\"}' > version_core; $touch -d @$past version_core; $touch -d @$future config.xml"],
     'responses' => [3 => '{"success":true,"opnsense_update_requested":true,"opnsense_update_command":"true"}']]);
 $c = $chg['checkins'];
 T::ok(count($c) === 4, 'four check-ins ran');
@@ -93,6 +96,12 @@ $chgPl = array_map(fn($p) => json_decode($p, true), $chg['payloads']);
 T::ok(($chgPl[1]['opnsense_version'] ?? null) === '26.7.12' && ($chgPl[1]['platform']['product_version'] ?? null) === '26.7.12', 'and the next payload carries the new version');
 T::eq(0, $count($c[2], 'opnsense-update'), 'unchanged afterwards: no update check');
 T::eq(1, $count($c[3], 'opnsense-update'), 'an update requested by the manager drops the cached check: checked again at the next check-in');
+
+// 1.9.9: an update installed through a queued command (no update request in the response) changes the package database;
+// the cached "update available" must not outlive it.
+$pkgc = $run('pkgdb', ['checkins' => 3, 'updates' => '26.7.12', 'hooks' => [1 => "sleep 1; $touch pkg_local.sqlite"]]);
+T::eq([1, 1, 0], array_map(fn($ci) => $count($ci, 'opnsense-update'), $pkgc['checkins']),
+      'packages installed or removed after the cached check (package database newer): checked again at the next check-in, then cached');
 
 T::group('Payload compatibility');
 $p = $pl[1] ?? [];
