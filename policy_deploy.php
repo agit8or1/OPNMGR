@@ -107,6 +107,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $out = ($t && (int)$t['deployment_id'] === $depId && scope_can_firewall((int)$t['firewall_id']))
                      ? policy_replan_target((int)$t['id']) : ['ok' => false, 'error' => 'Target not found'];
                 break;
+            case 'set_variable':
+                // 3.146.1: a plan blocked by a value nobody has set ("management_sources has no value") says so and asks for
+                // it here: saved for this firewall (or its customer), then the target is re-planned.
+                require_permission('template.manage');
+                $t = policy_target_get((int)($_POST['target_id'] ?? 0));
+                $out = ($t && (int)$t['deployment_id'] === $depId && scope_can_firewall((int)$t['firewall_id']))
+                     ? policy_set_missing_variable($t, (string)($_POST['name'] ?? ''), (string)($_POST['value'] ?? ''), (string)($_POST['scope'] ?? 'firewall'),
+                                                   ($_POST['only_manager'] ?? '') === '1')
+                     : ['ok' => false, 'error' => 'Target not found'];
+                break;
             case 'allow_live':
                 // 3.104.1: the "Preview only" blocker had no way forward on this page. An administrator allows OPNManager
                 // to apply changes to this firewall (the lab designation, audited), and the target is re-planned.
@@ -315,6 +325,7 @@ $pdHeaderOpen = fn(): string => '<div class="page-header"><h1>';
                 · plan <?php echo $h(substr((string)$t['plan_hash'], 0, 16)); ?>
                 <?php if ($t['approval_hash']): ?> · approved by <?php echo $h($t['approved_by']); ?><?php endif; ?>
                 <?php if ($t['recovery_deadline']): ?> · recovery deadline <?php echo $h($t['recovery_deadline']); ?><?php endif; ?></div>
+            <?php if (in_array($t['status'], ['blocked', 'planned', 'stale'], true) && can('template.manage')) { echo policy_missing_variables_form_html($t, $blockers, (int)$dep['revision_id']); } ?>
             <?php if (array_filter($blockers, fn($b) => str_starts_with($b, 'Preview only:')) && in_array($t['status'], ['blocked', 'planned', 'stale'], true)): ?>
             <div class="alert alert-info small">
                 <strong>OPNManager is not yet allowed to change <?php echo $h($t['hostname']); ?>.</strong>

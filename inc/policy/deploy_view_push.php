@@ -462,3 +462,93 @@ if (!function_exists('policy_push_revision_to_firewall')) {
         return policy_push_when_ready_request($depId) + ['deployment_id' => $depId];
     }
 }
+
+if (!function_exists('policy_missing_variables')) {
+    /**
+     * Values a plan is blocked on because nobody has set them (3.146.1): from the target's blockers
+     * ("Variable management_sources (management_sources) has no value for this firewall"), with the type and label the
+     * template declares. @return list<array{name:string, type:string, label:string}>
+     */
+    function policy_missing_variables(array $blockers, int $revisionId): array {
+        $names = [];
+        foreach ($blockers as $b) {
+            if (preg_match('/^Variable ([a-z][a-z0-9_]{0,63}) \(.*\) has no value/', (string)$b, $m)) { $names[$m[1]] = true; }
+        }
+        if (!$names) {
+            return [];
+        }
+        $rev = policy_revision_get($revisionId);
+        $declared = [];
+        foreach ((array)(($rev['content_decoded'] ?? [])['variables'] ?? []) as $v) { $declared[(string)$v['name']] = $v; }
+        $out = [];
+        foreach (array_keys($names) as $n) {
+            if (!isset($declared[$n])) { continue; }
+            $out[] = ['name' => $n, 'type' => (string)($declared[$n]['type'] ?? 'string'), 'label' => policy_variable_help($n, (string)($declared[$n]['label'] ?? $n))];
+        }
+        return $out;
+    }
+
+    /** Plain-language help for the values security profiles ask for. */
+    function policy_variable_help(string $name, string $fallback): string {
+        return [
+            'management_sources' => 'Who may manage this firewall (web GUI and SSH) from the internet: addresses or networks, separated by commas. OPNManager itself always keeps access.',
+            'authorized_smtp_servers' => 'Mail servers that computers on the LAN may send to on port 25: addresses or networks, separated by commas.',
+            'wan_interface' => 'The internet-facing interface (for example wan).',
+            'lan_interface' => 'The LAN interface (for example lan).',
+        ][$name] ?? $fallback;
+    }
+
+    /**
+     * Save a missing value for the target's firewall (or its customer) and re-plan the target (3.146.1).
+     * $onlyManager: for an address list, "nobody but OPNManager": the manager's own addresses (policy_manager_source_ips),
+     * which the management guard already allows, so nothing else is opened. Callers check template.manage and scope.
+     * @return array{ok:bool, error:string, msg?:string}
+     */
+    function policy_set_missing_variable(array $t, string $name, string $value, string $scope, bool $onlyManager): array {
+        $dep = policy_deployment_get((int)$t['deployment_id']);
+        $missing = array_column(policy_missing_variables(json_decode((string)($t['blockers'] ?? ''), true) ?: [], (int)($dep['revision_id'] ?? 0)), null, 'name');
+        if (!isset($missing[$name])) {
+            return ['ok' => false, 'error' => 'That value is not missing from this plan'];
+        }
+        $type = $missing[$name]['type'];
+        if ($onlyManager) {
+            if (!str_starts_with($type, 'list:')) {
+                return ['ok' => false, 'error' => '"Only OPNManager" applies to address lists'];
+            }
+            $value = (string)platform_setting('policy_manager_source_ips', '');
+        }
+        $fw = platform_firewall((int)$t['firewall_id']) ?? [];
+        [$st, $sid] = $scope === 'customer' && !empty($fw['customer_id']) ? ['customer', (int)$fw['customer_id']] : ['firewall', (int)$t['firewall_id']];
+        $r = policy_variable_set($st, $sid, (int)$dep['template_id'], $name, $type, $value);
+        if (!$r['ok']) {
+            return ['ok' => false, 'error' => $r['error']];
+        }
+        $rp = policy_replan_target((int)$t['id']);
+        return ['ok' => true, 'error' => '', 'msg' => sprintf('Saved %s for this %s; the plan was rebuilt (%s).', $name, $st, $rp['status'] ?? 'replanned')];
+    }
+
+    /** The inline form for each missing value on the plan page (3.146.1). Everything is escaped. */
+    function policy_missing_variables_form_html(array $t, array $blockers, int $revisionId): string {
+        $vars = policy_missing_variables($blockers, $revisionId);
+        if (!$vars) {
+            return '';
+        }
+        $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+        $fw = platform_firewall((int)$t['firewall_id']) ?? [];
+        $o = '<div class="alert alert-warning small" role="status"><strong>This plan needs a value nobody has set yet.</strong>';
+        foreach ($vars as $v) {
+            $id = 'mv-' . (int)$t['id'] . '-' . $h($v['name']);
+            $o .= '<form method="post" class="mt-2"><input type="hidden" name="csrf" value="' . $h(function_exists('csrf_token') ? csrf_token() : '') . '">'
+                . '<input type="hidden" name="action" value="set_variable"><input type="hidden" name="target_id" value="' . (int)$t['id'] . '">'
+                . '<input type="hidden" name="name" value="' . $h($v['name']) . '">'
+                . '<label class="form-label mb-1" for="' . $id . '"><code>' . $h($v['name']) . '</code>: ' . $h($v['label']) . '</label>'
+                . '<div class="d-flex flex-wrap gap-2 align-items-center"><input class="form-control form-control-sm w-auto" id="' . $id . '" name="value" size="40"'
+                . ' placeholder="' . (str_starts_with($v['type'], 'list:') ? '203.0.113.10, 198.51.100.0/24' : '') . '">'
+                . (!empty($fw['customer_id']) ? '<select class="form-select form-select-sm w-auto" name="scope" aria-label="Save for"><option value="firewall">for this firewall</option><option value="customer">for its customer</option></select>' : '')
+                . '<button class="btn btn-sm btn-primary">Save and rebuild the plan</button>'
+                . ($v['name'] === 'management_sources' ? '<button class="btn btn-sm btn-outline-secondary" name="only_manager" value="1" title="Allow no one else from the internet; OPNManager keeps its access">Only OPNManager</button>' : '')
+                . '</div></form>';
+        }
+        return $o . '</div>';
+    }
+}
