@@ -96,7 +96,7 @@ T::ok(is_file($pkg) && hash_file('sha256', $pkg) === hash_file('sha256', $again)
 
 $i = pfsense_package_inspect($pkg);
 T::ok($i['ok'] && $i['agent_version'] === $V, "inspection reads agent {$V}");
-T::eq(['opnmanager_agent.inc', 'opnmanager_agent.widget.php', 'opnmgr_agent.rc', 'opnmgr_agent.sh', 'opnmgr_collect.php', 'opnmgr_status.inc', 'status_opnmanager_agent.php'],
+T::eq(['opnmanager_agent.inc', 'opnmanager_agent.widget.php', 'opnmgr_agent.rc', 'opnmgr_agent.sh', 'opnmgr_collect.php', 'opnmgr_status.php', 'status_opnmanager_agent.php'],
       $i['files'] ?? null, 'the package is exactly the agent files and, since 1.0.5, the status page files');
 T::eq('incompatible_platform', agent_package_inspect($pkg)['code'], 'the OPNsense path refuses the pfSense package');
 
@@ -110,7 +110,7 @@ $collect  = (string)file_get_contents(TEST_ROOT . '/agent/pfsense/opnmgr_collect
 $rcSrc    = (string)file_get_contents(TEST_ROOT . '/agent/pfsense/opnmgr_agent.rc');
 // 1.0.5: the status page files, in every complete package below.
 $gui = [];
-foreach (['opnmgr_status.inc', 'opnmanager_agent.widget.php', 'opnmanager_agent.inc', 'status_opnmanager_agent.php'] as $g) {
+foreach (['opnmgr_status.php', 'opnmanager_agent.widget.php', 'opnmanager_agent.inc', 'status_opnmanager_agent.php'] as $g) {
     $gui[$g] = (string)file_get_contents(TEST_ROOT . '/agent/pfsense/' . $g);
 }
 pi_pack($work . '/extra.tar.gz', ['opnmgr_agent.sh' => $agentSrc, 'opnmgr_collect.php' => $collect, 'opnmgr_agent.rc' => $rcSrc, 'evil.sh' => "#!/bin/sh\n"] + $gui);
@@ -366,7 +366,7 @@ T::ok(is_file("{$fw}/usr/local/opnmgr/opnmgr_agent.sh") && is_file("{$fw}/usr/lo
       && is_file("{$fw}/usr/local/etc/rc.d/opnmgr_agent.sh"), 'agent, collector and rc.d script are installed');
 T::eq(0755, fileperms("{$fw}/usr/local/opnmgr/opnmgr_agent.sh") & 0777, 'the agent is executable');
 $guiOk = true;
-foreach (['usr/local/opnmgr/opnmgr_status.inc', 'usr/local/www/status_opnmanager_agent.php', 'usr/local/www/widgets/widgets/opnmanager_agent.widget.php',
+foreach (['usr/local/opnmgr/opnmgr_status.php', 'usr/local/www/status_opnmanager_agent.php', 'usr/local/www/widgets/widgets/opnmanager_agent.widget.php',
           'usr/local/www/widgets/include/opnmanager_agent.inc'] as $g) {
     $guiOk = $guiOk && is_file("{$fw}/{$g}") && (fileperms("{$fw}/{$g}") & 0777) === 0644 && !glob("{$fw}/{$g}.new");
 }

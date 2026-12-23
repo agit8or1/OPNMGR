@@ -46,8 +46,10 @@ foreach ($tracked as $rel) {
     if (!is_file($path)) { continue; }
     if (strpos($rel, 'vendor/') === 0) { continue; }
     // agent/pfsense runs on the firewall against pfSense's own includes
-    // (gwlb.inc, service-utils.inc ...), which the manager does not have.
-    if (strpos($rel, 'agent/pfsense/') === 0) { continue; }
+    // (gwlb.inc, service-utils.inc ...), which the manager does not have: its
+    // calls are not checked here, but the functions it defines are collected
+    // (tests/pfsense_status_page_test.php runs opnmgr_status.php).
+    $pfsenseAgent = strpos($rel, 'agent/pfsense/') === 0;
 
     $src = (string) file_get_contents($path);
     $t   = @token_get_all($src);
@@ -71,7 +73,7 @@ foreach ($tracked as $rel) {
             continue;
         }
 
-        if ($tok[0] !== T_STRING) { continue; }
+        if ($tok[0] !== T_STRING || $pfsenseAgent) { continue; }
 
         // Followed by '(' - otherwise it is a constant or a type.
         $k = $i + 1;

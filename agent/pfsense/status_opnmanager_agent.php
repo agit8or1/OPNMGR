@@ -12,7 +12,7 @@
 ##|-PRIV
 
 require_once("guiconfig.inc");
-require_once("/usr/local/opnmgr/opnmgr_status.inc");
+require_once("/usr/local/opnmgr/opnmgr_status.php");
 
 $s = opnmgr_agent_status(60);
 [$level, $text] = opnmgr_agent_health($s);

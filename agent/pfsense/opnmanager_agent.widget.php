@@ -7,7 +7,7 @@
 
 require_once("guiconfig.inc");
 require_once("/usr/local/www/widgets/include/opnmanager_agent.inc");
-require_once("/usr/local/opnmgr/opnmgr_status.inc");
+require_once("/usr/local/opnmgr/opnmgr_status.php");
 
 $opnmgr_s = opnmgr_agent_status();
 [$opnmgr_level, $opnmgr_text] = opnmgr_agent_health($opnmgr_s);

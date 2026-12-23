@@ -194,7 +194,7 @@ fi
 
 mkdir "$WORK/pkg"
 tar -xzf "$WORK/agent.tgz" -C "$WORK/pkg" || die "could not extract the package (corrupt or incomplete download)"
-for f in opnmgr_agent.sh opnmgr_collect.php opnmgr_agent.rc opnmgr_status.inc opnmanager_agent.widget.php opnmanager_agent.inc status_opnmanager_agent.php; do
+for f in opnmgr_agent.sh opnmgr_collect.php opnmgr_agent.rc opnmgr_status.php opnmanager_agent.widget.php opnmanager_agent.inc status_opnmanager_agent.php; do
     if [ ! -f "$WORK/pkg/$f" ] || [ -L "$WORK/pkg/$f" ]; then
         die "the package has no $f; nothing was installed"
     fi
@@ -241,8 +241,8 @@ install -m 0755 "$WORK/pkg/opnmgr_agent.rc"    "$RC.new"
 mv -f "$AGENT_DIR/.opnmgr_agent.sh.new"    "$AGENT_DIR/opnmgr_agent.sh"
 mv -f "$AGENT_DIR/.opnmgr_collect.php.new" "$AGENT_DIR/opnmgr_collect.php"
 mv -f "$RC.new" "$RC"
-install -m 0644 "$WORK/pkg/opnmgr_status.inc" "$AGENT_DIR/.opnmgr_status.inc.new"
-mv -f "$AGENT_DIR/.opnmgr_status.inc.new" "$AGENT_DIR/opnmgr_status.inc"
+install -m 0644 "$WORK/pkg/opnmgr_status.php" "$AGENT_DIR/.opnmgr_status.php.new"
+mv -f "$AGENT_DIR/.opnmgr_status.php.new" "$AGENT_DIR/opnmgr_status.php"
 for g in $GUI_FILES; do
     install -d -m 0755 "$(dirname "$WWW/$g")"
     install -m 0644 "$WORK/pkg/$(basename "$g")" "$WWW/$g.new"

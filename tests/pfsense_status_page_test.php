@@ -3,7 +3,7 @@
  * pfSense agent 1.0.5: the status the agent records, and the dashboard widget and Status: OPNManager Agent page that
  * show it on the firewall.
  *
- * The agent's write_status() is extracted and run; opnmgr_status.inc reads a fixture tree (OPNMGR_STATUS_ROOT); the
+ * The agent's write_status() is extracted and run; opnmgr_status.php reads a fixture tree (OPNMGR_STATUS_ROOT); the
  * widget and page run against stubs of pfSense's guiconfig.inc / head.inc / foot.inc. No pfSense device and no
  * database are involved.
  *
@@ -66,9 +66,9 @@ check('the reply is data: nothing in it runs', !file_exists($marker));
 check('consecutive failures are recorded', str_contains($st, "consecutive_failures=3\n") && str_contains($st, "last_error=1797990100\n"));
 
 // ---------------------------------------------------------------------------------------------------------------------
-// opnmgr_status.inc reads the agent's files
+// opnmgr_status.php reads the agent's files
 // ---------------------------------------------------------------------------------------------------------------------
-require "{$src}/opnmgr_status.inc";
+require "{$src}/opnmgr_status.php";
 $fx = "{$dir}/fw";
 $put("{$fx}/usr/local/opnmgr/opnmgr_agent.sh", "#!/bin/sh\nAGENT_VERSION=\"1.0.5\"\n");
 $put("{$fx}/usr/local/etc/opnmgr_agent.conf", "SERVER_URL=\"https://manager.test\"\nVERIFY_SSL=0\nENROLL_TOKEN=\"" . str_repeat('ab', 32) . "\"\nSERVER_URL_EXTRA=\$(reboot)\n");
@@ -117,8 +117,8 @@ $put("{$fx}/var/run/opnmgr_agent.pid", getmypid() . "\n");
 $put("{$fx}/var/db/opnmgr_agent/status", "last_attempt={$now}\nlast_success=" . ($now - 900) . "\nconsecutive_failures=2\ninterval=120\nlast_error={$now}\nlast_error_message={$evil}\n");
 file_put_contents("{$fx}/var/log/opnmgr_agent.log", "2026-12-22 10:00:00 [1.0.5] Check-in failed: {$evil}\n", FILE_APPEND);
 $render = function (string $file) use ($src, $gui, $dir): string {
-    $code = str_replace(['/usr/local/opnmgr/opnmgr_status.inc', '/usr/local/www/widgets/include/opnmanager_agent.inc'],
-                        ["{$src}/opnmgr_status.inc", "{$src}/opnmanager_agent.inc"], (string)file_get_contents("{$src}/{$file}"));
+    $code = str_replace(['/usr/local/opnmgr/opnmgr_status.php', '/usr/local/www/widgets/include/opnmanager_agent.inc'],
+                        ["{$src}/opnmgr_status.php", "{$src}/opnmanager_agent.inc"], (string)file_get_contents("{$src}/{$file}"));
     file_put_contents("{$dir}/render.php", $code);
     return (string)shell_exec(escapeshellarg(PHP_BINARY) . ' -d include_path=' . escapeshellarg($gui) . ' ' . escapeshellarg("{$dir}/render.php") . ' 2>&1');
 };
@@ -135,7 +135,7 @@ check('the page never shows the enrolment key', !str_contains($p, str_repeat('ab
 
 // Read-only by construction, and covered by its own pfSense privilege.
 $pageSrc = '';
-foreach (['opnmgr_status.inc', 'opnmanager_agent.widget.php', 'opnmanager_agent.inc', 'status_opnmanager_agent.php'] as $f) {
+foreach (['opnmgr_status.php', 'opnmanager_agent.widget.php', 'opnmanager_agent.inc', 'status_opnmanager_agent.php'] as $f) {
     $pageSrc .= (string)file_get_contents("{$src}/{$f}");
 }
 check('the page files write nothing and run nothing (no config write, exec, file writes, POST handling)',

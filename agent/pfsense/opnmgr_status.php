@@ -1,7 +1,7 @@
 <?php
 /*
  * OPNManager pfSense agent (1.0.5): the agent's status for the dashboard widget and Status > OPNManager Agent.
- * Installed as /usr/local/opnmgr/opnmgr_status.inc. Read-only: it reads the agent's own files and never changes
+ * Installed as /usr/local/opnmgr/opnmgr_status.php. Read-only: it reads the agent's own files and never changes
  * anything, config.xml included. Values are returned raw; the pages escape everything they print.
  */
 

@@ -130,7 +130,7 @@ privilege (`page-status-opnmanager-agent`); administrators have it through "All 
 | `/usr/local/etc/rc.d/opnmgr_agent.sh` | started at boot; runs the agent under `daemon(8) -f -r` |
 | `/usr/local/etc/opnmgr_agent.conf` | `SERVER_URL`, `VERIFY_SSL`, one-time `ENROLL_TOKEN` (0600) |
 | `/usr/local/etc/opnmanager_{hardware_id,api_key,api_secret}` | identity and credentials — same names as the OPNsense agent, so manager-side commands are shared |
-| `/usr/local/opnmgr/opnmgr_status.inc` | 1.0.5: reads the agent's state for the status page and widget |
+| `/usr/local/opnmgr/opnmgr_status.php` | 1.0.5: reads the agent's state for the status page and widget |
 | `/usr/local/www/status_opnmanager_agent.php`, `widgets/widgets/opnmanager_agent.widget.php`, `widgets/include/opnmanager_agent.inc` | 1.0.5: Status: OPNManager Agent page and dashboard widget (removed by `--uninstall`) |
 | `/var/db/opnmgr_agent/status` | 1.0.5: outcome of the last check-ins (times, consecutive failures, last error), `key=value`, parsed by the page, never sourced |
 | `/var/db/opnmgr/cpu_state.json` | 1.0.4: the previous `kern.cp_time` sample, so `health.cpu` is utilisation since the last check-in |
