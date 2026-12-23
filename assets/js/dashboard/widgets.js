@@ -175,10 +175,7 @@
     version: { label: 'OS version', sort: 'version', cell: function (r) {
       var v = h('span', { class: 'd-inline-flex align-items-center flex-wrap gap-1' }, r.version || '—');
       var m = updateMark(r); if (m) { v.appendChild(m); }
-      // 3.144.1: when the firewall last checked for updates, so "no update" can be trusted (or not).
-      var c = h('span', { class: 'sub d-block' }, 'checked ');
-      if (r.update_checked) { c.appendChild(timeEl(r.update_checked)); } else { c.textContent = 'never checked'; }
-      return h('span', null, v, c);
+      return v;
     } },
     wan: { label: 'WAN', cell: function (r) { return h('span', { class: 'font-monospace', text: r.wan || '—' }); } },
     health: { label: 'Health', sort: 'health', cell: function (r) {

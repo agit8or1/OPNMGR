@@ -443,9 +443,8 @@ T::ok(str_contains($wjs2, "ctx.state.cols.indexOf('version') < 0") && str_contai
 T::ok(preg_match("/var INV_DROP_ORDER = \[[^\]]*'version'/", $wjs2) !== 1, 'dashboard: the OS version column is never dropped to fit');
 T::ok(preg_match("/function updateMark\(r\) \{\s*if \(!r\.updates\) \{ return null; \}/", $wjs2) === 1, 'dashboard: no mark without an update');
 
-// 3.144.1: when each firewall last checked for updates, under its OS version; Last seen is never dropped to fit.
-T::ok(str_contains($wjs2, "'checked '") && str_contains($wjs2, 'r.update_checked') && str_contains($wjs2, "'never checked'"), 'dashboard: the OS version cell says when updates were last checked');
+// 3.144.1: Last seen is never dropped to fit. (3.144.2: the "checked" line under the OS version was removed on request.)
+T::ok(!str_contains($wjs2, 'r.update_checked'), 'dashboard: no last-update-check line under the OS version');
 T::ok(preg_match("/var INV_DROP_ORDER = \[[^\]]*'seen'/", $wjs2) !== 1, 'dashboard: Last seen is never dropped to fit');
-T::ok(str_contains((string)file_get_contents(TEST_ROOT . '/inc/dashboard/data.php'), "'update_checked' => dash_ts(\$r['last_update_check'])"), 'dashboard data: each row carries the last update check');
 
 exit(T::summary());
