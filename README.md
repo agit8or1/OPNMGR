@@ -710,3 +710,9 @@ MIT — see [LICENSE](LICENSE).
 <sub>OPNManager is an independent project. It is not affiliated with, endorsed by, or
 sponsored by Deciso B.V. or the OPNsense project. "OPNsense" is a registered trademark
 of Deciso B.V.</sub>
+
+## Security assurance
+
+[![Security checks](https://github.com/agit8or1/OPNMGR/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/agit8or1/OPNMGR/actions/workflows/ci.yml) [![Source security evidence](https://github.com/agit8or1/OPNMGR/actions/workflows/msz-source-evidence.yml/badge.svg?branch=main)](https://github.com/agit8or1/OPNMGR/actions/workflows/msz-source-evidence.yml) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/agit8or1/OPNMGR/badge)](https://scorecard.dev/viewer/?uri=github.com/agit8or1/OPNMGR)
+
+See the [secure development standard](SECURITY-ASSURANCE.md), [vulnerability disclosure policy](SECURITY.md), and [CI evidence](https://github.com/agit8or1/OPNMGR/actions). Workflow badges report actual runs, not a guarantee of security or certification. Source SBOMs and attestations apply to their identified source snapshot, not separate release binaries.
