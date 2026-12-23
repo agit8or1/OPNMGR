@@ -14,8 +14,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     echo json_encode(['success' => false, 'message' => 'Method not allowed']);
     exit;
 }
-$input = json_decode((string)file_get_contents('php://input'), true);
-$input = is_array($input) ? $input : $_POST;
+$input = json_decode((string)file_get_contents('php://input'), true);   // the dashboard sends JSON only
+$input = is_array($input) ? $input : [];
 if (!csrf_verify((string)($input['csrf'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '')))) {
     http_response_code(403);
     echo json_encode(['success' => false, 'message' => 'Invalid CSRF token']);

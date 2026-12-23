@@ -92,11 +92,14 @@ try {
 $profileState = [];
 $pushStates = [];
 try {
+    // One query for the fleet (perf_fleet_test: the statement count must not grow with the number of firewalls).
+    $stateBy = [];
+    if ($secRows) {
+        foreach (db()->query('SELECT firewall_id, template_id, compliance FROM policy_firewall_state WHERE firewall_id IN (' . implode(',', array_map(fn($r) => (int)$r['id'], $secRows)) . ')')
+                     ->fetchAll(PDO::FETCH_ASSOC) as $c) { $stateBy[(int)$c['firewall_id']][(int)$c['template_id']] = $c['compliance']; }
+    }
     foreach ($secRows as $r) {
-        if (!$r['profile']) { continue; }
-        $q = db()->prepare('SELECT compliance FROM policy_firewall_state WHERE firewall_id = ? AND template_id = ?');
-        $q->execute([(int)$r['id'], (int)$r['profile']['template_id']]);
-        $profileState[(int)$r['id']] = $q->fetchColumn() ?: null;
+        if ($r['profile']) { $profileState[(int)$r['id']] = $stateBy[(int)$r['id']][(int)$r['profile']['template_id']] ?? null; }
     }
     $tplOf = [];
     foreach ($secRows as $r) { if ($r['profile']) { $tplOf[(int)$r['id']] = [(int)$r['profile']['template_id']]; } }
