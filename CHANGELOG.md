@@ -6,6 +6,14 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.144.2
+**Released**: December 23, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.6
+
+### Changed
+- The "checked … ago" line under each firewall's OS version on the dashboard (3.144.1) is removed again, on request. The **Last seen** column stays always visible.
+
+---
+
 ## Version 3.144.1
 **Released**: December 23, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.6
 
