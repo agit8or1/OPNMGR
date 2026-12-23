@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-22'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'pfSense rule plans stable'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Agent 1.9.9 version refresh'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -20,7 +20,7 @@ if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'pfSense rule pla
 // source bump here tells every agent to fetch a package that does not exist.
 // inc/agent_version.php aliases LATEST_AGENT_VERSION to it; do not redefine it there.
 // scripts/check_versions.php enforces this against the released artifact.
-if (!defined('AGENT_VERSION')) { define('AGENT_VERSION', '1.9.8'); }
+if (!defined('AGENT_VERSION')) { define('AGENT_VERSION', '1.9.9'); }
 if (!defined('AGENT_VERSION_DATE')) { define('AGENT_VERSION_DATE', '2026-12-16'); }
 // Oldest manager that can serve AGENT_VERSION (1.8.2 sends Ookla results, which
 // 3.80.0 was the first to accept). Written into signed agent release records;

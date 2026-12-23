@@ -6,6 +6,15 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.141.2
+**Released**: December 22, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.4
+
+### Fixed
+- **OPNsense agent 1.9.9: the new version is reported right after an update.** Agent 1.9.8 cached the OPNsense version and refreshed it early only when the version file was newer than its stamp, but pkg installs files with the package's build time, so after an update the old version was reported for up to an hour (seen on a production firewall after 26.7.11p1 to p3). The version is now refreshed when the file's content changes (read with shell builtins, no extra process).
+- **Agent 1.9.9: "update available" no longer outlives the update.** The cached firmware check was dropped only for the legacy update request, not after an update installed through a queued command; it is now checked again whenever the package database changed after the cached check.
+
+---
+
 ## Version 3.141.1
 **Released**: December 22, 2026 | **Agent**: v1.9.8 | **pfSense agent**: v1.0.4
 

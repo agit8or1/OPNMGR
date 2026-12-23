@@ -1,5 +1,5 @@
 PLUGIN_NAME=		opnmanager-agent
-PLUGIN_VERSION=		1.9.8
+PLUGIN_VERSION=		1.9.9
 PLUGIN_COMMENT=		OPNManager Central Management Agent
 PLUGIN_MAINTAINER=	support@opnmanager.com
 

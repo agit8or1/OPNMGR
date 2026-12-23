@@ -25,7 +25,7 @@
 # POSSIBILITY OF SUCH DAMAGE.
 
 # OPNManager Agent - Centralized firewall management agent for OPNsense
-AGENT_VERSION="1.9.8"
+AGENT_VERSION="1.9.9"
 
 # Private state and scratch directory (1.9.2). Everything the agent writes lives here, root-only, instead of under
 # /tmp with fixed names: the agent runs as root, so a predictable /tmp path is one another local user can pre-create
@@ -478,15 +478,25 @@ get_opnsense_version() {
 
 OPNSENSE_VERSION=""
 OPNSENSE_VERSION_AT=0
+OPNSENSE_VERSION_SIG=""
 OPNSENSE_VERSION_STAMP="$AGENT_STATE_DIR/opnsense_version.stamp"
+# 1.9.9: the cached version is refreshed when the CONTENT of the version file changes. 1.9.8 compared its modification
+# time with a stamp, but pkg installs files with the package's build time (older than the stamp), so after an update
+# the old version was reported for up to an hour. The file is small JSON (version, hash, date) read with shell builtins,
+# no process; opnsense-version runs only when it changed or the hour is up.
 refresh_opnsense_version() {
-    if [ -n "$OPNSENSE_VERSION" ] && [ -f "$OPNSENSE_VERSION_STAMP" ] && ! file_newer "$OPNSENSE_VERSION_FILE" "$OPNSENSE_VERSION_STAMP" \
+    local sig="" _vl=""
+    if [ -f "$OPNSENSE_VERSION_FILE" ]; then
+        while IFS= read -r _vl || [ -n "$_vl" ]; do sig="$sig$_vl;"; done < "$OPNSENSE_VERSION_FILE" 2>/dev/null
+    fi
+    if [ -n "$OPNSENSE_VERSION" ] && [ -f "$OPNSENSE_VERSION_STAMP" ] && [ "$sig" = "$OPNSENSE_VERSION_SIG" ] \
        && [ $((NOW - OPNSENSE_VERSION_AT)) -lt 3600 ] && [ $((NOW - OPNSENSE_VERSION_AT)) -ge 0 ]; then
         return 0
     fi
     ( umask 077; echo "$$ $NOW" > "$OPNSENSE_VERSION_STAMP" ) 2>/dev/null
     OPNSENSE_VERSION=$(get_opnsense_version)
     OPNSENSE_VERSION_AT=$NOW
+    OPNSENSE_VERSION_SIG=$sig
 }
 
 # One snapshot of the interfaces, the routing table and the interface counters per check-in (1.9.8). The system
@@ -1167,7 +1177,11 @@ check_updates() {
         case "$at" in ''|*[!0-9]*) at=0 ;; esac
         case "$avail" in 0|1) ;; *) at=0 ;; esac
         case "$new" in *[!0-9A-Za-z._-]*) at=0 ;; esac
-        if [ "$ver" = "$cur" ] && [ $((NOW - at)) -lt "$UPDATE_CHECK_INTERVAL" ] && [ $((NOW - at)) -ge 0 ]; then
+        # 1.9.9: also checked again when the package database changed after the cached check (packages were installed
+        # or removed: an update through a queued command never removed this cache, so "update available" stayed up
+        # to an hour after the update had been installed).
+        if [ "$ver" = "$cur" ] && [ $((NOW - at)) -lt "$UPDATE_CHECK_INTERVAL" ] && [ $((NOW - at)) -ge 0 ] \
+           && ! file_newer "$PKG_DB_FILE" "$UPDATE_CHECK_CACHE"; then
             UPDATES_AVAIL=$avail
             NEW_VERSION=$new
             UPDATES_CHECKED_AT=$at

@@ -1,5 +1,15 @@
 [
     {
+        "version": "3.141.2",
+        "date": "2026-12-22",
+        "type": "patch",
+        "title": "Agent 1.9.9 version refresh",
+        "changes": [
+            "FIX: OPNsense agent 1.9.9 reports the new OPNsense version at the first check-in after an update (1.9.8 could show the old version for up to an hour, because pkg keeps the package's build time on the version file)",
+            "FIX: Agent 1.9.9 checks for firmware updates again as soon as packages were installed, so 'update available' no longer stays up to an hour after an update"
+        ]
+    },
+    {
         "version": "3.141.1",
         "date": "2026-12-22",
         "type": "patch",
