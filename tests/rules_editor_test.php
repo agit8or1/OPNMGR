@@ -328,6 +328,9 @@ T::ok($pap['ok'] && !$pap['blockers'] && $pap['change_count'] === 1 && re_count(
       && re_count($pap['xml'], "{$NP}/destination/any") === 1 && re_count($pap['xml'], "{$NP}/log") === 1 && re_x($pap['xml'], "{$NP}/descr") === 'LAN no telnet'
       && re_x($pap['xml'], "{$NP}/created/username") === 'OPNManager',
       'the plan adds it with a <tracker>, a <created> stamp and no XML attribute (pfSense drops them): ' . json_encode([$pap['errors'], $pap['blockers']]));
+sleep(1);   // a render one second later: approval re-renders the plan and compares it with the approved one
+T::ok(re_x($pap['xml'], "{$NP}/created/time") === $pt && re_plan($fwP, (int)$pa['deployment_id'])['xml'] === $pap['xml'],
+      'the plan renders the same every time: the <created> stamp is the tracker, not the clock (3.141.1: approval re-planned forever)');
 $porder = array_map(fn($n) => (string)(new DOMXPath($n->ownerDocument))->query('tracker', $n)->item(0)?->textContent, iterator_to_array((new DOMXPath(re_doc((string)$pap['xml'])))->query('/pfsense/filter/rule')));
 T::ok(array_search($pt, $porder, true) < array_search('1700000102', $porder, true), 'placed at the top of LAN, before "LAN to resolvers": ' . json_encode($porder));
 T::ok(re_c14n_without($pap['xml'], [$NP]) === re_c14n_without(policy_base_config($fwP)['xml'], []), 'nothing else in the pfSense configuration changed (C14N)');
