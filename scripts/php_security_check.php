@@ -13,7 +13,7 @@
  *   php scripts/php_security_check.php --cron          the daily job: --refresh, store, record the run
  *
  * Exit status: 0 green (verified and patched), 1 yellow (attention), 2 red (vulnerable or unsupported),
- * 3 gray (unable to verify), 4 the check itself failed. Read-only on the host: it never installs or restarts anything
+ * 3 gray (unable to verify), 4 the check itself failed (with --cron: 0 or 4; the verdict is recorded). Read-only on the host: it never installs or restarts anything
  * (deploy/opnmgr-php-remediate does, as root).
  */
 
@@ -40,11 +40,11 @@ if ($baselineFile !== null && (!is_file($baselineFile) || !str_ends_with($baseli
 }
 
 require_once __DIR__ . '/../inc/php_security/store.php';
+require_once __DIR__ . '/../inc/cron_runs.php';   // cron_run_exit(): plain exit() before cron_run_begin()
 if ($store) {
     require_once __DIR__ . '/../inc/bootstrap_agent.php';
     require_once __DIR__ . '/../inc/audit.php';
     if (isset($opts['cron'])) {
-        require_once __DIR__ . '/../inc/cron_runs.php';
         cron_run_begin('php_security_check');
     }
 }
@@ -64,8 +64,7 @@ try {
     $r = phpsec_run($opt, $store, isset($opts['cron']) ? 'daily' : 'cli');
 } catch (Throwable $e) {
     fwrite(STDERR, 'PHP security check failed: ' . $e->getMessage() . "\n");
-    if (isset($opts['cron'])) { cron_run_finish('php_security_check', false, 'check failed'); }
-    exit(4);
+    cron_run_exit(4, 'check failed');
 }
 if ($refresh !== null && $refresh['failed']) {
     $r['notes'][] = 'php.net release data could not be refreshed for ' . implode(', ', $refresh['failed']) . '; the last-known-good copy is used';
@@ -86,4 +85,6 @@ if (isset($opts['json'])) {
 if (isset($opts['cron'])) {
     cron_run_finish('php_security_check', true, $r['status'] . ': ' . mb_substr($r['summary'], 0, 150));
 }
-exit(['green' => 0, 'yellow' => 1, 'red' => 2, 'gray' => 3][$r['status']] ?? 4);
+// From cron the job succeeded when the check ran: the verdict is in the recorded message, the audit log and the
+// notification. A non-zero code would record a yellow host as a failed job.
+cron_run_exit(isset($opts['cron']) ? 0 : (['green' => 0, 'yellow' => 1, 'red' => 2, 'gray' => 3][$r['status']] ?? 4));
