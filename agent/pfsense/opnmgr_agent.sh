@@ -16,8 +16,10 @@
 # Status > OPNManager Agent page (/usr/local/www/status_opnmanager_agent.php) that the installer adds.
 # Speed test and latency (1.0.6): the manager's "run_speedtest ..." word (Ookla or iperf3, as the OPNsense agent) and
 # the round trip to the manager in every check-in (latency_stats). Until 1.0.6 the word ran as a shell command and failed.
+# Emergency blocks (1.0.7): pfSense empties the OPNMGR_EMERGENCY table on every filter reload (the table is an empty
+# host alias), so each check-in sets it to the unexpired entries of /var/db/opnmgr/emergency.list and drops expired ones.
 
-AGENT_VERSION="1.0.6"
+AGENT_VERSION="1.0.7"
 
 # Private scratch directory (1.0.2): command output and request headers live here, root-only, not under /tmp with
 # fixed names (a local user could pre-create those as symlinks and have root overwrite a file of their choosing).
@@ -278,6 +280,30 @@ run_speedtest() {
     fi
 }
 
+# Emergency blocks (1.0.7). The manager's emergency_block script records "VALUE EXPIRY id=N" lines in the list and adds
+# the value to the table; pfSense empties the table on every filter reload and at boot, and the OPNsense boot hook does
+# not exist here. So: make the table exactly the unexpired values in the list, and drop expired lines. Values are checked
+# (addresses and prefixes only). Nothing happens while the table is not loaded (no profile with emergency blocking).
+EMERGENCY_LIST="/var/db/opnmgr/emergency.list"
+emergency_reapply() {
+    [ -f "$EMERGENCY_LIST" ] || return 0
+    pfctl -t OPNMGR_EMERGENCY -T show >/dev/null 2>&1 || return 0
+    now=$(date +%s)
+    keep=$(agent_tmp) || return 0
+    awk -v now="$now" '$1 ~ /^[0-9a-fA-F.:]+\/[0-9]+$/ && $2 ~ /^[0-9]+$/ && ($2 == 0 || $2 > now) { print }' "$EMERGENCY_LIST" > "$keep"
+    awk '{ print $1 }' "$keep" | sort -u > "$keep.v"
+    if [ -s "$keep.v" ]; then
+        pfctl -t OPNMGR_EMERGENCY -T replace -f "$keep.v" >/dev/null 2>&1
+    else
+        pfctl -t OPNMGR_EMERGENCY -T flush >/dev/null 2>&1
+    fi
+    if ! cmp -s "$keep" "$EMERGENCY_LIST"; then
+        cat "$keep" > "$EMERGENCY_LIST"
+        log_message "Emergency list: expired entries removed"
+    fi
+    rm -f "$keep" "$keep.v"
+}
+
 run_queued_commands() {
     printf '%s' "$1" | "$PHP" -r '$d=json_decode(stream_get_contents(STDIN),true);
         foreach(($d["queued_commands"] ?? []) as $c){ echo (int)$c["id"], "|", base64_encode((string)$c["command"]), "\n"; }' 2>/dev/null \
@@ -353,6 +379,7 @@ main() {
             LAST_ERR_MSG=$(printf '%s' "${resp:-no reply from the manager}" | head -c 200 | tr -c '[:print:]' ' ')
         fi
         write_status
+        emergency_reapply
 
         sleep $((CHECKIN_INTERVAL + errors * 30))
     done

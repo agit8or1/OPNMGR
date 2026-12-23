@@ -26,6 +26,52 @@ require_once __DIR__ . '/net.php';
 require_once __DIR__ . '/reputation.php';
 require_once __DIR__ . '/feeds.php';
 
+if (!defined('EMERGENCY_PFSENSE_MIN_AGENT')) {
+    define('EMERGENCY_PFSENSE_MIN_AGENT', '1.0.7');
+}
+
+if (!function_exists('emergency_pfsense_agent_ok')) {
+    /** pfSense agent 1.0.7 re-applies the emergency list after filter reloads and reboots (3.146.0). */
+    function emergency_pfsense_agent_ok(string $version): bool
+    {
+        $v = preg_replace('/[^0-9.]/', '', $version);
+        return $v !== '' && version_compare($v, EMERGENCY_PFSENSE_MIN_AGENT, '>=');
+    }
+
+    /**
+     * Whether the emergency table and its block rules are in a configuration: [alias count, enabled block rules using it].
+     * OPNsense: an external alias and MVC rules. pfSense (3.146.0): a host alias and filter/rule with the alias as
+     * source or destination address.
+     * @return array{0:int, 1:int}
+     */
+    function emergency_table_deployed(DOMXPath $x, string $family): array
+    {
+        $rules = 0;
+        if ($family === 'pfsense') {
+            $alias = $x->query("/pfsense/aliases/alias[name='OPNMGR_EMERGENCY']")->length;
+            foreach ($x->query('/pfsense/filter/rule') as $r) {
+                $src = $x->query('source/address', $r)->item(0)?->textContent;
+                $dst = $x->query('destination/address', $r)->item(0)?->textContent;
+                if ($x->query('type', $r)->item(0)?->textContent === 'block' && $x->query('disabled', $r)->length === 0
+                    && ($src === 'OPNMGR_EMERGENCY' || $dst === 'OPNMGR_EMERGENCY')) {
+                    $rules++;
+                }
+            }
+            return [$alias, $rules];
+        }
+        $alias = $x->query("//OPNsense/Firewall/Alias/aliases/alias[name='OPNMGR_EMERGENCY' and type='external']")->length;
+        foreach ($x->query('//OPNsense/Firewall/Filter/rules/rule') as $r) {
+            $src = $x->query('source_net', $r)->item(0)?->textContent;
+            $dst = $x->query('destination_net', $r)->item(0)?->textContent;
+            if ($x->query('action', $r)->item(0)?->textContent === 'block' && $x->query('enabled', $r)->item(0)?->textContent === '1'
+                && ($src === 'OPNMGR_EMERGENCY' || $dst === 'OPNMGR_EMERGENCY')) {
+                $rules++;
+            }
+        }
+        return [$alias, $rules];
+    }
+}
+
 if (!function_exists('emergency_durations')) {
     /** Duration choices: key => seconds (null = permanent). */
     function emergency_durations(): array
@@ -56,8 +102,13 @@ if (!function_exists('emergency_durations')) {
     function emergency_firewall_ready(int $firewallId): array
     {
         $fw = platform_firewall($firewallId);
-        if (!$fw || platform_adapter($fw)->family() !== 'opnsense') {
-            return ['ready' => false, 'reason' => 'Emergency blocking needs a verified OPNsense firewall'];
+        $family = $fw ? platform_adapter($fw)->family() : '';
+        if (!in_array($family, ['opnsense', 'pfsense'], true)) {
+            return ['ready' => false, 'reason' => 'Emergency blocking needs a verified OPNsense or pfSense firewall'];
+        }
+        // 3.146.0: pfSense empties the table on every filter reload; agent 1.0.7 puts unexpired entries back each check-in.
+        if ($family === 'pfsense' && !emergency_pfsense_agent_ok((string)($fw['agent_version'] ?? ''))) {
+            return ['ready' => false, 'reason' => 'Emergency blocking needs pfSense agent ' . EMERGENCY_PFSENSE_MIN_AGENT . ' or later on this firewall'];
         }
         $base = policy_base_config($firewallId);
         if (!$base['ok']) {
@@ -65,18 +116,7 @@ if (!function_exists('emergency_durations')) {
         }
         $doc = policy_dom_load($base['xml']);
         $x = $doc ? new DOMXPath($doc) : null;
-        $alias = $x ? $x->query("//OPNsense/Firewall/Alias/aliases/alias[name='OPNMGR_EMERGENCY' and type='external']")->length : 0;
-        $rules = 0;
-        if ($x) {
-            foreach ($x->query('//OPNsense/Firewall/Filter/rules/rule') as $r) {
-                $src = $x->query('source_net', $r)->item(0)?->textContent;
-                $dst = $x->query('destination_net', $r)->item(0)?->textContent;
-                if ($x->query('action', $r)->item(0)?->textContent === 'block' && $x->query('enabled', $r)->item(0)?->textContent === '1'
-                    && ($src === 'OPNMGR_EMERGENCY' || $dst === 'OPNMGR_EMERGENCY')) {
-                    $rules++;
-                }
-            }
-        }
+        [$alias, $rules] = $x ? emergency_table_deployed($x, $family) : [0, 0];
         if (!$alias || !$rules) {
             return ['ready' => false, 'reason' => 'The emergency table is not deployed: assign a security profile with "Emergency blocking ready" (Standard or stronger) and deploy it'];
         }
@@ -204,14 +244,19 @@ EXPIRE;
     }
 
     /** The emergency_block script for one firewall. All values are validated before they reach here. */
-    function emergency_block_script(int $blockId, string $value, int $expiresEpoch): string
+    function emergency_block_script(int $blockId, string $value, int $expiresEpoch, string $family = 'opnsense'): string
     {
         if (!preg_match('#^[0-9a-fA-F.:]+/\d{1,3}$#', $value)) {
             throw new InvalidArgumentException('emergency value is not canonical');
         }
         $test = emergency_test_address($value);
-        $hook = emergency_boot_hook();
         $helper = emergency_expire_helper();
+        // OPNsense restores entries at boot from a syshook. pfSense has no syshook directory, and it empties the table on
+        // every filter reload as well: its agent (1.0.7) re-applies emergency.list and drops expired entries each check-in.
+        $restore = $family === 'pfsense'
+            ? '# pfSense: the agent re-applies this list after filter reloads and reboots (pfSense agent 1.0.7).'
+            : "cat > /usr/local/etc/rc.syshook.d/start/61-opnmgr-emergency <<'OPNMGR_HOOK'\n" . emergency_boot_hook()
+              . "\nOPNMGR_HOOK\nchmod 700 /usr/local/etc/rc.syshook.d/start/61-opnmgr-emergency";
         return <<<SCRIPT
 #!/bin/sh
 # OPNManager emergency block #{$blockId}
@@ -233,10 +278,7 @@ cat > /usr/local/opnmgr/emergency_expire.sh <<'OPNMGR_EXPIRE'
 {$helper}
 OPNMGR_EXPIRE
 chmod 700 /usr/local/opnmgr/emergency_expire.sh
-cat > /usr/local/etc/rc.syshook.d/start/61-opnmgr-emergency <<'OPNMGR_HOOK'
-{$hook}
-OPNMGR_HOOK
-chmod 700 /usr/local/etc/rc.syshook.d/start/61-opnmgr-emergency
+{$restore}
 { grep -v " \$IDF\\\$" "\$F" 2>/dev/null; echo "\$V \$EXP \$IDF"; } > "\$F.tmp" && mv "\$F.tmp" "\$F"
 /sbin/pfctl -t "\$T" -T add "\$V" >/dev/null 2>&1
 if [ "\$EXP" -ne 0 ]; then
@@ -459,7 +501,7 @@ SCRIPT;
             $cmdId = null;
             $detail = $f['reason'];
             if ($f['ready']) {
-                $q = queue_firewall_command((int)$f['id'], emergency_block_script($id, $pv['value'], $epoch),
+                $q = queue_firewall_command((int)$f['id'], emergency_block_script($id, $pv['value'], $epoch, (string)(platform_firewall((int)$f['id'])['platform_family'] ?? 'opnsense')),
                     sprintf('Emergency block %s (#%d)', $pv['value'], $id),
                     ['is_raw' => false, 'action' => 'emergency_block', 'risk' => 'HIGH', 'parameters' => ['block_id' => $id, 'value' => $pv['value']]]);
                 if ($q['ok']) {

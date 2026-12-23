@@ -467,4 +467,27 @@ sp_setting('policy_apply_lab_firewall_ids', '');
 db()->exec("DELETE t FROM policy_deployment_targets t WHERE t.firewall_id = {$fwP}");
 db()->prepare('DELETE FROM policy_assignments WHERE scope_type = "firewall" AND scope_id = ?')->execute([$fwP]);
 
+// ---------------------------------------------------------------------------------------------------------------------
+T::group('pfSense: which shipped profiles can be pushed (3.146.0)');
+// The emergency table now works on pfSense, so Standard plans there; Enhanced and stronger still need UPnP-off and DNS
+// filtering, which pfSense does not have built in.
+$_SESSION = $U['admin'];
+$pfx = file_get_contents("{$FIX}/pfsense-ce-2.7.2-synthetic.xml");
+$cPf = sp_customer('__sp_pf_');
+$fwPf = sp_fw($cPf, $pfx);
+db()->prepare("UPDATE firewalls SET platform_family = 'pfsense', platform_edition = 'community', platform_os_version = '2.9.2-RELEASE',
+                                 platform_probe = ?, agent_flavor = 'pfsense-agent', agent_version = '1.0.7' WHERE id = ?")
+    ->execute([json_encode(['pfsense_config_restore' => true]), $fwPf]);
+$std = sp_profile('standard');
+security_profile_publish($std);
+policy_variable_set('firewall', $fwPf, (int)security_profile_get($enh)['template_id'], 'management_sources', 'list:network', ['10.50.0.0/24']);
+$ps = sp_plan($fwPf, $std);
+T::ok(empty($ps['unsupported']) && !array_filter($ps['blockers'] ?? [], fn($b) => !str_starts_with($b, 'Preview only')) && !$ps['errors'],
+      'Standard plans on pfSense with nothing unsupported: ' . json_encode(array_merge($ps['errors'], $ps['blockers'] ?? [], array_column($ps['unsupported'] ?? [], 'key'))));
+T::ok(str_contains((string)$ps['xml'], '<name>OPNMGR_EMERGENCY</name>'), 'and it includes the emergency table');
+$pe = sp_plan($fwPf, $enh);
+$unsup = array_column($pe['unsupported'] ?? [], 'key');
+T::ok(in_array('sp_dns_filtering__dnsbl', $unsup, true) && !in_array('sp_emergency__table', $unsup, true),
+      'Enhanced is still blocked on pfSense by its OPNsense-only protections, not by the emergency table (' . implode(', ', $unsup) . ')');
+
 exit(T::summary());

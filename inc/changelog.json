@@ -1,5 +1,15 @@
 [
     {
+        "version": "3.146.0",
+        "date": "2026-12-23",
+        "type": "minor",
+        "title": "pfSense emergency blocking",
+        "changes": [
+            "NEW: emergency blocking on pfSense (pfSense agent 1.0.7): the table is an empty host alias, and the agent re-applies the unexpired entries after filter reloads and reboots. The Standard security profile can now be pushed to pfSense",
+            "CHANGE: Enhanced and stronger profiles still cannot be pushed to pfSense: UPnP-off and DNS filtering are OPNsense-only"
+        ]
+    },
+    {
         "version": "3.145.1",
         "date": "2026-12-23",
         "type": "patch",

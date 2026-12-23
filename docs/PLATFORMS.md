@@ -107,7 +107,7 @@ including whether `Config::restoreBackup()` exists). It is published held:
 the rollout gate (`scripts/agent_rollout.php`) must promote it before any
 firewall is offered it.
 
-### pfSense: `agent/pfsense/` (1.0.6)
+### pfSense: `agent/pfsense/` (1.0.7)
 
 Staged and signed like the OPNsense agent. First run on a real device on 2026-12-22: a pfSense CE 2.9.2 lab VM
 (roadmap `testing.pfsense_lab`). That run found the gaps fixed in 1.0.4:
@@ -122,6 +122,10 @@ They show whether the agent runs, the manager it reports to, enrolment, the last
 failure with the manager's reply, and the last 60 log lines. Both only read files; config.xml is not changed (pfSense
 lists every `widgets/widgets/*.widget.php` on its own, so no menu entry is written). The page is covered by its own
 privilege (`page-status-opnmanager-agent`); administrators have it through "All pages".
+
+**Emergency blocks (1.0.7).** pfSense empties the `OPNMGR_EMERGENCY` table (an empty host alias) on every filter
+reload and at boot. At each check-in the agent sets it to the unexpired entries of `/var/db/opnmgr/emergency.list` and
+drops expired lines; nothing happens while the table is not loaded (no profile with emergency blocking deployed).
 
 **Speed tests and latency (1.0.6).** The agent handles the manager's `run_speedtest` word itself, with the OPNsense
 agent's arguments and result format. Until 1.0.6 the word ran as a shell command, failed with "not found", and was
