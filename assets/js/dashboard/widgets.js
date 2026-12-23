@@ -175,7 +175,10 @@
     version: { label: 'OS version', sort: 'version', cell: function (r) {
       var v = h('span', { class: 'd-inline-flex align-items-center flex-wrap gap-1' }, r.version || '—');
       var m = updateMark(r); if (m) { v.appendChild(m); }
-      return v;
+      // 3.144.1: when the firewall last checked for updates, so "no update" can be trusted (or not).
+      var c = h('span', { class: 'sub d-block' }, 'checked ');
+      if (r.update_checked) { c.appendChild(timeEl(r.update_checked)); } else { c.textContent = 'never checked'; }
+      return h('span', null, v, c);
     } },
     wan: { label: 'WAN', cell: function (r) { return h('span', { class: 'font-monospace', text: r.wan || '—' }); } },
     health: { label: 'Health', sort: 'health', cell: function (r) {
@@ -321,7 +324,7 @@
   // table could still need a horizontal scroll. After rendering, the least important automatic columns are dropped,
   // in this order, until the table fits. Status, firewall, OS version and health are never dropped; columns the user
   // chose explicitly are never touched.
-  var INV_DROP_ORDER = ['alerts', 'drift', 'agent', 'backup', 'scan', 'site', 'platform', 'disk', 'memory', 'cpu', 'gateway', 'updates', 'vpn', 'seen', 'customer'];   // never dropped: status, firewall, security profile (3.133.0), OS version, health
+  var INV_DROP_ORDER = ['alerts', 'drift', 'agent', 'backup', 'scan', 'site', 'platform', 'disk', 'memory', 'cpu', 'gateway', 'updates', 'vpn', 'customer'];   // never dropped: status, firewall, security profile (3.133.0), OS version, health, last seen (3.144.1)
   function invFit(ctx, wrap, table, cols) {
     var chosen = (ctx.item.config && ctx.item.config.columns) || [];
     ctx.state.dropped = 0;

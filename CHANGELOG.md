@@ -6,6 +6,17 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.144.1
+**Released**: December 23, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.6
+
+### Added
+- **Last update check on the dashboard.** The firewall table shows, under each firewall's OS version, when it last checked for updates ("checked 2h ago", the exact time on hover), so "no update" can be judged by how recent the check is.
+
+### Changed
+- The **Last seen** column (the last check-in) is no longer among the columns hidden to make the table fit.
+
+---
+
 ## Version 3.144.0
 **Released**: December 23, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.6
 

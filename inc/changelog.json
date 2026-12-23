@@ -1,5 +1,15 @@
 [
     {
+        "version": "3.144.1",
+        "date": "2026-12-23",
+        "type": "patch",
+        "title": "Dashboard check times",
+        "changes": [
+            "NEW: the dashboard's firewall table shows when each firewall last checked for updates, under its OS version",
+            "CHANGE: the Last seen column (last check-in) is no longer hidden to make the table fit"
+        ]
+    },
+    {
         "version": "3.144.0",
         "date": "2026-12-23",
         "type": "minor",
