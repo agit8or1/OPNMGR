@@ -223,6 +223,11 @@ T::ok($s[$a1['id']]['reported'] && $s[$a1['id']]['packages'] === 2 && $s[$a1['id
 T::ok(!$s[$a2['id']]['reported'] && $s[$a2['id']]['not_reported'] === 'Not reported (agent 1.9.4 or later)', 'summary: an older agent is not reported, with why');
 T::ok($s[$a3['id']]['reported'] && $s[$a3['id']]['packages'] === 0 && $s[$a3['id']]['stale'], 'summary: a clean audit older than a day is stale');
 T::ok(str_contains($s[$pf['id']]['not_reported'], 'pfSense agent 1.0.3 or later'), 'summary: a pfSense firewall that has not reported says which pfSense agent reports packages (1.0.3)');
+// 3.144.0: fixable now (an update waiting on the firewall replaces the package) versus no fix released yet.
+T::eq([], $s[$a1['id']]['fixable'], 'summary: with no update waiting, nothing is fixable now');
+db()->prepare('INSERT INTO firewall_package_updates (firewall_id, name, current_version, new_version, checked_at) VALUES (?, "curl", "1", "9.9.9", NOW())')->execute([$a1['id']]);
+$s = vulns_summary([$a1['id']]);
+T::eq(['curl' => '9.9.9'], $s[$a1['id']]['fixable'], 'summary: a vulnerable package with an update waiting is fixable now, with the version');
 
 foreach (['admin', 'technician'] as $role) {
     db()->prepare('INSERT INTO users (username, password, role, is_active, totp_secret) VALUES (?, "x", ?, 1, "JBSWY3DPEHPK3PXP")')->execute(['__vt_' . $role . bin2hex(random_bytes(3)), $role]);
@@ -246,7 +251,8 @@ T::ok(isset($reg['sec_vulnerable_packages']) && $reg['sec_vulnerable_packages'][
       'the widget is registered, available, and needs security.view');
 T::ok(str_starts_with((string)$out['rows'][0]['cells']['state']['text'], '2 vulnerable') || str_starts_with((string)$out['rows'][0]['cells']['state']['text'], '1 vulnerable'),
       'vulnerable firewalls are listed first');
-T::ok(($by[$host($a1['id'])]['state']['text'] ?? '') === '2 vulnerable · 3 CVEs' && str_contains($by[$host($a1['id'])]['pk']['text'] ?? '', 'curl')
+T::ok(($by[$host($a1['id'])]['state']['text'] ?? '') === '2 vulnerable · 3 CVEs · 1 fixable now' && ($by[$host($a1['id'])]['state']['tone'] ?? '') === 'danger'
+      && str_contains($by[$host($a1['id'])]['pk']['text'] ?? '', 'curl')
       && str_contains($by[$host($a1['id'])]['state']['href'] ?? '', '#vulnerable-packages'), 'a vulnerable firewall: count, CVEs, packages, a link to its details');
 T::eq('Not reported (agent 1.9.4 or later)', $by[$host($a2['id'])]['state']['text'] ?? null, 'an older agent: not reported (agent 1.9.4 or later)');
 T::ok(($by[$host($a3['id'])]['state']['text'] ?? '') === 'None known' && str_contains($by[$host($a3['id'])]['at']['text'] ?? '', 'stale'), 'a clean audit: none known, marked stale when old');
@@ -264,6 +270,12 @@ $html = vulns_panel_html(['id' => $a1['id']]);
 T::ok(str_contains($html, 'curl') && str_contains($html, 'CVE-2099-00002') && str_contains($html, 'https://www.cve.org/CVERecord?id=CVE-2099-00002')
       && str_contains($html, 'vuxml.FreeBSD.org/freebsd/55555555'), 'the panel lists packages, advisories and CVEs with links');
 T::ok(!str_contains($html, '<img src=x') && str_contains($html, '&lt;img src=x onerror=alert(1)&gt;'), 'reported text is escaped');
+T::ok(str_contains($html, 'Update to 9.9.9') && str_contains($html, 'No fix yet') && str_contains($html, '1 can be fixed now'), 'the panel says which package an update fixes and which have no fix yet');
+db()->prepare('DELETE FROM firewall_package_updates WHERE firewall_id = ?')->execute([$a1['id']]);
+$noFix = vulns_panel_html(['id' => $a1['id']]);
+T::ok(str_contains($noFix, 'None has a fixed package yet') && str_contains($noFix, 'tone-warning'), 'with nothing to install, it says so in amber, not red');
+$sc0 = call_endpoint('security_center.php', ['method' => 'GET', 'session' => $U['admin']]);
+T::ok(str_contains($sc0['body'], 'no fix released yet'), 'the Security Center says no fix is released yet');
 T::ok(str_contains(vulns_panel_html(['id' => $a2['id']]), 'Not reported (agent 1.9.4 or later)'), 'an older agent: not reported (agent 1.9.4 or later)');
 T::ok(str_contains(vulns_panel_html(['id' => $a3['id']]), 'None known') && str_contains(vulns_panel_html(['id' => $a3['id']]), 'Stale'), 'a clean, stale audit says so');
 

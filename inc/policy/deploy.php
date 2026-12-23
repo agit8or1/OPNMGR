@@ -912,14 +912,14 @@ if (!function_exists('policy_replan_target')) {
             $blockers = array_values(array_filter($blockers, fn($b) => !str_starts_with($b, 'Preview only:')));
         }
         $plan = $p['plan'];
-        $status = $blockers ? 'blocked' : ((int)$plan['change_count'] === 0 && $t['ha_role'] !== 'secondary_verify' ? 'skipped' : 'planned');
+        $status = $blockers ? 'blocked' : ((int)($plan['change_count'] ?? 0) === 0 && $t['ha_role'] !== 'secondary_verify' ? 'skipped' : 'planned');
         $old = json_decode((string)$t['plan_json'], true) ?: [];
         policy_target_update($targetId, [
             'status' => $status, 'approvable' => (!$blockers && $plan['ok'] && $status === 'planned') ? 1 : 0,
             'base_backup_id' => $base['backup']['id'] ?? null, 'base_fingerprint' => $plan['base_fingerprint'],
             'plan_hash' => $plan['plan_hash'], 'artifact_sha256' => $plan['artifact_sha256'],
             'plan_json' => json_encode($plan + ['ha_primary' => $old['ha_primary'] ?? null], JSON_UNESCAPED_SLASHES),
-            'change_count' => (int)$plan['change_count'], 'blockers' => $blockers ? json_encode($blockers) : null,
+            'change_count' => (int)($plan['change_count'] ?? 0), 'blockers' => $blockers ? json_encode($blockers) : null,
             'detail' => $status === 'skipped' ? 'No changes: the firewall already matches this revision' : 'Plan refreshed',
         ]);
         // Whoever re-plans a target shaped what gets approved: they count as a planner for two-person approval.

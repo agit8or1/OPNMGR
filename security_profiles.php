@@ -43,6 +43,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 [$notice, $noticeType] = $r['ok'] ? ['Enhanced is published. Choose where to deploy it below.', 'success']
                                                   : [implode(' ', (array)($r['errors'] ?? [$r['error'] ?? 'Not published'])), 'danger'];
                 break;
+            case 'push_firewall':
+                // 3.144.0: Push from wherever a firewall's profile is shown; back to that page, which shows the progress.
+                $pfw = (int)($_POST['firewall_id'] ?? 0);
+                if (!scope_can_firewall($pfw)) { [$notice, $noticeType] = ['Firewall not found', 'danger']; break; }
+                if (!security_profile_can_push()) { [$notice, $noticeType] = ['Your role does not permit approving and pushing changes.', 'danger']; break; }
+                $pr = security_profile_push_firewall($pfw);
+                $ret = (string)($_POST['return'] ?? '');
+                $ret = preg_match('~^/(?!/)[A-Za-z0-9_./?=&#%-]*$~', $ret) ? $ret : '/firewall_details.php?id=' . $pfw . '#security';
+                if ($pr['ok']) { header('Location: ' . $ret); exit; }
+                if ($pr['deployment_id']) { header('Location: /policy_deploy.php?id=' . $pr['deployment_id']); exit; }
+                [$notice, $noticeType] = [$pr['error'], 'danger'];
+                break;
             case 'remove_firewall':
                 // 3.134.0: from the firewall's Security tab. Stops the profile applying there and plans its removal.
                 $rfw = (int)($_POST['firewall_id'] ?? 0);
@@ -78,11 +90,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (!$errors && !$fws) { $errors[] = 'Choose a customer with firewalls, or firewalls'; }
                 if (!$errors) {
                     $d = security_profile_deploy($pid, $fws);
-                    if ($d['ok'] && ($_POST['then'] ?? '') === 'push' && count($fws) === 1 && can('template.approve') && can('template.apply')) {
+                    if ($d['ok'] && ($_POST['then'] ?? '') === 'push' && security_profile_can_push()) {
                         // 3.143.0: "Push profile" on the firewall page: push as soon as the plan is ready, and stay on the firewall.
+                        // 3.144.0: also from this wizard, for any number of firewalls (the plan page shows the progress).
                         $pr = policy_push_when_ready_request((int)$d['id']);
-                        if ($pr['ok']) { header('Location: /firewall_details.php?id=' . $fws[0] . '#security'); exit; }
-                        header('Location: /policy_deploy.php?id=' . $d['id'] . '&push_refused=1'); exit;   // two-person, scope: the plan page explains
+                        if ($pr['ok'] && count($fws) === 1 && empty($_POST['from_wizard'])) { header('Location: /firewall_details.php?id=' . $fws[0] . '#security'); exit; }
+                        header('Location: /policy_deploy.php?id=' . $d['id'] . ($pr['ok'] ? '' : '&push_refused=1')); exit;   // two-person, scope: the plan page explains
                     }
                     if ($d['ok']) { policy_deployment_request_fresh_backups((int)$d['id']); header('Location: /policy_deploy.php?id=' . $d['id']); exit; }
                     $errors[] = $d['error'];
@@ -167,7 +180,7 @@ include __DIR__ . '/inc/header.php';
   <div class="col-lg-7">
     <form method="post" class="card card-body vstack gap-3" aria-labelledby="wiz-title" id="deploy">
       <h2 class="section-title mb-0" id="wiz-title">Deploy a profile</h2>
-      <input type="hidden" name="csrf" value="<?= $h($csrf) ?>"><input type="hidden" name="action" value="deploy">
+      <input type="hidden" name="csrf" value="<?= $h($csrf) ?>"><input type="hidden" name="action" value="deploy"><input type="hidden" name="from_wizard" value="1">
       <?php if (!array_filter($profiles, fn($p) => $p['published_revision'])): ?>
       <p class="mb-2 small">No profile is published yet. Publish the recommended one (Enhanced) to deploy it now, or open any profile, review it and publish it.</p>
       </form>
@@ -189,8 +202,15 @@ include __DIR__ . '/inc/header.php';
           <select class="form-select" id="wiz-fws" name="firewall_ids[]" multiple size="4">
             <?php $pre = (int)($_GET['firewall'] ?? 0); foreach ($firewalls as $f): ?><option value="<?= (int)$f['id'] ?>" <?= $pre === (int)$f['id'] ? 'selected' : '' ?>><?= $h(($f['customer_name'] ? $f['customer_name'] . ' / ' : '') . $f['hostname']) ?></option><?php endforeach; ?></select></div>
       </div>
-      <div><button class="btn btn-primary"><i class="fas fa-eye" aria-hidden="true"></i>3. View plan</button>
-        <span class="small text-muted ms-2">Assigns the profile and shows the plan: every change, with the safety checks. Nothing changes until you press Push plan.</span></div>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <?php if (security_profile_can_push()): ?>
+        <button class="btn btn-primary" name="then" value="push" data-confirm="Assign the profile and push it? OPNManager gets a fresh backup of each firewall, builds the plans and pushes them as soon as they are ready, one firewall at a time. A plan with a blocker is not pushed. Each firewall takes a backup first and rolls back on its own if it stops checking in." data-confirm-label="Push"><i class="fas fa-paper-plane" aria-hidden="true"></i>3. Push</button>
+        <button class="btn btn-outline-secondary"><i class="fas fa-eye" aria-hidden="true"></i>View plan first</button>
+        <span class="small text-muted">Push assigns the profile and pushes it as soon as a fresh backup has arrived (usually a few minutes). View plan first shows every change before anything is pushed.</span>
+        <?php else: ?>
+        <button class="btn btn-primary"><i class="fas fa-eye" aria-hidden="true"></i>3. View plan</button>
+        <span class="small text-muted">Assigns the profile and shows the plan: every change, with the safety checks. Nothing changes until it is pushed.</span>
+        <?php endif; ?></div>
       <?php endif; ?>
     </form>
   </div>

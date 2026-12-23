@@ -34,6 +34,11 @@ if (!function_exists('policy_target_fresh_backup')) {
         if (!in_array($t['status'], ['stale', 'blocked', 'planned'], true)) {
             return false;
         }
+        // 3.144.0: only while the deployment is still planned. Opening a stopped or cancelled deployment re-planned its
+        // blocked targets (and logged a warning for a plan with errors).
+        if (isset($t['deployment_status']) && $t['deployment_status'] !== 'planned') {
+            return false;
+        }
         $base = policy_base_config((int)$t['firewall_id']);
         $newest = (int)($base['backup']['id'] ?? 0);
         if (!$base['ok'] || $newest <= (int)$t['base_backup_id']) {
@@ -364,6 +369,16 @@ if (!function_exists('policy_push_when_ready_request')) {
                 continue;
             }
             if ($t['status'] !== 'planned' || (int)$t['approvable'] !== 1) {
+                // A blocker may have been fixed since the plan was built (a value set, changes allowed): re-plan once
+                // against the fresh backup before calling it real (3.144.0).
+                policy_replan_target((int)$t['id']);
+                $t = policy_target_get((int)$t['id']) ?? $t;
+            }
+            if ($t['status'] === 'skipped') {
+                $work--;
+                continue;
+            }
+            if ($t['status'] !== 'planned' || (int)$t['approvable'] !== 1) {
                 return 'Not pushed: ' . rtrim(policy_push_when_ready_target_blocker($t), '. ') . '. Open the plan to see it.';
             }
         }
@@ -404,5 +419,46 @@ if (!function_exists('policy_push_when_ready_request')) {
                 $GLOBALS['OPNMGR_SCOPE_CACHE'] = [];
             }
         }
+    }
+}
+
+if (!function_exists('policy_push_revision_to_firewall')) {
+    /**
+     * Push one published revision to one firewall from wherever it is referenced (3.144.0): Security Center, Policy
+     * compliance, the dashboard, the firewall page. A push already on its way is reported, not repeated; a planned
+     * single-firewall deployment of the same revision is reused, so repeated clicks do not pile up plans; otherwise a
+     * new one is planned. Then policy_push_when_ready_request(): the same approval, backup, check and rollback as Push
+     * plan, and never with a blocker. Callers check template.approve and template.apply and the firewall's scope.
+     *
+     * @return array{ok:bool, error:string, deployment_id:int, msg?:string, pushed?:bool}
+     */
+    function policy_push_revision_to_firewall(int $revisionId, int $firewallId, string $notes = ''): array {
+        $rev = policy_revision_get($revisionId);
+        if (!$rev || $rev['status'] !== 'published') {
+            return ['ok' => false, 'error' => 'Only a published revision can be pushed', 'deployment_id' => 0];
+        }
+        $q = db()->prepare("SELECT d.id, d.status FROM policy_deployments d JOIN policy_deployment_targets t ON t.deployment_id = d.id
+                             WHERE t.firewall_id = ? AND d.template_id = ? AND d.mode = 'apply'
+                               AND (d.status IN ('approved', 'running') OR (d.status = 'planned' AND d.push_when_ready_user_id IS NOT NULL))
+                             ORDER BY d.id DESC LIMIT 1");
+        $q->execute([$firewallId, (int)$rev['template_id']]);
+        if ($busy = $q->fetch(PDO::FETCH_ASSOC)) {
+            return ['ok' => true, 'error' => '', 'deployment_id' => (int)$busy['id'], 'pushed' => $busy['status'] !== 'planned',
+                    'msg' => 'Already being pushed (deployment #' . (int)$busy['id'] . ').'];
+        }
+        $q = db()->prepare("SELECT d.id FROM policy_deployments d WHERE d.status = 'planned' AND d.mode = 'apply' AND d.revision_id = ?
+                               AND (SELECT COUNT(*) FROM policy_deployment_targets t WHERE t.deployment_id = d.id) = 1
+                               AND EXISTS (SELECT 1 FROM policy_deployment_targets t WHERE t.deployment_id = d.id AND t.firewall_id = ?)
+                             ORDER BY d.id DESC LIMIT 1");
+        $q->execute([$revisionId, $firewallId]);
+        $depId = (int)($q->fetchColumn() ?: 0);
+        if ($depId === 0) {
+            $d = policy_deployment_create($revisionId, [$firewallId], $notes);
+            if (!$d['ok']) {
+                return ['ok' => false, 'error' => $d['error'], 'deployment_id' => 0];
+            }
+            $depId = (int)$d['id'];
+        }
+        return policy_push_when_ready_request($depId) + ['deployment_id' => $depId];
     }
 }

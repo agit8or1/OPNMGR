@@ -245,4 +245,27 @@ $page = (string)file_get_contents(TEST_ROOT . '/security_exposure.php');
 T::ok(str_contains($page, 'Published services') && str_contains($page, '/security_geo.php?') && str_contains($page, "can('template.manage')"),
       'the exposure page lists the services and offers prefilled country or VPN-only restrictions to those who may save them');
 
+// ---------------------------------------------------------------------------------------------------------------------
+T::group('Automatic assessment is off by default; Assess now always works (3.144.0)');
+$autoWas = db()->query("SELECT value FROM settings WHERE name = 'exposure_auto_assess'")->fetchColumn();
+db()->exec("DELETE FROM settings WHERE name = 'exposure_auto_assess'");
+T::ok(!exposure_auto_enabled(), 'off unless an administrator turns it on');
+$cron = fn() => (string)shell_exec('DB_NAME=' . escapeshellarg((string)getenv('DB_NAME')) . ' ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(TEST_ROOT . '/cron/exposure_assess.php') . ' 2>&1');
+$before = (int)db()->query('SELECT COUNT(*) FROM exposure_assessments')->fetchColumn();
+$out = $cron();
+T::ok(str_contains($out, 'skipped: automatic assessment is off') && (int)db()->query('SELECT COUNT(*) FROM exposure_assessments')->fetchColumn() === $before,
+      'the scheduled job assesses nothing while it is off, and says so (' . trim($out) . ')');
+$pg = call_endpoint('security_exposure.php', ['method' => 'GET', 'session' => $U['admin']]);
+T::ok(str_contains($pg['body'], 'Automatic assessment:') && str_contains($pg['body'], '>Off<') && str_contains($pg['body'], 'Turn automatic on') && str_contains($pg['body'], 'Assess now'),
+      'the page shows it is off, with Assess now and a switch');
+call_endpoint('security_exposure.php', ['method' => 'POST', 'session' => $U['technician'], 'post' => ['csrf' => str_repeat('x', 64), 'action' => 'auto', 'on' => '1']]);
+T::ok(!exposure_auto_enabled(), 'only administrators (security.manage) turn it on');
+$pgOn = call_endpoint('security_exposure.php', ['method' => 'POST', 'session' => $U['admin'], 'post' => ['csrf' => str_repeat('x', 64), 'action' => 'auto', 'on' => '1']]);
+T::ok(exposure_auto_enabled() && str_contains($pgOn['body'], 'every 6 hours'), 'an administrator turns it on');
+$out = $cron();
+T::ok(str_contains($out, 'assessed ') && (int)db()->query('SELECT COUNT(*) FROM exposure_assessments')->fetchColumn() > $before, 'when on, the scheduled job assesses (' . trim($out) . ')');
+exposure_set_auto(false);
+T::ok(!exposure_auto_enabled(), 'and off again');
+if ($autoWas !== false) { db()->prepare("UPDATE settings SET value = ? WHERE name = 'exposure_auto_assess'")->execute([$autoWas]); } else { db()->exec("DELETE FROM settings WHERE name = 'exposure_auto_assess'"); }
+
 exit(T::summary());

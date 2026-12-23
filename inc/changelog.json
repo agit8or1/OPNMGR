@@ -1,5 +1,17 @@
 [
     {
+        "version": "3.144.0",
+        "date": "2026-12-23",
+        "type": "minor",
+        "title": "Push from anywhere",
+        "changes": [
+            "NEW: Push a firewall's security profile from the Security Center, Policy compliance, the dashboard and the Security profiles wizard, wherever it is not applied yet or has drifted. It gets a fresh backup and pushes as soon as the plan is ready; a push in progress shows as a pulsing Pushing badge",
+            "CHANGE: vulnerable packages say which an update waiting on the firewall fixes now, and which have no fixed package released yet (amber instead of red)",
+            "CHANGE: automatic exposure assessment is off unless an administrator turns it on (Security > Exposure); Assess now always works",
+            "FIX: pressing Push after fixing a blocker re-plans instead of reporting the old blocker; opening a stopped deployment no longer re-plans it"
+        ]
+    },
+    {
         "version": "3.143.1",
         "date": "2026-12-23",
         "type": "patch",

@@ -52,6 +52,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 require_permission('template.approve');
                 $out = policy_push_when_ready_request($depId);
                 break;
+            case 'push_firewall_revision':
+                // 3.144.0: Push from Policy compliance (or any page that names a firewall and a revision); back to that page.
+                require_permission('template.apply');
+                require_permission('template.approve');
+                $pfw = (int)($_POST['firewall_id'] ?? 0);
+                $out = scope_can_firewall($pfw) ? policy_push_revision_to_firewall((int)($_POST['revision_id'] ?? 0), $pfw, 'Pushed from ' . substr((string)($_POST['from'] ?? 'compliance'), 0, 40))
+                                                : ['ok' => false, 'error' => 'Firewall not found', 'deployment_id' => 0];
+                $ret = (string)($_POST['return'] ?? '');
+                if ($out['ok'] && preg_match('~^/(?!/)[A-Za-z0-9_./?=&#%-]*$~', $ret)) { header('Location: ' . $ret); exit; }
+                if (!empty($out['deployment_id'])) { header('Location: policy_deploy.php?id=' . (int)$out['deployment_id']); exit; }
+                break;
             case 'push_when_ready_cancel':
                 require_permission('template.apply');
                 $pd = policy_deployment_get($depId);

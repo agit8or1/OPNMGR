@@ -602,7 +602,7 @@ if (!function_exists('dashboard_data')) {
                 if (!$p) { $out[$fid] = null; continue; }
                 $st = $state[$fid][(int)$p['template_id']] ?? 'unknown';
                 [$label, $tone] = $labels[$st] ?? ['Not evaluated yet', 'neutral'];
-                $out[$fid] = ['id' => (int)$p['id'], 'name' => (string)$p['name'], 'state' => $st, 'label' => $label, 'tone' => $tone];
+                $out[$fid] = ['id' => (int)$p['id'], 'name' => (string)$p['name'], 'state' => $st, 'label' => $label, 'tone' => $tone] + ($push ??= security_profile_dashboard_push($map, $state))[$fid];   // 3.144.0: Push
             }
         } catch (Throwable $e) {
             error_log('dashboard inventory profiles: ' . $e->getMessage());
@@ -1362,8 +1362,8 @@ if (!function_exists('dashboard_data')) {
             $names = implode(', ', array_slice($v['names'], 0, 4)) . ($v['packages'] > 4 ? ' +' . ($v['packages'] - 4) . ' more' : '');
             $rows[] = ['sort' => [1, -$v['kev'], -$v['packages'], $r['hostname']], 'cells' => [
                 'fw' => dash_fw_cell($r),
-                'state' => dash_cell($v['packages'] . ' vulnerable' . ($v['cves'] ? ' · ' . $v['cves'] . ' CVE' . ($v['cves'] === 1 ? '' : 's') : '')
-                                     . ($v['kev'] ? ' · ' . $v['kev'] . ' known exploited' : ''), 'danger', $href),
+                'state' => dash_cell($v['packages'] . ' vulnerable' . ($v['cves'] ? ' · ' . $v['cves'] . ' CVE' . ($v['cves'] === 1 ? '' : 's') : '')   // 3.144.0: fixable or not
+                                     . ($v['kev'] ? ' · ' . $v['kev'] . ' known exploited' : '') . vulns_fix_suffix($v), ($v['fixable'] || $v['kev']) ? 'danger' : 'warning', $href),
                 'pk' => dash_cell($names), 'at' => dash_cell($at, $v['stale'] ? 'warning' : null)]];
         }
         usort($rows, fn($a, $b) => $a['sort'] <=> $b['sort']);
