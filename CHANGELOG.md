@@ -6,6 +6,14 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.145.0
+**Released**: December 23, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.6
+
+### Fixed
+- **A push to an OPNsense firewall no longer cuts its agent off.** On 2026-12-22 an IP reputation push to a production OPNsense 26.7 firewall applied cleanly, but every agent check-in afterwards timed out until the firewall's recovery timer reverted the push 15 minutes later. The firewall's own logs show the cause: the management guard's outbound rule (`opnmgr_mgmt_guard__out`, floating and quick on every interface, from the firewall itself to the manager), added to protect exactly that path, took the firewall's own traffic to the manager away from OPNsense's built-in rule (`pass out route-to (wan gateway) from (wan) … allow-opts`). Pings still answered, but HTTPS to the manager never connected. LAN traffic was not affected. The outbound guard rule is removed. The agent's check-ins are the firewall's own traffic, which the platform's built-in rule already passes and which only outbound rules can match, so a plan with a block rule applied outbound to any destination is now refused. The inbound guard (the manager can always reach the firewall) stays. Every security profile and the IP reputation template only block inbound, so they plan as before, without the outbound rule. Not yet confirmed by a push to a real OPNsense firewall.
+
+---
+
 ## Version 3.144.2
 **Released**: December 23, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.6
 

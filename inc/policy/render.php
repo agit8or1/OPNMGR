@@ -1863,12 +1863,18 @@ if (!function_exists('policy_management_guard_objects')) {
      * The management guard (3.134.0): the agent and the manager must never be cut off by a rule OPNManager puts on a
      * firewall, so that a bad policy can always be undone from here.
      *
-     * When a template's objects contain any rule that is not a pass, two rules are put first in the template's block:
+     * When a template's objects contain any rule that is not a pass, one rule is put first in the template's block:
      *   in   pass quick, every interface, from the manager's addresses to the firewall itself, any protocol and port
-     *   out  pass quick, every interface, from the firewall itself to the manager's addresses, any protocol and port
-     * both floating with quick, ahead of every block rule of the template (top position, first), with an alias of the
+     * floating with quick, ahead of every block rule of the template (top position, first), with an alias of the
      * manager's addresses (setting policy_manager_source_ips). The plan-time check (policy_plan_management_path) still
      * refuses a block rule that could match the manager: the guard is the second layer, not a reason to relax the first.
+     *
+     * 3.145.0: there is no longer an "out" rule (firewall itself -> manager). It broke what it was meant to protect: on
+     * fw48 (OPNsense 26.7, push #8, 2026-12-22) it took over the firewall's own traffic to the manager from OPNsense's
+     * built-in "pass out route-to (wan gw) from (wan) ... allow-opts" rule, and every agent check-in (TCP 443) timed out
+     * while ICMP still answered, until the firewall's recovery timer reverted the push 15 minutes later. Traffic the
+     * firewall originates is already passed by the platform's own rule and is only ever matched by outbound rules, so
+     * instead policy_plan_management_path refuses any block rule that applies outbound to any destination.
      * A removal ('remove' mode) has no objects, so nothing is guarded or kept: the guard goes with the template.
      *
      * @param list<array> $objects
@@ -1907,10 +1913,27 @@ if (!function_exists('policy_management_guard_objects')) {
              'content' => $ips, 'description' => 'OPNManager management guard: the manager\'s addresses'],
             $base + ['key' => 'opnmgr_mgmt_guard__in', 'direction' => 'in', 'source' => $alias, 'destination' => 'self',
                      'description' => 'OPNManager management guard: the manager can always reach this firewall'],
-            $base + ['key' => 'opnmgr_mgmt_guard__out', 'direction' => 'out', 'source' => 'self', 'destination' => $alias,
-                     'description' => 'OPNManager management guard: the agent can always reach the manager'],
         ];
         return array_merge($guard, $objects);
+    }
+}
+
+if (!function_exists('policy_rule_blocks_own_traffic')) {
+    /**
+     * 3.145.0: a block applied outbound also sees the firewall's own traffic (the agent's check-ins), so one aimed at
+     * any destination could cut the agent off. There is no outbound guard rule any more (it broke fw48's check-ins on
+     * 2026-12-22), so policy_plan_management_path refuses such a rule instead.
+     */
+    function policy_rule_blocks_own_traffic(array $o, callable $portsHit): bool {
+        return ($o['direction'] ?? 'in') !== 'in' && in_array($o['destination'], ['any', ''], true)
+            && ($o['destination_port'] === '' || $portsHit($o['destination_port']));
+    }
+
+    /** Whether a block rule could stop traffic to the manager at $ip: aimed at it, or (3.145.0) outbound to anything. */
+    function policy_rule_blocks_manager_outbound(array $o, string $ip, callable $matches, callable $portsHit): bool {
+        $aimed = $o['destination'] !== 'self' && $o['destination'] !== 'any' && $matches($o['destination'], $ip)
+                 && ($o['destination_port'] === '' || $portsHit($o['destination_port']));
+        return $aimed || policy_rule_blocks_own_traffic($o, $portsHit);
     }
 }
 
@@ -1983,8 +2006,7 @@ if (!function_exists('policy_plan_management_path')) {
                     foreach ($o['mgmt_sources'] as $src) { if (policy_ip_in($ip, $src)) { $covered = true; } }
                     $inbound = !$covered;
                 }
-                $outbound = $o['destination'] !== 'self' && $o['destination'] !== 'any' && $matches($o['destination'], $ip)
-                            && ($o['destination_port'] === '' || $portsHit($o['destination_port']));
+                $outbound = policy_rule_blocks_manager_outbound($o, $ip, $matches, $portsHit);
                 if ($inbound || $outbound) {
                     $plan['blockers'][] = sprintf('Rule %s would block the management path %s the manager (%s). '
                         . 'Narrow the rule or add an explicit allow for the manager first.',

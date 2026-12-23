@@ -108,7 +108,7 @@ foreach ($fixtures as $file => [$family, $lan, $dialect]) {
     T::ok($p['change_count'] >= 10, "semantic changes listed ({$p['change_count']})");
     $ops = array_count_values(array_map(fn($c) => "{$c['op']}:{$c['kind']}", $p['changes']));
     T::eq(5, $ops['create:alias'] ?? 0, 'five aliases created (two template, two management, the management guard\'s manager hosts)');
-    T::eq(6, $ops['create:rule'] ?? 0, 'six rules created (four template, two management guard)');
+    T::eq(5, $ops['create:rule'] ?? 0, 'five rules created (four template, one management guard: 3.145.0 has no outbound guard rule)');
     T::eq($dialect, $p['dialect']['rules'], "rules are written to the {$dialect} section");
     T::ok($p['xml'] !== null && hash('sha256', $p['xml']) === $p['artifact_sha256'], 'artifact sha256 is of the rendered bytes');
     T::eq($p['plan_hash'], policy_plan($xml, $ctx)['plan_hash'], 'planning is deterministic (same plan hash twice)');
@@ -131,7 +131,7 @@ foreach ($fixtures as $file => [$family, $lan, $dialect]) {
 
     $order = rt_rule_order($p['xml'], $dialect);
     $managedIdx = array_keys(array_filter($order, fn($o) => str_starts_with($o, 'T7:')));
-    T::eq(['T7:opnmgr_mgmt_guard__in', 'T7:opnmgr_mgmt_guard__out', 'T7:allow_web', 'T7:mgmt__allow', 'T7:mgmt__block'], array_slice($order, 0, 5),
+    T::eq(['T7:opnmgr_mgmt_guard__in', 'T7:allow_web', 'T7:mgmt__allow', 'T7:mgmt__block'], array_slice($order, 0, 4),
           'the management guard leads the section, then the top rules in template order');
     // 3.134.0: the management guard. The agent and the manager are never cut off by a template that blocks anything.
     $g = [];
@@ -141,11 +141,12 @@ foreach ($fixtures as $file => [$family, $lan, $dialect]) {
     $xmlOut = (string)$p['xml'];
     T::ok(isset($g['opnmgr_mgmt_guard__hosts']) && str_contains($xmlOut, 'OPNMGR_MGR_T7') && str_contains($xmlOut, '10.50.0.5'),
           'guard: an alias of the manager\'s addresses');
-    T::ok(($gin['action'] ?? $gin['type'] ?? '') === 'pass' && ($gout['action'] ?? $gout['type'] ?? '') === 'pass', 'guard: both rules pass');
-    T::ok((string)($gin['log'] ?? '') !== '0' && (string)($gout['log'] ?? '') !== '0' && !empty($gin['log']) && !empty($gout['log']), 'guard: both rules are logged (3.137.0)');
+    T::ok(($gin['action'] ?? $gin['type'] ?? '') === 'pass', 'guard: the rule passes');
+    T::ok((string)($gin['log'] ?? '') !== '0' && !empty($gin['log']), 'guard: logged (3.137.0)');
     T::ok(str_contains(json_encode($gin), 'OPNMGR_MGR_T7') && str_contains(json_encode($gin), 'self'), 'guard in: from the manager to the firewall itself');
-    T::ok(str_contains(json_encode($gout), 'OPNMGR_MGR_T7') && str_contains(json_encode($gout), 'self') && str_contains(json_encode($gout), '"out"'),
-          'guard out: from the firewall itself to the manager');
+    // 3.145.0: no outbound guard. On fw48 (push #8) it took the firewall's own traffic to the manager away from the
+    // platform's built-in rule and every agent check-in timed out until the push reverted itself.
+    T::ok($gout === [] && !str_contains($xmlOut, 'agent can always reach the manager'), 'no outbound guard rule (it cut fw48\'s agent off)');
     T::eq('T7:block_tel', end($order), 'the bottom rule ends the section');
 
     // A second revision: change content, drop a component, change a description.
@@ -306,5 +307,21 @@ T::ok($rem['ok'] && in_array('opnmgr_mgmt_guard__in', $deleted, true) && in_arra
 T::eq([], array_filter(rt_rule_order((string)$rem['xml'], 'mvc'), fn($o) => str_starts_with($o, 'T7:')), 'removal: no rule of the template is left');
 $applied2 = policy_plan((string)$rem['xml'], rt_ctx(7, $content, 'opnsense', 'lan'));
 T::ok($applied2['ok'] && $applied2['change_count'] > 0, 'and it can be applied again afterwards');
+
+// ===========================================================================
+T::group('An outbound block to any destination is refused (3.145.0)');
+// Without an outbound guard rule, a block applied outbound to any destination could catch the firewall's own traffic to
+// the manager (the agent's check-ins). The plan refuses it; an inbound block, and an outbound block to a narrow
+// destination that is not the manager, still plan.
+$fwXml = file_get_contents("{$FIX}/opnsense-26.7-home-sanitized.xml");
+$mk = fn(array $rule) => rt_ctx(9, rt_content([['key' => 'r', 'type' => 'filter_rule', 'action' => 'block', 'interfaces' => ['wan'], 'protocol' => 'any'] + $rule]), 'opnsense', 'lan');
+$pOutAny = policy_plan($fwXml, $mk(['direction' => 'out', 'source' => '198.51.100.0/24', 'destination' => 'any']));
+T::ok((bool)array_filter($pOutAny['blockers'], fn($b) => str_contains($b, 'would block the management path to the manager')), 'outbound block to any: refused (' . json_encode($pOutAny['blockers']) . ')');
+$pIn = policy_plan($fwXml, $mk(['direction' => 'in', 'source' => '203.0.113.0/24', 'destination' => 'any']));
+T::ok(!array_filter($pIn['blockers'], fn($b) => str_contains($b, 'management path')), 'inbound block: plans');
+$pOutNarrow = policy_plan($fwXml, $mk(['direction' => 'out', 'source' => '198.51.100.0/24', 'destination' => '203.0.113.0/24']));
+T::ok(!array_filter($pOutNarrow['blockers'], fn($b) => str_contains($b, 'management path')), 'outbound block to a narrow destination that is not the manager: plans');
+$pOutMgr = policy_plan($fwXml, $mk(['direction' => 'out', 'source' => '198.51.100.0/24', 'destination' => '10.50.0.0/24']));
+T::ok((bool)array_filter($pOutMgr['blockers'], fn($b) => str_contains($b, 'management path to the manager')), 'outbound block covering the manager: refused, as before');
 
 exit(T::summary());
