@@ -195,6 +195,13 @@ foreach (array_merge(array_keys($pinned), array_keys($openToAllRoles), array_key
 // $pinned cannot list them): their gate is pinned here, and must come before
 // the first call that changes state.
 $pinnedIndirect = [
+    // Push a firewall's security profile from the dashboard (3.144.0): POST, CSRF, then security.profiles, template.approve and
+    // template.apply, then the firewall's scope, before security_profile_push_firewall() plans and requests the push.
+    'api/profile_push.php' => [
+        'gates'  => ['require_permission(\'security.profiles\')', 'require_permission(\'template.approve\')', 'require_permission(\'template.apply\')'],
+        'writes' => ['security_profile_push_firewall('],
+        'csrf'   => 'security_profile_push_firewall(',
+    ],
     // PHP security Check now (security.php_runtime, 3.141.0): administrators only, POST, CSRF, before the store writers.
     'api/php_security_check.php' => [
         'gates'  => ['requireAdmin()'],

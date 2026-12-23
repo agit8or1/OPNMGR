@@ -489,3 +489,31 @@ if (!function_exists('exposure_checks')) {
         return ['ok' => true, 'error' => ''];
     }
 }
+
+if (!function_exists('exposure_auto_enabled')) {
+    /**
+     * Automatic assessment (3.144.0): off unless an administrator turns it on. Assess now always works. When on, the
+     * scheduled job (cron/exposure_assess.php, every 6 hours) assesses every firewall.
+     */
+    function exposure_auto_enabled(): bool
+    {
+        try {
+            $q = db()->prepare("SELECT `value` FROM settings WHERE `name` = 'exposure_auto_assess'");
+            $q->execute();
+            return (string)$q->fetchColumn() === '1';
+        } catch (Throwable $e) {
+            return false;
+        }
+    }
+
+    /** Turn automatic assessment on or off (audited). Callers check security.manage. */
+    function exposure_set_auto(bool $on): void
+    {
+        db()->prepare("INSERT INTO settings (`name`, `value`) VALUES ('exposure_auto_assess', ?) ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)")
+            ->execute([$on ? '1' : '0']);
+        if (function_exists('audit_log')) {
+            audit_log('security.exposure.auto', ['message' => 'Automatic exposure assessment turned ' . ($on ? 'on' : 'off')]);
+        }
+    }
+}
+

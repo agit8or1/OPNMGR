@@ -475,3 +475,125 @@ if (!function_exists('security_profile_get')) {
         return policy_deployment_create((int)$pub['template_revision_id'], $firewallIds, 'Security profile: ' . $p['name']);
     }
 }
+
+if (!function_exists('security_profile_push_firewall')) {
+    /**
+     * "Push" wherever a firewall's profile is shown (3.144.0): Security Center, Policy compliance, the dashboard and the
+     * firewall page all call this. Plans the published revision of the profile that applies to the firewall (reusing
+     * a planned single-firewall deployment of it, so repeated clicks do not pile up plans) and asks for it to be pushed
+     * as soon as it is ready (policy_push_when_ready_request: the same approval, backup, check and rollback as Push
+     * plan). Callers check security.profiles, template.approve and template.apply, and the firewall's scope.
+     *
+     * @return array{ok:bool, error:string, deployment_id:int, msg?:string, pushed?:bool}
+     */
+    function security_profile_push_firewall(int $firewallId): array
+    {
+        $fw = db()->prepare('SELECT id, customer_id, site_id FROM firewalls WHERE id = ?');
+        $fw->execute([$firewallId]);
+        $row = $fw->fetch(PDO::FETCH_ASSOC);
+        if (!$row) {
+            return ['ok' => false, 'error' => 'Firewall not found', 'deployment_id' => 0];
+        }
+        $p = security_profiles_for_firewalls([$row])[$firewallId] ?? null;
+        if (!$p) {
+            return ['ok' => false, 'error' => 'No security profile applies to this firewall: assign one first', 'deployment_id' => 0];
+        }
+        $pub = security_profile_published((int)$p['id']);
+        if (!$pub) {
+            return ['ok' => false, 'error' => 'Publish the profile ' . $p['name'] . ' first', 'deployment_id' => 0];
+        }
+        return policy_push_revision_to_firewall((int)$pub['template_revision_id'], $firewallId, 'Security profile: ' . $p['name']);
+    }
+
+    /**
+     * Push state per firewall for the pages that list firewalls (3.144.0): 'waiting' (push when ready requested),
+     * 'pushing' (approved or running), or the reason the last request did not push; absent when nothing is going on.
+     * @param list<int> $firewallIds
+     * @param ?array<int, list<int>> $templateIds only these templates per firewall (null: any)
+     * @return array<int, array{state:string, deployment_id:int, result:?string}>
+     */
+    function security_profile_push_states(array $firewallIds, ?array $templateIds = null): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $firewallIds))));
+        if (!$ids) {
+            return [];
+        }
+        $ph = implode(',', array_fill(0, count($ids), '?'));
+        $q = db()->prepare("SELECT t.firewall_id, d.id, d.template_id, d.status, d.push_when_ready_user_id, d.push_when_ready_result
+                              FROM policy_deployment_targets t JOIN policy_deployments d ON d.id = t.deployment_id
+                             WHERE t.firewall_id IN ({$ph}) AND d.mode = 'apply' AND d.status IN ('planned', 'approved', 'running')
+                             ORDER BY d.id DESC");
+        $q->execute($ids);
+        $out = [];
+        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $f = (int)$r['firewall_id'];
+            $tpl = (int)$r['template_id'];
+            if ($templateIds !== null && !in_array($tpl, $templateIds[$f] ?? [], true)) {
+                continue;
+            }
+            if (isset($out[$f])) {
+                continue;
+            }
+            if (in_array($r['status'], ['approved', 'running'], true)) {
+                $out[$f] = ['state' => 'pushing', 'deployment_id' => (int)$r['id'], 'result' => null];
+            } elseif ($r['push_when_ready_user_id'] !== null) {
+                $out[$f] = ['state' => 'waiting', 'deployment_id' => (int)$r['id'], 'result' => null];
+            } elseif ($r['push_when_ready_result'] !== null && !str_starts_with((string)$r['push_when_ready_result'], 'Pushed')) {
+                $out[$f] = ['state' => 'not_pushed', 'deployment_id' => (int)$r['id'], 'result' => (string)$r['push_when_ready_result']];
+            }
+        }
+        return $out;
+    }
+
+    /** Whether the signed-in user may push profiles (plan, approve and apply). */
+    function security_profile_can_push(): bool
+    {
+        return can('security.profiles') && can('template.approve') && can('template.apply');
+    }
+
+    /**
+     * The Push button / push state for one firewall row (3.144.0), as a small form posting to security_profiles.php,
+     * which returns to $returnTo (a local path). Empty when the user may not push or nothing needs pushing.
+     * @param ?string $compliance the firewall's compliance state for its profile (null: never applied)
+     */
+    function security_profile_push_cell_html(int $firewallId, bool $hasProfile, ?string $compliance, ?array $pushState, string $returnTo): string
+    {
+        $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+        if ($pushState && in_array($pushState['state'], ['waiting', 'pushing'], true)) {
+            return '<a class="status-badge tone-warning status-pulse text-decoration-none" href="/policy_deploy.php?id=' . (int)$pushState['deployment_id'] . '"'
+                . ' title="' . ($pushState['state'] === 'waiting' ? 'Waiting for a fresh backup, then pushed' : 'Being pushed now') . '">Pushing</a>';
+        }
+        if (!$hasProfile || !security_profile_can_push() || in_array($compliance, ['compliant', 'exception'], true)) {
+            return '';
+        }
+        $why = $pushState && $pushState['state'] === 'not_pushed' ? ' title="Last attempt: ' . $h($pushState['result']) . '"' : '';
+        return '<form method="post" action="/security_profiles.php" class="d-inline" data-confirm="Push the security profile to this firewall? OPNManager gets a fresh backup, builds the plan and pushes it if it has no blocker. The firewall takes a backup first and rolls back on its own if it stops checking in." data-confirm-label="Push">'
+            . '<input type="hidden" name="csrf" value="' . $h(function_exists('csrf_token') ? csrf_token() : '') . '">'
+            . '<input type="hidden" name="action" value="push_firewall"><input type="hidden" name="firewall_id" value="' . $firewallId . '">'
+            . '<input type="hidden" name="return" value="' . $h($returnTo) . '">'
+            . '<button class="btn btn-sm btn-primary"' . $why . '><i class="fas fa-paper-plane me-1" aria-hidden="true"></i>Push</button></form>';
+    }
+}
+
+if (!function_exists('security_profile_dashboard_push')) {
+    /**
+     * The dashboard's Push per firewall (3.144.0): whether it is being pushed, and whether the signed-in user may push it
+     * (not when it matches its profile). $map: firewall id => profile (or null); $state: firewall id => template id => compliance.
+     * @return array<int, array{pushing:bool, can_push:bool}>
+     */
+    function security_profile_dashboard_push(array $map, array $state): array
+    {
+        $tplOf = [];
+        foreach ($map as $fid => $p) { if ($p) { $tplOf[(int)$fid] = [(int)$p['template_id']]; } }
+        $push = $tplOf ? security_profile_push_states(array_keys($tplOf), $tplOf) : [];
+        $can = function_exists('can') && security_profile_can_push();
+        $out = [];
+        foreach ($tplOf as $fid => [$tpl]) {
+            $ps = $push[$fid] ?? null;
+            $out[$fid] = ['pushing' => $ps !== null && in_array($ps['state'], ['waiting', 'pushing'], true),
+                          'can_push' => $can && !in_array($state[$fid][$tpl] ?? 'unknown', ['compliant', 'exception'], true)];
+        }
+        return $out;
+    }
+}
+

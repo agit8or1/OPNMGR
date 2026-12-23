@@ -44,6 +44,7 @@ if ($onlyFw > 0) {
     $rows = array_values(array_filter($rows, fn($r) => (int)$r['firewall_id'] === $onlyFw));
 }
 $counts = array_count_values(array_column($rows, 'compliance'));
+require_once __DIR__ . '/inc/security/profiles.php';   // push states per row (3.144.0)
 
 include __DIR__ . '/inc/header.php';
 ?>
@@ -100,8 +101,18 @@ include __DIR__ . '/inc/header.php';
                     </td>
                     <td><a class="small" href="config_drift.php?firewall=<?php echo (int)$r['firewall_id']; ?>"><?php echo $h($r['drift_status'] ?? 'unknown'); ?></a></td>
                     <td class="text-end text-nowrap">
-                        <?php if (in_array($r['compliance'], ['pending', 'drifted'], true) && $r['desired_revision_id']): ?>
-                        <a class="btn btn-sm btn-outline-primary py-0" href="policy_deploy.php?revision=<?php echo (int)$r['desired_revision_id']; ?>&preview=<?php echo (int)$r['firewall_id']; ?>">Preview fix</a>
+                        <?php $pst = security_profile_push_states([(int)$r['firewall_id']], [(int)$r['firewall_id'] => [(int)$r['template_id']]])[(int)$r['firewall_id']] ?? null; ?>
+                        <?php if ($pst && in_array($pst['state'], ['waiting', 'pushing'], true)): ?>
+                        <a class="status-badge tone-warning status-pulse text-decoration-none" href="policy_deploy.php?id=<?php echo (int)$pst['deployment_id']; ?>">Pushing</a>
+                        <?php elseif (in_array($r['compliance'], ['pending', 'drifted'], true) && $r['desired_revision_id']): ?>
+                        <?php if (can('template.approve') && can('template.apply')): ?>
+                        <form method="post" action="policy_deploy.php" class="d-inline" data-confirm="Push <?php echo $h($r['template_name']); ?> to <?php echo $h($r['hostname']); ?>? OPNManager gets a fresh backup, builds the plan and pushes it if it has no blocker. The firewall takes a backup first and rolls back on its own if it stops checking in." data-confirm-label="Push">
+                            <input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>"><input type="hidden" name="action" value="push_firewall_revision">
+                            <input type="hidden" name="firewall_id" value="<?php echo (int)$r['firewall_id']; ?>"><input type="hidden" name="revision_id" value="<?php echo (int)$r['desired_revision_id']; ?>">
+                            <input type="hidden" name="from" value="Policy compliance"><input type="hidden" name="return" value="<?php echo htmlspecialchars('/policy_compliance.php' . ($onlyFw > 0 ? '?firewall=' . $onlyFw : ''), ENT_QUOTES, 'UTF-8'); ?>">
+                            <button class="btn btn-sm btn-primary py-0"><i class="fas fa-paper-plane me-1" aria-hidden="true"></i>Push</button></form>
+                        <?php endif; ?>
+                        <a class="btn btn-sm btn-outline-secondary py-0" href="policy_deploy.php?revision=<?php echo (int)$r['desired_revision_id']; ?>&preview=<?php echo (int)$r['firewall_id']; ?>">Preview</a>
                         <?php endif; ?>
                         <?php if (can('template.manage')): ?>
                         <form method="post" class="d-inline"><input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>">

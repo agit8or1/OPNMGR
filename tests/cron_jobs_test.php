@@ -370,10 +370,20 @@ foreach (['policy_compliance', 'policy_reconcile'] as $job) {
     T::ok(cj_ran_ok($job, $r) && $line !== '' && (job_task($job)['last_message'] ?? '') === $line, "{$job}: records ok with the summary it printed");
 }
 $xfw = cj_fw('exposure');
+// 3.144.0: automatic assessment is off unless turned on; the job then records ok that it skipped.
+$xAuto = db()->query("SELECT value FROM settings WHERE name = 'exposure_auto_assess'")->fetchColumn();
+db()->exec("DELETE FROM settings WHERE name = 'exposure_auto_assess'");
 job_reset_task('exposure_assess');
 $r = job_run('cron/exposure_assess.php');
-T::ok(cj_ran_ok('exposure_assess', $r) && preg_match('/assessed [1-9]\d*, failed 0/', (string)job_task('exposure_assess')['last_message']) === 1, 'exposure_assess assesses every firewall and records ok');
+T::ok(cj_ran_ok('exposure_assess', $r) && str_contains((string)job_task('exposure_assess')['last_message'], 'skipped: automatic assessment is off')
+      && (int)db()->query("SELECT COUNT(*) FROM exposure_assessments WHERE firewall_id = {$xfw}")->fetchColumn() === 0, 'exposure_assess while automatic assessment is off: assesses nothing, records ok');
+db()->exec("INSERT INTO settings (name, value) VALUES ('exposure_auto_assess', '1')");
+job_reset_task('exposure_assess');
+$r = job_run('cron/exposure_assess.php');
+T::ok(cj_ran_ok('exposure_assess', $r) && preg_match('/assessed [1-9]\d*, failed 0/', (string)job_task('exposure_assess')['last_message']) === 1, 'exposure_assess, when on, assesses every firewall and records ok');
 T::eq(1, (int)db()->query("SELECT COUNT(*) FROM exposure_assessments WHERE firewall_id = {$xfw}")->fetchColumn(), 'and stores an assessment for this firewall');
+db()->exec("DELETE FROM settings WHERE name = 'exposure_auto_assess'");
+if ($xAuto !== false) { db()->prepare("INSERT INTO settings (name, value) VALUES ('exposure_auto_assess', ?)")->execute([$xAuto]); }
 
 db()->prepare("INSERT INTO update_campaigns (name, status, current_ring, started_at) VALUES (?, 'running', 'pilot', NOW())")->execute(["{$tag} campaign"]);
 $camp = $made['campaigns'][] = (int)db()->lastInsertId();

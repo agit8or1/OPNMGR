@@ -157,7 +157,7 @@ if (!function_exists('vulns_summary')) {
         $ids = array_values(array_unique(array_map('intval', $firewallIds)));
         $out = [];
         foreach ($ids as $id) {
-            $out[$id] = ['reported' => false, 'checked_at' => null, 'stale' => false, 'packages' => 0, 'advisories' => 0, 'cves' => 0, 'names' => [],
+            $out[$id] = ['reported' => false, 'checked_at' => null, 'stale' => false, 'packages' => 0, 'advisories' => 0, 'cves' => 0, 'names' => [], 'fixable' => [],
                          'kev' => 0, 'kev_ransomware' => 0, 'kev_packages' => [], 'max_epss' => null,
                          'not_reported' => vulns_not_reported_text([])];
         }
@@ -200,7 +200,23 @@ if (!function_exists('vulns_summary')) {
                 if ($i['epss'] !== null && ($out[$f]['max_epss'] === null || $i['epss'] > $out[$f]['max_epss'])) { $out[$f]['max_epss'] = $i['epss']; }
             }
         }
+        // 3.144.0: which of them an update waiting on the firewall would replace ("fix available"), from the package
+        // updates the agent reports (pkg upgrade -n). The rest have no newer package yet: nothing to install today.
+        $pending = [];
+        try {
+            $q = db()->prepare('SELECT firewall_id, name, new_version FROM firewall_package_updates WHERE firewall_id IN (' . $ph . ')');
+            $q->execute($ids);
+            foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $u) { $pending[(int)$u['firewall_id']][(string)$u['name']] = (string)$u['new_version']; }
+        } catch (Throwable $e) {
+            // table absent: nothing is known to be fixable
+        }
         foreach ($out as $f => &$s) {
+            $s['fixable'] = [];
+            foreach (array_keys($s['names']) as $n) {
+                if (isset($pending[$f][vulns_package_base($n)]) || isset($pending[$f][$n])) {
+                    $s['fixable'][$n] = $pending[$f][$n] ?? $pending[$f][vulns_package_base($n)];
+                }
+            }
             $s['names'] = array_keys($s['names']);
             $s['packages'] = count($s['names']);
             $s['cves'] = count($cves[$f] ?? []);
@@ -208,6 +224,13 @@ if (!function_exists('vulns_summary')) {
         }
         unset($s);
         return $out;
+    }
+}
+
+if (!function_exists('vulns_package_base')) {
+    /** pkg audit names the package as installed ("php85"); pkg upgrade lists the same name. Kept as one place to adapt. */
+    function vulns_package_base(string $name): string {
+        return $name;
     }
 }
 
@@ -254,14 +277,17 @@ if (!function_exists('vulns_panel_html')) {
         if (!$pk) {
             return $o . '<p class="small mb-0"><span class="status-badge tone-success">None known</span> No installed package matches a published advisory.</p></div>';
         }
-        $o .= '<p class="small mb-2"><span class="status-badge tone-danger">' . count($pk) . ' package' . (count($pk) === 1 ? '' : 's') . '</span> '
-            . $sum['advisories'] . ' advisor' . ($sum['advisories'] === 1 ? 'y' : 'ies') . ', ' . $sum['cves'] . ' CVE' . ($sum['cves'] === 1 ? '' : 's')
-            . '. Usually fixed by the next firmware or plugin update.</p>';
+        $fixN = count($sum['fixable']);
+        $o .= '<p class="small mb-2"><span class="status-badge tone-' . ($fixN ? 'danger' : 'warning') . '">' . count($pk) . ' package' . (count($pk) === 1 ? '' : 's') . '</span> '
+            . $sum['advisories'] . ' advisor' . ($sum['advisories'] === 1 ? 'y' : 'ies') . ', ' . $sum['cves'] . ' CVE' . ($sum['cves'] === 1 ? '' : 's') . '. '
+            . ($fixN ? '<strong>' . $fixN . ' can be fixed now</strong> by the update waiting on this firewall' . ($fixN < count($pk) ? '; the others have no fixed package yet' : '') . '.'
+                     : 'None has a fixed package yet: the vendor has not released one, so there is nothing to install today. They are fixed by a later firmware or package update.')
+            . '</p>';
         $o .= vulns_exploitation_summary_html($sum);
         $ids = [];
         foreach ($pk as $p) { foreach ($p['issues'] as $i) { foreach (array_filter(explode(',', (string)$i['cves'])) as $c) { $ids[] = $c; } } }
         $intel = cve_intel_lookup($ids);
-        $o .= '<div class="table-responsive"><table class="table table-sm mb-0 text-xs"><thead><tr><th scope="col">Package</th><th scope="col">Installed</th>'
+        $o .= '<div class="table-responsive"><table class="table table-sm mb-0 text-xs"><thead><tr><th scope="col">Package</th><th scope="col">Installed</th><th scope="col">Fix</th>'
             . '<th scope="col">Advisory</th><th scope="col">CVEs</th><th scope="col">Exploitation</th><th scope="col">Affected</th></tr></thead><tbody>';
         foreach ($pk as $name => $p) {
             foreach ($p['issues'] as $n => $i) {
@@ -273,7 +299,9 @@ if (!function_exists('vulns_panel_html')) {
                 $cves = array_map(fn($c) => '<a href="https://www.cve.org/CVERecord?id=' . $h(rawurlencode($c)) . '" target="_blank" rel="noopener noreferrer">' . $h($c) . '</a>'
                                   . (!empty($intel[$c]['kev']) ? ' <span class="status-badge tone-danger" title="In the CISA Known Exploited Vulnerabilities catalog">KEV</span>' : ''),
                                   $list);
-                $o .= '<tr><td class="fw-medium">' . ($n === 0 ? $h($name) : '') . '</td><td>' . ($n === 0 ? $h($p['version']) : '') . '</td>'
+                $fix = $n !== 0 ? '' : (isset($sum['fixable'][$name]) ? '<span class="status-badge tone-success" title="An update is waiting on this firewall">Update to ' . $h($sum['fixable'][$name]) . '</span>'
+                                                                       : '<span class="text-muted" title="No newer package is available for this firewall yet">No fix yet</span>');
+                $o .= '<tr><td class="fw-medium">' . ($n === 0 ? $h($name) : '') . '</td><td>' . ($n === 0 ? $h($p['version']) : '') . '</td><td class="text-nowrap">' . $fix . '</td>'
                     . '<td>' . $adv . '</td><td>' . ($cves ? implode(', ', $cves) : '<span class="text-muted">-</span>') . '</td>'
                     . '<td class="text-nowrap">' . vulns_exploitation_cell_html($list, $intel) . '</td>'
                     . '<td class="text-muted">' . $h($i['affected']) . '</td></tr>';
@@ -332,3 +360,12 @@ if (!function_exists('vulns_exploitation_summary_html')) {
         return $o . '<span class="text-muted">' . $h(cve_intel_status_line()) . '</span></p>';
     }
 }
+
+if (!function_exists('vulns_fix_suffix')) {
+    /** " · 2 fixable now" or " · no fix released yet" for a vulns_summary() entry with packages (3.144.0). */
+    function vulns_fix_suffix(array $v): string
+    {
+        return $v['fixable'] ? ' · ' . count($v['fixable']) . ' fixable now' : ' · no fix released yet';
+    }
+}
+

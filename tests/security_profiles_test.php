@@ -417,4 +417,54 @@ db()->prepare('DELETE FROM policy_firewall_state WHERE firewall_id = ?')->execut
 
 db()->prepare('DELETE FROM customers WHERE id = ?')->execute([$cS]);
 
+// ---------------------------------------------------------------------------------------------------------------------
+T::group('Push from anywhere the firewall and its profile are shown (3.144.0)');
+$_SESSION = $U['admin'];
+if (function_exists('scope_reset_cache')) { scope_reset_cache(); }
+$cP = sp_customer('__sp_push_');
+$fwP = sp_fw($cP, $home);
+db()->prepare("UPDATE firewalls SET agent_version = '1.9.9' WHERE id = ?")->execute([$fwP]);
+T::ok(!security_profile_push_firewall($fwP)['ok'] && str_contains(security_profile_push_firewall($fwP)['error'], 'No security profile'), 'no profile: nothing to push, and it says so');
+T::ok(security_profile_assign($enh, 'firewall', $fwP)['ok'], 'Enhanced assigned to the firewall');
+T::eq('', security_profile_push_cell_html($fwP, true, 'compliant', null, '/security_center.php'), 'a firewall that matches its profile has no Push button');
+T::ok(str_contains(security_profile_push_cell_html($fwP, true, null, null, '/security_center.php'), 'value="push_firewall"'), 'one that was never pushed has one');
+T::ok(str_contains(security_profile_push_cell_html($fwP, true, 'drifted', null, '/security_center.php'), 'data-confirm='), 'so does a drifted one, with a confirmation');
+$bl = security_profile_push_firewall($fwP);
+T::ok(!$bl['ok'] && str_contains($bl['error'], 'Not pushed:') && $bl['deployment_id'] > 0, 'a firewall not allowed changes (preview only): not pushed, the reason returned (' . $bl['error'] . ')');
+sp_setting('policy_apply_lab_firewall_ids', (string)$fwP);
+policy_variable_set('firewall', $fwP, (int)security_profile_get($enh)['template_id'], 'management_sources', 'list:network', ['10.50.0.0/24']);
+$ok = security_profile_push_firewall($fwP);
+T::ok($ok['ok'] && ($ok['pushed'] ?? false) === true && $ok['deployment_id'] === $bl['deployment_id'], 'allowed, with a fresh backup: pushed at once, reusing the plan (' . ($ok['error'] ?? '') . ')');
+$st = security_profile_push_states([$fwP], [$fwP => [(int)security_profile_get($enh)['template_id']]]);
+T::eq('pushing', $st[$fwP]['state'] ?? null, 'its state is pushing');
+T::eq([], security_profile_push_states([$fwP], [$fwP => [999999]]), 'a push of another template does not show on this one');
+T::ok(str_contains(security_profile_push_cell_html($fwP, true, 'pending', $st[$fwP], '/security_center.php'), 'status-pulse'), 'while pushing, the button is a pulsing Pushing badge');
+$again = security_profile_push_firewall($fwP);
+T::ok($again['ok'] && str_contains($again['msg'] ?? '', 'Already being pushed'), 'pressing Push again does not push twice');
+$sc = call_endpoint('security_center.php', ['method' => 'GET', 'session' => $U['admin']]);
+T::ok($sc['status'] === 200 && (bool)preg_match('~href="/policy_deploy\.php\?id=' . $ok['deployment_id'] . '"[^>]*>Pushing</a>~', $sc['body']) && str_contains($sc['body'], 'location.reload'),
+      'Security Center shows the push in progress and refreshes itself');
+$_SESSION = $U['admin'];
+$inv = dashboard_provider_inventory(new DashCtx([], $U['admin']['user_id']), ['page_size' => 100], ['q' => ''], []);
+$row = array_values(array_filter($inv['rows'], fn($r) => (int)$r['id'] === $fwP))[0] ?? null;
+T::ok(($row['profile']['pushing'] ?? null) === true, 'the dashboard knows it is being pushed');
+$pushApi = fn(array $sess, string $tok) => call_endpoint('api/profile_push.php', ['method' => 'POST', 'session' => $sess, 'headers' => ['Content-Type' => 'application/json'],
+                                                                         'body' => json_encode(['firewall_id' => $fwP, 'csrf' => $tok])]);
+$api = $pushApi($U['readonly'], $csrf);
+T::ok(!str_contains($api['body'], '"success":true'), 'read-only users cannot push from the dashboard (' . $api['status'] . ')');
+$api = $pushApi($U['admin'], 'wrong');
+T::eq(403, $api['status'], 'the dashboard push needs the CSRF token');
+$api = $pushApi($U['admin'], $csrf);
+$aj = json_decode($api['body'], true) ?: [];
+T::ok(($aj['success'] ?? false) === true && (int)($aj['deployment_id'] ?? 0) === $ok['deployment_id'], 'an administrator pushes from the dashboard (' . substr($api['body'], 0, 160) . ')');
+$js = (string)file_get_contents(TEST_ROOT . '/assets/js/dashboard/widgets.js');
+T::ok(str_contains($js, "D.core.api('/api/profile_push.php'") && str_contains($js, 'r.profile.can_push'), 'the dashboard profile cell has the Push button');
+$pc = (string)file_get_contents(TEST_ROOT . '/policy_compliance.php');
+T::ok(str_contains($pc, 'value="push_firewall_revision"'), 'Policy compliance has Push for pending and drifted rows');
+$wz = call_endpoint('security_profiles.php', ['method' => 'GET', 'session' => $U['admin']]);
+T::ok(str_contains($wz['body'], 'name="then" value="push"') && str_contains($wz['body'], 'View plan first'), 'the Security profiles wizard offers Push and View plan first');
+sp_setting('policy_apply_lab_firewall_ids', '');
+db()->exec("DELETE t FROM policy_deployment_targets t WHERE t.firewall_id = {$fwP}");
+db()->prepare('DELETE FROM policy_assignments WHERE scope_type = "firewall" AND scope_id = ?')->execute([$fwP]);
+
 exit(T::summary());

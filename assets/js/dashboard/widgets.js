@@ -152,11 +152,19 @@
       return wrap;
     } },
     // 3.133.0: the security profile that applies, coloured by compliance (Match, Not applied yet, Drifted ...).
-    profile: { label: 'Security profile', cell: function (r) {
+    profile: { label: 'Security profile', cell: function (r, ctx) {
       if (!r.profile) { return h('span', { class: 'text-muted', text: 'None' }); }
       // 3.143.0: not pushed yet pulses.
       var a = h('a', { class: 'status-badge tone-' + r.profile.tone + (r.profile.state === 'pending' ? ' status-pulse' : '') + ' text-decoration-none', href: '/security_profile.php?id=' + encodeURIComponent(r.profile.id),
         title: r.profile.name + ': ' + r.profile.label, 'aria-label': 'Security profile ' + r.profile.name + ', ' + r.profile.label, text: r.profile.name });
+      // 3.144.0: push it from here (not applied yet, drifted), or show that it is on its way.
+      if (r.profile.pushing) {
+        return h('span', { class: 'd-inline-flex align-items-center gap-1' }, a,
+          h('a', { class: 'status-badge tone-warning status-pulse text-decoration-none', href: '/firewall_details.php?id=' + encodeURIComponent(r.id) + '#security', text: 'Pushing' }));
+      }
+      if (r.profile.can_push && !ctx.data.presentation) {
+        return h('span', { class: 'd-inline-flex align-items-center gap-1' }, a, pushButton(r));
+      }
       return a;
     } },
     customer: { label: 'Customer', sort: 'customer', cell: function (r) { return r.customer || h('span', { class: 'text-muted', text: 'Unassigned' }); } },
@@ -244,6 +252,26 @@
           }).catch(function (err) { b.disabled = false; D.core.toast(err.message || 'The update could not be queued', true); });
         });
       } } }, icon('download'), h('span', { text: 'Update' }));
+    return b;
+  }
+  // 3.144.0: push the firewall's security profile (api/profile_push.php: fresh backup, plan, push when ready).
+  function pushButton(r) {
+    var b = h('button', { type: 'button', class: 'btn btn-primary btn-xs inv-btn', title: 'Push ' + r.profile.name + ' to ' + r.firewall,
+      'aria-label': 'Push security profile ' + r.profile.name + ' to ' + r.firewall,
+      on: { click: function (e) {
+        e.stopPropagation();
+        var ask = window.opnmgrConfirm ? window.opnmgrConfirm({ title: 'Push ' + r.profile.name + ' to ' + r.firewall + '?', confirmLabel: 'Push',
+          message: 'OPNManager gets a fresh backup, builds the plan and pushes it if it has no blocker. The firewall takes a backup first and rolls back on its own if it stops checking in.' })
+          : Promise.resolve(window.confirm('Push ' + r.profile.name + ' to ' + r.firewall + '?'));
+        ask.then(function (yes) {
+          if (!yes) { return; }
+          b.disabled = true;
+          D.core.api('/api/profile_push.php', { firewall_id: r.id }).then(function (j) {
+            D.core.toast(j.message || (j.success ? 'Pushing' : 'It could not be pushed'), !j.success);
+            if (j.success) { b.textContent = 'Pushing'; b.className = 'status-badge tone-warning status-pulse'; } else { b.disabled = false; }
+          }).catch(function (err) { b.disabled = false; D.core.toast(err.message || 'It could not be pushed', true); });
+        });
+      } } }, icon('paper-plane'), h('span', { text: 'Push' }));
     return b;
   }
   // Small Details / Launch buttons for one firewall row (3.108.2). Launch opens the remote session in a full-size window

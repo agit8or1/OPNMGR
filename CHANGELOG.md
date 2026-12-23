@@ -6,6 +6,28 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.144.0
+**Released**: December 23, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.6
+
+### Added
+- **Push from anywhere a firewall's profile is shown.** A **Push** button wherever a firewall's security profile is not applied yet or has drifted:
+  - the **Security Center** firewall table;
+  - **Policy compliance**, for any template;
+  - the **dashboard**'s firewall table, next to the profile;
+  - the **Security profiles** wizard (**Push** or **View plan first**, for any number of firewalls).
+
+  It works like Push profile on the firewall page (3.143.0): OPNManager gets a fresh backup and pushes as soon as the plan is ready, with a backup first and automatic rollback, and never with a blocker. A push in progress shows as a pulsing **Pushing** badge (the Security Center refreshes itself), and pressing Push again does not push twice or pile up plans.
+
+### Changed
+- **Vulnerable packages: fixable now or no fix yet.** The packages come from `pkg audit`, so they really match published advisories, but most have no fixed package from the vendor yet (true of all three managed firewalls today). The Security Center, the dashboard widget and the firewall page now say which an update waiting on the firewall fixes (red, "fixable now", **Update to** the version) and which have no fix released yet (amber, nothing to install today).
+- **Automatic exposure assessment is off by default.** Security > Exposure shows whether it is on, when the last assessment ran, and a switch for administrators. **Assess now** always works. The scheduled job still runs every 6 hours, and records that it skipped while the switch is off (migration 0087 updates its description).
+
+### Fixed
+- Pressing Push after fixing a blocker (a missing value, changes allowed on the firewall) re-plans against the fresh backup instead of reporting the old blocker.
+- Opening a stopped or cancelled deployment no longer re-plans its blocked targets (it also logged a PHP warning for a plan with errors).
+
+---
+
 ## Version 3.143.1
 **Released**: December 23, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.6
 

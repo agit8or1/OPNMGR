@@ -25,6 +25,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $a = (string)($_POST['action'] ?? '');
     if (!csrf_verify($_POST['csrf'] ?? '')) {
         [$notice, $noticeType] = ['Invalid CSRF token.', 'danger'];
+    } elseif ($a === 'auto' && $canWeights) {
+        // 3.144.0: automatic assessment, off by default.
+        exposure_set_auto(($_POST['on'] ?? '') === '1');
+        [$notice, $noticeType] = [exposure_auto_enabled() ? 'Automatic assessment is on: every firewall is assessed every 6 hours.' : 'Automatic assessment is off. Use Assess now when you want a fresh score.', 'success'];
     } elseif ($a === 'weights' && $canWeights) {
         exposure_set_weights((array)($_POST['w'] ?? []), (int)($_POST['unknown_share'] ?? 50));
         [$notice, $noticeType] = ['Weights saved. Scores change at the next assessment (or Assess now).', 'success'];
@@ -188,6 +192,13 @@ else:
     <?php if ($customer): ?><a class="btn btn-secondary" href="/security_exposure_report.php?customer=<?= $customer ?>">Customer report</a><?php endif; ?></div>
   <p class="page-description">What each firewall exposes to the internet and which protections are missing, from configuration backups and OPNManager's records only.
     0 is the lowest assessed risk, 100 the highest. Checks that cannot be made count as risk, never as safe.</p></div>
+<?php $autoOn = exposure_auto_enabled(); $lastAt = db()->query('SELECT MAX(computed_at) FROM exposure_assessments')->fetchColumn(); ?>
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3 small">
+  <span>Automatic assessment: <span class="status-badge tone-<?= $autoOn ? 'success' : 'neutral' ?>"><?= $autoOn ? 'On, every 6 hours' : 'Off' ?></span></span>
+  <span class="text-muted">Last assessed <?= $lastAt ? $h(substr((string)$lastAt, 0, 16)) : 'never' ?>.<?= $autoOn ? '' : ($canAccept ? ' Scores change only when you press Assess now.' : ' Scores change only when an administrator assesses again.') ?></span>
+  <?php if ($canWeights): ?><form method="post" class="d-inline"><?= $hidden ?><input type="hidden" name="action" value="auto"><input type="hidden" name="on" value="<?= $autoOn ? '0' : '1' ?>">
+    <button class="btn btn-sm btn-outline-secondary"><?= $autoOn ? 'Turn automatic off' : 'Turn automatic on' ?></button></form><?php endif; ?>
+</div>
 <?php require __DIR__ . '/inc/security_subnav.php'; ?>
 <?php if ($notice !== null): ?><div class="alert alert-<?= $h($noticeType) ?>"><?= $h($notice) ?></div><?php endif; ?>
 <form method="get" class="row g-2 mb-3" role="search" aria-label="Filter"><div class="col-md-4"><label class="visually-hidden" for="ex-c">Customer</label>

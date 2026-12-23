@@ -700,5 +700,34 @@ T::ok(str_contains((string)file_get_contents(TEST_ROOT . '/security_profiles.php
 foreach (array_unique($pwrUsers) as $u) { db()->prepare('DELETE FROM users WHERE id = ?')->execute([$u]); }
 $_SESSION = ['user_id' => 1, 'username' => 'policy-deploy-test', 'role' => 'admin'];
 
+// ===========================================================================
+T::group('Push from anywhere: one revision to one firewall (3.144.0)');
+$adm2 = $mkUser('admin');
+$asUser($adm2);
+$fwR = deploy_mkfw('pfsense');
+add_backup($fwR, $pfXml, 180);
+set_setting('policy_apply_lab_firewall_ids', $fwW . ',' . $fwE . ',' . $fwT . ',' . $fwR);
+$r1 = policy_push_revision_to_firewall($rev, $fwR, 'from a test');
+T::ok($r1['ok'] && $r1['deployment_id'] > 0 && ($r1['pushed'] ?? null) === false, 'a push is planned and waits for the fresh backup (' . ($r1['error'] ?? '') . ')');
+$r2 = policy_push_revision_to_firewall($rev, $fwR, 'again');
+T::ok($r2['ok'] && $r2['deployment_id'] === $r1['deployment_id'] && str_contains($r2['msg'] ?? '', 'Already being pushed'), 'pressing Push again reports the push on its way, nothing new is planned');
+policy_push_when_ready_cancel($r1['deployment_id']);
+$r3 = policy_push_revision_to_firewall($rev, $fwR, 'after withdraw');
+T::eq($r1['deployment_id'], $r3['deployment_id'], 'a planned single-firewall deployment of the same revision is reused');
+T::eq(1, (int)db()->query("SELECT COUNT(*) FROM policy_deployment_targets WHERE firewall_id = {$fwR}")->fetchColumn(), 'so plans do not pile up');
+$draft = policy_template_create('__pwr_draft_' . getmypid(), '', $content);
+$TPLS[] = $draft['id'];
+T::ok(!policy_push_revision_to_firewall((int)$draft['revision_id'], $fwR)['ok'], 'a draft revision cannot be pushed');
+// Opening a stopped deployment no longer re-plans it (3.144.0).
+policy_push_when_ready_cancel($r1['deployment_id']);
+db()->prepare("UPDATE policy_deployments SET status = 'stopped' WHERE id = ?")->execute([$r1['deployment_id']]);
+$bidR = (int)db()->query("SELECT id FROM backups WHERE firewall_id = {$fwR} AND storage_path IS NULL ORDER BY id DESC LIMIT 1")->fetchColumn();
+fulfil_backup($bidR, $pfXml);
+$tR = target($r1['deployment_id'], $fwR);
+T::ok(!policy_target_refresh_from_newer_backup(policy_target_get((int)$tR['id'])) && target($r1['deployment_id'], $fwR)['base_backup_id'] === $tR['base_backup_id'],
+      'a stopped deployment is not re-planned when its page is opened');
+db()->prepare('DELETE FROM users WHERE id = ?')->execute([$adm2['id']]);
+$_SESSION = ['user_id' => 1, 'username' => 'policy-deploy-test', 'role' => 'admin'];
+
 exit(T::summary());
 

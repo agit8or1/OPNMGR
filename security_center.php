@@ -88,6 +88,20 @@ try {
     require_once __DIR__ . '/inc/firewall_vulns.php';
     $vulns = vulns_summary(array_map(fn($r) => (int)$r['id'], $secRows));
 } catch (Throwable $e) {}
+// Push (3.144.0): the profile's own state per firewall, and any push in progress.
+$profileState = [];
+$pushStates = [];
+try {
+    foreach ($secRows as $r) {
+        if (!$r['profile']) { continue; }
+        $q = db()->prepare('SELECT compliance FROM policy_firewall_state WHERE firewall_id = ? AND template_id = ?');
+        $q->execute([(int)$r['id'], (int)$r['profile']['template_id']]);
+        $profileState[(int)$r['id']] = $q->fetchColumn() ?: null;
+    }
+    $tplOf = [];
+    foreach ($secRows as $r) { if ($r['profile']) { $tplOf[(int)$r['id']] = [(int)$r['profile']['template_id']]; } }
+    $pushStates = security_profile_push_states(array_keys($tplOf), $tplOf);
+} catch (Throwable $e) {}
 $drifted = count(array_filter($compliance, fn($c) => in_array($c, ['drifted', 'conflict', 'invalid'], true)));
 require_once __DIR__ . '/inc/security/compliance_label.php';
 $complianceLabel = array_combine($complianceStates = ['compliant', 'exception', 'drifted', 'pending', 'conflict', 'invalid', 'unknown'], array_map('security_compliance_label', $complianceStates));
@@ -144,18 +158,24 @@ include __DIR__ . '/inc/header.php';
              title="Whether the firewall still has the settings OPNManager applied"><?= $h($cl) ?></a>
           <?php else: ?><span class="text-muted small" title="OPNManager does not manage settings on this firewall yet">Not managed</span><?php endif; ?></td>
         <td class="text-nowrap"><?php $vs = $vulns[(int)$r['id']] ?? null; if ($vs && $vs['reported'] && $vs['packages'] > 0): ?>
-          <a class="status-badge tone-danger text-decoration-none" href="/firewall_details.php?id=<?= (int)$r['id'] ?>#vulnerable-packages"
+          <?php $fixN = count($vs['fixable']); // 3.144.0: red only when an update waiting would fix some; otherwise nothing to install yet ?>
+          <a class="status-badge tone-<?= $fixN ? 'danger' : 'warning' ?> text-decoration-none" href="/firewall_details.php?id=<?= (int)$r['id'] ?>#vulnerable-packages"
              title="<?= $h(implode(', ', array_slice($vs['names'], 0, 8))) ?>"><?= (int)$vs['packages'] ?> package<?= $vs['packages'] === 1 ? '' : 's' ?></a>
+          <div class="small <?= $fixN ? 'text-danger' : 'text-muted' ?>"><?= $fixN ? $fixN . ' fixable by an update waiting' : 'no fix released yet' ?></div>
           <?php if ($vs['kev'] > 0): ?><span class="status-badge tone-danger" title="CVEs in the CISA Known Exploited Vulnerabilities catalog (<?= $h(implode(', ', $vs['kev_packages'])) ?>)"><?= (int)$vs['kev'] ?> known exploited</span><?php endif; ?>
           <?php elseif ($vs && $vs['reported']): ?><span class="status-badge tone-success">None known</span>
           <?php else: ?><span class="text-muted small" title="<?= $h($vs['not_reported'] ?? '') ?>">Not reported</span><?php endif; ?></td>
         <td class="small"><?= $r['top'] ? $h($r['top']['title']) : '<span class="text-muted">-</span>' ?></td>
         <td class="text-end text-nowrap">
           <?php if (!$r['profile'] && $canProtect): ?><a class="btn btn-sm btn-primary" href="/security_profiles.php?firewall=<?= (int)$r['id'] ?>#deploy">Protect</a><?php endif; ?>
+          <?= security_profile_push_cell_html((int)$r['id'], (bool)$r['profile'], $profileState[(int)$r['id']] ?? null, $pushStates[(int)$r['id']] ?? null, '/security_center.php') ?>
           <a class="btn btn-sm btn-secondary" href="/security_exposure.php?firewall=<?= (int)$r['id'] ?>">Details</a></td>
       </tr>
     <?php endforeach; ?>
     </tbody></table></div>
   <?php endif; ?>
 </section>
+<?php if (array_filter($pushStates, fn($p) => in_array($p['state'], ['waiting', 'pushing'], true))): ?>
+<script nonce="<?= htmlspecialchars(csp_nonce()) ?>">setTimeout(function () { if (document.visibilityState !== 'hidden') { location.reload(); } }, 20000);</script>
+<?php endif; ?>
 <?php include __DIR__ . '/inc/footer.php'; ?>
