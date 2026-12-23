@@ -12,8 +12,10 @@
 # Supervised by daemon(8) from /usr/local/etc/rc.d/opnmgr_agent.sh.
 # Configuration: /usr/local/etc/opnmgr_agent.conf (shell KEY=value), written by
 # the installer. config.xml is never edited by this agent.
+# Status (1.0.5): each check-in's outcome goes to /var/db/opnmgr_agent/status, shown by the dashboard widget and
+# Status > OPNManager Agent page (/usr/local/www/status_opnmanager_agent.php) that the installer adds.
 
-AGENT_VERSION="1.0.4"
+AGENT_VERSION="1.0.5"
 
 # Private scratch directory (1.0.2): command output and request headers live here, root-only, not under /tmp with
 # fixed names (a local user could pre-create those as symlinks and have root overwrite a file of their choosing).
@@ -103,6 +105,20 @@ post_to_manager() {
 }
 
 # JSON helpers run in pfSense's PHP: there is no jq or Python in base.
+# The outcome of the last check-ins (1.0.5), for the status page: key=value lines, written whole and renamed into place.
+# The page parses it; nothing sources it. The error text is the manager's reply, cut to 200 printable characters.
+STATUS_FILE="$AGENT_STATE_DIR/status"
+LAST_OK=$(sed -n 's/^last_success=\([0-9][0-9]*\)$/\1/p' "$STATUS_FILE" 2>/dev/null)
+LAST_ERR_AT=""; LAST_ERR_MSG=""
+write_status() {
+    _st=$(agent_tmp) || return 0
+    {
+        printf 'last_attempt=%s\nlast_success=%s\nconsecutive_failures=%s\ninterval=%s\n' \
+            "$(date +%s)" "$LAST_OK" "$errors" "$CHECKIN_INTERVAL"
+        printf 'last_error=%s\nlast_error_message=%s\nserver=%s\npid=%s\n' "$LAST_ERR_AT" "$LAST_ERR_MSG" "$SERVER_URL" "$$"
+    } > "$_st" && mv -f "$_st" "$STATUS_FILE"
+}
+
 json_get() {
     printf '%s' "$1" | "$PHP" -r '$d=json_decode(stream_get_contents(STDIN),true); $k=$argv[1];
         $v=$d; foreach(explode(".",$k) as $p){ $v=is_array($v)&&array_key_exists($p,$v)?$v[$p]:null; }
@@ -171,6 +187,7 @@ main() {
         resp=$(post_to_manager "/agent_checkin.php" "$payload" 30)
         if [ "$(json_get "$resp" success)" = "true" ]; then
             errors=0
+            LAST_OK=$(date +%s)
             # Adopt before use: credentials in this response sign the next one.
             if printf '%s' "$resp" | grep -q '"agent_credentials"'; then
                 store_credential "$API_KEY_FILE" "$(json_get "$resp" agent_credentials.api_key)"
@@ -187,7 +204,10 @@ main() {
         else
             errors=$((errors + 1)); [ $errors -gt 10 ] && errors=10
             log_message "Check-in failed: $(printf '%s' "$resp" | head -c 200)"
+            LAST_ERR_AT=$(date +%s)
+            LAST_ERR_MSG=$(printf '%s' "${resp:-no reply from the manager}" | head -c 200 | tr -c '[:print:]' ' ')
         fi
+        write_status
 
         sleep $((CHECKIN_INTERVAL + errors * 30))
     done

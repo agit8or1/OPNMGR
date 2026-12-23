@@ -96,7 +96,8 @@ T::ok(is_file($pkg) && hash_file('sha256', $pkg) === hash_file('sha256', $again)
 
 $i = pfsense_package_inspect($pkg);
 T::ok($i['ok'] && $i['agent_version'] === $V, "inspection reads agent {$V}");
-T::eq(['opnmgr_agent.rc', 'opnmgr_agent.sh', 'opnmgr_collect.php'], $i['files'] ?? null, 'the package is exactly the three agent files');
+T::eq(['opnmanager_agent.inc', 'opnmanager_agent.widget.php', 'opnmgr_agent.rc', 'opnmgr_agent.sh', 'opnmgr_collect.php', 'opnmgr_status.inc', 'status_opnmanager_agent.php'],
+      $i['files'] ?? null, 'the package is exactly the agent files and, since 1.0.5, the status page files');
 T::eq('incompatible_platform', agent_package_inspect($pkg)['code'], 'the OPNsense path refuses the pfSense package');
 
 $opnDir = $work . '/opnbuild';
@@ -107,9 +108,14 @@ T::eq('incompatible_platform', is_file($opnPkg) ? pfsense_package_inspect($opnPk
 $agentSrc = (string)file_get_contents(TEST_ROOT . '/agent/pfsense/opnmgr_agent.sh');
 $collect  = (string)file_get_contents(TEST_ROOT . '/agent/pfsense/opnmgr_collect.php');
 $rcSrc    = (string)file_get_contents(TEST_ROOT . '/agent/pfsense/opnmgr_agent.rc');
-pi_pack($work . '/extra.tar.gz', ['opnmgr_agent.sh' => $agentSrc, 'opnmgr_collect.php' => $collect, 'opnmgr_agent.rc' => $rcSrc, 'evil.sh' => "#!/bin/sh\n"]);
+// 1.0.5: the status page files, in every complete package below.
+$gui = [];
+foreach (['opnmgr_status.inc', 'opnmanager_agent.widget.php', 'opnmanager_agent.inc', 'status_opnmanager_agent.php'] as $g) {
+    $gui[$g] = (string)file_get_contents(TEST_ROOT . '/agent/pfsense/' . $g);
+}
+pi_pack($work . '/extra.tar.gz', ['opnmgr_agent.sh' => $agentSrc, 'opnmgr_collect.php' => $collect, 'opnmgr_agent.rc' => $rcSrc, 'evil.sh' => "#!/bin/sh\n"] + $gui);
 T::eq('package_invalid', pfsense_package_inspect($work . '/extra.tar.gz')['code'], 'an unexpected file is refused');
-pi_pack($work . '/link.tar.gz', ['opnmgr_agent.sh' => $agentSrc, 'opnmgr_collect.php' => $collect, 'opnmgr_agent.rc' => ['link' => '/etc/passwd']]);
+pi_pack($work . '/link.tar.gz', ['opnmgr_agent.sh' => $agentSrc, 'opnmgr_collect.php' => $collect, 'opnmgr_agent.rc' => ['link' => '/etc/passwd']] + $gui);
 T::eq('package_invalid', pfsense_package_inspect($work . '/link.tar.gz')['code'], 'a symlink is refused');
 pi_pack($work . '/missing.tar.gz', ['opnmgr_agent.sh' => $agentSrc, 'opnmgr_collect.php' => $collect]);
 T::eq('package_invalid', pfsense_package_inspect($work . '/missing.tar.gz')['code'], 'a missing file is refused');
@@ -185,7 +191,7 @@ T::ok($s['rc'] === 0 && str_contains($s['out'], 'already staged') === false && s
 
 $wrong = $work . '/wrong';
 mkdir($wrong);
-pi_pack("{$wrong}/{$PKG}", ['opnmgr_agent.sh' => $agentSrc . "\n# different\n", 'opnmgr_collect.php' => $collect, 'opnmgr_agent.rc' => $rcSrc]);
+pi_pack("{$wrong}/{$PKG}", ['opnmgr_agent.sh' => $agentSrc . "\n# different\n", 'opnmgr_collect.php' => $collect, 'opnmgr_agent.rc' => $rcSrc] + $gui);
 $ws = pfsense_release_sign("{$wrong}/{$PKG}", $secret);
 file_put_contents("{$wrong}/{$REC}", json_encode($ws['envelope']));
 $s = pi_stage('--platform pfsense --import ' . escapeshellarg($wrong));
@@ -214,7 +220,7 @@ T::eq('local-build', pfsense_package_readiness($stage2)['source'] ?? null, 'read
 $stage3 = $work . '/stage3';
 mkdir($stage3);
 copy($INSTALLER, $stage3 . '/install_opnmgr_agent_pfsense.sh');
-pi_pack("{$stage3}/{$PKG}", ['opnmgr_agent.sh' => $agentSrc, 'opnmgr_collect.php' => $collect, 'opnmgr_agent.rc' => $rcSrc]);
+pi_pack("{$stage3}/{$PKG}", ['opnmgr_agent.sh' => $agentSrc, 'opnmgr_collect.php' => $collect, 'opnmgr_agent.rc' => $rcSrc] + $gui);
 $hand = hash_file('sha256', "{$stage3}/{$PKG}");
 T::eq('unverified', pfsense_package_readiness($stage3)['code'], 'a package copied in by hand: unverified');
 $s = pi_stage('--platform pfsense', ['OPNMGR_PFSENSE_PACKAGE_DIR' => $stage3]);
@@ -315,7 +321,7 @@ $rcLog = $work . '/rc.log';
 // The real rc script needs daemon(8); the fixture package carries one that records what it was asked to do.
 $fixtureRc = "#!/bin/sh\necho \"\$1\" >> {$rcLog}\nexit 0\n";
 $fixturePkg = "{$srvDir}/downloads/pfsense/{$PKG}";
-pi_pack($fixturePkg, ['opnmgr_agent.sh' => $agentSrc, 'opnmgr_collect.php' => $collect, 'opnmgr_agent.rc' => $fixtureRc]);
+pi_pack($fixturePkg, ['opnmgr_agent.sh' => $agentSrc, 'opnmgr_collect.php' => $collect, 'opnmgr_agent.rc' => $fixtureRc] + $gui);
 $fixtureSha = hash_file('sha256', $fixturePkg);
 file_put_contents("{$fixturePkg}.sha256", "{$fixtureSha}  {$PKG}\n");
 
@@ -359,6 +365,12 @@ T::ok(str_contains($r['out'], "Package checksum verified (pinned by the manager)
 T::ok(is_file("{$fw}/usr/local/opnmgr/opnmgr_agent.sh") && is_file("{$fw}/usr/local/opnmgr/opnmgr_collect.php")
       && is_file("{$fw}/usr/local/etc/rc.d/opnmgr_agent.sh"), 'agent, collector and rc.d script are installed');
 T::eq(0755, fileperms("{$fw}/usr/local/opnmgr/opnmgr_agent.sh") & 0777, 'the agent is executable');
+$guiOk = true;
+foreach (['usr/local/opnmgr/opnmgr_status.inc', 'usr/local/www/status_opnmanager_agent.php', 'usr/local/www/widgets/widgets/opnmanager_agent.widget.php',
+          'usr/local/www/widgets/include/opnmanager_agent.inc'] as $g) {
+    $guiOk = $guiOk && is_file("{$fw}/{$g}") && (fileperms("{$fw}/{$g}") & 0777) === 0644 && !glob("{$fw}/{$g}.new");
+}
+T::ok($guiOk, '1.0.5: the status page, the dashboard widget and its title file are installed (0644), config.xml untouched');
 $conf = (string)@file_get_contents("{$fw}/usr/local/etc/opnmgr_agent.conf");
 T::ok(str_contains($conf, 'SERVER_URL="https://manager.test"') && str_contains($conf, 'VERIFY_SSL=1') && str_contains($conf, "ENROLL_TOKEN=\"{$token}\""),
       'the configuration names the manager and carries the enrollment token');
@@ -412,7 +424,7 @@ file_put_contents("{$fixturePkg}.sha256", "{$fixtureSha}  {$PKG}\n");
 $vdir = $work . '/srv-v';
 $oldPkg = $fixturePkg . '.keep';
 rename($fixturePkg, $oldPkg);
-pi_pack($fixturePkg, ['opnmgr_agent.sh' => preg_replace('/^AGENT_VERSION="[^"]+"/m', 'AGENT_VERSION="9.9.9"', $agentSrc), 'opnmgr_collect.php' => $collect, 'opnmgr_agent.rc' => $fixtureRc]);
+pi_pack($fixturePkg, ['opnmgr_agent.sh' => preg_replace('/^AGENT_VERSION="[^"]+"/m', 'AGENT_VERSION="9.9.9"', $agentSrc), 'opnmgr_collect.php' => $collect, 'opnmgr_agent.rc' => $fixtureRc] + $gui);
 $vr = pi_root('version');
 $r = pi_install($vr, ['OPNMGR_BASE_URL' => 'https://manager.test', 'OPNMGR_AGENT_SHA256' => hash_file('sha256', $fixturePkg)]);
 T::ok($r['rc'] === 1 && str_contains($r['out'], "contains agent '9.9.9'") && !is_dir("{$vr}/usr/local/opnmgr"), 'a package of another agent version is refused');
@@ -463,10 +475,11 @@ T::eq('stop', trim((string)@file_get_contents($rcLog)), 'it stops the agent firs
 $left = [];
 foreach (['usr/local/opnmgr', 'usr/local/etc/rc.d/opnmgr_agent.sh', 'usr/local/etc/opnmgr_agent.conf', 'usr/local/etc/opnmanager_hardware_id',
           'usr/local/etc/opnmanager_api_key', 'usr/local/etc/opnmanager_api_secret', 'var/db/opnmgr_agent', 'var/log/opnmgr_agent.log',
-          'var/log/opnmgr_agent.log.old'] as $p) {
+          'var/log/opnmgr_agent.log.old', 'usr/local/www/status_opnmanager_agent.php', 'usr/local/www/widgets/widgets/opnmanager_agent.widget.php',
+          'usr/local/www/widgets/include/opnmanager_agent.inc'] as $p) {
     if (file_exists("{$fw}/{$p}")) { $left[] = $p; }
 }
-T::eq([], $left, 'files, rc.d script, configuration, identity, credentials, state and logs are all removed');
+T::eq([], $left, 'files, rc.d script, status page and widget, configuration, identity, credentials, state and logs are all removed');
 T::eq($cfg, hash_file('sha256', "{$fw}/cf/conf/config.xml"), 'config.xml is untouched');
 T::ok(str_contains($r['out'], 'config.xml was not changed'), 'and it says so');
 

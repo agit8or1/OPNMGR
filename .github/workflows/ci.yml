@@ -768,6 +768,11 @@ jobs:
       - name: pfSense collector suite
         run: php tests/pfsense_collector_test.php
 
+      # pfSense agent 1.0.5: the check-in status it records, and the dashboard widget and Status page that show it,
+      # rendered against stand-ins for pfSense's GUI includes (escaping, read-only, privilege).
+      - name: pfSense status page suite
+        run: php tests/pfsense_status_page_test.php
+
       # pfSense install at parity with OPNsense: build, staging, readiness, the
       # signed manifest, the installer under a fake root with stubbed tools
       # (install, upgrade, checksum refusal, OPNsense refused, uninstall) and the
