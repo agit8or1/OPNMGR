@@ -11,13 +11,13 @@
             "max": 16000
         },
         "testing": {
-            "percent": 60,
-            "credit": 9625,
+            "percent": 63,
+            "credit": 10125,
             "max": 16000
         },
         "readiness": {
-            "percent": 24,
-            "credit": 3900,
+            "percent": 31,
+            "credit": 5100,
             "max": 16000
         },
         "rounding": "down"
@@ -29,9 +29,9 @@
         "tracked": 168
     },
     "stages": {
-        "ready": 39,
-        "validated": 7,
-        "tested": 114,
+        "ready": 51,
+        "validated": 3,
+        "tested": 106,
         "untested": 0,
         "in_development": 0,
         "not_started": 0
@@ -44,14 +44,14 @@
         "none": 0
     },
     "testLevels": {
-        "integration": 133,
-        "unit": 27,
+        "integration": 137,
+        "unit": 23,
         "none": 0
     },
     "validations": {
-        "production": 46,
-        "lab": 0,
-        "none": 114
+        "production": 51,
+        "lab": 3,
+        "none": 106
     },
     "method": {
         "development": {
@@ -81,12 +81,12 @@
             "current": 6,
             "future": 0,
             "development": 100,
-            "testing": 54,
+            "testing": 66,
             "readiness": 16,
             "stages": {
                 "ready": 1,
-                "validated": 0,
-                "tested": 5,
+                "validated": 1,
+                "tested": 4,
                 "untested": 0,
                 "in_development": 0,
                 "not_started": 0
@@ -98,12 +98,12 @@
             "current": 13,
             "future": 0,
             "development": 100,
-            "testing": 75,
-            "readiness": 46,
+            "testing": 78,
+            "readiness": 53,
             "stages": {
-                "ready": 6,
+                "ready": 7,
                 "validated": 1,
-                "tested": 6,
+                "tested": 5,
                 "untested": 0,
                 "in_development": 0,
                 "not_started": 0
@@ -115,12 +115,12 @@
             "current": 7,
             "future": 0,
             "development": 100,
-            "testing": 75,
-            "readiness": 42,
+            "testing": 82,
+            "readiness": 71,
             "stages": {
-                "ready": 3,
-                "validated": 1,
-                "tested": 3,
+                "ready": 5,
+                "validated": 0,
+                "tested": 2,
                 "untested": 0,
                 "in_development": 0,
                 "not_started": 0
@@ -132,12 +132,12 @@
             "current": 4,
             "future": 0,
             "development": 100,
-            "testing": 62,
-            "readiness": 25,
+            "testing": 75,
+            "readiness": 50,
             "stages": {
-                "ready": 1,
+                "ready": 2,
                 "validated": 0,
-                "tested": 3,
+                "tested": 2,
                 "untested": 0,
                 "in_development": 0,
                 "not_started": 0
@@ -149,12 +149,12 @@
             "current": 4,
             "future": 0,
             "development": 100,
-            "testing": 56,
-            "readiness": 25,
+            "testing": 75,
+            "readiness": 50,
             "stages": {
-                "ready": 1,
+                "ready": 2,
                 "validated": 0,
-                "tested": 3,
+                "tested": 2,
                 "untested": 0,
                 "in_development": 0,
                 "not_started": 0
@@ -166,12 +166,12 @@
             "current": 7,
             "future": 1,
             "development": 100,
-            "testing": 50,
-            "readiness": 0,
+            "testing": 71,
+            "readiness": 42,
             "stages": {
-                "ready": 0,
-                "validated": 1,
-                "tested": 6,
+                "ready": 3,
+                "validated": 0,
+                "tested": 4,
                 "untested": 0,
                 "in_development": 0,
                 "not_started": 0
@@ -184,10 +184,10 @@
             "future": 0,
             "development": 100,
             "testing": 70,
-            "readiness": 33,
+            "readiness": 50,
             "stages": {
-                "ready": 2,
-                "validated": 1,
+                "ready": 3,
+                "validated": 0,
                 "tested": 3,
                 "untested": 0,
                 "in_development": 0,
@@ -200,12 +200,12 @@
             "current": 16,
             "future": 0,
             "development": 100,
-            "testing": 53,
-            "readiness": 0,
+            "testing": 56,
+            "readiness": 12,
             "stages": {
-                "ready": 0,
-                "validated": 1,
-                "tested": 15,
+                "ready": 2,
+                "validated": 0,
+                "tested": 14,
                 "untested": 0,
                 "in_development": 0,
                 "not_started": 0
@@ -405,10 +405,10 @@
             "future": 0,
             "development": 100,
             "testing": 60,
-            "readiness": 20,
+            "readiness": 40,
             "stages": {
-                "ready": 1,
-                "validated": 1,
+                "ready": 2,
+                "validated": 0,
                 "tested": 3,
                 "untested": 0,
                 "in_development": 0,
@@ -495,10 +495,10 @@
             "title": "pfSense CE and Plus managed alongside OPNsense",
             "scope": "current",
             "development": "complete",
-            "testLevel": "unit",
-            "validation": "none",
+            "testLevel": "integration",
+            "validation": "lab",
             "readiness": "not_ready",
-            "stage": "tested"
+            "stage": "validated"
         },
         {
             "id": "agent.enrollment",
@@ -617,9 +617,9 @@
             "scope": "current",
             "development": "complete",
             "testLevel": "integration",
-            "validation": "none",
-            "readiness": "not_ready",
-            "stage": "tested"
+            "validation": "lab",
+            "readiness": "ready",
+            "stage": "ready"
         },
         {
             "id": "health.telemetry",
@@ -651,8 +651,8 @@
             "development": "complete",
             "testLevel": "integration",
             "validation": "production",
-            "readiness": "not_ready",
-            "stage": "validated"
+            "readiness": "ready",
+            "stage": "ready"
         },
         {
             "id": "health.speedtest",
@@ -672,9 +672,9 @@
             "scope": "current",
             "development": "complete",
             "testLevel": "integration",
-            "validation": "none",
-            "readiness": "not_ready",
-            "stage": "tested"
+            "validation": "production",
+            "readiness": "ready",
+            "stage": "ready"
         },
         {
             "id": "health.offline",
@@ -727,9 +727,9 @@
             "scope": "current",
             "development": "complete",
             "testLevel": "integration",
-            "validation": "none",
-            "readiness": "not_ready",
-            "stage": "tested"
+            "validation": "lab",
+            "readiness": "ready",
+            "stage": "ready"
         },
         {
             "id": "backup.self",
@@ -781,10 +781,10 @@
             "title": "Policy compliance reporting",
             "scope": "current",
             "development": "complete",
-            "testLevel": "unit",
-            "validation": "none",
-            "readiness": "not_ready",
-            "stage": "tested"
+            "testLevel": "integration",
+            "validation": "production",
+            "readiness": "ready",
+            "stage": "ready"
         },
         {
             "id": "policy.templates",
@@ -792,10 +792,10 @@
             "title": "Shared policy templates: model and rendering",
             "scope": "current",
             "development": "complete",
-            "testLevel": "unit",
-            "validation": "none",
-            "readiness": "not_ready",
-            "stage": "tested"
+            "testLevel": "integration",
+            "validation": "production",
+            "readiness": "ready",
+            "stage": "ready"
         },
         {
             "id": "policy.deploy",
@@ -803,10 +803,10 @@
             "title": "Policy deploy, apply and rollback",
             "scope": "current",
             "development": "complete",
-            "testLevel": "unit",
+            "testLevel": "integration",
             "validation": "production",
-            "readiness": "not_ready",
-            "stage": "validated"
+            "readiness": "ready",
+            "stage": "ready"
         },
         {
             "id": "policy.lockdown",
@@ -904,8 +904,8 @@
             "development": "complete",
             "testLevel": "integration",
             "validation": "production",
-            "readiness": "not_ready",
-            "stage": "validated"
+            "readiness": "ready",
+            "stage": "ready"
         },
         {
             "id": "secmon.exploitation_intel",
@@ -925,9 +925,9 @@
             "scope": "current",
             "development": "complete",
             "testLevel": "integration",
-            "validation": "none",
-            "readiness": "not_ready",
-            "stage": "tested"
+            "validation": "production",
+            "readiness": "ready",
+            "stage": "ready"
         },
         {
             "id": "policy.remove_deployments",
@@ -1741,8 +1741,8 @@
             "development": "complete",
             "testLevel": "integration",
             "validation": "production",
-            "readiness": "not_ready",
-            "stage": "validated"
+            "readiness": "ready",
+            "stage": "ready"
         },
         {
             "id": "install.cron",
@@ -2004,9 +2004,9 @@
             "scope": "current",
             "development": "complete",
             "testLevel": "integration",
-            "validation": "none",
-            "readiness": "not_ready",
-            "stage": "tested"
+            "validation": "production",
+            "readiness": "ready",
+            "stage": "ready"
         },
         {
             "id": "seccenter.block_telemetry",
@@ -2060,8 +2060,8 @@
             "development": "complete",
             "testLevel": "integration",
             "validation": "production",
-            "readiness": "not_ready",
-            "stage": "validated"
+            "readiness": "ready",
+            "stage": "ready"
         },
         {
             "id": "seccenter.exceptions",
