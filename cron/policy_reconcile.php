@@ -26,8 +26,9 @@ cron_run_begin('policy_reconcile');
 require_once __DIR__ . '/../inc/policy/policy.php';
 
 $sch = policy_scheduled_step();   // 3.112.0: scheduled starts
+$pwr = policy_push_when_ready_step();   // 3.143.0: "Push profile" / "Push when ready"
 $r = policy_reconcile();
-$msg = sprintf('advanced %d, succeeded %d, failed %d; scheduled: %d backups requested, %d started, %d refused',
-               $r['advanced'], $r['succeeded'], $r['failed'], $sch['backups'], $sch['started'], $sch['failed']);
+$msg = sprintf('advanced %d, succeeded %d, failed %d; scheduled: %d backups requested, %d started, %d refused; push when ready: %d pushed, %d waiting, %d stopped',
+               $r['advanced'], $r['succeeded'], $r['failed'], $sch['backups'], $sch['started'], $sch['failed'], $pwr['pushed'], $pwr['waiting'], $pwr['stopped']);
 echo date('c') . ' ' . $msg . "\n";
 cron_run_finish('policy_reconcile', true, $msg);

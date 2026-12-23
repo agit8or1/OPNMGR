@@ -103,7 +103,7 @@ if (!function_exists('vpn_openvpn_panel')) {
           <dt class="col-sm-3">Sign-in</dt><dd class="col-sm-9"><?= $srv['auth_servers'] ? 'Certificate, plus user name and password (' . $h($srv['auth_servers']) . ')' : 'Certificate only' ?></dd>
           <dt class="col-sm-3">Last change</dt><dd class="col-sm-9"><?php if ($dep): ?>
             <a href="/policy_deploy.php?id=<?= (int)$dep['id'] ?>">Deployment #<?= (int)$dep['id'] ?></a>: <?= $h(str_replace('_', ' ', (string)($dep['target_status'] ?: $dep['status']))) ?>
-            <?php if (in_array($dep['target_status'], ['planned', 'blocked', 'stale'], true)): ?><span class="status-badge tone-warning">not applied yet</span><?php endif; ?>
+            <?php if (in_array($dep['target_status'], ['planned', 'blocked', 'stale'], true)): ?><span class="status-badge tone-warning status-pulse">not applied yet</span><?php endif; ?>
             <?php $bl = json_decode((string)($dep['blockers'] ?? ''), true) ?: []; if ($bl): ?><div class="text-muted mt-1"><?= $h(mb_strimwidth((string)$bl[0], 0, 220, '…')) ?></div><?php endif; ?>
           <?php else: ?><span class="text-muted">none</span><?php endif; ?></dd>
         </dl>

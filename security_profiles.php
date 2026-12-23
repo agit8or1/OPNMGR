@@ -78,6 +78,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (!$errors && !$fws) { $errors[] = 'Choose a customer with firewalls, or firewalls'; }
                 if (!$errors) {
                     $d = security_profile_deploy($pid, $fws);
+                    if ($d['ok'] && ($_POST['then'] ?? '') === 'push' && count($fws) === 1 && can('template.approve') && can('template.apply')) {
+                        // 3.143.0: "Push profile" on the firewall page: push as soon as the plan is ready, and stay on the firewall.
+                        $pr = policy_push_when_ready_request((int)$d['id']);
+                        if ($pr['ok']) { header('Location: /firewall_details.php?id=' . $fws[0] . '#security'); exit; }
+                        header('Location: /policy_deploy.php?id=' . $d['id'] . '&push_refused=1'); exit;   // two-person, scope: the plan page explains
+                    }
                     if ($d['ok']) { policy_deployment_request_fresh_backups((int)$d['id']); header('Location: /policy_deploy.php?id=' . $d['id']); exit; }
                     $errors[] = $d['error'];
                 }

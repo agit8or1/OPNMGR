@@ -539,6 +539,14 @@ details > summary { cursor: pointer; }
   .skeleton { animation: om-pulse 1.4s ease-in-out infinite; }
 }
 @keyframes om-pulse { 50% { opacity: .55; } }
+/* 3.143.0: "not pushed yet" pulses (a profile not applied, a push waiting or running). The dot pulses and a soft ring
+   breathes around the badge; the text never fades. Reduced motion: a steady ring, no animation. */
+.status-badge.status-pulse { box-shadow: 0 0 0 2px var(--cs-color-status-warning-border); }
+@media (prefers-reduced-motion: no-preference) {
+  .status-badge.status-pulse { animation: om-badge-pulse 1.6s ease-in-out infinite; }
+  .status-badge.status-pulse::before { animation: om-pulse 1.6s ease-in-out infinite; }
+}
+@keyframes om-badge-pulse { 0%, 100% { box-shadow: 0 0 0 0 var(--cs-color-status-warning-border); } 50% { box-shadow: 0 0 0 4px var(--cs-color-status-warning-border); } }
 .kpi-tile { background: var(--cs-color-bg-surface); border: 1px solid var(--cs-color-border-subtle); border-radius: var(--cs-radius-lg); padding: 12px 14px; height: 100%; }
 .kpi-tile .kpi-label { font-size: var(--cs-font-size-sm); color: var(--cs-color-text-muted); font-weight: 500; }
 .kpi-tile .kpi-value { font-size: var(--cs-font-size-kpi); font-weight: 600; line-height: 1.15; color: var(--cs-color-text-primary); }

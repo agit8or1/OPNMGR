@@ -98,7 +98,7 @@
         "fail2ban.php exec-use": 6,
         "firewall_capabilities.php echoed-request": 3,
         "firewall_connect.php echoed-request": 5,
-        "firewall_details.php echoed-request": 5,
+        "firewall_details.php echoed-request": 4,
         "firewall_edit.php echoed-request": 1,
         "firewall_health.php echoed-request": 6,
         "firewall_proxy_ondemand.php echoed-request": 1,

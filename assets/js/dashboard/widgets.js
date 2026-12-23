@@ -152,7 +152,8 @@
     // 3.133.0: the security profile that applies, coloured by compliance (Match, Not applied yet, Drifted ...).
     profile: { label: 'Security profile', cell: function (r) {
       if (!r.profile) { return h('span', { class: 'text-muted', text: 'None' }); }
-      var a = h('a', { class: 'status-badge tone-' + r.profile.tone + ' text-decoration-none', href: '/security_profile.php?id=' + encodeURIComponent(r.profile.id),
+      // 3.143.0: not pushed yet pulses.
+      var a = h('a', { class: 'status-badge tone-' + r.profile.tone + (r.profile.state === 'pending' ? ' status-pulse' : '') + ' text-decoration-none', href: '/security_profile.php?id=' + encodeURIComponent(r.profile.id),
         title: r.profile.name + ': ' + r.profile.label, 'aria-label': 'Security profile ' + r.profile.name + ', ' + r.profile.label, text: r.profile.name });
       return a;
     } },

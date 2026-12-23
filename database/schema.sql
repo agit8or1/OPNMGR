@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.138.0.
+-- Generated from the reference installation for OPNManager v3.143.0.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -2469,6 +2469,9 @@ CREATE TABLE IF NOT EXISTS `policy_deployments` (
   `scheduled_by` varchar(64) DEFAULT NULL,
   `schedule_backup_requested_at` datetime DEFAULT NULL,
   `mode` enum('apply','remove') NOT NULL DEFAULT 'apply' COMMENT 'apply a revision, or remove the template''s managed objects',
+  `push_when_ready_user_id` int(11) DEFAULT NULL COMMENT 'administrator who asked for it; NULL = not requested',
+  `push_when_ready_at` datetime DEFAULT NULL COMMENT 'when it was requested; it expires after 30 minutes',
+  `push_when_ready_result` varchar(255) DEFAULT NULL COMMENT 'outcome of the last request: pushed, or why it was not',
   PRIMARY KEY (`id`),
   KEY `idx_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
@@ -4008,4 +4011,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0082_c
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0083_policy_remove_deployments.sql', 'fb185ea7255d8d39c710ad641fdd86d48d4be7cb50cb1e2ce0acc4c3afbc79e0');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0084_connect_customer_directory.sql', '75decbf71dcc020bdef12754ce3c07eb6d95636c7e1e7491bcc22a52be0e1ef2');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0085_php_security_check.sql', '8f933f0c29f073bf6e789771593f29e2870ca1504d63e90a87c99ab30512477e');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0086_push_when_ready.sql', 'c7122392ee4bf4b4398cb2ffaedd2b17ef3057b8d28c408e3e0a429fec7c796b');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

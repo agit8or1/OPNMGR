@@ -2729,6 +2729,21 @@ document.addEventListener('DOMContentLoaded', function() {
         var btn = document.querySelector('[data-bs-target="#' + t + '"]');
         if (window.location.hash === '#' + t && btn) { new bootstrap.Tab(btn).show(); }
     });
+    // 3.143.0: while a profile push is waiting or running, the Security tab refreshes itself (only while it is open).
+    (function () {
+        var live = document.querySelector('#security [data-fd-autorefresh]');
+        if (!live) { return; }
+        var every = Math.max(10, parseInt(live.getAttribute('data-fd-autorefresh'), 10) || 15) * 1000;
+        setTimeout(function tick() {
+            var pane = document.getElementById('security');
+            if (pane && pane.classList.contains('active') && document.visibilityState !== 'hidden') {
+                if (window.location.hash !== '#security' && history.replaceState) { history.replaceState(null, '', '#security'); }
+                window.location.reload();
+            } else {
+                setTimeout(tick, every);
+            }
+        }, every);
+    })();
 
     // Debug: Check if tab elements exist
     const aiTab = document.getElementById('ai');

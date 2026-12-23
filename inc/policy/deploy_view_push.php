@@ -199,3 +199,210 @@ if (!function_exists('policy_target_fresh_backup')) {
         return $o . '</div>';
     }
 }
+
+if (!function_exists('policy_push_when_ready_request')) {
+    /** How long a "push when ready" request waits for its fresh backup before it gives up (3.143.0). */
+    if (!defined('POLICY_PUSH_WHEN_READY_TTL')) { define('POLICY_PUSH_WHEN_READY_TTL', 1800); }
+
+    /**
+     * "Push profile" / "Push when ready" (3.143.0): push a planned deployment as soon as it can be pushed, without anyone
+     * waiting on the plan page for the fresh backup. The request records who asked; the policy reconciler (every two
+     * minutes) and this call itself run policy_push_when_ready_step(), which approves and applies as that administrator
+     * through policy_deployment_push(): the same plan, approval, backup, check and automatic rollback as the Push plan
+     * button. A plan with a real blocker is never pushed: the request stops and the firewall page shows why.
+     * Callers check template.approve and template.apply.
+     *
+     * @return array{ok:bool, error:string, msg?:string, pushed?:bool}
+     */
+    function policy_push_when_ready_request(int $deploymentId): array {
+        $dep = policy_deployment_get($deploymentId);
+        if (!$dep || $dep['status'] !== 'planned') {
+            return ['ok' => false, 'error' => 'Only a planned deployment can be pushed when ready'];
+        }
+        $uid = (int)($_SESSION['user_id'] ?? 0);
+        if ($uid <= 0) {
+            return ['ok' => false, 'error' => 'Sign in to push'];
+        }
+        foreach ($dep['targets'] as $t) {
+            if (!scope_can_firewall((int)$t['firewall_id'])) {
+                return ['ok' => false, 'error' => 'A firewall of this deployment is outside your scope'];
+            }
+        }
+        $rev = policy_revision_get((int)$dep['revision_id']);
+        $tp = policy_two_person_check($dep, $rev['content_decoded'] ?? [], policy_actor());
+        if (!$tp['allowed']) {
+            return ['ok' => false, 'error' => $tp['message'] . ' It cannot be pushed automatically.'];
+        }
+        db()->prepare('UPDATE policy_deployments SET push_when_ready_user_id = ?, push_when_ready_at = NOW(), push_when_ready_result = NULL WHERE id = ?')
+            ->execute([$uid, $deploymentId]);
+        audit_log('policy.deployment.push_when_ready', ['object_type' => 'policy_deployment', 'object_id' => (string)$deploymentId,
+            'message' => "Deployment #{$deploymentId}: push when ready requested"]);
+        policy_deployment_request_fresh_backups($deploymentId);
+        $s = policy_push_when_ready_step($deploymentId);
+        if ($s['pushed'] > 0) {
+            return ['ok' => true, 'error' => '', 'pushed' => true,
+                    'msg' => 'Pushing now: each firewall takes a backup, applies the change, is checked, and rolls back on its own if it stops checking in.'];
+        }
+        if ($s['stopped'] > 0) {
+            return ['ok' => false, 'error' => policy_push_when_ready_result($deploymentId) ?? 'It could not be pushed'];
+        }
+        return ['ok' => true, 'error' => '', 'pushed' => false,
+                'msg' => 'It is pushed as soon as a fresh backup has arrived and the plan has no blocker, usually within a few minutes. You can leave this page.'];
+    }
+
+    /** The outcome of the last push-when-ready request, or null. */
+    function policy_push_when_ready_result(int $deploymentId): ?string {
+        $q = db()->prepare('SELECT push_when_ready_result FROM policy_deployments WHERE id = ?');
+        $q->execute([$deploymentId]);
+        $r = $q->fetchColumn();
+        return is_string($r) && $r !== '' ? $r : null;
+    }
+
+    /** Withdraw a push-when-ready request (the plan stays as it is). */
+    function policy_push_when_ready_cancel(int $deploymentId): array {
+        $q = db()->prepare('UPDATE policy_deployments SET push_when_ready_user_id = NULL, push_when_ready_at = NULL, push_when_ready_result = ? WHERE id = ? AND push_when_ready_user_id IS NOT NULL');
+        $q->execute(['Push when ready was withdrawn by ' . policy_actor() . '; nothing was pushed.', $deploymentId]);
+        if ($q->rowCount() === 0) {
+            return ['ok' => false, 'error' => 'Nothing is waiting to be pushed'];
+        }
+        audit_log('policy.deployment.push_when_ready_cancel', ['object_type' => 'policy_deployment', 'object_id' => (string)$deploymentId,
+            'message' => "Deployment #{$deploymentId}: push when ready withdrawn"]);
+        return ['ok' => true, 'error' => '', 'msg' => 'Withdrawn. The plan stays; nothing was pushed.'];
+    }
+
+    /**
+     * Advance push-when-ready requests (3.143.0). For each: refresh plans from newer backups, ask for a fresh backup where
+     * one is missing, and once every firewall's plan is fresh and approvable, push it as the administrator who asked.
+     * Stops (never pushes) when the deployment is no longer planned, the request is older than 30 minutes, the
+     * administrator may no longer approve and apply, or a plan built from a fresh backup still has a blocker.
+     *
+     * @return array{pushed:int, waiting:int, stopped:int}
+     */
+    function policy_push_when_ready_step(?int $onlyDeploymentId = null, ?int $now = null): array {
+        $now ??= time();
+        $out = ['pushed' => 0, 'waiting' => 0, 'stopped' => 0];
+        $q = db()->prepare('SELECT id, push_when_ready_user_id, push_when_ready_at FROM policy_deployments
+                             WHERE push_when_ready_user_id IS NOT NULL' . ($onlyDeploymentId ? ' AND id = ?' : '') . ' ORDER BY id');
+        $q->execute($onlyDeploymentId ? [$onlyDeploymentId] : []);
+        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $req) {
+            $depId = (int)$req['id'];
+            $dep = policy_deployment_get($depId);
+            $user = policy_push_when_ready_user((int)$req['push_when_ready_user_id']);
+            $why = match (true) {
+                !$dep || $dep['status'] !== 'planned' => 'Not pushed automatically: the deployment is ' . ($dep ? 'already ' . $dep['status'] : 'gone') . '.',
+                strtotime((string)$req['push_when_ready_at']) < $now - POLICY_PUSH_WHEN_READY_TTL
+                    => 'Not pushed: no fresh backup arrived within 30 minutes (is the agent checking in?). Press Push again to retry.',
+                $user === null => 'Not pushed: the administrator who asked may no longer approve and push changes.',
+                default => '',
+            };
+            if ($why === '') {
+                $state = policy_push_when_ready_readiness($dep, $user);
+                if ($state === 'waiting') {
+                    $out['waiting']++;
+                    continue;
+                }
+                if ($state === 'ready') {
+                    $r = policy_push_when_ready_as($user, $depId);
+                    if ($r['ok']) {
+                        policy_push_when_ready_finish($depId, 'Pushed when ready for ' . $user['username'] . ' at ' . date('H:i', $now) . '.', true);
+                        $out['pushed']++;
+                        continue;
+                    }
+                    $state = 'Not pushed: ' . ($r['error'] ?: 'the push was refused') . '.';
+                }
+                $why = $state;
+            }
+            policy_push_when_ready_finish($depId, $why, false);
+            $out['stopped']++;
+        }
+        return $out;
+    }
+
+    /** Clear a request and keep its outcome; a request that did not push is audited. */
+    function policy_push_when_ready_finish(int $depId, string $why, bool $pushed): void {
+        db()->prepare('UPDATE policy_deployments SET push_when_ready_user_id = NULL, push_when_ready_at = NULL, push_when_ready_result = ? WHERE id = ?')
+            ->execute([substr($why, 0, 255), $depId]);
+        if (!$pushed) {
+            audit_log('policy.deployment.push_when_ready_stopped', ['success' => false, 'object_type' => 'policy_deployment', 'object_id' => (string)$depId,
+                'message' => "Deployment #{$depId}: " . $why]);
+        }
+    }
+
+    /** The administrator who asked, while they are active and may still approve and apply; null otherwise. */
+    function policy_push_when_ready_user(int $userId): ?array {
+        require_once __DIR__ . '/../permissions.php';
+        $u = db()->prepare('SELECT id, username, role, is_active FROM users WHERE id = ?');
+        $u->execute([$userId]);
+        $user = $u->fetch(PDO::FETCH_ASSOC) ?: null;
+        $caps = $user ? capabilities_for_role((string)$user['role']) : [];
+        return $user && (int)$user['is_active'] === 1 && in_array('template.approve', $caps, true) && in_array('template.apply', $caps, true) ? $user : null;
+    }
+
+    /**
+     * Whether every firewall of a planned deployment can be pushed now: 'ready', 'waiting' (a fresh backup is still on
+     * its way; asked for at most every 15 minutes) or the reason it must not be pushed ("Not pushed: ...", "Nothing ...").
+     * Plans are refreshed from newer backups first. Firewalls that already match (skipped) need nothing.
+     */
+    function policy_push_when_ready_readiness(array $dep, array $user): string {
+        $ready = true;
+        $work = 0;
+        foreach ($dep['targets'] as $t) {
+            if ($t['status'] === 'skipped') {
+                continue;
+            }
+            $work++;
+            $fid = (int)$t['firewall_id'];
+            if (!scope_can_firewall($fid, (int)$user['id'])) {
+                return 'Not pushed: firewall #' . $fid . ' is outside the scope of ' . $user['username'] . '.';
+            }
+            policy_target_refresh_from_newer_backup($t);
+            $t = policy_target_get((int)$t['id']) ?? $t;
+            $base = policy_base_config($fid);
+            if (!$base['ok'] || !$base['fresh']) {
+                $ready = false;
+                policy_target_fresh_backup($t);
+                continue;
+            }
+            if ($t['status'] !== 'planned' || (int)$t['approvable'] !== 1) {
+                return 'Not pushed: ' . rtrim(policy_push_when_ready_target_blocker($t), '. ') . '. Open the plan to see it.';
+            }
+        }
+        if ($work === 0) {
+            return 'Nothing to push: every firewall already matches.';
+        }
+        return $ready ? 'ready' : 'waiting';
+    }
+
+    /** "hostname: first blocker" for a target whose plan, built from a fresh backup, cannot be approved. */
+    function policy_push_when_ready_target_blocker(array $t): string {
+        $blk = json_decode((string)($t['blockers'] ?? ''), true);
+        $plan = json_decode((string)($t['plan_json'] ?? ''), true);
+        $why = is_array($blk) && $blk ? (string)$blk[0] : (string)(($plan['errors'] ?? [])[0] ?? 'its plan cannot be approved (' . $t['status'] . ')');
+        $hn = db()->prepare('SELECT hostname FROM firewalls WHERE id = ?');
+        $hn->execute([(int)$t['firewall_id']]);
+        return ((string)($hn->fetchColumn() ?: 'firewall #' . (int)$t['firewall_id'])) . ': ' . $why;
+    }
+
+    /** Push plan as the administrator who asked (the reconciler runs without a session); the session is restored. */
+    function policy_push_when_ready_as(array $user, int $depId): array {
+        $hadSession = isset($_SESSION) && is_array($_SESSION);
+        $saved = $hadSession ? $_SESSION : null;
+        $same = $hadSession && (int)($_SESSION['user_id'] ?? 0) === (int)$user['id'];
+        if (!$same) {
+            $_SESSION = ['user_id' => (int)$user['id'], 'username' => (string)$user['username'], 'role' => (string)$user['role']];
+            $GLOBALS['OPNMGR_SCOPE_CACHE'] = [];
+        }
+        try {
+            return policy_deployment_push($depId);
+        } finally {
+            if (!$same) {
+                if ($hadSession) {
+                    $_SESSION = $saved;
+                } else {
+                    unset($_SESSION);
+                }
+                $GLOBALS['OPNMGR_SCOPE_CACHE'] = [];
+            }
+        }
+    }
+}

@@ -16,3 +16,11 @@ if (!function_exists('security_compliance_label')) {
                 'unknown' => ['Unknown', 'neutral']][$state ?? 'unknown'] ?? ['Not evaluated yet', 'neutral'];
     }
 }
+
+if (!function_exists('security_compliance_pulse')) {
+    /** 3.143.0: " status-pulse" for a profile that is not pushed yet (the yellow badge pulses), '' otherwise. */
+    function security_compliance_pulse(?string $state): string
+    {
+        return $state === 'pending' ? ' status-pulse' : '';
+    }
+}

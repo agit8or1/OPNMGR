@@ -1,5 +1,15 @@
 [
     {
+        "version": "3.143.0",
+        "date": "2026-12-23",
+        "type": "minor",
+        "title": "One-click profile push",
+        "changes": [
+            "NEW: Push profile on a firewall's Security tab assigns the profile, gets a fresh backup and pushes the plan as soon as it is ready, without waiting on the plan page. A plan with a blocker is not pushed and the reason shows on the firewall. The plan page has the same as Push when ready",
+            "NEW: a security profile or VPN change that is not pushed yet has a pulsing yellow badge"
+        ]
+    },
+    {
         "version": "3.142.1",
         "date": "2026-12-23",
         "type": "patch",
