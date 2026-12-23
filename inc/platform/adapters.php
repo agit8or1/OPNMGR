@@ -331,8 +331,10 @@ final class OpnmgrPfsenseAdapter extends OpnmgrBaseAdapter {
             'policy.apply'     => ['implemented' => true,
                                    'reason' => 'Full-config install through config_restore() with a local recovery timer',
                                    'requires_probe' => 'pfsense_config_restore'],
-            'firewall.emergency_block' => ['implemented' => false,
-                                   'reason' => 'pfSense has no "external" alias type; the emergency table has not been written for it.'],
+            // 3.146.0: an empty host alias is the table; pfSense empties it on every filter reload, so pfSense agent 1.0.7
+            // re-applies the unexpired entries (and drops expired ones) at each check-in.
+            'firewall.emergency_block' => ['implemented' => true,
+                                   'reason' => 'pf table from an empty host alias; entries re-applied by the agent after filter reloads and reboots (pfSense agent 1.0.7)'],
             // 3.139.0: the tunnel needs only SSH from the manager (no pf rule since the syshook was retired) and the manager's
             // key for root, which pfSense keeps in config.xml (system/user[root]/authorizedkeys) and rewrites the file from.
             'remote.tunnel'    => ['implemented' => true,

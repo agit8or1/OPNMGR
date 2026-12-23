@@ -6,6 +6,15 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.146.0
+**Released**: December 23, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.7
+
+### Added
+- **Emergency blocking on pfSense** (pfSense agent 1.0.7). pfSense has no "external" alias type, so a security profile's emergency table is an empty host alias with the same name and block rules. pfSense empties that table on every filter reload and at boot, so at each check-in the agent sets it to the unexpired entries of `/var/db/opnmgr/emergency.list` and drops expired ones. The block script skips the OPNsense boot hook on pfSense. A pfSense firewall counts as ready only with agent 1.0.7 and the table deployed. The planning safety check recognises the table as never holding the manager's address, as it does on OPNsense.
+- **The Standard security profile can now be pushed to pfSense.** Every shipped profile from Standard up includes the emergency table, which was the only OPNsense-only item in Standard. Enhanced and stronger still include UPnP-off and DNS filtering, which are OPNsense-only, so they are still refused on pfSense with that reason.
+
+---
+
 ## Version 3.145.1
 **Released**: December 23, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.6
 

@@ -173,6 +173,38 @@ $res = is_array($report) ? (string)base64_decode((string)$report['result'], true
 check('run_speedtest is handled by the agent, never run as shell', !file_exists($pwn) && !file_exists($pwn . '2') && !file_exists($pwn . '3') && str_contains($res, 'Ookla CLI unavailable') && !str_contains($res, 'not found'), $res);
 check('a failed speed test is reported as failed', ($report['status'] ?? '') === 'failed', json_encode($report));
 
+// --- emergency blocks survive filter reloads (1.0.7) ---------------------------
+// pfSense empties the OPNMGR_EMERGENCY table on every filter reload; each check-in sets it to the unexpired entries
+// of the list and drops expired lines.
+$em = $dir . '/emergency_fns.sh';
+shell_exec(sprintf('sed -n %s %s > %s', escapeshellarg('/^EMERGENCY_LIST=/,/^}/p'), escapeshellarg($agent), escapeshellarg($em)));
+check('emergency re-apply extracted', str_contains((string)@file_get_contents($em), 'emergency_reapply()'));
+check('the agent re-applies after every check-in', str_contains($src, "write_status\n        emergency_reapply"));
+file_put_contents($dir . '/bin/pfctl', "#!/bin/sh\necho \"\$*\" >> {$dir}/pfctl.args\n"
+    . "case \"\$*\" in *'-T show'*) [ -f {$dir}/table.loaded ] || exit 1; exit 0 ;; esac\n"
+    . "case \"\$*\" in *'-T replace -f '*) f=\$(echo \"\$*\" | sed 's/.*-f //'); cp \"\$f\" {$dir}/table.now ;; *'-T flush'*) : > {$dir}/table.now ;; esac\nexit 0\n");
+chmod($dir . '/bin/pfctl', 0700);
+$now = time();
+$list = $dir . '/emergency.list';
+$emRun = function () use ($dir, $prelude, $em, $list): string {
+    file_put_contents($dir . '/run.sh', $prelude . "EMERGENCY_LIST_OVERRIDE=1\n. {$em}\nEMERGENCY_LIST={$list}\nemergency_reapply\n");
+    return (string)shell_exec('PATH=' . escapeshellarg($dir . '/bin') . ':/usr/bin:/bin sh ' . escapeshellarg($dir . '/run.sh') . ' 2>&1');
+};
+file_put_contents($list, "203.0.113.9/32 0 id=1\n198.51.100.0/24 " . ($now + 3600) . " id=2\n192.0.2.5/32 " . ($now - 60) . " id=3\n"
+    . "bad;rm -rf / 0 id=4\n203.0.113.9/32 " . ($now + 60) . " id=5\n");
+@unlink($dir . '/pfctl.args'); @unlink($dir . '/table.now');
+$emRun();
+check('no table loaded (no profile with emergency blocking): nothing is changed', !is_file($dir . '/table.now') && str_contains((string)file_get_contents($list), '192.0.2.5/32'));
+touch($dir . '/table.loaded');
+$emRun();
+$tbl = array_values(array_filter(explode("\n", (string)@file_get_contents($dir . '/table.now'))));
+check('the table is set to exactly the unexpired addresses, once each', $tbl === ['198.51.100.0/24', '203.0.113.9/32'], implode(',', $tbl));
+$kept = (string)file_get_contents($list);
+check('expired and malformed lines are dropped from the list; the rest is kept', !str_contains($kept, '192.0.2.5/32') && !str_contains($kept, 'rm -rf') && substr_count($kept, "\n") === 3, $kept);
+file_put_contents($list, "192.0.2.5/32 " . ($now - 5) . " id=3\n");
+$emRun();
+check('when everything has expired the table is emptied', (string)@file_get_contents($dir . '/table.now') === '' && str_contains((string)file_get_contents($dir . '/pfctl.args'), '-T flush'));
+
 // --- installer refuses anything that is not pfSense -------------------------
 file_put_contents($dir . '/bin/id', "#!/bin/sh\necho 0\n");
 chmod($dir . '/bin/id', 0700);

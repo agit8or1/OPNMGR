@@ -904,9 +904,13 @@ if (!function_exists('policy_component_compat')) {
             'acme_certificate' => $family === 'opnsense'
                 ? ['supported' => true, 'reason' => '', 'target' => 'OPNsense/AcmeClient (account, validation, action, certificate, settings) + cron job (os-acme-client)']
                 : $no('Firewall certificates through ACME are implemented for OPNsense (os-acme-client) only; pfSense is not supported'),
-            'emergency_table' => $family === 'opnsense' && $aliases === 'mvc'
-                ? ['supported' => true, 'reason' => '', 'target' => 'external alias OPNMGR_EMERGENCY + MVC rules']
-                : $no('Emergency blocking uses an OPNsense "External (advanced)" alias; it is not implemented for this platform'),
+            'emergency_table' => match (true) {
+                $family === 'opnsense' && $aliases === 'mvc' => ['supported' => true, 'reason' => '', 'target' => 'external alias OPNMGR_EMERGENCY + MVC rules'],
+                // 3.146.0: pfSense has no external alias type. An empty host alias gives the rules their table; pfSense
+                // empties it on every filter reload, and pfSense agent 1.0.7 puts the unexpired entries back each check-in.
+                $family === 'pfsense' && $aliases === 'legacy' => ['supported' => true, 'reason' => '', 'target' => 'empty host alias OPNMGR_EMERGENCY + filter/rule (entries re-applied by the agent)'],
+                default => $no('Emergency blocking is not implemented for this platform'),
+            },
             'dns_servers' => ['supported' => true, 'reason' => '', 'target' => 'system/dnsserver'],
             'ntp_servers' => ['supported' => true, 'reason' => '', 'target' => 'system/timeservers'],
             'remote_syslog' => $family === 'pfsense'

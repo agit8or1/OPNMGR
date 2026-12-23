@@ -429,4 +429,35 @@ T::ok((bool)array_filter($acts, fn($a) => $a['action'] === 'security.emergency.u
 T::ok(!array_filter($acts, fn($a) => str_starts_with($a['action'], 'security.emergency.unblock.') && (int)$a['firewall_id'] === 0),
     'each firewall step is audited against that firewall (so the audit view scopes it)');
 
+// ---------------------------------------------------------------------------------------------------------------------
+T::group('pfSense: an empty host alias is the table, the agent re-applies it (3.146.0)');
+$pfX = file_get_contents("{$FIX}/pfsense-ce-2.7.2-synthetic.xml");
+$pfFw = eb_fw($cA, $pfX, '81.2.69.90');
+db()->prepare("UPDATE firewalls SET platform_family = 'pfsense', platform_edition = 'community', platform_os_version = '2.9.2-RELEASE',
+                                 platform_probe = ?, agent_flavor = 'pfsense-agent', agent_version = '1.0.6' WHERE id = ?")
+    ->execute([json_encode(['pfsense_config_restore' => true]), $pfFw]);
+$pc = policy_context(platform_firewall($pfFw), (int)$tpl['revision_id']);
+$pp = policy_plan($pfX, $pc['ctx']);
+T::ok($pp['ok'] && !$pp['unsupported'] && !array_filter($pp['blockers'], fn($b) => !str_starts_with($b, 'Preview only')),
+      'the emergency table plans on pfSense, passing the management-path guard: ' . implode('; ', array_merge($pp['errors'], $pp['blockers'], array_column($pp['unsupported'], 'reason'))));
+$px = new DOMXPath(policy_dom_load($pp['xml']));
+T::eq(1, $px->query("/pfsense/aliases/alias[name='OPNMGR_EMERGENCY' and type='host']")->length, 'pfSense: a host alias OPNMGR_EMERGENCY (pfSense has no external alias)');
+T::eq(2, $px->query("/pfsense/filter/rule[type='block' and (source/address='OPNMGR_EMERGENCY' or destination/address='OPNMGR_EMERGENCY')]")->length, 'pfSense: blocked inbound on wan and outbound on lan');
+$pfReady = eb_fw($cA, $pp['xml'], '81.2.69.91');
+db()->prepare("UPDATE firewalls SET platform_family = 'pfsense', platform_edition = 'community', platform_os_version = '2.9.2-RELEASE',
+                                 platform_probe = ?, agent_flavor = 'pfsense-agent', agent_version = '1.0.6' WHERE id = ?")
+    ->execute([json_encode(['pfsense_config_restore' => true]), $pfReady]);
+eb_setting('policy_apply_lab_firewall_ids', "{$fw1},{$fw2},{$fwB},{$plain},{$pfFw},{$pfReady}");
+$r = emergency_firewall_ready($pfReady);
+T::ok(!$r['ready'] && str_contains($r['reason'], 'pfSense agent 1.0.7'), 'pfSense agent 1.0.6 is not ready: nothing would put entries back after a filter reload');
+db()->prepare("UPDATE firewalls SET agent_version = '1.0.7' WHERE id = ?")->execute([$pfReady]);
+T::ok(emergency_firewall_ready($pfReady)['ready'], 'pfSense agent 1.0.7 with the table deployed: ready (' . emergency_firewall_ready($pfReady)['reason'] . ')');
+db()->prepare("UPDATE firewalls SET agent_version = '1.0.7' WHERE id = ?")->execute([$pfFw]);
+T::ok(str_contains(emergency_firewall_ready($pfFw)['reason'], 'not deployed'), 'pfSense without the table: not deployed');
+$pfScript = emergency_block_script(9, '203.0.113.9/32', 0, 'pfsense');
+T::ok(!str_contains($pfScript, 'rc.syshook.d') && str_contains($pfScript, 'pfSense: the agent re-applies'), 'the pfSense block script has no OPNsense boot hook');
+$foreign = array_filter((new OpnmgrPfsenseAdapter())->foreignTools(), fn($t) => str_contains($pfScript, $t));
+T::eq([], array_values($foreign), 'and names no tool pfSense does not have');
+T::ok(str_contains(emergency_block_script(9, '203.0.113.9/32', 0), 'rc.syshook.d'), 'the OPNsense script keeps its boot hook');
+
 exit(T::summary());

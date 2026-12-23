@@ -517,6 +517,18 @@ if (!function_exists('policy_subst')) {
     }
 }
 
+if (!function_exists('policy_emergency_alias_type')) {
+    /** 3.146.0: the emergency table's alias type: OPNsense "external"; pfSense has none, so an empty host alias. */
+    function policy_emergency_alias_type(array $ctx): string {
+        return ($ctx['family'] ?? 'opnsense') === 'pfsense' ? 'host' : 'external';
+    }
+
+    /** Whether a concrete alias object is the emergency table (an external alias, or pfSense's host alias marked as such). */
+    function policy_is_emergency_alias(array $o): bool {
+        return ($o['alias_type'] ?? '') === 'external' || !empty($o['emergency']);
+    }
+}
+
 if (!function_exists('policy_concrete_objects')) {
     /**
      * Turn template components into concrete objects for one firewall:
@@ -700,8 +712,10 @@ if (!function_exists('policy_concrete_objects')) {
                     foreach (array_merge($wanE, $lanE) as $i) { $checkIface($i, $where); }
                     // An external alias is a pf table OPNManager fills at runtime; the emergency service refuses the
                     // manager's and firewalls' own addresses, so the table never contains them (excludes_manager).
+                    // 3.146.0: pfSense has no external alias; an empty host alias is the table there (see policy_component_compat).
                     $objects[] = ['kind' => 'alias', 'key' => $c['key'] . '__table', 'origin' => $c['key'], 'name' => 'OPNMGR_EMERGENCY',
-                                  'alias_type' => 'external', 'content' => [], 'excludes_manager' => true,
+                                  'alias_type' => policy_emergency_alias_type($ctx), 'emergency' => true,
+                                  'content' => [], 'excludes_manager' => true,
                                   'description' => 'Emergency blocks (entries are added by OPNManager at runtime)'];
                     $mk = fn(string $sfx, array $ifs, string $src, string $dst, string $label) => ['kind' => 'rule', 'key' => $c['key'] . $sfx,
                         'origin' => $c['key'], 'action' => 'block', 'interfaces' => $ifs, 'direction' => 'in', 'ipprotocol' => 'inet46',
@@ -1079,7 +1093,7 @@ if (!function_exists('policy_plan')) {
                          'ipsec_ra' => 'ipsec_remote_access', 'ipsec_ra_remove' => 'ipsec_remote_access',
                          'dnsbl' => 'dns_blocklist', 'dnsbl_cron' => 'dns_blocklist', 'upnp_off' => 'upnp_disable',
                          'acme' => 'acme_certificate', 'acme_cron' => 'acme_certificate'][$o['kind']];
-            if (($o['alias_type'] ?? '') === 'external') { $kindType = 'emergency_table'; }
+            if (policy_is_emergency_alias($o)) { $kindType = 'emergency_table'; }
             $compat = policy_component_compat($kindType, $family, $dialect);
             if (!$compat['supported']) {
                 $plan['unsupported'][] = ['key' => $o['key'], 'reason' => $compat['reason']];
@@ -1969,7 +1983,7 @@ if (!function_exists('policy_plan_management_path')) {
                 return policy_ip_in($ip, $ep);
             }
             $a = $tplAlias[strtolower($ep)] ?? null;
-            if ($a !== null && in_array($a['alias_type'] ?? '', ['urltable', 'external'], true)) {
+            if ($a !== null && (in_array($a['alias_type'] ?? '', ['urltable', 'external'], true) || !empty($a['emergency']))) {
                 // A URL table's content is fetched later: only an OPNManager reputation list, which is composed without
                 // any manager address (security_rep_compose), is known not to contain the manager.
                 return empty($a['excludes_manager']);
@@ -2005,7 +2019,8 @@ if (!function_exists('policy_plan_management_path')) {
                 // A destination that is an OPNManager reputation list never contains the firewall's own addresses
                 // (security_rep_protected_addresses), so the rule cannot match manager -> firewall traffic.
                 $dstA = $tplAlias[strtolower($o['destination'])] ?? null;
-                $dstExcludesFirewall = $dstA !== null && in_array($dstA['alias_type'] ?? '', ['urltable', 'external'], true) && !empty($dstA['excludes_manager']);
+                $dstExcludesFirewall = $dstA !== null && (in_array($dstA['alias_type'] ?? '', ['urltable', 'external'], true) || !empty($dstA['emergency']))
+                                       && !empty($dstA['excludes_manager']);   // 3.146.0: pfSense's emergency table is a host alias
                 $inbound = !$dstExcludesFirewall && $matches($o['source'], $ip) && $portsHit($o['destination_port']);
                 if ($inbound && isset($o['mgmt_sources'])) {
                     // A management_access block rule is preceded by its allow rule.

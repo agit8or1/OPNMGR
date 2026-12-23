@@ -530,10 +530,15 @@ a firewall's page, a customer, IP lookup results and incidents. The button pre-f
 - **Expiry works without the manager.** It happens on the firewall, even while OPNManager is unreachable.
 - **Several blocks on one address.** Undo or expiry removes the address from the table only when no other active
   block holds it.
+- **pfSense (3.146.0).** pfSense has no external alias type, so the table is an empty *host* alias with the same name
+  and rules. pfSense empties it on every filter reload and at boot, and there is no syshook directory; instead pfSense
+  agent 1.0.7 sets the table to the unexpired entries of `/var/db/opnmgr/emergency.list` at each check-in (every three
+  minutes) and drops expired ones. A pfSense firewall is ready only with agent 1.0.7 or later. After a filter reload an
+  entry can therefore be missing for up to one check-in.
 
 ### Limits
 
-- OPNsense only. pfSense has no external alias type.
+- OPNsense and pfSense (3.146.0). On pfSense a block can be absent for up to one check-in after a filter reload.
 - The capability is untested on real firewalls, so it is allowed on lab firewalls only
   (`policy_apply_lab_firewall_ids`).
 - The scripts are executed in a sandbox in CI (fake `pfctl` and `daemon`), not yet on a device.
