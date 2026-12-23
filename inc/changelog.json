@@ -1,5 +1,14 @@
 [
     {
+        "version": "3.144.2",
+        "date": "2026-12-23",
+        "type": "patch",
+        "title": "Dashboard version cell",
+        "changes": [
+            "CHANGE: the last-update-check line under each firewall's OS version on the dashboard is removed again, on request; Last seen stays always visible"
+        ]
+    },
+    {
         "version": "3.144.1",
         "date": "2026-12-23",
         "type": "patch",
