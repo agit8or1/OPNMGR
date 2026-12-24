@@ -139,6 +139,13 @@ if ($profileFile) {
     });
 }
 
+// Constants a page honours only for tests (call_endpoint's 'defines'), such as acme.php's OPNMGR_CERTBOT_WRAPPER.
+foreach ((array)($job['defines'] ?? []) as $name => $value) {
+    if (is_string($name) && preg_match('/^OPNMGR_[A-Z0-9_]+$/', $name) && !defined($name)) {
+        define($name, $value);
+    }
+}
+
 ob_start();
 
 try {

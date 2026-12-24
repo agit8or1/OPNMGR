@@ -1033,6 +1033,25 @@ jobs:
           php tests/user_documentation_test.php
           php tests/cron_schedule_test.php
 
+      # End-to-end integration suites against the test database, with the outside world simulated on 127.0.0.1 or by
+      # stand-ins on PATH: AI model discovery from a local Ollama stand-in (ai.models), Pushover delivery from the real
+      # alert evaluator to a local Pushover stand-in (incident.legacy_alerts), the manager certificate page through
+      # sudo and the shipped certbot wrapper (cert.manager_acme), and the installer against a real database it creates
+      # and drops, opnsense_fw_test_install (install.installer, its own step below).
+      - name: Integration suites (AI models, Pushover delivery, ACME page)
+        env:
+          OPNMGR_TEST_MYSQL: mysql
+        run: |
+          php tests/ai_models_discovery_test.php
+          php tests/pushover_delivery_test.php
+          php tests/acme_page_test.php
+      # Its own database: the suite creates and drops opnsense_fw_test_install (never the shared opnsense_fw_test).
+      - name: Installer with a real database (install.installer)
+        env:
+          DB_NAME: opnsense_fw_test_install
+          OPNMGR_TEST_MYSQL: mysql
+        run: php tests/installer_db_test.php
+
       # Customer scope on fleet lists, search, audit log, config search, drift,
       # bulk operations and policy template objects; config secrets are never
       # shown or searchable.
