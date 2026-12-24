@@ -64,6 +64,13 @@ Testing & validation = sum of points ÷ number of current-release items, rounded
 Simulated tests never count as validation, however thorough they are. A test that CI does not run
 counts for nothing. The generator checks every cited suite against `ci.yml`.
 
+### pfSense lab validation (owner decision, 2026-12-23)
+
+The owner decided that recorded runs on the pfSense CE 2.9.2 lab firewall (firewall 12132, a VM on the owner's
+network, designated a lab firewall) count as `lab` validation for pfSense items. A pfSense item may therefore claim
+`lab`, never `production`, because no production pfSense firewall is managed. CARP/HA items stay at `none` until a
+real CARP pair has been available. `tests/dev_status_test.php` enforces both.
+
 ## Production readiness
 
 An item is `ready` only when all of these hold. The generator refuses `ready` otherwise.
