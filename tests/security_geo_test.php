@@ -408,4 +408,37 @@ T::ok(str_contains($r['body'], 'value="custom" id="pr-custom" checked') && str_c
 $r = call_endpoint('geoip_blocking.php', ['method' => 'GET', 'session' => $users['readonly']]);
 T::ok($r['status'] !== 200 || !str_contains($r['body'], 'Stored rules'), 'still administrators only');
 
+// ---------------------------------------------------------------------------------------------------------------------
+T::group('Reading a large dataset is linear (3.146.2)');
+// Found on the lab firewall: security_geo_each() re-copied the rest of each 256 KiB chunk after every line, so the
+// real 711,225-range dataset took over 100 s, every geo list request hit PHP's 30 s limit before its result was
+// cached, and pfSense received HTTP 500 and an empty alias (the rule was skipped as unresolvable).
+$rows = [];
+for ($i = 0; $i < 120000; $i++) {
+    $a = long2ip(167772160 + $i * 4); $b = long2ip(167772160 + $i * 4 + 3);
+    $rows[] = "{$a},{$b}," . ($i % 2 ? 'DE' : 'FR');
+}
+$plain = implode("\n", $rows) . "\n";
+T::ok(strlen($plain) > 3 * 262144, 'precondition: the data spans several 256 KiB chunks (' . strlen($plain) . ' bytes)');
+$pidG = (int)db()->query("SELECT id FROM security_feed_providers WHERE slug = 'dbip-country-lite'")->fetchColumn();
+db()->prepare("INSERT INTO security_geo_datasets (provider_id, version, status, ranges, ipv4_ranges, ipv6_ranges, unresolved, countries, sha256, data, source_month, reason, fetched_at)
+               VALUES (?, 9999, 'held', ?, ?, 0, 0, '{}', ?, ?, '2000-01', 'linear read test', NOW())")
+    ->execute([$pidG, count($rows), count($rows), hash('sha256', $plain), gzcompress($plain, 6)]);
+$dsBig = (int)db()->lastInsertId();
+$seen = 0; $first = $last = null; $bad = 0;
+$t0 = microtime(true);
+security_geo_each($dsBig, function ($a, $b, $cc) use (&$seen, &$first, &$last, &$bad) {
+    $first ??= inet_ntop($a); $last = inet_ntop($b); $seen++;
+    if ($a === false || $b === false || strlen($cc) !== 2) { $bad++; }
+    return true;
+});
+$took = microtime(true) - $t0;
+db()->prepare('DELETE FROM security_geo_datasets WHERE id = ?')->execute([$dsBig]);
+T::ok($seen === count($rows) && $bad === 0, "every row is read intact across chunk boundaries ({$seen} of " . count($rows) . ')');
+T::ok($first === '10.0.0.0' && $last === long2ip(167772160 + 119999 * 4 + 3), 'first and last rows are right');
+T::ok($took < 3.0, sprintf('and in linear time (%.2f s for %d rows; the quadratic reader took far longer)', $took, count($rows)));
+$stop = 0;
+security_geo_each((int)db()->query("SELECT MAX(id) FROM security_geo_datasets")->fetchColumn(), function () use (&$stop) { $stop++; return $stop < 3 ? true : false; });
+T::ok($stop <= 3, 'returning false still stops the walk');
+
 exit(T::summary());
