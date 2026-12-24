@@ -20,7 +20,7 @@
         "firewalls.php": 1442,
         "inc/agent_auth.php": 1026,
         "inc/dashboard/data.php": 1620,
-        "inc/firewall_health.php": 1051,
+        "inc/firewall_health.php": 1010,
         "inc/policy/deploy.php": 1232,
         "inc/policy/model.php": 1098,
         "inc/policy/render.php": 2432,

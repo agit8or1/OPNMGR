@@ -29,6 +29,10 @@ cron_run_begin('fleet_update_dispatch');
 require_once __DIR__ . '/../inc/fleet_updates.php';
 require_once __DIR__ . '/../inc/window_updates.php';
 
+require_once __DIR__ . '/../inc/ha_pairs.php';
+
+// 3.147.1: link HA pairs first, so neither campaign nor window updates take both members down together.
+$ha = health_resolve_ha_pairs();
 $lines = [];
 foreach (db()->query('SELECT id FROM update_campaigns WHERE status = "running" ORDER BY id')->fetchAll(PDO::FETCH_COLUMN) as $id) {
     $t = campaign_tick((int)$id);
@@ -44,5 +48,6 @@ try {
     echo date('c') . ' window updates failed: ' . $e->getMessage() . "\n";
     cron_run_exit(1, substr('window updates failed: ' . $e->getMessage(), 0, 1000));
 }
+$msg .= sprintf('; HA pairs: %d linked, %d unlinked, %d ambiguous', $ha['linked'], $ha['unlinked'], count($ha['ambiguous']));
 echo date('c') . ' ' . $msg . "\n";
 cron_run_finish('fleet_update_dispatch', true, substr($msg, 0, 1000));
