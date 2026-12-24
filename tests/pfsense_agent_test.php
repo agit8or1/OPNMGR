@@ -205,6 +205,40 @@ file_put_contents($list, "192.0.2.5/32 " . ($now - 5) . " id=3\n");
 $emRun();
 check('when everything has expired the table is emptied', (string)@file_get_contents($dir . '/table.now') === '' && str_contains((string)file_get_contents($dir . '/pfctl.args'), '-T flush'));
 
+// --- quick check-ins after commands (1.0.8) -----------------------------------
+// A push is a chain of steps that each need a check-in; after commands the agent checks in every FOLLOWUP_DELAY
+// seconds until FOLLOWUP_WINDOW pass without a command, bounded by FOLLOWUP_CAP, and failures always back off.
+$fs = $dir . '/followup_fns.sh';
+shell_exec(sprintf('sed -n %s %s > %s', escapeshellarg('/^plan_next_sleep()/,/^}/p'), escapeshellarg($agent), escapeshellarg($fs)));
+preg_match_all('/^(FOLLOWUP_[A-Z]+)=(\d+)$/m', $src, $fm);
+$fv = array_combine($fm[1], array_map('intval', $fm[2]));
+check('follow-up settings are declared', isset($fv['FOLLOWUP_DELAY'], $fv['FOLLOWUP_WINDOW'], $fv['FOLLOWUP_CAP']) && $fv['FOLLOWUP_DELAY'] >= 10, json_encode($fv));
+check('the main loop sleeps for what plan_next_sleep decides', str_contains($src, "plan_next_sleep\n        sleep \"\$SLEEP_FOR\""));
+// Run a sequence of check-ins: each item is "<commands>:<errors>"; returns the sleeps.
+$fuRun = function (array $seq) use ($dir, $fs, $fv): array {
+    $sh = "CHECKIN_INTERVAL=120\nFOLLOWUP_DELAY={$fv['FOLLOWUP_DELAY']}\nFOLLOWUP_WINDOW={$fv['FOLLOWUP_WINDOW']}\nFOLLOWUP_CAP={$fv['FOLLOWUP_CAP']}\n"
+        . ". {$fs}\nfollowups=0\nquiet=\$FOLLOWUP_WINDOW\n";
+    foreach ($seq as $step) {
+        [$n, $e] = explode(':', $step);
+        $sh .= "ncmd={$n}; errors={$e}; plan_next_sleep; echo \$SLEEP_FOR\n";
+    }
+    file_put_contents($dir . '/fu.sh', $sh);
+    return array_map('intval', array_filter(explode("\n", (string)shell_exec('sh ' . escapeshellarg($dir . '/fu.sh') . ' 2>&1')), 'strlen'));
+};
+$d = $fv['FOLLOWUP_DELAY'];
+check('idle check-ins keep the normal interval', $fuRun(['0:0', '0:0', '0:0']) === [120, 120, 120]);
+$after = $fuRun(array_merge(['1:0'], array_fill(0, $fv['FOLLOWUP_WINDOW'] + 1, '0:0')));
+check('after a command: quick check-ins for the window, then the normal interval',
+      $after === array_merge(array_fill(0, $fv['FOLLOWUP_WINDOW'], $d), [120, 120]), implode(',', $after));
+$re = $fuRun(['1:0', '0:0', '0:0', '2:0', '0:0']);
+check('a new command reopens the window', $re === [$d, $d, $d, $d, $d], implode(',', $re));
+$busy = $fuRun(array_fill(0, $fv['FOLLOWUP_CAP'] + 2, '1:0'));
+check('a manager that keeps queueing cannot hold the agent in quick check-ins past the cap',
+      count(array_filter($busy, fn($x) => $x === $d)) === $fv['FOLLOWUP_CAP'] + 1 && $busy[$fv['FOLLOWUP_CAP']] === 120, implode(',', $busy));
+$err = $fuRun(['1:0', '0:2']);
+check('a failed check-in backs off instead of retrying quickly', $err === [$d, 120 + 60], implode(',', $err));
+check('garbage command counts are treated as none', $fuRun(['x:0']) === [120]);
+
 // --- installer refuses anything that is not pfSense -------------------------
 file_put_contents($dir . '/bin/id', "#!/bin/sh\necho 0\n");
 chmod($dir . '/bin/id', 0700);

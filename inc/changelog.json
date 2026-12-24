@@ -1,5 +1,15 @@
 [
     {
+        "version": "3.147.0",
+        "date": "2026-12-24",
+        "type": "minor",
+        "title": "Faster pfSense pushes; complete manager backups",
+        "changes": [
+            "CHANGED: faster pushes to pfSense (pfSense agent 1.0.8): after running commands the agent checks in every 20 seconds until three minutes pass without one, at most 45 times in a row",
+            "FIX: manager backups failed where the firewall keys live in /etc/opnmgr/keys (an unreadable stale keys/ copy stopped every backup) and missed the enrolment key; the backup now takes the key directory the application reads"
+        ]
+    },
+    {
         "version": "3.146.2",
         "date": "2026-12-24",
         "type": "patch",

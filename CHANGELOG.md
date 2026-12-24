@@ -6,6 +6,17 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.147.0
+**Released**: December 24, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.8
+
+### Changed
+- **Faster pushes to pfSense** (pfSense agent 1.0.8). A push is a chain of steps (apply, read-back, verify, confirm). The manager advances them every two minutes, and each step needs a check-in from the firewall. The agent checked in only every two minutes, so a push to the lab firewall took about eleven minutes. After running commands, the agent now checks in every 20 seconds until three minutes pass without a new command. It never makes more than 45 quick check-ins in a row, and a failed check-in always backs off.
+
+### Fixed
+- **Manager backups failed on installations where the firewall keys live in /etc/opnmgr/keys.** The backup copied `keys/` from the application directory. On the maintainer's installation that copy is a stale one owned by the deploying user, which the web server cannot read, so every backup stopped with "copying keys/ failed". Where the copy was readable, the backup missed the enrolment key. The backup now takes the key directory the application actually reads (`/etc/opnmgr/keys` when present, as enrolment does), says plainly when that directory is unreadable, records where the keys came from, and the restore instructions put them back there. Found by running a real backup on the maintainer's installation.
+
+---
+
 ## Version 3.146.2
 **Released**: December 24, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.7
 
