@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="878" viewBox="0 0 880 878" role="img" aria-labelledby="t d" font-family="-apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,&quot;Noto Sans&quot;,Helvetica,Arial,sans-serif">
 <title id="t">OPNManager development status</title>
-<desc id="d">OPNManager 3.146.1, current release of 160 items: development 100%, testing and validation 74%, production readiness 53%. Production ready 86, Validated, no CI test 3, Tested, not validated 71, Implemented, untested 0, In development 0, Not started 0. 5 future items and 3 validation prerequisites are listed but not counted.</desc>
+<desc id="d">OPNManager 3.146.1, current release of 160 items: development 100%, testing and validation 81%, production readiness 68%. Production ready 110, Validated, no CI test 3, Tested, not validated 47, Implemented, untested 0, In development 0, Not started 0. 5 future items and 3 validation prerequisites are listed but not counted.</desc>
 <rect x="0.5" y="0.5" width="879" height="877" rx="10" fill="#0d1117" stroke="#30363d"/>
 <text x="24" y="38" font-size="18" font-weight="600" fill="#e6edf3">Development status</text>
 <text x="856" y="38" font-size="13" fill="#9198a1" text-anchor="end">v3.146.1 · current release, 160 items · as of 2026-12-12</text>
@@ -9,21 +9,21 @@
 <text x="24" y="132" font-size="12" fill="#9198a1">implemented, weighted by stage</text>
 <rect x="24.0" y="142.0" width="260.0" height="8.0" rx="3" fill="#21262d"/><rect x="24.0" y="142.0" width="260.0" height="8.0" rx="3" fill="#3fb950"/>
 <text x="310" y="72" font-size="12" font-weight="600" fill="#9198a1" letter-spacing="0.4">TESTING &amp; VALIDATION</text>
-<text x="310" y="110" font-size="36" font-weight="600" fill="#e6edf3">74%</text>
+<text x="310" y="110" font-size="36" font-weight="600" fill="#e6edf3">81%</text>
 <text x="310" y="132" font-size="12" fill="#9198a1">CI tests plus real-firewall validation</text>
-<rect x="310.0" y="142.0" width="260.0" height="8.0" rx="3" fill="#21262d"/><rect x="310.0" y="142.0" width="192.4" height="8.0" rx="3" fill="#a371f7"/>
+<rect x="310.0" y="142.0" width="260.0" height="8.0" rx="3" fill="#21262d"/><rect x="310.0" y="142.0" width="210.6" height="8.0" rx="3" fill="#a371f7"/>
 <text x="596" y="72" font-size="12" font-weight="600" fill="#9198a1" letter-spacing="0.4">PRODUCTION READINESS</text>
-<text x="596" y="110" font-size="36" font-weight="600" fill="#e6edf3">53%</text>
+<text x="596" y="110" font-size="36" font-weight="600" fill="#e6edf3">68%</text>
 <text x="596" y="132" font-size="12" fill="#9198a1">complete, tested and validated</text>
-<rect x="596.0" y="142.0" width="260.0" height="8.0" rx="3" fill="#21262d"/><rect x="596.0" y="142.0" width="137.8" height="8.0" rx="3" fill="#4493f8"/>
+<rect x="596.0" y="142.0" width="260.0" height="8.0" rx="3" fill="#21262d"/><rect x="596.0" y="142.0" width="176.8" height="8.0" rx="3" fill="#4493f8"/>
 <text x="24" y="186" font-size="12" font-weight="600" fill="#9198a1" letter-spacing="0.4">CURRENT RELEASE BY VERIFICATION STAGE</text>
-<rect x="24.0" y="196.0" width="832.0" height="16.0" rx="4" fill="#21262d"/><rect x="24.0" y="196.0" width="447.2" height="16.0" fill="#3fb950"><title>Production ready: 86 of 160</title></rect><rect x="471.2" y="196.0" width="15.6" height="16.0" fill="#39c5cf"><title>Validated, no CI test: 3 of 160</title></rect><rect x="486.8" y="196.0" width="369.2" height="16.0" fill="#a371f7"><title>Tested, not validated: 71 of 160</title></rect>
+<rect x="24.0" y="196.0" width="832.0" height="16.0" rx="4" fill="#21262d"/><rect x="24.0" y="196.0" width="572.0" height="16.0" fill="#3fb950"><title>Production ready: 110 of 160</title></rect><rect x="596.0" y="196.0" width="15.6" height="16.0" fill="#39c5cf"><title>Validated, no CI test: 3 of 160</title></rect><rect x="611.6" y="196.0" width="244.4" height="16.0" fill="#a371f7"><title>Tested, not validated: 47 of 160</title></rect>
 <rect x="24" y="227" width="10" height="10" rx="2" fill="#3fb950"/>
-<text x="39" y="236" font-size="12.5" fill="#e6edf3">Production ready <tspan font-weight="600">86</tspan></text>
+<text x="39" y="236" font-size="12.5" fill="#e6edf3">Production ready <tspan font-weight="600">110</tspan></text>
 <rect x="310" y="227" width="10" height="10" rx="2" fill="#39c5cf"/>
 <text x="325" y="236" font-size="12.5" fill="#e6edf3">Validated, no CI test <tspan font-weight="600">3</tspan></text>
 <rect x="596" y="227" width="10" height="10" rx="2" fill="#a371f7"/>
-<text x="611" y="236" font-size="12.5" fill="#e6edf3">Tested, not validated <tspan font-weight="600">71</tspan></text>
+<text x="611" y="236" font-size="12.5" fill="#e6edf3">Tested, not validated <tspan font-weight="600">47</tspan></text>
 <rect x="24" y="249" width="10" height="10" rx="2" fill="#d29922"/>
 <text x="39" y="258" font-size="12.5" fill="#e6edf3">Implemented, untested <tspan font-weight="600">0</tspan></text>
 <rect x="310" y="249" width="10" height="10" rx="2" fill="#4493f8"/>
@@ -36,8 +36,8 @@
 <rect x="370.0" y="337.0" width="330.0" height="10.0" rx="2" fill="#21262d"/><rect x="370.0" y="337.0" width="275.0" height="10.0" fill="#3fb950"></rect><rect x="645.0" y="337.0" width="55.0" height="10.0" fill="#39c5cf"></rect>
 <text x="856" y="346" font-size="12" fill="#9198a1" text-anchor="end">100% / 100% / 83%</text>
 <text x="24" y="370" font-size="13" fill="#e6edf3">Agent deployment and communication</text>
-<rect x="370.0" y="361.0" width="330.0" height="10.0" rx="2" fill="#21262d"/><rect x="370.0" y="361.0" width="203.1" height="10.0" fill="#3fb950"></rect><rect x="573.1" y="361.0" width="25.4" height="10.0" fill="#39c5cf"></rect><rect x="598.5" y="361.0" width="101.5" height="10.0" fill="#a371f7"></rect>
-<text x="856" y="370" font-size="12" fill="#9198a1" text-anchor="end">100% / 82% / 61%</text>
+<rect x="370.0" y="361.0" width="330.0" height="10.0" rx="2" fill="#21262d"/><rect x="370.0" y="361.0" width="304.6" height="10.0" fill="#3fb950"></rect><rect x="674.6" y="361.0" width="25.4" height="10.0" fill="#39c5cf"></rect>
+<text x="856" y="370" font-size="12" fill="#9198a1" text-anchor="end">100% / 98% / 92%</text>
 <text x="24" y="394" font-size="13" fill="#e6edf3">Firewall health and availability</text>
 <rect x="370.0" y="385.0" width="330.0" height="10.0" rx="2" fill="#21262d"/><rect x="370.0" y="385.0" width="330.0" height="10.0" fill="#3fb950"></rect>
 <text x="856" y="394" font-size="12" fill="#9198a1" text-anchor="end">100% / 96% / 100%</text>
@@ -45,14 +45,14 @@
 <rect x="370.0" y="409.0" width="330.0" height="10.0" rx="2" fill="#21262d"/><rect x="370.0" y="409.0" width="247.5" height="10.0" fill="#3fb950"></rect><rect x="617.5" y="409.0" width="82.5" height="10.0" fill="#a371f7"></rect>
 <text x="856" y="418" font-size="12" fill="#9198a1" text-anchor="end">100% / 87% / 75%</text>
 <text x="24" y="442" font-size="13" fill="#e6edf3">Configuration drift detection</text>
-<rect x="370.0" y="433.0" width="330.0" height="10.0" rx="2" fill="#21262d"/><rect x="370.0" y="433.0" width="247.5" height="10.0" fill="#3fb950"></rect><rect x="617.5" y="433.0" width="82.5" height="10.0" fill="#a371f7"></rect>
-<text x="856" y="442" font-size="12" fill="#9198a1" text-anchor="end">100% / 87% / 75%</text>
+<rect x="370.0" y="433.0" width="330.0" height="10.0" rx="2" fill="#21262d"/><rect x="370.0" y="433.0" width="330.0" height="10.0" fill="#3fb950"></rect>
+<text x="856" y="442" font-size="12" fill="#9198a1" text-anchor="end">100% / 100% / 100%</text>
 <text x="24" y="466" font-size="13" fill="#e6edf3">Firewall rules and policy management</text>
-<rect x="370.0" y="457.0" width="330.0" height="10.0" rx="2" fill="#21262d"/><rect x="370.0" y="457.0" width="235.7" height="10.0" fill="#3fb950"></rect><rect x="605.7" y="457.0" width="94.3" height="10.0" fill="#a371f7"></rect>
-<text x="856" y="466" font-size="12" fill="#9198a1" text-anchor="end">100% / 85% / 71%</text>
+<rect x="370.0" y="457.0" width="330.0" height="10.0" rx="2" fill="#21262d"/><rect x="370.0" y="457.0" width="282.9" height="10.0" fill="#3fb950"></rect><rect x="652.9" y="457.0" width="47.1" height="10.0" fill="#a371f7"></rect>
+<text x="856" y="466" font-size="12" fill="#9198a1" text-anchor="end">100% / 92% / 85%</text>
 <text x="24" y="490" font-size="13" fill="#e6edf3">Security monitoring and vulnerability detection</text>
-<rect x="370.0" y="481.0" width="330.0" height="10.0" rx="2" fill="#21262d"/><rect x="370.0" y="481.0" width="220.0" height="10.0" fill="#3fb950"></rect><rect x="590.0" y="481.0" width="110.0" height="10.0" fill="#a371f7"></rect>
-<text x="856" y="490" font-size="12" fill="#9198a1" text-anchor="end">100% / 79% / 66%</text>
+<rect x="370.0" y="481.0" width="330.0" height="10.0" rx="2" fill="#21262d"/><rect x="370.0" y="481.0" width="275.0" height="10.0" fill="#3fb950"></rect><rect x="645.0" y="481.0" width="55.0" height="10.0" fill="#a371f7"></rect>
+<text x="856" y="490" font-size="12" fill="#9198a1" text-anchor="end">100% / 87% / 83%</text>
 <text x="24" y="514" font-size="13" fill="#e6edf3">Security Center (threat intelligence and protections)</text>
 <rect x="370.0" y="505.0" width="330.0" height="10.0" rx="2" fill="#21262d"/><rect x="370.0" y="505.0" width="288.8" height="10.0" fill="#3fb950"></rect><rect x="658.8" y="505.0" width="41.2" height="10.0" fill="#a371f7"></rect>
 <text x="856" y="514" font-size="12" fill="#9198a1" text-anchor="end">100% / 93% / 87%</text>
@@ -75,25 +75,25 @@
 <rect x="370.0" y="649.0" width="330.0" height="10.0" rx="2" fill="#21262d"/><rect x="370.0" y="649.0" width="220.0" height="10.0" fill="#3fb950"></rect><rect x="590.0" y="649.0" width="110.0" height="10.0" fill="#a371f7"></rect>
 <text x="856" y="658" font-size="12" fill="#9198a1" text-anchor="end">100% / 70% / 66%</text>
 <text x="24" y="682" font-size="13" fill="#e6edf3">MSP customer and site management</text>
-<rect x="370.0" y="673.0" width="330.0" height="10.0" rx="2" fill="#21262d"/><rect x="370.0" y="673.0" width="198.0" height="10.0" fill="#3fb950"></rect><rect x="568.0" y="673.0" width="132.0" height="10.0" fill="#a371f7"></rect>
-<text x="856" y="682" font-size="12" fill="#9198a1" text-anchor="end">100% / 70% / 60%</text>
+<rect x="370.0" y="673.0" width="330.0" height="10.0" rx="2" fill="#21262d"/><rect x="370.0" y="673.0" width="264.0" height="10.0" fill="#3fb950"></rect><rect x="634.0" y="673.0" width="66.0" height="10.0" fill="#a371f7"></rect>
+<text x="856" y="682" font-size="12" fill="#9198a1" text-anchor="end">100% / 80% / 80%</text>
 <text x="24" y="706" font-size="13" fill="#e6edf3">Clientst0r and m0nitor integrations</text>
 <rect x="370.0" y="697.0" width="330.0" height="10.0" rx="2" fill="#21262d"/><rect x="370.0" y="697.0" width="330.0" height="10.0" fill="#a371f7"></rect>
 <text x="856" y="706" font-size="12" fill="#9198a1" text-anchor="end">100% / 50% / 0%</text>
 <text x="24" y="730" font-size="13" fill="#e6edf3">API and automation</text>
-<rect x="370.0" y="721.0" width="330.0" height="10.0" rx="2" fill="#21262d"/><rect x="370.0" y="721.0" width="247.5" height="10.0" fill="#3fb950"></rect><rect x="617.5" y="721.0" width="82.5" height="10.0" fill="#a371f7"></rect>
-<text x="856" y="730" font-size="12" fill="#9198a1" text-anchor="end">100% / 87% / 75%</text>
+<rect x="370.0" y="721.0" width="330.0" height="10.0" rx="2" fill="#21262d"/><rect x="370.0" y="721.0" width="330.0" height="10.0" fill="#3fb950"></rect>
+<text x="856" y="730" font-size="12" fill="#9198a1" text-anchor="end">100% / 100% / 100%</text>
 <text x="24" y="754" font-size="13" fill="#e6edf3">Security and access control</text>
-<rect x="370.0" y="745.0" width="330.0" height="10.0" rx="2" fill="#21262d"/><rect x="370.0" y="745.0" width="206.2" height="10.0" fill="#3fb950"></rect><rect x="576.2" y="745.0" width="123.8" height="10.0" fill="#a371f7"></rect>
-<text x="856" y="754" font-size="12" fill="#9198a1" text-anchor="end">100% / 78% / 62%</text>
+<rect x="370.0" y="745.0" width="330.0" height="10.0" rx="2" fill="#21262d"/><rect x="370.0" y="745.0" width="288.8" height="10.0" fill="#3fb950"></rect><rect x="658.8" y="745.0" width="41.2" height="10.0" fill="#a371f7"></rect>
+<text x="856" y="754" font-size="12" fill="#9198a1" text-anchor="end">100% / 90% / 87%</text>
 <text x="24" y="778" font-size="13" fill="#e6edf3">User interface and experience</text>
-<rect x="370.0" y="769.0" width="330.0" height="10.0" rx="2" fill="#21262d"/><rect x="370.0" y="769.0" width="66.0" height="10.0" fill="#3fb950"></rect><rect x="436.0" y="769.0" width="33.0" height="10.0" fill="#39c5cf"></rect><rect x="469.0" y="769.0" width="231.0" height="10.0" fill="#a371f7"></rect>
-<text x="856" y="778" font-size="12" fill="#9198a1" text-anchor="end">100% / 62% / 20%</text>
+<rect x="370.0" y="769.0" width="330.0" height="10.0" rx="2" fill="#21262d"/><rect x="370.0" y="769.0" width="264.0" height="10.0" fill="#3fb950"></rect><rect x="634.0" y="769.0" width="33.0" height="10.0" fill="#39c5cf"></rect><rect x="667.0" y="769.0" width="33.0" height="10.0" fill="#a371f7"></rect>
+<text x="856" y="778" font-size="12" fill="#9198a1" text-anchor="end">100% / 92% / 80%</text>
 <text x="24" y="802" font-size="13" fill="#e6edf3">Installation and upgrades</text>
 <rect x="370.0" y="793.0" width="330.0" height="10.0" rx="2" fill="#21262d"/><rect x="370.0" y="793.0" width="198.0" height="10.0" fill="#3fb950"></rect><rect x="568.0" y="793.0" width="132.0" height="10.0" fill="#a371f7"></rect>
 <text x="856" y="802" font-size="12" fill="#9198a1" text-anchor="end">100% / 70% / 60%</text>
 <text x="24" y="826" font-size="13" fill="#e6edf3">Testing and production readiness</text>
-<rect x="370.0" y="817.0" width="330.0" height="10.0" rx="2" fill="#21262d"/><rect x="370.0" y="817.0" width="123.8" height="10.0" fill="#3fb950"></rect><rect x="493.8" y="817.0" width="206.2" height="10.0" fill="#a371f7"></rect>
-<text x="856" y="826" font-size="12" fill="#9198a1" text-anchor="end">100% / 56% / 37%</text>
+<rect x="370.0" y="817.0" width="330.0" height="10.0" rx="2" fill="#21262d"/><rect x="370.0" y="817.0" width="330.0" height="10.0" fill="#3fb950"></rect>
+<text x="856" y="826" font-size="12" fill="#9198a1" text-anchor="end">100% / 87% / 100%</text>
 <text x="24" y="860" font-size="12" fill="#9198a1">Untested work counts as developed. Only real use on a firewall or the installation counts as validation; simulated CI tests do not.</text>
 </svg>
