@@ -490,4 +490,35 @@ $unsup = array_column($pe['unsupported'] ?? [], 'key');
 T::ok(in_array('sp_dns_filtering__dnsbl', $unsup, true) && !in_array('sp_emergency__table', $unsup, true),
       'Enhanced is still blocked on pfSense by its OPNsense-only protections, not by the emergency table (' . implode(', ', $unsup) . ')');
 
+// ---------------------------------------------------------------------------------------------------------------------
+T::group('A missing value is asked for on the plan (3.146.1)');
+// The user's push of Enhanced stopped on "Variable management_sources ... has no value for this firewall" with nowhere
+// on the plan to set it. The plan page now asks for it, saves it for the firewall (or customer) and re-plans.
+$_SESSION = $U['admin'];
+$cM = sp_customer('__sp_mv_');
+$fwM = sp_fw($cM, $home);
+db()->prepare("UPDATE firewalls SET agent_version = '1.9.9' WHERE id = ?")->execute([$fwM]);
+sp_setting('policy_apply_lab_firewall_ids', (string)$fwM);
+$tplE = (int)security_profile_get($enh)['template_id'];
+db()->prepare("DELETE FROM policy_variable_values WHERE name = 'management_sources' AND ((scope_type = 'customer' AND scope_id = ?) OR (scope_type = 'firewall' AND scope_id = ?))")->execute([$cM, $fwM]);
+security_profile_assign($enh, 'firewall', $fwM);
+$dM = security_profile_deploy($enh, [$fwM]);
+$tM = policy_target_get((int)db()->query("SELECT id FROM policy_deployment_targets WHERE deployment_id = " . (int)$dM['id'])->fetchColumn());
+$blk = json_decode((string)$tM['blockers'], true) ?: [];
+$dRev = (int)policy_deployment_get((int)$dM['id'])['revision_id'];
+$mv = policy_missing_variables($blk, $dRev);
+T::ok(in_array('management_sources', array_column($mv, 'name'), true) && ($mv[0]['type'] ?? '') === 'list:network', 'the blocked plan knows which value is missing, and its type (' . json_encode($mv) . ')');
+$pgAsk = call_endpoint('policy_deploy.php', ['method' => 'GET', 'session' => $U['admin'], 'get' => ['id' => (int)$dM['id']]]);
+T::ok(str_contains($pgAsk['body'], 'value="set_variable"') && str_contains($pgAsk['body'], 'Only OPNManager') && str_contains($pgAsk['body'], 'from the internet'), 'the plan page asks for it, with "Only OPNManager"');
+T::ok(!policy_set_missing_variable($tM, 'not_a_missing_one', '192.0.2.1', 'firewall', false)['ok'], 'only a value the plan is missing can be set from it');
+T::ok(!policy_set_missing_variable($tM, 'management_sources', 'not-an-address', 'firewall', false)['ok'], 'an invalid value is refused');
+$set = policy_set_missing_variable($tM, 'management_sources', '', 'firewall', true);
+$tM2 = policy_target_get((int)$tM['id']);
+T::ok($set['ok'] && !str_contains((string)$tM2['blockers'], 'management_sources'), '"Only OPNManager" saves the manager\'s addresses and the plan no longer waits for it (' . ($set['error'] ?: $set['msg']) . ')');
+T::eq('["10.50.0.5"]', (string)db()->query("SELECT value FROM policy_variable_values WHERE scope_type = 'firewall' AND scope_id = {$fwM} AND name = 'management_sources'")->fetchColumn(),
+      'saved for this firewall: the manager\'s own addresses, which the management guard already allows');
+$pg = call_endpoint('policy_deploy.php', ['method' => 'GET', 'session' => $U['admin'], 'get' => ['id' => (int)$dM['id']]]);
+T::ok($pg['status'] === 200 && !str_contains($pg['body'], 'needs a value nobody has set'), 'the plan page no longer asks once it is set');
+sp_setting('policy_apply_lab_firewall_ids', '');
+
 exit(T::summary());
