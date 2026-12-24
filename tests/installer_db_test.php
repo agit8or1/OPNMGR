@@ -33,6 +33,14 @@ if (getenv('DB_NAME') !== IDB_NAME || DB_NAME !== IDB_NAME) {
     exit(2);
 }
 $realMysql = getenv('OPNMGR_TEST_MYSQL') ?: 'sudo -n mysql';
+// The stand-ins run with the sandbox's bin directory first on PATH, where `mysql` is the stand-in itself: name the real
+// client by its absolute path (CI's OPNMGR_TEST_MYSQL is a bare `mysql`).
+$words = preg_split('/\s+/', trim($realMysql));
+if ($words[0] !== '' && !str_contains($words[0], '/')) {
+    $abs = trim((string)shell_exec('command -v ' . escapeshellarg($words[0]) . ' 2>/dev/null'));
+    if ($abs !== '') { $words[0] = $abs; }
+}
+$realMysql = implode(' ', $words);
 $mysqlRoot = function (string $sql) use ($realMysql): array {
     $p = proc_open($realMysql . ' -u root -N -B', [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
     fwrite($pipes[0], $sql);
