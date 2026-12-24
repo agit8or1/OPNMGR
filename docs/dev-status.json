@@ -11,13 +11,13 @@
             "max": 16000
         },
         "testing": {
-            "percent": 81,
-            "credit": 13075,
+            "percent": 83,
+            "credit": 13375,
             "max": 16000
         },
         "readiness": {
-            "percent": 68,
-            "credit": 11000,
+            "percent": 70,
+            "credit": 11200,
             "max": 16000
         },
         "rounding": "down"
@@ -29,9 +29,9 @@
         "tracked": 168
     },
     "stages": {
-        "ready": 110,
-        "validated": 3,
-        "tested": 47,
+        "ready": 112,
+        "validated": 5,
+        "tested": 43,
         "untested": 0,
         "in_development": 0,
         "not_started": 0
@@ -44,14 +44,14 @@
         "none": 0
     },
     "testLevels": {
-        "integration": 137,
-        "unit": 23,
+        "integration": 141,
+        "unit": 19,
         "none": 0
     },
     "validations": {
-        "production": 105,
-        "lab": 8,
-        "none": 47
+        "production": 106,
+        "lab": 11,
+        "none": 43
     },
     "method": {
         "development": {
@@ -200,12 +200,12 @@
             "current": 16,
             "future": 0,
             "development": 100,
-            "testing": 93,
-            "readiness": 87,
+            "testing": 100,
+            "readiness": 100,
             "stages": {
-                "ready": 14,
+                "ready": 16,
                 "validated": 0,
-                "tested": 2,
+                "tested": 0,
                 "untested": 0,
                 "in_development": 0,
                 "not_started": 0
@@ -217,12 +217,12 @@
             "current": 5,
             "future": 0,
             "development": 100,
-            "testing": 60,
+            "testing": 80,
             "readiness": 20,
             "stages": {
                 "ready": 1,
-                "validated": 0,
-                "tested": 4,
+                "validated": 2,
+                "tested": 2,
                 "untested": 0,
                 "in_development": 0,
                 "not_started": 0
@@ -251,7 +251,7 @@
             "current": 17,
             "future": 0,
             "development": 100,
-            "testing": 55,
+            "testing": 57,
             "readiness": 17,
             "stages": {
                 "ready": 3,
@@ -302,7 +302,7 @@
             "current": 6,
             "future": 0,
             "development": 100,
-            "testing": 70,
+            "testing": 75,
             "readiness": 66,
             "stages": {
                 "ready": 4,
@@ -319,7 +319,7 @@
             "current": 5,
             "future": 1,
             "development": 100,
-            "testing": 80,
+            "testing": 90,
             "readiness": 80,
             "stages": {
                 "ready": 4,
@@ -958,9 +958,9 @@
             "scope": "current",
             "development": "complete",
             "testLevel": "integration",
-            "validation": "none",
+            "validation": "lab",
             "readiness": "not_ready",
-            "stage": "tested"
+            "stage": "validated"
         },
         {
             "id": "updates.auto_progress",
@@ -969,9 +969,9 @@
             "scope": "current",
             "development": "complete",
             "testLevel": "integration",
-            "validation": "none",
+            "validation": "lab",
             "readiness": "not_ready",
-            "stage": "tested"
+            "stage": "validated"
         },
         {
             "id": "updates.maintenance_window",
@@ -1078,7 +1078,7 @@
             "title": "Guided VPN diagnostics and probes",
             "scope": "current",
             "development": "complete",
-            "testLevel": "unit",
+            "testLevel": "integration",
             "validation": "none",
             "readiness": "not_ready",
             "stage": "tested"
@@ -1265,7 +1265,7 @@
             "title": "Slack, Teams and signed webhook notifications",
             "scope": "current",
             "development": "complete",
-            "testLevel": "unit",
+            "testLevel": "integration",
             "validation": "none",
             "readiness": "not_ready",
             "stage": "tested"
@@ -1309,7 +1309,7 @@
             "title": "Customer service reports (HTML, PDF, CSV)",
             "scope": "current",
             "development": "complete",
-            "testLevel": "unit",
+            "testLevel": "integration",
             "validation": "production",
             "readiness": "ready",
             "stage": "ready"
@@ -1320,7 +1320,7 @@
             "title": "Report schedules, delivery, share links and AI summaries",
             "scope": "current",
             "development": "complete",
-            "testLevel": "unit",
+            "testLevel": "integration",
             "validation": "none",
             "readiness": "not_ready",
             "stage": "tested"
@@ -1993,9 +1993,9 @@
             "scope": "current",
             "development": "complete",
             "testLevel": "integration",
-            "validation": "none",
-            "readiness": "not_ready",
-            "stage": "tested"
+            "validation": "production",
+            "readiness": "ready",
+            "stage": "ready"
         },
         {
             "id": "seccenter.ip_reputation",
@@ -2026,9 +2026,9 @@
             "scope": "current",
             "development": "complete",
             "testLevel": "integration",
-            "validation": "none",
-            "readiness": "not_ready",
-            "stage": "tested"
+            "validation": "lab",
+            "readiness": "ready",
+            "stage": "ready"
         },
         {
             "id": "seccenter.network_protections",
