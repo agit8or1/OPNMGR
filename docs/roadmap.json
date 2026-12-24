@@ -367,15 +367,15 @@
     },
     {
       "id": "updates.campaigns", "category": "updates", "title": "Ringed update campaigns (canary, pilot, production)",
-      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "Manual progression between rings. No campaign has been run across real firewalls.",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "lab", "readiness": "not_ready",
+      "note": "Manual progression between rings. No campaign has been run across real firewalls. Lab run 2026-12-24: an install campaign for the pfSense lab firewall (campaign 162) started its ring and dispatched against the firewall's real update state; the firewall was up to date, so it was skipped ('No update available') and the campaign completed. Not ready: no campaign has installed an update on a real firewall yet.",
       "implementation": ["fleet_updates.php", "inc/fleet_updates.php"],
       "tests": ["tests/fleet_test.php", "tests/pages2_operations_test.php"]
     },
     {
       "id": "updates.auto_progress", "category": "updates", "title": "Automatic ring progression and background dispatch",
-      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "Since 3.82.0 cron/fleet_update_dispatch.php ticks every running campaign: retries held targets, advances a clean, soaked ring when auto_progress is on (never otherwise, never after a failure) and marks campaigns completed. No campaign has run across real firewalls.",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "lab", "readiness": "not_ready",
+      "note": "Since 3.82.0 cron/fleet_update_dispatch.php ticks every running campaign: retries held targets, advances a clean, soaked ring when auto_progress is on (never otherwise, never after a failure) and marks campaigns completed. No campaign has run across real firewalls. Lab run 2026-12-24: campaign 162 (auto progression on) completed on its own after its only ring finished. Not ready: progression across several rings has not run on real firewalls.",
       "implementation": ["inc/fleet_updates.php", "cron/fleet_update_dispatch.php"],
       "tests": ["tests/campaign_tick_test.php"]
     },
@@ -1049,8 +1049,8 @@
     },
     {
       "id": "seccenter.manual_lists", "category": "seccenter", "title": "Manual block and allow lists",
-      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "3.88.0: reason required, optional ticket and expiry, global or per customer within scope, revoked not deleted, audited. 3.89.0: enforced through IP reputation components (block entries optional, allow entries always subtracted).",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
+      "note": "3.88.0: reason required, optional ticket and expiry, global or per customer within scope, revoked not deleted, audited. 3.89.0: enforced through IP reputation components (block entries optional, allow entries always subtracted). Validated in production 2026-12-24: a customer-scoped manual block entry (one hour) appeared in the reputation list composed for that customer's firewall (the lab firewall, attached to the customer for the test) and not in fw48's, and was gone after Revoke; the firewall's customer was restored. Ready.",
       "implementation": ["security_feeds.php", "inc/security/feeds.php"],
       "tests": ["tests/security_feeds_test.php", "tests/security_reputation_test.php"],
       "docs": "docs/SECURITY_CENTER.md"
@@ -1072,8 +1072,8 @@
     },
     {
       "id": "seccenter.geoip", "category": "seccenter", "title": "Geographic restrictions wizard (enforced)",
-      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "3.90.0: DB-IP country dataset (CC BY 4.0) with held/rejected/last-known-good versions; geo_restriction policy component (URL-table alias + one non-negated block rule; allow mode serves the complement so an empty table fails open; special-use, manager, firewall and allow-listed addresses never blocked); presets US / US+CA / selected / custom block; per-service ports, interfaces, purpose, owner, review date, required business confirmation; monitor mode; lookup shows country and per-firewall effect. Missing: public address / destination system / VPN-only fields, per-restriction trusted networks beyond manual allow entries. Fixture and simulated tests only; never applied to a real firewall. 3.104.1: the dataset can also be enabled and refreshed from the threat feeds page (enabling was refused there and Refresh did nothing). 3.113.0: the protected public address or internal system (destinations; a network alias when several), trusted networks per restriction (left out of the served list in both modes, and passed first in VPN-only mode), and VPN-only (every internet source blocked for the service, no country list, refused without a port so it cannot cut off the VPN endpoint or the manager). Never applied to a real firewall (policy.deploy).",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "lab", "readiness": "ready",
+      "note": "3.90.0: DB-IP country dataset (CC BY 4.0) with held/rejected/last-known-good versions; geo_restriction policy component (URL-table alias + one non-negated block rule; allow mode serves the complement so an empty table fails open; special-use, manager, firewall and allow-listed addresses never blocked); presets US / US+CA / selected / custom block; per-service ports, interfaces, purpose, owner, review date, required business confirmation; monitor mode; lookup shows country and per-firewall effect. Missing: public address / destination system / VPN-only fields, per-restriction trusted networks beyond manual allow entries. Fixture and simulated tests only; never applied to a real firewall. 3.104.1: the dataset can also be enabled and refreshed from the threat feeds page (enabling was refused there and Refresh did nothing). 3.113.0: the protected public address or internal system (destinations; a network alias when several), trusted networks per restriction (left out of the served list in both modes, and passed first in VPN-only mode), and VPN-only (every internet source blocked for the service, no country list, refused without a port so it cannot cut off the VPN endpoint or the manager). Never applied to a real firewall (policy.deploy). Validated 2026-12-24 on the pfSense lab firewall after the 3.146.2 fix: a geographic restriction (block one country inbound on WAN, deployment 23) was applied, read back and confirmed; the firewall downloaded the country list in 2 s (473 networks), the pf table holds all 473 entries and both block rules are live. Ready.",
       "implementation": ["inc/security/geoip.php", "security_geo.php", "inc/policy/render.php", "database/migrations/0042_security_geoip.sql"],
       "tests": ["tests/security_geo_test.php"],
       "docs": "docs/SECURITY_CENTER.md"
