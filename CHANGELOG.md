@@ -6,11 +6,19 @@ All notable changes to OPNManager are documented here.
 
 ---
 
-## Version 3.147.1
+## Version 3.147.2
 **Released**: December 24, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.8
 
 ### Changed
 - **More features are tested end to end in CI.** New suites run against a test database with the outside services simulated on the test machine. AI model discovery runs from the settings page to a local stand-in for Ollama. Pushover delivery runs from the real alert evaluator to a local stand-in for the Pushover API and then to the notification log. The manager certificate page runs through sudo and the shipped certbot wrapper to a stand-in certbot. The installer runs against a real database that it creates, migrates and adds the first administrator to. Three test-only hooks make this possible. Each one is ignored in normal use: a constant for the Pushover API address, a constant for the certbot wrapper path, and a log path override in the certbot wrapper that is ignored when it runs as root. Nothing changes in behaviour.
+
+---
+
+## Version 3.147.1
+**Released**: December 24, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.8
+
+### Fixed
+- **HA pairs were never linked, so both members of a CARP pair could be updated at the same time.** OPNManager keeps the two members of an HA pair from being updated or rebooted together, compares them in the customer checks, and uses the pair for the CARP split-brain alert. All of that depends on knowing which firewalls form a pair. The code that works this out had not been called since 3.14.0, and no page set it, so pairs were only known when linked by hand in the database. It now runs every five minutes before updates are dispatched and links both members when the evidence is unambiguous. The evidence is the HA sync peer a firewall reports (matched against the other firewall's addresses, including the interface addresses in its newest configuration backup, for a dedicated sync link), or an identical set of CARP virtual IPs under the same customer. Ambiguous evidence links nothing. A link is removed only when neither member reports CARP or the partner has been deleted, and every change is audited. Found while writing integration tests.
 
 ---
 

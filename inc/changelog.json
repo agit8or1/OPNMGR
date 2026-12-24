@@ -1,11 +1,20 @@
 [
     {
-        "version": "3.147.1",
+        "version": "3.147.2",
         "date": "2026-12-24",
         "type": "patch",
         "title": "Integration tests for AI models, Pushover, the certificate page and the installer",
         "changes": [
             "CHANGE: new CI suites run AI model discovery, Pushover delivery from the alert evaluator, the manager certificate page and the installer's database steps end to end against a test database, with the outside services simulated locally. No change in behaviour"
+        ]
+    },
+    {
+        "version": "3.147.1",
+        "date": "2026-12-24",
+        "type": "patch",
+        "title": "HA pairs linked automatically",
+        "changes": [
+            "FIX: HA pairs were never linked automatically (the resolver had no caller since 3.14.0), so the guard against updating both members of a CARP pair at once only worked for pairs linked by hand. Pairs are now linked every five minutes from the reported sync peer, the peer's configuration, or identical CARP virtual IPs; ambiguous evidence links nothing"
         ]
     },
     {
