@@ -1,5 +1,14 @@
 [
     {
+        "version": "3.146.1",
+        "date": "2026-12-23",
+        "type": "patch",
+        "title": "Missing values asked on the plan",
+        "changes": [
+            "FIX: a push blocked because a profile value was never set (for example who may manage the firewall from the internet) now asks for it on the plan, saves it for the firewall or its customer, and rebuilds the plan; 'Only OPNManager' allows no one else"
+        ]
+    },
+    {
         "version": "3.146.0",
         "date": "2026-12-23",
         "type": "minor",
