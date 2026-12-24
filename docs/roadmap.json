@@ -445,8 +445,8 @@
     },
     {
       "id": "vpn.probes", "category": "vpn", "title": "Guided VPN diagnostics and probes",
-      "scope": "current", "development": "complete", "testLevel": "unit", "validation": "none", "readiness": "not_ready",
-      "note": "Findings and guided probes dispatched through the platform adapters.",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "Findings and guided probes dispatched through the platform adapters. testLevel integration (2026-12-24): tests/vpn_probe_test.php drives the probe pipeline (vpn_probe_run and its stored legs) through the test database.",
       "implementation": ["vpn_diagnostics.php", "api/vpn_probe.php"],
       "tests": ["tests/vpn_probe_test.php"],
       "docs": "docs/VPN_TOPOLOGY.md"
@@ -567,8 +567,8 @@
     },
     {
       "id": "incident.channels", "category": "incident", "title": "Slack, Teams and signed webhook notifications",
-      "scope": "current", "development": "complete", "testLevel": "unit", "validation": "none", "readiness": "not_ready",
-      "note": "Outbox with retries and an SSRF guard, tested against a local mock server. No destination is configured in production.",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "Outbox with retries and an SSRF guard, tested against a local mock server. No destination is configured in production. testLevel integration (2026-12-24): tests/integration_pipeline_test.php runs Slack, Teams and signed webhook delivery through the database-backed dispatch pipeline.",
       "implementation": ["integrations.php", "integration_routes.php", "integration_deliveries.php", "cron/integration_dispatch.php"],
       "tests": ["tests/integration_pipeline_test.php"],
       "docs": "docs/INTEGRATIONS.md"
@@ -596,16 +596,16 @@
     },
     {
       "id": "msp.reports", "category": "msp", "title": "Customer service reports (HTML, PDF, CSV)",
-      "scope": "current", "development": "complete", "testLevel": "unit", "validation": "production", "readiness": "ready",
-      "note": "PDF needs wkhtmltopdf; the cron is not installed automatically. Validated in production 2026-12-23: a 7-day customer security report for a real customer was generated (report #1, HTML and CSV) and shows fw48's applied Medium profile, its reputation list (41,333 entries) and exposure findings. Ready.",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
+      "note": "PDF needs wkhtmltopdf; the cron is not installed automatically. Validated in production 2026-12-23: a 7-day customer security report for a real customer was generated (report #1, HTML and CSV) and shows fw48's applied Medium profile, its reputation list (41,333 entries) and exposure findings. Ready. testLevel integration (2026-12-24): tests/report_web_test.php generates and serves reports through the real pages against the test database.",
       "implementation": ["customer_reports.php", "customer_report.php", "cron/report_run.php"],
       "tests": ["tests/report_metrics_test.php", "tests/report_pdf_test.php", "tests/report_web_test.php"],
       "docs": "docs/CUSTOMER_REPORTS.md"
     },
     {
       "id": "msp.report_delivery", "category": "msp", "title": "Report schedules, delivery, share links and AI summaries",
-      "scope": "current", "development": "complete", "testLevel": "unit", "validation": "none", "readiness": "not_ready",
-      "note": "All four are off by default; email carries a link, not an attachment. Deferred review fix: cron/report_run.php exits 1 when a job or delivery fails permanently (it exited 0).",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "All four are off by default; email carries a link, not an attachment. Deferred review fix: cron/report_run.php exits 1 when a job or delivery fails permanently (it exited 0). testLevel integration (2026-12-24): tests/report_jobs_test.php runs schedules, deliveries and share links through the database-backed job pipeline.",
       "implementation": ["report_share.php", "cron/report_run.php"],
       "tests": ["tests/report_jobs_test.php", "tests/report_web_test.php", "tests/deferred_security_ops_test.php"],
       "docs": "docs/CUSTOMER_REPORTS.md"

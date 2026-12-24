@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="878" viewBox="0 0 880 878" role="img" aria-labelledby="t d" font-family="-apple-system,BlinkMacSystemFont,&quot;Segoe UI&quot;,&quot;Noto Sans&quot;,Helvetica,Arial,sans-serif">
 <title id="t">OPNManager development status</title>
-<desc id="d">OPNManager 3.146.1, current release of 160 items: development 100%, testing and validation 82%, production readiness 70%. Production ready 112, Validated, no CI test 5, Tested, not validated 43, Implemented, untested 0, In development 0, Not started 0. 5 future items and 3 validation prerequisites are listed but not counted.</desc>
+<desc id="d">OPNManager 3.146.1, current release of 160 items: development 100%, testing and validation 83%, production readiness 70%. Production ready 112, Validated, no CI test 5, Tested, not validated 43, Implemented, untested 0, In development 0, Not started 0. 5 future items and 3 validation prerequisites are listed but not counted.</desc>
 <rect x="0.5" y="0.5" width="879" height="877" rx="10" fill="#ffffff" stroke="#d0d7de"/>
 <text x="24" y="38" font-size="18" font-weight="600" fill="#1f2328">Development status</text>
 <text x="856" y="38" font-size="13" fill="#59636e" text-anchor="end">v3.146.1 · current release, 160 items · as of 2026-12-12</text>
@@ -9,9 +9,9 @@
 <text x="24" y="132" font-size="12" fill="#59636e">implemented, weighted by stage</text>
 <rect x="24.0" y="142.0" width="260.0" height="8.0" rx="3" fill="#eaeef2"/><rect x="24.0" y="142.0" width="260.0" height="8.0" rx="3" fill="#1a7f37"/>
 <text x="310" y="72" font-size="12" font-weight="600" fill="#59636e" letter-spacing="0.4">TESTING &amp; VALIDATION</text>
-<text x="310" y="110" font-size="36" font-weight="600" fill="#1f2328">82%</text>
+<text x="310" y="110" font-size="36" font-weight="600" fill="#1f2328">83%</text>
 <text x="310" y="132" font-size="12" fill="#59636e">CI tests plus real-firewall validation</text>
-<rect x="310.0" y="142.0" width="260.0" height="8.0" rx="3" fill="#eaeef2"/><rect x="310.0" y="142.0" width="213.2" height="8.0" rx="3" fill="#8250df"/>
+<rect x="310.0" y="142.0" width="260.0" height="8.0" rx="3" fill="#eaeef2"/><rect x="310.0" y="142.0" width="215.8" height="8.0" rx="3" fill="#8250df"/>
 <text x="596" y="72" font-size="12" font-weight="600" fill="#59636e" letter-spacing="0.4">PRODUCTION READINESS</text>
 <text x="596" y="110" font-size="36" font-weight="600" fill="#1f2328">70%</text>
 <text x="596" y="132" font-size="12" fill="#59636e">complete, tested and validated</text>
@@ -64,7 +64,7 @@
 <text x="856" y="562" font-size="12" fill="#59636e" text-anchor="end">100% / 43% / 0%</text>
 <text x="24" y="586" font-size="13" fill="#1f2328">VPN management and topology</text>
 <rect x="370.0" y="577.0" width="330.0" height="10.0" rx="2" fill="#eaeef2"/><rect x="370.0" y="577.0" width="58.2" height="10.0" fill="#1a7f37"></rect><rect x="428.2" y="577.0" width="271.8" height="10.0" fill="#8250df"></rect>
-<text x="856" y="586" font-size="12" fill="#59636e" text-anchor="end">100% / 55% / 17%</text>
+<text x="856" y="586" font-size="12" fill="#59636e" text-anchor="end">100% / 57% / 17%</text>
 <text x="24" y="610" font-size="13" fill="#1f2328">Certificate management</text>
 <rect x="370.0" y="601.0" width="330.0" height="10.0" rx="2" fill="#eaeef2"/><rect x="370.0" y="601.0" width="165.0" height="10.0" fill="#1a7f37"></rect><rect x="535.0" y="601.0" width="165.0" height="10.0" fill="#8250df"></rect>
 <text x="856" y="610" font-size="12" fill="#59636e" text-anchor="end">100% / 68% / 50%</text>
@@ -73,10 +73,10 @@
 <text x="856" y="634" font-size="12" fill="#59636e" text-anchor="end">100% / 70% / 60%</text>
 <text x="24" y="658" font-size="13" fill="#1f2328">Incident management and alerting</text>
 <rect x="370.0" y="649.0" width="330.0" height="10.0" rx="2" fill="#eaeef2"/><rect x="370.0" y="649.0" width="220.0" height="10.0" fill="#1a7f37"></rect><rect x="590.0" y="649.0" width="110.0" height="10.0" fill="#8250df"></rect>
-<text x="856" y="658" font-size="12" fill="#59636e" text-anchor="end">100% / 70% / 66%</text>
+<text x="856" y="658" font-size="12" fill="#59636e" text-anchor="end">100% / 75% / 66%</text>
 <text x="24" y="682" font-size="13" fill="#1f2328">MSP customer and site management</text>
 <rect x="370.0" y="673.0" width="330.0" height="10.0" rx="2" fill="#eaeef2"/><rect x="370.0" y="673.0" width="264.0" height="10.0" fill="#1a7f37"></rect><rect x="634.0" y="673.0" width="66.0" height="10.0" fill="#8250df"></rect>
-<text x="856" y="682" font-size="12" fill="#59636e" text-anchor="end">100% / 80% / 80%</text>
+<text x="856" y="682" font-size="12" fill="#59636e" text-anchor="end">100% / 90% / 80%</text>
 <text x="24" y="706" font-size="13" fill="#1f2328">Clientst0r and m0nitor integrations</text>
 <rect x="370.0" y="697.0" width="330.0" height="10.0" rx="2" fill="#eaeef2"/><rect x="370.0" y="697.0" width="330.0" height="10.0" fill="#8250df"></rect>
 <text x="856" y="706" font-size="12" fill="#59636e" text-anchor="end">100% / 50% / 0%</text>
