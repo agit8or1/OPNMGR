@@ -44,11 +44,14 @@ check('test credits are the documented ones',
     array_map(fn($v) => $v[0], TEST_LEVELS) === ['integration' => 50, 'unit' => 25, 'none' => 0]
     && array_map(fn($v) => $v[0], VALIDATIONS) === ['production' => 50, 'lab' => 50, 'none' => 0]);
 
-// Platform claims stay honest: nothing pfSense- or CARP-related is validated
-// while no such device has been available.
+// Platform claims stay honest. CARP/HA: nothing is validated while no CARP pair has been available. pfSense: since
+// 2026-12-23 the owner counts recorded runs on the pfSense CE 2.9.2 lab firewall as validation (decision recorded in
+// docs/DEVELOPMENT_STATUS.md), so a pfSense item may claim "lab", never "production" (no production pfSense exists).
 foreach ($roadmap['items'] as $it) {
-    if (preg_match('/pfsense|carp|\bha\./i', $it['id'] . ' ' . $it['title'])) {
-        check("{$it['id']}: no pfSense/CARP item claims real validation without a device", $it['validation'] === 'none' && $it['readiness'] !== 'ready');
+    if (preg_match('/carp|\bha\./i', $it['id'] . ' ' . $it['title'])) {
+        check("{$it['id']}: no CARP item claims real validation without a pair", $it['validation'] === 'none' && $it['readiness'] !== 'ready');
+    } elseif (preg_match('/pfsense/i', $it['id'] . ' ' . $it['title'])) {
+        check("{$it['id']}: a pfSense item claims at most lab validation", in_array($it['validation'], ['none', 'lab'], true));
     }
 }
 $byId = array_column($roadmap['items'], null, 'id');
