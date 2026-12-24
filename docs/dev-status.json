@@ -11,13 +11,13 @@
             "max": 16000
         },
         "testing": {
-            "percent": 70,
-            "credit": 11325,
+            "percent": 72,
+            "credit": 11525,
             "max": 16000
         },
         "readiness": {
-            "percent": 46,
-            "credit": 7500,
+            "percent": 49,
+            "credit": 7900,
             "max": 16000
         },
         "rounding": "down"
@@ -29,9 +29,9 @@
         "tracked": 168
     },
     "stages": {
-        "ready": 75,
+        "ready": 79,
         "validated": 3,
-        "tested": 82,
+        "tested": 78,
         "untested": 0,
         "in_development": 0,
         "not_started": 0
@@ -49,9 +49,9 @@
         "none": 0
     },
     "validations": {
-        "production": 73,
+        "production": 77,
         "lab": 5,
-        "none": 82
+        "none": 78
     },
     "method": {
         "development": {
@@ -115,12 +115,12 @@
             "current": 7,
             "future": 0,
             "development": 100,
-            "testing": 89,
-            "readiness": 85,
+            "testing": 96,
+            "readiness": 100,
             "stages": {
-                "ready": 6,
+                "ready": 7,
                 "validated": 0,
-                "tested": 1,
+                "tested": 0,
                 "untested": 0,
                 "in_development": 0,
                 "not_started": 0
@@ -132,12 +132,12 @@
             "current": 4,
             "future": 0,
             "development": 100,
-            "testing": 75,
-            "readiness": 50,
+            "testing": 87,
+            "readiness": 75,
             "stages": {
-                "ready": 2,
+                "ready": 3,
                 "validated": 0,
-                "tested": 2,
+                "tested": 1,
                 "untested": 0,
                 "in_development": 0,
                 "not_started": 0
@@ -370,12 +370,12 @@
             "current": 16,
             "future": 1,
             "development": 100,
-            "testing": 68,
-            "readiness": 43,
+            "testing": 71,
+            "readiness": 50,
             "stages": {
-                "ready": 7,
+                "ready": 8,
                 "validated": 0,
-                "tested": 9,
+                "tested": 8,
                 "untested": 0,
                 "in_development": 0,
                 "not_started": 0
@@ -404,12 +404,12 @@
             "current": 5,
             "future": 0,
             "development": 100,
-            "testing": 60,
-            "readiness": 40,
+            "testing": 70,
+            "readiness": 60,
             "stages": {
-                "ready": 2,
+                "ready": 3,
                 "validated": 0,
-                "tested": 3,
+                "tested": 2,
                 "untested": 0,
                 "in_development": 0,
                 "not_started": 0
@@ -694,9 +694,9 @@
             "scope": "current",
             "development": "complete",
             "testLevel": "integration",
-            "validation": "none",
-            "readiness": "not_ready",
-            "stage": "tested"
+            "validation": "production",
+            "readiness": "ready",
+            "stage": "ready"
         },
         {
             "id": "backup.scheduled",
@@ -716,9 +716,9 @@
             "scope": "current",
             "development": "complete",
             "testLevel": "integration",
-            "validation": "none",
-            "readiness": "not_ready",
-            "stage": "tested"
+            "validation": "production",
+            "readiness": "ready",
+            "stage": "ready"
         },
         {
             "id": "backup.restore",
@@ -1541,9 +1541,9 @@
             "scope": "current",
             "development": "complete",
             "testLevel": "integration",
-            "validation": "none",
-            "readiness": "not_ready",
-            "stage": "tested"
+            "validation": "production",
+            "readiness": "ready",
+            "stage": "ready"
         },
         {
             "id": "security.csrf_escaping",
@@ -1751,9 +1751,9 @@
             "scope": "current",
             "development": "complete",
             "testLevel": "integration",
-            "validation": "none",
-            "readiness": "not_ready",
-            "stage": "tested"
+            "validation": "production",
+            "readiness": "ready",
+            "stage": "ready"
         },
         {
             "id": "install.installer",
