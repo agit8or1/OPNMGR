@@ -1,5 +1,14 @@
 [
     {
+        "version": "3.146.2",
+        "date": "2026-12-24",
+        "type": "patch",
+        "title": "Geo lists build in time",
+        "changes": [
+            "FIX: geographic restrictions were not enforced: building a firewall's country list read the geolocation data in quadratic time (over 100 s), the request was killed after 30 s, and the firewall received an empty list (pfSense then skipped the rule). It now takes about a second"
+        ]
+    },
+    {
         "version": "3.146.1",
         "date": "2026-12-23",
         "type": "patch",

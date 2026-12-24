@@ -2,7 +2,15 @@
 
 All notable changes to OPNManager are documented here.
 
-**Last Updated**: December 23, 2026
+**Last Updated**: December 24, 2026
+
+---
+
+## Version 3.146.2
+**Released**: December 24, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.7
+
+### Fixed
+- **Geographic restrictions were not enforced on firewalls.** A firewall downloads its country list from the manager. Building that list read the geolocation dataset (711,225 ranges) in quadratic time, because the reader re-copied the rest of each 256 KiB chunk after every line. That took over 100 seconds, so PHP stopped the request at 30 seconds, before the result could be cached. The firewall received HTTP 500 and an empty list, and pfSense skipped the geo rule as "unresolvable" even though the push itself had verified. The reader now walks each chunk by position: 1.1 seconds for the full dataset. Found while validating geographic restrictions on the pfSense lab firewall.
 
 ---
 
