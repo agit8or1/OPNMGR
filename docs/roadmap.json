@@ -51,15 +51,15 @@
     },
     {
       "id": "fleet.search", "category": "fleet", "title": "Fleet-wide search",
-      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "Searches firewalls, customers and sites within the caller's scope.",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
+      "note": "Searches firewalls, customers and sites within the caller's scope. Validated in production 2026-12-23: a fleet-wide configuration search for OPNMGR_REPUTATION ran over the real firewalls' newest backups and returned the matching firewall. Ready.",
       "implementation": ["search.php", "inc/search.php"],
       "tests": ["tests/msp_test.php"]
     },
     {
       "id": "fleet.groups", "category": "fleet", "title": "Firewall groups",
-      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "Named many-to-many groups (migration 0068) with a Groups page under Fleet, a group filter on the firewall list and the dashboard, and group targets for bulk operations. Changes need group.manage and CSRF. Customer scope: a customer's group holds only that customer's firewalls; a scoped user sees a group only when its customer and every member are in scope, otherwise it answers like a missing one; fleet-wide groups are for unrestricted users only. Tested in CI against the database with real page renders, including scope isolation and that no group operation deletes a firewall (the orphaned manage_groups.php, removed in 3.82.0, deleted every temp-* firewall). Not yet used on the production installation.",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
+      "note": "Named many-to-many groups (migration 0068) with a Groups page under Fleet, a group filter on the firewall list and the dashboard, and group targets for bulk operations. Changes need group.manage and CSRF. Customer scope: a customer's group holds only that customer's firewalls; a scoped user sees a group only when its customer and every member are in scope, otherwise it answers like a missing one; fleet-wide groups are for unrestricted users only. Tested in CI against the database with real page renders, including scope isolation and that no group operation deletes a firewall (the orphaned manage_groups.php, removed in 3.82.0, deleted every temp-* firewall). Not yet used on the production installation. Validated in production 2026-12-23: a group was created, fw48 and fw51 added as members, and the group deleted, through the group library on the production installation. Ready.",
       "implementation": ["inc/firewall_groups.php", "firewall_groups.php", "database/migrations/0068_firewall_groups.sql", "firewalls.php", "bulk_operations.php", "inc/dashboard/data.php"],
       "tests": ["tests/firewall_groups_test.php"]
     },
@@ -242,8 +242,8 @@
     },
     {
       "id": "drift.search", "category": "drift", "title": "Search configuration across the fleet",
-      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "Searches the newest backup of every firewall in scope.",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
+      "note": "Searches the newest backup of every firewall in scope. Validated in production 2026-12-23: the same fleet configuration search (config_search_fleet) over the real backups. Ready.",
       "implementation": ["config_search.php", "inc/config_search.php"],
       "tests": ["tests/fleet_test.php"]
     },
@@ -553,8 +553,8 @@
     },
     {
       "id": "incident.maintenance", "category": "incident", "title": "Maintenance windows",
-      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "Withholds notification while collection continues.",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
+      "note": "Withholds notification while collection continues. Validated in production 2026-12-23: a maintenance window on the pfSense lab firewall was active and suppressed its alerts only (fw48 not suppressed), then cancelled. Ready.",
       "implementation": ["maintenance.php", "inc/maintenance.php"],
       "tests": ["tests/alerting_test.php"]
     },
@@ -596,8 +596,8 @@
     },
     {
       "id": "msp.reports", "category": "msp", "title": "Customer service reports (HTML, PDF, CSV)",
-      "scope": "current", "development": "complete", "testLevel": "unit", "validation": "none", "readiness": "not_ready",
-      "note": "PDF needs wkhtmltopdf; the cron is not installed automatically.",
+      "scope": "current", "development": "complete", "testLevel": "unit", "validation": "production", "readiness": "ready",
+      "note": "PDF needs wkhtmltopdf; the cron is not installed automatically. Validated in production 2026-12-23: a 7-day customer security report for a real customer was generated (report #1, HTML and CSV) and shows fw48's applied Medium profile, its reputation list (41,333 entries) and exposure findings. Ready.",
       "implementation": ["customer_reports.php", "customer_report.php", "cron/report_run.php"],
       "tests": ["tests/report_metrics_test.php", "tests/report_pdf_test.php", "tests/report_web_test.php"],
       "docs": "docs/CUSTOMER_REPORTS.md"
