@@ -11,13 +11,13 @@
             "max": 16000
         },
         "testing": {
-            "percent": 83,
-            "credit": 13375,
+            "percent": 84,
+            "credit": 13475,
             "max": 16000
         },
         "readiness": {
             "percent": 70,
-            "credit": 11200,
+            "credit": 11300,
             "max": 16000
         },
         "rounding": "down"
@@ -29,9 +29,9 @@
         "tracked": 168
     },
     "stages": {
-        "ready": 112,
-        "validated": 5,
-        "tested": 43,
+        "ready": 113,
+        "validated": 6,
+        "tested": 41,
         "untested": 0,
         "in_development": 0,
         "not_started": 0
@@ -49,9 +49,9 @@
         "none": 0
     },
     "validations": {
-        "production": 106,
+        "production": 108,
         "lab": 11,
-        "none": 43
+        "none": 41
     },
     "method": {
         "development": {
@@ -251,12 +251,12 @@
             "current": 17,
             "future": 0,
             "development": 100,
-            "testing": 57,
-            "readiness": 17,
+            "testing": 63,
+            "readiness": 23,
             "stages": {
-                "ready": 3,
-                "validated": 0,
-                "tested": 14,
+                "ready": 4,
+                "validated": 1,
+                "tested": 12,
                 "untested": 0,
                 "in_development": 0,
                 "not_started": 0
@@ -1079,9 +1079,9 @@
             "scope": "current",
             "development": "complete",
             "testLevel": "integration",
-            "validation": "none",
-            "readiness": "not_ready",
-            "stage": "tested"
+            "validation": "production",
+            "readiness": "ready",
+            "stage": "ready"
         },
         {
             "id": "vpn.firewall_tab",
@@ -1101,9 +1101,9 @@
             "scope": "current",
             "development": "complete",
             "testLevel": "integration",
-            "validation": "none",
+            "validation": "production",
             "readiness": "not_ready",
-            "stage": "tested"
+            "stage": "validated"
         },
         {
             "id": "vpn.manage",
