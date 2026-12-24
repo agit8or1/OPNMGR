@@ -112,14 +112,9 @@ if (!function_exists('snyk_parse_result')) {
             return $r;
         };
 
-        if (str_contains($text, 'SNYK-CODE-0005') || str_contains($text, 'Snyk Code is not supported')) {
-            return $fail('Not enabled in org settings (SNYK-CODE-0005)');
-        }
-        // 3.146.2: an authentication failure is a failed scan whatever the exit code. The only stored scan (2026-07-26)
-        // was recorded "completed, 0 vulnerabilities" while its output said SNYK-0005 / 401: nothing had been scanned.
-        // (With exit 2 the generic failure below already reports Snyk's own message.)
-        if (snyk_auth_failed_quietly($text, $rc)) {
-            return $fail('Authentication failed (SNYK-0005): the Snyk token is missing, invalid or not provisioned');
+        // 3.146.2: known failures (Snyk Code not enabled; rejected credentials with exit 0 or 1, which read as clean).
+        if (($known = snyk_known_failure($text, $rc)) !== null) {
+            return $fail($known);
         }
         if (str_contains($text, 'EACCES')) {
             return $fail('Permission denied');
@@ -207,11 +202,22 @@ if (!function_exists('snyk_parse_result')) {
     }
 }
 
-if (!function_exists('snyk_auth_failed_quietly')) {
-    /** 3.146.2: Snyk rejected the credentials but the CLI exited 0 or 1 (which would otherwise read as a clean scan). */
-    function snyk_auth_failed_quietly(string $text, int $rc): bool {
-        return in_array($rc, [0, 1], true)
-            && (str_contains($text, 'SNYK-0005') || preg_match('/Authentication error|401 Unauthorized|Authentication credentials not recognized/i', $text) === 1);
+if (!function_exists('snyk_known_failure')) {
+    /**
+     * A scan that did not run, by its output: Snyk Code not enabled for the organisation, or (3.146.2) rejected
+     * credentials when the CLI still exited 0 or 1. The only stored scan (2026-07-26) was recorded "completed, 0
+     * vulnerabilities" while its output said SNYK-0005 / 401: nothing had been scanned. With exit 2 the generic
+     * failure in snyk_parse_result() reports Snyk's own message. Null: not one of these.
+     */
+    function snyk_known_failure(string $text, int $rc): ?string {
+        if (str_contains($text, 'SNYK-CODE-0005') || str_contains($text, 'Snyk Code is not supported')) {
+            return 'Not enabled in org settings (SNYK-CODE-0005)';
+        }
+        if (in_array($rc, [0, 1], true)
+            && (str_contains($text, 'SNYK-0005') || preg_match('/Authentication error|401 Unauthorized|Authentication credentials not recognized/i', $text) === 1)) {
+            return 'Authentication failed (SNYK-0005): the Snyk token is missing, invalid or not provisioned';
+        }
+        return null;
     }
 }
 
