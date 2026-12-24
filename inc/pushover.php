@@ -71,7 +71,9 @@ if (!function_exists('pushover_send')) {
             return ['ok' => false, 'error' => 'Pushover is not enabled or its keys are incomplete'];
         }
         $transport = $transport ?? function (array $fields): array {
-            $ch = curl_init('https://api.pushover.net/1/messages.json');
+            // OPNMGR_PUSHOVER_API_URL exists for tests/pushover_delivery_test.php, which defines it in a CLI driver
+            // to point the real transport at a local stand-in. Nothing in the product defines it.
+            $ch = curl_init(defined('OPNMGR_PUSHOVER_API_URL') ? (string)constant('OPNMGR_PUSHOVER_API_URL') : 'https://api.pushover.net/1/messages.json');
             curl_setopt_array($ch, [
                 CURLOPT_POST => true, CURLOPT_POSTFIELDS => $fields, CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_TIMEOUT => 15, CURLOPT_CONNECTTIMEOUT => 5,

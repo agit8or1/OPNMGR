@@ -33,7 +33,12 @@ CB=$(command -v certbot || true)
 [[ -n "$CB" ]] || { echo "certbot is not installed" >&2; exit 3; }
 
 LOG=/var/log/opnmgr/certbot.log
-mkdir -p /var/log/opnmgr
+# tests/acme_page_test.php runs this wrapper unprivileged with a stand-in certbot and a scratch log; like
+# OPNMGR_WRAPPER_VALIDATE_ONLY above, the override is never honoured as root (and sudo resets the environment).
+if [[ -n "${OPNMGR_WRAPPER_TEST_LOG:-}" && $EUID -ne 0 ]]; then
+  LOG=$OPNMGR_WRAPPER_TEST_LOG
+fi
+mkdir -p "$(dirname "$LOG")"
 CMD=("$CB" certonly --nginx --non-interactive --agree-tos -m "$EMAIL" -d "$DOMAIN")
 [[ "$DRY" == "--dry-run" ]] && CMD+=(--dry-run)
 

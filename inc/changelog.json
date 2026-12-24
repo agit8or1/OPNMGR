@@ -1,5 +1,14 @@
 [
     {
+        "version": "3.147.2",
+        "date": "2026-12-24",
+        "type": "patch",
+        "title": "Integration tests for AI models, Pushover, the certificate page and the installer",
+        "changes": [
+            "CHANGE: new CI suites run AI model discovery, Pushover delivery from the alert evaluator, the manager certificate page and the installer's database steps end to end against a test database, with the outside services simulated locally. No change in behaviour"
+        ]
+    },
+    {
         "version": "3.147.1",
         "date": "2026-12-24",
         "type": "patch",

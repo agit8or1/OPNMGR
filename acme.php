@@ -40,7 +40,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         save_setting('acme_domain',$acme_domain);
         save_setting('acme_email',$acme_email);
         // attempt certbot via restricted wrapper (uses sudo)
-        $wrapper = '/usr/local/sbin/opnmgr-certbot-wrapper';
+        // OPNMGR_CERTBOT_WRAPPER is defined only by tests/acme_page_test.php (through tests/runner.php); sudoers
+        // permits the installed path alone, so the product always uses it.
+        $wrapper = defined('OPNMGR_CERTBOT_WRAPPER') ? (string)constant('OPNMGR_CERTBOT_WRAPPER') : '/usr/local/sbin/opnmgr-certbot-wrapper';
         if (!is_executable($wrapper)) { $notice = 'Certbot wrapper not available'; }
         else {
           // "Test (dry run)" passes --dry-run; "Request Certificate" issues one.

@@ -72,7 +72,8 @@ class T {
  *
  * @param string $script Path relative to the project root
  * @param array  $opt    method, body (string|array), get, post, headers, files, session, remote_addr, server,
- *                       capture_csp (also return the policy a page sent with csp_send_strict(), as 'csp')
+ *                       capture_csp (also return the policy a page sent with csp_send_strict(), as 'csp'),
+ *                       defines (OPNMGR_* constants defined before the script runs, for test-only seams)
  * @return array{status:int, body:string, json:array|null, stderr:string, csp:string|null}
  */
 function call_endpoint(string $script, array $opt = []): array {
@@ -114,6 +115,7 @@ function call_endpoint(string $script, array $opt = []): array {
         'session' => $opt['session'] ?? null,
         'cookies' => $opt['cookies'] ?? [],
         'capture_csp' => !empty($opt['capture_csp']),
+        'defines' => $opt['defines'] ?? [],
     ];
 
     $runner = TEST_ROOT . '/tests/runner.php';
