@@ -6,7 +6,8 @@
  * directory opnmgr_backup_<timestamp>/ with:
  *   database.sql    mysqldump of DB_NAME
  *   env/.env        the installation's .env (database credentials, master key)
- *   keys/           per-firewall SSH keys, when the directory exists
+ *   keys/           the firewall SSH keys and the enrolment key, from the key
+ *                   directory the application uses (sysbackup_keys_dir())
  *   metadata.json
  *
  * The archive carries secrets, so it is written 0600 into a 0700 directory.
@@ -32,6 +33,29 @@ function sysbackup_dir(): string
 {
     $d = getenv('OPNMGR_SYSBACKUP_DIR');
     return ($d !== false && $d !== '') ? rtrim($d, '/') : '/var/backups/opnmanager';
+}
+
+/**
+ * The key directory the application actually reads: /etc/opnmgr/keys when it
+ * exists (the installer's location, owned by the web server user), otherwise
+ * keys/ under the application root, the same order inc/enrollment_key.php uses.
+ * Before 3.146.3 the backup always copied <root>/keys; on installations where
+ * that is a stale copy the web server cannot read, every backup failed, and
+ * where it was readable the backup missed the enrolment key.
+ * OPNMGR_KEYS_DIR overrides it (tests).
+ */
+function sysbackup_keys_dir(string $appRoot): ?string
+{
+    $env = getenv('OPNMGR_KEYS_DIR');
+    if ($env !== false && $env !== '') {
+        return is_dir($env) ? rtrim($env, '/') : null;
+    }
+    foreach (['/etc/opnmgr/keys', rtrim($appRoot, '/') . '/keys'] as $d) {
+        if (is_dir($d)) {
+            return $d;
+        }
+    }
+    return null;
 }
 
 /** A backup file name this module would have written, and nothing else. */
@@ -116,10 +140,14 @@ function sysbackup_create(string $appRoot, array $db, string $version): array
             mkdir("{$work}/{$base}/env", 0700);
             copy("{$appRoot}/.env", "{$work}/{$base}/env/.env");
         }
-        if (is_dir("{$appRoot}/keys")) {
-            exec('cp -a ' . escapeshellarg("{$appRoot}/keys") . ' ' . escapeshellarg("{$work}/{$base}/keys") . ' 2>&1', $err, $rc);
+        $keysDir = sysbackup_keys_dir($appRoot);
+        if ($keysDir !== null) {
+            if (!is_readable($keysDir) || !is_executable($keysDir)) {
+                throw new RuntimeException("the key directory {$keysDir} is not readable by " . sysbackup_process_user());
+            }
+            exec('cp -a ' . escapeshellarg($keysDir) . ' ' . escapeshellarg("{$work}/{$base}/keys") . ' 2>&1', $err, $rc);
             if ($rc !== 0) {
-                throw new RuntimeException('copying keys/ failed');
+                throw new RuntimeException("copying the key directory {$keysDir} failed");
             }
         }
         file_put_contents("{$work}/{$base}/metadata.json", json_encode([
@@ -127,6 +155,7 @@ function sysbackup_create(string $appRoot, array $db, string $version): array
             'backup_date' => date('c'),
             'version' => $version,
             'database' => $db['name'],
+            'keys_from' => $keysDir,
             'contains' => array_values(array_filter([
                 'database.sql',
                 is_file("{$work}/{$base}/env/.env") ? 'env/.env' : null,
@@ -247,15 +276,28 @@ function sysbackup_restore_database(string $archive, array $db): array
     }
 }
 
+/** Name of the user this process runs as, for error messages. */
+function sysbackup_process_user(): string
+{
+    if (function_exists('posix_geteuid') && function_exists('posix_getpwuid')) {
+        $pw = posix_getpwuid(posix_geteuid());
+        if (is_array($pw) && isset($pw['name'])) {
+            return (string)$pw['name'];
+        }
+    }
+    return 'the web server user';
+}
+
 /** Shell steps for the files a restore deliberately leaves alone. */
 function sysbackup_manual_restore_steps(string $archiveName, string $appRoot): string
 {
     $a = sysbackup_dir() . '/' . $archiveName;
+    $keys = sysbackup_keys_dir($appRoot) ?? ($appRoot . '/keys');
     return implode("\n", [
         '# Restore .env and firewall SSH keys from this backup (run as root):',
         'tmp=$(mktemp -d) && tar -xzf ' . escapeshellarg($a) . ' -C "$tmp"',
         'cp "$tmp"/opnmgr_backup_*/env/.env ' . escapeshellarg($appRoot . '/.env') . ' && chmod 640 ' . escapeshellarg($appRoot . '/.env'),
-        'cp -a "$tmp"/opnmgr_backup_*/keys/. ' . escapeshellarg($appRoot . '/keys/') . ' && chmod 600 ' . escapeshellarg($appRoot) . '/keys/id_firewall_*',
+        'cp -a "$tmp"/opnmgr_backup_*/keys/. ' . escapeshellarg($keys . '/') . ' && chmod 600 ' . escapeshellarg($keys) . '/id_firewall_*',
         'rm -rf "$tmp"',
     ]);
 }

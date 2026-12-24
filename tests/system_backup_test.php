@@ -21,7 +21,14 @@ $backups = "{$tmp}/backups";
 $app = "{$tmp}/app";
 mkdir("{$app}/keys", 0700, true);
 file_put_contents("{$app}/.env", "DB_NAME=x\nOPNMGR_MASTER_KEY=test-key\n");
-file_put_contents("{$app}/keys/id_firewall_7", "PRIVATE KEY\n");
+file_put_contents("{$app}/keys/id_firewall_stale", "STALE COPY\n");
+// The key directory the application reads (/etc/opnmgr/keys on an install)
+// is not under the application root; <root>/keys may be a stale copy.
+$keysDir = "{$tmp}/etc-opnmgr-keys";
+mkdir($keysDir, 0700, true);
+file_put_contents("{$keysDir}/id_firewall_7", "PRIVATE KEY\n");
+file_put_contents("{$keysDir}/opnmgr_enrollment", "ENROLMENT KEY\n");
+putenv("OPNMGR_KEYS_DIR={$keysDir}");
 putenv("OPNMGR_SYSBACKUP_DIR={$backups}");
 
 $db = ['host' => DB_HOST, 'user' => DB_USER, 'pass' => DB_PASS, 'name' => DB_NAME];
@@ -58,6 +65,11 @@ $joined = implode("\n", $list);
 T::ok((bool)preg_match('#opnmgr_backup_[^/]+/database\.sql#', $joined), 'contains database.sql');
 T::ok(str_contains($joined, '/env/.env'), 'contains .env (master key and DB credentials)');
 T::ok(str_contains($joined, '/keys/id_firewall_7'), 'contains firewall SSH keys');
+T::ok(str_contains($joined, '/keys/opnmgr_enrollment'), 'contains the enrolment key');
+T::ok(!str_contains($joined, 'id_firewall_stale'), 'keys come from the directory the application reads, not a stale <root>/keys');
+$meta = [];
+exec('tar -xzOf ' . escapeshellarg($archive) . ' --wildcards ' . escapeshellarg('opnmgr_backup_*/metadata.json'), $meta);
+T::eq($keysDir, json_decode(implode("\n", $meta), true)['keys_from'] ?? null, 'metadata records where the keys came from');
 T::ok(sysbackup_database_member($archive) !== null, 'restore finds exactly one database member');
 
 T::group('Restore replaces the database');
@@ -96,8 +108,23 @@ sysbackup_prune($backups);
 T::eq(SYSBACKUP_KEEP, count(sysbackup_list()), 'retention keeps the newest ten');
 T::ok(is_file($archive), 'the newest (real) backup survives pruning');
 
+T::group('Key directory');
+T::eq($keysDir, sysbackup_keys_dir($app), 'OPNMGR_KEYS_DIR selects the key directory');
+putenv('OPNMGR_KEYS_DIR');
+if (!is_dir('/etc/opnmgr/keys')) {
+    T::eq("{$app}/keys", sysbackup_keys_dir($app), 'without /etc/opnmgr/keys, <root>/keys is used');
+}
+putenv("OPNMGR_KEYS_DIR={$keysDir}");
+if (function_exists('posix_geteuid') && posix_geteuid() !== 0) {
+    chmod($keysDir, 0000);
+    $bad = sysbackup_create($app, $db, '9.9.9');
+    chmod($keysDir, 0700);
+    T::ok(!$bad['ok'] && str_contains((string)($bad['error'] ?? ''), 'not readable'), 'an unreadable key directory fails the backup with a clear reason');
+}
+
 T::group('Manual steps');
 $steps = sysbackup_manual_restore_steps('opnmanager_backup_2026-01-01_00-00-00.tar.gz', '/var/www/opnsense');
 T::ok(str_contains($steps, '/env/.env') && str_contains($steps, '/keys/'), 'steps cover .env and keys');
+T::ok(str_contains($steps, $keysDir . '/'), 'keys are restored to the directory the application reads');
 
 exit(T::summary());

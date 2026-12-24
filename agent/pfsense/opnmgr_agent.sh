@@ -19,7 +19,7 @@
 # Emergency blocks (1.0.7): pfSense empties the OPNMGR_EMERGENCY table on every filter reload (the table is an empty
 # host alias), so each check-in sets it to the unexpired entries of /var/db/opnmgr/emergency.list and drops expired ones.
 
-AGENT_VERSION="1.0.7"
+AGENT_VERSION="1.0.8"
 
 # Private scratch directory (1.0.2): command output and request headers live here, root-only, not under /tmp with
 # fixed names (a local user could pre-create those as symlinks and have root overwrite a file of their choosing).
@@ -34,6 +34,11 @@ API_KEY_FILE="/usr/local/etc/opnmanager_api_key"
 API_SECRET_FILE="/usr/local/etc/opnmanager_api_secret"
 PHP="/usr/local/bin/php"
 MAX_LOG_SIZE=10485760
+# Quick check-ins after commands (1.0.8): every FOLLOWUP_DELAY seconds until FOLLOWUP_WINDOW pass without a command,
+# never more than FOLLOWUP_CAP in a row.
+FOLLOWUP_DELAY=20
+FOLLOWUP_WINDOW=9
+FOLLOWUP_CAP=45
 
 PATH=/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin
 export PATH
@@ -333,6 +338,24 @@ run_queued_commands() {
     done
 }
 
+# 1.0.8: after running commands, stay in a short busy window of quick check-ins. A policy push is a chain of steps
+# (apply, read-back, verify, confirm) that the manager advances on its two-minute reconciler and that each need a
+# check-in; waiting a full interval after every step made a push take ten minutes or more. Commands (ncmd > 0) open or
+# reopen the window; it closes after FOLLOWUP_WINDOW quick check-ins without any, and FOLLOWUP_CAP bounds how many quick
+# check-ins can run in a row. Failed check-ins always back off. Sets SLEEP_FOR; keeps state in followups and quiet.
+plan_next_sleep() {
+    case "$ncmd" in ''|*[!0-9]*) ncmd=0 ;; esac
+    if [ "$ncmd" -gt 0 ]; then quiet=0; else quiet=$((quiet + 1)); fi
+    if [ "$errors" -eq 0 ] && [ "$quiet" -lt "$FOLLOWUP_WINDOW" ] && [ "$followups" -lt "$FOLLOWUP_CAP" ]; then
+        followups=$((followups + 1))
+        SLEEP_FOR=$FOLLOWUP_DELAY
+    else
+        followups=0
+        quiet=$FOLLOWUP_WINDOW
+        SLEEP_FOR=$((CHECKIN_INTERVAL + errors * 30))
+    fi
+}
+
 main() {
     load_config
     HARDWARE_ID=$(get_hardware_id)
@@ -342,6 +365,9 @@ main() {
     done
     log_message "Starting OPNManager pfSense agent v$AGENT_VERSION (server $SERVER_URL)"
     errors=0
+    followups=0
+    quiet=$FOLLOWUP_WINDOW
+    ncmd=0
 
     while true; do
         load_config
@@ -369,6 +395,7 @@ main() {
                 log_message "Agent update to $(json_get "$resp" latest_version) offered; running installer"
                 nohup sh -c "$upd" >/dev/null 2>&1 &
             fi
+            ncmd=$(printf '%s' "$resp" | "$PHP" -r '$d=json_decode(stream_get_contents(STDIN),true); echo count($d["queued_commands"] ?? []);' 2>/dev/null)
             run_queued_commands "$resp"
             ivl=$(json_get "$resp" checkin_interval)
             case "$ivl" in ''|*[!0-9]*) ;; *) [ "$ivl" -ge 60 ] && CHECKIN_INTERVAL=$ivl ;; esac
@@ -381,7 +408,9 @@ main() {
         write_status
         emergency_reapply
 
-        sleep $((CHECKIN_INTERVAL + errors * 30))
+        plan_next_sleep
+        sleep "$SLEEP_FOR"
+        ncmd=0
     done
 }
 
