@@ -32,7 +32,7 @@ $F = [];
 $U = [];
 register_shutdown_function(function () use (&$C, &$F, &$U) {
     foreach ($F as $id) {
-        foreach (['firewall_certificates', 'firewall_gateways', 'firewall_vpn_tunnels', 'alert_incidents', 'dashboard_favorites'] as $t) {
+        foreach (['firewall_certificates', 'firewall_gateways', 'firewall_vpn_tunnels', 'alert_incidents', 'dashboard_favorites', 'config_drift', 'audit_log'] as $t) {
             db()->prepare("DELETE FROM {$t} WHERE firewall_id = ?")->execute([$id]);
         }
         db()->prepare('DELETE FROM firewalls WHERE id = ?')->execute([$id]);
@@ -419,6 +419,48 @@ $r = $post('api/dashboard_action.php', 'technician', ['csrf' => str_repeat('d', 
 T::eq(404, $r['status'], 'a technician cannot acknowledge an incident outside their scope');
 $r = $post('api/dashboard_action.php', 'admin', ['csrf' => str_repeat('d', 64), 'action' => 'acknowledge', 'incident_id' => $INC]);
 T::ok($r['json']['ok'] && db()->query("SELECT status FROM alert_incidents WHERE id = {$INC}")->fetchColumn() === 'acknowledged', 'an administrator acknowledges from the dashboard');
+
+// 3.148.0: a drift row opens that firewall's comparison, not its overview, and can be dismissed from the dashboard.
+T::group('Drift: link to the comparison, and Dismiss');
+foreach (['a1', 'b1'] as $n) {
+    db()->prepare("INSERT INTO config_drift (firewall_id, baseline_id, status, change_count, first_detected_at, last_checked_at) VALUES (?, 1, 'drifted', 3, NOW(), NOW())")->execute([$F[$n]]);
+}
+$driftRow = fn(array $rows) => array_values(array_filter($rows, fn($r) => $r['key'] === 'cond:drift'))[0] ?? null;
+$as('admin');
+$att = dashboard_data($req(['attention']), [], false)['widgets']['attention'];
+$dr = $driftRow($att['rows']);
+$kids = array_column($dr['children'] ?? [], null, 'firewall_id');
+T::ok($dr && isset($kids[$F['a1']], $kids[$F['b1']]) && $kids[$F['a1']]['href'] === '/config_drift.php?firewall=' . $F['a1'] && $kids[$F['b1']]['dismiss'] === 'drift',
+      'several drifted firewalls: each opens its own drift comparison and can be dismissed');
+T::ok(($att['can_dismiss']['drift'] ?? null) === true, 'an administrator may dismiss drift');
+$as('technician');
+$att = dashboard_data($req(['attention']), [], false)['widgets']['attention'];
+$dr = $driftRow($att['rows']);
+T::ok($dr && $dr['firewall_id'] === $F['a1'] && $dr['href'] === '/config_drift.php?firewall=' . $F['a1'] && $dr['dismiss'] === 'drift' && !$dr['children'],
+      'one drifted firewall in view: the row opens its comparison (not firewall_details.php) and offers Dismiss');
+$as('readonly');
+T::ok((dashboard_data($req(['attention']), [], false)['widgets']['attention']['can_dismiss']['drift'] ?? null) === false, 'a read-only user is not offered Dismiss');
+$r = $post('api/dashboard_action.php', 'readonly', ['csrf' => str_repeat('d', 64), 'action' => 'drift_acknowledge', 'firewall_id' => $F['a1']]);
+T::ok(in_array($r['status'], [302, 403], true), 'and cannot dismiss through the endpoint');
+$r = $post('api/dashboard_action.php', 'technician', ['csrf' => str_repeat('d', 64), 'action' => 'drift_acknowledge', 'firewall_id' => $F['b1']]);
+T::ok($r['status'] === 404 && db()->query("SELECT acknowledged_at FROM config_drift WHERE firewall_id = {$F['b1']}")->fetchColumn() === null,
+      'a technician cannot dismiss drift on a firewall outside their scope');
+$r = $post('api/dashboard_action.php', 'technician', ['csrf' => 'wrong', 'action' => 'drift_acknowledge', 'firewall_id' => $F['a1']]);
+T::eq(400, $r['status'], 'Dismiss needs the CSRF token');
+$r = $post('api/dashboard_action.php', 'technician', ['csrf' => str_repeat('d', 64), 'action' => 'drift_acknowledge', 'firewall_id' => $F['a1']]);
+$ack = db()->query("SELECT status, acknowledged_at, acknowledged_note, baseline_id FROM config_drift WHERE firewall_id = {$F['a1']}")->fetch(PDO::FETCH_ASSOC);
+T::ok($r['json']['ok'] && $ack['acknowledged_at'] !== null && $ack['status'] === 'drifted' && (int)$ack['baseline_id'] === 1 && $ack['acknowledged_note'] === 'Dismissed from the dashboard',
+      'Dismiss acknowledges the drift; the finding and the baseline are unchanged');
+T::eq(1, (int)db()->query("SELECT COUNT(*) FROM audit_log WHERE action = 'drift.acknowledge' AND firewall_id = {$F['a1']}")->fetchColumn(), 'and it is audited');
+$as('technician');
+T::eq(null, $driftRow(dashboard_data($req(['attention']), [], false)['widgets']['attention']['rows']), 'the drift row is gone from the technician\'s Needs attention');
+$r = $post('api/dashboard_action.php', 'technician', ['csrf' => str_repeat('d', 64), 'action' => 'drift_acknowledge', 'firewall_id' => $F['a1']]);
+T::ok(!$r['json']['ok'] && str_contains($r['json']['error'], 'not currently drifted'), 'dismissing twice says there is nothing to dismiss');
+$wjs = (string)file_get_contents(TEST_ROOT . '/assets/js/dashboard/widgets.js');
+T::ok(str_contains($wjs, "'/config_drift.php?firewall=' + encodeURIComponent(r.id)") && str_contains($wjs, 'ctx.dash.dismiss(x.dismiss, x.firewall_id'),
+      'the inventory Drift badge opens the firewall\'s comparison, and the attention widget wires Dismiss');
+T::ok(str_contains((string)file_get_contents(TEST_ROOT . '/assets/js/dashboard/core.js'), "action: 'drift_acknowledge'"), 'Dismiss posts drift_acknowledge');
+
 $page = call_endpoint('dashboard.php', ['method' => 'GET', 'session' => $U['technician']]);
 T::ok($page['status'] === 200 && !preg_match('/(Warning|Notice|Fatal error|Deprecated):/', $page['body']) && str_contains($page['body'], 'id="dashBoot"'), 'the dashboard renders without PHP warnings');
 T::ok(!str_contains($page['body'], 'dashboard_templates.php'), 'technicians do not see the template administration link');

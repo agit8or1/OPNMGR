@@ -10,7 +10,7 @@
         "js": 17,
         "lines": 143279
     },
-    "duplicate_percent": 4.47,
+    "duplicate_percent": 4.46,
     "bundle_bytes": 398522,
     "oversized_files": {
         "agent_checkin.php": 1137,
@@ -76,7 +76,7 @@
         "inc/customer_checks.php cc_validate_check": 41,
         "inc/dashboard/data.php dashboard_kpis": 46,
         "inc/dashboard/data.php dashboard_provider_activity": 65,
-        "inc/dashboard/data.php dashboard_provider_attention": 51,
+        "inc/dashboard/data.php dashboard_provider_attention": 37,
         "inc/dashboard/data.php dashboard_provider_inventory": 68,
         "inc/dashboard/layouts.php dashboard_validate_filters": 31,
         "inc/dashboard/layouts.php dashboard_validate_items": 37,

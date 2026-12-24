@@ -6,6 +6,17 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.148.0
+**Released**: December 24, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.8
+
+### Added
+- **Dismiss configuration drift from the dashboard.** A drift row in Needs attention has a Dismiss button (one per firewall when several have drifted) for administrators and technicians. Dismiss acknowledges the drift, as Acknowledge does on the Configuration drift page: the baseline is not changed, the finding stays recorded, and the action is audited.
+
+### Fixed
+- **Clicking configuration drift opened the firewall's overview.** A drift row in Needs attention, the Configuration drift widget and the Drift badge in the firewall inventory now open that firewall's drift comparison, where the changes are shown.
+
+---
+
 ## Version 3.147.2
 **Released**: December 24, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.8
 

@@ -1,5 +1,15 @@
 [
     {
+        "version": "3.148.0",
+        "date": "2026-12-24",
+        "type": "minor",
+        "title": "Dismiss drift from the dashboard",
+        "changes": [
+            "NEW: Dismiss on a configuration drift row in Needs attention (one per firewall when several have drifted) acknowledges the drift, as on the Configuration drift page; the baseline is unchanged and the action is audited",
+            "FIX: clicking configuration drift on the dashboard opened the firewall's overview; drift rows, the drift widget and the inventory Drift badge now open that firewall's drift comparison"
+        ]
+    },
+    {
         "version": "3.147.2",
         "date": "2026-12-24",
         "type": "patch",
