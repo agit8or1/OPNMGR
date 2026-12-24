@@ -308,16 +308,21 @@ if (!function_exists('security_geo_provider')) {
         $ctx = inflate_init(ZLIB_ENCODING_DEFLATE);
         $buf = '';
         $len = strlen($blob);
+        // 3.146.2: walk each chunk by offset and trim it once. Re-copying the rest of the buffer after every line
+        // (substr($buf, $nl + 1)) was quadratic: the 711,225-range dataset took over 100 s, every geo list request hit
+        // PHP's 30 s limit before its result could be cached, and pfSense got an HTTP 500 and an empty alias (the
+        // rule was then skipped as "unresolvable"). Found on the lab firewall.
         for ($off = 0; $off < $len; $off += 262144) {
             $buf .= inflate_add($ctx, substr($blob, $off, 262144), $off + 262144 >= $len ? ZLIB_FINISH : ZLIB_SYNC_FLUSH);
-            while (($nl = strpos($buf, "\n")) !== false) {
-                $row = substr($buf, 0, $nl);
-                $buf = substr($buf, $nl + 1);
-                [$a, $b, $cc] = explode(',', $row);
+            $pos = 0;
+            while (($nl = strpos($buf, "\n", $pos)) !== false) {
+                [$a, $b, $cc] = explode(',', substr($buf, $pos, $nl - $pos));
+                $pos = $nl + 1;
                 if ($fn(inet_pton($a), inet_pton($b), $cc) === false) {
                     return;
                 }
             }
+            $buf = (string)substr($buf, $pos);
         }
     }
 
