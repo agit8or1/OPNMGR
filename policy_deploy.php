@@ -325,7 +325,22 @@ $pdHeaderOpen = fn(): string => '<div class="page-header"><h1>';
                 · plan <?php echo $h(substr((string)$t['plan_hash'], 0, 16)); ?>
                 <?php if ($t['approval_hash']): ?> · approved by <?php echo $h($t['approved_by']); ?><?php endif; ?>
                 <?php if ($t['recovery_deadline']): ?> · recovery deadline <?php echo $h($t['recovery_deadline']); ?><?php endif; ?></div>
-            <?php if (in_array($t['status'], ['blocked', 'planned', 'stale'], true) && can('template.manage')) { echo policy_missing_variables_form_html($t, $blockers, (int)$dep['revision_id']); } ?>
+            <?php $pdMissing = in_array($t['status'], ['blocked', 'planned', 'stale'], true) && can('template.manage') ? policy_missing_variables($blockers, (int)$dep['revision_id']) : []; ?>
+            <?php if ($pdMissing): $pdFw = platform_firewall((int)$t['firewall_id']) ?? []; ?>
+            <div class="alert alert-warning small" role="status"><strong>This plan needs a value nobody has set yet.</strong>
+            <?php foreach ($pdMissing as $mv): $mvId = 'mv-' . (int)$t['id'] . '-' . $mv['name']; ?>
+                <form method="post" class="mt-2"><input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8'); ?>">
+                    <input type="hidden" name="action" value="set_variable"><input type="hidden" name="target_id" value="<?php echo htmlspecialchars((string)(int)$t['id'], ENT_QUOTES, 'UTF-8'); ?>">
+                    <input type="hidden" name="name" value="<?php echo htmlspecialchars($mv['name'], ENT_QUOTES, 'UTF-8'); ?>">
+                    <label class="form-label mb-1" for="<?php echo htmlspecialchars($mvId, ENT_QUOTES, 'UTF-8'); ?>"><code><?php echo htmlspecialchars($mv['name'], ENT_QUOTES, 'UTF-8'); ?></code>: <?php echo htmlspecialchars($mv['label'], ENT_QUOTES, 'UTF-8'); ?></label>
+                    <div class="d-flex flex-wrap gap-2 align-items-center">
+                        <input class="form-control form-control-sm w-auto" id="<?php echo htmlspecialchars($mvId, ENT_QUOTES, 'UTF-8'); ?>" name="value" size="40" placeholder="<?php echo str_starts_with($mv['type'], 'list:') ? '203.0.113.10, 198.51.100.0/24' : ''; ?>">
+                        <?php if (!empty($pdFw['customer_id'])): ?><select class="form-select form-select-sm w-auto" name="scope" aria-label="Save for"><option value="firewall">for this firewall</option><option value="customer">for its customer</option></select><?php endif; ?>
+                        <button class="btn btn-sm btn-primary">Save and rebuild the plan</button>
+                        <?php if ($mv['name'] === 'management_sources'): ?><button class="btn btn-sm btn-outline-secondary" name="only_manager" value="1" title="Allow no one else from the internet; OPNManager keeps its access">Only OPNManager</button><?php endif; ?>
+                    </div></form>
+            <?php endforeach; ?></div>
+            <?php endif; ?>
             <?php if (array_filter($blockers, fn($b) => str_starts_with($b, 'Preview only:')) && in_array($t['status'], ['blocked', 'planned', 'stale'], true)): ?>
             <div class="alert alert-info small">
                 <strong>OPNManager is not yet allowed to change <?php echo $h($t['hostname']); ?>.</strong>
