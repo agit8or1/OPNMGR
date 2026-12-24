@@ -888,48 +888,7 @@ if (!function_exists('health_expiring_certificates')) {
     }
 }
 
-if (!function_exists('health_resolve_ha_pairs')) {
-    /**
-     * Link CARP peers to each other where both are managed here.
-     *
-     * Used later to avoid updating or rebooting both members of an HA pair at
-     * the same time. Matches on the reported peer host against hostname, WAN or
-     * LAN address.
-     *
-     * @return int Number of links made
-     */
-    function health_resolve_ha_pairs(): int {
-        $linked = 0;
-        try {
-            $rows = db()->query(
-                "SELECT id, hostname, carp_peer_host FROM firewalls
-                  WHERE carp_enabled = 1 AND carp_peer_host IS NOT NULL AND carp_peer_host <> ''"
-            )->fetchAll(PDO::FETCH_ASSOC);
-
-            foreach ($rows as $row) {
-                $peer = db()->prepare(
-                    'SELECT id FROM firewalls
-                      WHERE id <> ? AND (hostname = ? OR wan_ip = ? OR lan_ip = ? OR ip_address = ?)
-                      LIMIT 1'
-                );
-                $peer->execute([
-                    $row['id'], $row['carp_peer_host'], $row['carp_peer_host'],
-                    $row['carp_peer_host'], $row['carp_peer_host'],
-                ]);
-                $peerId = $peer->fetchColumn();
-
-                if ($peerId) {
-                    db()->prepare('UPDATE firewalls SET ha_peer_firewall_id = ? WHERE id = ?')
-                        ->execute([(int)$peerId, (int)$row['id']]);
-                    $linked++;
-                }
-            }
-        } catch (Throwable $e) {
-            error_log('OPNMGR: health_resolve_ha_pairs failed: ' . $e->getMessage());
-        }
-        return $linked;
-    }
-}
+// health_resolve_ha_pairs() moved to inc/ha_pairs.php in 3.147.1 and now runs from cron/fleet_update_dispatch.php.
 
 if (!function_exists('health_gateway_label')) {
     /**

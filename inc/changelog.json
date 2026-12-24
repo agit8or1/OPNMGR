@@ -1,5 +1,14 @@
 [
     {
+        "version": "3.147.1",
+        "date": "2026-12-24",
+        "type": "patch",
+        "title": "HA pairs linked automatically",
+        "changes": [
+            "FIX: HA pairs were never linked automatically (the resolver had no caller since 3.14.0), so the guard against updating both members of a CARP pair at once only worked for pairs linked by hand. Pairs are now linked every five minutes from the reported sync peer, the peer's configuration, or identical CARP virtual IPs; ambiguous evidence links nothing"
+        ]
+    },
+    {
         "version": "3.147.0",
         "date": "2026-12-24",
         "type": "minor",

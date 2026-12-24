@@ -403,15 +403,15 @@
     },
     {
       "id": "ha.peer_link", "category": "ha", "title": "Automatic HA peer linking from config sync",
-      "scope": "current", "development": "complete", "testLevel": "unit", "validation": "none", "readiness": "not_ready",
-      "note": "Links the partner from synchronizetoip.",
-      "implementation": ["inc/firewall_health.php"],
-      "tests": ["tests/policy_deploy_test.php"]
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "Links the partner from synchronizetoip. Defect found 2026-12-24 while writing an integration test: from 3.14.0 to 3.147.0 health_resolve_ha_pairs() had no caller and no page set the link, so no pair was ever linked automatically (the safe-update guard, customer checks and split-brain alert only worked for pairs linked by hand in the database). Fixed in 3.147.1: inc/ha_pairs.php runs from cron/fleet_update_dispatch.php every five minutes, before updates are dispatched; it links both members (only the master usually has synchronizetoip) when the evidence is unambiguous: the sync peer is the other's hostname, WAN, LAN or management address, or an interface address in its newest configuration backup (a dedicated sync link), or, with no sync peer at all, an identical CARP VIP set under the same customer. Ambiguous evidence links nothing; links are removed only when neither member reports CARP or the partner is gone; every change is audited. tests/ha_pairs_test.php runs the real CARP ingestion, a real backup file and the real dispatcher. No real CARP pair has been available.",
+      "implementation": ["inc/ha_pairs.php", "cron/fleet_update_dispatch.php"],
+      "tests": ["tests/ha_pairs_test.php", "tests/policy_deploy_test.php"]
     },
     {
       "id": "ha.safe_updates", "category": "ha", "title": "Never update both members of a pair at once",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "Enforced by campaign dispatch.",
+      "note": "Enforced by campaign dispatch. 3.147.1: pairs are now linked automatically (ha.peer_link); before, this guard only applied to pairs linked by hand.",
       "implementation": ["inc/fleet_updates.php"],
       "tests": ["tests/fleet_test.php", "tests/customer_checks_test.php"]
     },

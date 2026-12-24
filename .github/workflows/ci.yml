@@ -1027,6 +1027,7 @@ jobs:
           php tests/campaign_tick_test.php
           php tests/window_updates_test.php
           php tests/carp_split_brain_test.php
+          php tests/ha_pairs_test.php
           php tests/scope_pages_test.php
           php tests/pushover_test.php
           php tests/host_wrappers_test.php

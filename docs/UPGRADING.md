@@ -266,6 +266,16 @@ Pairing is resolved from the CARP peer address the agent reports, so it requires
 1.6.0. Until a pair is linked, both members are treated as standalone and could be
 dispatched together.
 
+**Before 3.147.1 the pairing never ran** (the resolver had no caller), so the query above
+showed NULL for every pair unless someone set it by hand. From 3.147.1,
+`cron/fleet_update_dispatch.php` links pairs every five minutes and its log line reports
+`HA pairs: N linked, N unlinked, N ambiguous`. A pair is linked when the sync peer one member
+reports (System > High Availability > Synchronize Config to IP) is the other's hostname, WAN,
+LAN or management address or an interface address in its newest configuration backup, or,
+when neither reports a sync peer, when both carry the same CARP virtual IPs under the same
+customer. If a pair stays unlinked and is counted as ambiguous, check that the sync peer
+address belongs to exactly one managed firewall and that a recent backup of the peer exists.
+
 The restore path changed: `api/download_backup.php` is no longer used by firewalls.
 Restores now go through `api/download_restore_config.php`, authenticated as the agent
 with a single-use token. No action needed beyond deploying the new code.
