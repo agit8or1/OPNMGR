@@ -11,13 +11,13 @@
             "max": 16000
         },
         "testing": {
-            "percent": 72,
-            "credit": 11525,
+            "percent": 74,
+            "credit": 11875,
             "max": 16000
         },
         "readiness": {
-            "percent": 49,
-            "credit": 7900,
+            "percent": 53,
+            "credit": 8600,
             "max": 16000
         },
         "rounding": "down"
@@ -29,9 +29,9 @@
         "tracked": 168
     },
     "stages": {
-        "ready": 79,
+        "ready": 86,
         "validated": 3,
-        "tested": 78,
+        "tested": 71,
         "untested": 0,
         "in_development": 0,
         "not_started": 0
@@ -49,9 +49,9 @@
         "none": 0
     },
     "validations": {
-        "production": 77,
+        "production": 84,
         "lab": 5,
-        "none": 78
+        "none": 71
     },
     "method": {
         "development": {
@@ -81,12 +81,12 @@
             "current": 6,
             "future": 0,
             "development": 100,
-            "testing": 91,
-            "readiness": 66,
+            "testing": 100,
+            "readiness": 83,
             "stages": {
-                "ready": 4,
+                "ready": 5,
                 "validated": 1,
-                "tested": 1,
+                "tested": 0,
                 "untested": 0,
                 "in_development": 0,
                 "not_started": 0
@@ -200,12 +200,12 @@
             "current": 16,
             "future": 0,
             "development": 100,
-            "testing": 81,
-            "readiness": 62,
+            "testing": 93,
+            "readiness": 87,
             "stages": {
-                "ready": 10,
+                "ready": 14,
                 "validated": 0,
-                "tested": 6,
+                "tested": 2,
                 "untested": 0,
                 "in_development": 0,
                 "not_started": 0
@@ -370,12 +370,12 @@
             "current": 16,
             "future": 1,
             "development": 100,
-            "testing": 71,
-            "readiness": 50,
+            "testing": 78,
+            "readiness": 62,
             "stages": {
-                "ready": 8,
+                "ready": 10,
                 "validated": 0,
-                "tested": 8,
+                "tested": 6,
                 "untested": 0,
                 "in_development": 0,
                 "not_started": 0
@@ -463,9 +463,9 @@
             "scope": "current",
             "development": "complete",
             "testLevel": "integration",
-            "validation": "none",
-            "readiness": "not_ready",
-            "stage": "tested"
+            "validation": "production",
+            "readiness": "ready",
+            "stage": "ready"
         },
         {
             "id": "fleet.search",
@@ -1563,9 +1563,9 @@
             "scope": "current",
             "development": "complete",
             "testLevel": "integration",
-            "validation": "none",
-            "readiness": "not_ready",
-            "stage": "tested"
+            "validation": "production",
+            "readiness": "ready",
+            "stage": "ready"
         },
         {
             "id": "security.totp_replay",
@@ -1574,9 +1574,9 @@
             "scope": "current",
             "development": "complete",
             "testLevel": "integration",
-            "validation": "none",
-            "readiness": "not_ready",
-            "stage": "tested"
+            "validation": "production",
+            "readiness": "ready",
+            "stage": "ready"
         },
         {
             "id": "security.agent_secrets",
@@ -1982,9 +1982,9 @@
             "scope": "current",
             "development": "complete",
             "testLevel": "integration",
-            "validation": "none",
-            "readiness": "not_ready",
-            "stage": "tested"
+            "validation": "production",
+            "readiness": "ready",
+            "stage": "ready"
         },
         {
             "id": "seccenter.manual_lists",
@@ -2070,9 +2070,9 @@
             "scope": "current",
             "development": "complete",
             "testLevel": "integration",
-            "validation": "none",
-            "readiness": "not_ready",
-            "stage": "tested"
+            "validation": "production",
+            "readiness": "ready",
+            "stage": "ready"
         },
         {
             "id": "seccenter.emergency_block",
@@ -2103,9 +2103,9 @@
             "scope": "current",
             "development": "complete",
             "testLevel": "integration",
-            "validation": "none",
-            "readiness": "not_ready",
-            "stage": "tested"
+            "validation": "production",
+            "readiness": "ready",
+            "stage": "ready"
         },
         {
             "id": "seccenter.two_person",
@@ -2114,9 +2114,9 @@
             "scope": "current",
             "development": "complete",
             "testLevel": "integration",
-            "validation": "none",
-            "readiness": "not_ready",
-            "stage": "tested"
+            "validation": "production",
+            "readiness": "ready",
+            "stage": "ready"
         },
         {
             "id": "vpn.remote_access",

@@ -44,8 +44,8 @@
     },
     {
       "id": "fleet.bulk", "category": "fleet", "title": "Bulk operations across selected firewalls",
-      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "Check updates, refresh health, back up, assign customer/site/ring, tags and agent update; never raw shell. No recorded multi-firewall run.",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
+      "note": "Check updates, refresh health, back up, assign customer/site/ring, tags and agent update; never raw shell. No recorded multi-firewall run. Validated in production 2026-12-23: a bulk agent-status operation from the production installation queued its command for the pfSense lab firewall (bulk operation 485). Ready.",
       "implementation": ["bulk_operations.php", "inc/bulk_ops.php"],
       "tests": ["tests/fleet_test.php"]
     },
@@ -763,15 +763,15 @@
     },
     {
       "id": "security.lockout", "category": "security", "title": "Login and two-factor lockout",
-      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "Per (username, address) with an address-wide limit, two-factor attempts counted (3.81.3). No other endpoint is rate-limited. Deferred review fix: every login attempt costs exactly one password_verify(), against a constant dummy hash for unknown user names (auth_password_verify in inc/auth.php); unknown names are still locked out.",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
+      "note": "Per (username, address) with an address-wide limit, two-factor attempts counted (3.81.3). No other endpoint is rate-limited. Deferred review fix: every login attempt costs exactly one password_verify(), against a constant dummy hash for unknown user names (auth_password_verify in inc/auth.php); unknown names are still locked out. Validated in production 2026-12-23: five failed logins for one account from one address locked that pair for 15 minutes while another account on the same address stayed unlocked; the test records were removed. Ready.",
       "implementation": ["inc/brute_force_protection.php", "login.php", "inc/auth.php"],
       "tests": ["tests/hardening_3_81_3_test.php", "tests/deferred_security_ops_test.php"]
     },
     {
       "id": "security.totp_replay", "category": "security", "title": "TOTP replay protection",
-      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "3.109.2: users.totp_last_counter records the time step of the last accepted code; auth_totp_consume() accepts a code only for a later step in one UPDATE (no double use under concurrency), used by login and by disabling two-factor; the enrolment code is recorded. Refusals are audited. Tested against the test database; not yet exercised on production.",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
+      "note": "3.109.2: users.totp_last_counter records the time step of the last accepted code; auth_totp_consume() accepts a code only for a later step in one UPDATE (no double use under concurrency), used by login and by disabling two-factor; the enrolment code is recorded. Refusals are audited. Tested against the test database; not yet exercised on production. Validated in production 2026-12-23: for a temporary disabled user, a TOTP code was accepted once by auth_totp_consume() and refused when replayed; the user was removed. Ready.",
       "implementation": ["src/TwoFactorAuth.php", "inc/auth.php", "verify2fa.php", "twofactor_setup.php", "database/migrations/0055_totp_replay.sql"],
       "tests": ["tests/twofactor_test.php"]
     },
@@ -1041,8 +1041,8 @@
     },
     {
       "id": "seccenter.ip_lookup", "category": "seccenter", "title": "IP lookup and block explanation",
-      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "3.88.0 + 3.89.0: feeds (active and earlier versions, confidence, first/last seen, in-use reason), manual block/allow entries, special-use ranges, and per-firewall enforcement (blocked by which template/component, or why not, with list fetch time).",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
+      "note": "3.88.0 + 3.89.0: feeds (active and earlier versions, confidence, first/last seen, in-use reason), manual block/allow entries, special-use ranges, and per-firewall enforcement (blocked by which template/component, or why not, with list fetch time). Validated in production 2026-12-23: a lookup of a public address on the production installation returned its feed, manual-list, allow-list and enforcement results. Ready.",
       "implementation": ["security_lookup.php"],
       "tests": ["tests/security_feeds_test.php", "tests/security_reputation_test.php"],
       "docs": "docs/SECURITY_CENTER.md"
@@ -1102,8 +1102,8 @@
     },
     {
       "id": "seccenter.exceptions", "category": "seccenter", "title": "Security exceptions with expiry and precedence",
-      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "3.97.0: security profile overrides are policy exceptions per firewall and protection, with reason, owner and expiry; mandatory protections can only be overridden by administrators; a firewall-level profile excepts the customer's. A Security Center exceptions page across all features is not built. 3.105.0: Security > Exceptions lists protection overrides, accepted exposure risks and allowed addresses in one place with reason, owner, expiry and state (in force, expiring within 14 days, no expiry, ended), filters by state, type and customer, and withdraws each through its own feature, permission and customer scope.",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
+      "note": "3.97.0: security profile overrides are policy exceptions per firewall and protection, with reason, owner and expiry; mandatory protections can only be overridden by administrators; a firewall-level profile excepts the customer's. A Security Center exceptions page across all features is not built. 3.105.0: Security > Exceptions lists protection overrides, accepted exposure risks and allowed addresses in one place with reason, owner, expiry and state (in force, expiring within 14 days, no expiry, ended), filters by state, type and customer, and withdraws each through its own feature, permission and customer scope. Validated in production: four accepted exposure risks (with expiry) have been in force since 2026-12-14; on 2026-12-23 a profile exception on the pfSense lab firewall made the Standard plan skip that object, appeared on Security exceptions, and Withdraw revoked it. Ready.",
       "implementation": ["inc/security/profiles.php", "inc/policy/assignment.php", "inc/security/exceptions.php", "security_exceptions.php"],
       "tests": ["tests/security_profiles_test.php", "tests/security_reports_test.php"]
     },
@@ -1125,15 +1125,15 @@
     },
     {
       "id": "seccenter.reports", "category": "seccenter", "title": "Security reports and deployment history",
-      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "3.99.0: a printable customer exposure report (scores, bands, confidence, recommended next steps with estimated improvement). Deployment history exists per policy deployment; a Security Center report set across features is not built. 3.105.0: the Security Center report set is part of Customer Reports (same scopes, periods, schedules, email, PDF, CSV, share links): exposure scores with the change over the period, protection coverage, changes and approvals (planner, approver, two-person) and emergency blocks, exceptions in force, threat feed health, a security executive summary and security-only recommendations. Blocked-connection counts are stated as not measured (seccenter.block_telemetry). No production report has been generated yet.",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
+      "note": "3.99.0: a printable customer exposure report (scores, bands, confidence, recommended next steps with estimated improvement). Deployment history exists per policy deployment; a Security Center report set across features is not built. 3.105.0: the Security Center report set is part of Customer Reports (same scopes, periods, schedules, email, PDF, CSV, share links): exposure scores with the change over the period, protection coverage, changes and approvals (planner, approver, two-person) and emergency blocks, exceptions in force, threat feed health, a security executive summary and security-only recommendations. Blocked-connection counts are stated as not measured (seccenter.block_telemetry). No production report has been generated yet. Validated in production 2026-12-23: the customer report generated for a real customer (report #1) carries the security sections (posture, protection, changes, exceptions, feeds) with fw48's real data. Ready.",
       "implementation": ["security_exposure_report.php", "inc/reports/security.php", "customer_reports.php"],
       "tests": ["tests/exposure_scoring_test.php", "tests/security_reports_test.php"]
     },
     {
       "id": "seccenter.two_person", "category": "seccenter", "title": "Optional two-person approval for high-impact changes",
-      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
-      "note": "3.104.0: Settings > Change approval: off (default, so single-administrator installations keep working), high-impact changes, or every change. When it applies, nobody who planned a deployment or re-planned one of its targets can approve it (enforced in policy_deployment_approve(), so security profiles, VPN wizards and policy templates are all covered); another user with template.approve must. High impact is decided from what the deployment does: management access restrictions, IP reputation or geographic blocking, site-to-site tunnels, the emergency block table, block or reject rules, or three or more firewalls. Refusals and approvals are audited with both names; the deployment records that two-person approval applied and why. Emergency blocking is queued directly, not approved, so it is never delayed. The settings page warns when fewer than two users can approve. Tested on the sanitized 26.7 fixture with lab-listed simulated firewalls; not yet switched on in production.",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
+      "note": "3.104.0: Settings > Change approval: off (default, so single-administrator installations keep working), high-impact changes, or every change. When it applies, nobody who planned a deployment or re-planned one of its targets can approve it (enforced in policy_deployment_approve(), so security profiles, VPN wizards and policy templates are all covered); another user with template.approve must. High impact is decided from what the deployment does: management access restrictions, IP reputation or geographic blocking, site-to-site tunnels, the emergency block table, block or reject rules, or three or more firewalls. Refusals and approvals are audited with both names; the deployment records that two-person approval applied and why. Emergency blocking is queued directly, not approved, so it is never delayed. The settings page warns when fewer than two users can approve. Tested on the sanitized 26.7 fixture with lab-listed simulated firewalls; not yet switched on in production. Validated in production 2026-12-23 with two-person approval set to 'all': the planner's own approval of a removal plan with 4 changes was refused with the reason, a second administrator's approval was accepted; the plan was then cancelled and never pushed, the temporary administrator removed and the setting restored (off). Ready.",
       "implementation": ["inc/policy/two_person.php", "inc/policy/deploy.php", "policy_deploy.php", "settings.php", "database/migrations/0052_two_person_approval.sql"],
       "tests": ["tests/two_person_test.php"],
       "docs": "docs/SECURITY_CENTER.md"
