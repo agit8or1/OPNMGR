@@ -370,4 +370,12 @@ $r = call_endpoint('snyk_scan_progress.php', ['method' => 'GET', 'session' => $a
 T::eq('Scan not found', $r['json']['error'] ?? null, 'progress: an unknown id is "not found"');
 if ($new) { @unlink($new); }
 
+// 3.146.2: an authentication failure is never a clean scan, whatever the exit code (the stored 2026-07-26 scan said
+// "completed, 0 vulnerabilities" while Snyk had answered 401 / SNYK-0005).
+$authErr = "ERROR   Authentication error (SNYK-0005)\nAuthentication credentials not recognized, or user access is not provisioned.\nStatus:  401 Unauthorized";
+foreach ([0, 1, 2] as $rcA) {
+    $pa = snyk_parse_result('sca', $authErr, $rcA);
+    T::ok($pa['status'] === 'error' && $pa['error'] === true && str_contains($pa['detail'], 'Authentication'), "authentication failure with exit {$rcA} is an error, not a clean scan");
+}
+
 exit(T::summary());
