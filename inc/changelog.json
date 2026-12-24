@@ -3,9 +3,10 @@
         "version": "3.146.2",
         "date": "2026-12-24",
         "type": "patch",
-        "title": "Geo lists build in time",
+        "title": "Geo lists build in time; failed Snyk scans not recorded as clean",
         "changes": [
-            "FIX: geographic restrictions were not enforced: building a firewall's country list read the geolocation data in quadratic time (over 100 s), the request was killed after 30 s, and the firewall received an empty list (pfSense then skipped the rule). It now takes about a second"
+            "FIX: geographic restrictions were not enforced: building a firewall's country list read the geolocation data in quadratic time (over 100 s), the request was killed after 30 s, and the firewall received an empty list (pfSense then skipped the rule). It now takes about a second",
+            "FIX: a Snyk scan whose credentials were rejected could be recorded as completed with no findings; an authentication failure is now always a failed scan"
         ]
     },
     {

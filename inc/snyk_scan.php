@@ -115,6 +115,12 @@ if (!function_exists('snyk_parse_result')) {
         if (str_contains($text, 'SNYK-CODE-0005') || str_contains($text, 'Snyk Code is not supported')) {
             return $fail('Not enabled in org settings (SNYK-CODE-0005)');
         }
+        // 3.146.2: an authentication failure is a failed scan whatever the exit code. The only stored scan (2026-07-26)
+        // was recorded "completed, 0 vulnerabilities" while its output said SNYK-0005 / 401: nothing had been scanned.
+        // (With exit 2 the generic failure below already reports Snyk's own message.)
+        if (in_array($rc, [0, 1], true) && (str_contains($text, 'SNYK-0005') || preg_match('/Authentication error|401 Unauthorized|Authentication credentials not recognized/i', $text))) {
+            return $fail('Authentication failed (SNYK-0005): the Snyk token is missing, invalid or not provisioned');
+        }
         if (str_contains($text, 'EACCES')) {
             return $fail('Permission denied');
         }

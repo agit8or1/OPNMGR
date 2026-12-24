@@ -11,6 +11,7 @@ All notable changes to OPNManager are documented here.
 
 ### Fixed
 - **Geographic restrictions were not enforced on firewalls.** A firewall downloads its country list from the manager. Building that list read the geolocation dataset (711,225 ranges) in quadratic time, because the reader re-copied the rest of each 256 KiB chunk after every line. That took over 100 seconds, so PHP stopped the request at 30 seconds, before the result could be cached. The firewall received HTTP 500 and an empty list, and pfSense skipped the geo rule as "unresolvable" even though the push itself had verified. The reader now walks each chunk by position: 1.1 seconds for the full dataset. Found while validating geographic restrictions on the pfSense lab firewall.
+- **A Snyk scan that could not authenticate could be recorded as clean.** The only stored scan (2026-07-26) says "completed, 0 vulnerabilities" although Snyk answered 401 Unauthorized (SNYK-0005), so nothing had been scanned. An authentication failure is now a failed scan whatever exit code the Snyk CLI returns. The stored July result is left as it is, and its output shows the error.
 
 ---
 
