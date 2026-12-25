@@ -486,9 +486,57 @@ T::ok(empty($ps['unsupported']) && !array_filter($ps['blockers'] ?? [], fn($b) =
       'Standard plans on pfSense with nothing unsupported: ' . json_encode(array_merge($ps['errors'], $ps['blockers'] ?? [], array_column($ps['unsupported'] ?? [], 'key'))));
 T::ok(str_contains((string)$ps['xml'], '<name>OPNMGR_EMERGENCY</name>'), 'and it includes the emergency table');
 $pe = sp_plan($fwPf, $enh);
-$unsup = array_column($pe['unsupported'] ?? [], 'key');
-T::ok(in_array('sp_dns_filtering__dnsbl', $unsup, true) && !in_array('sp_emergency__table', $unsup, true),
-      'Enhanced is still blocked on pfSense by its OPNsense-only protections, not by the emergency table (' . implode(', ', $unsup) . ')');
+// 3.148.3: a profile is pushed as far as the platform allows. DNS filtering (OPNsense Unbound only) is skipped with the
+// reason instead of blocking every other protection; UPnP-off now works on pfSense.
+$skip = array_column(array_filter($pe['skipped'] ?? [], fn($x) => !empty($x['platform'])), 'reason', 'key');
+T::ok(empty($pe['unsupported']) && !array_filter($pe['blockers'] ?? [], fn($b) => !str_starts_with($b, 'Preview only')) && !$pe['errors'],
+      'Enhanced now plans on pfSense: ' . json_encode(array_merge($pe['errors'], $pe['blockers'] ?? [])));
+T::ok(isset($skip['sp_dns_filtering']) && str_contains($skip['sp_dns_filtering'], 'Not available on this firewall') && !isset($skip['sp_upnp_off']),
+      'DNS filtering is listed as skipped on pfSense with its reason; UPnP-off is not skipped (' . json_encode($skip) . ')');
+T::ok(!str_contains((string)$pe['xml'], 'unboundplus'), 'and nothing of DNS filtering is written to the pfSense configuration');
+
+T::group('Switching a firewall from one security profile to another (3.148.3)');
+// The lab VM had Standard (pushed 2026-12-23) and was then given Medium: the push stopped on "Alias OPNMGR_SP_REPUTATION
+// already exists and is not managed by this template". A firewall keeps one profile, so the new one takes over.
+$stdXml = (string)$ps['xml'];
+$cSw = sp_customer('__sp_sw_');
+$fwSw = sp_fw($cSw, $stdXml);
+db()->prepare("UPDATE firewalls SET platform_family = 'pfsense', platform_edition = 'community', platform_os_version = '2.9.2-RELEASE',
+                                 platform_probe = ?, agent_flavor = 'pfsense-agent', agent_version = '1.0.8' WHERE id = ?")
+    ->execute([json_encode(['pfsense_config_restore' => true]), $fwSw]);
+policy_variable_set('firewall', $fwSw, (int)security_profile_get($enh)['template_id'], 'management_sources', 'list:network', ['10.50.0.0/24']);
+$stdTpl = (int)security_profile_get($std)['template_id'];
+$enhTpl = (int)security_profile_get($enh)['template_id'];
+T::ok(str_contains($stdXml, "[opnmgr:tpl={$stdTpl}:obj=sp_reputation__list]"), 'the starting configuration carries Standard\'s objects');
+$sw = sp_plan($fwSw, $enh);
+$adopted = array_column(array_filter($sw['changes'], fn($c) => $c['op'] === 'adopt'), 'key');
+T::ok(!array_filter($sw['blockers'] ?? [], fn($b) => str_contains($b, 'already exists')) && !$sw['errors'] && in_array('sp_reputation__list', $adopted, true)
+      && in_array('sp_emergency__table', $adopted, true),
+      'Enhanced takes over Standard\'s objects instead of refusing them: ' . json_encode(array_merge($sw['errors'], $sw['blockers'] ?? [])));
+T::ok(!str_contains((string)$sw['xml'], "tpl={$stdTpl}:") && substr_count((string)$sw['xml'], '<name>OPNMGR_SP_REPUTATION</name>') === 1,
+      'afterwards no object carries Standard\'s marker and nothing is duplicated');
+T::ok((bool)array_filter($sw['warnings'], fn($w) => str_contains($w, "Replaces security profile template {$stdTpl}")), 'the plan says which profile it replaces');
+$again = policy_plan((string)$sw['xml'], policy_context(platform_firewall($fwSw), (int)security_profile_published($enh)['template_revision_id'])['ctx']);
+T::eq(0, $again['change_count'], 're-planning the result converges');
+// An ordinary (non-profile) template never takes anything over.
+$ctxPlain = policy_context(platform_firewall($fwSw), (int)security_profile_published($enh)['template_revision_id'])['ctx'];
+$ctxPlain['supersedes'] = []; $ctxPlain['profile'] = false;
+$plain = policy_plan($stdXml, $ctxPlain);
+T::ok((bool)array_filter($plain['blockers'] ?? [], fn($b) => str_contains($b, 'already exists and is not managed by this template'))
+      && (bool)array_filter($plain['blockers'] ?? [], fn($b) => str_contains($b, 'not supported on this firewall')),
+      'without the profile context the old refusals stand (other templates are not taken over; unsupported components block)');
+// Once the result is on the firewall, compliance says "exception" (DNS filtering is not there), not "compliant".
+security_profile_assign($enh, 'firewall', $fwSw);
+$swPath = "{$TMP}/fw{$fwSw}-after.xml";
+file_put_contents($swPath, (string)$sw['xml']);
+db()->prepare('INSERT INTO backups (firewall_id, backup_file, description, backup_type, file_size, storage_path, checksum_sha256, validated, uploaded_at, created_at)
+               VALUES (?,?,?,"automated",?,?,?,1,NOW() + INTERVAL 1 SECOND,NOW() + INTERVAL 1 SECOND)')
+    ->execute([$fwSw, basename($swPath), 'after the switch', strlen((string)$sw['xml']), $swPath, hash('sha256', (string)$sw['xml'])]);
+$cmp = policy_evaluate_compliance($fwSw)[$enhTpl] ?? [];
+T::ok(($cmp['compliance'] ?? '') === 'exception' && in_array('sp_dns_filtering', array_column($cmp['not_available'] ?? [], 'key'), true),
+      'compliance: "exception", listing DNS filtering as not available (' . ($cmp['compliance'] ?? 'none') . ')');
+T::ok(policy_profile_superseded_templates($enhTpl) !== [] && !in_array($enhTpl, policy_profile_superseded_templates($enhTpl), true)
+      && policy_profile_superseded_templates(999999) === [], 'only security profile templates supersede, and never themselves');
 
 // ---------------------------------------------------------------------------------------------------------------------
 T::group('A missing value is asked for on the plan (3.146.1)');

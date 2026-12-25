@@ -852,9 +852,10 @@ if (!function_exists('policy_component_compat')) {
                         'target' => 'URL-table alias + ' . ($rules === 'mvc' ? 'MVC rule' : 'filter/rule')],
             'ip_reputation' => ['supported' => true, 'reason' => '',
                         'target' => 'URL-table alias + ' . ($rules === 'mvc' ? 'MVC rules' : 'filter/rule')],
-            'upnp_disable' => $family === 'opnsense'
-                ? ['supported' => true, 'reason' => '', 'target' => 'installedpackages/miniupnpd/config/enable (os-upnp)']
-                : $no('Turning off UPnP is implemented for OPNsense only'),
+            // 3.148.3: pfSense keeps its built-in UPnP service at the same path (miniupnpd.inc reads
+            // installedpackages/miniupnpd/config/0, "enable" = on).
+            'upnp_disable' => ['supported' => true, 'reason' => '', 'target' => 'installedpackages/miniupnpd/config/enable ('
+                . ($family === 'opnsense' ? 'os-upnp' : 'pfSense UPnP & NAT-PMP') . ')'],
             'dns_blocklist' => $family !== 'opnsense'
                 ? $no('DNS filtering is implemented for OPNsense Unbound only (pfSense uses the pfBlockerNG package)')
                 : match ($dialect['dnsbl'] ?? 'multi') {

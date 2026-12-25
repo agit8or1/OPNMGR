@@ -168,6 +168,11 @@ if (!function_exists('policy_context')) {
             'manager_ips'  => policy_manager_ips(),
             'tracked'      => policy_tracked_values((int)$fw['id'], $tid),
             'mode'         => $mode === 'remove' ? 'remove' : 'apply',
+            // 3.148.3: a security profile replaces any other profile on the firewall (one profile per firewall), so
+            // its plan takes over what those left there; and a component the platform cannot do is skipped, not a
+            // blocker (render.php policy_plan_take_over, policy_plan).
+            'supersedes'   => $mode === 'remove' ? [] : policy_profile_superseded_templates($tid),
+            'profile'      => policy_is_profile_template($tid),
         ];
         if ($ctx['mode'] === 'remove') {
             $ctx['content'] = ['variables' => $ctx['content']['variables'] ?? [], 'components' => []];

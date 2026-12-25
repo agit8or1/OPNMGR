@@ -83,11 +83,14 @@ if (!function_exists('policy_evaluate_compliance')) {
                        'blockers' => $plan['blockers'], 'errors' => $plan['errors'],
                        'exceptions' => array_values(array_map(fn($x) => ['key' => $x['object_key'], 'owner' => $x['owner'],
                                                                          'expires_at' => $x['expires_at']], $exc)),
-                       'scope' => $e['scope_type'], 'last_applied_revision_id' => $applied];
+                       'scope' => $e['scope_type'], 'last_applied_revision_id' => $applied,
+                       // 3.148.3: protections a security profile cannot apply on this platform (skipped, not blocking).
+                       'not_available' => array_values(array_map(fn($x) => ['key' => $x['key'], 'reason' => $x['reason']],
+                                                                 array_filter($plan['skipped'] ?? [], fn($x) => !empty($x['platform']))))];
             if ($plan['errors']) {
                 $store($tid, $e['revision_id'], 'invalid', 0, $detail);
             } elseif ($plan['change_count'] === 0) {
-                $store($tid, $e['revision_id'], $exc ? 'exception' : 'compliant', 0, $detail);
+                $store($tid, $e['revision_id'], ($exc || $detail['not_available']) ? 'exception' : 'compliant', 0, $detail);
             } elseif ($applied === $e['revision_id']) {
                 // The firewall was converged on this revision and has moved.
                 $store($tid, $e['revision_id'], 'drifted', $plan['change_count'], $detail);

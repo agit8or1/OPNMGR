@@ -6,6 +6,17 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.148.3
+**Released**: December 25, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.8
+
+### Fixed
+- **A security profile could not be pushed to a pfSense firewall.** Three things stopped it, and the first also affected OPNsense:
+  - **Changing a firewall's profile** (Standard to Medium, say) left the old profile's aliases and rules on the firewall, and the new profile then refused its own ("already exists and is not managed by this template"). A firewall keeps one profile, so a profile push now takes over what another profile left: objects it shares are updated, the rest are removed, and the plan says which profile it replaces.
+  - **Turning off UPnP** now works on pfSense: its built-in UPnP service uses the same setting, and pfSense's own routine stops the service afterwards.
+  - **DNS filtering** exists only on OPNsense (pfSense uses the pfBlockerNG package). A profile is now pushed with everything else, and DNS filtering is listed as skipped with the reason. Compliance shows "exception", not "compliant", so the gap stays visible. Ordinary templates still refuse anything the platform cannot do.
+
+---
+
 ## Version 3.148.2
 **Released**: December 25, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.8
 
