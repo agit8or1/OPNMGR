@@ -751,6 +751,16 @@
       refreshAll();
     }).catch(function () { btn.disabled = false; });
   }
+  // 3.148.0: Dismiss on a Needs attention row (drift only): acknowledges it, the same as on config_drift.php.
+  function dismiss(kind, fid, btn) {
+    if (kind !== 'drift') { return; }
+    btn.disabled = true;
+    api('/api/dashboard_action.php', { action: 'drift_acknowledge', firewall_id: fid }).then(function (j) {
+      if (!j.ok) { btn.disabled = false; toast(j.error || 'Could not dismiss', true); return; }
+      live('Drift acknowledged');
+      refreshAll();
+    }).catch(function () { btn.disabled = false; });
+  }
   function favorite(fid, on, cb) {
     api('/api/dashboard_layouts.php', { action: 'favorite', firewall_id: fid, on: on }).then(function (j) { if (j.ok) { cb(); live(on ? 'Added to favourites' : 'Removed from favourites'); } else { toast(errText(j), true); } });
   }
@@ -1067,7 +1077,7 @@
   var API = D.core = {
     boot: boot, state: S, api: api, toast: toast, live: live, dialog: dialog, settings: settings,
     refreshAll: refreshAll, refreshWidget: refreshWidget, setConfig: setConfig, saveSettings: saveSettings, configure: configure,
-    autoHeight: autoHeight, acknowledge: acknowledge, favorite: favorite, filterInventory: filterInventory, loadLayout: loadLayout,
+    autoHeight: autoHeight, acknowledge: acknowledge, dismiss: dismiss, favorite: favorite, filterInventory: filterInventory, loadLayout: loadLayout,
     savePrefs: savePrefs, fit: fit, resizeAll: resizeAll, stopTimers: stopTimers, setupTimer: setupTimer,
     setPresentation: function (on) { S.presentation = !!on; refreshAll(); }
   };

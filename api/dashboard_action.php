@@ -5,6 +5,7 @@
  *
  * POST application/json {csrf, action: "acknowledge", incident_id, note?} -> {ok, error}
  *                        {csrf, action: "map_status", state: ok|error|blocked|csp} -> {ok}   (3.103.2)
+ *                        {csrf, action: "drift_acknowledge", firewall_id} -> {ok, error}   (3.148.0: Dismiss on a drift row)
  */
 require_once __DIR__ . '/../inc/bootstrap.php';
 require_once __DIR__ . '/../inc/alerting.php';
@@ -31,6 +32,20 @@ switch ((string)($in['action'] ?? '')) {
         }
         $r = alert_acknowledge($iid, mb_substr(trim((string)($in['note'] ?? 'Acknowledged from the dashboard')), 0, 255));
         echo json_encode(['ok' => (bool)($r['ok'] ?? $r['success'] ?? false), 'error' => (string)($r['error'] ?? $r['message'] ?? '')]);
+        break;
+    case 'drift_acknowledge':
+        // The same as Acknowledge on config_drift.php: the drift stays recorded and the baseline is unchanged; it is
+        // just no longer flagged as unreviewed (inc/config_drift.php drift_acknowledge, audited as drift.acknowledge).
+        require_permission('drift.acknowledge');
+        require_once __DIR__ . '/../inc/config_drift.php';
+        $fid = (int)($in['firewall_id'] ?? 0);
+        if ($fid <= 0 || !scope_can_firewall($fid)) {
+            http_response_code(404);
+            echo json_encode(['ok' => false, 'error' => 'Firewall not found']);
+            exit;
+        }
+        $r = drift_acknowledge($fid, 'Dismissed from the dashboard');
+        echo json_encode(['ok' => (bool)$r['ok'], 'error' => (string)($r['error'] ?? '')]);
         break;
     case 'map_status':
         // What the viewer's browser saw when loading map tiles (Settings > Dashboard map tiles shows it). No URL or

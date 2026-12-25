@@ -105,6 +105,14 @@
           side.appendChild(h('button', { type: 'button', class: 'btn btn-sm btn-secondary dash-action', text: 'Acknowledge',
             on: { click: function (e) { e.stopPropagation(); ctx.dash.acknowledge(r.incident_id, e.currentTarget); } } }));
         }
+        // 3.148.0: Dismiss acknowledges a drift finding (one firewall); with several, each firewall has its own.
+        var canDismiss = function (x) { return x.dismiss && d.can_dismiss && d.can_dismiss[x.dismiss] && x.firewall_id; };
+        var dismissBtn = function (x, label) {
+          return h('button', { type: 'button', class: 'btn btn-sm btn-secondary dash-action', text: 'Dismiss', title: 'Acknowledge the drift on ' + (x.firewall || 'this firewall') + '. The baseline is not changed.',
+            'aria-label': 'Dismiss ' + label,
+            on: { click: function (e) { e.preventDefault(); e.stopPropagation(); ctx.dash.dismiss(x.dismiss, x.firewall_id, e.currentTarget); } } });
+        };
+        if (canDismiss(r)) { side.appendChild(dismissBtn(r, r.category + ' on ' + (r.firewall || 'this firewall'))); }
         if (r.children && r.children.length) {
           var open = !!st.open[r.key];
           var btn = h('button', { type: 'button', class: 'att-toggle', 'aria-expanded': open ? 'true' : 'false', text: open ? 'Hide' : 'Show ' + r.children.length,
@@ -117,7 +125,8 @@
         if (r.children && r.children.length && st.open[r.key]) {
           var ul = h('ul', { class: 'att-children' });
           r.children.forEach(function (c) {
-            ul.appendChild(h('li', null, c.firewall ? link(c.firewall, c.href, 'fw-semibold') : null, link(c.text, c.href), c.when ? timeEl(c.when) : null));
+            ul.appendChild(h('li', null, c.firewall ? link(c.firewall, c.href, 'fw-semibold') : null, link(c.text, c.href), c.when ? timeEl(c.when) : null,
+              canDismiss(c) ? dismissBtn(c, r.category + ' on ' + c.firewall) : null));
           });
           row.appendChild(ul);
         }
@@ -218,7 +227,7 @@
       if (r.backup.status === 'failed') { return h('span', { class: 'tone-text-danger' }, icon('circle-xmark'), ' Failed'); }
       return r.backup.at ? timeEl(r.backup.at) : h('span', { class: 'text-muted', text: 'Never' });
     } },
-    drift: { label: 'Drift', cell: function (r) { return r.drift ? h('a', { href: '/config_drift.php', class: 'status-badge tone-warning', text: 'Drift' }) : h('span', { class: 'text-muted', text: '—' }); } },
+    drift: { label: 'Drift', cell: function (r) { return r.drift ? h('a', { href: '/config_drift.php?firewall=' + encodeURIComponent(r.id), class: 'status-badge tone-warning', text: 'Drift' }) : h('span', { class: 'text-muted', text: '—' }); } },
     seen: { label: 'Last seen', sort: 'seen', cell: function (r) { return r.seen ? timeEl(r.seen) : h('span', { class: 'text-muted', text: 'Never' }); } },
     alerts: { label: 'Alerts', sort: 'alerts', end: true, cell: function (r) { return r.alerts ? h('a', { href: '/incidents.php', class: r.critical ? 'tone-text-danger fw-semibold' : 'tone-text-warning', text: String(r.alerts) }) : h('span', { class: 'text-muted', text: '0' }); } },
     agent: { label: 'Agent', cell: function (r, ctx) {

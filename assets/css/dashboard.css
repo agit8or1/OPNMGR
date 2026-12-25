@@ -160,6 +160,7 @@ a.att-text:hover { text-decoration: underline; }
 .att-children { grid-column: 2 / -1; margin: 2px 0 2px; padding: 0; list-style: none; }
 .att-children li { display: flex; gap: 8px; padding: 2px 0; font-size: 12px; min-width: 0; }
 .att-children li a { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.att-children li .dash-action { margin-left: auto; padding: 0 8px; font-size: 11px; line-height: 1.6; flex: none; }
 @container (max-width: 520px) {
   .att-row { grid-template-columns: 88px minmax(0, 1fr); }
   .att-side { grid-column: 2; }
