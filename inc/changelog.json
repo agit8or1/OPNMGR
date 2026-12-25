@@ -1,5 +1,14 @@
 [
     {
+        "version": "3.148.5",
+        "date": "2026-12-25",
+        "type": "patch",
+        "title": "Fresh backup after a rollback",
+        "changes": [
+            "FIX: after a rolled-back push, the newest backup (taken while the change was applied) counted as fresh, so the next push was planned from it and refused by the firewall; such a backup is now stale and a new one is requested first"
+        ]
+    },
+    {
         "version": "3.148.4",
         "date": "2026-12-25",
         "type": "patch",

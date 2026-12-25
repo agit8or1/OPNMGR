@@ -292,6 +292,7 @@ policy_deployment_execute($d['id']);
 complete_cmd((int)target($d['id'], $fwM)['apply_command_id'], 'some output but no marker');
 policy_reconcile();
 T::eq('rolled_back', target($d['id'], $fwM)['status'], 'a "completed" apply without an outcome marker is treated as unverified');
+add_backup($fwM, $homeXml, 0);   // 3.148.5: the backup from before a rolled-back apply is no longer a valid base
 $d2 = policy_deployment_create($rev, [$fwM]);
 policy_deployment_approve($d2['id']);
 policy_deployment_execute($d2['id']);
@@ -621,6 +622,27 @@ T::ok($rw['push_when_ready_user_id'] === null && str_starts_with((string)$rw['pu
 T::ok(!isset($_SESSION), 'no session is left behind by the reconciler');
 T::ok(strlen((string)$tw['approval_hash']) === 64 && $tw['pre_backup_id'] !== null, 'the same approval binding and backup-first as Push plan');
 succeed_target($dw['id'], $fwW, $rev);
+
+// 3.148.5: a recent backup taken before an apply that was then rolled back no longer describes the device. Push profile
+// planned the lab VM from such a read-back and the device refused it (refused_fingerprint, deployment 27).
+$asUser($adm);
+$fwR = deploy_mkfw('pfsense');
+add_backup($fwR, $pfXml, 2);
+T::ok(policy_base_config($fwR)['fresh'], 'a two-minute-old backup is fresh');
+$dr = policy_deployment_create($rev, [$fwR]);
+db()->prepare("UPDATE policy_deployment_targets SET status = 'rolled_back', applied_at = NOW() - INTERVAL 1 MINUTE, finished_at = NOW() WHERE deployment_id = ?")
+    ->execute([$dr['id']]);
+$bc = policy_base_config($fwR);
+T::ok($bc['ok'] && !$bc['fresh'] && $bc['undone_since'], 'after a push to it is rolled back, the same backup is no longer fresh');
+$drWhy = policy_deployment_create($rev, [$fwR]);
+T::ok(str_contains((string)target($drWhy['id'], $fwR)['blockers'], 'before a push to this firewall was rolled back'), 'and the plan says why');
+db()->prepare("UPDATE policy_deployments SET status = 'cancelled' WHERE id = ?")->execute([$drWhy['id']]);
+$dr2 = policy_deployment_create($rev, [$fwR]);
+$rr = policy_push_when_ready_request($dr2['id']);
+T::ok(($rr['pushed'] ?? null) === false && count(commands($fwR, 'retrieve_config')) === 1 && commands($fwR, 'policy_apply') === [],
+      'so Push profile asks for a fresh backup and waits instead of pushing a plan built on it');
+add_backup($fwR, $pfXml, 0);
+T::ok(policy_base_config($fwR)['fresh'], 'a backup taken after the rollback is fresh again');
 
 // A real blocker is never pushed: a firewall that is not allowed changes (preview only), with a fresh backup.
 $asUser($adm);
