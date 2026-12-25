@@ -810,7 +810,10 @@ function callOpenAI($api_key, $model, $prompt, $max_tokens = 8000, array $overri
     // temperature at all, differ by model generation. The API names the parameter
     // it wants when it refuses, so the request adapts rather than carrying a table
     // of model names that would go stale the way the model catalogue twice did.
-    $limit_param = $overrides['limit_param'] ?? 'max_tokens';
+    // 3.148.1: max_completion_tokens first. OpenAI deprecated max_tokens and current models (GPT-5, o-series)
+    // refuse it, so every scan spent one refused request before the retry below. A model that still wants
+    // max_tokens says so in the same "Use '...' instead" form and gets the same one retry.
+    $limit_param = $overrides['limit_param'] ?? 'max_completion_tokens';
     $send_temperature = $overrides['temperature'] ?? true;
 
     $payload = [
@@ -830,7 +833,9 @@ function callOpenAI($api_key, $model, $prompt, $max_tokens = 8000, array $overri
         $payload['temperature'] = 0.7;
     }
 
-    $ch = curl_init('https://api.openai.com/v1/chat/completions');
+    // OPNMGR_OPENAI_API_URL exists for tests/ai_openai_request_test.php, which defines it in its own process (a local
+    // stand-in); nothing in the application defines it.
+    $ch = curl_init(defined('OPNMGR_OPENAI_API_URL') ? (string)constant('OPNMGR_OPENAI_API_URL') : 'https://api.openai.com/v1/chat/completions');
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_POST => true,
@@ -853,7 +858,7 @@ function callOpenAI($api_key, $model, $prompt, $max_tokens = 8000, array $overri
         // fixed number is wrong for somebody. The API says what the limit is
         // when it refuses; take it at its word and ask again, once.
         if ($http_code === 400
-            && preg_match('/max_tokens is too large[^0-9]*[0-9]+[^0-9]+at most ([0-9]+)/i', $error_message, $m)) {
+            && preg_match('/max_(?:completion_)?tokens is too large[^0-9]*[0-9]+[^0-9]+at most ([0-9]+)/i', $error_message, $m)) {
             $allowed = (int) $m[1];
             if ($allowed > 0 && $allowed < $max_tokens) {
                 error_log("[AI_SCAN] {$model} allows {$allowed} completion tokens; retrying at that limit");
@@ -863,7 +868,7 @@ function callOpenAI($api_key, $model, $prompt, $max_tokens = 8000, array $overri
 
         // "Unsupported parameter: 'max_tokens' is not supported with this model.
         // Use 'max_completion_tokens' instead." - the GPT-5 generation renamed it.
-        // The message names the replacement, so use the name it asked for.
+        // The message names the replacement, so use the name it asked for (either way round).
         if ($http_code === 400
             && preg_match("/Unsupported parameter: '([a-z_]+)'[^']*Use '([a-z_]+)' instead/i", $error_message, $m)
             && $m[1] === $limit_param

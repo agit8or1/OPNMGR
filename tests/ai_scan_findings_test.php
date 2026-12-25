@@ -104,7 +104,7 @@ check('the output ceiling was raised from 2000',
 check('the OpenAI ceiling is a parameter, not a literal',
     str_contains($src, 'function callOpenAI($api_key, $model, $prompt, $max_tokens = 8000, array $overrides = [])'));
 check('a refused ceiling is retried at the limit the API states',
-    str_contains($src, 'max_tokens is too large') && str_contains($src, 'return callOpenAI('),
+    str_contains($src, 'max_(?:completion_)?tokens is too large') && str_contains($src, 'return callOpenAI('),
     'models differ widely, so a fixed number is wrong for somebody; gpt-4-turbo allows 4096');
 check('the retry cannot loop',
     (bool) preg_match('/\$allowed > 0 && \$allowed < \$max_tokens/', $src),
@@ -158,7 +158,7 @@ check('a redaction failure still aborts rather than falling back',
 // when it refuses, so the retry uses the name it was given.
 
 check('the completion limit parameter is not hardcoded',
-    str_contains($raw, "\$limit_param = \$overrides['limit_param'] ?? 'max_tokens'"),
+    str_contains($raw, "\$limit_param = \$overrides['limit_param'] ?? 'max_completion_tokens'"),
     'the name differs by model generation');
 check('a rename is taken from the error message',
     str_contains($raw, "Unsupported parameter: '([a-z_]+)'[^']*Use '([a-z_]+)' instead"),
