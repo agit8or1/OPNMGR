@@ -1,5 +1,15 @@
 [
     {
+        "version": "3.148.1",
+        "date": "2026-12-24",
+        "type": "patch",
+        "title": "One OpenAI request per scan",
+        "changes": [
+            "FIX: every OpenAI scan first sent max_tokens, which current models refuse, then retried; it now sends max_completion_tokens first (one request per scan), and a model that wants max_tokens still gets one retry",
+            "FIX: removed unused AI calls from scripts/fetch_logs.php that built their prompt before redacting logs and configuration; AI log analysis runs through the scan, which redacts first"
+        ]
+    },
+    {
         "version": "3.148.0",
         "date": "2026-12-24",
         "type": "minor",

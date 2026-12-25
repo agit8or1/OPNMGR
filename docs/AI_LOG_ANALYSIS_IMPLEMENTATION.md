@@ -14,15 +14,13 @@ Successfully implemented comprehensive AI-powered log analysis feature for OPNMa
 - Log compression using gzip for efficient storage
 - Error handling for missing logs or SSH issues
 - Command-line interface for manual log fetching
-- Integration functions for AI analysis
 
 **Key Functions:**
 - `fetchFirewallLogs()` - Main entry point for log retrieval
 - `fetchLogType()` - Individual log type fetching via SSH
 - `compressLogs()` - Gzip compression for storage
 - `saveLogs()` - Persistent storage management
-- `analyzeLogsWithAI()` - AI provider integration
-- `buildLogAnalysisPrompt()` - Comprehensive prompt construction
+- (3.148.1) The unused `analyzeLogsWithAI()` and `buildLogAnalysisPrompt()` were removed: they prompted before redacting. AI analysis of logs runs through `api/ai_scan.php` (`config_with_logs`), which redacts first.
 
 ### 2. AI Scan API Enhancement
 **File:** `api/ai_scan.php`

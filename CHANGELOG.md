@@ -6,6 +6,15 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.148.1
+**Released**: December 24, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.8
+
+### Fixed
+- **Every OpenAI scan sent a request that was refused.** The scan asked for its answer length with `max_tokens`, which current OpenAI models (GPT-5, o-series) reject, and only succeeded on a second request with `max_completion_tokens`. It now sends `max_completion_tokens` first, so a scan is one request. A model that still wants `max_tokens` says so and gets one retry, as before.
+- **Removed unused log-analysis AI code.** `scripts/fetch_logs.php` carried its own OpenAI and Anthropic calls that nothing used. They built the prompt before removing secrets from the logs and configuration, so anything that started using them would have sent unredacted data. AI log analysis runs through the scan, which removes secrets first.
+
+---
+
 ## Version 3.148.0
 **Released**: December 24, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.8
 
