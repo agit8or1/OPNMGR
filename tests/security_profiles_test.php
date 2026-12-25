@@ -498,7 +498,11 @@ T::ok(!str_contains((string)$pe['xml'], 'unboundplus'), 'and nothing of DNS filt
 T::group('Switching a firewall from one security profile to another (3.148.3)');
 // The lab VM had Standard (pushed 2026-12-23) and was then given Medium: the push stopped on "Alias OPNMGR_SP_REPUTATION
 // already exists and is not managed by this template". A firewall keeps one profile, so the new one takes over.
-$stdXml = (string)$ps['xml'];
+// As pfSense saves it: free text HTML-escaped inside CDATA ("manager's" is stored as "manager&apos;s").
+$pfSave = fn(string $xml) => preg_replace_callback('#<descr>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</descr>#s',
+    fn($m) => '<descr><![CDATA[' . htmlspecialchars(html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8'), ENT_QUOTES | ENT_XML1) . ']]></descr>', $xml);
+$stdXml = $pfSave((string)$ps['xml']);
+T::ok(str_contains($stdXml, 'manager&apos;s addresses'), 'the starting configuration is stored the way pfSense stores it');
 $cSw = sp_customer('__sp_sw_');
 $fwSw = sp_fw($cSw, $stdXml);
 db()->prepare("UPDATE firewalls SET platform_family = 'pfsense', platform_edition = 'community', platform_os_version = '2.9.2-RELEASE',
@@ -516,8 +520,10 @@ T::ok(!array_filter($sw['blockers'] ?? [], fn($b) => str_contains($b, 'already e
 T::ok(!str_contains((string)$sw['xml'], "tpl={$stdTpl}:") && substr_count((string)$sw['xml'], '<name>OPNMGR_SP_REPUTATION</name>') === 1,
       'afterwards no object carries Standard\'s marker and nothing is duplicated');
 T::ok((bool)array_filter($sw['warnings'], fn($w) => str_contains($w, "Replaces security profile template {$stdTpl}")), 'the plan says which profile it replaces');
-$again = policy_plan((string)$sw['xml'], policy_context(platform_firewall($fwSw), (int)security_profile_published($enh)['template_revision_id'])['ctx']);
-T::eq(0, $again['change_count'], 're-planning the result converges');
+$again = policy_plan($pfSave((string)$sw['xml']), policy_context(platform_firewall($fwSw), (int)security_profile_published($enh)['template_revision_id'])['ctx']);
+T::eq(0, $again['change_count'], 'the read-back after pfSense has saved the result finds nothing to change (3.148.3 double-escaped a taken-over description and rolled back): '
+      . json_encode(array_map(fn($c) => $c['op'] . ' ' . $c['key'], $again['changes'])));
+T::ok(!str_contains((string)$sw['xml'], '&amp;apos;'), 'no description is escaped twice');
 // An ordinary (non-profile) template never takes anything over.
 $ctxPlain = policy_context(platform_firewall($fwSw), (int)security_profile_published($enh)['template_revision_id'])['ctx'];
 $ctxPlain['supersedes'] = []; $ctxPlain['profile'] = false;

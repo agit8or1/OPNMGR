@@ -96,7 +96,12 @@ if (!function_exists('policy_plan_take_over')) {
                     continue;
                 }
                 $own[$m[1]] = true;
-                $diff = policy_apply_fields($n, [$info['descr'] => policy_with_marker($text, $tpl, $m[1], $m[2])]);
+                // 3.148.4: pfSense keeps free text HTML-escaped ("manager&apos;s" inside CDATA). Re-marked as read, the
+                // escape was escaped again on save ("&amp;apos;"), and the read-back after the first real push saw a
+                // changed description and rolled the push back (lab VM, deployment 26). Decode it once, as
+                // policy_apply_fields() does when it compares.
+                $plain = $family === 'pfsense' ? html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8') : $text;
+                $diff = policy_apply_fields($n, [$info['descr'] => policy_with_marker($plain, $tpl, $m[1], $m[2])]);
                 $plan['changes'][] = ['op' => 'adopt', 'kind' => $kind, 'key' => $m[1], 'identity' => (string)(policy_dom_text($n, 'name') ?? $m[1]),
                                       'fields' => $diff, 'object' => ['replaced_template' => $m[0]]];
             }

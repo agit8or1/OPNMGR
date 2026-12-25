@@ -1,5 +1,14 @@
 [
     {
+        "version": "3.148.4",
+        "date": "2026-12-25",
+        "type": "patch",
+        "title": "Profile switch read-back on pfSense",
+        "changes": [
+            "FIX: on pfSense, taking over the previous profile's objects escaped an apostrophe in a description twice, so the read-back after the push saw a change and rolled back; the description is decoded before it is taken over"
+        ]
+    },
+    {
         "version": "3.148.3",
         "date": "2026-12-25",
         "type": "patch",

@@ -6,6 +6,14 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.148.4
+**Released**: December 25, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.8
+
+### Fixed
+- **The first real profile switch on pfSense rolled itself back.** pfSense stores an apostrophe in a description as `&apos;`. When a new profile took over the previous profile's objects, that text was copied as it was and escaped a second time on save. The check after the push then saw a changed description on the management guard alias and rolled the push back, as it should. The description is now decoded before it is taken over.
+
+---
+
 ## Version 3.148.3
 **Released**: December 25, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.8
 
