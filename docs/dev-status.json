@@ -12,12 +12,12 @@
         },
         "testing": {
             "percent": 85,
-            "credit": 13700,
+            "credit": 13750,
             "max": 16000
         },
         "readiness": {
-            "percent": 71,
-            "credit": 11500,
+            "percent": 72,
+            "credit": 11600,
             "max": 16000
         },
         "rounding": "down"
@@ -29,9 +29,9 @@
         "tracked": 168
     },
     "stages": {
-        "ready": 115,
+        "ready": 116,
         "validated": 6,
-        "tested": 39,
+        "tested": 38,
         "untested": 0,
         "in_development": 0,
         "not_started": 0
@@ -49,9 +49,9 @@
         "none": 0
     },
     "validations": {
-        "production": 110,
+        "production": 111,
         "lab": 11,
-        "none": 39
+        "none": 38
     },
     "method": {
         "development": {
@@ -285,12 +285,12 @@
             "current": 5,
             "future": 0,
             "development": 100,
-            "testing": 75,
-            "readiness": 60,
+            "testing": 85,
+            "readiness": 80,
             "stages": {
-                "ready": 3,
+                "ready": 4,
                 "validated": 0,
-                "tested": 2,
+                "tested": 1,
                 "untested": 0,
                 "in_development": 0,
                 "not_started": 0
@@ -1200,9 +1200,9 @@
             "scope": "current",
             "development": "complete",
             "testLevel": "integration",
-            "validation": "none",
-            "readiness": "not_ready",
-            "stage": "tested"
+            "validation": "production",
+            "readiness": "ready",
+            "stage": "ready"
         },
         {
             "id": "ai.scope",
