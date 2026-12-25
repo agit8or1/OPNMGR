@@ -333,6 +333,18 @@ $postPage('firewall_details.php', $admin, ['id' => $fdId], ['update_config' => 1
     'allowed_webgui_ips' => '']);
 $s->execute([$fdId]);
 T::eq('Remove Web GUI access restriction', ($s->fetch(PDO::FETCH_ASSOC) ?: [])['description'] ?? null, 'clearing the list queues the removal');
+// 3.148.2: the restriction script is OPNsense only (it reloads with configctl); on pfSense nothing is queued.
+db()->prepare("UPDATE firewalls SET platform_family = 'pfsense' WHERE id = ?")->execute([$fdId]);
+$all = fn() => (int)db()->query("SELECT COUNT(*) FROM firewall_commands WHERE firewall_id = {$fdId}")->fetchColumn();
+$n = $all();
+$r = $postPage('firewall_details.php', $admin, ['id' => $fdId], ['update_config' => 1, 'csrf' => API_FX_CSRF, 'checkin_interval' => '300',
+    'allowed_webgui_ips' => '198.51.100.0/24']);
+T::eq($n, $all(), 'pfSense: a Web GUI list queues no script (the restriction is OPNsense only)');
+$g = call_endpoint('firewall_details.php', ['method' => 'GET', 'session' => $admin, 'get' => ['id' => $fdId, 'updated' => 1, 'policy_warn' => 'unsupported_platform']]);
+T::ok(str_contains($g['body'], 'available on OPNsense firewalls only') && str_contains($g['body'], 'id="lockdownPlatformNote"')
+      && (bool)preg_match('/id="secure_outbound_toggle"[^>]*disabled/', $g['body']),
+      'and the page says so, with the outbound lockdown switch disabled');
+db()->prepare("UPDATE firewalls SET platform_family = 'opnsense', allowed_webgui_ips = '' WHERE id = ?")->execute([$fdId]);
 
 T::group('firewall_details.php: customer assignment stays in scope');
 $before = $fwRow($fdId);

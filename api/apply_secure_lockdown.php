@@ -58,13 +58,19 @@ if ($firewall_id <= 0) {
 }
 
 try {
-    $stmt = db()->prepare('SELECT id, hostname FROM firewalls WHERE id = ?');
+    $stmt = db()->prepare('SELECT id, hostname, platform_family FROM firewalls WHERE id = ?');
     $stmt->execute([$firewall_id]);
     $firewall = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if (!$firewall) {
         http_response_code(404);
         echo json_encode(['success' => false, 'error' => 'Firewall not found']);
+        exit;
+    }
+
+    if (!policy_lockdown_supported($firewall['platform_family'] ?? null)) {
+        http_response_code(409);
+        echo json_encode(['success' => false, 'error' => 'Secure outbound lockdown is available on OPNsense firewalls only. Nothing was changed.']);
         exit;
     }
 

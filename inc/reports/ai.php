@@ -20,6 +20,11 @@
  */
 
 require_once __DIR__ . '/collect.php';
+// 3.148.2: loaded here, not assumed. cron/report_run.php (the only place summaries are made) loads neither, and the
+// checks below were function_exists() guards: every scheduled report said "No AI provider is configured", and had a
+// provider been found the redaction step would have been skipped the same way.
+require_once dirname(__DIR__) . '/secrets.php';
+require_once dirname(__DIR__) . '/ai_redaction.php';
 
 if (!function_exists('report_ai_hook')) {
     /** Test seam: set a callable($creds, $prompt, $maxTokens) => ['text'=>,'prompt_tokens'=>,'completion_tokens'=>]. */
@@ -136,17 +141,15 @@ if (!function_exists('report_ai_summarize')) {
     function report_ai_summarize(array $snapshot): array {
         try {
             if ((string)report_setting('report_ai_enabled', '0') !== '1') { return ['status' => 'none', 'detail' => 'AI summaries are disabled']; }
-            if (function_exists('ai_enabled') && !ai_enabled()) { return ['status' => 'none', 'detail' => 'AI is disabled for this installation']; }
-            $creds = function_exists('get_active_ai_credentials') ? get_active_ai_credentials() : null;
+            if (!ai_enabled()) { return ['status' => 'none', 'detail' => 'AI is disabled for this installation']; }
+            $creds = get_active_ai_credentials();
             if (!$creds) { return ['status' => 'none', 'detail' => 'No AI provider is configured']; }
 
             $facts = report_ai_facts($snapshot);
             $factsJson = json_encode($facts, JSON_UNESCAPED_SLASHES);
-            if (function_exists('ai_redact_text')) {
-                $red = ai_redact_text($factsJson);
-                $factsJson = is_array($red) ? (string)($red['text'] ?? $factsJson) : (string)$red;
-                $facts = json_decode($factsJson, true) ?: $facts;
-            }
+            $red = ai_redact_text($factsJson);
+            $factsJson = is_array($red) ? (string)($red['text'] ?? $factsJson) : (string)$red;
+            $facts = json_decode($factsJson, true) ?: $facts;
             $prompt = report_ai_prompt($facts);
             $hash = hash('sha256', $creds['provider'] . '|' . $creds['model'] . '|v1|' . $prompt);
             $base = ['provider' => $creds['provider'], 'model' => $creds['model'], 'input_hash' => $hash];

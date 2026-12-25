@@ -229,6 +229,19 @@ SH;
     }
 }
 
+if (!function_exists('policy_lockdown_supported')) {
+    /**
+     * Whether the Web GUI restriction and outbound lockdown scripts can run on this platform. They edit the legacy
+     * <filter> section and reload with configctl, which is OPNsense only: on pfSense the reload fails and the script
+     * restores the previous configuration. Before 3.148.2 they were queued for pfSense anyway. NULL is an older
+     * OPNsense row recorded before platform_family existed.
+     */
+    function policy_lockdown_supported(?string $platformFamily): bool
+    {
+        return in_array((string)$platformFamily, ['', 'opnsense'], true);
+    }
+}
+
 if (!function_exists('policy_webgui_lockdown_script')) {
     /**
      * Restrict the OPNsense web GUI on WAN to an explicit address list.
