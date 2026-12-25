@@ -44,8 +44,22 @@ $script = policy_build_apply_script($adapter, ['target_id' => 1, 'firewall_id' =
                                                'artifact_sha' => str_repeat('c', 64), 'window' => 300, 'post_actions' => ['miniupnpd_configure']]);
 T::ok(substr_count($script, "daemon -f /usr/local/bin/php -r 'require_once") === 2, 'apply and recovery both reconfigure UPnP from the installed configuration, detached (3.137.0)');
 $pf = file_get_contents("{$FIX}/pfsense-ce-2.7.2-synthetic.xml");
+// 3.148.3: pfSense keeps its built-in UPnP service at the same path (/usr/local/pkg/miniupnpd.inc reads
+// installedpackages/miniupnpd/config/0 and treats enable=on as on), so it is switched off the same way.
 $r = policy_plan($pf, $ctx($upnp, 'pfsense'));
-T::ok((bool)array_filter($r['blockers'], fn($b) => str_contains($b, 'OPNsense only')), 'pfSense is refused with a reason');
+T::ok($r['ok'] && !$r['blockers'] && $r['change_count'] === 0, 'pfSense without UPnP configured: supported, nothing to change' . ($r['blockers'] ? ': ' . implode('; ', $r['blockers']) : ''));
+$pfOn = preg_replace('#<installedpackages>#', "<installedpackages>\n    <miniupnpd>\n      <config>\n        <enable>on</enable>\n        <enable_upnp>on</enable_upnp>\n        <iface_array>lan</iface_array>\n      </config>\n    </miniupnpd>", $pf, 1);
+$r = policy_plan($pfOn, $ctx($upnp, 'pfsense'));
+$mu = preg_match('#<miniupnpd>.*?</miniupnpd>#s', (string)$r['xml'], $mm) ? $mm[0] : '';
+T::ok($r['ok'] && !$r['blockers'] && $r['change_count'] === 1 && $mu !== '' && !str_contains($mu, '<enable>') && str_contains($mu, '<enable_upnp>on</enable_upnp>'),
+      'pfSense with UPnP on: the enable element is removed, other UPnP settings kept');
+T::eq(['miniupnpd_configure'], policy_post_actions_for_plan($r), 'and the apply runs the follow-up');
+$pfScript = policy_build_apply_script(platform_adapter(['platform_family' => 'pfsense']), ['target_id' => 1, 'firewall_id' => 1, 'token' => str_repeat('a', 64),
+    'base_sha' => str_repeat('b', 64), 'artifact_sha' => str_repeat('c', 64), 'window' => 300, 'post_actions' => ['miniupnpd_configure']]);
+T::ok(substr_count($pfScript, 'sync_package_miniupnpd()') === substr_count($script, 'miniupnpd_configure_do()') && substr_count($pfScript, 'sync_package_miniupnpd()') >= 2
+      && !str_contains($pfScript, 'miniupnpd_configure_do'),
+      'on pfSense apply and recovery run pfSense\'s own sync_package_miniupnpd(), not the OPNsense plugin\'s');
+T::eq(0, policy_plan((string)$r['xml'], $ctx($upnp, 'pfsense'))['change_count'], 'and re-planning converges');
 $before = exposure_config_checks($upnpOn);
 $after = exposure_config_checks((string)$p['xml']);
 T::ok(($before['results']['upnp_enabled']['count'] ?? 0) === 1 && ($after['results']['upnp_enabled']['count'] ?? 0) === 0, 'exposure scoring reports UPnP before and not after');

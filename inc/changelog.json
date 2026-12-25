@@ -1,5 +1,16 @@
 [
     {
+        "version": "3.148.3",
+        "date": "2026-12-25",
+        "type": "patch",
+        "title": "Security profiles push to pfSense",
+        "changes": [
+            "FIX: switching a firewall to another security profile was refused because the old profile's aliases and rules were still there; a profile push now takes them over (updated or removed) and the plan says so",
+            "FIX: Turn off UPnP works on pfSense (built-in UPnP service, stopped with pfSense's own routine)",
+            "FIX: on pfSense a security profile is pushed without DNS filtering (OPNsense only) instead of being refused; the skipped protection is listed and compliance shows exception"
+        ]
+    },
+    {
         "version": "3.148.2",
         "date": "2026-12-25",
         "type": "patch",

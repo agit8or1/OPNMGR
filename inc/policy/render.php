@@ -69,6 +69,7 @@ require_once __DIR__ . '/render_rules_edit.php';
 require_once __DIR__ . '/render_openvpn_s2s.php';
 require_once __DIR__ . '/render_ipsec_ra.php';
 require_once __DIR__ . '/render_acme.php';
+require_once __DIR__ . '/render_profile_switch.php';
 
 const POLICY_MARKER_RE = '/\s*\[opnmgr:tpl=(\d+):obj=([a-z0-9_]+)(:bottom)?\]\s*$/';
 
@@ -1096,7 +1097,7 @@ if (!function_exists('policy_plan')) {
             if (policy_is_emergency_alias($o)) { $kindType = 'emergency_table'; }
             $compat = policy_component_compat($kindType, $family, $dialect);
             if (!$compat['supported']) {
-                $plan['unsupported'][] = ['key' => $o['key'], 'reason' => $compat['reason']];
+                policy_plan_not_supported($o, $compat['reason'], $ctx, $plan);
                 continue;
             }
             if ($o['kind'] === 'syslog' && $family === 'pfsense' && $o['transport'] !== 'udp4') {
@@ -1115,6 +1116,9 @@ if (!function_exists('policy_plan')) {
         foreach ($conc['objects'] as $o) {
             if (isset($exceptions[$o['origin']])) { $excepted[$o['key']] = true; }
         }
+
+        // 3.148.3: objects another security profile left on this firewall become this profile's (render_profile_switch.php).
+        policy_plan_take_over($root, $dialect, $family, $tpl, $ctx, $plan);
 
         // --- aliases ---------------------------------------------------------
         foreach ($objects as $o) {
@@ -1558,6 +1562,23 @@ if (!function_exists('policy_plan_has_managed')) {
     }
 }
 
+if (!function_exists('policy_marked_nodes')) {
+    /**
+     * The configuration nodes of one kind that can carry a template marker, and the field the marker is in.
+     *
+     * @return array{nodes: DOMElement[], descr: string}
+     */
+    function policy_marked_nodes(DOMElement $root, string $kind, array $dialect): array {
+        $mvc = ['syslog' => ['OPNsense/Syslog/destinations', 'destination'], 'dnsbl' => ['OPNsense/unboundplus/dnsbl', 'blocklist'],
+                'cron' => ['OPNsense/cron/jobs', 'job']];
+        if (isset($mvc[$kind])) {
+            $c = policy_dom_path($root, $mvc[$kind][0]);
+            return ['nodes' => $c ? policy_dom_children($c, $mvc[$kind][1]) : [], 'descr' => 'description'];
+        }
+        return $kind === 'rule' ? policy_rule_nodes($root, $dialect['rules']) : policy_alias_nodes($root, $dialect['aliases']);
+    }
+}
+
 if (!function_exists('policy_plan_remove_orphans')) {
     /**
      * Remove this template's managed objects that the revision no longer
@@ -1565,18 +1586,7 @@ if (!function_exists('policy_plan_remove_orphans')) {
      */
     function policy_plan_remove_orphans(DOMElement $root, string $kind, array $dialect, int $tpl, array $keep,
                                         array $excepted, array &$plan): void {
-        if ($kind === 'syslog') {
-            $c = policy_dom_path($root, 'OPNsense/Syslog/destinations');
-            $info = ['nodes' => $c ? policy_dom_children($c, 'destination') : [], 'descr' => 'description'];
-        } elseif ($kind === 'dnsbl') {
-            $c = policy_dom_path($root, 'OPNsense/unboundplus/dnsbl');
-            $info = ['nodes' => $c ? policy_dom_children($c, 'blocklist') : [], 'descr' => 'description'];
-        } elseif ($kind === 'cron') {
-            $c = policy_dom_path($root, 'OPNsense/cron/jobs');
-            $info = ['nodes' => $c ? policy_dom_children($c, 'job') : [], 'descr' => 'description'];
-        } else {
-            $info = $kind === 'rule' ? policy_rule_nodes($root, $dialect['rules']) : policy_alias_nodes($root, $dialect['aliases']);
-        }
+        $info = policy_marked_nodes($root, $kind, $dialect);
         foreach ($info['nodes'] as $n) {
             $m = policy_parse_marker(policy_dom_text($n, $info['descr']));
             if (!$m || $m[0] !== $tpl || isset($keep[$m[1]])) {

@@ -74,6 +74,11 @@ if (!function_exists('policy_post_install_shell')) {
                 // os-upnp's own configure: stops miniupnpd and starts it again only if the configuration enables it.
                 'miniupnpd_configure' => "[ ! -f /usr/local/etc/inc/plugins.inc.d/miniupnpd.inc ] || " . opnmgr_detached_shell("/usr/local/bin/php -r 'require_once \"config.inc\"; require_once \"util.inc\"; require_once \"interfaces.inc\"; require_once \"plugins.inc.d/miniupnpd.inc\"; miniupnpd_configure_do();'"),
             ],
+            'pfsense' => [
+                // 3.148.3: pfSense's built-in UPnP service: sync_package_miniupnpd() rewrites its configuration and
+                // stops miniupnpd when it is no longer enabled (run on the lab VM 2026-12-25: rc 0, service stopped).
+                'miniupnpd_configure' => "[ ! -f /usr/local/pkg/miniupnpd.inc ] || " . opnmgr_detached_shell("/usr/local/bin/php -r 'require_once \"config.inc\"; require_once \"functions.inc\"; require_once \"/usr/local/pkg/miniupnpd.inc\"; sync_package_miniupnpd();'"),
+            ],
         ];
         $lines = [];
         foreach (array_values(array_unique($actions)) as $a) {
