@@ -1,5 +1,14 @@
 [
     {
+        "version": "3.148.6",
+        "date": "2026-12-25",
+        "type": "patch",
+        "title": "Replaced profile leaves compliance",
+        "changes": [
+            "FIX: after a profile switch the replaced security profile kept a compliant row on Policy compliance; it is removed once none of its objects remain on the firewall"
+        ]
+    },
+    {
         "version": "3.148.5",
         "date": "2026-12-25",
         "type": "patch",

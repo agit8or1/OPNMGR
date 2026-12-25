@@ -6,6 +6,14 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.148.6
+**Released**: December 25, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.8
+
+### Fixed
+- **A replaced security profile still showed as compliant.** After a firewall was switched from one profile to another, the old profile's compliance row stayed and kept saying "compliant", although the new profile had taken its objects over. The row is now removed once no object on the firewall belongs to the old profile. Other templates (one-off rule and VPN edits) keep their rows as before.
+
+---
+
 ## Version 3.148.5
 **Released**: December 25, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.8
 

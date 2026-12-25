@@ -105,6 +105,21 @@ if (!function_exists('policy_evaluate_compliance')) {
         $del = 'DELETE FROM policy_firewall_state WHERE firewall_id = ? AND last_applied_revision_id IS NULL'
              . ($keep ? ' AND template_id NOT IN (' . implode(',', array_fill(0, count($keep), '?')) . ')' : '');
         db()->prepare($del)->execute(array_merge([$firewallId], $keep));
+        // 3.148.6: a security profile that is no longer assigned keeps its row only while its objects are on the
+        // firewall. When another profile took them over (Standard's row still said "compliant" on the lab VM after
+        // Medium replaced it), no object carries its marker any more, and the row goes. Other templates are left as
+        // they were: one-off rule and VPN edits change existing objects without a marker, and their applied row is
+        // what the firewall overview and the security report list.
+        if ($base['ok']) {
+            $q = db()->prepare('SELECT s.template_id FROM policy_firewall_state s JOIN security_profiles p ON p.template_id = s.template_id
+                                 WHERE s.firewall_id = ?');
+            $q->execute([$firewallId]);
+            foreach (array_map('intval', $q->fetchAll(PDO::FETCH_COLUMN)) as $tid) {
+                if (!isset($out[$tid]) && !str_contains((string)$base['xml'], "[opnmgr:tpl={$tid}:")) {
+                    db()->prepare('DELETE FROM policy_firewall_state WHERE firewall_id = ? AND template_id = ?')->execute([$firewallId, $tid]);
+                }
+            }
+        }
         return $out;
     }
 }
