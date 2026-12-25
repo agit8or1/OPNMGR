@@ -406,13 +406,44 @@ $aid = (int)db()->query("SELECT id FROM policy_assignments WHERE template_id = {
 T::ok(policy_assignment_remove($aid)['ok'], 'the assignment is removed');
 policy_evaluate_compliance($fwR);
 T::eq(false, $stRow(), 'never applied: the next evaluation drops the row');
-T::ok(security_profile_assign($mon, 'firewall', $fwR)['ok'], 'assigned again');
+// An applied profile keeps its row while its objects are on the firewall (Standard: it puts aliases and rules there).
+$stdP = sp_profile('standard');
+security_profile_publish($stdP);
+$stdT = (int)security_profile_get($stdP)['template_id'];
+$stdRow = fn() => db()->query("SELECT last_applied_revision_id FROM policy_firewall_state WHERE firewall_id = {$fwR} AND template_id = {$stdT}")->fetch(PDO::FETCH_ASSOC);
+T::ok(security_profile_assign($stdP, 'firewall', $fwR)['ok'], 'Standard assigned');
+$applied = (string)sp_plan($fwR, $stdP)['xml'];
+$addBackup = function (string $xml, string $tag) use ($fwR, $TMP) {
+    $path = "{$TMP}/fw{$fwR}-{$tag}.xml";
+    file_put_contents($path, $xml);
+    $later = (int)db()->query("SELECT COUNT(*) FROM backups WHERE firewall_id = {$fwR}")->fetchColumn();   // newest wins
+    db()->prepare('INSERT INTO backups (firewall_id, backup_file, description, backup_type, file_size, storage_path, checksum_sha256, validated, uploaded_at, created_at)
+                   VALUES (?,?,?,"automated",?,?,?,1,NOW() + INTERVAL ? SECOND,NOW() + INTERVAL ? SECOND)')
+        ->execute([$fwR, basename($path), $tag, strlen($xml), $path, hash('sha256', $xml), $later, $later]);
+};
+$addBackup($applied, 'applied');
+T::ok(str_contains($applied, "[opnmgr:tpl={$stdT}:"), 'precondition: the firewall carries Standard\'s objects');
 policy_evaluate_compliance($fwR);
-db()->prepare('UPDATE policy_firewall_state SET last_applied_revision_id = desired_revision_id WHERE firewall_id = ? AND template_id = ?')->execute([$fwR, $monT]);
-$aid = (int)db()->query("SELECT id FROM policy_assignments WHERE template_id = {$monT} AND scope_type = 'firewall' AND scope_id = {$fwR} AND is_active = 1")->fetchColumn();
+db()->prepare('UPDATE policy_firewall_state SET last_applied_revision_id = desired_revision_id WHERE firewall_id = ? AND template_id = ?')->execute([$fwR, $stdT]);
+$aid = (int)db()->query("SELECT id FROM policy_assignments WHERE template_id = {$stdT} AND scope_type = 'firewall' AND scope_id = {$fwR} AND is_active = 1")->fetchColumn();
 policy_assignment_remove($aid);
 policy_evaluate_compliance($fwR);
-T::ok($stRow() !== false, 'applied before: the row stays (its objects are still on the firewall)');
+T::ok($stdRow() !== false, 'applied before: the row stays while its objects are still on the firewall');
+// 3.148.6: once another plan removed or took them over, the row goes (the lab VM kept "Standard: compliant" after
+// Medium replaced it).
+$addBackup($home, 'cleared');
+policy_evaluate_compliance($fwR);
+T::eq(false, $stdRow(), 'and goes once no object on the firewall carries its marker');
+// Other templates are not touched: a one-off rule edit changes existing objects without a marker, and its applied row is
+// what the firewall overview lists.
+db()->prepare("INSERT INTO policy_templates (name, created_by) VALUES (?, 'test')")->execute(['__sp_rule_edits_' . bin2hex(random_bytes(3))]);
+$editT = (int)db()->lastInsertId();
+db()->prepare("INSERT INTO policy_firewall_state (firewall_id, template_id, last_applied_revision_id, compliance) VALUES (?, ?, 1, 'compliant')")->execute([$fwR, $editT]);
+policy_evaluate_compliance($fwR);
+T::ok((bool)db()->query("SELECT 1 FROM policy_firewall_state WHERE firewall_id = {$fwR} AND template_id = {$editT}")->fetchColumn(),
+      'an applied template that is not a security profile keeps its row');
+db()->prepare('DELETE FROM policy_firewall_state WHERE template_id = ?')->execute([$editT]);
+db()->prepare('DELETE FROM policy_templates WHERE id = ?')->execute([$editT]);
 db()->prepare('DELETE FROM policy_firewall_state WHERE firewall_id = ?')->execute([$fwR]);
 
 db()->prepare('DELETE FROM customers WHERE id = ?')->execute([$cS]);
