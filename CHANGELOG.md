@@ -6,6 +6,14 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.148.5
+**Released**: December 25, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.8
+
+### Fixed
+- **Push profile could plan from a backup that no longer described the firewall.** After a push was rolled back, the newest backup was still the one taken while the change was applied, and it counted as fresh because it was only minutes old. The next Push profile planned from it, and the firewall refused the change because its configuration did not match. A backup from before a push that was later rolled back, or that failed after reaching the firewall, is no longer treated as fresh. Push profile and Refresh plan ask for a new backup first, and the plan says why.
+
+---
+
 ## Version 3.148.4
 **Released**: December 25, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.8
 

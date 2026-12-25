@@ -64,10 +64,10 @@ if (!function_exists('policy_base_config')) {
      * The newest validated backup a plan may be built from, and whether it is
      * fresh enough to approve.
      *
-     * @return array{ok:bool, error:string, xml:string, backup:?array, age_minutes:?int, fresh:bool}
+     * @return array{ok:bool, error:string, xml:string, backup:?array, age_minutes:?int, fresh:bool, undone_since:bool}
      */
     function policy_base_config(int $firewallId): array {
-        $out = ['ok' => false, 'error' => '', 'xml' => '', 'backup' => null, 'age_minutes' => null, 'fresh' => false];
+        $out = ['ok' => false, 'error' => '', 'xml' => '', 'backup' => null, 'age_minutes' => null, 'fresh' => false, 'undone_since' => false];
         $row = drift_latest_backup($firewallId);
         if ($row === null) {
             $out['error'] = 'No configuration backup with a readable file';
@@ -90,8 +90,15 @@ if (!function_exists('policy_base_config')) {
         $at = strtotime((string)($row['uploaded_at'] ?: $row['created_at']));
         $age = (int)floor((time() - $at) / 60);
         $max = max(1, (int)policy_setting('policy_max_backup_age_minutes', '60'));
+        // 3.148.5: a backup from before a push that was later rolled back (or failed after reaching the device) does
+        // not describe the device any more, however recent: Push profile planned the lab VM from the read-back of an
+        // apply that was then rolled back, and the device refused it (refused_fingerprint, deployment 27).
+        $q = db()->prepare("SELECT 1 FROM policy_deployment_targets WHERE firewall_id = ? AND applied_at IS NOT NULL
+                              AND status IN ('rolled_back', 'failed') AND finished_at > FROM_UNIXTIME(?) LIMIT 1");
+        $q->execute([$firewallId, $at]);
+        $undone = (bool)$q->fetchColumn();
         return ['ok' => true, 'error' => '', 'xml' => $loaded['xml'], 'backup' => $row,
-                'age_minutes' => $age, 'fresh' => $age <= $max];
+                'age_minutes' => $age, 'fresh' => $age <= $max && !$undone, 'undone_since' => $undone];
     }
 }
 
@@ -235,8 +242,10 @@ if (!function_exists('policy_preview_firewall')) {
         }
         $blockers = array_merge($blockers, $c['errors'], $plan['errors'], $plan['blockers']);
         if ($base['ok'] && !$base['fresh']) {
-            $blockers[] = sprintf('The base configuration is %d minutes old (limit %s); a fresh backup is needed: Refresh plan gets one',
-                $base['age_minutes'], policy_setting('policy_max_backup_age_minutes', '60'));
+            $blockers[] = !empty($base['undone_since'])
+                ? 'The newest backup was taken before a push to this firewall was rolled back, so it no longer describes the firewall; a fresh backup is needed: Refresh plan gets one'
+                : sprintf('The base configuration is %d minutes old (limit %s); a fresh backup is needed: Refresh plan gets one',
+                    $base['age_minutes'], policy_setting('policy_max_backup_age_minutes', '60'));
         }
         $previewOnly = !$apply['allowed'];
         if ($previewOnly) {
