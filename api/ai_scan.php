@@ -326,12 +326,10 @@ if (PHP_SAPI !== 'cli') {
  */
 function fetchFirewallConfig($firewall) {
     // Use wan_ip if ip_address is empty or 0.0.0.0
+    // 3.148.2: no longer logs the addresses on every scan (debug output); failures below are still logged.
     $ip = $firewall['ip_address'];
-    error_log("[AI_SCAN] fetchFirewallConfig called: ip_address='{$ip}', wan_ip='{$firewall['wan_ip']}'");
-
     if (empty($ip) || $ip === '0.0.0.0') {
         $ip = $firewall['wan_ip'];
-        error_log("[AI_SCAN] Using wan_ip fallback: '{$ip}'");
     }
 
     if (empty($ip) || $ip === '0.0.0.0') {

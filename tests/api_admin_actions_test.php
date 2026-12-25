@@ -11,6 +11,7 @@
  */
 
 require_once __DIR__ . '/lib/api_fixtures.php';
+require_once TEST_ROOT . '/inc/firewall_policy.php';
 
 $admin    = api_fx_user('admin');
 $tech     = api_fx_user('technician');
@@ -297,6 +298,16 @@ T::ok($r['status'] !== 428 && (($r['json']['success'] ?? false) === true
         ? $lock() === $before + 1 && (int)$col($fw['id'], 'secure_outbound_lockdown') === 0
         : $lock() === $before),
       'removal needs no confirmation phrase and, once queued, clears the mark');
+// 3.148.2: the lockdown scripts reload with configctl (OPNsense only); a pfSense firewall is refused, not sent a script
+// that can only fail.
+$pf = api_fx_firewall('pfsense-lock', null, ['platform_family' => 'pfsense']);
+foreach ([1, 0] as $en) {
+    $r = api_req('api/apply_secure_lockdown.php', $admin, ['post' => ['firewall_id' => $pf['id'], 'enable' => $en, 'confirm' => 'RESTRICT ' . $pf['hostname']]]);
+    T::ok($r['status'] === 409 && str_contains($r['json']['error'] ?? '', 'OPNsense firewalls only') && $cmds($pf['id'], 'policy.outbound_lockdown') === 0
+          && (int)$col($pf['id'], 'secure_outbound_lockdown') === 0, 'pfSense: ' . ($en ? 'enabling' : 'removing') . ' is refused (409), nothing queued or marked');
+}
+T::ok(policy_lockdown_supported('opnsense') && policy_lockdown_supported(null) && !policy_lockdown_supported('pfsense'),
+      'OPNsense and older rows without a platform are supported; pfSense is not');
 
 // ---------------------------------------------------------------------------------------------------------------------
 T::group('test_email.php (closed local port; the SMTP password never appears)');

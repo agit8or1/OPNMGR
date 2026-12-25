@@ -1,5 +1,16 @@
 [
     {
+        "version": "3.148.2",
+        "date": "2026-12-25",
+        "type": "patch",
+        "title": "AI report summaries work from cron",
+        "changes": [
+            "FIX: scheduled and queued reports never got an AI summary: the report worker did not load the AI settings, so every report said no provider was configured; secret redaction before sending is now always applied",
+            "FIX: secure outbound lockdown and the Web GUI restriction are refused on pfSense (they reload with an OPNsense-only command) instead of being queued to fail; the switch is disabled there",
+            "CHANGE: the AI scan no longer logs firewall addresses on every run; the published agent version file is current (1.9.9)"
+        ]
+    },
+    {
         "version": "3.148.1",
         "date": "2026-12-24",
         "type": "patch",

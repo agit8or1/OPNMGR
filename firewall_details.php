@@ -10,6 +10,7 @@ require_once __DIR__ . '/inc/security_posture.php';
 require_once __DIR__ . '/inc/agent_version.php';
 require_once __DIR__ . '/inc/agent_package.php';
 require_once __DIR__ . '/inc/agent_install_ui.php';
+require_once __DIR__ . '/inc/firewall_policy.php';   // policy_lockdown_supported() for the lockdown controls (3.148.2)
 require_once __DIR__ . '/inc/alert_policy.php';
 requireLogin();
 
@@ -186,6 +187,8 @@ if (isset($_GET['updated']) && $_GET['updated'] == '1') {
         // Escaped once, where the notice is printed (it was escaped here too, so "<" showed as "&lt;").
         $notice .= ' Web GUI restriction was NOT applied: could not parse '
                  . substr($warn, 9) . '. No rules were changed.';
+    } elseif ($warn === 'unsupported_platform') {
+        $notice .= ' Web GUI restriction was NOT applied: it is available on OPNsense firewalls only. No rules were changed.';
     } elseif ($warn === 'queue_failed') {
         $notice .= ' Web GUI restriction could not be queued; no rules were changed.';
     }
@@ -364,7 +367,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_config'])) {
 
                 $parsed = policy_parse_ip_list($allowed_webgui_ips);
 
-                if ($parsed['rejected']) {
+                if (!policy_lockdown_supported($firewall['platform_family'] ?? null)) {
+                    // 3.148.2: the restriction script is OPNsense only (it reloads with configctl).
+                    $policy_warning = 'unsupported_platform';
+                } elseif ($parsed['rejected']) {
                     // Refuse rather than silently dropping an entry: a list the
                     // operator believes is permitted, minus a typo, is how you
                     // lock somebody out.
@@ -967,11 +973,15 @@ include __DIR__ . '/inc/header.php';
                                         <div class="col-md-6">
                                             <div class="mb-3">
                                                 <div class="form-check form-switch">
-                                                    <input class="form-check-input" type="checkbox" id="secure_outbound_toggle" 
-                                                           <?php echo ($firewall['secure_outbound_lockdown'] ?? 0) ? 'checked' : ''; ?>>
+                                                    <?php $lockdownOk = policy_lockdown_supported($firewall['platform_family'] ?? null); ?>
+                                                    <input class="form-check-input" type="checkbox" id="secure_outbound_toggle"
+                                                           <?php echo ($firewall['secure_outbound_lockdown'] ?? 0) ? 'checked' : ''; ?><?php echo $lockdownOk ? '' : ' disabled aria-describedby="lockdownPlatformNote"'; ?>>
                                                     <label class="form-check-label fw-bold" for="secure_outbound_toggle">
                                                         <i class="fas fa-lock me-2 fd-tone-warning"></i>Secure Outbound Lockdown
                                                     </label>
+                                                    <?php if (!$lockdownOk): ?>
+                                                    <small id="lockdownPlatformNote" class="d-block mt-1 text-muted">Available on OPNsense firewalls only; this is <?php echo htmlspecialchars((string)($firewall['platform_family'] ?? '')); ?>.</small>
+                                                    <?php endif; ?>
                                                     <div class="mt-2">
                                                         <small class="d-block mb-2">
                                                             <strong>What it does:</strong>
