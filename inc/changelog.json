@@ -1,5 +1,14 @@
 [
     {
+        "version": "3.148.7",
+        "date": "2026-12-26",
+        "type": "patch",
+        "title": "Dismiss each drift finding once",
+        "changes": [
+            "FIX: dismissing the same drift finding again preserves the first acknowledgement and creates no duplicate audit entry."
+        ]
+    },
+    {
         "version": "3.148.6",
         "date": "2026-12-25",
         "type": "patch",
