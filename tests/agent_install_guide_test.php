@@ -265,8 +265,8 @@ T::ok(str_contains($b, 'data-install-fetch="fetch -o - https://manager.test/down
       . htmlspecialchars((string)json_encode(['OPNMGR_BASE_URL=https://manager.test', 'OPNMGR_AGENT_SHA256=' . $opnReady['sha256']]), ENT_QUOTES) . '"'),
       'and carries the pieces the browser adds the key to');
 T::ok(substr_count($b, 'data-install-fetch="fetch -o - https://manager.test/downloads/pfsense/install_opnmgr_agent_pfsense.sh"') === 2, 'as do the pfSense CE and Plus commands');
-T::ok(str_contains($b, '<pre class="p-2 border rounded">fetch -o - https://manager.test/downloads/plugins/install_opnmanager_agent.sh | env OPNMGR_BASE_URL=https://manager.test OPNMGR_AGENT_SHA256='
-      . $opnReady['sha256'] . ' OPNMGR_ENROLL_KEY=&#039;&lt;enrollment key from Add Firewall&gt;&#039; sh</pre>'), 'the guide shows where the key goes, escaped');
+T::ok(str_contains($b, '<pre class="p-2 border rounded" tabindex="0" role="region" aria-label="OPNsense install command">fetch -o - https://manager.test/downloads/plugins/install_opnmanager_agent.sh | env OPNMGR_BASE_URL=https://manager.test OPNMGR_AGENT_SHA256='
+      . $opnReady['sha256'] . ' OPNMGR_ENROLL_KEY=&#039;&lt;enrollment key from Add Firewall&gt;&#039; sh</pre>'), 'the keyboard-accessible OPNsense region shows where the key goes, escaped');
 T::ok(str_contains($b, '<script src="/assets/js/agent_install.js'), 'and loads the script that adds it');
 
 $page = call_endpoint('add_firewall_page.php', ['method' => 'GET', 'get' => ['firewall' => $pend], 'session' => $admin]);
