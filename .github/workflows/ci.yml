@@ -225,6 +225,9 @@ jobs:
 
       # Redacted: no value is ever printed. The tree is scanned on every run; on a pull request, so are its commits.
       # Reviewed false positives are allowlisted by exact line shape (.gitleaks.toml) or fingerprint (.gitleaksignore).
+      - name: Verify synthetic key detection inside dependency expressions
+        run: python3 -I scripts/ci/test_pem_detection.py "$RUNNER_TEMP/gitleaks"
+
       - name: Secret scan (tree)
         run: |
           umask 077

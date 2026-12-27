@@ -1,6 +1,6 @@
-# Gitleaks configuration (3.94.0). The default rule set, plus three line-shape allowlists and one fingerprint for reviewed false positives.
+# Gitleaks configuration (3.94.0). The default rule set, plus three line-shape allowlists, four literal PHP expressions and one fingerprint for reviewed false positives.
 #
-# Each allowlist matches one exact line shape (regexTarget = "line"), never a whole file, so a real secret added to
+# Each allowlist matches complete source lines (regexTarget = "line"), never a whole file, so a real secret added to
 # the same file is still reported. Gitleaks 8.30 treated a `paths` entry as a file-wide exclusion even with
 # condition = "AND" (a canary in schema.sql went unreported), so no allowlist here names a path.
 # The AI redaction test's sample <prv> (a 36-character base64 stub, 27 bytes, too short to hold any key) is matched
@@ -26,3 +26,15 @@ regexes = ['''^\s*"[A-Za-z0-9_-]+(/[A-Za-z0-9_.-]+)*\.(php|json|md|ts|js|sql|txt
 description = "Vendored agit8or-connect Quick Connect test vectors (3.117.0): signed JWS test messages (public, made with TEST-ONLY keys) under the vector files' own member names"
 regexTarget = "line"
 regexes = ['''^\s*"(accept_jws|dpop|exchange|exchange_jws|invitation_jws|jws)": "eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+",?\s*$''']
+
+# Exact PHP source only, including all code between the delimiters. Never match arbitrary payloads.
+# Gitleaks includes the previous newline when a match starts after line one.
+[[allowlists]]
+description = "Reviewed key formatting and parsing statements in phpseclib 3.0.60 and php-saml 4.6.0"
+regexTarget = "line"
+regexes = [
+  '''^\n?        return "-{5}BEGIN OPENSSH PRIVATE KEY-{5}\\n" \.\n               chunk_split\(Strings::base64_encode\(\$key\), 70, "\\n"\) \.\n               "-{5}END OPENSSH PRIVATE KEY-{5}\\n";$''',
+  '''^\n?        return "-{5}BEGIN PRIVATE KEY-{5}\\r\\n" \.\n               chunk_split\(Strings::base64_encode\(\$key\), 64\) \.\n               "-{5}END PRIVATE KEY-{5}";$''',
+  '''^\n?                    \$key = "-{5}BEGIN PRIVATE KEY-{5}\\n"\.chunk_split\(\$key, 64, "\\n"\)\."-{5}END PRIVATE KEY-{5}\\n";\n                \}\n            \} elseif \(strpos\(\$key, '-{5}BEGIN RSA PRIVATE KEY-{5}'\) !== false\) \{$''',
+  '''^\n?                \$key = Utils::getStringBetween\(\$key, '-{5}BEGIN RSA PRIVATE KEY-{5}', '-{5}END RSA PRIVATE KEY-{5}'\);\n                \$key = str_replace\(' ', '', \$key\);\n\n                if \(\$heads\) \{\n                    \$key = "-{5}BEGIN RSA PRIVATE KEY-{5}\\n"\.chunk_split\(\$key, 64, "\\n"\)\."-{5}END RSA PRIVATE KEY-{5}\\n";$''',
+]
