@@ -822,7 +822,7 @@ if (!function_exists('drift_acknowledge')) {
         $stmt = db()->prepare(
             'UPDATE config_drift
                 SET acknowledged_at = NOW(), acknowledged_by = ?, acknowledged_note = ?
-              WHERE firewall_id = ? AND status = "drifted"'
+              WHERE firewall_id = ? AND status = "drifted" AND acknowledged_at IS NULL'
         );
         $stmt->execute([
             $_SESSION['username'] ?? 'system',

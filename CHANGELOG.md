@@ -2,9 +2,15 @@
 
 All notable changes to OPNManager are documented here.
 
-**Last Updated**: December 24, 2026
+**Last Updated**: December 26, 2026
 
 ---
+
+## Version 3.148.7
+**Released**: December 26, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.8
+
+### Fixed
+- Dismissing a drift finding twice now preserves the first acknowledgement, even when the requests arrive in different seconds. Only the first dismissal writes an audit event.
 
 ## Version 3.148.6
 **Released**: December 25, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.8

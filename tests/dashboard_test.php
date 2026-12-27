@@ -454,8 +454,12 @@ T::ok($r['json']['ok'] && $ack['acknowledged_at'] !== null && $ack['status'] ===
 T::eq(1, (int)db()->query("SELECT COUNT(*) FROM audit_log WHERE action = 'drift.acknowledge' AND firewall_id = {$F['a1']}")->fetchColumn(), 'and it is audited');
 $as('technician');
 T::eq(null, $driftRow(dashboard_data($req(['attention']), [], false)['widgets']['attention']['rows']), 'the drift row is gone from the technician\'s Needs attention');
+// Cross a timestamp boundary deterministically so a repeated UPDATE cannot look like a no-op.
+db()->exec("UPDATE config_drift SET acknowledged_at = '2026-01-01 00:00:00' WHERE firewall_id = {$F['a1']}");
 $r = $post('api/dashboard_action.php', 'technician', ['csrf' => str_repeat('d', 64), 'action' => 'drift_acknowledge', 'firewall_id' => $F['a1']]);
 T::ok(!$r['json']['ok'] && str_contains($r['json']['error'], 'not currently drifted'), 'dismissing twice says there is nothing to dismiss');
+T::eq('2026-01-01 00:00:00', db()->query("SELECT acknowledged_at FROM config_drift WHERE firewall_id = {$F['a1']}")->fetchColumn(), 'repeat dismissal preserves the original acknowledgement time');
+T::eq(1, (int)db()->query("SELECT COUNT(*) FROM audit_log WHERE action = 'drift.acknowledge' AND firewall_id = {$F['a1']}")->fetchColumn(), 'repeat dismissal does not duplicate the audit event');
 $wjs = (string)file_get_contents(TEST_ROOT . '/assets/js/dashboard/widgets.js');
 T::ok(str_contains($wjs, "'/config_drift.php?firewall=' + encodeURIComponent(r.id)") && str_contains($wjs, 'ctx.dash.dismiss(x.dismiss, x.firewall_id'),
       'the inventory Drift badge opens the firewall\'s comparison, and the attention widget wires Dismiss');
