@@ -214,7 +214,7 @@ New findings fail CI; existing ones are recorded and should only go down.
 | PHPStan | `phpstan-baseline.neon`, **0** (176 in 3.94.0, 153 in 3.98.0) | Empty. The 153 were fixed in the code, not suppressed: same-named global helpers in different scripts (`check`, `checkin`, `fw`, `mkfw`, `row`, `campaign`, `session_as`, `log_message`) renamed per file, two `integration_emit` test stubs given the real `?string` signature, unused closure `use` variables removed, redundant `empty()`/`??`/`isset()` on always-set variables simplified, and "might not be defined" variables initialised or declared. One was a real bug: `fail2ban.php` tested `empty($fbin)`, a constant path, so a host without the wrapper never showed its "not found" warning (regression test in `tests/design_system_test.php`). The level was then raised from 1 to 2 after its 8 further findings were fixed. One verified false positive carries a narrow inline ignore with its reason: `$http_response_header` in `tests/clean_install_enrollment_test.php` is unset when a connection fails. |
 | ShellCheck | `scripts/ci/shellcheck-baseline.json`, **0** (172 until 3.110.0) | Empty: the 172 `agent.sh` findings (SC2046, SC2155) were fixed in agent 1.9.2 (3.110.0, roadmap `agent.shell_quality`), so any finding fails CI. Measured 2026-12-15 with ShellCheck 0.10.0: 19 scripts, 0 findings. |
 | ESLint | none | The tree is clean. |
-| Gitleaks | 3 line-shape allowlists, 1 fingerprint | See [secret scanning](#secret-scanning). Tracked tree clean on 2026-12-15 (Gitleaks 8.30.1). |
+| Gitleaks | 3 line shapes, 4 exact PHP expressions, 2 fingerprints | See [secret scanning](#secret-scanning). Tracked tree clean on 2026-12-15 (Gitleaks 8.30.1). |
 | Dependency advisories | none | 2026-12-15: `composer audit` no advisories (3 packages), `npm audit` 0 vulnerabilities (111 packages), `npm audit signatures` all registry signatures verified. |
 
 **Reviewed raise (3.136.0, 2026-12-20): `inc/version.php getChangelogEntries`, 2,795 → 2,936 lines.** The function is
@@ -291,6 +291,13 @@ recorded here only by shape:
 | `tests/ai_redaction_test.php:32` | 1 | Private-key rule on a decoded `<prv>` stub in a sample `config.xml`: 36 base64 characters (27 bytes), too short to hold any key | Fingerprint in `.gitleaksignore` (it fails again if the line moves) |
 | `tests/` (5 files) | 6 | Synthetic tokens used to test redaction and integration secrets | `gitleaks:allow` on the line |
 
+### Review of the 2026-12-27 finding (3.149.0)
+
+One `generic-api-key` match in the history of pull request #180: commit `31e0d28`, `tests/m0nitor_connector_test.php:215`,
+a synthetic m0nitor inbound HMAC secret for the Python interoperability vector, used only against the test database
+and never configured anywhere. A later commit on the same branch replaced it with `str_repeat('a', 32)`, so the tree
+is clean; the history match is pinned in `.gitleaksignore` by its commit-specific fingerprint.
+
 ### Review of the 2026-12-14 findings (3.117.0)
 
 76 `jwt` findings in `tests/fixtures/agit8or-connect-qc/` (`qc-exchange.json` 52, `qc-invitation.json` 21,
@@ -309,11 +316,28 @@ and the placeholder matches no account. The same agent-key value is still in an 
 manager's working copy (`DEPLOYMENT_GUIDE.md`, copied to the installation by `deploy.sh`, not served: HTTP 404).
 That file can be deleted.
 
+### Review of the 2026-12-27 Composer findings
+
+The private-key detector matched PHP expressions that construct or extract PEM delimiters. Each
+expression contains only formatting instructions and variable references. There are no key bytes.
+The four anchored expressions reproduce all source lines in each match, including whitespace.
+Changing a variable to a payload or adding any text on those lines invalidates the match.
+The scanner still checks every dependency and every commit in the PR.
+
+| Locked source | Reviewed lines |
+|---|---|
+| phpseclib 3.0.60, Crypt/Common/Formats/Keys/OpenSSH.php | 222–224 |
+| phpseclib 3.0.60, Crypt/Common/Formats/Keys/PKCS8.php | 662–664 |
+| onelogin/php-saml 4.6.0, src/Saml2/Utils.php | 264–266 and 267–271 |
+
+CI tests the pinned scanner with synthetic payloads inserted into these statements, then runs
+the original tree and history scans. Owner agit8or1. Review on dependency changes or by 2027-01-16.
+
 ### Rules for the configuration
 
 - **No allowlist names a path.** Gitleaks 8.30 treated `paths` as a file-wide exclusion even with
   `condition = "AND"`: a canary secret added to `schema.sql` went unreported.
-- **Every allowlist is a line shape**, so a real secret in the same file is still caught. A canary in each of the three
+- **Every allowlist is anchored to complete source lines**, so a real secret in the same file is still caught. A canary in each of the three
   files is caught.
 - **Test fixtures stay in tests.** `tests/code_assurance_test.php` checks that no value on a `gitleaks:allow` line
   appears in any tracked file outside `tests/`, so a fixture cannot become a production default.
@@ -354,6 +378,18 @@ command now goes through `queue_firewall_command()` (3.110.2, `security.direct_q
 debt was fixed in agent 1.9.2 (3.110.0), which is released held and has not run on a device; `bacon/bacon-qr-code` is
 on 3.1.1 (`composer.lock`).
 
+- **Dependency advisory accepted with an expiry: GHSA-c6f7-963g-57x7 (PKSA-8t27-w1tz-x58n), high, 2026-12-27.**
+  Scope: `robrichards/xmlseclibs` 4.0.2, required by `onelogin/php-saml` 4.6.0 for SAML sign-in
+  (`security.sso_saml_ldap`). The advisory: an oversized `RSAKeyValue` in a signature's `KeyInfo` costs unbounded CPU
+  (unauthenticated). The fix, 5.0.3, needs PHP 8.3 and is outside php-saml 4.x's `^4.0` requirement, while
+  OPNManager supports PHP 8.1 (Ubuntu 22.04). Compensating controls: `sso_saml_keyinfo_error()` (inc/sso_saml.php)
+  refuses every response whose `KeyInfo` holds anything but `KeyName` and `X509Data` with a configured certificate,
+  before php-saml or xmlseclibs parse it, so no key from a message is ever parsed (`tests/sso_saml_test.php`: a 1 Mbit
+  `RSAKeyValue` is refused); responses are capped at 256 KiB; SAML is off by default; the only other xmlseclibs paths
+  (encrypted assertions, logout messages) are not used. Recorded in `composer.json` (`config.audit.ignore`),
+  `osv-scanner.toml` (`effectiveUntil` 2027-01-26) and the dependency review (`allow-ghsas`). Owner agit8or1; expires
+  2027-01-26 (the SAML suite fails after that date). Fix plan: xmlseclibs 5.x once php-saml supports it, or when PHP
+  8.3 becomes the minimum; remove all three entries then.
 - **Outdated, deliberately not upgraded (2026-12-15).** Composer: all direct dependencies are current
   (`composer outdated --direct`). npm (development tools only, exact versions): `eslint` 10.16.0 -> 10.17.0 (minor,
   released 2026-12-11) and `puppeteer` 26.1.0 -> 26.2.0 (minor, released 2026-12-15). Neither fixes a known

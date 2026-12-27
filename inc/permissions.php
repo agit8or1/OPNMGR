@@ -8,8 +8,12 @@
  * instead of being scattered across sixty files.
  *
  * OPNMGR is self-hosted software for an MSP's own staff. Customers are
- * organisational containers for grouping firewalls; they do not log in, and
- * there is deliberately no customer, reseller or tenant role.
+ * organisational containers for grouping firewalls. Since msp.tenant_logins a
+ * customer may also have read-only portal logins (role 'customer', one
+ * customer per account, docs/CUSTOMER_PORTAL.md). That role is deliberately
+ * NOT a staff role: it is not in OPNMGR_ROLES, holds no capability below, and
+ * inc/customer_portal.php refuses it every page outside the portal. There is
+ * no reseller role.
  *
  * Roles
  * -----
@@ -162,6 +166,11 @@ if (!function_exists('current_role')) {
             return null;
         }
         $role = $_SESSION['role'] ?? '';
+        // A customer account is reported as itself, never folded into a staff role: no matrix row lists it, so can()
+        // denies it everything.
+        if ($role === 'customer') {
+            return 'customer';
+        }
         return in_array($role, OPNMGR_ROLES, true) ? $role : 'readonly';
     }
 }
@@ -255,6 +264,7 @@ if (!function_exists('role_label')) {
             'admin'      => 'Administrator',
             'technician' => 'Technician',
             'readonly'   => 'Read Only',
+            'customer'   => 'Customer',
             default      => 'Unknown',
         };
     }
@@ -269,6 +279,7 @@ if (!function_exists('role_description')) {
             'admin'      => 'Full access, including users, settings, secrets, raw shell commands and configuration restores.',
             'technician' => 'Day-to-day fleet operations: monitoring, diagnostics, approved commands, backups and updates. No application administration.',
             'readonly'   => 'View dashboards, firewalls, reports and audit history. Cannot change anything.',
+            'customer'   => 'Customer portal only: one customer\'s firewall status, open alerts and published reports. No staff page.',
             default      => '',
         };
     }
@@ -362,6 +373,7 @@ if (!function_exists('role_badge_class')) {
             'admin'      => 'danger',
             'technician' => 'primary',
             'readonly'   => 'secondary',
+            'customer'   => 'info',
             default      => 'secondary',
         };
     }

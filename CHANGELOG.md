@@ -6,6 +6,17 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.149.0
+**Released**: December 27, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.8
+
+### Added
+- Customer portal (off by default): a read-only `customer` role tied to one customer sees its own firewalls' status, open alert titles, reports published to it and its account. A deny-by-default guard refuses every other page and endpoint, other customers' records answer 404, two-factor is required by default, and customer accounts cannot create API tokens or be matched by single sign-on. See docs/CUSTOMER_PORTAL.md.
+- LDAP / Active Directory and SAML 2.0 sign-in (both off by default) beside OpenID Connect. LDAP needs TLS, escapes the username, needs exactly one entry and refuses empty passwords. SAML (onelogin/php-saml) requires signed assertions, checks audience, destination and InResponseTo, and refuses replays and signature wrapping. Administrators keep local sign-in. Needs the PHP ldap extension for LDAP. See docs/SSO.md.
+- m0nitor connector: m0nitor's signed webhook findings become incidents on the linked firewall (exact, CIDR or catch-all links, customer-scoped), its recovery messages resolve them, and the firewall page links to m0nitor. See docs/M0NITOR.md.
+
+### Improved
+- Accessibility: no axe findings on 99 pages in either theme; self-reloading pages can be paused and keep focus; dashboard refreshes keep keyboard focus; status badge contrast in dark theme fixed. Reproducible run: scripts/axe_demo.sh.
+
 ## Version 3.148.8
 **Released**: December 27, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.8
 

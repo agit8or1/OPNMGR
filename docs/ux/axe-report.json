@@ -1,7 +1,7 @@
 {
   "summary": {
     "axe": "4.14.1",
-    "views": 184,
+    "views": 200,
     "nodes": {
       "critical": 0,
       "serious": 0,
@@ -181,18 +181,6 @@
       "excepted": 0
     },
     {
-      "page": "/platform_compatibility.php",
-      "theme": "light",
-      "violations": [],
-      "excepted": 0
-    },
-    {
-      "page": "/platform_compatibility.php",
-      "theme": "dark",
-      "violations": [],
-      "excepted": 0
-    },
-    {
       "page": "/alerts.php",
       "theme": "light",
       "violations": [],
@@ -1112,6 +1100,114 @@
     },
     {
       "page": "/vpn_hand_made.php?firewall_id=4",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/firewall_acme.php?firewall_id=4",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/firewall_acme.php?firewall_id=4",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/rules_edit.php?id=4&op=add&group=wan",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/rules_edit.php?id=4&op=add&group=wan",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/vpn_clients.php?firewall_id=4",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/vpn_clients.php?firewall_id=4",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/sso_settings.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/sso_settings.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/monitor.php",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/monitor.php",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/security_profile.php?id=2",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/security_profile.php?id=2",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/policy_deploy.php?id=1",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/policy_deploy.php?id=1",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/policy_deploy.php?id=2",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/policy_deploy.php?id=2",
+      "theme": "dark",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/customer_report.php?id=1",
+      "theme": "light",
+      "violations": [],
+      "excepted": 0
+    },
+    {
+      "page": "/customer_report.php?id=1",
       "theme": "dark",
       "violations": [],
       "excepted": 0

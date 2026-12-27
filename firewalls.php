@@ -1384,7 +1384,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Auto-refresh every 10 seconds when any firewall is updating
     if (document.querySelector('.updating-animation')) {
-        opnmgrEvery(() => location.reload(), 10000);
+        opnmgrAutoReload(10000, { label: 'This page updates itself while a firewall updates,' });
     }
 });
 

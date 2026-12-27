@@ -34,7 +34,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $message = '<div class="alert alert-danger" role="alert"><i class="fas fa-lock me-2" aria-hidden="true"></i><strong>Account Locked</strong><br>Too many failed login attempts. Please try again in ' . $remaining . ' minute' . ($remaining > 1 ? 's' : '') . '.</div>';
         error_log("SECURITY: Login attempt on locked account - Username: {$username}, IP: {$ip_address}");
     } else {
-        $login_result = login($username, $password);
+        // Directory sign-in (security.sso_saml_ldap): the same lockout, messages and second-factor handling as a local
+        // password; inc/sso_ldap.php refuses an empty password before it reaches the directory.
+        $ldapCode = '';
+        if (($_POST['auth_source'] ?? '') === 'ldap') {
+            require_once __DIR__ . '/inc/sso_ldap.php';
+            $ldap = sso_ldap_login($username, (string)$password);
+            $login_result = $ldap['result'];
+            $ldapCode = $ldap['code'];
+        } else {
+            $login_result = login($username, $password);
+        }
 
         // '2fa' is truthy, so it has to be tested before the success branch:
         // the password was right but the session is not authenticated yet.
@@ -48,13 +58,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($login_result) {
             $bfp->clear_attempts($username, $ip_address);
             error_log("LOGIN: Successful login - Username: {$username}, IP: {$ip_address}");
-            header('Location: /dashboard.php');
+            header('Location: ' . customer_portal_home_for($_SESSION['role'] ?? null));
             exit;
         } else {
             $attempt_result = $bfp->record_failed_attempt($username, $ip_address);
             if ($attempt_result['locked']) {
                 $message = '<div class="alert alert-danger" role="alert"><i class="fas fa-exclamation-triangle me-2" aria-hidden="true"></i><strong>Account Locked</strong><br>Maximum login attempts exceeded. Your account has been locked for 15 minutes.</div>';
                 error_log("SECURITY: Account locked due to failed attempts - Username: {$username}, IP: {$ip_address}, Total Attempts: {$attempt_result['attempts']}");
+            } elseif ($ldapCode === 'unavailable') {
+                $message = '<div class="alert alert-danger" role="alert"><i class="fas fa-exclamation-circle me-2" aria-hidden="true"></i><strong>Login Failed</strong><br>The directory could not be reached. Try again, or ask an administrator.</div>';
             } else {
                 $remaining_attempts = MAX_LOGIN_ATTEMPTS - $attempt_result['attempts'];
                 $message = '<div class="alert alert-danger" role="alert"><i class="fas fa-exclamation-circle me-2" aria-hidden="true"></i><strong>Login Failed</strong><br>Invalid username or password. You have ' . $remaining_attempts . ' attempt' . ($remaining_attempts > 1 ? 's' : '') . ' remaining.</div>';
@@ -76,6 +88,12 @@ try {
 require_once __DIR__ . '/inc/sso_oidc.php';
 $sso = sso_oidc_config();
 $ssoOn = $sso['enabled'] && $sso['issuer'] !== '' && $sso['client_id'] !== '';
+require_once __DIR__ . '/inc/sso_ldap.php';
+require_once __DIR__ . '/inc/sso_saml.php';
+$ldapCfg = sso_ldap_config();
+$ldapOn = $ldapCfg['enabled'] && sso_ldap_available();
+$samlCfg = sso_saml_config();
+$samlOn = $samlCfg['enabled'] && sso_saml_available();
 $ssoError = (string)($_GET['sso_error'] ?? '');
 if ($message === '' && isset(SSO_OIDC_ERRORS[$ssoError])) {
     $message = '<div class="alert alert-danger" role="alert"><i class="fas fa-exclamation-circle me-2" aria-hidden="true"></i>'
@@ -122,21 +140,40 @@ if ($message === '' && isset(SSO_OIDC_ERRORS[$ssoError])) {
                     <label for="password" class="form-label">Password</label>
                     <input type="password" class="form-control" id="password" name="password" required autocomplete="current-password" placeholder="Enter password">
                 </div>
+                <?php if ($ldapOn): ?>
+                    <div class="mb-3">
+                        <label for="auth-source" class="form-label">Sign in with</label>
+                        <select class="form-select" id="auth-source" name="auth_source">
+                            <option value="ldap"<?php echo ($_POST['auth_source'] ?? 'ldap') === 'ldap' ? ' selected' : ''; ?>><?php echo htmlspecialchars($ldapCfg['label']); ?> account</option>
+                            <option value="local"<?php echo ($_POST['auth_source'] ?? '') === 'local' ? ' selected' : ''; ?>>Local account</option>
+                        </select>
+                    </div>
+                <?php endif; ?>
                 <button type="submit" class="btn btn-login">
                     <i class="fas fa-sign-in-alt me-2" aria-hidden="true"></i>Sign In
                 </button>
             </form>
-            <?php if ($ssoOn): ?>
+            <?php if ($ssoOn || $samlOn): ?>
                 <div class="auth-divider"><span>or</span></div>
+            <?php endif; ?>
+            <?php if ($samlOn): ?>
+                <form method="post" action="/saml_login.php" class="mb-2">
+                    <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(csrf_token()); ?>">
+                    <button type="submit" class="btn btn-outline-secondary w-100" id="saml-sign-in">
+                        <i class="fas fa-right-to-bracket me-2" aria-hidden="true"></i>Sign in with <?php echo htmlspecialchars($samlCfg['label']); ?>
+                    </button>
+                </form>
+            <?php endif; ?>
+            <?php if ($ssoOn): ?>
                 <form method="post" action="/sso_login.php">
                     <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(csrf_token()); ?>">
                     <button type="submit" class="btn btn-outline-secondary w-100" id="sso-sign-in">
                         <i class="fas fa-right-to-bracket me-2" aria-hidden="true"></i>Sign in with <?php echo htmlspecialchars($sso['label']); ?>
                     </button>
                 </form>
-                <?php if (!$sso['local_login']): ?>
-                    <p class="auth-help mt-3 mb-0">Password sign-in is kept for administrators only.</p>
-                <?php endif; ?>
+            <?php endif; ?>
+            <?php if (($ssoOn && !$sso['local_login']) || ($ldapOn && !$ldapCfg['local_login']) || ($samlOn && !$samlCfg['local_login'])): ?>
+                <p class="auth-help mt-3 mb-0">Local password sign-in is kept for administrators only.</p>
             <?php endif; ?>
         </div>
 

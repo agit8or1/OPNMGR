@@ -24,12 +24,20 @@ if (!function_exists('scope_customer_ids')) {
         if ($userId === null) {
             return null;
         }
-        if (($userId === (int)($_SESSION['user_id'] ?? -1)) && (($_SESSION['role'] ?? '') === 'admin')) {
+        $self = $userId === (int)($_SESSION['user_id'] ?? -1);
+        if ($self && (($_SESSION['role'] ?? '') === 'admin')) {
             return null;
         }
         $cache = &$GLOBALS['OPNMGR_SCOPE_CACHE'];
         $cache = is_array($cache) ? $cache : [];
         if (!array_key_exists($userId, $cache)) {
+            // A customer account (msp.tenant_logins) is limited to its one customer, never unrestricted: it has no
+            // user_customer_scopes rows, which for staff would mean "all". The role is read from the database for any
+            // user other than the signed-in staff member.
+            if (($self && ($_SESSION['role'] ?? '') === 'customer') || (!$self && scope_user_is_customer($userId))) {
+                $account = function_exists('customer_portal_account') ? customer_portal_account($userId) : null;
+                return $cache[$userId] = $account ? [$account['customer_id']] : [];
+            }
             try {
                 $s = db()->prepare('SELECT customer_id FROM user_customer_scopes WHERE user_id = ?');
                 $s->execute([$userId]);
@@ -41,6 +49,19 @@ if (!function_exists('scope_customer_ids')) {
             }
         }
         return $cache[$userId];
+    }
+}
+
+if (!function_exists('scope_user_is_customer')) {
+    /** Whether a user id is a customer account. A database error answers true, so the caller fails closed. */
+    function scope_user_is_customer(int $userId): bool {
+        try {
+            $s = db()->prepare('SELECT role FROM users WHERE id = ?');
+            $s->execute([$userId]);
+            return $s->fetchColumn() === 'customer';
+        } catch (Throwable $e) {
+            return true;
+        }
     }
 }
 

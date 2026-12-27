@@ -53,6 +53,9 @@ if (!defined('OPNMGR_BOOTSTRAPPED')) {
 
 // ── Auth helpers ────────────────────────────────────────────────────────────
 
+// Customer accounts (msp.tenant_logins): the role, its sign-in rules and the portal's central guard.
+require_once __DIR__ . '/customer_portal.php';
+
 /**
  * Session timeout settings, administrator-configurable.
  *
@@ -224,6 +227,12 @@ function auth_sync_session(bool $reset = false): bool {
             destroySession();
             return false;
         }
+        // A customer account holds a session only while customer logins are on and it has an active customer.
+        if ($row['role'] === 'customer' && ($why = customer_portal_sign_in_refusal($uid)) !== null) {
+            error_log('SECURITY: customer session for user_id=' . $uid . ' ended: ' . $why);
+            destroySession();
+            return false;
+        }
         if (($_SESSION['role'] ?? null) !== $row['role']) {
             error_log(sprintf('OPNMGR: role for user_id=%d changed %s -> %s; session updated',
                 $uid, $_SESSION['role'] ?? 'none', $row['role']));
@@ -283,17 +292,21 @@ function auth_revoke_sessions(int $userId, string $reason, bool $keepCurrent = f
  * purpose is to apply to administrators.
  */
 function mfa_enrolment_required(): bool {
+    // Customer accounts (msp.tenant_logins): a second factor is required unless an administrator turned that off.
+    if (($_SESSION['role'] ?? '') === 'customer') {
+        return customer_logins_require_mfa() && mfa_account_has_no_factor();
+    }
     if (($_SESSION['role'] ?? '') !== 'admin') {
         return false;
     }
 
-    // A single sign-on session whose ID token asserted multi-factor sign-in (amr contains "mfa") satisfies the
-    // requirement, but only while the administrator still has single sign-on configured to accept that
-    // (sso_oidc_mfa_mode = idp_amr, docs/SSO.md). The default mode keeps requiring local TOTP.
+    // A single sign-on session whose identity provider asserted multi-factor sign-in (OpenID Connect: amr contains
+    // "mfa"; SAML: an accepted AuthnContextClassRef) satisfies the requirement, but only while that method is still
+    // configured to accept it (sso_oidc_mfa_mode = idp_amr, sso_saml_mfa_mode = idp_authn_context, docs/SSO.md).
+    // The default modes keep requiring local TOTP.
     if (!empty($_SESSION['mfa_via_idp'])) {
-        require_once __DIR__ . '/sso_oidc.php';
-        $sso = sso_oidc_config();
-        if ($sso['enabled'] && $sso['mfa_mode'] === 'idp_amr') {
+        require_once __DIR__ . '/sso_accounts.php';
+        if (sso_session_idp_mfa_accepted()) {
             return false;
         }
     }
@@ -309,13 +322,23 @@ function mfa_enrolment_required(): bool {
             return false;
         }
 
-        $stmt = db()->prepare('SELECT totp_secret FROM users WHERE id = ?');
-        $stmt->execute([$_SESSION['user_id'] ?? 0]);
-        return empty($stmt->fetchColumn());
+        return mfa_account_has_no_factor();
     } catch (Throwable $e) {
         // A settings or database problem must not lock administrators out of
         // the interface; the requirement reasserts on the next request.
         error_log('OPNMGR: could not evaluate the MFA requirement: ' . $e->getMessage());
+        return false;
+    }
+}
+
+/** The signed-in account has no second factor enrolled. A database error counts as enrolled (nothing to redirect to). */
+function mfa_account_has_no_factor(): bool {
+    try {
+        $stmt = db()->prepare('SELECT totp_secret FROM users WHERE id = ?');
+        $stmt->execute([$_SESSION['user_id'] ?? 0]);
+        return empty($stmt->fetchColumn());
+    } catch (Throwable $e) {
+        error_log('OPNMGR: could not read the second factor of an account: ' . $e->getMessage());
         return false;
     }
 }
@@ -341,6 +364,11 @@ function requireLogin() {
     // in an exempt name.
     $path = basename((string)($_SERVER['SCRIPT_NAME'] ?? ''));
     $exempt = ['twofactor_setup.php', 'verify2fa.php', 'logout.php', 'login.php'];
+    // A customer account enrols on its portal account page; it cannot open twofactor_setup.php.
+    $customer = ($_SESSION['role'] ?? '') === 'customer';
+    if ($customer) {
+        $exempt = customer_portal_current_script() === 'portal/account.php' ? [$path] : ['logout.php', 'login.php'];
+    }
 
     if (!in_array($path, $exempt, true) && mfa_enrolment_required()) {
         if (strpos($_SERVER['REQUEST_URI'] ?? '', '/api/') !== false) {
@@ -353,7 +381,7 @@ function requireLogin() {
             ]);
             exit;
         }
-        header('Location: /twofactor_setup.php?required=1');
+        header('Location: ' . ($customer ? '/portal/account.php?required=1' : '/twofactor_setup.php?required=1'));
         exit;
     }
 }
@@ -431,12 +459,12 @@ function login($username, $password) {
         return false;
     }
 
-    // Single sign-on with local sign-in turned off (security.sso): the password is refused for everyone but
-    // administrators, who always keep local sign-in as the break-glass path. Checked after the password, like
-    // is_active, so the answer reveals nothing to someone who does not know it.
+    // Single sign-on, LDAP or SAML with local sign-in turned off (security.sso, security.sso_saml_ldap): the password
+    // is refused for everyone but administrators, who always keep local sign-in as the break-glass path. Checked after
+    // the password, like is_active, so the answer reveals nothing to someone who does not know it.
     if ($passwordOk) {
-        require_once __DIR__ . '/sso_oidc.php';
-        if (!sso_oidc_local_login_permitted($user)) {
+        require_once __DIR__ . '/sso_accounts.php';
+        if (!sso_local_login_permitted($user)) {
             if (function_exists('audit_log')) {
                 audit_log('auth.login', [
                     'success'     => false,
@@ -448,6 +476,14 @@ function login($username, $password) {
             }
             return false;
         }
+    }
+
+    // Customer accounts (msp.tenant_logins) sign in only while customer logins are on and the account has an active
+    // customer. Checked after the password, so the refusal tells nothing to someone who does not know it.
+    if ($passwordOk && $user['role'] === 'customer'
+        && ($why = customer_portal_sign_in_refusal((int) $user['id'])) !== null) {
+        customer_portal_audit_sign_in($user, false, 'Customer sign-in refused: ' . $why);
+        return false;
     }
 
     if ($passwordOk) {
@@ -517,6 +553,9 @@ function login($username, $password) {
                 'object_id'   => (string)$user['id'],
                 'message'     => 'Successful login',
             ]);
+        }
+        if ($user['role'] === 'customer') {
+            customer_portal_audit_sign_in($user, true, 'Customer portal sign-in');
         }
 
         return true;

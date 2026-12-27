@@ -715,13 +715,15 @@ if (!function_exists('sso_oidc_begin')) {
             }
         }
 
-        $s = db()->prepare('SELECT * FROM users WHERE oidc_link_key = ?');
+        // Staff accounts only (msp.tenant_logins): a customer account is never found here, so it is never signed in,
+        // linked by e-mail or changed by role sync.
+        $s = db()->prepare("SELECT * FROM users WHERE oidc_link_key = ? AND role <> 'customer'");
         $s->execute([$key]);
         $user = $s->fetch(PDO::FETCH_ASSOC) ?: null;
         $via = 'linked';
 
         if ($user === null && $cfg['link_by_email'] && $emailOk) {
-            $s = db()->prepare('SELECT * FROM users WHERE LOWER(email) = ?');
+            $s = db()->prepare("SELECT * FROM users WHERE LOWER(email) = ? AND role <> 'customer'");
             $s->execute([$email]);
             $rows = $s->fetchAll(PDO::FETCH_ASSOC);
             if (count($rows) > 1) {
@@ -821,36 +823,8 @@ if (!function_exists('sso_oidc_begin')) {
      */
     function sso_oidc_start_session(array $user, bool $idpMfa): void
     {
-        if (session_status() === PHP_SESSION_ACTIVE) {
-            session_regenerate_id(true);
-        }
-        unset($_SESSION['pending_2fa_user_id'], $_SESSION['pending_2fa_started'], $_SESSION['pending_2fa_ip'],
-              $_SESSION['pending_2fa_tries'], $_SESSION['pending_2fa_via']);
-        $now = time();
-        $_SESSION['user_id'] = $user['id'];
-        $_SESSION['username'] = $user['username'];
-        $_SESSION['role'] = $user['role'];
-        $_SESSION['session_version'] = (int)($user['session_version'] ?? 0);
-        $_SESSION['login_time'] = $now;
-        $_SESSION['created_at'] = $now;
-        $_SESSION['last_activity'] = $now;
-        $_SESSION['last_regenerated'] = $now;
-        $_SESSION['ip_address'] = $_SERVER['REMOTE_ADDR'] ?? '';
-        $_SESSION['user_agent'] = (string)($_SERVER['HTTP_USER_AGENT'] ?? '');
-        $_SESSION['auth_method'] = 'oidc';
-        if ($idpMfa) {
-            $_SESSION['mfa_via_idp'] = true;
-        } else {
-            unset($_SESSION['mfa_via_idp']);
-        }
-        try {
-            db()->prepare('UPDATE users SET last_login = NOW() WHERE id = ?')->execute([$user['id']]);
-        } catch (Throwable $e) {
-            // non-fatal
-        }
-        if (function_exists('auth_sync_session')) {
-            auth_sync_session(true);
-        }
+        require_once __DIR__ . '/sso_accounts.php';
+        sso_start_session($user, 'oidc', $idpMfa);
     }
 
     function sso_oidc_audit_failure(string $code, string $why, ?int $userId = null): void
@@ -871,7 +845,9 @@ if (!function_exists('sso_oidc_begin')) {
      */
     function sso_oidc_local_login_permitted(array $user, ?array $cfg = null): bool
     {
-        if (($user['role'] ?? '') === 'admin') {
+        // Administrators keep local sign-in as the break-glass path; customer accounts (msp.tenant_logins) have only
+        // local sign-in, as single sign-on is for staff.
+        if (in_array($user['role'] ?? '', ['admin', 'customer'], true)) {
             return true;
         }
         $cfg ??= sso_oidc_config();

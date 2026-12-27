@@ -119,7 +119,7 @@ if ($detail_id > 0) {
 /** Badge colour for a drift status. */
 function drift_badge(string $status): string {
     return match ($status) {
-        'drifted' => 'warning text-dark',
+        'drifted' => 'warning',
         'match'   => 'success',
         'error'   => 'danger',
         default   => 'secondary',
@@ -292,7 +292,7 @@ include __DIR__ . '/inc/header.php';
                                 <?php foreach ($changes as $c): ?>
                                     <tr>
                                         <td class="text-nowrap">
-                                            <span class="status-badge tone-<?php echo $c['change'] === 'added' ? 'success' : ($c['change'] === 'removed' ? 'danger' : 'warning text-dark'); ?>">
+                                            <span class="status-badge tone-<?php echo $c['change'] === 'added' ? 'success' : ($c['change'] === 'removed' ? 'danger' : 'warning'); ?>">
                                                 <?php echo htmlspecialchars($c['change']); ?>
                                             </span>
                                         </td>

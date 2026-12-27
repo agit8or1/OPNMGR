@@ -179,6 +179,6 @@ include __DIR__ . '/inc/header.php';
   <?php endif; ?>
 </section>
 <?php if (array_filter($pushStates, fn($p) => in_array($p['state'], ['waiting', 'pushing'], true))): ?>
-<script nonce="<?= htmlspecialchars(csp_nonce()) ?>">setTimeout(function () { if (document.visibilityState !== 'hidden') { location.reload(); } }, 20000);</script>
+<script nonce="<?= htmlspecialchars(csp_nonce()) ?>">opnmgrAutoReload(20000, { label: 'This page updates itself while a profile is pushed,' });</script>
 <?php endif; ?>
 <?php include __DIR__ . '/inc/footer.php'; ?>

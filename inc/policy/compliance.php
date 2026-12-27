@@ -152,11 +152,11 @@ if (!function_exists('policy_compliance_badge')) {
     function policy_compliance_badge(string $state): string {
         return match ($state) {
             'compliant' => 'success',
-            'drifted'   => 'warning text-dark',
-            'pending'   => 'info text-dark',
+            'drifted'   => 'warning',
+            'pending'   => 'info',
             'exception' => 'secondary',
             'conflict', 'invalid' => 'danger',
-            default     => 'light text-dark',
+            default     => 'light',
         };
     }
 }

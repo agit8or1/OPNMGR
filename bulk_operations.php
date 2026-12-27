@@ -91,7 +91,7 @@ if ($groupSel > 0 && !in_array($groupSel, array_map(fn($g) => (int)$g['id'], $fw
 function risk_badge(string $r): string {
     return match ($r) {
         'CRITICAL' => 'danger', 'HIGH' => 'danger',
-        'MEDIUM'   => 'warning text-dark', default => 'secondary',
+        'MEDIUM'   => 'warning', default => 'secondary',
     };
 }
 

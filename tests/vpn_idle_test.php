@@ -80,7 +80,7 @@ T::ok(str_contains($src, "NOT IN ('up','connected','idle')") && str_contains(fil
 $page = file_get_contents(TEST_ROOT . '/firewall_health.php');
 T::ok(str_contains($page, "NOT IN ('up','connected','idle')"),
       'and neither does the per-firewall count on the health page');
-T::ok(str_contains($page, "\$vState === 'idle' ? 'warning text-dark' : 'danger'"),
+T::ok(str_contains($page, "\$vState === 'idle' ? 'warning' : 'danger'"),
       'an idle peer reads as amber rather than as a failure');
 
 $cron = file_get_contents(TEST_ROOT . '/cron/evaluate_alerts.php');

@@ -7,6 +7,9 @@ email, share links and AI ships **disabled**.
 Pages: `customer_reports.php` (generate, browse, schedules, recipients, switches), `customer_report.php?id=N`
 (preview, downloads, provenance, share links). Code: `inc/reports/*.php`. Migration: `0027_customer_reports.sql`.
 
+A report that belongs to one customer can also be published to that customer's portal logins (`report.deliver`;
+*Customer portal* card on `customer_report.php`; `inc/reports/portal.php`). See [CUSTOMER_PORTAL.md](CUSTOMER_PORTAL.md).
+
 ## Permissions and scoping
 
 | Capability | Allows |

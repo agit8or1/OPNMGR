@@ -276,14 +276,14 @@ if (!function_exists('fd_overview_data')) {
             $form = can('template.apply') ? '<form method="post" action="/policy_deploy.php?id=' . (int)$dep['id'] . '" class="d-inline ms-1">'
                 . '<input type="hidden" name="csrf" value="' . $h(function_exists('csrf_token') ? csrf_token() : '') . '"><input type="hidden" name="action" value="push_when_ready_cancel">'
                 . '<input type="hidden" name="return" value="firewall"><button class="btn btn-link btn-sm p-0 align-baseline">Withdraw</button></form>' : '';
-            return '<div class="fd-callout fd-callout-warning small mb-2" role="status" data-fd-autorefresh="15"><span class="status-badge tone-warning status-pulse me-1">Pushing</span>'
+            return '<div class="fd-callout fd-callout-warning small mb-2" role="status" data-fd-autorefresh="15" data-autoreload-note><span class="status-badge tone-warning status-pulse me-1">Pushing</span>'
                 . 'Waiting for a fresh backup from the firewall (asked ' . $h(date('H:i', strtotime((string)$dep['push_when_ready_at']))) . '); the plan is pushed as soon as it arrives, unless it has a blocker. '
                 . 'Usually a few minutes; you can leave this page.' . $link . $form . '</div>';
         }
         if ($dep['deployment_status'] === 'running' || in_array($dep['status'], ['approved', 'pre_backup', 'applying', 'verifying', 'awaiting_peers', 'confirming'], true)) {
             $step = ['approved' => 'starting', 'pre_backup' => 'taking a backup first', 'applying' => 'applying the change', 'verifying' => 'checking the change on the firewall',
                      'awaiting_peers' => 'waiting for the other firewalls', 'confirming' => 'confirming'][$dep['status']] ?? str_replace('_', ' ', (string)$dep['status']);
-            return '<div class="fd-callout fd-callout-info small mb-2" role="status" data-fd-autorefresh="15"><span class="status-badge tone-warning status-pulse me-1">Pushing</span>'
+            return '<div class="fd-callout fd-callout-info small mb-2" role="status" data-fd-autorefresh="15" data-autoreload-note><span class="status-badge tone-warning status-pulse me-1">Pushing</span>'
                 . (($dep['mode'] ?? 'apply') === 'remove' ? 'Removal' : 'Deployment') . ' #' . (int)$dep['id'] . ': ' . $h($step)
                 . '. It rolls back on its own if the firewall stops checking in.' . $link . '</div>';
         }

@@ -15,6 +15,7 @@
  * exits 1 on any error-level finding.
  *
  *   UI_PAGES   comma-separated paths (default: the navigation plus detail pages)
+ *   UI_EXTRA_PAGES  comma-separated paths added to UI_PAGES (pages whose URL depends on the data, e.g. a report id)
  *   UI_WIDTHS  default 1920,1440,1366,1024,768,390,360
  *
  * axe-core (ui.accessibility): UI_AXE=1 also runs the axe-core engine (devDependency, pinned in package.json) on every
@@ -22,7 +23,8 @@
  * on every modal (shown in place, one at a time). Every axe rule runs (WCAG 2.0/2.1/2.2 A and AA plus best practice);
  * nothing is disabled globally. A violation is an error unless it matches a narrow, documented entry in AXE_EXCEPTIONS
  * below (also listed in docs/ACCESSIBILITY.md). Results go to UI_AXE_REPORT (default docs/ux/axe-report.json).
- * A quick axe-only run: UI_AXE=1 UI_WIDTHS=1440 node scripts/ui_check.js
+ * A quick axe-only run: UI_AXE=1 UI_WIDTHS=1440 node scripts/ui_check.js. The reproducible run, from a throwaway demo database
+ * to the report, is scripts/axe_demo.sh (docs/ACCESSIBILITY.md).
  */
 const puppeteer = require('puppeteer');
 const fs = require('fs');
@@ -53,7 +55,10 @@ const PAGES = (process.env.UI_PAGES || [
   '/security_exceptions.php', '/security_exposure.php', '/security_exposure_report.php?customer=1', '/security_profiles.php',
   '/security_profile.php?id=1', '/security_tools.php', '/ssh_access_instructions.php', '/support.php', '/support_project.php',
   '/update_docs_trigger.php', '/vpn_designer.php', '/vpn_diagnostics.php', '/vpn_routes.php?firewall=4', '/vpn_hand_made.php?firewall_id=4',
-].join(',')).split(',');
+  // Pages added since 3.122 (ACME per firewall, rule editor, VPN clients, single sign-on, monitor, a custom profile).
+  '/firewall_acme.php?firewall_id=4', '/rules_edit.php?id=4&op=add&group=wan', '/vpn_clients.php?firewall_id=4', '/sso_settings.php', '/monitor.php',
+  '/security_profile.php?id=2', '/policy_deploy.php?id=1', '/policy_deploy.php?id=2',
+].join(',')).split(',').concat((process.env.UI_EXTRA_PAGES || '').split(',').filter(Boolean));
 const SHOT_PAGES = new Set(['/dashboard.php', '/firewalls.php', '/firewall_details.php?id=4', '/customers.php', '/incidents.php',
   '/security_center.php', '/security_reputation.php', '/security_geo.php', '/ui_showcase.php', '/firewall_edit.php?id=4', '/ai_reports.php',
   '/security_scan.php']);
@@ -136,6 +141,8 @@ const slug = (p) => p.replace(/^\//, '').replace(/\.php/, '').replace(/[^a-z0-9]
     await page.type('#password', process.env.DEMO_PASS || '');
     await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle2' }), page.click('button[type=submit]')]);
   }
+  // A failed sign-in would scan the sign-in page under every name and report nothing: stop instead.
+  if (/\/(login|verify2fa|twofactor_setup)\.php/.test(page.url())) { console.error('sign-in failed: ' + page.url()); process.exit(2); }
   if (SHOTS) { fs.mkdirSync(OUT, { recursive: true }); }
 
   // Sign-in page in both themes, signed out, from a separate context.
@@ -156,12 +163,18 @@ const slug = (p) => p.replace(/^\//, '').replace(/\.php/, '').replace(/[^a-z0-9]
 
   for (const p of PAGES) {
     for (const theme of THEMES) {
-      await page.evaluateOnNewDocument((t) => { try { localStorage.setItem('opnmgr-theme', t); localStorage.removeItem('opnmgr-sidebar'); } catch (e) {} }, theme);
+      // Pages that update themselves while a push runs are paused (their own Pause updates control), so a timed reload
+      // cannot cut a scan short.
+      await page.evaluateOnNewDocument((t) => { try { localStorage.setItem('opnmgr-theme', t); localStorage.removeItem('opnmgr-sidebar');
+        sessionStorage.setItem('opnmgr-reload-paused:' + location.pathname + location.search, '1'); } catch (e) {} }, theme);
       for (const w of WIDTHS) {
         current = `${p} ${theme} ${w}`;
         await page.setViewport({ width: w, height: w < 768 ? 844 : 900 });
         let resp;
         try {
+          // A path that differs from the current one only by its #fragment would be a same-document navigation: no
+          // reload, so the theme set above would not apply (firewall_details.php?id=4#vpn was scanned light twice).
+          if (page.url().split('#')[0] === BASE + p.split('#')[0]) { await page.goto('about:blank'); }
           resp = await page.goto(BASE + p, { waitUntil: 'networkidle2', timeout: 30000 });
         } catch (e) {
           add('error', current, 'navigation failed: ' + e.message);

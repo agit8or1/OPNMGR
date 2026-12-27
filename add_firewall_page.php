@@ -188,7 +188,7 @@ $customer_names = db()->query('SELECT name FROM customers ORDER BY name')->fetch
                                     </ul>
                                     <h3 class="h6">Install and enroll</h3>
                                     <?php if ($agent_install_ph['ok']): ?>
-                                    <pre class="p-2 border rounded"><?php echo $h($agent_install_ph['command']); ?></pre>
+                                    <pre class="p-2 border rounded" tabindex="0" role="region" aria-label="OPNsense install command"><?php echo $h($agent_install_ph['command']); ?></pre>
                                     <?php else: ?>
                                     <?php echo agent_install_unavailable_html($agent_install_ph); ?>
                                     <?php endif; ?>
@@ -214,7 +214,7 @@ $customer_names = db()->query('SELECT name FROM customers ORDER BY name')->fetch
                                     <p>Agent updates are offered from OPNManager (they are held until promoted). To reinstall by hand, use <strong>Reinstall at the console</strong> on the
                                         firewall's page: it keeps the firewall's identity, credentials and settings.</p>
                                     <h3 class="h6">Uninstall</h3>
-                                    <pre class="p-2 border rounded">fetch -o /tmp/uninstall_opnmanager_agent.sh <?php echo $h($base_shown); ?>/downloads/plugins/uninstall_opnmanager_agent.sh
+                                    <pre class="p-2 border rounded" tabindex="0" role="region" aria-label="OPNsense uninstall commands">fetch -o /tmp/uninstall_opnmanager_agent.sh <?php echo $h($base_shown); ?>/downloads/plugins/uninstall_opnmanager_agent.sh
 sh /tmp/uninstall_opnmanager_agent.sh --yes</pre>
                                     <p>It stops the agent and removes the plugin, its rc.d script and rc.conf entry, the watchdog, the agent's identity, credentials, state and logs,
                                         and the plugin's own section of <code>config.xml</code> (backed up first to <code>/conf/config.xml.before_opnmanager_removal</code>).
@@ -232,7 +232,7 @@ sh /tmp/uninstall_opnmanager_agent.sh --yes</pre>
                                     </ul>
                                     <h3 class="h6">Install and enroll</h3>
                                     <?php if ($pfsense_install_ph['ok']): ?>
-                                    <pre class="p-2 border rounded"><?php echo $h($pfsense_install_ph['command']); ?></pre>
+                                    <pre class="p-2 border rounded" tabindex="0" role="region" aria-label="pfSense install command"><?php echo $h($pfsense_install_ph['command']); ?></pre>
                                     <?php else: ?>
                                     <?php echo agent_install_unavailable_html($pfsense_install_ph); ?>
                                     <?php endif; ?>
@@ -256,7 +256,7 @@ sh /tmp/uninstall_opnmanager_agent.sh --yes</pre>
                                     <h3 class="h6">Upgrade</h3>
                                     <p>Run the install command again, or <strong>Reinstall at the console</strong> from the firewall's page. Identity, credentials and settings are kept.</p>
                                     <h3 class="h6">Uninstall</h3>
-                                    <pre class="p-2 border rounded">fetch -o - <?php echo $h($base_shown); ?>/downloads/pfsense/install_opnmgr_agent_pfsense.sh | sh -s -- --uninstall</pre>
+                                    <pre class="p-2 border rounded" tabindex="0" role="region" aria-label="pfSense uninstall command">fetch -o - <?php echo $h($base_shown); ?>/downloads/pfsense/install_opnmgr_agent_pfsense.sh | sh -s -- --uninstall</pre>
                                     <p>It stops the agent and removes its files, boot script, configuration, identity, credentials, state and logs. <code>config.xml</code> is not
                                         touched. Then delete the firewall here.</p>
                                 </div>

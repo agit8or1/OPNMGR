@@ -12,20 +12,28 @@ the semantics a screen reader needs.
 
 | Check | Where | Runs in CI |
 |---|---|---|
-| axe-core 4.14.1 on every page, both themes, every tab pane and every modal | `scripts/ui_check.js` with `UI_AXE=1` | No: needs a browser and the demo installation |
+| axe-core 4.14.1 on every page, both themes, every tab pane and every modal | `scripts/axe_demo.sh` (runs `scripts/ui_check.js` with `UI_AXE=1`) | No: needs a browser and a demo database |
 | Overflow, unnamed controls, one `h1`, PHP and console errors, dialog and drawer focus | `scripts/ui_check.js` | No (same reason) |
-| The fixed patterns, read from source (labels, names, scopes, live regions, ARIA use, tag colours, the axe setup) | `tests/accessibility_test.php` | Yes |
+| The fixed patterns, read from source (labels, names, scopes, live regions, ARIA use, tag colours, badge text, timed reloads, dashboard focus, the axe setup) | `tests/accessibility_test.php` | Yes |
 | Contrast of every token pair (262 pairs, light and dark) | `tests/design_system_test.php` | Yes |
 
 ### Running axe
 
-Against the isolated demo database only (`scripts/demo_fixture.php`), never an installation with real data:
+One command, reproducible from a clean checkout (`composer install` and `npm ci` done, a local MariaDB reachable as root
+through `sudo mysql`, as for the test suites), never against an installation with real data:
 
 ```
-OPNMGR_DEMO=1 DB_NAME=opnsense_fw_demo php scripts/demo_fixture.php
-DB_NAME=opnsense_fw_demo php -S 127.0.0.1:8911 <router with a dev-only /__login route>
-UI_URL=http://127.0.0.1:8911 UI_LOGIN_URL=/__login UI_AXE=1 UI_WIDTHS=1440 node scripts/ui_check.js
+scripts/axe_demo.sh [database] [port]        # defaults: opnsense_fw_test_axe_demo, 8913
 ```
+
+It builds a throwaway database from `database/schema.sql` and every migration (`tests/lib/make_test_db.sh`), seeds the
+fictitious demo fleet into it (`scripts/demo_fixture.php`), gives the demo administrator a random one-run password, turns
+the MFA requirement off and generates one customer report (`scripts/axe_demo_prepare.php`, so the report page is scanned
+too), serves the checkout with PHP's built-in server on 127.0.0.1, signs in through the ordinary sign-in form and runs
+the scan. The database name must start with `opnsense_fw_test` and end with `_demo`; both scripts refuse anything else and
+check that the connection really targets that database. There is no sign-in bypass. Pages that update themselves while a
+push runs are scanned with their own Pause updates control on, so a timed reload cannot cut a scan short; a page whose
+address carries data (the report id) is added with `UI_EXTRA_PAGES`.
 
 `UI_AXE=1` loads axe-core (a pinned development dependency, `npm ci` installs it) into each page through DevTools, so the
 page's Content-Security-Policy is unchanged. It scans each page at 1440px in light and dark, the sign-in page signed out,
@@ -39,9 +47,99 @@ exception is an error; `minor` ones are warnings. The ordinary `ui_check` findin
 Exceptions live in `AXE_EXCEPTIONS` in `scripts/ui_check.js`. Each must name the rule, the page, the element and why it
 is not a barrier, and be listed here. `tests/accessibility_test.php` fails otherwise.
 
-There are **none**. The six remaining findings (below) are reported, not excepted.
+There are **none**.
 
 ## Results
+
+### Second pass (December 2026: pages and controls added in 3.123 to 3.148)
+
+Same script, axe-core 4.14.1, every rule. 99 pages (the 91 of the first pass, less the retired
+`platform_compatibility.php`, plus the ACME page of a firewall, the rule editor, VPN clients, single sign-on, the
+standalone monitor, a custom security profile, two security profile deployments (a plan waiting for its backup and a
+push being confirmed) and a generated customer report) plus the sign-in page: 200 views (page x theme). New tabs and
+controls on existing pages (the firewall's Security tab with Push profile, the dashboard's Needs attention Dismiss, KEV
+and EPSS on vulnerable packages, push progress) are scanned as part of their page.
+
+| | critical | serious | moderate | minor | views with a finding |
+|---|---|---|---|---|---|
+| Recorded after the first pass (3.122.0) | 0 | 0 | 0 | 0 | 0 of 184 |
+| Before: main at 3.148.8 | 2 | 32 | 6 | 0 | 13 of 200 |
+| After: `feat/accessibility-finish` | 0 | 0 | 0 | 0 | 0 of 200 |
+
+The "before" run used a pristine copy of main at 3.148.8 with only this branch's scan scripts (page list, the fixture fix
+below, `scripts/axe_demo.sh`), against a database built the same way. The six `heading-order` nodes left on the first
+pass's branch (`profile.php`, `inc/vpn/firewall_panel.php`) were already gone on main.
+
+| Rule | Impact | Before | After | Where |
+|---|---|---|---|---|
+| `color-contrast` | serious | 18 | 0 | Status badges with Bootstrap's `text-dark` (`#212529 !important`) over the warning tone, unreadable on the dark theme (incidents, config drift, firewall health, fleet updates, policy compliance) |
+| `link-in-text-block` | serious | 8 | 0 | Links in the firewall page's push and deployment callouts, told apart by colour only |
+| `scrollable-region-focusable` | serious | 6 | 0 | The agent install guide's command blocks on Add Firewall scroll and could not be reached with the keyboard |
+| `meta-refresh` | critical | 2 | 0 | `monitor.php` reloaded itself every 30 seconds with no way to stop it |
+| `heading-order` | moderate | 2 | 0 | `monitor.php`: `h1` then `h3` |
+| `landmark-one-main` | moderate | 2 | 0 | `monitor.php` had no `main` |
+| `region` | moderate | 2 | 0 | `monitor.php`: content outside any landmark |
+
+Per page (nodes, both themes: critical / serious / moderate / minor; every other page had none before or after):
+
+| Page | Before | After |
+|---|---|---|
+| `/firewall_details.php?id=4` | 0 / 4 / 0 / 0 | 0 |
+| `/firewall_details.php?id=4#vpn` | 0 / 4 / 0 / 0 | 0 |
+| `/add_firewall_page.php` | 0 / 6 / 0 / 0 | 0 |
+| `/incidents.php` | 0 / 9 / 0 / 0 | 0 |
+| `/config_drift.php` | 0 / 3 / 0 / 0 | 0 |
+| `/policy_compliance.php` | 0 / 3 / 0 / 0 | 0 |
+| `/firewall_health.php` | 0 / 2 / 0 / 0 | 0 |
+| `/fleet_updates.php` | 0 / 1 / 0 / 0 | 0 |
+| `/monitor.php` | 2 / 0 / 6 / 0 | 0 |
+
+Fixed in the second pass:
+
+- **Contrast**: `text-dark` removed from every status-badge tone (17 places in 11 files), so the badge's own status text
+  token applies; those token pairs are already in the CI contrast check for both themes. In the light theme the text is
+  now the warning or info text colour instead of near-black.
+- **Links in callouts** are underlined (`assets/css/pages/firewall_details.css`).
+- **Install guide commands** on Add Firewall are named, focusable regions.
+- **Timed reloads** (WCAG 2.2.1, 2.2.2). The monitor's `<meta http-equiv="refresh">` and the timers on the plan page
+  (10 s), Security Center (20 s), emergency blocking (15 s), the firewall list while a firewall updates (10 s) and the
+  firewall's Security tab while a profile is pushed (15 s) now go through one helper, `opnmgrAutoReload` in
+  `assets/js/refresh.js`. It says on the page that the page updates, offers a **Pause updates** toggle button
+  (`aria-pressed`, remembered for the tab and page) and returns keyboard focus to the control that had it after the
+  reload. Before, a keyboard or screen-reader user was sent back to the top every few seconds and could not stop it.
+- **monitor.php**: a `main` landmark; section headings are `h2` styled as before (`.h3`).
+- **Dashboard focus**: widgets redraw on every refresh and toggle, which dropped keyboard focus to the top of the page. A
+  redrawn widget now returns focus to the same control (same key, name and link) or, when it is gone, to the widget
+  heading. After **Dismiss** (drift) or **Acknowledge** removes a row, focus goes to the widget heading and the result is
+  announced (`#dashLive`). The Needs attention toggles keep focus when they open and close.
+- **AI settings** (3.147): the result of fetching the model list is a `status` region; the spinner icons are hidden from
+  assistive technology.
+- **The scan itself**: the dark scan of `firewall_details.php?id=4#vpn` had run in the light theme (a `#fragment`
+  navigation does not reload, so the theme was not applied); that page is now loaded afresh. A failed sign-in stops the
+  run instead of scanning the sign-in page under every name.
+- **The demo fixture** no longer fails to publish security profiles silently: on a fresh database no threat feed existed,
+  publishing failed, and the Push profile controls were never drawn. It now syncs the built-in feeds, enables one whose
+  terms allow delivery, and stops with an error if a profile does not publish.
+
+Keyboard walk (Puppeteer pressing keys only, against the demo database; the focus ring checked as a computed outline or
+box shadow). Every step passed:
+
+| Control | Checked |
+|---|---|
+| Dashboard, Needs attention | Tab reaches the drift row's Show toggle; Enter opens it and focus stays on it; Tab reaches **Dismiss**; Enter dismisses, "Drift acknowledged" is announced, focus lands on the widget heading |
+| Config drift | Tab reaches the actions, focus ring visible |
+| Firewall, Security tab | Tab reaches **Push profile**; Enter opens the confirmation dialog with focus inside; Escape closes it and returns focus to the button; **View plan first** opens the plan page with Enter |
+| Plan page | Tab reaches **Push when ready**; Enter opens the confirmation dialog with focus inside; Escape returns focus |
+| Rule editor (add a rule) | All 19 fields and buttons in Tab order, each with a focus ring |
+| Monitor | Tab reaches **Pause updates**; Space pauses and the note says so |
+
+Asynchronous status added since 3.122, read in source: push and fresh-backup progress (`role="status"`,
+`aria-live="polite"`, named progress bars), plan and deployment errors (`role="alert"`), the rule editor's result, the ACME
+and VPN client pages' messages and the dashboard actions were already announced; the AI model list result was not (fixed
+above). This walk is a script in the scratch area of the session that ran it, not a repository check; the patterns it
+proved are pinned in `tests/accessibility_test.php`.
+
+### First pass (3.122)
 
 91 pages (the navigation, detail pages and every other page that draws the shell) plus the sign-in page, 184 views
 (page x theme). Node counts: one node per element and rule, summed over both themes.
@@ -136,16 +234,19 @@ None. The three files deferred during the accessibility pass (`vpn_routes.php`, 
 
 ## Not done
 
-- No screen-reader session and no test with users of assistive technology (see the top of this page).
-- axe sees only what the demo data renders: pages needing data the demo lacks were not scanned (`customer_report.php`
-  without a generated report, `vpn_hand_made_tunnel.php`), nor POST-only handlers, the Connect responder, or
-  `firewall_connect.php` (it starts a connection). Collapsed sections, dropdown menus and content drawn only after a user
-  action (wizard steps, search results) are scanned only in the state the page loads in.
+- No screen-reader session and no test with users of assistive technology (see the top of this page). That is
+  validation, not development: it needs people using NVDA, JAWS, VoiceOver or Orca.
+- axe sees only what the demo data renders. Not scanned: `vpn_hand_made_tunnel.php` (the demo has no hand-made tunnel of
+  that kind), `connect_directory.php` (Connect is off in the demo), `verify2fa.php` (needs a sign-in waiting for its second
+  factor), the VPN wizard pages that now redirect to the firewall page (their forms are scanned there as modals), POST-only
+  handlers, the Connect responder and `firewall_connect.php` (it starts a connection). Collapsed sections, dropdown menus
+  and content drawn only after a user action (wizard steps, search results) are scanned only in the state the page loads
+  in; the keyboard walk above covers the states of the new controls.
 - Error messages of server-side validated forms are not tied to their fields (`aria-describedby`/`aria-invalid`).
 - Chart data is not available as text.
 - The axe run is not in CI (CI does not run a browser); the static suite pins the fixed patterns instead.
 
-## Per page (axe nodes, both themes: critical / serious / moderate / minor)
+## Per page, first pass (axe nodes, both themes: critical / serious / moderate / minor)
 
 | Page | Before (critical / serious / moderate / minor) | After |
 |---|---|---|
