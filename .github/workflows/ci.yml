@@ -599,6 +599,8 @@ jobs:
         run: php tests/snyk_scan_test.php
       - name: Verify Snyk installer against offline fixtures
         run: python3 tests/snyk_installer_test.py
+      - name: Check the OSS Scanner base image pin
+        run: python3 tests/scanner_image_test.py
 
       # In-app manager update: deploy/opnmgr-update-wrapper run against a sandbox origin, checkout and production
       # directory; the update steps and their failure handling; admin and CSRF gates (install.self_update).

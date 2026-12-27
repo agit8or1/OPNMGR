@@ -12,7 +12,8 @@
 #   opnmgr-start              start MariaDB, php-fpm and nginx (app on http://127.0.0.1:8080/)
 #   opnmgr-test               start MariaDB and run the regression suites CI runs
 #   login: scanner-admin / scanner-admin-password-0001   (role: admin)
-FROM ubuntu:24.04
+# Pin the multi-platform index. Refresh it from docker-library/repo-info, repos/ubuntu/remote/24.04.md.
+FROM ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
 
 ENV DEBIAN_FRONTEND=noninteractive \
     COMPOSER_ALLOW_SUPERUSER=1
