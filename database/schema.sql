@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.144.0.
+-- Generated from the reference installation for OPNManager v3.148.8.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -2732,10 +2732,12 @@ CREATE TABLE IF NOT EXISTS `reports` (
   `snapshot_json` longtext NOT NULL COMMENT 'Metric snapshot and provenance used to build the report',
   `snapshot_sha256` char(64) NOT NULL,
   `ai_status` enum('none','ok','failed','discarded') NOT NULL DEFAULT 'none',
+  `portal_published_at` timestamp NULL DEFAULT NULL COMMENT 'When staff published this report to the customer portal; NULL = not shown to customer logins',
   PRIMARY KEY (`id`),
   KEY `idx_customer` (`customer_id`,`generated_at`),
   KEY `idx_generated` (`generated_at`),
-  KEY `idx_job` (`job_id`)
+  KEY `idx_job` (`job_id`),
+  KEY `idx_reports_portal` (`customer_id`,`portal_published_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -3293,7 +3295,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `timezone` varchar(50) DEFAULT 'America/Chicago',
   `alert_levels` set('info','warning','critical') DEFAULT 'warning,critical',
   `twofa_secret` varchar(32) DEFAULT NULL,
-  `role` enum('admin','technician','readonly') NOT NULL DEFAULT 'technician' COMMENT 'MSP staff role: admin (full), technician (operations), readonly (view only)',
+  `role` enum('admin','technician','readonly','customer') NOT NULL DEFAULT 'technician' COMMENT 'admin (full), technician (operations), readonly (view only): MSP staff. customer: one customer''s portal only',
   `created_at` timestamp NULL DEFAULT current_timestamp(),
   `totp_secret` text DEFAULT NULL,
   `first_name` varchar(100) DEFAULT NULL,
@@ -3309,11 +3311,13 @@ CREATE TABLE IF NOT EXISTS `users` (
   `oidc_subject` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL COMMENT 'OIDC sub claim of the linked identity',
   `oidc_link_key` char(64) DEFAULT NULL COMMENT 'SHA-256 of issuer and subject, unique per provider identity',
   `oidc_linked_at` datetime DEFAULT NULL COMMENT 'When the OIDC link was recorded',
+  `customer_id` int(11) DEFAULT NULL COMMENT 'The one customer a customer-role account belongs to; NULL for staff (a customer account without one cannot sign in)',
   PRIMARY KEY (`id`),
   UNIQUE KEY `username` (`username`),
   UNIQUE KEY `uq_users_oidc_link` (`oidc_link_key`),
   KEY `idx_role` (`role`),
-  KEY `idx_is_active` (`is_active`)
+  KEY `idx_is_active` (`is_active`),
+  KEY `idx_users_customer` (`customer_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 SET @saved_cs_client     = @@character_set_client;
@@ -4013,4 +4017,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0084_c
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0085_php_security_check.sql', '8f933f0c29f073bf6e789771593f29e2870ca1504d63e90a87c99ab30512477e');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0086_push_when_ready.sql', 'c7122392ee4bf4b4398cb2ffaedd2b17ef3057b8d28c408e3e0a429fec7c796b');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0087_exposure_auto_off.sql', '960476bd9b2168eb87ef44da0c57473018bb658cf3246b54978a9d48024baabb');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0088_customer_logins.sql', 'b3baa9edd4db905a13ebbf3ff354af9af683926ed3474ea6fed1a15551cc6faf');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

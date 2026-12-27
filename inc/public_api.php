@@ -157,6 +157,12 @@ if (!function_exists('papi_token_create')) {
         if ($expiresDays !== null && ($expiresDays < 1 || $expiresDays > 730)) {
             return ['ok' => false, 'error' => 'Expiry must be between 1 and 730 days, or none.'];
         }
+        // Staff only: a customer account (msp.tenant_logins) never gets API access.
+        $r = db()->prepare('SELECT role FROM users WHERE id = ?');
+        $r->execute([$userId]);
+        if (!in_array($r->fetchColumn(), OPNMGR_ROLES, true)) {
+            return ['ok' => false, 'error' => 'API tokens are for staff accounts only.'];
+        }
         $c = db()->prepare('SELECT COUNT(*) FROM api_tokens WHERE user_id = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > NOW())');
         $c->execute([$userId]);
         if ((int)$c->fetchColumn() >= PAPI_MAX_TOKENS) {
@@ -359,6 +365,10 @@ if (!function_exists('papi_authenticate')) {
         if ((int)$row['is_active'] !== 1) {
             return $fail('token of an inactive user', $row);
         }
+        // Customer accounts (msp.tenant_logins) have no API access: a token of one is refused, never mapped to a role.
+        if (!in_array($row['role'], OPNMGR_ROLES, true)) {
+            return $fail('token of a customer or unknown-role account', $row);
+        }
 
         $n = papi_rate_hit('tok:' . (int)$row['id']);
         $limit = papi_rate_limit();
@@ -375,7 +385,7 @@ if (!function_exists('papi_authenticate')) {
             'ok'        => true,
             'status'    => 200,
             'user'      => ['id' => (int)$row['user_id'], 'username' => (string)$row['username'],
-                            'role' => in_array($row['role'], OPNMGR_ROLES, true) ? $row['role'] : 'readonly'],
+                            'role' => (string)$row['role']],
             'token'     => ['id' => (int)$row['id'], 'name' => (string)$row['name'], 'expires_at' => $row['expires_at'],
                             'scopes' => array_values(array_filter(explode(',', (string)$row['scopes'])))],
             'limit'     => $limit,

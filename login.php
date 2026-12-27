@@ -48,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($login_result) {
             $bfp->clear_attempts($username, $ip_address);
             error_log("LOGIN: Successful login - Username: {$username}, IP: {$ip_address}");
-            header('Location: /dashboard.php');
+            header('Location: ' . customer_portal_home_for($_SESSION['role'] ?? null));
             exit;
         } else {
             $attempt_result = $bfp->record_failed_attempt($username, $ip_address);

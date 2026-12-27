@@ -10,7 +10,8 @@
  * $_SESSION['user_id'] instead of requireLogin().
  *
  * Rules:
- *  - A gate is a call to require_permission() or requireAdmin(), or an
+ *  - A gate is a call to require_permission(), requireAdmin() or (customer
+ *    portal pages) customer_portal_require(), or an
  *    `if (!can(...))` / `if (!isAdmin())` guard whose block is flat and exits.
  *    A CLI-only guard (`if (PHP_SAPI !== 'cli') { ... exit; }` or
  *    opnmgr_block_direct_web_access()), a web-only gate (`if (PHP_SAPI !==
@@ -85,7 +86,9 @@ if (!function_exists('rg_analyze')) {
 
             if (is_array($t) && $t[0] === T_STRING && rg_next($toks, $i) === '('
                 && !rg_prev_is($toks, $i, [T_FUNCTION, T_OBJECT_OPERATOR, T_DOUBLE_COLON, T_NULLSAFE_OBJECT_OPERATOR])) {
-                if (in_array($t[1], ['require_permission', 'requireAdmin'], true)) {
+                // customer_portal_require() (msp.tenant_logins): the gate of the customer portal pages; it admits only
+                // a signed-in customer account, and inc/customer_portal.php keeps that account out of every other page.
+                if (in_array($t[1], ['require_permission', 'requireAdmin', 'customer_portal_require'], true)) {
                     $stack[count($stack) - 1] = true;
                     $gates[] = rg_call_text($toks, $i);
                 } elseif ($t[1] === 'authenticateAgentRequest') {

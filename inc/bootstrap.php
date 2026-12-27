@@ -129,6 +129,13 @@ require_once __DIR__ . '/permissions.php';
 require_once __DIR__ . '/scope.php';
 
 // ---------------------------------------------------------------------------
+// 6b2. Customer accounts (msp.tenant_logins): deny by default. A customer
+//      session reaches only the portal pages (inc/customer_portal.php); every
+//      other page, API and AJAX endpoint is refused here, before it runs.
+// ---------------------------------------------------------------------------
+customer_portal_guard();
+
+// ---------------------------------------------------------------------------
 // 6c. Where this installation lives (opnmgr_server_url / opnmgr_server_host)
 // ---------------------------------------------------------------------------
 require_once __DIR__ . '/server_identity.php';

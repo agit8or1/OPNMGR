@@ -1,0 +1,26 @@
+/* Customer portal (msp.tenant_logins): a top bar instead of the staff sidebar. Tokens only. */
+body.portal { background: var(--cs-color-bg-page); color: var(--cs-color-text-primary); min-height: 100vh; }
+.portal-header {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--cs-space-3);
+  padding: var(--cs-space-2) var(--cs-space-6); background: var(--cs-color-nav-bg); border-bottom: 1px solid var(--cs-color-nav-border);
+}
+.portal-brand { display: flex; align-items: center; gap: var(--cs-space-2); color: var(--cs-color-nav-text-strong); }
+.portal-brand-icon { color: var(--cs-color-nav-active-indicator); }
+.portal-logo { max-height: 28px; width: auto; }
+.portal-brand-name { font-weight: 600; }
+.portal-customer { color: var(--cs-color-nav-text-muted); font-size: var(--cs-font-size-sm); padding-left: var(--cs-space-2); border-left: 1px solid var(--cs-color-nav-border); }
+.portal-nav { display: flex; flex-wrap: wrap; gap: var(--cs-space-1); }
+.portal-nav a {
+  display: inline-flex; align-items: center; gap: var(--cs-space-1); padding: var(--cs-space-1) var(--cs-space-3);
+  border-radius: var(--cs-radius-md); color: var(--cs-color-nav-text); text-decoration: none; font-size: var(--cs-font-size-sm);
+}
+.portal-nav a:hover { background: var(--cs-color-nav-hover); color: var(--cs-color-nav-text-strong); }
+.portal-nav a:focus-visible { outline: 2px solid var(--cs-color-nav-focus); outline-offset: 1px; }
+.portal-nav a.active { background: var(--cs-color-nav-active-bg); color: var(--cs-color-nav-active-text); }
+.portal-main { max-width: 1200px; margin: 0 auto; padding: var(--cs-space-6); }
+.portal-footnote { margin-top: var(--cs-space-8); color: var(--cs-color-text-muted); font-size: var(--cs-font-size-sm); }
+.portal-frame { width: 100%; min-height: 70vh; border: 1px solid var(--cs-color-border-subtle); border-radius: var(--cs-radius-lg); background: var(--cs-color-bg-surface); }
+.portal-dl { display: grid; grid-template-columns: max-content 1fr; gap: var(--cs-space-2) var(--cs-space-6); margin: 0; }
+.portal-dl dt { color: var(--cs-color-text-muted); font-weight: 500; }
+.portal-dl dd { margin: 0; }
+.portal-narrow { max-width: 520px; }

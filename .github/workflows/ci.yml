@@ -1043,7 +1043,7 @@ jobs:
       # alert evaluator to a local Pushover stand-in (incident.legacy_alerts), the manager certificate page through
       # sudo and the shipped certbot wrapper (cert.manager_acme), and the installer against a real database it creates
       # and drops, opnsense_fw_test_install (install.installer, its own step below).
-      - name: Integration suites (AI models, OpenAI request, report AI summary, Pushover delivery, ACME page)
+      - name: Integration suites (AI models, OpenAI request, report AI summary, Pushover delivery, ACME page, customer portal)
         env:
           OPNMGR_TEST_MYSQL: mysql
         run: |
@@ -1052,6 +1052,9 @@ jobs:
           php tests/report_ai_cron_test.php
           php tests/pushover_delivery_test.php
           php tests/acme_page_test.php
+          # msp.tenant_logins: every web script refuses a customer session except the portal; cross-tenant ids 404;
+          # customer logins off = no sign-in; API tokens refused (docs/CUSTOMER_PORTAL.md).
+          php tests/customer_portal_test.php
       # Its own database: the suite creates and drops opnsense_fw_test_install (never the shared opnsense_fw_test).
       - name: Installer with a real database (install.installer)
         env:
