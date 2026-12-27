@@ -214,7 +214,7 @@ New findings fail CI; existing ones are recorded and should only go down.
 | PHPStan | `phpstan-baseline.neon`, **0** (176 in 3.94.0, 153 in 3.98.0) | Empty. The 153 were fixed in the code, not suppressed: same-named global helpers in different scripts (`check`, `checkin`, `fw`, `mkfw`, `row`, `campaign`, `session_as`, `log_message`) renamed per file, two `integration_emit` test stubs given the real `?string` signature, unused closure `use` variables removed, redundant `empty()`/`??`/`isset()` on always-set variables simplified, and "might not be defined" variables initialised or declared. One was a real bug: `fail2ban.php` tested `empty($fbin)`, a constant path, so a host without the wrapper never showed its "not found" warning (regression test in `tests/design_system_test.php`). The level was then raised from 1 to 2 after its 8 further findings were fixed. One verified false positive carries a narrow inline ignore with its reason: `$http_response_header` in `tests/clean_install_enrollment_test.php` is unset when a connection fails. |
 | ShellCheck | `scripts/ci/shellcheck-baseline.json`, **0** (172 until 3.110.0) | Empty: the 172 `agent.sh` findings (SC2046, SC2155) were fixed in agent 1.9.2 (3.110.0, roadmap `agent.shell_quality`), so any finding fails CI. Measured 2026-12-15 with ShellCheck 0.10.0: 19 scripts, 0 findings. |
 | ESLint | none | The tree is clean. |
-| Gitleaks | 3 line shapes, 4 exact PHP expressions, 1 fingerprint | See [secret scanning](#secret-scanning). Tracked tree clean on 2026-12-15 (Gitleaks 8.30.1). |
+| Gitleaks | 3 line shapes, 4 exact PHP expressions, 2 fingerprints | See [secret scanning](#secret-scanning). Tracked tree clean on 2026-12-15 (Gitleaks 8.30.1). |
 | Dependency advisories | none | 2026-12-15: `composer audit` no advisories (3 packages), `npm audit` 0 vulnerabilities (111 packages), `npm audit signatures` all registry signatures verified. |
 
 **Reviewed raise (3.136.0, 2026-12-20): `inc/version.php getChangelogEntries`, 2,795 → 2,936 lines.** The function is
@@ -290,6 +290,13 @@ recorded here only by shape:
 | `lib/agit8or-connect/PIN.json` | 5 | SHA-256 hashes of vendored files (`Keys.php`, `Tokens.php`, ...) | Allowlisted by line shape: `"<path>.<ext>": "<64 hex>"` |
 | `tests/ai_redaction_test.php:32` | 1 | Private-key rule on a decoded `<prv>` stub in a sample `config.xml`: 36 base64 characters (27 bytes), too short to hold any key | Fingerprint in `.gitleaksignore` (it fails again if the line moves) |
 | `tests/` (5 files) | 6 | Synthetic tokens used to test redaction and integration secrets | `gitleaks:allow` on the line |
+
+### Review of the 2026-12-27 finding (3.149.0)
+
+One `generic-api-key` match in the history of pull request #180: commit `31e0d28`, `tests/m0nitor_connector_test.php:215`,
+a synthetic m0nitor inbound HMAC secret for the Python interoperability vector, used only against the test database
+and never configured anywhere. A later commit on the same branch replaced it with `str_repeat('a', 32)`, so the tree
+is clean; the history match is pinned in `.gitleaksignore` by its commit-specific fingerprint.
 
 ### Review of the 2026-12-14 findings (3.117.0)
 

@@ -3,3 +3,7 @@
 
 # Synthetic <prv> stub in the sample config.xml of the AI redaction test (36 base64 characters, no key material).
 tests/ai_redaction_test.php:private-key:32
+
+# Synthetic m0nitor inbound secret in the first commit of the m0nitor connector test (Python HMAC interoperability
+# vector, test database only); replaced by str_repeat('a', 32) on the same branch. History-only, so pinned by commit.
+31e0d286bd411c2a68927ea248f8bc276198e907:tests/m0nitor_connector_test.php:generic-api-key:215
