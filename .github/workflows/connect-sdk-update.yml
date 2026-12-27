@@ -55,7 +55,7 @@ jobs:
           python3 .github/connect-sdk-candidate.py verify "$d" "$tag"
           printf 'Verified Connect candidate %s (%s); human-reviewed PR required. No installation performed.\n' "$tag" "$source" >> "$GITHUB_STEP_SUMMARY"
       - name: Retain verified candidate for review
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: connect-sdk-candidate
           path: ${{ runner.temp }}/connect-candidate/
