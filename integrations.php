@@ -115,6 +115,7 @@ include __DIR__ . '/inc/header.php';
                         <?php endif; ?>
                     </td>
                     <td class="text-end text-nowrap">
+                        <?php if ($d['type'] === 'm0nitor'): ?><a class="btn btn-sm btn-outline-primary" href="/integration_m0nitor.php?destination=<?php echo (int)$d['id']; ?>">Firewalls &amp; findings</a><?php endif; ?>
                         <?php if ($canManage): ?>
                             <a class="btn btn-sm btn-outline-secondary" href="?edit=<?php echo (int)$d['id']; ?>">Edit</a>
                             <form method="post" class="d-inline" data-confirm="Send a clearly labelled TEST message to this destination now?">
@@ -161,6 +162,10 @@ include __DIR__ . '/inc/header.php';
                     <select aria-label="If the endpoint address changes" name="ip_change_policy" class="form-select"><option value="warn" <?php echo ($edit['ip_change_policy'] ?? 'warn') === 'warn' ? 'selected' : ''; ?>>Warn and continue</option><option value="block" <?php echo ($edit['ip_change_policy'] ?? '') === 'block' ? 'selected' : ''; ?>>Hold until accepted</option></select></div>
                 <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" name="allow_internal" value="1" id="ai" <?php echo !empty($edit['allow_internal']) ? 'checked' : ''; ?>>
                     <label class="form-check-label" for="ai">Allow internal endpoint (private, loopback or link-local addresses; plain http). Only for an internal helpdesk you trust.</label></div></div>
+
+                <?php if ($formType === 'm0nitor'): ?>
+                <div class="col-12"><div class="form-text">m0nitor sends findings to <code><?php echo htmlspecialchars(rtrim($serverUrl, '/') . '/api/m0nitor_inbound.php?destination=' . (int)($edit['id'] ?? 0), ENT_QUOTES, 'UTF-8'); ?></code> (after saving, the id is filled in). Link firewalls on the destination's <em>Firewalls &amp; findings</em> page. Allow internal endpoint is needed when m0nitor runs on a private address.</div></div>
+                <?php endif; ?>
 
                 <?php if ($formType === 'ticket_webhook'): ?>
                 <div class="col-12"><hr><h2 class="h6 mb-0">Ticket policy</h2></div>
