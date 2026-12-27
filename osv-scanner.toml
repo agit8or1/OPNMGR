@@ -1,0 +1,8 @@
+# OSV-Scanner exceptions (CI "OSV-Scanner" step). Each one is reviewed and recorded in docs/CODE_ASSURANCE.md
+# ("Remaining exceptions") with its owner, compensating controls and fix plan, and expires: tests/sso_saml_test.php
+# fails once effectiveUntil has passed, so it is reviewed again rather than forgotten.
+
+[[IgnoredVulns]]
+id = "GHSA-c6f7-963g-57x7"
+effectiveUntil = 2027-01-26T00:00:00Z
+reason = "robrichards/xmlseclibs 4.0.2 (via onelogin/php-saml 4.6.0): CPU exhaustion from an oversized RSAKeyValue. Fixed only in 5.0.3 (PHP >= 8.3, not supported by php-saml 4.x). inc/sso_saml.php refuses any response whose KeyInfo holds anything but a KeyName or a configured certificate before php-saml parses it, so no key from a message is ever parsed; SAML is off by default. Owner agit8or1."

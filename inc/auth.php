@@ -300,13 +300,13 @@ function mfa_enrolment_required(): bool {
         return false;
     }
 
-    // A single sign-on session whose ID token asserted multi-factor sign-in (amr contains "mfa") satisfies the
-    // requirement, but only while the administrator still has single sign-on configured to accept that
-    // (sso_oidc_mfa_mode = idp_amr, docs/SSO.md). The default mode keeps requiring local TOTP.
+    // A single sign-on session whose identity provider asserted multi-factor sign-in (OpenID Connect: amr contains
+    // "mfa"; SAML: an accepted AuthnContextClassRef) satisfies the requirement, but only while that method is still
+    // configured to accept it (sso_oidc_mfa_mode = idp_amr, sso_saml_mfa_mode = idp_authn_context, docs/SSO.md).
+    // The default modes keep requiring local TOTP.
     if (!empty($_SESSION['mfa_via_idp'])) {
-        require_once __DIR__ . '/sso_oidc.php';
-        $sso = sso_oidc_config();
-        if ($sso['enabled'] && $sso['mfa_mode'] === 'idp_amr') {
+        require_once __DIR__ . '/sso_accounts.php';
+        if (sso_session_idp_mfa_accepted()) {
             return false;
         }
     }
@@ -459,12 +459,12 @@ function login($username, $password) {
         return false;
     }
 
-    // Single sign-on with local sign-in turned off (security.sso): the password is refused for everyone but
-    // administrators, who always keep local sign-in as the break-glass path. Checked after the password, like
-    // is_active, so the answer reveals nothing to someone who does not know it.
+    // Single sign-on, LDAP or SAML with local sign-in turned off (security.sso, security.sso_saml_ldap): the password
+    // is refused for everyone but administrators, who always keep local sign-in as the break-glass path. Checked after
+    // the password, like is_active, so the answer reveals nothing to someone who does not know it.
     if ($passwordOk) {
-        require_once __DIR__ . '/sso_oidc.php';
-        if (!sso_oidc_local_login_permitted($user)) {
+        require_once __DIR__ . '/sso_accounts.php';
+        if (!sso_local_login_permitted($user)) {
             if (function_exists('audit_log')) {
                 audit_log('auth.login', [
                     'success'     => false,

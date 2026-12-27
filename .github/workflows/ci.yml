@@ -346,7 +346,7 @@ jobs:
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.3'
-          extensions: pdo_mysql, sodium, openssl, xml, xmlwriter, gd
+          extensions: pdo_mysql, sodium, openssl, xml, xmlwriter, gd, ldap
           coverage: none
 
       # The application needs its Composer dependencies at runtime - the
@@ -460,6 +460,16 @@ jobs:
       # RFC 7515 vectors, claim checks, state/PKCE/replay, linking, disabled accounts, break-glass local sign-in).
       - name: Single sign-on (OIDC) suite
         run: php tests/sso_oidc_test.php
+
+      # security.sso_saml_ldap: LDAP / Active Directory sign-in against a simulated directory (transport seam: TLS
+      # policy, empty-password refusal, filter escaping, entry count, groups, disabled accounts, lockout), and SAML 2.0
+      # against a throwaway IdP whose responses are signed with xmlseclibs (unsigned, wrong key, tampered, expired,
+      # audience, InResponseTo, replay and XSW variants refused; KeyInfo never a source of keys).
+      - name: Single sign-on (LDAP) suite
+        run: php tests/sso_ldap_test.php
+
+      - name: Single sign-on (SAML) suite
+        run: php tests/sso_saml_test.php
 
       # A gated page that emits the header first cannot redirect, so its access
       # decision degrades into a 200 carrying a truncated page.
@@ -1269,7 +1279,7 @@ jobs:
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.3'
-          extensions: pdo_mysql, sodium, openssl, xml, xmlwriter, gd
+          extensions: pdo_mysql, sodium, openssl, xml, xmlwriter, gd, ldap
           coverage: pcov
 
       - name: Install Composer dependencies
@@ -1343,6 +1353,10 @@ jobs:
         with:
           fail-on-severity: low
           fail-on-scopes: runtime, development, unknown
+          # One reviewed exception with an expiry (docs/CODE_ASSURANCE.md "Remaining exceptions", osv-scanner.toml,
+          # composer.json audit.ignore): robrichards/xmlseclibs 4.0.2 under onelogin/php-saml; unreachable because
+          # inc/sso_saml.php refuses any KeyInfo key material but the configured certificate before php-saml runs.
+          allow-ghsas: GHSA-c6f7-963g-57x7
           license-check: false
           show-openssf-scorecard: false
           comment-summary-in-pr: never

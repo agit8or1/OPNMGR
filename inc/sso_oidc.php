@@ -823,36 +823,8 @@ if (!function_exists('sso_oidc_begin')) {
      */
     function sso_oidc_start_session(array $user, bool $idpMfa): void
     {
-        if (session_status() === PHP_SESSION_ACTIVE) {
-            session_regenerate_id(true);
-        }
-        unset($_SESSION['pending_2fa_user_id'], $_SESSION['pending_2fa_started'], $_SESSION['pending_2fa_ip'],
-              $_SESSION['pending_2fa_tries'], $_SESSION['pending_2fa_via']);
-        $now = time();
-        $_SESSION['user_id'] = $user['id'];
-        $_SESSION['username'] = $user['username'];
-        $_SESSION['role'] = $user['role'];
-        $_SESSION['session_version'] = (int)($user['session_version'] ?? 0);
-        $_SESSION['login_time'] = $now;
-        $_SESSION['created_at'] = $now;
-        $_SESSION['last_activity'] = $now;
-        $_SESSION['last_regenerated'] = $now;
-        $_SESSION['ip_address'] = $_SERVER['REMOTE_ADDR'] ?? '';
-        $_SESSION['user_agent'] = (string)($_SERVER['HTTP_USER_AGENT'] ?? '');
-        $_SESSION['auth_method'] = 'oidc';
-        if ($idpMfa) {
-            $_SESSION['mfa_via_idp'] = true;
-        } else {
-            unset($_SESSION['mfa_via_idp']);
-        }
-        try {
-            db()->prepare('UPDATE users SET last_login = NOW() WHERE id = ?')->execute([$user['id']]);
-        } catch (Throwable $e) {
-            // non-fatal
-        }
-        if (function_exists('auth_sync_session')) {
-            auth_sync_session(true);
-        }
+        require_once __DIR__ . '/sso_accounts.php';
+        sso_start_session($user, 'oidc', $idpMfa);
     }
 
     function sso_oidc_audit_failure(string $code, string $why, ?int $userId = null): void
