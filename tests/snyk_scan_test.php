@@ -330,6 +330,21 @@ T::eq(1, substr_count($envNow, 'SNYK_TOKEN='), 'replacing, not appending to, an 
 T::ok(!str_contains($stubLog(), $newToken), 'and is not passed to any command (sudo snyk config set removed)');
 if ($envBefore !== null) { file_put_contents($envFile, $envBefore); }
 
+// Never launch a privileged installer without both authorization and CSRF.
+foreach (['install_snyk', 'update_snyk'] as $operation) {
+    foreach ([[$tech, $csrf], [$ro, $csrf], [$admin, 'wrong']] as [$session, $token]) {
+        call_endpoint('security_scan.php', ['method' => 'POST', 'session' => $session,
+            'post' => ['csrf' => $token, 'action' => $operation]]);
+        T::ok(!str_contains($stubLog(), 'SUDO:'), 'unauthorized installer request cannot reach sudo');
+    }
+    $r = call_endpoint('security_scan.php', ['method' => 'POST', 'session' => $admin,
+        'post' => ['csrf' => $csrf, 'action' => $operation]]);
+    $invocation = $stubLog();
+    T::ok(str_contains($invocation, 'SUDO:-n ' . TEST_ROOT . '/scripts/install_snyk.sh') &&
+        !str_contains($invocation, 'SUDO:npm'), 'install and update both use the same pinned installer');
+    T::ok(str_contains($r['body'], 'Snyk installation failed.'), 'a refused installation is never reported as successful');
+}
+
 // No scan type selected.
 $r = call_endpoint('security_scan.php', ['method' => 'POST', 'session' => $admin, 'post' => ['csrf' => $csrf, 'action' => 'run_selected_scans']]);
 T::ok(str_contains($r['body'], 'Please select at least one scan type'), 'no scan type selected: refused with a message');

@@ -51,6 +51,14 @@ if (db()) {
 // ---------------------------------------------------------------------------
 $config_message = '';
 $config_status = '';
+$install_script = __DIR__ . '/scripts/install_snyk.sh';
+$installer = is_readable($install_script) ? (string)file_get_contents($install_script) : '';
+$reviewed_version = preg_match('/^readonly version=([0-9]+\.[0-9]+\.[0-9]+)$/m', $installer, $pin) ? $pin[1] : '';
+
+function snyk_can_upgrade(string $installed, string $reviewed): bool {
+    return $reviewed !== '' && preg_match('/^[0-9]+\.[0-9]+\.[0-9]+$/D', $installed) === 1
+        && version_compare($installed, $reviewed, '<');
+}
 
 // Show success message after API key save redirect
 if (isset($_GET['saved']) && $_GET['saved'] == '1') {
@@ -98,53 +106,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !csrf_verify($_POST['csrf'] ?? ''))
             break;
 
         case 'install_snyk':
-            $install_script = __DIR__ . '/scripts/install_snyk.sh';
-            $log_file = '/tmp/snyk_install.log';
-
-            exec('sudo ' . escapeshellarg($install_script) . ' 2>&1', $output, $return_code);
-
-            if ($return_code === 0) {
-                $config_message = '<strong>Installation successful!</strong><br><br>';
-                if (file_exists($log_file)) {
-                    $log_content = file_get_contents($log_file);
-                    $config_message .= '<div class="alert alert-info code-pre">';
-                    $config_message .= htmlspecialchars($log_content);
-                    $config_message .= '</div>';
-                }
-                $config_message .= '<strong>Node.js, npm, and Snyk are now installed!</strong><br>';
-                $config_message .= 'Please configure your API key below to start scanning.';
-                $config_status = 'success';
-            } else {
-                $config_message = '<strong>Installation failed.</strong><br><br>';
-                if (!empty($output)) {
-                    $config_message .= 'Error output:<br>';
-                    $config_message .= '<div class="alert alert-danger code-pre">';
-                    $config_message .= htmlspecialchars(implode("\n", $output));
-                    $config_message .= '</div>';
-                }
-                if (file_exists($log_file)) {
-                    $log_content = file_get_contents($log_file);
-                    $config_message .= 'Installation log:<br>';
-                    $config_message .= '<div class="alert alert-warning code-pre">';
-                    $config_message .= htmlspecialchars($log_content);
-                    $config_message .= '</div>';
-                }
-                $config_message .= 'If the issue persists, you can manually run:<br>';
-                $config_message .= '<code>sudo ' . htmlspecialchars($install_script) . '</code>';
-                $config_status = 'danger';
-            }
-            break;
-
         case 'update_snyk':
-            exec('sudo npm update -g snyk 2>&1', $output, $return_code);
-            if ($return_code === 0) {
-                $config_message = '<strong>Snyk updated successfully!</strong>';
+            // Do not overwrite an unknown or newer CLI, even on a direct POST.
+            $installed = trim((string)exec('command -v snyk 2>/dev/null'));
+            if ($reviewed_version === '' || ($installed !== '' &&
+                !snyk_can_upgrade(trim((string)exec('snyk --version 2>/dev/null')), $reviewed_version))) {
+                $config_message = 'No verified upgrade is available for this installation.';
+                $config_status = 'warning';
+                break;
+            }
+            exec('sudo -n ' . escapeshellarg($install_script) . ' 2>&1', $output, $return_code);
+            if ($return_code === 0 && trim((string)exec('snyk --version 2>/dev/null')) === $reviewed_version) {
+                $config_message = 'Installed the verified Snyk CLI. Check your API key below before scanning.';
                 $config_status = 'success';
             } else {
-                $config_message = '<strong>Snyk update failed.</strong><br>';
-                $config_message .= '<div class="alert alert-danger mt-2 code-pre">';
-                $config_message .= htmlspecialchars(implode("\n", $output));
-                $config_message .= '</div>';
+                $config_message = 'Snyk installation failed. An administrator can check the installer on the server.';
                 $config_status = 'danger';
             }
             break;
@@ -215,16 +191,8 @@ if ($snyk_available) {
         }
     }
 
-    // Only check for updates if explicitly requested
     if (isset($_GET['check_updates'])) {
-        exec('npm outdated -g snyk --json 2>&1', $outdated_output);
-        $outdated_json = implode("\n", $outdated_output);
-        if (!empty($outdated_json) && $outdated_json !== '{}') {
-            $outdated_data = json_decode($outdated_json, true);
-            if (isset($outdated_data['snyk'])) {
-                $snyk_update_available = true;
-            }
-        }
+        $snyk_update_available = snyk_can_upgrade($snyk_version, $reviewed_version);
     }
 }
 
@@ -400,7 +368,7 @@ include __DIR__ . '/inc/header.php';
                     <h2 class="section-title mb-0"><i class="fas fa-cog me-2"></i>Snyk Configuration</h2>
                     <?php if ($snyk_available && !$snyk_update_available && !isset($_GET['check_updates'])): ?>
                         <a href="?check_updates=1" class="btn btn-sm btn-outline-secondary text-xs">
-                            <i class="fas fa-sync-alt me-1"></i>Check for Updates
+                            <i class="fas fa-sync-alt me-1"></i>Check for verified updates
                         </a>
                     <?php endif; ?>
                 </div>
@@ -452,7 +420,7 @@ include __DIR__ . '/inc/header.php';
                                     <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES); ?>">
                                     <input type="hidden" name="action" value="update_snyk">
                                     <button type="submit" class="btn btn-warning btn-sm w-100">
-                                        <i class="fas fa-arrow-up me-2"></i>Update Snyk to Latest
+                                        <i class="fas fa-arrow-up me-2"></i>Install verified Snyk update
                                     </button>
                                 </form>
                             <?php endif; ?>
@@ -470,7 +438,7 @@ include __DIR__ . '/inc/header.php';
                                         <i class="fas fa-download me-2"></i>Install Snyk Now
                                     </button>
                                 </form>
-                                <small class="text-muted d-block mt-2">This will automatically install Node.js, npm, and Snyk if needed.</small>
+                                <small class="text-muted d-block mt-2">Installs the verified Snyk CLI for Linux x86-64 or ARM64. Missing Node.js and npm packages use the system package manager.</small>
                             <?php else: ?>
                                 <form method="post">
                                     <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES); ?>">

@@ -2,9 +2,15 @@
 
 All notable changes to OPNManager are documented here.
 
-**Last Updated**: December 26, 2026
+**Last Updated**: December 27, 2026
 
 ---
+
+## Version 3.148.8
+**Released**: December 27, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.8
+
+### Fixed
+- Install and update the reviewed Linux Snyk CLI through one checksum-verified path. Use the system package manager for missing Node.js and npm packages.
 
 ## Version 3.148.7
 **Released**: December 26, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.8
