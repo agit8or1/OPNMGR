@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.144.0.
+-- Generated from the reference installation for OPNManager v3.148.8.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -2103,7 +2103,7 @@ CREATE TABLE IF NOT EXISTS `integration_delivery_attempts` (
 CREATE TABLE IF NOT EXISTS `integration_destinations` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `name` varchar(100) NOT NULL,
-  `type` enum('email','webhook','slack','teams','ticket_webhook','agit8or_connect') NOT NULL,
+  `type` enum('email','webhook','slack','teams','ticket_webhook','agit8or_connect','m0nitor') NOT NULL,
   `enabled` tinyint(1) NOT NULL DEFAULT 1,
   `customer_id` int(11) DEFAULT NULL COMMENT 'NULL = global; scoped staff see only their customers',
   `config_json` text DEFAULT NULL COMMENT 'Non-secret settings (JSON)',
@@ -2333,6 +2333,48 @@ CREATE TABLE IF NOT EXISTS `login_attempts` (
   KEY `idx_locked_until` (`locked_until`),
   KEY `idx_ip_address` (`ip_address`),
   KEY `idx_username` (`username`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `m0nitor_findings` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `destination_id` int(11) NOT NULL,
+  `finding_id` bigint(20) NOT NULL COMMENT 'm0nitor alert id',
+  `firewall_id` int(11) DEFAULT NULL,
+  `customer_id` int(11) DEFAULT NULL,
+  `incident_id` bigint(20) DEFAULT NULL,
+  `state` enum('open','resolved','unmatched','muted') NOT NULL,
+  `rule` varchar(64) DEFAULT NULL,
+  `asset` varchar(191) DEFAULT NULL,
+  `severity` varchar(16) DEFAULT NULL COMMENT 'as m0nitor sent it',
+  `confidence` varchar(16) DEFAULT NULL,
+  `title` varchar(255) NOT NULL,
+  `link` varchar(512) DEFAULT NULL,
+  `match_reason` varchar(191) DEFAULT NULL,
+  `first_received_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `last_received_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `resolved_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_dest_finding` (`destination_id`,`finding_id`),
+  KEY `idx_firewall` (`firewall_id`),
+  KEY `idx_dest_received` (`destination_id`,`last_received_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `m0nitor_firewall_links` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `destination_id` int(11) NOT NULL,
+  `firewall_id` int(11) NOT NULL,
+  `site_id` varchar(64) DEFAULT NULL COMMENT 'm0nitor site id, for the deep link (/netmon/?site=<id>)',
+  `match_values` text DEFAULT NULL COMMENT 'one m0nitor asset value or CIDR per line',
+  `created_by` varchar(64) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_dest_fw` (`destination_id`,`firewall_id`),
+  KEY `idx_firewall` (`firewall_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -4013,4 +4055,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0084_c
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0085_php_security_check.sql', '8f933f0c29f073bf6e789771593f29e2870ca1504d63e90a87c99ab30512477e');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0086_push_when_ready.sql', 'c7122392ee4bf4b4398cb2ffaedd2b17ef3057b8d28c408e3e0a429fec7c796b');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0087_exposure_auto_off.sql', '960476bd9b2168eb87ef44da0c57473018bb658cf3246b54978a9d48024baabb');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0088_m0nitor_connector.sql', '9eef3480f5da2903221386417f3af441bee73195b2baf3decc1921039ce72af5');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

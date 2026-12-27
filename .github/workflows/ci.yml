@@ -983,10 +983,12 @@ jobs:
           php tests/report_pdf_test.php
           php tests/report_web_test.php
 
-      - name: Integration suites (outbox, webhooks, ticket sync)
+      # m0nitor connector (integ.m0nitor): signed findings in, healthz test and firewall links out, against a local stand-in.
+      - name: Integration suites (outbox, webhooks, ticket sync, m0nitor connector)
         run: |
           php tests/integration_pipeline_test.php
           php tests/integration_tickets_test.php
+          php tests/m0nitor_connector_test.php
 
       # Integration screens and cron jobs end to end: role, CSRF and customer scope on every page and action, secret
       # masking, validation, delivery retries and dead letters, endpoint-address acceptance, the status poller.

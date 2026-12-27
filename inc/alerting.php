@@ -63,6 +63,8 @@ if (!defined('ALERT_TYPES')) {
         'security.vulnerable_packages' => ['severity' => 'warning', 'label' => 'Vulnerable packages installed'],
         // 3.131.0: opt-in, threshold = number of reported CVEs in the CISA Known Exploited Vulnerabilities catalog.
         'security.known_exploited' => ['severity' => 'critical', 'label' => 'Known exploited vulnerability installed'],
+        // integ.m0nitor: a finding received from a linked m0nitor (inc/integrations/m0nitor.php); severity follows the finding.
+        'm0nitor.finding'        => ['severity' => 'warning',  'label' => 'm0nitor finding'],
     ]);
 }
 
