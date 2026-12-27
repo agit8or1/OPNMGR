@@ -22,23 +22,11 @@ require_once __DIR__ . '/bootstrap.php';
 
 $root = rtrim(TEST_ROOT, '/');
 $page = $root . '/twofactor_setup.php';
-$src  = (string) file_get_contents($page);
+$src  = (string) file_get_contents($page) . (string) file_get_contents($root . '/inc/twofactor_enrol.php');
 
-// Load the helpers in the same compile-time context the page gives them, so
-// the BaconQrCode `use` aliases resolve exactly as they do in production.
-$uses = [];
-preg_match_all('/^use BaconQrCode\\\\[^\n]+;$/m', $src, $uses);
-$fns = [];
-foreach (['base32Encode', 'totpSecretForApp', 'generateQRCodeUrl', 'render2FAQrSvg', 'verify2FACode'] as $fn) {
-    if (preg_match('/\nfunction ' . $fn . '\(.*?\n}\n/s', $src, $m)) {
-        $fns[] = $m[0];
-    }
-}
-$harness = tempnam(sys_get_temp_dir(), 'twofa') . '.php';
-file_put_contents($harness, "<?php\nrequire '{$root}/vendor/autoload.php';\n"
-    . implode("\n", $uses[0]) . "\n" . implode("\n", $fns));
-require $harness;
-@unlink($harness);
+// The helpers live in inc/twofactor_enrol.php (shared with the customer portal's account page); load them as the
+// page does.
+require $root . '/inc/twofactor_enrol.php';
 
 // ---------------------------------------------------------------------------
 T::group('Base32 encoding');
@@ -102,7 +90,7 @@ T::eq(0, preg_match('/<image\b|(?:src|href|xlink:href)\s*=\s*["\']https?:/i', $h
       'the rendered QR loads nothing over the network');
 T::ok(!str_contains($html, 'qrserver'), 'the rendered QR does not touch a QR service');
 
-foreach ([$page, $root . '/inc/header.php'] as $f) {
+foreach ([$page, $root . '/inc/twofactor_enrol.php', $root . '/inc/header.php'] as $f) {
     $body = (string) preg_replace(['~//[^\n]*~', '~/\*.*?\*/~s'], '', (string) file_get_contents($f));
     T::ok(!str_contains($body, 'qrserver.com'),
           basename($f) . ' does not reference a third-party QR service');
@@ -142,7 +130,7 @@ db()->prepare('UPDATE users SET totp_last_counter = NULL WHERE id = ?')->execute
 $pdo = db(); $results = [];
 foreach ([1, 2] as $i) { $results[] = auth_totp_consume($uid, $secret, $codeAt($now + 60), $now + 60); }
 T::eq([true, false], $results, 'two attempts with one code: exactly one succeeds (the check and the record are one UPDATE)');
-$setup = (string)file_get_contents(TEST_ROOT . '/twofactor_setup.php');
+$setup = (string)file_get_contents(TEST_ROOT . '/twofactor_setup.php') . (string)file_get_contents(TEST_ROOT . '/inc/twofactor_enrol.php');
 $verify = (string)file_get_contents(TEST_ROOT . '/verify2fa.php');
 T::ok(str_contains($verify, 'auth_totp_consume(') && !str_contains($verify, 'TwoFactorAuth::verifyStored('), 'login consumes the code');
 T::ok(str_contains($setup, 'auth_totp_consume((int)$userId, $stored, $code)'), 'disabling two-factor consumes the code');

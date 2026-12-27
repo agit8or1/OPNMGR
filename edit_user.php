@@ -17,6 +17,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $last_name = trim($_POST['last_name'] ?? '');
     $email = trim($_POST['email'] ?? '');
     $role = sanitize_role($_POST['role'] ?? null);
+    // A customer account keeps its role (msp.tenant_logins); its one customer is users.customer_id, not a scope.
+    $cur = db()->prepare('SELECT role FROM users WHERE id = ?');
+    $cur->execute([$id]);
+    if ($cur->fetchColumn() === 'customer') { $role = 'customer'; }
     $alert_levels = $_POST['alert_levels'] ?? [];
     $alert_levels_value = !empty($alert_levels) ? implode(',', $alert_levels) : 'warning,critical';
     $stmt = db()->prepare('UPDATE users SET first_name = :fn, last_name = :ln, email = :em, role = :r, alert_levels = :al WHERE id = :id');

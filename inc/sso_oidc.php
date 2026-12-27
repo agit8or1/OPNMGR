@@ -715,13 +715,15 @@ if (!function_exists('sso_oidc_begin')) {
             }
         }
 
-        $s = db()->prepare('SELECT * FROM users WHERE oidc_link_key = ?');
+        // Staff accounts only (msp.tenant_logins): a customer account is never found here, so it is never signed in,
+        // linked by e-mail or changed by role sync.
+        $s = db()->prepare("SELECT * FROM users WHERE oidc_link_key = ? AND role <> 'customer'");
         $s->execute([$key]);
         $user = $s->fetch(PDO::FETCH_ASSOC) ?: null;
         $via = 'linked';
 
         if ($user === null && $cfg['link_by_email'] && $emailOk) {
-            $s = db()->prepare('SELECT * FROM users WHERE LOWER(email) = ?');
+            $s = db()->prepare("SELECT * FROM users WHERE LOWER(email) = ? AND role <> 'customer'");
             $s->execute([$email]);
             $rows = $s->fetchAll(PDO::FETCH_ASSOC);
             if (count($rows) > 1) {
@@ -871,7 +873,9 @@ if (!function_exists('sso_oidc_begin')) {
      */
     function sso_oidc_local_login_permitted(array $user, ?array $cfg = null): bool
     {
-        if (($user['role'] ?? '') === 'admin') {
+        // Administrators keep local sign-in as the break-glass path; customer accounts (msp.tenant_logins) have only
+        // local sign-in, as single sign-on is for staff.
+        if (in_array($user['role'] ?? '', ['admin', 'customer'], true)) {
             return true;
         }
         $cfg ??= sso_oidc_config();
