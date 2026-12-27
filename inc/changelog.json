@@ -1,5 +1,14 @@
 [
     {
+        "version": "3.148.8",
+        "date": "2026-12-27",
+        "type": "patch",
+        "title": "Verified Snyk CLI installation",
+        "changes": [
+            "FIX: Install and update the reviewed Linux Snyk CLI through one checksum-verified path. Use the system package manager for missing Node.js and npm packages."
+        ]
+    },
+    {
         "version": "3.148.7",
         "date": "2026-12-26",
         "type": "patch",

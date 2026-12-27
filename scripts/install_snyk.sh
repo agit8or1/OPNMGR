@@ -1,62 +1,44 @@
 #!/bin/bash
-# Auto-install Node.js, npm, and Snyk
-# This script must be run with sudo privileges
+# Install the reviewed standalone Snyk build. Keep Node and npm for project analysis.
+set -euo pipefail
+umask 022
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+readonly version=1.1310.0
+readonly bindir=/usr/local/bin
 
-set -e
+# Digests from the corresponding assets of https://github.com/snyk/cli/releases/tag/v1.1310.0
+case "$(uname -m)" in
+    x86_64|amd64)
+        asset=snyk-linux
+        digest=a7ce3733bf7f46264ba1981dc7985fb50d6cda5dfd37d35ed774f7924af4854d
+        ;;
+    aarch64|arm64)
+        asset=snyk-linux-arm64
+        digest=fd7f15ac4bd466e76378d0fdea4e10f05e70446c7f7781cec4abd2602108b09f
+        ;;
+    *) echo "No verified Snyk build for this architecture." >&2; exit 1 ;;
+esac
 
-LOG_FILE="/tmp/snyk_install.log"
+# Keep the download private and the final rename on the same filesystem.
+stage=$(mktemp -d "$bindir/.opnmgr-snyk.XXXXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+url="https://github.com/snyk/cli/releases/download/v$version/$asset"
+curl -q --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+    --connect-timeout 15 --max-time 300 --output "$stage/snyk" "$url"
+printf '%s  %s\n' "$digest" "$stage/snyk" | sha256sum --check --status || {
+    echo "Snyk download did not match the pinned SHA-256." >&2
+    exit 1
+}
 
-echo "Starting Node.js and Snyk installation..." > "$LOG_FILE"
-echo "Timestamp: $(date)" >> "$LOG_FILE"
-echo "" >> "$LOG_FILE"
-
-# Check if already installed
-if command -v node &> /dev/null && command -v npm &> /dev/null && command -v snyk &> /dev/null; then
-    echo "Node.js, npm, and Snyk are already installed." | tee -a "$LOG_FILE"
-    node --version | tee -a "$LOG_FILE"
-    npm --version | tee -a "$LOG_FILE"
-    snyk --version | tee -a "$LOG_FILE"
-    exit 0
-fi
-
-# Install Node.js and npm if not present
-if ! command -v node &> /dev/null || ! command -v npm &> /dev/null; then
-    echo "Installing Node.js and npm..." | tee -a "$LOG_FILE"
-
-    # Add NodeSource repository
-    curl -fsSL https://deb.nodesource.com/setup_lts.x | bash - >> "$LOG_FILE" 2>&1
-
-    # Install nodejs (includes npm)
-    apt-get install -y nodejs >> "$LOG_FILE" 2>&1
-
-    if [ $? -eq 0 ]; then
-        echo "Node.js and npm installed successfully!" | tee -a "$LOG_FILE"
-        node --version | tee -a "$LOG_FILE"
-        npm --version | tee -a "$LOG_FILE"
-    else
-        echo "Failed to install Node.js/npm" | tee -a "$LOG_FILE"
+# Use the system's signed package sources. Never execute a remote setup script.
+if ! command -v node >/dev/null || ! command -v npm >/dev/null; then
+    DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y nodejs npm
+    if ! command -v node >/dev/null || ! command -v npm >/dev/null; then
+        echo "Node.js and npm are required." >&2
         exit 1
     fi
 fi
 
-# Install Snyk globally
-if ! command -v snyk &> /dev/null; then
-    echo "Installing Snyk..." | tee -a "$LOG_FILE"
-    npm install -g snyk >> "$LOG_FILE" 2>&1
-
-    if [ $? -eq 0 ]; then
-        echo "Snyk installed successfully!" | tee -a "$LOG_FILE"
-        snyk --version | tee -a "$LOG_FILE"
-    else
-        echo "Failed to install Snyk" | tee -a "$LOG_FILE"
-        exit 1
-    fi
-fi
-
-echo "" >> "$LOG_FILE"
-echo "Installation complete!" | tee -a "$LOG_FILE"
-echo "Node.js version: $(node --version)" | tee -a "$LOG_FILE"
-echo "npm version: $(npm --version)" | tee -a "$LOG_FILE"
-echo "Snyk version: $(snyk --version)" | tee -a "$LOG_FILE"
-
-exit 0
+chmod 0755 "$stage/snyk"
+mv -fT -- "$stage/snyk" "$bindir/snyk"
+echo "Installed Snyk $version."
