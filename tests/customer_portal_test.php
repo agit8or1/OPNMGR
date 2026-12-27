@@ -174,6 +174,7 @@ $sessionless = [
     'api/download_restore_config.php' => 'agent auth', 'api/firewall_status.php' => 'agent auth', 'api/get_client_ip.php' => 'public, echoes the caller',
     'api/get_commands.php' => 'agent auth', 'api/get_enroll_script.php' => 'enrolment token', 'api/get_enroll_script_http.php' => 'enrolment token',
     'api/get_enrollment_script.php' => 'enrolment token', 'api/integration_inbound.php' => 'integration signature',
+    'api/m0nitor_inbound.php' => 'm0nitor HMAC signature',
     'api/policy_artifact.php' => 'agent auth', 'api/queue_updater_command.php' => 'agent auth', 'api/record_latency.php' => 'agent auth',
     'api/report_updater_completion.php' => 'agent auth', 'api/security_rep_list.php' => 'agent auth', 'api/tunnel_connect.php' => 'agent auth',
     'api/update_complete.php' => 'agent auth', 'api/update_status.php' => 'agent auth', 'api/update_tunnel_status.php' => 'agent auth',
