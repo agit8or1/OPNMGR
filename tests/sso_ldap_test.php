@@ -308,7 +308,7 @@ T::eq('technician', db()->query("SELECT role FROM users WHERE username = 'jdoe'"
 db()->exec("DELETE FROM users WHERE username = 'jdoe'");
 
 // Local second factor.
-$u = ldap_mk_user('technician', ['email' => 'jdoe@corp.example.com', 'totp_secret' => 'JBSWY3DPEHPK3PXP']);
+$u = ldap_mk_user('technician', ['email' => 'jdoe@corp.example.com', 'totp_secret' => bin2hex(random_bytes(16))]);
 ldap_reset();
 $r = sso_ldap_login('jdoe', 'right pw');
 T::ok($r['result'] === '2fa' && (int)($_SESSION['pending_2fa_user_id'] ?? 0) === $u['id'] && !isset($_SESSION['user_id'])

@@ -106,7 +106,7 @@ function m0n_user(string $role): array {
     global $made, $csrf;
     $name = '__m0n_' . $role . bin2hex(random_bytes(3));
     db()->prepare('INSERT INTO users (username, password, role, is_active, totp_secret) VALUES (?, ?, ?, 1, ?)')
-        ->execute([$name, password_hash('m0n pw ' . $name, PASSWORD_DEFAULT), $role, $role === 'admin' ? 'JBSWY3DPEHPK3PXP' : null]);
+        ->execute([$name, password_hash('m0n pw ' . $name, PASSWORD_DEFAULT), $role, $role === 'admin' ? bin2hex(random_bytes(16)) : null]);
     $id = $made['users'][] = (int)db()->lastInsertId();
     return ['user_id' => $id, 'username' => $name, 'role' => $role, 'session_version' => 0, 'twofa_verified' => true,
             'login_time' => time(), 'last_activity' => time(), 'last_regenerated' => time(), 'csrf_token' => $csrf,
@@ -210,10 +210,11 @@ foreach ([$stale, $other, $moved, $strict] as $d) { integration_destination_dele
 // =================================================================================================================
 T::group('Signature verification');
 // Byte-exact compatibility: this body and signature were produced by Python (json.dumps + hmac), as m0nitor does.
+$pyKey = str_repeat('a', 32); // Fixed synthetic key for the Python interoperability vector.
 $pyBody = '{"title": "[HIGH] 12 failed logins to fw-a from 203.0.113.7", "severity": "high", "text": "12 failed logins to fw-a from 203.0.113.7\nConfidence: high ' . '\\' . 'u00b7 rule device_auth_failures\nWhy: x\nNext: Restrict management access", "link": "https://m0n.example.test/netmon/alert/4242", "id": 4242, "rule": "device_auth_failures", "asset": "fw-a", "confidence": "high", "test": false}';
-$pySig = 'sha256=3c244b9adc417e8586189bb99d469b6d6df085232c4b8a8cb9d05e4aee6fc726';
-$pyDest = m0n_dest('m0n-python', $acme, $base, ['secrets' => ['inbound_secret' => 'm0n-fixture-secret-0123456789']]);
-T::eq($pySig, m0n_sig('m0n-fixture-secret-0123456789', $pyBody), 'our HMAC over the raw body equals Python\'s for the same bytes');
+$pySig = 'sha256=aaabebab09df0bd09d4af3e695f8cd9293bf5f567fcbd5bc79be7e7aacb4c6f9';
+$pyDest = m0n_dest('m0n-python', $acme, $base, ['secrets' => ['inbound_secret' => $pyKey]]);
+T::eq($pySig, m0n_sig($pyKey, $pyBody), 'our HMAC over the raw body equals Python\'s for the same bytes');
 T::eq($pyBody, m0n_pyjson(json_decode($pyBody, true)), 'the test serialiser reproduces Python\'s json.dumps byte for byte');
 $r = m0n_send($pyDest, $pyBody, $pySig);
 T::eq(200, $r['code'], 'the Python-signed finding is accepted');
@@ -248,7 +249,7 @@ $big = m0n_finding(12, 'x');
 $big['text'] = str_repeat('y', M0NITOR_MAX_BODY - 600);
 T::eq(200, m0n_send($dA, $big)['code'], 'a body just under the limit is accepted');
 // Authorization header, when configured.
-$authDest = m0n_dest('m0n-auth', $acme, $base, ['secrets' => ['inbound_secret' => 'm0n-auth-secret-0123456789', 'auth_header' => 'Bearer m0n-token-abc']]);
+$authDest = m0n_dest('m0n-auth', $acme, $base, ['secrets' => ['inbound_secret' => bin2hex(random_bytes(32)), 'auth_header' => 'Bearer m0n-token-abc']]);
 T::eq(401, m0n_send($authDest, m0n_finding(13, 'x'))['code'], 'auth header configured, none sent: 401');
 T::eq(401, m0n_send($authDest, m0n_finding(13, 'x'), null, ['authorization' => 'Bearer wrong'])['code'], 'auth header configured, wrong value: 401');
 T::eq(200, m0n_send($authDest, m0n_finding(13, 'x'), null, ['authorization' => 'Bearer m0n-token-abc'])['code'], 'auth header configured and matching: accepted');

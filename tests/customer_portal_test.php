@@ -419,7 +419,8 @@ T::group('Administration: customer accounts and publishing');
 // ---------------------------------------------------------------------------------------------------------------------
 $post = fn(array $p, array $s) => cp_call('users.php', $s, ['method' => 'POST', 'post' => $p + ['csrf' => 'cptok']]);
 $uname = '__cp_new' . $tag;
-$r = $post(['add_customer_user' => '1', 'username' => $uname, 'password' => 'Long-enough-pw-1', 'customer_id' => $T['B']['cust']], $admin['session']);
+$accountPassword = 'Portal-1-' . bin2hex(random_bytes(16));
+$r = $post(['add_customer_user' => '1', 'username' => $uname, 'password' => $accountPassword, 'customer_id' => $T['B']['cust']], $admin['session']);
 $u = db()->prepare('SELECT id, role, customer_id FROM users WHERE username = ?');
 $u->execute([$uname]);
 $row = $u->fetch(PDO::FETCH_ASSOC);
@@ -428,11 +429,11 @@ $au = db()->prepare("SELECT COUNT(*) FROM audit_log WHERE action = 'user.create'
 $au->execute([(string)$row['id'], $T['B']['cust']]);
 T::eq(1, (int)$au->fetchColumn(), 'and it is audited with the customer');
 $r = $post(['add_customer_user' => '1', 'username' => $uname . 'x', 'password' => 'short', 'customer_id' => $T['B']['cust']], $admin['session']);
-$r2 = $post(['add_customer_user' => '1', 'username' => $uname . 'y', 'password' => 'Long-enough-pw-1', 'customer_id' => 0], $admin['session']);
+$r2 = $post(['add_customer_user' => '1', 'username' => $uname . 'y', 'password' => $accountPassword, 'customer_id' => 0], $admin['session']);
 $c = db()->prepare('SELECT COUNT(*) FROM users WHERE username IN (?, ?)');
 $c->execute([$uname . 'x', $uname . 'y']);
 T::eq(0, (int)$c->fetchColumn(), 'a short password or no customer creates nothing');
-$r = $post(['add_customer_user' => '1', 'username' => $uname . 'z', 'password' => 'Long-enough-pw-1', 'customer_id' => $T['B']['cust']], $ro['session']);
+$r = $post(['add_customer_user' => '1', 'username' => $uname . 'z', 'password' => $accountPassword, 'customer_id' => $T['B']['cust']], $ro['session']);
 $c->execute([$uname . 'z', $uname . 'z']);
 T::eq(0, (int)$c->fetchColumn(), 'a read-only user cannot create one');
 $r = $post(['edit_user' => '1', 'user_id' => $row['id'], 'username' => $uname, 'first_name' => '', 'last_name' => '', 'email' => '', 'role' => 'admin', 'password' => ''], $admin['session']);

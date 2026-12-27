@@ -439,7 +439,7 @@ $p = db()->query("SELECT * FROM users WHERE email = '__samlprov1@corp.example.co
 T::ok($r['ok'] && $p && $p['role'] === 'admin', 'auto-provisioned; the most privileged mapped group wins');
 db()->exec("DELETE FROM users WHERE email = '__samlprov1@corp.example.com'");
 
-$totpUser = saml_mk_user('technician', ['email' => 'mfa.user@corp.example.com', 'totp_secret' => 'JBSWY3DPEHPK3PXP']);
+$totpUser = saml_mk_user('technician', ['email' => 'mfa.user@corp.example.com', 'totp_secret' => bin2hex(random_bytes(16))]);
 saml_reset();
 $r = flow(fn() => b64(signed_response(['nameid' => 'mfa-1', 'email' => 'mfa.user@corp.example.com'])));
 T::ok($r['ok'] && $r['redirect'] === '/verify2fa.php' && (int)($_SESSION['pending_2fa_user_id'] ?? 0) === $totpUser['id'] && !isset($_SESSION['user_id']),
