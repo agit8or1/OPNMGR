@@ -301,7 +301,7 @@ $available_providers = [
 <div class="card mb-3 ai-disclosure<?php echo $aiOn ? ' is-on' : ''; ?>">
     <div class="card-header py-2 d-flex justify-content-between align-items-center">
         <strong class="small"><i class="fa fa-shield-halved me-1"></i>What is transmitted externally</strong>
-        <span class="status-badge tone-<?php echo $aiOn ? 'warning text-dark' : 'secondary'; ?>">
+        <span class="status-badge tone-<?php echo $aiOn ? 'warning' : 'secondary'; ?>">
             AI is <?php echo $aiOn ? 'ENABLED' : 'disabled'; ?></span>
     </div>
     <div class="card-body">
@@ -446,7 +446,7 @@ $available_providers = [
                             <button type="submit" name="set_default_provider" class="btn btn-success btn-sm">
                                 <i class="fa fa-check-circle me-1"></i> Use this
                             </button>
-                            <span id="active_model_hint" class="text-muted text-sm w-100"></span>
+                            <span id="active_model_hint" class="text-muted text-sm w-100" role="status"></span>
                         </div>
 
                         <?php // The ratings sit with the control they inform. ?>
@@ -663,7 +663,7 @@ $available_providers = [
                     <button type="button" class="btn btn-secondary btn-sm" id="fetch_models_btn" disabled>
                         <i class="fa fa-rotate me-1"></i> Fetch from provider
                     </button>
-                    <small id="model_hint" class="text-muted"></small>
+                    <small id="model_hint" class="text-muted" role="status"></small>
                 </div>
                 <?php // Free text so a model released tomorrow needs no code change. ?>
                 <input type="text" name="model" id="model_input" class="form-control mt-2"
@@ -830,7 +830,7 @@ function fetchModels() {
 
     const original = btn.innerHTML;
     btn.disabled = true;
-    btn.innerHTML = '<i class="fa fa-spinner fa-spin me-1"></i> Fetching...';
+    btn.innerHTML = '<i class="fa fa-spinner fa-spin me-1" aria-hidden="true"></i> Fetching...';
     hint.textContent = '';
 
     fetch('/api/ai_models.php', {
@@ -887,7 +887,7 @@ function fetchActiveModels() {
     }
 
     btn.disabled = true;
-    btn.innerHTML = '<i class="fa fa-spinner fa-spin me-1"></i> Fetching...';
+    btn.innerHTML = '<i class="fa fa-spinner fa-spin me-1" aria-hidden="true"></i> Fetching...';
     hint.textContent = '';
 
     Promise.all(targets.map(row =>

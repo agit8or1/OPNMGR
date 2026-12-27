@@ -12,17 +12,16 @@ csp_send_strict();
 <html lang="en">
 <head>
     <title>OPNsense Health Monitor</title>
-    <meta http-equiv="refresh" content="30">
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <?php require __DIR__ . '/inc/head_assets.php'; ?>
     <link rel="stylesheet" href="/assets/css/pages/monitor.css?v=<?= rawurlencode(APP_VERSION) ?>">
 </head>
 <body class="monitor-page">
-    <div class="container">
+    <main class="container">
         <div class="header">
             <h1>🔥 OPNsense Health Monitor</h1>
-            <p>Auto-refreshes every 30 seconds</p>
+            <div data-autoreload-note></div>
             <p>Current time: <?php echo date('Y-m-d H:i:s'); ?> UTC</p>
         </div>
 
@@ -56,7 +55,7 @@ csp_send_strict();
                     if ($minutesAgo > 1440) $timeAgo = round($minutesAgo/1440) . " days ago";
                     
                     echo "<div class='firewall {$statusClass}'>";
-                    echo "<h3>" . htmlspecialchars($fw['hostname'] ?: 'Unknown') . "</h3>";
+                    echo "<h2 class=\"h3\">" . htmlspecialchars($fw['hostname'] ?: 'Unknown') . "</h2>";
                     echo "<div class='info'>Status: <span class='status {$statusClass}'>{$statusText}</span></div>";
                     echo "<div class='info'>Agent: " . htmlspecialchars($fw['agent_version'] ?: 'Unknown') . "</div>";
                     echo "<div class='info'>Last Checkin: {$timeAgo}</div>";
@@ -77,7 +76,7 @@ csp_send_strict();
                 }
                 
                 echo "<div class='firewall'>";
-                echo "<h3>📊 System Summary</h3>";
+                echo "<h2 class=\"h3\">📊 System Summary</h2>";
                 echo "<div class='info'>Total Firewalls: {$total}</div>";
                 echo "<div class='info'>Online: <span class='online'>{$online}</span></div>";
                 echo "<div class='info'>Offline: <span class='offline'>{$offline}</span></div>";
@@ -90,10 +89,11 @@ csp_send_strict();
         ?>
         
         <div class="firewall">
-            <h3>🔗 Quick Links</h3>
+            <h2 class="h3">🔗 Quick Links</h2>
             <div class="info"><a class="quick-link" href="/system_status.php">JSON API Status</a></div>
             <div class="info"><a class="quick-link" href="/">Main Dashboard</a></div>
         </div>
-    </div>
+    </main>
+    <script nonce="<?= htmlspecialchars(csp_nonce()) ?>">opnmgrAutoReload(30000);</script>
 </body>
 </html>

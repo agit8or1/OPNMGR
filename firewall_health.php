@@ -77,7 +77,7 @@ function hb(string $sev): string {
     return match ($sev) {
         'critical', 'expired' => 'danger',
         'high'                => 'danger',
-        'warning', 'medium'   => 'warning text-dark',
+        'warning', 'medium'   => 'warning',
         'ok'                  => 'success',
         default               => 'secondary',
     };
@@ -309,7 +309,7 @@ include __DIR__ . '/inc/header.php';
                             </td>
                             <td class="small">
                                 <?php if ($row['carp_enabled']): ?>
-                                    <span class="status-badge tone-<?php echo $row['carp_state'] === 'MASTER' ? 'primary' : ($row['carp_state'] === 'BACKUP' ? 'secondary' : 'warning text-dark'); ?>">
+                                    <span class="status-badge tone-<?php echo $row['carp_state'] === 'MASTER' ? 'primary' : ($row['carp_state'] === 'BACKUP' ? 'secondary' : 'warning'); ?>">
                                         <?php echo htmlspecialchars($row['carp_state'] ?: 'INIT'); ?>
                                     </span>
                                 <?php else: ?><span class="text-muted">—</span><?php endif; ?>
@@ -385,7 +385,7 @@ include __DIR__ . '/inc/header.php';
                             // that has failed - amber, and not counted as down.
                             $vState = strtolower((string)$v['status']);
                             $vClass = in_array($vState, ['up', 'connected'], true) ? 'success'
-                                    : ($vState === 'idle' ? 'warning text-dark' : 'danger');
+                                    : ($vState === 'idle' ? 'warning' : 'danger');
                             ?>
                             <td><span class="status-badge tone-<?php echo $vClass; ?>"
                                       title="<?php echo $vState === 'idle'
@@ -413,7 +413,7 @@ include __DIR__ . '/inc/header.php';
                                 <td class="small"><?php echo htmlspecialchars($s['name']); ?>
                                     <span class="text-muted"><?php echo htmlspecialchars($s['description'] ?: ''); ?></span></td>
                                 <td class="text-end">
-                                    <span class="status-badge tone-<?php echo $s['running'] ? 'success' : 'warning text-dark'; ?>">
+                                    <span class="status-badge tone-<?php echo $s['running'] ? 'success' : 'warning'; ?>">
                                         <?php echo $s['running'] ? 'running' : 'stopped'; ?>
                                     </span>
                                 </td>
@@ -435,7 +435,7 @@ include __DIR__ . '/inc/header.php';
                                 <td class="small"><?php echo htmlspecialchars($c['vhid']); ?></td>
                                 <td class="small text-muted"><?php echo htmlspecialchars($c['interface'] ?: '—'); ?></td>
                                 <td class="small font-monospace"><?php echo htmlspecialchars($c['address'] ?: '—'); ?></td>
-                                <td><span class="status-badge tone-<?php echo $c['state'] === 'MASTER' ? 'primary' : ($c['state'] === 'BACKUP' ? 'secondary' : 'warning text-dark'); ?>">
+                                <td><span class="status-badge tone-<?php echo $c['state'] === 'MASTER' ? 'primary' : ($c['state'] === 'BACKUP' ? 'secondary' : 'warning'); ?>">
                                     <?php echo htmlspecialchars($c['state']); ?></span></td>
                             </tr>
                         <?php endforeach; ?>

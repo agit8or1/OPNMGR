@@ -744,21 +744,30 @@
     else { S.grid.update(w.el, { h: w.preH || w.item.h, minH: REG[w.item.type].minH }); }
   }
   function acknowledge(incidentId, btn) {
+    var dw = btn.closest('.dw');
     btn.disabled = true;
     api('/api/dashboard_action.php', { action: 'acknowledge', incident_id: incidentId }).then(function (j) {
       if (!j.ok) { btn.disabled = false; toast(j.error || 'Could not acknowledge', true); return; }
       live('Incident acknowledged');
-      refreshAll();
+      refreshAll().then(function () { keepFocus(dw); });
     }).catch(function () { btn.disabled = false; });
+  }
+  // The row is redrawn after an action, so the button that had focus is gone: put focus on the widget's heading
+  // (focusable with tabindex -1) instead of letting it fall back to the top of the page.
+  function keepFocus(dw) {
+    if (document.activeElement && document.activeElement !== document.body) { return; }
+    var head = dw && document.body.contains(dw) ? dw.querySelector('.dw-head') : null;
+    if (head) { head.focus({ preventScroll: true }); }
   }
   // 3.148.0: Dismiss on a Needs attention row (drift only): acknowledges it, the same as on config_drift.php.
   function dismiss(kind, fid, btn) {
     if (kind !== 'drift') { return; }
+    var dw = btn.closest('.dw');
     btn.disabled = true;
     api('/api/dashboard_action.php', { action: 'drift_acknowledge', firewall_id: fid }).then(function (j) {
       if (!j.ok) { btn.disabled = false; toast(j.error || 'Could not dismiss', true); return; }
       live('Drift acknowledged');
-      refreshAll();
+      refreshAll().then(function () { keepFocus(dw); });
     }).catch(function () { btn.disabled = false; });
   }
   function favorite(fid, on, cb) {

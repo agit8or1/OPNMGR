@@ -465,7 +465,7 @@ include __DIR__ . '/inc/header.php';
                                     <td><?php echo $h($e['hostname']); ?></td><td><code><?php echo $h($e['object_key']); ?></code></td>
                                     <td><?php echo $h($e['reason']); ?><div class="text-muted"><?php echo $h($e['owner']); ?> · by <?php echo $h($e['created_by']); ?></div></td>
                                     <td><?php echo $h($e['expires_at'] ?: 'never'); ?></td>
-                                    <td><span class="status-badge tone-<?php echo $e['state'] === 'active' ? 'warning text-dark' : 'secondary'; ?>"><?php echo $h($e['state']); ?></span></td>
+                                    <td><span class="status-badge tone-<?php echo $e['state'] === 'active' ? 'warning' : 'secondary'; ?>"><?php echo $h($e['state']); ?></span></td>
                                     <td><?php if ($e['state'] === 'active' && can('template.exception')): ?>
                                         <form method="post"><input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>">
                                             <input type="hidden" name="action" value="revoke_exception"><input type="hidden" name="exception_id" value="<?php echo (int)$e['id']; ?>">

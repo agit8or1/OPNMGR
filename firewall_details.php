@@ -2744,15 +2744,12 @@ document.addEventListener('DOMContentLoaded', function() {
         var live = document.querySelector('#security [data-fd-autorefresh]');
         if (!live) { return; }
         var every = Math.max(10, parseInt(live.getAttribute('data-fd-autorefresh'), 10) || 15) * 1000;
-        setTimeout(function tick() {
-            var pane = document.getElementById('security');
-            if (pane && pane.classList.contains('active') && document.visibilityState !== 'hidden') {
-                if (window.location.hash !== '#security' && history.replaceState) { history.replaceState(null, '', '#security'); }
-                window.location.reload();
-            } else {
-                setTimeout(tick, every);
-            }
-        }, every);
+        // ui.accessibility: with a Pause updates button next to the progress, and focus kept across the reload.
+        opnmgrAutoReload(every, {
+            label: 'This tab updates itself while the push runs,',
+            when: function () { var pane = document.getElementById('security'); return !!(pane && pane.classList.contains('active')); },
+            before: function () { if (window.location.hash !== '#security' && history.replaceState) { history.replaceState(null, '', '#security'); } }
+        });
     })();
 
     // Debug: Check if tab elements exist

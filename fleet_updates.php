@@ -154,7 +154,7 @@ foreach ($fleet as $f) {
 }
 
 function ring_badge(string $r): string {
-    return match ($r) { 'canary' => 'warning text-dark', 'pilot' => 'info', default => 'secondary' };
+    return match ($r) { 'canary' => 'warning', 'pilot' => 'info', default => 'secondary' };
 }
 
 include __DIR__ . '/inc/header.php';
@@ -225,7 +225,7 @@ include __DIR__ . '/inc/header.php';
                                         if ($gate['state'] !== 'none'): ?>
                                     <div class="ms-2 text-xs">
                                         <i class="fas fa-route me-1"></i>client paths:
-                                        <span class="status-badge tone-<?php echo ['pass' => 'success', 'waiting' => 'info', 'stale' => 'warning text-dark', 'fail' => 'danger'][$gate['state']] ?? 'secondary'; ?>">
+                                        <span class="status-badge tone-<?php echo ['pass' => 'success', 'waiting' => 'info', 'stale' => 'warning', 'fail' => 'danger'][$gate['state']] ?? 'secondary'; ?>">
                                             <?php echo htmlspecialchars($gate['state']); ?></span>
                                         <?php foreach ($gate['targets'] as $te):
                                             foreach ($te['checks'] as $ck):

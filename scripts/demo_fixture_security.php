@@ -23,17 +23,26 @@ $setSetting = $db->prepare('INSERT INTO settings (name, value) VALUES (?, ?) ON 
 $setSetting->execute(['server_url', 'https://opnmgr.example.net']);
 // Documentation addresses the manager reaches firewalls from, so every plan shows the management guard rules.
 $setSetting->execute(['policy_manager_source_ips', '203.0.113.10, 10.20.0.5']);
+// IP reputation in a profile needs an enabled feed that may be re-served to firewalls. A fresh database has no feed
+// rows until a Security Center page runs, so publishing failed silently on one and the demo had no published profile.
+require_once __DIR__ . '/../inc/security/feeds.php';
+security_feed_sync_builtins();
+$db->exec("UPDATE security_feed_providers SET enabled = 1 WHERE slug = 'feodo-recommended' AND customer_id IS NULL");
 security_profiles_ensure_builtin();
 $profId = fn(string $b) => (int)$db->query("SELECT id FROM security_profiles WHERE builtin = " . $db->quote($b))->fetchColumn();
 $enh = $profId('enhanced');
-security_profile_publish($enh);
+$publish = function (int $pid): void {
+    $r = security_profile_publish($pid);
+    if (!$r['ok']) { fwrite(STDERR, 'demo fixture: could not publish a profile: ' . implode('; ', $r['errors'] ?? []) . "\n"); exit(1); }
+};
+$publish($enh);
 $std = security_profile_draft($profId('standard'))['settings_decoded'];
 $custom = security_profile_create('Branch office', 'Standard, plus DNS filtering and forced DNS, for small branch sites.', $std);
 $cs = security_profile_draft($custom['id'])['settings_decoded'];
 $cs['dns_filtering']['mode'] = 'enforce';
 $cs['force_dns']['mode'] = 'enforce';
 security_profile_save_draft($custom['id'], $cs, 'Branch defaults');
-security_profile_publish($custom['id']);
+$publish($custom['id']);
 foreach ([$enh, $custom['id']] as $pid) {
     policy_variable_set('global', 0, (int)security_profile_get($pid)['template_id'], 'management_sources', 'list:network', ['192.0.2.0/24', '198.51.100.0/24']);
 }

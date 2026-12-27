@@ -13,7 +13,7 @@ if (!function_exists('ih')) {
 
 if (!function_exists('integration_status_badge')) {
     function integration_status_badge(string $s): string {
-        $c = ['succeeded' => 'success', 'pending' => 'secondary', 'leased' => 'info', 'sending' => 'info', 'retry' => 'warning text-dark',
+        $c = ['succeeded' => 'success', 'pending' => 'secondary', 'leased' => 'info', 'sending' => 'info', 'retry' => 'warning',
               'dead' => 'danger', 'needs_reconciliation' => 'danger', 'suppressed' => 'secondary', 'cancelled' => 'dark'][$s] ?? 'secondary';
         return '<span class="status-badge tone-' . $c . '">' . ih(str_replace('_', ' ', $s)) . '</span>';
     }

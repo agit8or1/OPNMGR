@@ -96,7 +96,7 @@ $staleMin = cc_setting('customer_check_stale_minutes', 10);
 $base = opnmgr_server_url() ?: 'https://your-opnmanager';
 
 function cc_state_badge(string $state): string {
-    $map = ['pass' => ['success', 'healthy'], 'fail' => ['danger', 'failing'], 'stale' => ['warning text-dark', 'stale'],
+    $map = ['pass' => ['success', 'healthy'], 'fail' => ['danger', 'failing'], 'stale' => ['warning', 'stale'],
             'waiting' => ['info', 'waiting']];
     [$cls, $txt] = $map[$state] ?? ['secondary', $state];
     return '<span class="status-badge tone-' . $cls . '">' . $txt . '</span>';
