@@ -34,3 +34,7 @@ updates:
     labels: [dependencies]
     cooldown:
       default-days: 14
+    # All steps share a configuration file that requires one action version.
+    groups:
+      codeql-action:
+        patterns: ["github/codeql-action", "github/codeql-action/*"]
