@@ -1,23 +1,69 @@
 <?php
 /**
- * Single sign-on settings (security.sso, docs/SSO.md): one OpenID Connect provider.
+ * Single sign-on settings (security.sso, security.sso_saml_ldap, docs/SSO.md): one tab each for OpenID Connect,
+ * LDAP / Active Directory and SAML 2.0.
  *
- * Administrators only (settings.manage). The client secret is stored encrypted (save_secret_setting) and never sent
- * back to the browser; an empty secret field keeps the stored one. Every change is audited by save_setting.
+ * Administrators only (settings.manage). Secrets (the OIDC client secret, the LDAP bind password) are stored encrypted
+ * (save_secret_setting) and never sent back to the browser; an empty secret field keeps the stored one. Every change
+ * is audited by save_setting. The LDAP and SAML tabs are in inc/sso_settings_{ldap,saml}.php, saved by
+ * inc/sso_settings_save.php.
  */
 require_once __DIR__ . '/inc/bootstrap.php';
 require_once __DIR__ . '/inc/sso_oidc.php';
+require_once __DIR__ . '/inc/sso_settings_save.php';
+require_once __DIR__ . '/inc/sso_settings_accounts.php';
+require_once __DIR__ . '/inc/sso_settings_ldap.php';
+require_once __DIR__ . '/inc/sso_settings_saml.php';
 require_permission('settings.manage');
 
 $errors = [];
 $notice = '';
 $test = null;
 $cfg = sso_oidc_config();
+$tabs = ['oidc' => 'OpenID Connect', 'ldap' => 'LDAP / Active Directory', 'saml' => 'SAML 2.0'];
+// The tab and the method are always one of the fixed keys, never the request's own string.
+$tab = 'oidc';
+foreach (array_keys($tabs) as $tk) {
+    if (($_GET['tab'] ?? '') === $tk) {
+        $tab = $tk;
+    }
+}
+$action = (string)($_POST['action'] ?? '');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!csrf_verify($_POST['csrf'] ?? '')) {
         $errors[] = 'The form expired. Reload the page and try again.';
-    } elseif (($_POST['action'] ?? '') === 'unlink') {
+    } elseif (in_array($action, ['ldap_save', 'saml_save'], true)) {
+        $tab = $action === 'ldap_save' ? 'ldap' : 'saml';
+        try {
+            $errors = $tab === 'ldap' ? sso_settings_save_ldap($_POST) : sso_settings_save_saml($_POST);
+        } catch (Throwable $e) {
+            error_log('OPNMGR: ' . $tab . ' sign-in settings not saved: ' . $e->getMessage());
+            $errors = ['The settings could not be saved: ' . ($e instanceof OpnmgrCryptoUnavailable
+                ? 'the master key needed to encrypt the bind password is not available.' : 'database error.')];
+        }
+        if (!$errors) {
+            header('Location: /sso_settings.php?tab=' . $tab . '&saved=1');
+            exit;
+        }
+    } elseif ($action === 'ldap_test') {
+        $tab = 'ldap';
+        $test = sso_ldap_test(sso_ldap_config());
+        audit_log('settings.sso_test', ['success' => $test['ok'], 'message' => 'Directory (LDAP) test: ' . $test['text']]);
+    } elseif ($action === 'identity_unlink') {
+        $method = '';
+        foreach (SSO_METHODS as $m) {
+            if (($_POST['method'] ?? '') === $m) {
+                $method = $m;
+            }
+        }
+        $uid = (int)($_POST['user_id'] ?? 0);
+        if ($method !== '' && $uid > 0 && sso_identity_unlink($uid, $method)) {
+            header('Location: /sso_settings.php?tab=' . $method . '&saved=unlinked');
+            exit;
+        }
+        $errors[] = 'That account is not linked.';
+    } elseif ($action === 'unlink') {
         $uid = (int)($_POST['user_id'] ?? 0);
         if ($uid > 0 && sso_oidc_unlink($uid)) {
             header('Location: /sso_settings.php?saved=unlinked');
@@ -112,13 +158,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 if (($_GET['saved'] ?? '') === '1') {
-    $notice = 'Single sign-on settings saved.';
+    $notice = ['oidc' => 'Single sign-on', 'ldap' => 'Directory sign-in', 'saml' => 'SAML sign-in'][$tab] . ' settings saved.';
 } elseif (($_GET['saved'] ?? '') === 'unlinked') {
     $notice = 'The account was unlinked from its single sign-on identity.';
 }
 
-$linked = db()->query('SELECT id, username, email, role, is_active, oidc_issuer, oidc_linked_at FROM users
-                        WHERE oidc_link_key IS NOT NULL ORDER BY username')->fetchAll(PDO::FETCH_ASSOC);
+if ($tab === 'oidc') {
+    $linked = db()->query('SELECT id, username, email, role, is_active, oidc_issuer, oidc_linked_at FROM users
+                            WHERE oidc_link_key IS NOT NULL ORDER BY username')->fetchAll(PDO::FETCH_ASSOC);
+} else {
+    $s = db()->prepare('SELECT u.id, u.username, u.email, u.role, u.is_active, i.provider AS oidc_issuer, i.linked_at AS oidc_linked_at
+                          FROM sso_identities i JOIN users u ON u.id = i.user_id WHERE i.method = ? ORDER BY u.username');
+    $s->execute([$tab]);
+    $linked = $s->fetchAll(PDO::FETCH_ASSOC);
+}
+$ldapCfg = sso_ldap_config();
+$samlCfg = sso_saml_config();
 $storedRedirect = (string)(db()->query("SELECT `value` FROM settings WHERE `name` = 'sso_oidc_redirect_uri'")->fetchColumn() ?: '');
 $roleMapText = '';
 foreach ($cfg['role_map'] as $g => $r) {
@@ -131,18 +186,28 @@ require_once __DIR__ . '/inc/header.php';
 ?>
 <div class="container">
     <div class="page-header"><h1>Single sign-on</h1>
-        <p class="page-description">Sign in with an OpenID Connect identity provider. Off until you enable it; administrators always keep password sign-in.</p></div>
+        <p class="page-description">Sign in with OpenID Connect, a directory (LDAP / Active Directory) or SAML 2.0. Each is off until you enable it; administrators always keep local password sign-in.</p></div>
+    <nav class="subnav" aria-label="Sign-in methods"><ul class="nav nav-tabs">
+        <?php foreach ($tabs as $tk => $tl): ?>
+            <li class="nav-item"><a class="nav-link<?php echo $tk === $tab ? ' active' : ''; ?>" href="/sso_settings.php?tab=<?php echo $tk; ?>"<?php echo $tk === $tab ? ' aria-current="page"' : ''; ?>><?php echo $h($tl); ?></a></li>
+        <?php endforeach; ?>
+    </ul></nav>
 
     <?php if ($notice): ?>
         <div class="alert alert-success" role="status" id="sso-notice"><?php echo $h($notice); ?></div>
     <?php endif; ?>
     <?php foreach ($errors as $e): ?>
-        <div class="alert alert-danger" role="alert"><?php echo $h($e); ?></div>
+        <div class="alert alert-danger" role="alert"><?php echo htmlspecialchars((string)$e); ?></div>
     <?php endforeach; ?>
     <?php if ($test !== null): ?>
         <div class="alert alert-<?php echo $test['ok'] ? 'success' : 'danger'; ?>" role="status" id="sso-test-result"><?php echo $h($test['text']); ?></div>
     <?php endif; ?>
 
+    <?php if ($tab === 'ldap'): ?>
+        <?php sso_settings_render_ldap($ldapCfg, $h, $checked); ?>
+    <?php elseif ($tab === 'saml'): ?>
+        <?php sso_settings_render_saml($samlCfg, $h, $checked); ?>
+    <?php else: ?>
     <form method="post" autocomplete="off">
         <input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>">
         <input type="hidden" name="action" value="save">
@@ -274,16 +339,17 @@ require_once __DIR__ . '/inc/header.php';
         <input type="hidden" name="action" value="test">
         <button type="submit" class="btn btn-outline-secondary"><i class="fas fa-plug me-2" aria-hidden="true"></i>Test the saved provider</button>
     </form>
+    <?php endif; ?>
 
     <div class="card mt-4">
         <div class="card-header"><h2 class="h5 mb-0">Linked accounts</h2></div>
         <div class="card-body">
             <?php if (!$linked): ?>
-                <p class="text-muted mb-0">No account is linked to a single sign-on identity.</p>
+                <p class="text-muted mb-0">No account is linked to a <?php echo $h($tabs[$tab]); ?> identity.</p>
             <?php else: ?>
                 <div class="table-responsive">
                     <table class="table table-sm align-middle mb-0">
-                        <thead><tr><th scope="col">User</th><th scope="col">E-mail</th><th scope="col">Role</th><th scope="col">Provider</th><th scope="col">Linked</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+                        <thead><tr><th scope="col">User</th><th scope="col">E-mail</th><th scope="col">Role</th><th scope="col"><?php echo $tab === 'ldap' ? 'Directory' : 'Provider'; ?></th><th scope="col">Linked</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
                         <tbody>
                         <?php foreach ($linked as $u): ?>
                             <tr>
@@ -295,7 +361,8 @@ require_once __DIR__ . '/inc/header.php';
                                 <td class="text-end">
                                     <form method="post" class="d-inline">
                                         <input type="hidden" name="csrf" value="<?php echo $h(csrf_token()); ?>">
-                                        <input type="hidden" name="action" value="unlink">
+                                        <input type="hidden" name="action" value="<?php echo $tab === 'oidc' ? 'unlink' : 'identity_unlink'; ?>">
+                                        <input type="hidden" name="method" value="<?php echo $h($tab); ?>">
                                         <input type="hidden" name="user_id" value="<?php echo (int)$u['id']; ?>">
                                         <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Unlink <?php echo $h($u['username']); ?>">Unlink</button>
                                     </form>

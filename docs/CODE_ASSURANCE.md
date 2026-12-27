@@ -354,6 +354,18 @@ command now goes through `queue_firewall_command()` (3.110.2, `security.direct_q
 debt was fixed in agent 1.9.2 (3.110.0), which is released held and has not run on a device; `bacon/bacon-qr-code` is
 on 3.1.1 (`composer.lock`).
 
+- **Dependency advisory accepted with an expiry: GHSA-c6f7-963g-57x7 (PKSA-8t27-w1tz-x58n), high, 2026-12-27.**
+  Scope: `robrichards/xmlseclibs` 4.0.2, required by `onelogin/php-saml` 4.6.0 for SAML sign-in
+  (`security.sso_saml_ldap`). The advisory: an oversized `RSAKeyValue` in a signature's `KeyInfo` costs unbounded CPU
+  (unauthenticated). The fix, 5.0.3, needs PHP 8.3 and is outside php-saml 4.x's `^4.0` requirement, while
+  OPNManager supports PHP 8.1 (Ubuntu 22.04). Compensating controls: `sso_saml_keyinfo_error()` (inc/sso_saml.php)
+  refuses every response whose `KeyInfo` holds anything but `KeyName` and `X509Data` with a configured certificate,
+  before php-saml or xmlseclibs parse it, so no key from a message is ever parsed (`tests/sso_saml_test.php`: a 1 Mbit
+  `RSAKeyValue` is refused); responses are capped at 256 KiB; SAML is off by default; the only other xmlseclibs paths
+  (encrypted assertions, logout messages) are not used. Recorded in `composer.json` (`config.audit.ignore`),
+  `osv-scanner.toml` (`effectiveUntil` 2027-01-26) and the dependency review (`allow-ghsas`). Owner agit8or1; expires
+  2027-01-26 (the SAML suite fails after that date). Fix plan: xmlseclibs 5.x once php-saml supports it, or when PHP
+  8.3 becomes the minimum; remove all three entries then.
 - **Outdated, deliberately not upgraded (2026-12-15).** Composer: all direct dependencies are current
   (`composer outdated --direct`). npm (development tools only, exact versions): `eslint` 10.16.0 -> 10.17.0 (minor,
   released 2026-12-11) and `puppeteer` 26.1.0 -> 26.2.0 (minor, released 2026-12-15). Neither fixes a known

@@ -5,11 +5,17 @@
     "license": "MIT",
     "require": {
         "php": ">=8.1",
+        "bacon/bacon-qr-code": "^3.1",
         "erusev/parsedown": "^1.7",
-        "bacon/bacon-qr-code": "^3.1"
+        "onelogin/php-saml": "^4.6"
     },
     "config": {
         "platform-check": true,
-        "sort-packages": true
+        "sort-packages": true,
+        "audit": {
+            "ignore": {
+                "PKSA-8t27-w1tz-x58n": "GHSA-c6f7-963g-57x7 (robrichards/xmlseclibs < 5.0.3, CPU exhaustion from an oversized RSAKeyValue): fixed only in 5.0.3, which needs PHP 8.3 and is not supported by onelogin/php-saml 4.x. Not reachable here: inc/sso_saml.php refuses any KeyInfo key material but the configured certificate before php-saml parses a response; SAML sign-in is off by default. Owner agit8or1, review by 2027-01-26 (docs/CODE_ASSURANCE.md, osv-scanner.toml)."
+            }
+        }
     }
 }
