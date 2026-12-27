@@ -1,5 +1,17 @@
 [
     {
+        "version": "3.149.0",
+        "date": "2026-12-27",
+        "type": "minor",
+        "title": "Customer portal, SAML and LDAP sign-in, m0nitor connector",
+        "changes": [
+            "NEW: Customer portal (off by default): a read-only customer role tied to one customer sees its own firewalls' status, open alert titles, reports published to it and its account. A deny-by-default guard refuses every other page and endpoint, other customers' records answer 404, two-factor is required by default, and customer accounts cannot create API tokens or be matched by single sign-on.",
+            "NEW: LDAP / Active Directory and SAML 2.0 sign-in (both off by default) beside OpenID Connect. LDAP needs TLS, escapes the username, needs exactly one entry and refuses empty passwords. SAML requires signed assertions, checks audience, destination and InResponseTo, and refuses replays and signature wrapping. Administrators keep local sign-in.",
+            "NEW: m0nitor connector: m0nitor's signed webhook findings become incidents on the linked firewall (exact, CIDR or catch-all links, customer-scoped), its recovery messages resolve them, and the firewall page links to m0nitor.",
+            "IMPROVED: Accessibility: no axe findings on 99 pages in either theme; self-reloading pages can be paused and keep focus; dashboard refreshes keep keyboard focus; badge contrast in dark theme fixed."
+        ]
+    },
+    {
         "version": "3.148.8",
         "date": "2026-12-27",
         "type": "patch",

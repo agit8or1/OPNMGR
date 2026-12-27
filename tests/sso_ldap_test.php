@@ -125,7 +125,7 @@ function ldap_reset(array $extra = []): void
     FakeDirectory::$tlsWorks = true;
     $_SESSION = ['initiated' => true];
 }
-function mk_user(string $role, array $extra = []): array
+function ldap_mk_user(string $role, array $extra = []): array
 {
     global $made;
     $name = '__ldap_' . $role . '_' . bin2hex(random_bytes(3));
@@ -250,7 +250,7 @@ T::group('Accounts, groups and the session');
 FakeDirectory::$entries = [dir_entry('jdoe', 'right pw', ['memberof' => ['CN=NOC,OU=Groups,DC=corp,DC=example', 'cn=OPNManager Admins,ou=Groups,dc=corp,dc=example']])];
 
 // Linking by the directory's e-mail address.
-$u = mk_user('readonly', ['email' => 'jdoe@corp.example.com']);
+$u = ldap_mk_user('readonly', ['email' => 'jdoe@corp.example.com']);
 ldap_reset();
 $r = sso_ldap_login('jdoe', 'right pw');
 T::ok($r['result'] === true && (int)($_SESSION['user_id'] ?? 0) === $u['id'] && ($_SESSION['auth_method'] ?? '') === 'ldap', 'linked by e-mail address and signed in');
@@ -276,7 +276,7 @@ T::ok($r['result'] === false && $r['code'] === 'inactive' && !isset($_SESSION['u
 db()->prepare('DELETE FROM users WHERE id = ?')->execute([$u['id']]);
 
 // A deactivated account is never linked.
-$u = mk_user('technician', ['email' => 'jdoe@corp.example.com', 'is_active' => 0]);
+$u = ldap_mk_user('technician', ['email' => 'jdoe@corp.example.com', 'is_active' => 0]);
 ldap_reset();
 T::ok(sso_ldap_login('jdoe', 'right pw')['code'] === 'inactive', 'deactivated account with the address: not linked');
 $cnt = db()->prepare('SELECT COUNT(*) FROM sso_identities WHERE user_id = ?');
@@ -308,7 +308,7 @@ T::eq('technician', db()->query("SELECT role FROM users WHERE username = 'jdoe'"
 db()->exec("DELETE FROM users WHERE username = 'jdoe'");
 
 // Local second factor.
-$u = mk_user('technician', ['email' => 'jdoe@corp.example.com', 'totp_secret' => 'JBSWY3DPEHPK3PXP']);
+$u = ldap_mk_user('technician', ['email' => 'jdoe@corp.example.com', 'totp_secret' => 'JBSWY3DPEHPK3PXP']);
 ldap_reset();
 $r = sso_ldap_login('jdoe', 'right pw');
 T::ok($r['result'] === '2fa' && (int)($_SESSION['pending_2fa_user_id'] ?? 0) === $u['id'] && !isset($_SESSION['user_id'])
@@ -323,7 +323,7 @@ ldap_reset(['local_login' => 0, 'enabled' => 0]);
 T::ok(sso_local_login_permitted(['role' => 'technician']), 'the setting has no effect while LDAP is disabled');
 
 // Unlink.
-$u = mk_user('readonly', ['email' => 'jdoe@corp.example.com']);
+$u = ldap_mk_user('readonly', ['email' => 'jdoe@corp.example.com']);
 ldap_reset();
 sso_ldap_login('jdoe', 'right pw');
 T::ok(sso_identity_unlink($u['id'], 'ldap') && !sso_identity_unlink($u['id'], 'ldap'), 'unlink removes the link once');
@@ -365,7 +365,7 @@ $admin = ['user_id' => 1, 'username' => 'admin', 'role' => 'admin', 'initiated' 
           'created_at' => time(), 'last_activity' => time(), 'last_regenerated' => time(), 'ip_address' => LDAP_TEST_IP, 'user_agent' => ''];
 $adminId = (int)db()->query("SELECT id FROM users WHERE role = 'admin' AND is_active = 1 ORDER BY id LIMIT 1")->fetchColumn();
 if ($adminId === 0) {
-    $adminId = mk_user('admin')['id'];
+    $adminId = ldap_mk_user('admin')['id'];
 }
 $admin['user_id'] = $adminId;
 $admin['username'] = (string)db()->query('SELECT username FROM users WHERE id = ' . $adminId)->fetchColumn();

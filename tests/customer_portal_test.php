@@ -218,8 +218,15 @@ foreach ($guarded as $f) {
         continue;
     }
     $methods = preg_match('~^(api|ajax)/~', $f) ? ['GET', 'POST'] : ['GET'];
+    $extraPost = [];
+    if ($f === 'saml_acs.php') {
+        // Its GET and the cross-site first step never load the bootstrap or a session (sessionless by design); the
+        // same-site step that does (opnmgr_relay=1) must meet the guard.
+        $methods = ['POST'];
+        $extraPost = ['opnmgr_relay' => '1', 'SAMLResponse' => 'PHNhbWw+'];
+    }
     foreach ($methods as $m) {
-        $r = cp_call($f, $cA['session'], ['method' => $m, 'post' => ['csrf_token' => 'cptok', 'csrf' => 'cptok', 'firewall_id' => $T['B']['fw']],
+        $r = cp_call($f, $cA['session'], ['method' => $m, 'post' => $extraPost + ['csrf_token' => 'cptok', 'csrf' => 'cptok', 'firewall_id' => $T['B']['fw']],
             'get' => ['id' => $T['B']['fw'], 'firewall_id' => $T['B']['fw']]]);
         if (cp_denied($r)) {
             $refused++;
@@ -482,5 +489,22 @@ $l->execute([$cB['id']]);
 T::ok($res['user'] === null && $l->fetchColumn() === null, 'link-by-e-mail does not link a customer account');
 T::ok(sso_oidc_local_login_permitted(['role' => 'customer'], $cfg), 'with staff local sign-in turned off, a customer account still signs in with its password');
 T::ok(!sso_oidc_local_login_permitted(['role' => 'technician'], $cfg), 'while a technician does not (unchanged)');
+
+// LDAP and SAML resolve accounts through inc/sso_accounts.php: the same rule applies there.
+require_once TEST_ROOT . '/inc/sso_accounts.php';
+$scfg = ['link_by_email' => true, 'auto_provision' => false, 'role_sync' => true, 'role_map' => ['staff' => 'admin'], 'default_role' => ''];
+foreach (['ldap', 'saml'] as $m) {
+    $idn = ['method' => $m, 'provider' => 'idp-' . $m, 'subject' => "{$m}-sub-{$tag}", 'email' => "cp{$tag}@example.test", 'groups' => ['staff']];
+    $res = sso_resolve_identity($idn, $scfg);
+    $n = db()->prepare('SELECT COUNT(*) FROM sso_identities WHERE user_id = ?');
+    $n->execute([$cB['id']]);
+    T::ok($res['user'] === null && (int)$n->fetchColumn() === 0, "{$m}: link-by-e-mail does not link a customer account");
+    db()->prepare('INSERT INTO sso_identities (user_id, method, provider, subject, link_key) VALUES (?, ?, ?, ?, ?)')
+        ->execute([$cA['id'], $m, $idn['provider'], $idn['subject'], sso_link_key($m, $idn['provider'], $idn['subject'])]);
+    $res = sso_resolve_identity(['email' => null] + $idn, $scfg);
+    $role->execute([$cA['id']]);
+    T::ok($res['user'] === null && $role->fetchColumn() === 'customer', "{$m}: a customer account linked to an identity is refused and never promoted");
+}
+T::ok(sso_local_login_permitted(['role' => 'customer']), 'a customer account keeps password sign-in whatever the LDAP/SAML settings');
 
 exit(T::summary());

@@ -82,13 +82,15 @@ if (!function_exists('sso_link_key')) {
         $email = $id['email'] !== null ? strtolower(trim($id['email'])) : '';
         $emailOk = $email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) !== false;
 
-        $s = db()->prepare('SELECT u.* FROM sso_identities i JOIN users u ON u.id = i.user_id WHERE i.link_key = ?');
+        // Staff accounts only (msp.tenant_logins): a customer account is never found here, so it is never signed in,
+        // linked by e-mail or changed by role sync.
+        $s = db()->prepare("SELECT u.* FROM sso_identities i JOIN users u ON u.id = i.user_id WHERE i.link_key = ? AND u.role <> 'customer'");
         $s->execute([$key]);
         $user = $s->fetch(PDO::FETCH_ASSOC) ?: null;
         $via = 'linked';
 
         if ($user === null && !empty($cfg['link_by_email']) && $emailOk) {
-            $s = db()->prepare('SELECT * FROM users WHERE LOWER(email) = ?');
+            $s = db()->prepare("SELECT * FROM users WHERE LOWER(email) = ? AND role <> 'customer'");
             $s->execute([$email]);
             $rows = $s->fetchAll(PDO::FETCH_ASSOC);
             if (count($rows) > 1) {
@@ -283,7 +285,8 @@ if (!function_exists('sso_link_key')) {
      */
     function sso_local_login_permitted(array $user): bool
     {
-        if (($user['role'] ?? '') === 'admin') {
+        // Administrators keep local sign-in as the break-glass path; customer accounts have only local sign-in.
+        if (in_array($user['role'] ?? '', ['admin', 'customer'], true)) {
             return true;
         }
         if (!sso_oidc_local_login_permitted($user)) {

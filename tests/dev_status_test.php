@@ -55,7 +55,17 @@ foreach ($roadmap['items'] as $it) {
     }
 }
 $byId = array_column($roadmap['items'], null, 'id');
-check('tenant isolation is not claimed', ($byId['msp.tenant_logins']['development'] ?? '') === 'none');
+// Tenant isolation: until 3.149.0 there was none, so msp.tenant_logins had to stay 'none'. It may now be credited
+// only with its evidence: the central customer guard in inc/bootstrap.php and the suite that runs every script as a
+// customer, cited and run by CI. Real use is still required before it may claim any validation.
+$tl = $byId['msp.tenant_logins'] ?? [];
+$bootstrapSrc = (string)@file_get_contents(dirname(__DIR__) . '/inc/bootstrap.php');
+$ciSrc = (string)@file_get_contents(dirname(__DIR__) . '/.github/workflows/ci.yml');
+check('tenant isolation is claimed only with its evidence', ($tl['development'] ?? '') === 'none' || (
+    str_contains($bootstrapSrc, 'customer_portal_guard(')
+    && in_array('tests/customer_portal_test.php', $tl['tests'] ?? [], true)
+    && str_contains($ciSrc, 'tests/customer_portal_test.php')
+    && ($tl['validation'] ?? '') === 'none'));
 check('GeoIP is not credited as built while nothing enforces it', in_array($byId['policy.geoip']['development'] ?? '', ['early', 'none'], true));
 
 // --- Evidence rules -----------------------------------------------------------

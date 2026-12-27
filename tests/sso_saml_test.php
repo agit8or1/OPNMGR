@@ -179,7 +179,7 @@ function flow(callable $make): array
     begin();
     return sso_saml_complete(['SAMLResponse' => $make()]);
 }
-function mk_user(string $role, array $extra = []): array
+function saml_mk_user(string $role, array $extra = []): array
 {
     global $made;
     $name = '__saml_' . $role . '_' . bin2hex(random_bytes(3));
@@ -203,7 +203,7 @@ function refused(array $r, string $needle = ''): bool
         && ($needle === '' || stripos($r['error'], $needle) !== false);
 }
 
-$user = mk_user('technician', ['email' => 'saml.user@corp.example.com']);
+$user = saml_mk_user('technician', ['email' => 'saml.user@corp.example.com']);
 
 // ================================================================================================================
 T::group('Configuration and the AuthnRequest');
@@ -439,7 +439,7 @@ $p = db()->query("SELECT * FROM users WHERE email = '__samlprov1@corp.example.co
 T::ok($r['ok'] && $p && $p['role'] === 'admin', 'auto-provisioned; the most privileged mapped group wins');
 db()->exec("DELETE FROM users WHERE email = '__samlprov1@corp.example.com'");
 
-$totpUser = mk_user('technician', ['email' => 'mfa.user@corp.example.com', 'totp_secret' => 'JBSWY3DPEHPK3PXP']);
+$totpUser = saml_mk_user('technician', ['email' => 'mfa.user@corp.example.com', 'totp_secret' => 'JBSWY3DPEHPK3PXP']);
 saml_reset();
 $r = flow(fn() => b64(signed_response(['nameid' => 'mfa-1', 'email' => 'mfa.user@corp.example.com'])));
 T::ok($r['ok'] && $r['redirect'] === '/verify2fa.php' && (int)($_SESSION['pending_2fa_user_id'] ?? 0) === $totpUser['id'] && !isset($_SESSION['user_id']),
@@ -498,7 +498,7 @@ saml_set(['enabled' => 1, 'label' => 'Corp <IdP>']);
 $r = call_endpoint('login.php', ['method' => 'GET', 'remote_addr' => SAML_TEST_IP]);
 T::ok($r['status'] === 200 && str_contains($r['body'], 'id="saml-sign-in"') && str_contains($r['body'], 'Corp &lt;IdP&gt;'), 'login.php: the SAML button when enabled, label escaped');
 
-$adminId = mk_user('admin')['id'];
+$adminId = saml_mk_user('admin')['id'];
 $restoreMfa = db()->query("SELECT value FROM settings WHERE name = 'require_mfa_for_admins'")->fetchColumn();
 db()->exec("INSERT INTO settings (name, value) VALUES ('require_mfa_for_admins', '0') ON DUPLICATE KEY UPDATE value = '0'");
 $admin = ['user_id' => $adminId, 'username' => (string)db()->query('SELECT username FROM users WHERE id = ' . $adminId)->fetchColumn(), 'role' => 'admin',
