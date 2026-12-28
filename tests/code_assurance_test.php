@@ -138,6 +138,12 @@ check('every Dependabot ecosystem waits 14 days before proposing a new version (
 echo "Workflow supply chain\n";
 // Every action is pinned to a full commit SHA with the release it was resolved from (checked against the tag with
 // `gh api repos/<owner>/<repo>/commits/<tag>` when pinned); a tag such as @v7 can be moved by whoever controls it.
+// Init writes version-specific configuration consumed by analyze and its post step.
+$codeql = $read('.github/workflows/codeql.yml');
+preg_match_all('~^\s*-\s+uses:\s+github/codeql-action/(init|analyze)@([0-9a-f]{40})\s~m', $codeql, $pins);
+check('CodeQL init and analyze share one pinned revision',
+    in_array('init', $pins[1], true) && in_array('analyze', $pins[1], true)
+    && count(array_unique($pins[2])) === 1);
 $unpinned = [];
 $writeTop = [];
 $noTopPerms = [];
