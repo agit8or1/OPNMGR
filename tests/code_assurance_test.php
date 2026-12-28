@@ -73,8 +73,10 @@ check('.gitleaks.toml extends the default rules', str_contains($gl, 'useDefault 
 check('no allowlist names a path (gitleaks 8.30 treats paths as file-wide)', !preg_match('/^\s*paths\s*=/m', $gl));
 check('every allowlist is line-shaped', substr_count($gl, '[[allowlists]]') === substr_count($gl, 'regexTarget = "line"'));
 $ignore = array_filter(array_map('trim', explode("\n", $read('.gitleaksignore'))), fn($l) => $l !== '' && $l[0] !== '#');
-check('.gitleaksignore holds only exact file:rule:line fingerprints under tests/',
-    $ignore !== [] && array_filter($ignore, fn($l) => !preg_match('#^tests/[\w./-]+:[\w-]+:\d+$#', $l)) === []);
+// A finding that exists only in branch history is pinned with gitleaks' commit-qualified form (<sha>:file:rule:line),
+// which matches that one commit only; it is still exact and still under tests/.
+check('.gitleaksignore holds only exact [commit:]file:rule:line fingerprints under tests/',
+    $ignore !== [] && array_filter($ignore, fn($l) => !preg_match('#^(?:[0-9a-f]{40}:)?tests/[\w./-]+:[\w-]+:\d+$#', $l)) === []);
 $leak = [];
 $marked = 0;
 foreach (glob("{$R}/tests/*.php") as $tf) {

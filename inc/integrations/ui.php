@@ -13,7 +13,7 @@ if (!function_exists('ih')) {
 
 if (!function_exists('integration_status_badge')) {
     function integration_status_badge(string $s): string {
-        $c = ['succeeded' => 'success', 'pending' => 'secondary', 'leased' => 'info', 'sending' => 'info', 'retry' => 'warning text-dark',
+        $c = ['succeeded' => 'success', 'pending' => 'secondary', 'leased' => 'info', 'sending' => 'info', 'retry' => 'warning',
               'dead' => 'danger', 'needs_reconciliation' => 'danger', 'suppressed' => 'secondary', 'cancelled' => 'dark'][$s] ?? 'secondary';
         return '<span class="status-badge tone-' . $c . '">' . ih(str_replace('_', ' ', $s)) . '</span>';
     }
@@ -49,6 +49,9 @@ if (!function_exists('integration_type_fields')) {
                         ['config', 'subject_prefix', 'Subject prefix', 'text', '']],
             'webhook' => [['secrets', 'url', 'Webhook URL', 'secret', 'https endpoint that receives the signed JSON.'],
                           ['secrets', 'signing_secret', 'Signing secret', 'secret', 'At least 16 characters. Used for X-OPNManager-Signature.']],
+            'm0nitor' => [['config', 'base_url', 'm0nitor URL', 'text', 'The address you open m0nitor at, e.g. https://m0nitor.example.net. Used for links and the Test button (GET /netmon/healthz).'],
+                          ['secrets', 'inbound_secret', 'HMAC secret', 'secret', 'At least 16 characters. Enter the same value as "HMAC secret" of a Generic webhook channel in m0nitor (Settings, Notifications).'],
+                          ['secrets', 'auth_header', 'Authorization header (optional)', 'secret', 'If set, the m0nitor channel must send exactly this value as its Authorization header.']],
             'slack' => [['secrets', 'url', 'Incoming webhook URL', 'secret', 'https://hooks.slack.com/services/...']],
             'teams' => [['secrets', 'url', 'Workflows webhook URL', 'secret', 'From a Power Automate flow "When a Teams webhook request is received". Office 365 connector URLs (webhook.office.com) no longer work.']],
             'ticket_webhook' => [

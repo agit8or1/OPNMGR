@@ -62,7 +62,21 @@
     var el2 = sel ? ctx.body.querySelector(sel) : ctx.body;
     if (el2) { el2.scrollTop = top; }
   }
-  function swap(ctx, node) { ctx.body.replaceChildren(node); }
+  // ui.accessibility: a widget body is redrawn on every refresh and toggle. When keyboard focus was inside it, focus goes
+  // to the same control in the new body (same tag, key, name and link), or else to the widget heading, instead of
+  // falling back to the top of the page.
+  function focusKey(el) {
+    return [el.tagName, el.getAttribute('data-att-key') || el.getAttribute('aria-label') || el.textContent.trim(), el.getAttribute('href') || ''].join('|');
+  }
+  function swap(ctx, node) {
+    var a = document.activeElement;
+    var key = a && a !== ctx.body && ctx.body.contains(a) ? focusKey(a) : null;
+    ctx.body.replaceChildren(node);
+    if (key === null) { return; }
+    var same = Array.prototype.find.call(ctx.body.querySelectorAll('a[href], button, input, select, textarea, [tabindex]'), function (e) { return focusKey(e) === key; });
+    var head = ctx.body.closest('.dw') ? ctx.body.closest('.dw').querySelector('.dw-head') : null;
+    if (same) { same.focus({ preventScroll: true }); } else if (head) { head.focus({ preventScroll: true }); }
+  }
   function healthTone(n) { return n >= 80 ? 'success' : (n >= 50 ? 'warning' : 'danger'); }
   var loading = {};
   function loadScript(src, cb) {
@@ -115,7 +129,9 @@
         if (canDismiss(r)) { side.appendChild(dismissBtn(r, r.category + ' on ' + (r.firewall || 'this firewall'))); }
         if (r.children && r.children.length) {
           var open = !!st.open[r.key];
+          // data-att-key: the list is redrawn on toggle, and swap() puts focus back on this row's new toggle.
           var btn = h('button', { type: 'button', class: 'att-toggle', 'aria-expanded': open ? 'true' : 'false', text: open ? 'Hide' : 'Show ' + r.children.length,
+            'data-att-key': r.key,
             on: { click: function () { st.open[r.key] = !st.open[r.key]; R.attention.render(ctx); } } });
           side.appendChild(btn);
         } else if (safeHref(r.href)) {

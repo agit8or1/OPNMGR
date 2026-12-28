@@ -92,6 +92,19 @@ $agentFields = [
 // both use a key that happens to be named 'version'.
 $notAgentData = ['about.php', 'generate_pdf.php'];
 
+// Check the portal helper itself before recognising the precise escaped template.
+// Remove only that expression so a raw field beside it still fails the scan.
+require_once $root . '/inc/portal/shell.php';
+check('portal output encodes HTML delimiters and both quotes',
+    portal_e("<>&\"'") === '&lt;&gt;&amp;&quot;&#039;');
+$portalAgent = <<<'HTML'
+<?= portal_e($f['agent_version'] ?: '-') ?>
+HTML;
+$withoutPortalAgent = static fn(string $line): string => str_replace($portalAgent, '', $line);
+$rawAgent = '<?=' . ' $f["agent_version"] ?>';
+check('a neighbouring raw agent field is still visible to the scan',
+    $withoutPortalAgent($portalAgent . $rawAgent) === $rawAgent);
+
 $unescaped = [];
 $outExamined = 0;
 
@@ -103,6 +116,7 @@ foreach ($files as $rel) {
     foreach (explode("\n", (string) file_get_contents($path)) as $i => $line) {
         if (!preg_match('/<\?=|echo\b/', $line)) { continue; }
         $outExamined++;
+        if ($rel === 'portal/firewall.php') { $line = $withoutPortalAgent($line); }
         if (preg_match('/htmlspecialchars|htmlentities|json_encode|\bh\(/', $line)) { continue; }
 
         foreach ($agentFields as $f) {

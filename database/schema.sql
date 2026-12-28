@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.144.0.
+-- Generated from the reference installation for OPNManager v3.148.8.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -2103,7 +2103,7 @@ CREATE TABLE IF NOT EXISTS `integration_delivery_attempts` (
 CREATE TABLE IF NOT EXISTS `integration_destinations` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `name` varchar(100) NOT NULL,
-  `type` enum('email','webhook','slack','teams','ticket_webhook','agit8or_connect') NOT NULL,
+  `type` enum('email','webhook','slack','teams','ticket_webhook','agit8or_connect','m0nitor') NOT NULL,
   `enabled` tinyint(1) NOT NULL DEFAULT 1,
   `customer_id` int(11) DEFAULT NULL COMMENT 'NULL = global; scoped staff see only their customers',
   `config_json` text DEFAULT NULL COMMENT 'Non-secret settings (JSON)',
@@ -2333,6 +2333,48 @@ CREATE TABLE IF NOT EXISTS `login_attempts` (
   KEY `idx_locked_until` (`locked_until`),
   KEY `idx_ip_address` (`ip_address`),
   KEY `idx_username` (`username`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `m0nitor_findings` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `destination_id` int(11) NOT NULL,
+  `finding_id` bigint(20) NOT NULL COMMENT 'm0nitor alert id',
+  `firewall_id` int(11) DEFAULT NULL,
+  `customer_id` int(11) DEFAULT NULL,
+  `incident_id` bigint(20) DEFAULT NULL,
+  `state` enum('open','resolved','unmatched','muted') NOT NULL,
+  `rule` varchar(64) DEFAULT NULL,
+  `asset` varchar(191) DEFAULT NULL,
+  `severity` varchar(16) DEFAULT NULL COMMENT 'as m0nitor sent it',
+  `confidence` varchar(16) DEFAULT NULL,
+  `title` varchar(255) NOT NULL,
+  `link` varchar(512) DEFAULT NULL,
+  `match_reason` varchar(191) DEFAULT NULL,
+  `first_received_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `last_received_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `resolved_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_dest_finding` (`destination_id`,`finding_id`),
+  KEY `idx_firewall` (`firewall_id`),
+  KEY `idx_dest_received` (`destination_id`,`last_received_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `m0nitor_firewall_links` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `destination_id` int(11) NOT NULL,
+  `firewall_id` int(11) NOT NULL,
+  `site_id` varchar(64) DEFAULT NULL COMMENT 'm0nitor site id, for the deep link (/netmon/?site=<id>)',
+  `match_values` text DEFAULT NULL COMMENT 'one m0nitor asset value or CIDR per line',
+  `created_by` varchar(64) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_dest_fw` (`destination_id`,`firewall_id`),
+  KEY `idx_firewall` (`firewall_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -2732,10 +2774,12 @@ CREATE TABLE IF NOT EXISTS `reports` (
   `snapshot_json` longtext NOT NULL COMMENT 'Metric snapshot and provenance used to build the report',
   `snapshot_sha256` char(64) NOT NULL,
   `ai_status` enum('none','ok','failed','discarded') NOT NULL DEFAULT 'none',
+  `portal_published_at` timestamp NULL DEFAULT NULL COMMENT 'When staff published this report to the customer portal; NULL = not shown to customer logins',
   PRIMARY KEY (`id`),
   KEY `idx_customer` (`customer_id`,`generated_at`),
   KEY `idx_generated` (`generated_at`),
-  KEY `idx_job` (`job_id`)
+  KEY `idx_job` (`job_id`),
+  KEY `idx_reports_portal` (`customer_id`,`portal_published_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -3105,11 +3149,37 @@ CREATE TABLE IF NOT EXISTS `ssh_tunnels` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `sso_identities` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `user_id` int(11) NOT NULL,
+  `method` varchar(8) NOT NULL COMMENT 'ldap or saml',
+  `provider` varchar(255) NOT NULL COMMENT 'LDAP base DN or SAML IdP entity ID',
+  `subject` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT 'Directory unique id or DN, or SAML NameID',
+  `link_key` char(64) NOT NULL COMMENT 'SHA-256 of method, provider and subject',
+  `linked_at` datetime NOT NULL DEFAULT current_timestamp(),
+  `last_login_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_sso_identity_link` (`link_key`),
+  UNIQUE KEY `uq_sso_identity_user_method` (`user_id`,`method`),
+  CONSTRAINT `fk_sso_identity_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE IF NOT EXISTS `sso_oidc_replay` (
   `token_sha256` char(64) NOT NULL COMMENT 'SHA-256 of an accepted ID token',
   `expires_at` datetime NOT NULL COMMENT 'The token exp claim, after which the row is purged',
   PRIMARY KEY (`token_sha256`),
   KEY `idx_sso_replay_expires` (`expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `sso_saml_replay` (
+  `id_sha256` char(64) NOT NULL COMMENT 'SHA-256 of an accepted Response or Assertion ID (prefixed by its kind)',
+  `expires_at` datetime NOT NULL COMMENT 'The assertion NotOnOrAfter, after which the row is purged',
+  PRIMARY KEY (`id_sha256`),
+  KEY `idx_sso_saml_replay_expires` (`expires_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -3293,7 +3363,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `timezone` varchar(50) DEFAULT 'America/Chicago',
   `alert_levels` set('info','warning','critical') DEFAULT 'warning,critical',
   `twofa_secret` varchar(32) DEFAULT NULL,
-  `role` enum('admin','technician','readonly') NOT NULL DEFAULT 'technician' COMMENT 'MSP staff role: admin (full), technician (operations), readonly (view only)',
+  `role` enum('admin','technician','readonly','customer') NOT NULL DEFAULT 'technician' COMMENT 'admin (full), technician (operations), readonly (view only): MSP staff. customer: one customer''s portal only',
   `created_at` timestamp NULL DEFAULT current_timestamp(),
   `totp_secret` text DEFAULT NULL,
   `first_name` varchar(100) DEFAULT NULL,
@@ -3309,11 +3379,13 @@ CREATE TABLE IF NOT EXISTS `users` (
   `oidc_subject` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL COMMENT 'OIDC sub claim of the linked identity',
   `oidc_link_key` char(64) DEFAULT NULL COMMENT 'SHA-256 of issuer and subject, unique per provider identity',
   `oidc_linked_at` datetime DEFAULT NULL COMMENT 'When the OIDC link was recorded',
+  `customer_id` int(11) DEFAULT NULL COMMENT 'The one customer a customer-role account belongs to; NULL for staff (a customer account without one cannot sign in)',
   PRIMARY KEY (`id`),
   UNIQUE KEY `username` (`username`),
   UNIQUE KEY `uq_users_oidc_link` (`oidc_link_key`),
   KEY `idx_role` (`role`),
-  KEY `idx_is_active` (`is_active`)
+  KEY `idx_is_active` (`is_active`),
+  KEY `idx_users_customer` (`customer_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 SET @saved_cs_client     = @@character_set_client;
@@ -4013,4 +4085,7 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0084_c
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0085_php_security_check.sql', '8f933f0c29f073bf6e789771593f29e2870ca1504d63e90a87c99ab30512477e');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0086_push_when_ready.sql', 'c7122392ee4bf4b4398cb2ffaedd2b17ef3057b8d28c408e3e0a429fec7c796b');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0087_exposure_auto_off.sql', '960476bd9b2168eb87ef44da0c57473018bb658cf3246b54978a9d48024baabb');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0088_m0nitor_connector.sql', '9eef3480f5da2903221386417f3af441bee73195b2baf3decc1921039ce72af5');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0089_customer_logins.sql', 'e1d415fd0b188011a915bb87cc671dbe59ceaab69e5f1312934da1e2add73fa7');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0090_sso_saml_ldap.sql', '5818783fc00554b0bf70c260e06a3455d0974476f6c6833cf17b7080ee0973b5');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

@@ -473,8 +473,12 @@ T::ok(str_contains(security_profile_push_cell_html($fwP, true, 'pending', $st[$f
 $again = security_profile_push_firewall($fwP);
 T::ok($again['ok'] && str_contains($again['msg'] ?? '', 'Already being pushed'), 'pressing Push again does not push twice');
 $sc = call_endpoint('security_center.php', ['method' => 'GET', 'session' => $U['admin']]);
-T::ok($sc['status'] === 200 && (bool)preg_match('~href="/policy_deploy\.php\?id=' . $ok['deployment_id'] . '"[^>]*>Pushing</a>~', $sc['body']) && str_contains($sc['body'], 'location.reload'),
-      'Security Center shows the push in progress and refreshes itself');
+T::ok($sc['status'] === 200 && (bool)preg_match('~href="/policy_deploy\.php\?id=' . $ok['deployment_id'] . '"[^>]*>Pushing</a>~', $sc['body']),
+      'Security Center shows the in-progress link for this deployment');
+T::ok(str_contains($sc['body'], 'src="/assets/js/refresh.js?')
+      && str_contains($sc['body'], 'opnmgrAutoReload(20000,')
+      && !str_contains($sc['body'], 'location.reload('),
+      'Security Center schedules the pausable 20-second refresh without a direct reload');
 $_SESSION = $U['admin'];
 $inv = dashboard_provider_inventory(new DashCtx([], $U['admin']['user_id']), ['page_size' => 100], ['q' => ''], []);
 $row = array_values(array_filter($inv['rows'], fn($r) => (int)$r['id'] === $fwP))[0] ?? null;

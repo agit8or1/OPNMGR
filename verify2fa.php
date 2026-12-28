@@ -60,6 +60,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $s = $user ? opnmgr_decrypt((string) $user['totp_secret']) : '';
 
     if ($s && auth_totp_consume((int)$user['id'], $s, (string)$code)) {   // once only (3.109.2)
+        // Customer logins turned off (or the customer removed) since the password step: no session.
+        if ($user['role'] === 'customer' && ($why = customer_portal_sign_in_refusal((int)$user['id'])) !== null) {
+            unset($_SESSION['pending_2fa_user_id'], $_SESSION['pending_2fa_started'], $_SESSION['pending_2fa_ip'], $_SESSION['pending_2fa_tries']);
+            customer_portal_audit_sign_in($user, false, 'Customer sign-in refused: ' . $why);
+            header('Location: /login.php'); exit;
+        }
         // Promote the pending session to an authenticated one. This used to
         // call clear2FA(), a function defined nowhere in the codebase - so
         // entering the *correct* code produced a fatal error, while a wrong
@@ -96,7 +102,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ]);
         }
 
-        header('Location: /dashboard.php'); exit;
+        if ($user['role'] === 'customer') {
+            customer_portal_audit_sign_in($user, true, 'Customer portal sign-in (second factor accepted)');
+        }
+
+        header('Location: ' . customer_portal_home_for((string)$user['role'])); exit;
     } else {
         $err = 'Invalid code';
         $_SESSION['pending_2fa_tries'] = $tries + 1;

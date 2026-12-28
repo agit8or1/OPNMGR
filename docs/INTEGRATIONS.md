@@ -22,6 +22,12 @@ Since 3.86.0 there is one native connector over Agit8or Connect: **Clientst0r**
 *Connected Applications*). See [AGIT8OR_CONNECT.md](AGIT8OR_CONNECT.md). It uses
 the same routing, outbox, retries and suppression as the connectors below.
 
+**m0nitor** (destination type `m0nitor`) works the other way round: findings from a self-hosted
+[m0nitor](https://github.com/agit8or1/m0nitor) arrive through its HMAC-signed webhook at
+`api/m0nitor_inbound.php` and become `m0nitor.finding` incidents on the linked firewall, and the firewall page links to
+that firewall in m0nitor. m0nitor accepts nothing from OPNManager (no inventory API), so nothing is sent to it; *Send
+test* only checks its `/netmon/healthz`. See [M0NITOR.md](M0NITOR.md).
+
 There are **no native connectors** for Zammad, GLPI, HaloPSA, ConnectWise or
 Autotask, and none were tested against those products. The connector interface
 (`inc/integrations/connector_base.php`) lets one be added: implement

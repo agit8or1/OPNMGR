@@ -458,6 +458,13 @@ include __DIR__ . '/inc/header.php';
                     <?php else: ?>
                     <button class="btn btn-outline-secondary btn-sm" disabled title="The agent must be online to open a tunnel"><i class="fas fa-link-slash me-1" aria-hidden="true"></i>Open firewall</button>
                     <?php endif; ?>
+                    <?php
+                    // integ.m0nitor: the firewall's view in each enabled m0nitor it is linked to (integration_m0nitor.php).
+                    require_once __DIR__ . '/inc/integrations/m0nitor.php';
+                    foreach (m0nitor_firewall_deeplinks((int)$firewall['id']) as $m0n): ?>
+                    <a href="<?php echo htmlspecialchars($m0n['url'], ENT_QUOTES); ?>" class="btn btn-outline-secondary btn-sm" target="_blank" rel="noopener noreferrer"
+                       title="<?php echo htmlspecialchars('Open this firewall in m0nitor (' . $m0n['name'] . '); m0nitor asks for its own sign-in', ENT_QUOTES); ?>"><i class="fas fa-chart-line me-1" aria-hidden="true"></i>m0nitor</a>
+                    <?php endforeach; ?>
                     <?php if (can('security.emergency_block')): ?><a href="/security_emergency.php?firewall_id=<?php echo (int)$firewall['id']; ?>" class="btn btn-outline-danger btn-sm"><i class="fas fa-ban me-1" aria-hidden="true"></i>Emergency block</a><?php endif; ?>
                     <a href="firewall_edit.php?id=<?php echo $firewall['id']; ?>" class="btn btn-warning btn-sm">
                         <i class="fas fa-edit me-1"></i>Edit
@@ -2744,15 +2751,12 @@ document.addEventListener('DOMContentLoaded', function() {
         var live = document.querySelector('#security [data-fd-autorefresh]');
         if (!live) { return; }
         var every = Math.max(10, parseInt(live.getAttribute('data-fd-autorefresh'), 10) || 15) * 1000;
-        setTimeout(function tick() {
-            var pane = document.getElementById('security');
-            if (pane && pane.classList.contains('active') && document.visibilityState !== 'hidden') {
-                if (window.location.hash !== '#security' && history.replaceState) { history.replaceState(null, '', '#security'); }
-                window.location.reload();
-            } else {
-                setTimeout(tick, every);
-            }
-        }, every);
+        // ui.accessibility: with a Pause updates button next to the progress, and focus kept across the reload.
+        opnmgrAutoReload(every, {
+            label: 'This tab updates itself while the push runs,',
+            when: function () { var pane = document.getElementById('security'); return !!(pane && pane.classList.contains('active')); },
+            before: function () { if (window.location.hash !== '#security' && history.replaceState) { history.replaceState(null, '', '#security'); } }
+        });
     })();
 
     // Debug: Check if tab elements exist

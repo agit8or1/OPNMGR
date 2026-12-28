@@ -170,7 +170,7 @@ function render_plan(array $plan, array $blockers, callable $h): string {
     }
     $o .= '<table class="table table-sm small mb-0"><thead><tr><th scope="col">Change</th><th scope="col">Object</th><th scope="col">Details</th></tr></thead><tbody>';
     foreach ($plan['changes'] as $c) {
-        $badge = ['create' => 'success', 'modify' => 'warning text-dark', 'adopt' => 'info text-dark', 'delete' => 'danger',
+        $badge = ['create' => 'success', 'modify' => 'warning', 'adopt' => 'info', 'delete' => 'danger',
                   'reorder' => 'secondary'][$c['op']] ?? 'secondary';
         $details = '';
         if (!empty($c['fields'])) {
@@ -362,7 +362,7 @@ $pdHeaderOpen = fn(): string => '<div class="page-header"><h1>';
     </div>
     <?php endforeach; ?>
     <?php if (array_filter($pdWaiting) || !empty($dep['push_when_ready_user_id']) || array_filter($dep['targets'], fn($x) => in_array($x['status'], ['approved', 'pre_backup', 'applying', 'verifying', 'awaiting_peers', 'confirming'], true) && $dep['status'] === 'running')): ?>
-    <script nonce="<?= htmlspecialchars(csp_nonce()) ?>">setTimeout(function () { location.reload(); }, 10000);</script>
+    <script nonce="<?= htmlspecialchars(csp_nonce()) ?>">opnmgrAutoReload(10000, { label: 'This page updates itself while the push runs,' });</script>
     <?php endif; ?>
 
 <?php elseif ($revisionId > 0 && ($rev = policy_revision_get($revisionId))):

@@ -227,6 +227,71 @@ foreach (['nginx_logs.php' => 'id="logViewerContainer" tabindex="0" role="region
 }
 
 // ---------------------------------------------------------------------------------------------------
+T::group('Second pass (pages and controls added 3.123 - 3.148)');
+// axe color-contrast: Bootstrap's text-dark (#212529, !important) on a status badge overrode the badge's own text token
+// and was unreadable on the dark theme's warning ground (incidents, config drift, health, fleet updates).
+$textDark = [];
+foreach ($sources as $f => $s) {
+    if (preg_match_all("/'(?:warning|info|light|secondary|success|danger|primary) text-dark'/", $s, $m)) { $textDark[] = $f; }
+    if (preg_match('/status-badge[^"\']*\btext-dark\b/', $s)) { $textDark[] = $f; }
+}
+T::eq([], array_values(array_unique($textDark)), 'no status badge forces text-dark over its tone (dark theme contrast)');
+// axe meta-refresh (WCAG 2.2.1) and WCAG 2.2.2: no page reloads itself on a timer that cannot be paused.
+$metaRefresh = [];
+$timedReload = [];
+foreach ($sources as $f => $s) {
+    if (preg_match('/<meta[^>]+http-equiv=["\']refresh/i', $s)) { $metaRefresh[] = $f; }
+    // A reload a few seconds after the user's own action is feedback; a repeating or long timer needs opnmgrAutoReload.
+    if (preg_match_all('/(?:setTimeout|setInterval|opnmgrEvery)\((?:(?!setTimeout|setInterval|opnmgrEvery).){0,200}?location\.reload\(\)[^,]{0,40},\s*(\d+)\s*\)/s', $s, $m)) {
+        foreach ($m[1] as $ms) { if ((int)$ms >= 5000) { $timedReload[] = "{$f} ({$ms} ms)"; } }
+    }
+}
+T::eq([], $metaRefresh, 'no <meta http-equiv="refresh">');
+T::eq([], $timedReload, 'no page reloads itself every few seconds except through opnmgrAutoReload (pausable, keeps focus)');
+$rf = (string)file_get_contents("{$R}/assets/js/refresh.js");
+T::ok(str_contains($rf, 'window.opnmgrAutoReload = function') && str_contains($rf, "btn.setAttribute('aria-pressed'") && str_contains($rf, "'Pause updates'")
+      && str_contains($rf, 'FOCUS_KEY') && str_contains($rf, 'document.getElementById(s.id)'),
+    'opnmgrAutoReload: a Pause updates toggle button, and focus returns to the element that had it after the reload');
+foreach (['policy_deploy.php', 'security_center.php', 'security_emergency.php', 'firewalls.php', 'firewall_details.php', 'monitor.php'] as $p) {
+    T::ok(str_contains($sources[$p] ?? '', 'opnmgrAutoReload('), "{$p}: its timed refresh is opnmgrAutoReload");
+}
+T::ok(substr_count($sources['inc/firewall_overview.php'] ?? '', 'data-fd-autorefresh="15" data-autoreload-note') === 2, 'firewall page: the pause control sits in the push progress callout');
+$mon = $sources['monitor.php'] ?? '';
+T::ok(str_contains($mon, '<main class="container">') && !str_contains($mon, '<h3>') && substr_count($mon, '<h2 class=\"h3\">') === 2 && str_contains($mon, '<h2 class="h3">'),
+    'monitor.php: a main landmark, and its sections are h2 (styled as before) under the h1');
+T::ok(substr_count($sources['add_firewall_page.php'] ?? '', '<pre class="p-2 border rounded" tabindex="0" role="region" aria-label="') === 4,
+    'add_firewall_page.php: the install guide commands scroll and can be reached with the keyboard (axe scrollable-region-focusable)');
+foreach (['id="active_model_hint" class="text-muted text-sm w-100" role="status"', 'id="model_hint" class="text-muted" role="status"'] as $needle) {
+    T::ok(str_contains($sources['ai_settings.php'] ?? '', $needle), 'ai_settings.php: the model list result is announced (' . explode('"', $needle)[1] . ')');
+}
+$wj = $sources['assets/js/dashboard/widgets.js'] ?? '';
+$cj = $sources['assets/js/dashboard/core.js'] ?? '';
+T::ok(str_contains($wj, 'function swap(ctx, node) {') && str_contains($wj, "'data-att-key': r.key") && str_contains($wj, 'same.focus({ preventScroll: true })'),
+    'dashboard: a redrawn widget keeps keyboard focus on the same control (or its heading), e.g. the Needs attention toggles');
+T::ok(substr_count($cj, 'refreshAll().then(function () { keepFocus(dw); });') === 2 && str_contains($cj, "dw.querySelector('.dw-head')"),
+    'dashboard: after Acknowledge or Dismiss removes the row, focus goes to the widget heading, not the top of the page');
+$fdc = (string)file_get_contents("{$R}/assets/css/pages/firewall_details.css");
+T::ok(str_contains($fdc, '.fd-callout > a:not([class]) { text-decoration: underline;'), 'firewall page: links in callouts are underlined (axe link-in-text-block)');
+
+// The reproducible run (scripts/axe_demo.sh) and the scan's own fixes.
+$uc = (string)file_get_contents("{$R}/scripts/ui_check.js");
+$sh = is_file("{$R}/scripts/axe_demo.sh") ? (string)file_get_contents("{$R}/scripts/axe_demo.sh") : '';
+T::ok(str_contains($sh, 'opnsense_fw_test*_demo) ;;') && str_contains($sh, 'tests/lib/make_test_db.sh') && str_contains($sh, 'OPNMGR_DEMO=1')
+      && str_contains($sh, 'scripts/axe_demo_prepare.php') && str_contains($sh, 'UI_AXE=1') && !str_contains($sh, '__login'),
+    'scripts/axe_demo.sh: builds a throwaway *_demo test database, seeds it, signs in through the real form and runs axe');
+$prep = is_file("{$R}/scripts/axe_demo_prepare.php") ? (string)file_get_contents("{$R}/scripts/axe_demo_prepare.php") : '';
+T::ok(str_contains($prep, "preg_match('/^opnsense_fw_test\\w*_demo$/', \$name)") && str_contains($prep, "query('SELECT DATABASE()')") && str_contains($prep, 'opnmgr_block_direct_web_access'),
+    'scripts/axe_demo_prepare.php: refuses any database but a *_demo test database, and checks the connection really targets it');
+T::ok(str_contains($uc, "if (page.url().split('#')[0] === BASE + p.split('#')[0]) { await page.goto('about:blank'); }"),
+    'ui_check: a #fragment page is loaded afresh, so its dark-theme scan really is dark');
+T::ok(str_contains($uc, "console.error('sign-in failed: '") && str_contains($uc, 'UI_EXTRA_PAGES'), 'ui_check: stops when sign-in fails; data-dependent pages can be added');
+foreach (['/firewall_acme.php?firewall_id=4', '/rules_edit.php?id=4&op=add', '/vpn_clients.php?firewall_id=4', '/sso_settings.php', '/monitor.php', '/policy_deploy.php?id=2'] as $pg) {
+    T::ok(str_contains($uc, "'" . $pg), "ui_check scans {$pg}");
+}
+$dfs = (string)file_get_contents("{$R}/scripts/demo_fixture_security.php");
+T::ok(str_contains($dfs, 'security_feed_sync_builtins();') && str_contains($dfs, '$publish($enh);'), 'demo fixture: profiles are really published (a failure stops the fixture)');
+
+// ---------------------------------------------------------------------------------------------------
 T::group('Tag colours (tag_text_class)');
 function a11y_ratio(string $a, string $b): float
 {

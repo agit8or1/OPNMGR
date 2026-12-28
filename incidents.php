@@ -110,7 +110,7 @@ function inc_age(?string $ts): string {
 }
 
 function sev_class(string $s): string {
-    return match ($s) { 'critical' => 'danger', 'warning' => 'warning text-dark', default => 'info' };
+    return match ($s) { 'critical' => 'danger', 'warning' => 'warning', default => 'info' };
 }
 
 include __DIR__ . '/inc/header.php';
