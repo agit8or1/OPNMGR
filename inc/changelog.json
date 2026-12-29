@@ -1,5 +1,14 @@
 [
     {
+        "version": "3.149.1",
+        "date": "2026-12-29",
+        "type": "patch",
+        "title": "No package installs from the web server",
+        "changes": [
+            "FIX: Installing the agent over SSH no longer tries to install sshpass with apt-get as the web server user when it is missing. It now stops and tells the administrator to install sshpass on the host."
+        ]
+    },
+    {
         "version": "3.149.0",
         "date": "2026-12-27",
         "type": "minor",

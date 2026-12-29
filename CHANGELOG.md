@@ -2,7 +2,15 @@
 
 All notable changes to OPNManager are documented here.
 
-**Last Updated**: December 27, 2026
+**Last Updated**: December 29, 2026
+
+---
+
+## Version 3.149.1
+**Released**: December 29, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.8
+
+### Fixed
+- Installing the agent over SSH no longer tries to install sshpass with apt-get as the web server user when it is missing. It now stops and tells the administrator to install sshpass on the host.
 
 ---
 

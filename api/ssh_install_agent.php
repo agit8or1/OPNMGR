@@ -56,15 +56,12 @@ if ($port < 1 || $port > 65535) {
     exit;
 }
 
-// Check if sshpass is available
+// sshpass must already be installed on the host. The web server never installs packages (no package management as
+// www-data); the administrator installs it with the host's package manager.
 $sshpass_check = shell_exec('which sshpass 2>/dev/null');
 if (empty(trim($sshpass_check ?? ''))) {
-    // Try to install it
-    exec('apt-get update && apt-get install -y sshpass 2>&1', $install_output, $install_code);
-    if ($install_code !== 0) {
-        echo json_encode(['success' => false, 'error' => 'sshpass is not installed and could not be installed automatically']);
-        exit;
-    }
+    echo json_encode(['success' => false, 'error' => 'sshpass is not installed on the OPNManager host. An administrator can install it with: sudo apt-get install sshpass']);
+    exit;
 }
 
 /**
