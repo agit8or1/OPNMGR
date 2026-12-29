@@ -246,7 +246,7 @@ T::ok($row && str_contains((string)$row['message'], 'fw1.example.com') && !str_c
 $r = $withPath($noSshpass, fn() => $install($tech), true);
 T::eq(false, $r['json']['success'] ?? null, 'without sshpass on the host the install fails');
 T::ok(str_contains((string)($r['json']['error'] ?? ''), 'sshpass is not installed'), 'and says why');
-T::ok(str_contains(api_fx_calls($noSshpass), 'apt-get [update]'), 'after trying to install it');
+T::eq('', api_fx_calls($noSshpass), 'and never tries to install it (no package management from the web server)');
 
 // =====================================================================================================================
 T::group('ssh_install_status.php and repair_status.php: session id is an opaque token, log parsing');
