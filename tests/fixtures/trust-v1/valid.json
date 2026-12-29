@@ -1,0 +1,73 @@
+{
+    "schemaVersion": 1,
+    "repo": "agit8or1/OPNMGR",
+    "claims": [
+        {
+            "id": "synthetic-claim",
+            "version": "0.0.1",
+            "commit": "1111111111111111111111111111111111111111",
+            "reviewedAt": "2026-01-02T03:04:05Z",
+            "evidence": [
+                "https://github.com/agit8or1/OPNMGR/actions/runs/1",
+                "https://github.com/agit8or1/OPNMGR/blob/1111111111111111111111111111111111111111/README.md#L1"
+            ],
+            "status": "verified",
+            "limitations": "Synthetic fixture: proves nothing about the product.",
+            "title": "Synthetic claim",
+            "summary": "A fixture claim.",
+            "defaultState": "on",
+            "setup": "None.",
+            "method": "Fixture."
+        }
+    ],
+    "checks": [
+        {
+            "id": "synthetic-check",
+            "version": null,
+            "commit": "1111111111111111111111111111111111111111",
+            "reviewedAt": "2026-01-02T03:04:05Z",
+            "evidence": ["https://github.com/agit8or1/OPNMGR/actions/runs/1/job/2"],
+            "status": "verified",
+            "limitations": "Synthetic fixture.",
+            "name": "Synthetic job",
+            "scope": "push to main",
+            "result": "pass",
+            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/1/job/2"
+        },
+        {
+            "id": "synthetic-pending",
+            "version": null,
+            "commit": null,
+            "reviewedAt": null,
+            "evidence": [],
+            "status": "unknown",
+            "limitations": "Not run.",
+            "name": "Synthetic pending job",
+            "scope": "push to main",
+            "result": "pending",
+            "runUrl": null
+        }
+    ],
+    "connections": [
+        {
+            "id": "synthetic-connection",
+            "version": "0.0.1",
+            "commit": "1111111111111111111111111111111111111111",
+            "reviewedAt": "2026-01-02T03:04:05Z",
+            "evidence": ["https://api.github.com/repos/agit8or1/OPNMGR/contents/README.md"],
+            "status": "partial",
+            "limitations": "Synthetic fixture.",
+            "component": "Fixture",
+            "destination": "https://destination.example",
+            "purpose": "Optional. Fixture.",
+            "trigger": "Never.",
+            "data": "None.",
+            "disable": "Nothing to disable.",
+            "offlineImpact": "None.",
+            "enabledByDefault": null
+        }
+    ],
+    "artifacts": [],
+    "policyUrl": "https://mspzero.com/security",
+    "reportUrl": null
+}

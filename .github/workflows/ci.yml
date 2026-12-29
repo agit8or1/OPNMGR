@@ -57,6 +57,32 @@ jobs:
           else base="$(git merge-base origin/main "$AFTER")"; head="$AFTER"; fi
           php scripts/dev_status.php --reconcile "$base" "$head"
 
+      # Public security evidence (security/trust-v1.json, docs/OUTBOUND_CONNECTIONS.md, docs/SECURITY_EVIDENCE.md):
+      # generated files match the reviewed inputs in security/inputs/, every rule of the contract holds (verified
+      # items carry evidence, an exact commit and reviewedAt; evidence links are public and bound to their commit),
+      # and no external host appears in product code without a review. Read-only: nothing is written back.
+      - name: Security evidence is current and honest
+        run: |
+          php scripts/security/trust_build.php --check
+          php scripts/security/check_destinations.php
+
+      # Security-relevant files (update trust, signing, authorisation, evidence workflows) never change without a
+      # change to security/inputs or a 'Trust-review:' trailer. Same range as the roadmap reconciliation.
+      - name: Trust review reconciliation
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          if [ -n "$PR_BASE" ]; then base="$PR_BASE"; head="$PR_HEAD"
+          elif git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then base="$BEFORE"; head="$AFTER"
+          else base="$(git merge-base origin/main "$AFTER")"; head="$AFTER"; fi
+          php scripts/security/trust_build.php --reconcile "$base" "$head"
+
+      - name: Security evidence contract suite
+        run: php tests/trust_contract_test.php
+
       - name: Lint every PHP file
         run: |
           # backups/ holds ~20k captured firewall configs and vendor/ is third

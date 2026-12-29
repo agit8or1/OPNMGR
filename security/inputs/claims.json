@@ -1,0 +1,139 @@
+{
+  "review": {
+    "rules": [
+      "Human-reviewed source data for the claims array of security/trust-v1.json.",
+      "A claim is 'verified' only when an automated check that directly tests it ran on the exact commit and passed (evidence: the run and the test), with reviewedAt; the limitation states the scenario it was tested in (CI, simulated firewalls). Source review alone is 'partial'.",
+      "defaultState is the state on a clean install (database/schema.sql seeds and code defaults).",
+      "Evidence binds to the revision it covers: the released commit, never the commit that contains this file.",
+      "Never claim independent review, certification, binary provenance from a source scan, or tenant isolation beyond the optional customer portal."
+    ],
+    "reviewedAgainst": {"version": "3.149.1", "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9"}
+  },
+  "contract": {
+    "repo": "agit8or1/OPNMGR",
+    "policyUrl": "https://github.com/agit8or1/OPNMGR/security/policy",
+    "reportUrl": "https://github.com/agit8or1/OPNMGR/security/advisories/new"
+  },
+  "items": [
+    {
+      "id": "agent-updates-signed",
+      "version": "3.149.1",
+      "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
+      "reviewedAt": "2026-12-29T22:30:00Z",
+      "evidence": [
+        "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682938156",
+        "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/tests/agent_manifest_verify_test.php",
+        "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/manifest_verify.py",
+        "https://github.com/agit8or1/OPNMGR/actions/runs/52576937301/job/162683496366"
+      ],
+      "status": "verified",
+      "limitations": "Verified in CI against local fixtures and in the release workflow. On pfSense the agent-side check is the SHA-256 from the manager's command over HTTPS, not a signature. This evidence does not include an update performed on a real firewall. The signing key is held by the maintainer; there is no transparency log or key rotation record in this evidence.",
+      "title": "Agent packages are signed and verified before they are installed",
+      "summary": "Each agent release has an Ed25519-signed release record. The manager accepts a package only with a valid record for the pinned key. The OPNsense agent also verifies the signed update manifest itself before installing; the pfSense agent verifies no manifest and relies on HTTPS plus the SHA-256 in the update command.",
+      "defaultState": "on",
+      "setup": "None: the release key is pinned in config/agent_release_keys.pub and on the firewall at install time.",
+      "method": "Automated test run in CI on the release commit (Agent manifest verification and Agent signing suites in Security regression tests), plus the release workflow's verify step."
+    },
+    {
+      "id": "agent-checkins-signed",
+      "version": "3.149.1",
+      "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
+      "reviewedAt": "2026-12-29T22:30:00Z",
+      "evidence": [
+        "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682938156",
+        "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/tests/agent_request_signing_test.php",
+        "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/tests/secure_defaults_test.php"
+      ],
+      "status": "verified",
+      "limitations": "Tested with simulated agents in CI. An administrator can lower agent_auth_mode; this evidence covers the clean-install default only.",
+      "title": "Agent check-ins must be signed",
+      "summary": "A clean install sets agent_auth_mode to require_signed: check-ins without a valid per-firewall signature are refused (a new agent's first enrolment check-in is bound to its enrolment).",
+      "defaultState": "on",
+      "setup": "None.",
+      "method": "Automated tests run in CI on the release commit (Agent request signing suite; Secure defaults suite asserts the stored default)."
+    },
+    {
+      "id": "admin-mfa-required",
+      "version": "3.149.1",
+      "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
+      "reviewedAt": "2026-12-29T22:30:00Z",
+      "evidence": [
+        "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682938156",
+        "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/tests/mfa_requirement_test.php"
+      ],
+      "status": "verified",
+      "limitations": "Tested in CI. Administrators can turn the requirement off.",
+      "title": "Administrators must use two-factor authentication",
+      "summary": "A clean install stores require_mfa_for_admins = 1.",
+      "defaultState": "on",
+      "setup": "Each administrator enrols a TOTP authenticator at first sign-in.",
+      "method": "Automated tests run in CI on the release commit (MFA requirement and Secure defaults suites)."
+    },
+    {
+      "id": "raw-commands-off",
+      "version": "3.149.1",
+      "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
+      "reviewedAt": "2026-12-29T22:30:00Z",
+      "evidence": [
+        "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682938156",
+        "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/tests/secure_defaults_test.php"
+      ],
+      "status": "verified",
+      "limitations": "Covers the clean-install default; an administrator can enable raw commands (admin-only).",
+      "title": "Free-form shell commands to firewalls are off",
+      "summary": "A clean install stores raw_command_enabled = 0; firewalls receive only catalogued commands.",
+      "defaultState": "off",
+      "setup": "None.",
+      "method": "Automated test run in CI on the release commit (Secure defaults suite)."
+    },
+    {
+      "id": "optional-connections-default",
+      "version": "3.149.1",
+      "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
+      "reviewedAt": "2026-12-29T22:30:00Z",
+      "evidence": [
+        "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/database/schema.sql",
+        "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/deploy/opnmanager.cron"
+      ],
+      "status": "partial",
+      "limitations": "Source review, not observed on the network. Several optional connections are on by default (see the connection inventory): KEV/EPSS downloads, php.net release data, address geocoding, OpenStreetMap tiles in the browser, the System Update check, public-IP discovery for SSH access, and scheduled iperf3 speed tests from firewalls.",
+      "title": "Most optional third-party connections are off on a clean install",
+      "summary": "Threat feeds, DB-IP, IP geolocation, AI providers, Snyk, Pushover, SMTP, integrations, Connect, SSO, m0nitor, Ookla and firewall ACME stay off until an administrator configures them. The inventory lists every connection found, including the ones that are on.",
+      "defaultState": "conditional",
+      "setup": "Review docs/OUTBOUND_CONNECTIONS.md and turn off what you do not want.",
+      "method": "Source review of every outbound call site at the release commit, cross-checked by scripts/security/check_destinations.php."
+    },
+    {
+      "id": "no-maintainer-telemetry",
+      "version": "3.149.1",
+      "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
+      "reviewedAt": "2026-12-29T22:30:00Z",
+      "evidence": [
+        "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/system_update.php#L52"
+      ],
+      "status": "partial",
+      "limitations": "Source review. Requests to GitHub (update check, release downloads) reach GitHub, which shows repository owners aggregate traffic statistics; no OPNManager-specific telemetry endpoint was found.",
+      "title": "No usage telemetry is sent to the maintainer",
+      "summary": "The code contains no call to a maintainer-operated analytics or telemetry endpoint; the only project-related destinations are GitHub requests for updates and releases.",
+      "defaultState": "on",
+      "setup": "None.",
+      "method": "Source review of every outbound call site at the release commit."
+    },
+    {
+      "id": "strict-csp",
+      "version": "3.149.1",
+      "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
+      "reviewedAt": "2026-12-29T22:30:00Z",
+      "evidence": [
+        "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/inc/csp.php"
+      ],
+      "status": "partial",
+      "limitations": "Source review; browsers enforce the policy, not OPNManager. style-src allows 'unsafe-inline'.",
+      "title": "Pages send a nonce-based Content-Security-Policy",
+      "summary": "Scripts must carry the per-request nonce; connections and images are limited to the manager itself and the configured map tile origin.",
+      "defaultState": "on",
+      "setup": "None.",
+      "method": "Source review of the policy builder at the release commit."
+    }
+  ]
+}
