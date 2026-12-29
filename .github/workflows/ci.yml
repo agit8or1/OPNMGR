@@ -914,6 +914,12 @@ jobs:
       - name: Security reports suite
         run: php tests/security_reports_test.php
 
+      # Security Center > Installation: administrators only (403 for technicians, scoped or not, read-only and the
+      # customer role), CSRF, exceptions with expiry and history, export redaction, unknown vs not applicable,
+      # offline read-only checks and audit rows.
+      - name: Installation posture suite
+        run: php tests/installation_posture_test.php
+
       # Geographic restrictions: arithmetic, dataset pipeline, composition, rendering.
       - name: Security GeoIP suite
         run: php tests/security_geo_test.php
