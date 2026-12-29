@@ -8,6 +8,11 @@ name: Release agent package
 # Needs the repository secret OPNMGR_AGENT_RELEASE_KEY: the base64 Ed25519
 # secret whose public half is pinned in config/agent_release_keys.pub. Without
 # it the job stops before uploading anything.
+#
+# Evidence added in 3.149.x (additive): a source archive of the tag, a CycloneDX SBOM per distributed archive,
+# SHA256SUMS over all of them, and, for published releases only, GitHub artifact attestations (build provenance
+# for every file in SHA256SUMS, an SBOM attestation per archive) whose bundles are attached as well.
+# User verification steps: docs/RELEASE_VERIFICATION.md.
 
 on:
   release:
@@ -106,6 +111,61 @@ jobs:
           OPNMGR_PFSENSE_PACKAGE_DIR=/tmp/stage-check-pf php scripts/stage_agent_package.php --platform pfsense --import dist
           OPNMGR_PFSENSE_PACKAGE_DIR=/tmp/stage-check-pf php scripts/stage_agent_package.php --platform pfsense --status
 
+      # Release evidence (additive; the Ed25519 records above are unchanged and stay what managers verify).
+      # The manager itself is distributed as source: a git archive of the tag, attached so that it has a digest in
+      # SHA256SUMS and an attestation. Each distributed archive gets a CycloneDX SBOM of its own contents. The
+      # agent packages bundle no third-party libraries, so their SBOMs may list few or no components; that is
+      # recorded as it is, not padded.
+      - name: Source archive of the tag, and trees for the SBOMs
+        id: evidence
+        run: |
+          src="opnmgr-source-${TAG}.tar.gz"
+          # HEAD is the tag (checked out above); the archive holds exactly its tracked files.
+          git archive --format=tar.gz --prefix="opnmgr-${TAG#v}/" --output="dist/$src" HEAD
+          opn="$(basename dist/os-opnmanager-agent-*.tar.gz)"
+          pf="$(basename dist/opnmgr-agent-pfsense-*.tar.gz)"
+          for a in "$src" "$opn" "$pf"; do
+            mkdir -p "$RUNNER_TEMP/sbom-tree/$a"
+            tar -xzf "dist/$a" -C "$RUNNER_TEMP/sbom-tree/$a"
+          done
+          { echo "src=$src"; echo "opn=$opn"; echo "pf=$pf"; } >> "$GITHUB_OUTPUT"
+
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: ${{ runner.temp }}/sbom-tree/${{ steps.evidence.outputs.src }}
+          format: cyclonedx-json
+          syft-version: v1.58.0
+          output-file: dist/${{ steps.evidence.outputs.src }}.cdx.json
+          upload-artifact: false
+          upload-release-assets: false
+          dependency-snapshot: false
+
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: ${{ runner.temp }}/sbom-tree/${{ steps.evidence.outputs.opn }}
+          format: cyclonedx-json
+          syft-version: v1.58.0
+          output-file: dist/${{ steps.evidence.outputs.opn }}.cdx.json
+          upload-artifact: false
+          upload-release-assets: false
+          dependency-snapshot: false
+
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: ${{ runner.temp }}/sbom-tree/${{ steps.evidence.outputs.pf }}
+          format: cyclonedx-json
+          syft-version: v1.58.0
+          output-file: dist/${{ steps.evidence.outputs.pf }}.cdx.json
+          upload-artifact: false
+          upload-release-assets: false
+          dependency-snapshot: false
+
+      - name: Validate the SBOMs
+        run: |
+          for f in dist/*.cdx.json; do
+            python3 -c 'import json, sys; x = json.load(open(sys.argv[1])); assert x["bomFormat"] == "CycloneDX", sys.argv[1]; print(sys.argv[1], len(x.get("components") or []), "components")' "$f"
+          done
+
       - name: Attach to the release (never replace different bytes)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -115,7 +175,10 @@ jobs:
           for f in dist/*; do
             name="$(basename "$f")"
             if gh release download "$TAG" -p "$name" -D existing 2>/dev/null; then
-              if cmp -s "$f" "existing/$name" || [ "$name" = SHA256SUMS ] || [ "${name%.release.json}" != "$name" ]; then
+              # Records, SBOMs and the source archive carry a time or a tool version, so a re-run makes new bytes;
+              # the copy already attached is kept (never replaced), like SHA256SUMS that lists it.
+              if cmp -s "$f" "existing/$name" || [ "$name" = SHA256SUMS ] || [ "${name%.release.json}" != "$name" ] \
+                 || [ "${name%.cdx.json}" != "$name" ] || [ "${name#opnmgr-source-}" != "$name" ]; then
                 echo "$name already attached"
                 continue
               fi
@@ -123,4 +186,116 @@ jobs:
               exit 1
             fi
             gh release upload "$TAG" "$f"
+          done
+
+  # GitHub artifact attestations for exactly the files attached to the release: build provenance over every file
+  # SHA256SUMS lists, and an SBOM attestation per archive. Only for a published release of this repository, never
+  # for a manual run or a fork. It holds no secrets; the OIDC token is what Sigstore certifies. Verify with:
+  #   gh attestation verify <file> --repo agit8or1/OPNMGR
+  attest:
+    name: Attest the attached release files
+    needs: agent-package
+    if: github.event_name == 'release' && github.repository == 'agit8or1/OPNMGR'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read               # gh release download
+      id-token: write              # Sigstore signing certificate for the attestations
+      attestations: write          # store them in the repository's attestation store
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - name: Download what is attached, and check it against SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p release
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -D release \
+            -p SHA256SUMS -p '*.tar.gz' -p '*.release.json' -p '*.cdx.json'
+          cd release && sha256sum -c SHA256SUMS
+          # The same list without the "./" prefix, so each subject is named as the file is.
+          sed 's#  \./#  #' SHA256SUMS > subjects.txt
+
+      - name: Build provenance for every file in SHA256SUMS
+        id: provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: release/subjects.txt
+
+      - name: SBOM attestation, manager source archive
+        id: sbom-src
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: release/opnmgr-source-${{ env.TAG }}.tar.gz
+          sbom-path: release/opnmgr-source-${{ env.TAG }}.tar.gz.cdx.json
+
+      - name: Name the agent packages
+        id: names
+        run: |
+          echo "opn=$(cd release && ls os-opnmanager-agent-*.tar.gz)" >> "$GITHUB_OUTPUT"
+          echo "pf=$(cd release && ls opnmgr-agent-pfsense-*.tar.gz)" >> "$GITHUB_OUTPUT"
+
+      - name: SBOM attestation, OPNsense agent
+        id: sbom-opn
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: release/${{ steps.names.outputs.opn }}
+          sbom-path: release/${{ steps.names.outputs.opn }}.cdx.json
+
+      - name: SBOM attestation, pfSense agent
+        id: sbom-pf
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: release/${{ steps.names.outputs.pf }}
+          sbom-path: release/${{ steps.names.outputs.pf }}.cdx.json
+
+      - name: Collect the attestation bundles
+        env:
+          PROV: ${{ steps.provenance.outputs.bundle-path }}
+          SRC: ${{ steps.sbom-src.outputs.bundle-path }}
+          OPN: ${{ steps.sbom-opn.outputs.bundle-path }}
+          PF: ${{ steps.sbom-pf.outputs.bundle-path }}
+          OPN_NAME: ${{ steps.names.outputs.opn }}
+          PF_NAME: ${{ steps.names.outputs.pf }}
+        run: |
+          mkdir -p bundles
+          cp "$PROV" "bundles/opnmgr-${TAG}.provenance.sigstore.jsonl"
+          cp "$SRC" "bundles/opnmgr-source-${TAG}.tar.gz.sbom.sigstore.jsonl"
+          cp "$OPN" "bundles/${OPN_NAME}.sbom.sigstore.jsonl"
+          cp "$PF" "bundles/${PF_NAME}.sbom.sigstore.jsonl"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: attestation-bundles
+          path: bundles/
+          if-no-files-found: error
+          retention-days: 7
+
+  # The bundles as release assets too, so the evidence stays with the release (offline verification:
+  # gh attestation verify <file> --repo agit8or1/OPNMGR --bundle <bundle>). Separate job: only it may write.
+  attach-attestations:
+    name: Attach the attestation bundles
+    needs: attest
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write              # gh release upload; nothing else
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: attestation-bundles
+          path: bundles
+
+      - name: Attach (never replace)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p existing
+          for f in bundles/*; do
+            name="$(basename "$f")"
+            if gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p "$name" -D existing 2>/dev/null; then
+              echo "$name already attached"
+              continue
+            fi
+            gh release upload "$TAG" "$f" --repo "$GITHUB_REPOSITORY"
           done
