@@ -18,6 +18,7 @@
 [Watch the walkthrough](#watch-the-walkthrough) ·
 [Documentation](#documentation) ·
 [Roadmap](ROADMAP.md) ·
+[Security & Transparency](#security--transparency) ·
 [Security & Code Quality](#security--code-quality) ·
 [Security policy](SECURITY.md) ·
 [MSPReboot](https://mspreboot.com)
@@ -27,7 +28,33 @@
 OPNManager runs on your own server and gives your staff one place to watch, back up
 and update every OPNsense firewall you look after, grouped by customer and site.
 Customers and sites are organisational groupings inside your installation — they are
-not tenant logins, and nobody outside your own team signs in.
+not tenant logins, and nobody outside your own team signs in. OPNManager is for
+authorized MSP staff and the system integrations you configure.
+
+### Security & Transparency
+
+- **One protection:** every agent request is tied to one firewall by its own API key and
+  an HMAC-SHA256 signature over the request, with replayed or unsigned requests refused
+  (`require_signed`, the default on clean installs since 3.85.0).
+- **Most important limit:** the management server can run commands as root on every
+  firewall it manages. Whoever controls that server, its `.env` or an administrator
+  account controls the fleet; customer scopes for staff narrow what a user sees and does,
+  they are not tenant isolation.
+- **Setup it needs from you:** HTTPS in front of the manager, the web server deny rules in
+  `deploy/` (without them `.env`, `keys/` and backups are downloadable), a backed-up
+  `OPNMGR_MASTER_KEY`, and the steps in the hardening checklist.
+
+[Security architecture](docs/SECURITY_ARCHITECTURE.md) ·
+[Outbound connections](docs/OUTBOUND_CONNECTIONS.md) ·
+[Hardening checklist](docs/HARDENING.md) ·
+[Security evidence](docs/SECURITY_EVIDENCE.md) ·
+[Supported versions](SECURITY.md#supported-versions) ·
+[Release verification](docs/RELEASE_VERIFICATION.md) ·
+[Update trust](docs/UPDATE_TRUST.md) ·
+[Claim inventory](docs/SECURITY_CLAIMS.md) ·
+[Published advisories](https://github.com/agit8or1/OPNMGR/security/advisories) ·
+[Report a vulnerability privately](https://github.com/agit8or1/OPNMGR/security/advisories/new) ·
+[MSP Zero security overview](https://mspzero.com/security)
 
 [![Customizable fleet dashboard in dark theme fitting one screen: six summary cards, then Needs attention, the firewall inventory and recent activity on the left, and a dark map of locations, the security overview and fleet status on the right](docs/images/github/fleet-dashboard-dark.png)](docs/images/github/fleet-dashboard-dark.png)
 
@@ -72,7 +99,8 @@ closed when it actually clears, rather than one email per poll.
 **Review configuration backups and changes.** Configurations are backed up on a
 schedule and kept per firewall. Mark one as the approved baseline and every firewall
 is compared against it, ignoring serialisation noise and the fields OPNsense rewrites
-on every save. Nothing is ever restored automatically.
+on every save. OPNManager never restores a backup by itself (a security push that is not
+confirmed is undone by the firewall's own recovery timer, described below).
 
 **Protect firewalls from one place.** The Security Center brings it together:
 
@@ -85,7 +113,7 @@ on every save. Nothing is ever restored automatically.
   Telnet from the internet, restrict firewall management to listed sources, and stop SMB or
   direct mail (port 25) leaving the LAN. Force DNS through the firewall and filter it with DNS
   blocklists. **Emergency blocking** stops an address across a customer or the fleet within a
-  check-in, and expires by itself.
+  check-in, and expires by itself unless an administrator makes it permanent.
 - **Policies.** Policy templates and a rule editor for your own aliases and rules, with
   variables per customer or firewall.
 - **View plan, then Push plan.** Every change is planned against the firewall's own backup:
@@ -101,7 +129,7 @@ on every save. Nothing is ever restored automatically.
   its EPSS score, so you know what to update first.
 
 **Build and run VPNs.** Set up WireGuard or OpenVPN remote access on a firewall in a few
-fields (client profiles are shown once and their keys never stored; OpenVPN can add a
+fields (client profiles are shown once and their private keys never stored; OpenVPN can add a
 user name, password and one-time code checked by the firewall), connect two sites over
 WireGuard or IPsec (including to a cloud gateway or partner device), or design a hub-and-spoke or mesh across many at once. Each tunnel has its own *alert if
 down* switch: site-to-site on by default, client tunnels off.
@@ -298,7 +326,7 @@ cp .env.example .env
 # Set at minimum DB_HOST, DB_NAME, DB_USER, DB_PASS and APP_URL.
 chmod 640 .env
 
-# Required: secrets are only ever stored encrypted. (create_admin.php also
+# Required: secrets in the database are only ever stored encrypted. (create_admin.php also
 # generates the key if it is missing, and stops if it is not usable.)
 php scripts/generate_master_key.php
 
@@ -495,7 +523,7 @@ Feature availability depends on the agent version a firewall is actually running
 | Web GUI access restriction, outbound lockdown | agent 1.3.0+ | Released. Queued as a policy the agent applies; see the note below. |
 | Health telemetry — gateways, VPN, CARP, services, certificates | agent 1.6.2+ | Released. 1.6.0 reported no gateways and 1.6.1 miscounted services; use 1.6.2. |
 | AI configuration review | server only, opt-in | Released, off by default. Secrets are redacted before anything leaves your server and redaction cannot be disabled. |
-| Security Center: IP reputation, DNS filtering, geographic restrictions, security profiles, exposure and risk score, exceptions, security reports | server; enforcement through policy templates | Released (3.89.0–3.106.0). Writes to firewalls are planned and approved like any template; apply is limited to lab firewalls until validated on a real device. |
+| Security Center: IP reputation, DNS filtering, geographic restrictions, security profiles, exposure and risk score, exceptions, security reports | server; enforcement through policy templates | Released (3.89.0–3.106.0). Writes to firewalls are planned and approved like any template. Where a capability is still untested on a firewall's platform or version, apply is limited to firewalls designated as lab devices; validation per item is in [ROADMAP.md](ROADMAP.md). |
 | Emergency blocking | agent 1.8+ (runtime table) | Released in 3.98.0; not yet exercised on a production firewall. |
 | VPN Manager: WireGuard and OpenVPN remote access, WireGuard and IPsec site-to-site, VPN designer, per-tunnel alerts | server; OPNsense only | Released (3.95.0–3.102.0). Built against OPNsense's configuration models and tested on sanitized 26.7 configurations; apply is limited to lab firewalls until validated on a real device. |
 
@@ -514,8 +542,9 @@ detection rules, agent packaging and enrollment are in
 
 **Validated on** OPNsense 26.7 (FreeBSD 14), which is what the maintainer's own fleet
 runs. Earlier releases may work — the agent needs only a POSIX shell, `fetch` and
-`configctl` — but are not tested. Firewalls need outbound HTTPS to the manager; no
-inbound port is required.
+`configctl` — but are not tested. Firewalls need outbound HTTPS to the manager; check-ins
+need no inbound port, but remote access tunnels and some maintenance need SSH from the
+manager to the firewall.
 
 ### Known limitations
 
@@ -555,11 +584,12 @@ load.
 
 ### Releases
 
-The most recent tagged GitHub release is
-[v3.81.3](https://github.com/agit8or1/OPNMGR/releases/tag/v3.81.3); every version since
-has shipped on `main` and is recorded in [CHANGELOG.md](CHANGELOG.md), the authoritative
-history. Tagging was also intermittent before 3.22. The version on `main` is the one in
-[VERSION](VERSION).
+Releases are published on [GitHub Releases](https://github.com/agit8or1/OPNMGR/releases);
+the newest is marked *Latest*. Releases since 3.137.1 carry the signed agent packages and
+a `SHA256SUMS` file. A few patch versions since then, versions 3.81.4 to 3.137.0, and some
+before 3.22 shipped on `main` without a tagged release. [CHANGELOG.md](CHANGELOG.md)
+is the authoritative history and the version on `main` is the one in [VERSION](VERSION).
+How to check a downloaded agent package: [docs/RELEASE_VERIFICATION.md](docs/RELEASE_VERIFICATION.md).
 
 ---
 
@@ -574,7 +604,11 @@ history. Tagging was also intermittent before 3.22. The version on `main` is the
 | [FEATURES.md](FEATURES.md) | What each part of the product does, with links to its documentation. |
 | [docs/UPGRADING.md](docs/UPGRADING.md) | Upgrading the server and the agent fleet. |
 | [docs/PHP_SECURITY.md](docs/PHP_SECURITY.md) | PHP security of the server: the check, the baseline, remediation and where it is enforced. |
-| [SECURITY.md](SECURITY.md) | Security architecture and how to report a vulnerability. |
+| [SECURITY.md](SECURITY.md) | Reporting a vulnerability, supported versions, and the detailed security controls. |
+| [docs/SECURITY_ARCHITECTURE.md](docs/SECURITY_ARCHITECTURE.md) | Trust boundaries, data at rest and in transit, who can affect many firewalls, residual risk. |
+| [docs/HARDENING.md](docs/HARDENING.md) | Operator hardening checklist with checks and rollback. |
+| [docs/UPDATE_TRUST.md](docs/UPDATE_TRUST.md) | How agent, firmware, configuration and manager updates are trusted, approved and logged. |
+| [docs/SECURITY_CLAIMS.md](docs/SECURITY_CLAIMS.md) | Inventory of public security statements and the evidence behind each. |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to propose a change, and what it must pass. |
 | [docs/ENGINEERING_STANDARDS.md](docs/ENGINEERING_STANDARDS.md) | Engineering, security and code quality standards every change follows. |
 | [docs/TESTING.md](docs/TESTING.md) | Running the tests and checks, and what CI runs. |
@@ -586,13 +620,16 @@ history. Tagging was also intermittent before 3.22. The version on `main` is the
 ## Security & Code Quality
 
 Security, reliability and code quality are ongoing priorities throughout OPNManager's development. It manages
-firewalls, so every change is checked by several layers of automated testing, code analysis and security review
-before it reaches the main branch, and the whole project is checked again every week.
+firewalls, so every change reaches the main branch through a pull request that must pass several layers of automated
+testing, code analysis and security checks, and the whole project is checked again every week. The repository does not
+require a second person to approve a pull request.
 
 Our development practices include:
 
-- **Routine security reviews.** Reviews of the code and security controls for weaknesses and insecure coding
-  practices; findings are fixed and pinned by regression tests.
+- **Security reviews.** Reviews of the code and security controls for weaknesses and insecure coding practices,
+  recorded when they happen (for example [docs/SECURITY_REVIEW_2026-12-15.md](docs/SECURITY_REVIEW_2026-12-15.md));
+  findings are fixed and pinned by regression tests. They are done by the project, partly with AI tools; they are not
+  independent assessments.
 - **Vulnerability and CVE monitoring.** Every PHP and JavaScript dependency is checked against published security
   advisories on every change and every week.
 - **Automated code analysis.** Static analysis, linting and security code analysis look for coding errors, insecure
@@ -607,8 +644,8 @@ Our development practices include:
   its existing security controls, including clean installs and upgrades.
 - **AI-assisted code review.** AI-assisted development and review tools are used alongside conventional engineering
   and automated analysis to help find defects and improvements.
-- **Ongoing security audits.** Routine incremental reviews and periodic comprehensive audits of the source code,
-  dependencies, application security and development practices.
+- **Ongoing checks.** The full CI pipeline and CodeQL run on every change and again weekly; no independent
+  third-party security assessment of OPNManager has been done.
 - **Responsible vulnerability management.** Reported concerns are investigated and prioritised by severity,
   exposure and potential impact, and fixed issues are disclosed through
   [security advisories](https://github.com/agit8or1/OPNMGR/security/advisories).
@@ -620,22 +657,30 @@ quality of OPNManager.
 If you discover a potential security concern, please follow our [Security Policy](SECURITY.md) to
 [report it privately](https://github.com/agit8or1/OPNMGR/security/advisories/new).
 
+What each public security statement rests on: [docs/SECURITY_CLAIMS.md](docs/SECURITY_CLAIMS.md).
+
+[![Security checks](https://github.com/agit8or1/OPNMGR/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/agit8or1/OPNMGR/actions/workflows/ci.yml) [![Source security evidence](https://github.com/agit8or1/OPNMGR/actions/workflows/msz-source-evidence.yml/badge.svg?branch=main)](https://github.com/agit8or1/OPNMGR/actions/workflows/msz-source-evidence.yml) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/agit8or1/OPNMGR/badge)](https://scorecard.dev/viewer/?uri=github.com/agit8or1/OPNMGR)
+
+See the [secure development standard](SECURITY-ASSURANCE.md), [vulnerability disclosure policy](SECURITY.md), and [CI evidence](https://github.com/agit8or1/OPNMGR/actions). Workflow badges report actual runs, not a guarantee of security or certification. Source SBOMs and attestations apply to their identified source snapshot, not separate release binaries.
+
 More: [automated checks](https://github.com/agit8or1/OPNMGR/actions) ·
 [engineering standards](docs/ENGINEERING_STANDARDS.md) · [testing](docs/TESTING.md) ·
 [contributing](CONTRIBUTING.md) · [release checklist](docs/RELEASE_CHECKLIST.md)
 
 ## Security
 
-Agents authenticate with a per-firewall API key and HMAC signing secret. Secrets, SSH
-private keys and MFA recovery codes are encrypted at rest with XChaCha20-Poly1305
-keyed from `.env`. The manager signs its agent update manifest (Ed25519) and checks each
+Agents authenticate with a per-firewall API key and HMAC signing secret. Stored secrets
+(agent keys, the database copy of SSH private keys, MFA secrets and recovery codes, service
+credentials) are encrypted at rest with XChaCha20-Poly1305 keyed from `.env`. Configuration
+backups and the manager's own backup archive are **not** encrypted; protect them as described
+in [docs/HARDENING.md](docs/HARDENING.md). The manager signs its agent update manifest (Ed25519) and checks each
 package's SHA-256 before offering it; the installer keeps the previous package and rolls
 back if the new one does not start. Agents from 1.9.5 also pin the manager's release key
-and verify the signed manifest themselves before installing, but 1.9.5 and later are
-published held and have not yet updated a real firewall that way; older agents rely on
-HTTPS and the SHA-256 the manager supplies (see [SECURITY.md](SECURITY.md#agent-update-integrity)). Remote operations go through a validated action catalogue;
+and verify the signed manifest themselves before installing (recorded once in production,
+1.9.8 to 1.9.9 on 2026-12-23); older agents rely on HTTPS and the SHA-256 the manager supplies (see [SECURITY.md](SECURITY.md#agent-update-integrity)). Remote operations go through a validated action catalogue;
 raw shell is a separate, audited, administrator-only path that is off unless enabled.
-Certificate metadata is collected, never private key material.
+Certificate monitoring collects metadata, never private key material; note that configuration
+backups contain whatever the firewall's own configuration holds, including certificate private keys.
 
 Since 3.80.1 ([GHSA-r7xj-q84q-rpwc](https://github.com/agit8or1/OPNMGR/security/advisories/GHSA-r7xj-q84q-rpwc)):
 
@@ -710,9 +755,3 @@ MIT — see [LICENSE](LICENSE).
 <sub>OPNManager is an independent project. It is not affiliated with, endorsed by, or
 sponsored by Deciso B.V. or the OPNsense project. "OPNsense" is a registered trademark
 of Deciso B.V.</sub>
-
-## Security assurance
-
-[![Security checks](https://github.com/agit8or1/OPNMGR/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/agit8or1/OPNMGR/actions/workflows/ci.yml) [![Source security evidence](https://github.com/agit8or1/OPNMGR/actions/workflows/msz-source-evidence.yml/badge.svg?branch=main)](https://github.com/agit8or1/OPNMGR/actions/workflows/msz-source-evidence.yml) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/agit8or1/OPNMGR/badge)](https://scorecard.dev/viewer/?uri=github.com/agit8or1/OPNMGR)
-
-See the [secure development standard](SECURITY-ASSURANCE.md), [vulnerability disclosure policy](SECURITY.md), and [CI evidence](https://github.com/agit8or1/OPNMGR/actions). Workflow badges report actual runs, not a guarantee of security or certification. Source SBOMs and attestations apply to their identified source snapshot, not separate release binaries.

@@ -11,21 +11,75 @@ scanners report to.
 Include the affected version, what an attacker gains, and the smallest set of steps that
 reproduces it. You will get an acknowledgement within a few days.
 
-Supported for security fixes: the current minor release (see [VERSION](VERSION)).
+### Confidential triage
 
-Reported concerns are investigated and prioritised by severity, exposure and potential impact. Internal remediation
-targets: actively exploited issues are triaged immediately; critical within 48 hours, high within 7 days, medium
-within 30 days and low within 90 days. Fixed vulnerabilities are disclosed through
-[GitHub security advisories](https://github.com/agit8or1/OPNMGR/security/advisories).
+A report stays private while it is investigated: it is discussed in the private advisory (or by e-mail), not in public
+issues, pull requests, commit messages or the changelog, whose wording for security fixes stays neutral
+([AGENTS.md](AGENTS.md)). Reported concerns are investigated and prioritised by severity, exposure and potential
+impact. Internal remediation targets: actively exploited issues are triaged immediately; critical within 48 hours, high
+within 7 days, medium within 30 days and low within 90 days. These are targets from
+[docs/ENGINEERING_STANDARDS.md](docs/ENGINEERING_STANDARDS.md), not guarantees.
+
+### Coordinated disclosure
+
+A confirmed issue is fixed in a new release first. The advisory is then published on
+[GitHub security advisories](https://github.com/agit8or1/OPNMGR/security/advisories) with the affected and fixed
+versions. Please keep details private until the advisory is published.
+
+### Fixed versions
+
+Each published advisory names the first fixed version. At the time of writing (2026-12-29):
+
+| Advisory | Affected | Fixed in |
+|---|---|---|
+| [GHSA-8x7v-vwpx-3wr7](https://github.com/agit8or1/OPNMGR/security/advisories/GHSA-8x7v-vwpx-3wr7) | 3.9.3 and earlier | 3.10.0 |
+| [GHSA-r7xj-q84q-rpwc](https://github.com/agit8or1/OPNMGR/security/advisories/GHSA-r7xj-q84q-rpwc) | 3.80.0 and earlier | 3.80.1 |
+| [GHSA-4vv2-h48x-6f47](https://github.com/agit8or1/OPNMGR/security/advisories/GHSA-4vv2-h48x-6f47) | 3.80.2 and earlier | 3.80.3 |
+| [GHSA-ggq9-rr3q-qxw9](https://github.com/agit8or1/OPNMGR/security/advisories/GHSA-ggq9-rr3q-qxw9) | 3.80.0 to 3.118.x | 3.119.0 |
+
+The advisories page is the current list.
+
+## Supported versions
+
+Security fixes are made on `main` and shipped in the next release; they are not backported. Only the newest release
+(the one marked *Latest* on [GitHub Releases](https://github.com/agit8or1/OPNMGR/releases), the version in
+[VERSION](VERSION) on `main`) is supported for security fixes. Run it, or upgrade to it before reporting a problem in
+an older version.
+
+| Component | Supported |
+|---|---|
+| OPNManager server | The newest release only |
+| OPNsense agent (`os-opnmanager-agent`) and pfSense agent | The versions attached to the newest release; older agents keep checking in (minimum 1.3.0, not enforced) but get fixes only by updating |
+| Anything older | Not supported; upgrade |
+
+### Support lifecycle
+
+There is no long-term-support line and no published release cadence: OPNManager is actively developed and every
+release supersedes the previous one. Commercial support is offered separately (see the README); it does not change
+which versions receive fixes.
+
+### Upgrading to a fixed version
+
+Follow [docs/UPGRADING.md](docs/UPGRADING.md): pull or install the new release, run the migrations, and read the
+version-specific steps for every release you skip. Agents are updated from the manager; how an agent update is trusted
+and promoted is in [docs/UPDATE_TRUST.md](docs/UPDATE_TRUST.md).
+
+### Following security updates
+
+- Watch the repository for **Releases** and **Security advisories** (GitHub: Watch > Custom).
+- [CHANGELOG.md](CHANGELOG.md) records every version.
+- Operator hardening steps: [docs/HARDENING.md](docs/HARDENING.md). How the parts trust each other:
+  [docs/SECURITY_ARCHITECTURE.md](docs/SECURITY_ARCHITECTURE.md). Which public security statements are backed by what
+  evidence: [docs/SECURITY_CLAIMS.md](docs/SECURITY_CLAIMS.md).
 
 ## Security & Code Quality
 
-Security, reliability and code quality are ongoing priorities throughout development. Every change runs automated
-tests, static and security code analysis, dependency vulnerability checks, a review of dependency changes, secret
-scanning and workflow validation, and the whole project is checked again every week. The code and its security
-controls are reviewed routinely, with AI-assisted review alongside conventional engineering and automated analysis.
-No software can be guaranteed free of vulnerabilities; the practices are described in the
-[README](README.md#security--code-quality) and the standard every change follows is
+Every push and pull request runs automated tests, static and security code analysis, dependency vulnerability checks,
+a review of dependency changes on pull requests, and secret scanning; the whole pipeline runs again every week. Changes
+reach `main` through pull requests that must pass the required CI checks; the repository does not require an approving
+human review, and AI-assisted review is used alongside the automated analysis. No independent third-party security
+assessment of OPNManager is known. No software can be guaranteed free of vulnerabilities; the practices are described
+in the [README](README.md#security--code-quality) and the standard every change follows is
 [docs/ENGINEERING_STANDARDS.md](docs/ENGINEERING_STANDARDS.md).
 
 ---
@@ -33,7 +87,7 @@ No software can be guaranteed free of vulnerabilities; the practices are describ
 ## Threat model
 
 OPNManager is self-hosted software that an MSP runs on its own server to manage the
-OPNsense firewalls of the customers it supports. It holds credentials for, and can execute
+OPNsense (and, not yet validated on real hardware, pfSense) firewalls of the customers it supports. It holds credentials for, and can execute
 commands on, every firewall in the fleet. Two consequences shape the design:
 
 1. **The management server is the highest-value target on the network.** Compromising it
@@ -43,8 +97,11 @@ commands on, every firewall in the fleet. Two consequences shape the design:
    is executed with full privileges, so every server-to-agent instruction path is treated
    as a code-execution channel and authenticated accordingly.
 
-Customers are organisational containers. They have no accounts, no portal and no login.
-There is no reseller tier, downstream tenant or per-firewall licensing.
+OPNManager is for authorized MSP staff and the system integrations an administrator configures. Customers are
+organisational records: they have no accounts and no login. (Releases 3.149.0 and 3.149.1 shipped an optional,
+off-by-default read-only customer portal; it is retired in the next release.) Customer scopes for staff (below) limit
+what a staff user sees and does; they are not tenant isolation. There is no reseller tier, downstream tenant or
+per-firewall licensing.
 
 ---
 
@@ -163,6 +220,13 @@ recovery codes.
 with `password_verify()`, and are rehashed on login when the algorithm is outdated.
 Encryption is only for values that must be recovered.
 
+**Also not encrypted, and holding secrets:** the working copy of each firewall SSH private key
+(a 0600 file in `/etc/opnmgr/keys`, the database copy is encrypted); firewall configuration
+backups (files under `backup_storage_path`, which contain the firewalls' own credentials and
+VPN keys); and the manager's own backup archive, which bundles the database dump, `.env` (with
+the master key) and the SSH keys. Protect them as described in
+[docs/HARDENING.md](docs/HARDENING.md).
+
 The master key lives in `.env` as `OPNMGR_MASTER_KEY`, never in the database, so a
 database-only compromise — SQL injection, a stolen dump, a replica — does not yield
 plaintext secrets. **Without a usable key — unset, malformed, or no sodium extension —
@@ -196,7 +260,7 @@ ping, traceroute, DNS lookup, gateway diagnostics, VPN status and restart, and a
 control.
 
 **Raw shell** (`api/queue_command.php`) — still available, because this is an MSP
-administrator tool. It is administrator-only, **off unless `raw_command_enabled` is set**
+administrator tool. It is administrator-only, **off unless `raw_command_mode` is `approved` or `any`** (older installations: `raw_command_enabled`)
 (since 3.80.1; installs that already stored `1` keep it, and clean installs store `0`
 since 3.80.3), refuses when that setting cannot
 be read, requires an explicit confirmation flag, and always records the
@@ -232,8 +296,11 @@ Agent updates are fetched by a firewall and executed as root, so the payload is 
 before it runs:
 
 1. The operator publishes a manifest listing each artifact with its SHA-256.
-2. The manifest is signed with an Ed25519 key whose secret half lives in `.env`
-   (`OPNMGR_RELEASE_SIGNING_KEY`).
+2. The manifest is signed with the manager's own Ed25519 key, whose secret half lives in `.env`
+   (`OPNMGR_RELEASE_SIGNING_KEY`). This is a different key from the project release key
+   (GitHub secret `OPNMGR_AGENT_RELEASE_KEY`, public half in `config/agent_release_keys.pub`) that
+   signs the release record of each published agent package and is checked only when a manager
+   stages the package; see [docs/UPDATE_TRUST.md](docs/UPDATE_TRUST.md).
 3. The agent fetches the manifest over HTTPS, verifies the signature against a pinned
    public key, then verifies the artifact's SHA-256 against the manifest.
 4. Installation of an upgrade (agent 1.9.7+, `update_apply.sh`) backs up the exact files it
@@ -283,11 +350,11 @@ Where a firewall cannot verify Ed25519 (no `python3` for `manifest_verify.py`), 
 says so explicitly and relies on HTTPS plus the server-pinned SHA-256 — it never silently
 claims to have verified a signature it could not check.
 
-**Which path an update takes.** Steps 3 and 4 describe the agent from 1.9.5 on. 1.9.5 and
-later are published *held*: CI runs the verification against a simulated firewall, but no
-real firewall has installed an update this way yet (roadmap `agent.manifest_verify`,
-validation: none). Until a firewall runs 1.9.5 or later, its updates take the older path
-described under *Not covered* below. It pins the
+**Which path an update takes.** Steps 3 and 4 describe the agent from 1.9.5 on. CI runs the
+verification against a simulated firewall, and the maintainer recorded one production run on
+2026-12-23: an OPNsense firewall self-updated from 1.9.8 to 1.9.9 through the verified package
+(roadmap `agent.manifest_verify`, a production observation, not a CI result). A firewall still
+on 1.9.4 or older takes the older path described under *Not covered* below. The agent pins the
 manager's release public key (`/usr/local/etc/opnmanager_release_pubkey`, written by the
 installer from `OPNMGR_RELEASE_PUBKEY` or from the first check-in that carries it, and never
 replaced by the manager afterwards). Once a key is pinned, an update offered at check-in is
@@ -310,7 +377,7 @@ agent that pinned the old one until the pinned file is deleted on the firewall.
 
 ---
 
-## Roles
+## Role matrix
 
 Staff roles are defined once in `inc/permissions.php` as a capability-to-roles matrix.
 Code asks `can('backup.restore')` rather than testing role strings inline. An unknown
@@ -406,7 +473,10 @@ internal. The client secret is stored encrypted like other secrets.
 - **Break-glass**: turning local sign-in off refuses passwords for everyone except administrators, who always keep it.
 - Session id regenerated on success; sign-in success, failure, linking, provisioning and role changes are audited;
   failures count toward a per-address lockout. Regression suite: `tests/sso_oidc_test.php`.
-- Not built: SAML and LDAP; front- or back-channel logout; reading claims from the userinfo endpoint.
+- Not built for OpenID Connect: front- or back-channel logout; reading claims from the userinfo endpoint.
+- LDAP / Active Directory and SAML 2.0 sign-in were added in 3.149.0, also off until an administrator enables them,
+  with the same account rules; see [docs/SSO.md](docs/SSO.md). They have integration tests in CI but have not been
+  used against a real directory or identity provider in production.
 
 ---
 
@@ -425,11 +495,11 @@ internal. The client secret is stored encrypted like other secrets.
   time does not reveal whether a user name exists. Lockout counts unknown names like known ones.
 - CSRF tokens on state-changing browser requests
 - Content-Security-Policy (`inc/csp.php`): pages are sent `script-src 'self' 'nonce-…'` with a fresh nonce per request
-  and no `'unsafe-inline'`, plus `object-src 'none'` and `base-uri 'self'`, so injected markup cannot run script. The
-  pages that still use inline event handlers (`onclick=` and similar; listed in `CSP_INLINE_LEGACY_PAGES`, 23 of 103
-  pages at the time of writing) keep `'unsafe-inline'` and are also sent the strict policy as
-  `Content-Security-Policy-Report-Only`. `tests/deferred_security_ops_test.php` derives that list from the source and
-  fails when it is longer or shorter than needed, and renders every strict page to check its scripts carry the nonce.
+  and no `'unsafe-inline'`, plus `object-src 'none'` and `base-uri 'self'`, so injected markup cannot run script. A page
+  that still used inline event handlers would be listed in `CSP_INLINE_LEGACY_PAGES`, keep `'unsafe-inline'` and get
+  the strict policy as `Content-Security-Policy-Report-Only`; since 3.126.0 that list is empty, so every page gets the
+  strict policy. `tests/deferred_security_ops_test.php` derives the list from the source and fails when it is longer
+  or shorter than needed, and renders every strict page to check its scripts carry the nonce.
 - Documentation pages (`doc_viewer.php`) are Markdown rendered through an HTML allowlist (`doc_sanitize_html()`):
   no script, frames, forms, event handlers, `javascript:` URLs or CSS that loads a URL survive, whatever the stored page
   contains.
@@ -519,6 +589,10 @@ restores, updates, tunnels, settings changes and bulk operations.
 Credential material is stripped centrally in `audit_scrub_metadata()` rather than being
 left to each call site — keys matching `password`, `secret`, `token`, `key`, `hardware_id`
 and similar are replaced with `[redacted]` before the row is written.
+
+The log is kept indefinitely (no code prunes it) and is an ordinary database table: it is not
+tamper-evident against someone with database write access. Export it to a separate log store
+if you need that.
 
 ---
 
