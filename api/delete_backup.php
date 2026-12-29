@@ -58,6 +58,13 @@ try {
         echo json_encode(['success' => false, 'message' => 'Backup not found']);
         exit;
     }
+    // Legal hold on the firewall's customer (inc/offboarding.php): retention overrides deletion.
+    require_once __DIR__ . '/../inc/offboarding.php';
+    if (offb_firewall_on_hold((int)$backup['firewall_id'])) {
+        http_response_code(409);
+        echo json_encode(['success' => false, 'message' => 'This firewall\'s customer is on legal hold; its backups cannot be deleted.']);
+        exit;
+    }
     
     // Delete the stored file. This used to look only in the pre-3.12 directory, so every backup stored since 3.12
     // (under storage_path, outside the document root) kept its bytes on disk with no row left pointing at them.

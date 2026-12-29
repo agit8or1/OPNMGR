@@ -39,6 +39,14 @@ try {
         exit;
     }
 
+    // Legal hold on the firewall's customer (inc/offboarding.php): retention overrides deletion.
+    require_once __DIR__ . '/../inc/offboarding.php';
+    if (offb_firewall_on_hold($delete_id)) {
+        http_response_code(409);
+        echo json_encode(['success' => false, 'message' => 'This firewall\'s customer is on legal hold; the firewall cannot be deleted.']);
+        exit;
+    }
+
     // Configuration backups are kept on purpose (the foreign key is ON DELETE RESTRICT): deleting a firewall must not
     // silently destroy its only copies of the configuration. Say so instead of failing with a database error.
     $bk = $pdo->prepare('SELECT COUNT(*) FROM backups WHERE firewall_id = ?');

@@ -1161,6 +1161,18 @@ jobs:
       - name: Firewall groups suite
         run: php tests/firewall_groups_test.php
 
+      # Guided onboarding (docs/ONBOARDING.md): CSV bounds and credential-column refusal, validation, dedupe, conflict
+      # flags, idempotent reimport, apply, cancel, rollback that keeps earlier history, blueprints (preview only), the
+      # read-only baseline and first-day report, onboarding.manage, customer scope (404) and CSRF; no command queued.
+      - name: Onboarding suite
+        run: php tests/onboarding_test.php
+
+      # Customer offboarding: dependency preview, legal hold blocks deletion, consented export without secrets, job
+      # drain, token/integration/probe/share-link/Connect revocation, agent access disabled (a disconnected agent cannot
+      # fetch or replay queued work), receipt, customer.offboard, CSRF, no cross-customer reassignment.
+      - name: Offboarding suite
+        run: php tests/offboarding_test.php
+
       - name: Approved command catalogue gates the raw shell (3.83.0)
         run: php tests/approved_commands_test.php
 
