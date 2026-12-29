@@ -19,7 +19,8 @@ All notable changes to OPNManager are documented here.
 - Security Center > Installation (administrators only): 36 read-only health checks of this manager, unknown where a fact cannot be observed, scoped exceptions with owner and expiry (migration 0091), redacted JSON export and print view. Nothing is sent anywhere.
 - Public security evidence: `security/trust-v1.json` and docs/OUTBOUND_CONNECTIONS.md, SECURITY_EVIDENCE.md, SECURITY_ARCHITECTURE.md, UPDATE_TRUST.md, HARDENING.md, SECURITY_CLAIMS.md, RELEASE_VERIFICATION.md. CI checks evidence drift, new external hosts and security-relevant changes without a trust review.
 - Releases also carry a source archive, a CycloneDX SBOM per archive and, on published releases, build-provenance and SBOM attestations.
-- Tests: agent update trust and a trust-boundary suite with simulated agents.
+- Provider registry (provider-contract/1) for the OPNsense and pfSense agents: unknown or conflicting families, actions outside the contract and agents too old for an action are refused at queueing and at check-in. Per-action capability matrix (Capabilities page, firewall card, `GET /api/v1/capabilities`, docs/CAPABILITY_MATRIX.md) for OPNsense, pfSense CE and pfSense Plus separately. Normalised configuration snapshot from stored backups, labelled with backup time. The rules viewer explains each rule's position.
+- Tests: agent update trust, a trust-boundary suite with simulated agents, and an end-to-end read-only slice on OPNsense and pfSense fixtures.
 
 ### Changed
 - README security summary and SECURITY.md reconciled with the code; overstated claims narrowed (docs/SECURITY_CLAIMS.md).

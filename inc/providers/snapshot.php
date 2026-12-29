@@ -63,72 +63,12 @@ if (!function_exists('provider_snapshot_build')) {
             ? (string)$ctx['source_kind'] : 'vendor_config_export';
         $fwId = isset($ctx['firewall_id']) ? (int)$ctx['firewall_id'] : null;
 
-        $rules = [];
-        foreach ($model['filter_rules'] as $i => $r) {
-            $rules[] = [
-                'native_id'   => (string)$r['id'],
-                'list_index'  => $i,
-                'section'     => (string)$r['section'],                   // mvc | legacy
-                'scope'       => !empty($r['floating']) ? 'floating' : 'interface',
-                'position'    => (int)$r['order'] + 1,                    // within its section, evaluation order
-                'sequence'    => $r['section'] === 'mvc' ? (int)($r['sequence'] ?? 0) : null,
-                'action'      => strtolower((string)$r['action']),
-                'enabled'     => (bool)$r['enabled'],
-                'quick'       => (bool)$r['quick'],
-                'direction'   => (string)$r['direction'],
-                'interfaces'  => array_values($r['interface']),
-                'interface_not' => (bool)$r['interface_not'],
-                'ip_version'  => (string)$r['ipprotocol'],
-                'protocol'    => (string)$r['protocol'],
-                'source'      => $r['source'],
-                'destination' => $r['destination'],
-                'log'         => (bool)$r['log'],
-                'gateway'     => $r['gateway'],
-                'schedule'    => $r['platform_fields']['sched'] ?? null,
-                'description' => $r['description'],
-            ];
-        }
-
-        $ifaces = [];
-        foreach ($model['interfaces'] as $key => $if) {
-            $ifaces[] = [
-                'native_id' => (string)$key, 'device' => $if['device'], 'description' => $if['descr'], 'enabled' => (bool)$if['enabled'],
-                'ipv4' => $if['ipv4'], 'ipv4_prefix' => $if['subnet'], 'ipv4_network' => $if['network'],
-                'ipv6' => $if['ipv6'], 'ipv6_prefix' => $if['subnet6'], 'ipv6_network' => $if['network6'],
-            ];
-        }
+        $rules = provider_snapshot_rules($model);
+        $ifaces = provider_snapshot_interfaces($model);
         $groups = provider_snapshot_ifgroups($root);
-        $zones = [['native_id' => '(floating)', 'kind' => 'floating', 'members' => []],
-                  ['native_id' => '(self)', 'kind' => 'firewall', 'members' => []]];
-        foreach ($ifaces as $if) {
-            $zones[] = ['native_id' => $if['native_id'], 'kind' => 'interface', 'members' => [$if['native_id']]];
-        }
-        foreach ($groups as $g) {
-            $zones[] = ['native_id' => $g['native_id'], 'kind' => 'interface_group', 'members' => $g['members']];
-        }
-
-        $addresses = [];
-        foreach ($model['aliases'] as $a) {
-            $addresses[] = [
-                'native_id' => (string)(($a['id'] ?? '') !== '' && $a['id'] !== null ? $a['id'] : $a['name']),
-                'name' => $a['name'], 'type' => $a['type'], 'entries' => array_values($a['content']),
-                'enabled' => (bool)$a['enabled'], 'section' => $a['source'], 'description' => $a['description'],
-            ];
-        }
-
-        $wg = $model['vpn']['wireguard'];
-        $ipsec = $model['vpn']['ipsec'];
-        $ovpn = $model['vpn']['openvpn'];
-        $vpns = [
-            'wireguard' => ['instances' => array_map(fn($x) => ['native_id' => $x['id'], 'name' => $x['name'], 'enabled' => $x['enabled']], $wg['instances']),
-                            'peer_count' => count($wg['peers'])],
-            'ipsec'     => ['phase1' => array_map(fn($x) => ['native_id' => $x['ikeid'], 'description' => $x['description'], 'enabled' => $x['enabled'],
-                                                             'mobile' => $x['mobile']], $ipsec['phase1']),
-                            'phase2_count' => count($ipsec['phase2']), 'swanctl_connection_count' => count($ipsec['connections'])],
-            'openvpn'   => ['servers' => array_map(fn($x) => ['native_id' => $x['id'], 'description' => $x['description'], 'enabled' => $x['enabled']], $ovpn['servers']),
-                            'clients' => array_map(fn($x) => ['native_id' => $x['id'], 'description' => $x['description'], 'enabled' => $x['enabled']], $ovpn['clients'])],
-            'detail'    => 'Summary only: tunnels, peers and selectors are in the configuration model (inc/platform/config_model.php).',
-        ];
+        $zones = provider_snapshot_zones($ifaces, $groups);
+        $addresses = provider_snapshot_addresses($model);
+        $vpns = provider_snapshot_vpns($model);
 
         $ha = $model['ha'];
         $unsupported = provider_snapshot_unsupported($root, $family);
@@ -205,6 +145,121 @@ if (!function_exists('provider_snapshot_build')) {
             ],
             'unsupported' => $unsupported,
             'warnings' => $warnings,
+        ];
+    }
+}
+
+if (!function_exists('provider_snapshot_rules')) {
+    /**
+     * Ordered filter rules with their native IDs, section and evaluation position.
+     * @param array<string, mixed> $model platform_normalize_config() output
+     * @return list<array<string, mixed>>
+     */
+    function provider_snapshot_rules(array $model): array
+    {
+        $rules = [];
+        foreach ($model['filter_rules'] as $i => $r) {
+            $rules[] = [
+                'native_id'   => (string)$r['id'],
+                'list_index'  => $i,
+                'section'     => (string)$r['section'],                   // mvc | legacy
+                'scope'       => !empty($r['floating']) ? 'floating' : 'interface',
+                'position'    => (int)$r['order'] + 1,                    // within its section, evaluation order
+                'sequence'    => $r['section'] === 'mvc' ? (int)($r['sequence'] ?? 0) : null,
+                'action'      => strtolower((string)$r['action']),
+                'enabled'     => (bool)$r['enabled'],
+                'quick'       => (bool)$r['quick'],
+                'direction'   => (string)$r['direction'],
+                'interfaces'  => array_values($r['interface']),
+                'interface_not' => (bool)$r['interface_not'],
+                'ip_version'  => (string)$r['ipprotocol'],
+                'protocol'    => (string)$r['protocol'],
+                'source'      => $r['source'],
+                'destination' => $r['destination'],
+                'log'         => (bool)$r['log'],
+                'gateway'     => $r['gateway'],
+                'schedule'    => $r['platform_fields']['sched'] ?? null,
+                'description' => $r['description'],
+            ];
+        }
+
+        return $rules;
+    }
+
+    /**
+     * @param array<string, mixed> $model
+     * @return list<array<string, mixed>>
+     */
+    function provider_snapshot_interfaces(array $model): array
+    {
+        $ifaces = [];
+        foreach ($model['interfaces'] as $key => $if) {
+            $ifaces[] = [
+                'native_id' => (string)$key, 'device' => $if['device'], 'description' => $if['descr'], 'enabled' => (bool)$if['enabled'],
+                'ipv4' => $if['ipv4'], 'ipv4_prefix' => $if['subnet'], 'ipv4_network' => $if['network'],
+                'ipv6' => $if['ipv6'], 'ipv6_prefix' => $if['subnet6'], 'ipv6_network' => $if['network6'],
+            ];
+        }
+        return $ifaces;
+    }
+
+    /**
+     * Zones: floating, the firewall itself, each interface and each interface group.
+     * @param list<array<string, mixed>> $ifaces
+     * @param list<array<string, mixed>> $groups
+     * @return list<array<string, mixed>>
+     */
+    function provider_snapshot_zones(array $ifaces, array $groups): array
+    {
+        $zones = [['native_id' => '(floating)', 'kind' => 'floating', 'members' => []],
+                  ['native_id' => '(self)', 'kind' => 'firewall', 'members' => []]];
+        foreach ($ifaces as $if) {
+            $zones[] = ['native_id' => $if['native_id'], 'kind' => 'interface', 'members' => [$if['native_id']]];
+        }
+        foreach ($groups as $g) {
+            $zones[] = ['native_id' => $g['native_id'], 'kind' => 'interface_group', 'members' => $g['members']];
+        }
+
+        return $zones;
+    }
+
+    /**
+     * @param array<string, mixed> $model
+     * @return list<array<string, mixed>>
+     */
+    function provider_snapshot_addresses(array $model): array
+    {
+        $addresses = [];
+        foreach ($model['aliases'] as $a) {
+            $addresses[] = [
+                'native_id' => (string)(($a['id'] ?? '') !== '' && $a['id'] !== null ? $a['id'] : $a['name']),
+                'name' => $a['name'], 'type' => $a['type'], 'entries' => array_values($a['content']),
+                'enabled' => (bool)$a['enabled'], 'section' => $a['source'], 'description' => $a['description'],
+            ];
+        }
+
+        return $addresses;
+    }
+
+    /**
+     * VPN summary only; tunnels, peers and selectors stay in the configuration model.
+     * @param array<string, mixed> $model
+     * @return array<string, mixed>
+     */
+    function provider_snapshot_vpns(array $model): array
+    {
+        $wg = $model['vpn']['wireguard'];
+        $ipsec = $model['vpn']['ipsec'];
+        $ovpn = $model['vpn']['openvpn'];
+        return [
+            'wireguard' => ['instances' => array_map(fn($x) => ['native_id' => $x['id'], 'name' => $x['name'], 'enabled' => $x['enabled']], $wg['instances']),
+                            'peer_count' => count($wg['peers'])],
+            'ipsec'     => ['phase1' => array_map(fn($x) => ['native_id' => $x['ikeid'], 'description' => $x['description'], 'enabled' => $x['enabled'],
+                                                             'mobile' => $x['mobile']], $ipsec['phase1']),
+                            'phase2_count' => count($ipsec['phase2']), 'swanctl_connection_count' => count($ipsec['connections'])],
+            'openvpn'   => ['servers' => array_map(fn($x) => ['native_id' => $x['id'], 'description' => $x['description'], 'enabled' => $x['enabled']], $ovpn['servers']),
+                            'clients' => array_map(fn($x) => ['native_id' => $x['id'], 'description' => $x['description'], 'enabled' => $x['enabled']], $ovpn['clients'])],
+            'detail'    => 'Summary only: tunnels, peers and selectors are in the configuration model (inc/platform/config_model.php).',
         ];
     }
 }
