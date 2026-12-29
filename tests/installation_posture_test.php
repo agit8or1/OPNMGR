@@ -243,7 +243,8 @@ T::ok($doc['statement'] === 'This report is not a compliance certification.' && 
 T::eq(count(installation_posture_catalog()), count($doc['checks']), 'it lists every check');
 $envVals = [];
 foreach (preg_split('/\R/', (string)@file_get_contents(TEST_ROOT . '/.env')) as $line) {
-    if (preg_match('/^[A-Z_]+=(.{6,})$/', trim($line), $m)) {
+    // Secret-bearing variables only: names such as DB_NAME=opnmgr also occur in ordinary product text and paths.
+    if (preg_match('/^[A-Z_]*(?:PASS|SECRET|KEY|TOKEN)[A-Z_]*=(.{6,})$/', trim($line), $m)) {
         $envVals[] = trim($m[1], '"\'');
     }
 }

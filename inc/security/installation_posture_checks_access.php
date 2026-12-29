@@ -380,7 +380,8 @@ if (!function_exists('installation_posture_check_mfa')) {
             return installation_posture_check('tls.manager_certificate', 'fail', $obs, 'The certificate has expired; agents and browsers refuse the manager.', ['Renew it (ACME page or certbot) and reload nginx.'], $ctx, ['severity' => 'critical']);
         }
         if ($days < 14 || $matches === false) {
-            return installation_posture_check('tls.manager_certificate', 'fail', $obs, $matches === false ? 'The certificate does not name the manager host.' : 'The certificate expires within 14 days.',
+            $why = array_filter([$days < 14 ? 'The certificate expires within 14 days.' : '', $matches === false ? 'The certificate does not name the manager host.' : '']);
+            return installation_posture_check('tls.manager_certificate', 'fail', $obs, implode(' ', $why),
                 ['Renew or replace the certificate and reload nginx.'], $ctx);
         }
         if ($days < 30) {
