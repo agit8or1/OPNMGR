@@ -56,7 +56,7 @@ adapter is counted as a live integration.
 | 4 | Four connection paths incl. on-site connector (Linux service, Docker, LXC) | Agents only (path A) | todo; path D needs signing/enrolment design | — | — | — |
 | 5 | Normalised snapshot with provenance | `providers.snapshot` (substantial) | partial | inc/providers/snapshot.php | provider_snapshot 49/0 | Page/API consumer; full VPN detail; sanitised real backup fixture |
 | 6 | Capability matrix (levels 1–5, per-action grading) | `providers.capability_matrix` | done (local) for OPNsense, pfSense CE, pfSense Plus (unknown) | inc/providers/capabilities.php, capabilities.php, firewall_details.php card, GET /api/v1/capabilities, docs/CAPABILITY_MATRIX.md | provider_registry, public_api 368/0 | Onboarding and fleet views; add families as adapters land |
-| A | Onboarding wizard + handover/offboarding | none | todo | — | — | — |
+| A | Onboarding wizard + handover/offboarding | `msp.onboarding`, `msp.offboarding` | done (local) | onboarding.php, offboarding.php, inc/onboarding*.php, inc/offboarding.php, inc/agent_auth.php, migration 0095, docs/ONBOARDING.md | onboarding 93/0, offboarding 57/0 | Close open SSH tunnels on offboarding; page to re-enable an agent |
 | B | Manager recovery readiness + restore rehearsal | `backup.self`; inc/system_backup.php | todo | — | — | — |
 
 ## Phase 2 — rule intelligence, lifecycle, WAN service

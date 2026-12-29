@@ -1329,6 +1329,22 @@
       "implementation": ["inc/providers/registry.php", "inc/providers/snapshot.php", "inc/rules_viewer.php"],
       "tests": ["tests/readonly_slice_test.php"],
       "docs": "docs/PLATFORMS.md"
+    },
+    {
+      "id": "msp.onboarding", "category": "msp", "title": "Guided onboarding wizard",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.150.0: onboarding.php (onboarding.manage: administrators and technicians; scoped technicians only into their own customers). Input: a bounded CSV (upload or paste; columns named like password, key, secret or token are refused) or firewalls not yet assigned to a customer; no vendor APIs. Dry run first: row validation, deduplication by customer and durable identity, conflict flags (one firewall claimed for two customers or sites, near-identical customer names, a firewall that already belongs to someone else), permission preview, blueprint preview with placeholders, read-only baseline from stored data (no command is sent) and a first-day report (stale firmware, backup age and parse, management exposure, HA health, overlapping LANs within one customer — identical subnets across customers are normal — and missing evidence). Apply creates customers and sites, assigns firewalls and group memberships; reimporting the same CSV changes nothing; a draft can be cancelled and an applied batch rolled back, undoing only what the batch recorded and keeping later changes. Migration 0095. Limits: blueprints are previews only, circuit details are notes on the batch, time zones are set only on sites a batch creates. Synthetic data only.",
+      "implementation": ["onboarding.php", "inc/onboarding.php", "inc/onboarding_apply.php", "inc/onboarding_report.php", "database/migrations/0095_onboarding_offboarding.sql"],
+      "tests": ["tests/onboarding_test.php"],
+      "docs": "docs/ONBOARDING.md"
+    },
+    {
+      "id": "msp.offboarding", "category": "msp", "title": "Customer handover and offboarding",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.150.0: offboarding.php (customer.offboard, administrators only): dependency preview, legal hold that blocks deleting the customer, its firewalls and backups, consented JSON export without credentials or secrets, and one confirmed run that cancels queued commands and pending update jobs, revokes API tokens of staff limited to that customer only, disables its integrations, probes and report schedules, revokes share links, deactivates (not deletes) Connect mappings and disables agent access on its firewalls. Agent authentication refuses a disabled firewall before anything else and nothing can be queued for it; a correctly signed fetch, check-in and command-result replay are refused in tests. Downloadable receipt and audit entry per run. No bulk purge; nothing is reassigned to another customer. Limits: open SSH tunnels are not closed, staff accounts are listed for review rather than changed, Connect peers are not notified, re-enabling an agent needs re-enrolment. Synthetic data only.",
+      "implementation": ["offboarding.php", "inc/offboarding.php", "inc/agent_auth.php"],
+      "tests": ["tests/offboarding_test.php"],
+      "docs": "docs/ONBOARDING.md"
     }
   ]
 }
