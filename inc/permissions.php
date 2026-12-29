@@ -65,6 +65,12 @@ if (!function_exists('opnmgr_permission_matrix')) {
             'customer.manage'       => $operators,
             'group.manage'          => $operators,  // firewall groups: create, rename, delete, members (within customer scope)
             'site.manage'           => $operators,
+            // Guided onboarding (onboarding.php, 3.150.0): import, validate, apply, cancel and roll back batches, and
+            // blueprints, within customer scope. Read-only users have no onboarding access at all.
+            'onboarding.manage'     => $operators,
+            // Customer handover (offboarding.php): legal hold, consented export, drain, revocation, receipt. Revokes
+            // tokens and disables agents, so administrators only.
+            'customer.offboard'     => $adminOnly,
 
             'command.diagnostic'    => $operators,  // LOW risk structured actions
             'command.operational'   => $operators,  // MEDIUM risk structured actions

@@ -534,6 +534,17 @@ if (!function_exists('queue_firewall_command')) {
             return ['ok' => false, 'error' => 'Firewall not found', 'command_id' => 0, 'hostname' => ''];
         }
 
+        // An offboarded customer's firewall (agent access disabled, migration 0095): its agent is refused, so nothing
+        // queued for it could ever be collected. Refuse instead of letting work pile up for a later replay.
+        if (!empty($firewall['agent_disabled_at'])) {
+            audit_log('command.queue', [
+                'success' => false, 'object_type' => 'firewall', 'object_id' => (string)$firewallId, 'firewall_id' => $firewallId,
+                'message' => 'Refused: agent access to this firewall is disabled (customer offboarded)',
+            ]);
+            return ['ok' => false, 'error' => 'Agent access to this firewall is disabled (customer offboarded)', 'command_id' => 0,
+                    'hostname' => $firewall['hostname']];
+        }
+
         // Platform gate. The same check runs again at delivery (agent_checkin),
         // which also catches rows inserted by endpoints that bypass this
         // function; refusing here gives the operator the reason immediately.

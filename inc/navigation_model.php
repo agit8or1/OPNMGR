@@ -25,6 +25,8 @@ if (!function_exists('opnmgr_nav_model')) {
                 ['label' => 'Sites', 'href' => '/sites.php', 'icon' => 'fa-location-dot', 'pages' => ['sites.php'], 'cap' => 'customer.view'],
                 ['label' => 'Add firewall', 'href' => '/add_firewall_page.php', 'icon' => 'fa-plus',
                  'pages' => ['add_firewall_page.php', 'add_firewall.php', 'enroll_firewall_new.php'], 'cap' => null],
+                ['label' => 'Onboarding', 'href' => '/onboarding.php', 'icon' => 'fa-file-import', 'pages' => ['onboarding.php'], 'cap' => 'onboarding.manage'],
+                ['label' => 'Offboarding', 'href' => '/offboarding.php', 'icon' => 'fa-door-open', 'pages' => ['offboarding.php'], 'cap' => 'customer.offboard'],
                 ['label' => 'Groups', 'href' => '/firewall_groups.php', 'icon' => 'fa-object-group', 'pages' => ['firewall_groups.php'], 'cap' => 'firewall.view'],
                 ['label' => 'Tags', 'href' => '/manage_tags_ui.php', 'icon' => 'fa-tags', 'pages' => ['manage_tags_ui.php'], 'cap' => null],
                 ['label' => 'Fleet updates', 'href' => '/fleet_updates.php', 'icon' => 'fa-arrows-rotate', 'pages' => ['fleet_updates.php'], 'cap' => 'firewall.view'],
