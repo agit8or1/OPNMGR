@@ -36,7 +36,8 @@ $wrapper = 'sudo /usr/local/sbin/opnmgr-update-wrapper';
 $app_dir = '/var/www/opnsense';
 
 // The steps and their failure handling are sysupdate_run() (inc/system_update.php); these are the real operations.
-sysupdate_run([
+// sysupdate_run_audited() records the start and the result in the audit log (3.150.0).
+sysupdate_run_audited([
     'wrapper' => function (string $verb) use ($wrapper): array {
         $output = [];
         $rc = 1;
@@ -89,6 +90,7 @@ sysupdate_run([
         $r = json_decode(implode("\n", $output), true);
         return is_array($r) && isset($r['status'], $r['checks']) ? $r : null;
     },
+    'commit' => fn(): string => is_file($app_dir . '/COMMIT') ? trim((string)file_get_contents($app_dir . '/COMMIT')) : '',
     'write_commit' => fn(string $sha): bool => file_put_contents($app_dir . '/COMMIT', $sha . "\n") !== false,
     'version' => fn(): string => file_exists($app_dir . '/VERSION') ? trim(file_get_contents($app_dir . '/VERSION')) : 'Unknown',
 ], 'sendEvent');

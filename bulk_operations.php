@@ -43,6 +43,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['run'])) {
             'ring'        => $_POST['ring'] ?? null,
             'tag'         => $_POST['tag'] ?? null,
             'service'     => $_POST['service'] ?? null,
+            // An administrator's reason to update agents outside the rollout gate (agent_manual_update_gate()).
+            'override_reason' => ($operation === 'agent_update' && can('agent.rollout_override')) ? ($_POST['override_reason'] ?? null) : null,
         ];
         $params = array_filter($params, fn($v) => $v !== null && $v !== '');
 
@@ -158,6 +160,13 @@ include __DIR__ . '/inc/header.php';
                     <label class="form-label small mb-1">Tag</label>
                     <input aria-label="Tag" type="text" name="tag" class="form-control form-control-sm" placeholder="tag name">
                 </div>
+                <?php if (can('agent.rollout_override')): ?>
+                <div class="col-md-4 bulk-param" data-param="override_reason" style="display:none">
+                    <label for="bulkOverride" class="form-label small mb-1">Rollout override reason (administrators, optional)</label>
+                    <input id="bulkOverride" type="text" name="override_reason" class="form-control form-control-sm" maxlength="500"
+                           placeholder="only to update outside the rollout stage; audited">
+                </div>
+                <?php endif; ?>
                 <div class="col-md-3 bulk-param" data-param="service" style="display:none">
                     <label class="form-label small mb-1">Service</label>
                     <select aria-label="Service" name="service" class="form-select form-select-sm">

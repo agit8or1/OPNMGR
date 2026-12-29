@@ -81,6 +81,7 @@ if (!function_exists('bulk_operation_catalog')) {
             'agent_update' => [
                 'label' => 'Update agent', 'risk' => 'MEDIUM',
                 'action' => null, 'capability' => 'agent.update', 'handler' => 'bulk_handle_agent_update',
+                'params' => ['override_reason'],
             ],
             'restart_service' => [
                 'label' => 'Restart a service', 'risk' => 'MEDIUM',
@@ -250,41 +251,7 @@ if (!function_exists('bulk_execute')) {
         $skipped = 0;
 
         foreach ($firewalls as $fid) {
-            $targetStatus = 'queued';
-            $detail = null;
-            $commandId = null;
-
-            try {
-                if (!empty($entry['handler']) && function_exists($entry['handler'])) {
-                    $r = ($entry['handler'])($fid, $params);
-                    $targetStatus = $r['ok'] ? 'succeeded' : 'failed';
-                    $detail = $r['detail'] ?? null;
-                    $commandId = $r['command_id'] ?? null;
-                } elseif ($builtCommand !== null) {
-                    // Parameters were validated once above; the shell itself
-                    // is per firewall, because the fleet can mix platforms.
-                    $perFw = build_structured_command($entry['action'], $params, platform_firewall((int)$fid));
-                    $q = $perFw['ok'] ? queue_firewall_command(
-                        $fid,
-                        $perFw['command'],
-                        sprintf('Bulk #%d: %s', $bulkId, $builtCommand['label']),
-                        ['is_raw' => false, 'action' => $entry['action'], 'risk' => $builtCommand['risk']]
-                    ) : ['ok' => false, 'error' => $perFw['error']];
-                    if ($q['ok']) {
-                        $commandId = $q['command_id'];
-                    } else {
-                        $targetStatus = 'failed';
-                        $detail = $q['error'];
-                    }
-                } else {
-                    $targetStatus = 'skipped';
-                    $detail = 'No handler for this operation';
-                }
-            } catch (Throwable $e) {
-                $targetStatus = 'failed';
-                $detail = 'Internal error';
-                error_log('OPNMGR: bulk target failed: ' . $e->getMessage());
-            }
+            [$targetStatus, $detail, $commandId] = bulk_run_target($entry, (int)$fid, $params, $builtCommand, $bulkId);
 
             db()->prepare(
                 'INSERT INTO bulk_operation_targets (bulk_id, firewall_id, status, command_id, detail)
@@ -305,6 +272,49 @@ if (!function_exists('bulk_execute')) {
         )->execute([$queued, $skipped, $bulkId]);
 
         return ['ok' => true, 'error' => '', 'bulk_id' => $bulkId, 'queued' => $queued, 'skipped' => $skipped];
+    }
+}
+
+if (!function_exists('bulk_run_target')) {
+    /**
+     * Run one target of a bulk operation.
+     *
+     * The customer scope is checked again for each firewall as it runs (3.150.0), in addition to the up-front check of
+     * the whole request in bulk_execute(): a target that is outside the user's scope by now is skipped and audited
+     * (authz.scope_denied), never run.
+     *
+     * @return array{0:string, 1:?string, 2:?int} status, detail, command id
+     */
+    function bulk_run_target(array $entry, int $fid, array $params, ?array $builtCommand, int $bulkId): array {
+        if (!scope_can_firewall($fid)) {
+            audit_log('authz.scope_denied', [
+                'firewall_id' => $fid, 'success' => false,
+                'message'     => sprintf('Bulk #%d target outside the user\'s customer scope: skipped', $bulkId),
+            ]);
+            return ['skipped', 'Outside your customer scope', null];
+        }
+        try {
+            if (!empty($entry['handler']) && function_exists($entry['handler'])) {
+                $r = ($entry['handler'])($fid, $params);
+                return [$r['ok'] ? 'succeeded' : 'failed', $r['detail'] ?? null, $r['command_id'] ?? null];
+            }
+            if ($builtCommand !== null) {
+                // Parameters were validated once in bulk_execute(); the shell itself is per firewall, because the
+                // fleet can mix platforms.
+                $perFw = build_structured_command($entry['action'], $params, platform_firewall($fid));
+                $q = $perFw['ok'] ? queue_firewall_command(
+                    $fid,
+                    $perFw['command'],
+                    sprintf('Bulk #%d: %s', $bulkId, $builtCommand['label']),
+                    ['is_raw' => false, 'action' => $entry['action'], 'risk' => $builtCommand['risk']]
+                ) : ['ok' => false, 'error' => $perFw['error']];
+                return $q['ok'] ? ['queued', null, $q['command_id']] : ['failed', $q['error'], null];
+            }
+            return ['skipped', 'No handler for this operation', null];
+        } catch (Throwable $e) {
+            error_log('OPNMGR: bulk target failed: ' . $e->getMessage());
+            return ['failed', 'Internal error', null];
+        }
     }
 }
 
@@ -427,28 +437,16 @@ if (!function_exists('bulk_handle_backup')) {
 }
 
 if (!function_exists('bulk_handle_agent_update')) {
-    /** Queue a verified agent update. */
+    /**
+     * Queue a verified agent update, by the same rules as the firewall page (agent_manual_update_queue(), 3.150.0):
+     * the rollout gate per firewall, an administrator's override reason in $params['override_reason'] (audited per
+     * firewall), and the pfSense installer on pfSense firewalls. Before 3.150.0 this ignored the rollout stage.
+     */
     function bulk_handle_agent_update(int $firewallId, array $params): array {
         require_once __DIR__ . '/agent_update.php';
-
-        $target = latest_agent_artifact();
-        if (!$target['ok']) {
-            return ['ok' => false, 'detail' => $target['error']];
-        }
-        $built = build_verified_agent_update_command($target['artifact'], $target['version']);
-        if (!$built['ok']) {
-            return ['ok' => false, 'detail' => $built['error']];
-        }
-
-        $q = queue_firewall_command(
-            $firewallId, $built['command'],
-            'Bulk verified agent update to v' . $target['version'],
-            ['is_raw' => false, 'action' => 'agent_update', 'risk' => 'HIGH',
-             'parameters' => ['artifact' => $target['artifact'], 'version' => $target['version'],
-                              'update_id' => $built['update_id']]]
-        );
-        return ['ok' => $q['ok'], 'detail' => $q['ok'] ? 'queued' : $q['error'],
-                'command_id' => $q['command_id'] ?? null];
+        $r = agent_manual_update_queue($firewallId, (string)($params['override_reason'] ?? ''), 'Bulk: ');
+        return ['ok' => $r['ok'], 'detail' => $r['ok'] ? ($r['override'] ? 'queued (rollout override)' : 'queued') : $r['error'],
+                'command_id' => $r['ok'] ? $r['command_id'] : null];
     }
 }
 

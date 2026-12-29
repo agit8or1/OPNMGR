@@ -81,6 +81,7 @@ if (!function_exists('opnmgr_permission_matrix')) {
             'update.install'        => $operators,
             'update.schedule'       => $operators,
             'agent.update'          => $operators,
+            'agent.rollout_override' => $adminOnly, // a manual agent update the rollout stage holds, with a reason (audited, 3.150.0)
             'agent.restart'         => $operators,
 
             'tunnel.open'           => $operators,
