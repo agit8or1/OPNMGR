@@ -6,6 +6,26 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.150.0
+**Released**: Unreleased | **Agent**: v1.9.9 | **pfSense agent**: v1.0.8
+
+### Removed
+- **Customer portal and customer logins.** OPNManager is for MSP staff only; there is no option to re-enable customer sign-in. Migration 0092 disables customer-role accounts (rows kept for audit history), revokes their API tokens and single sign-on links, withdraws portal-published reports and deletes the customer login settings. Customer records, staff customer scope, reports and ClientSt0r are unchanged. See docs/CUSTOMER_PORTAL.md and docs/UPGRADING.md (rollback notes).
+
+### Security
+- Every request re-reads the signed-in role and ends any non-staff session. Sign-in, single sign-on and API tokens refuse retired and unknown roles with the generic error; an unknown session role gets no capabilities (it used to fall back to read-only). Old portal URLs answer 404.
+
+### Added
+- Security Center > Installation (administrators only): 36 read-only health checks of this manager, unknown where a fact cannot be observed, scoped exceptions with owner and expiry (migration 0091), redacted JSON export and print view. Nothing is sent anywhere.
+- Public security evidence: `security/trust-v1.json` and docs/OUTBOUND_CONNECTIONS.md, SECURITY_EVIDENCE.md, SECURITY_ARCHITECTURE.md, UPDATE_TRUST.md, HARDENING.md, SECURITY_CLAIMS.md, RELEASE_VERIFICATION.md. CI checks evidence drift, new external hosts and security-relevant changes without a trust review.
+- Releases also carry a source archive, a CycloneDX SBOM per archive and, on published releases, build-provenance and SBOM attestations.
+- Tests: agent update trust and a trust-boundary suite with simulated agents.
+
+### Changed
+- README security summary and SECURITY.md reconciled with the code; overstated claims narrowed (docs/SECURITY_CLAIMS.md).
+
+---
+
 ## Version 3.149.1
 **Released**: December 29, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.8
 

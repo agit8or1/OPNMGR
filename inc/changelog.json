@@ -1,5 +1,20 @@
 [
     {
+        "version": "3.150.0",
+        "date": "2026-12-29",
+        "type": "minor",
+        "title": "Staff-only, installation health, security transparency",
+        "changes": [
+            "BREAKING: The customer portal and customer logins are removed; OPNManager is for MSP staff only, with no option to re-enable. Migration 0092 disables customer-role accounts (rows kept for audit history), revokes their API tokens and single sign-on links, withdraws portal-published reports and deletes the customer login settings. Customer records, staff customer scope, reports and ClientSt0r are unchanged.",
+            "SECURITY: Every request re-reads the signed-in role from the database and ends any session whose role is not a staff role; sign-in, single sign-on and API tokens refuse retired and unknown roles with the generic error. An unknown session role now gets no capabilities (it used to fall back to read-only). Old portal URLs answer 404.",
+            "NEW: Security Center > Installation (administrators only): 36 read-only health checks of this manager (MFA coverage, privileged accounts, exposure settings, PHP, TLS, sensitive file permissions, key readiness, backups, stale or unverifiable agents, pilot coverage, credential age, emergency access, audit health), unknown shown where a fact cannot be observed, scoped exceptions with owner and expiry, redacted JSON export and print view. Nothing is sent anywhere.",
+            "NEW: Public security evidence: security/trust-v1.json, docs/OUTBOUND_CONNECTIONS.md (every outbound connection from source review), docs/SECURITY_EVIDENCE.md, docs/SECURITY_ARCHITECTURE.md, docs/UPDATE_TRUST.md, docs/HARDENING.md, docs/SECURITY_CLAIMS.md and docs/RELEASE_VERIFICATION.md. CI fails on evidence drift, new external hosts missing from the inventory and security-relevant changes without a trust review.",
+            "NEW: Releases also carry a source archive, a CycloneDX SBOM per archive and, on published releases, GitHub build-provenance and SBOM attestations. Agent package signing is unchanged.",
+            "TESTS: Agent update trust (both verifiers, tampering, downgrade, interrupted update) and a trust-boundary suite with simulated agents and staff roles.",
+            "DOCS: README security summary and SECURITY.md reconciled with the code; several overstated claims narrowed (see docs/SECURITY_CLAIMS.md)."
+        ]
+    },
+    {
         "version": "3.149.1",
         "date": "2026-12-29",
         "type": "patch",
