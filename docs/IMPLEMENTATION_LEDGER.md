@@ -22,7 +22,8 @@ the test or run that supports it.
 
 | Date (UTC) | Checkpoint | Commit | Verified by |
 |---|---|---|---|
-| 2026-12-29 | Ledger created; S1–S5 and 1A started as parallel isolated worktrees | (this commit) | — |
+| 2026-12-29 | Ledger created; S1–S5 and 1A started as parallel isolated worktrees | 7c7f5bc | — |
+| 2026-12-29 | S1–S5, 1A, items 3/5/6 and the read-only slice merged; version 3.150.0; roadmap reconciled (172 current items) | c75490b | all 214 CI suites locally (see "Local verification") |
 
 ## Scope honesty
 
@@ -32,18 +33,29 @@ done with local evidence. Adapters for vendors without official documentation re
 stay `not started` or `blocked`; no adapter is written against guessed endpoints, and no parser-only or fixture-only
 adapter is counted as a live integration.
 
+## Local verification (2026-12-29, branch at c75490b)
+
+- All 214 suites wired in ci.yml ran on disposable databases: 209 passed outright; injection_guard found
+  unparameterised queries in the new posture checks (fixed in b24bfdb, now 6/0); clean_install_enrollment (44/0) and
+  installer_db (31/0) pass with their own database names; coverage_runner needs pcov (not installed here);
+  job_outcome failed only because it scanned agent worktree copies (removed).
+- After the last merges: provider_registry 113, provider_snapshot 49, readonly_slice 41, public_api 368, role_gate 357,
+  customer_portal_retired 112, installation_posture 80, trust_contract 141, dev_status 76, quality_program 72, all 0 failed.
+- PHPStan no errors; quality metrics at or under baseline; gitleaks no leaks on main..HEAD; check_versions agrees.
+- Not run locally: Semgrep, OSV-Scanner, CodeQL, actionlint on the final tree, hosted CI. Nothing pushed.
+
 ## Phase 1 — staff-only transition, pfSense validation, platform generalisation
 
 | ID | Requirement | Existing code / roadmap | Status | Paths | Tests run | Next action |
 |---|---|---|---|---|---|---|
-| 1A | Retire customer portal and customer logins (no re-enable) | `msp.tenant_logins` (3.149.0, validated in production 2026-12-27); inc/customer_portal.php, portal/, migration 0089 | in progress (workstream E) | — | — | Integrate; migration 0092; rescope trailer |
-| 1A-slice | End-to-end read-only slice: OPNsense + pfSense fixture, identity, scope, snapshot, rule explanation, evidence time, denied write | inc/platform/*, inc/rules_viewer.php, tests/platform_test.php | todo | — | — | After 1A |
+| 1A | Retire customer portal and customer logins (no re-enable) | `msp.tenant_logins` rescoped to future (retired) | done (local) | inc/staff_roles.php, inc/bootstrap.php, inc/auth.php, inc/sso_accounts.php, inc/public_api.php, users.php, customer_report.php, portal/*.php (404 stubs), migration 0092, scripts/retire_customer_portal.php, docs/CUSTOMER_PORTAL.md, docs/UPGRADING.md | tests/customer_portal_retired_test.php 112/0; role_gate, sso_*, report_*, connect_*, public_api pass | Run on production only after owner approval; check dry-run output first |
+| 1A-slice | End-to-end read-only slice: OPNsense + pfSense fixture, identity, scope, snapshot, rule explanation, evidence time, denied write | `testing.readonly_slice` | done (local, simulated) | tests/readonly_slice_test.php | 41/0 | Replace synthetic pfSense fixture with a sanitised lab VM export |
 | 1 | Reconcile pfSense CE claims across README, roadmap, installer, UI | `fleet.pfsense` (lab), `agent.pfsense` (lab, ready), `testing.pfsense_lab` (validation none) — inconsistent: the lab VM (pfSense CE 2.9.2, firewall 12132) is enrolled and validated for 8 capabilities | todo | — | — | Align testing.pfsense_lab with dated lab evidence; Plus = no evidence |
 | 2 | Per edition/version capability tracking incl. unsupported states | inc/platform/platform.php `platform_capabilities` | todo | — | — | — |
-| 3 | Versioned provider registry, typed non-shell transports, fail closed | inc/platform/adapters.php (shell-oriented) | todo | — | — | — |
+| 3 | Versioned provider registry, typed non-shell transports, fail closed | `providers.registry` | done (local) for the two agent providers; no vendor transports | inc/providers/contract.php, registry.php; platform_action_verdict / platform_delivery_verdict | provider_registry 113/0, readonly_slice 41/0, platform 115/0 | Add a vendor transport only with item 13 evidence |
 | 4 | Four connection paths incl. on-site connector (Linux service, Docker, LXC) | Agents only (path A) | todo; path D needs signing/enrolment design | — | — | — |
-| 5 | Normalised snapshot with provenance | inc/platform/config_model.php (config.xml only) | todo | — | — | — |
-| 6 | Capability matrix (levels 1–5, per-action grading) | none | todo | — | — | — |
+| 5 | Normalised snapshot with provenance | `providers.snapshot` (substantial) | partial | inc/providers/snapshot.php | provider_snapshot 49/0 | Page/API consumer; full VPN detail; sanitised real backup fixture |
+| 6 | Capability matrix (levels 1–5, per-action grading) | `providers.capability_matrix` | done (local) for OPNsense, pfSense CE, pfSense Plus (unknown) | inc/providers/capabilities.php, capabilities.php, firewall_details.php card, GET /api/v1/capabilities, docs/CAPABILITY_MATRIX.md | provider_registry, public_api 368/0 | Onboarding and fleet views; add families as adapters land |
 | A | Onboarding wizard + handover/offboarding | none | todo | — | — | — |
 | B | Manager recovery readiness + restore rehearsal | `backup.self`; inc/system_backup.php | todo | — | — | — |
 
@@ -118,11 +130,11 @@ adapter is counted as a live integration.
 
 | ID | Requirement | Status | Workstream |
 |---|---|---|---|
-| S1 | README Security & Transparency summary, SECURITY.md, architecture, hardening, claims inventory | in progress | A |
-| S2 | Release evidence: per-artifact SBOM, checksums, attestations, verification guide; agent update trust tests | in progress | D |
-| S3 | Installation posture in the Security Center | in progress | C |
-| S4 | Per-check detail, exceptions with expiry, redacted export, audit | in progress | C |
-| S5 | trust-v1.json contract, outbound inventory, evidence dashboard, CI drift and destination checks | in progress | B |
+| S1 | README Security & Transparency summary, SECURITY.md, architecture, hardening, claims inventory | done (local) | A |
+| S2 | Release evidence: per-artifact SBOM, checksums, attestations, verification guide; agent update trust tests | done (local); release steps not yet executed | D |
+| S3 | Installation posture in the Security Center | done (local) | C |
+| S4 | Per-check detail, exceptions with expiry, redacted export, audit | done (local) | C |
+| S5 | trust-v1.json contract, outbound inventory, evidence dashboard, CI drift and destination checks | done (local) | B |
 
 ## Platform and edition targets (18) and migration directions (7)
 
