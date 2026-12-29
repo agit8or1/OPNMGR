@@ -392,10 +392,15 @@ if (!function_exists('installation_posture_check_env_file')) {
     function installation_posture_check_credential_age(array $ctx): array
     {
         $d = INSTALLATION_POSTURE_CREDENTIAL_DAYS;
-        $agent = (int)db()->query("SELECT COUNT(*) FROM firewalls WHERE agent_api_key IS NOT NULL AND agent_api_key <> ''
-                                      AND COALESCE(agent_credentials_rotated_at, api_key_issued_at, enrolled_at) < NOW() - INTERVAL {$d} DAY")->fetchColumn();
-        $ssh = (int)db()->query("SELECT COUNT(*) FROM firewall_ssh_keys WHERE is_active = 1 AND created_at < NOW() - INTERVAL {$d} DAY")->fetchColumn();
-        $tok = (int)db()->query("SELECT COUNT(*) FROM api_tokens WHERE revoked_at IS NULL AND (expires_at IS NULL OR expires_at > NOW()) AND created_at < NOW() - INTERVAL {$d} DAY")->fetchColumn();
+        $count = function (string $sql) use ($d): int {
+            $st = db()->prepare($sql);
+            $st->execute([$d]);
+            return (int)$st->fetchColumn();
+        };
+        $agent = $count("SELECT COUNT(*) FROM firewalls WHERE agent_api_key IS NOT NULL AND agent_api_key <> ''
+                         AND COALESCE(agent_credentials_rotated_at, api_key_issued_at, enrolled_at) < NOW() - INTERVAL ? DAY");
+        $ssh = $count('SELECT COUNT(*) FROM firewall_ssh_keys WHERE is_active = 1 AND created_at < NOW() - INTERVAL ? DAY');
+        $tok = $count('SELECT COUNT(*) FROM api_tokens WHERE revoked_at IS NULL AND (expires_at IS NULL OR expires_at > NOW()) AND created_at < NOW() - INTERVAL ? DAY');
         $obs = ["Agent credentials older than {$d} days" => $agent, "Active SSH keys older than {$d} days" => $ssh, "API tokens older than {$d} days" => $tok];
         if ($agent + $ssh + $tok > 0) {
             return installation_posture_check('credentials.age', 'warn', $obs, 'Some credentials have not been rotated for a year.',
