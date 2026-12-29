@@ -66,15 +66,18 @@ sudo opnmgr-php-remediate --check     # the verdict only
 ```
 
 `/usr/local/sbin/opnmgr-php-remediate` (from `deploy/opnmgr-php-remediate`, root:root 0755) takes no package names,
-versions, URLs or repositories. It upgrades the PHP packages already installed for the branch PHP-FPM uses, plus the
-extension packages OPNManager needs, from the repositories APT already trusts:
+versions, URLs or repositories. It upgrades the PHP packages already installed for the branch PHP-FPM uses, and installs any missing extension package
+of the fixed list `cli fpm common mysql xml gd curl mbstring intl` (a failure there is logged as a warning, not fatal;
+optional extensions such as `ldap` for directory sign-in are yours to install), from the repositories APT already
+trusts:
 
 - refuses held packages (it prints the `apt-mark unhold` command; the hold is your decision) and an APT configuration
   that accepts unsigned repositories;
 - `apt-get update`, then `apt-get install --only-upgrade` with `--force-confold` (your configuration files are kept);
   never another branch, never a distribution upgrade;
-- tests the configuration (`php-fpm<branch> -t`) and restarts PHP-FPM and the tunnel daemon only when the package
-  changed or old processes still run; a configuration that does not load is never restarted onto;
+- tests the configuration (`php-fpm<branch> -t`) and restarts PHP-FPM and the tunnel daemon (`opnsense-tunnel-daemon`,
+  when that unit exists) only when the package changed or old processes still run; a configuration that does not load
+  is never restarted onto;
 - verifies with the checker and records the outcome in `/var/lib/opnmgr/php-remediation.json`, shown on the page.
 
 Exit: 0 done or nothing to do, 2 still vulnerable (the fix may not be published for your release yet), 3 refused,
@@ -91,16 +94,18 @@ AUTO_REMEDIATE=yes
 MAINTENANCE_HOURS=03-05
 ```
 
-`/etc/cron.d/opnmanager-php-security` runs `opnmgr-php-remediate --auto` hourly as root; it acts only when
-`AUTO_REMEDIATE=yes`, inside `MAINTENANCE_HOURS` (local time, from-to), and only when the check is not green. The file
-is parsed for these two keys, never sourced.
+`/etc/cron.d/opnmanager-php-security` runs `opnmgr-php-remediate --auto` as root at 20 minutes past every hour; it acts
+only when `AUTO_REMEDIATE=yes`, inside `MAINTENANCE_HOURS` (local time, from-to, end hour exclusive: `03-05` is 03:00 to
+04:59; a range such as `22-02` wraps past midnight), and only when the check is not green. Without a valid
+`MAINTENANCE_HOURS` line it is not limited to any hours, so keep the line the installer writes. The file is parsed for
+these two keys, never sourced (`deploy/opnmgr-php-remediate`, the `--auto` block).
 
 ## Where it is enforced
 
 | When | What happens |
 |---|---|
 | `scripts/install.sh` (fresh install, upgrade, repair) | Installed PHP packages are upgraded within the branch, then verified, **before** any code is deployed or migration run. Red stops the installation with the remediation command. `--skip-packages` does not upgrade but still verifies (red stops). `--dry-run` only prints. A PHP upgrade is followed by `php-fpm -t`, a restart, and a second verification. |
-| System Updates > Update now | After the pull, the **new release's own checker and baseline** evaluate this host (`opnmgr-update-wrapper php-security-preflight`). Red stops the update before `sync`: production keeps the previous release. After migrations the deployed checker verifies again; success is reported only if PHP is not known vulnerable. |
+| System Updates > Update now | After the pull, the **new release's own checker and baseline** evaluate this host (`opnmgr-update-wrapper php-security-preflight`, which runs the checker as the `administrator` account named in the wrapper). Red stops the update before `sync`: production keeps the previous release. After migrations the deployed checker verifies again; success is reported only if PHP is not known vulnerable. |
 | `scripts/deploy.sh` | The same preflight with the checkout's checker; red stops the deploy (`OPNMGR_DEPLOY_ALLOW_VULNERABLE_PHP=1` overrides it for an emergency rollback, and says so). After the sync the deployed checker stores the result. |
 | Daily, 03:40 (`deploy/opnmanager.cron`, www-data) | `php_security_check.php --cron`: refresh php.net data, evaluate, store, audit and notify on a change. |
 

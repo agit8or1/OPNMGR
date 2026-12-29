@@ -208,6 +208,8 @@ FIX_*.md
 *_HANDOFF*.md
 *_REFERENCE*.md
 *_ARCHITECTURE*.md
+# ...but the published security architecture is product documentation.
+!docs/SECURITY_ARCHITECTURE.md
 *_DESIGN*.md
 HOTFIX_*.md
 WORK_SUMMARY*.md

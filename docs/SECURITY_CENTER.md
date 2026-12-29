@@ -1,22 +1,30 @@
 # Security Center
 
-The Security Center is OPNManager's area for threat intelligence and firewall protection. It is being built in
-increments; this page describes **what exists now** and lists what does not yet exist.
+The Security Center is OPNManager's area for threat intelligence and firewall protection. This page describes what
+exists. Development, test and validation status per item is in [ROADMAP.md](../ROADMAP.md) (items `seccenter.*` and
+`policy.*`), which is generated from `docs/roadmap.json` and is the authoritative record; this table only says where
+each part is described.
 
-| Area | Status |
-|---|---|
-| Security Overview (fleet, feed health, manual entries, recent feed events) | built (3.88.0) |
-| Threat intelligence feed engine and Threat Intelligence page | built (3.88.0) |
-| Manual block and allow entries | built (3.88.0); enforced through IP reputation components (3.89.0) |
-| IP lookup / block explanation | built (3.88.0); per-firewall enforcement explanation (3.89.0) |
-| **IP reputation blocking** (URL-table alias + block rules through policy templates) | built (3.89.0); **lab-gated**, simulated and fixture tests only |
-| **Geographic restrictions** (country allow or block lists per service, DB-IP dataset) | built (3.90.0); **lab-gated**, simulated and fixture tests only |
-| DNS protection, network protections, security profiles, exceptions, emergency blocking, internet exposure and risk score, security reports | not built |
-| Blocked-connection statistics (counts, countries, categories) | not built: the agents do not report firewall-log or pf-table data yet |
+| Area | Since | Section |
+|---|---|---|
+| Security Overview, threat intelligence feeds, manual block and allow entries, IP lookup | 3.88.0 | below |
+| IP reputation blocking (URL-table alias and block rules through policy templates) | 3.89.0 | [IP reputation blocking](#ip-reputation-blocking-3890) |
+| Geographic restrictions (DB-IP dataset) | 3.90.0 | [Geographic restrictions](#geographic-restrictions-3900) |
+| Security profiles | 3.97.0 | [Security profiles](#security-profiles-3970) |
+| Emergency blocking | 3.98.0 | [Emergency blocking](#emergency-blocking-3980) |
+| Exposure and risk score | 3.99.0 | [Exposure and risk](#exposure-and-risk-3990) |
+| Two-person approval | 3.104.0 | [Two-person approval](#two-person-approval-31040) |
+| Exceptions and security reports | 3.105.0 | [Exceptions](#exceptions-31050), [Security reports](#security-reports-31050) |
+| DNS filtering and further network protections | 3.106.0 | [DNS filtering](#dns-filtering-31060) |
+| Blocked-traffic telemetry (agent 1.9.0+) | 3.107.0 | [Blocked-traffic telemetry](#blocked-traffic-telemetry-31070-agent-190) |
+| Known exploited vulnerabilities and EPSS | 3.131.0 | [KEV and EPSS](#known-exploited-vulnerabilities-and-epss-31310) |
+| Installation posture of the manager itself (`security_installation.php`) | next release | Security Center > Installation; operator steps in [HARDENING.md](HARDENING.md) |
 
-3.88.0 changed no firewall. From 3.89.0, IP reputation blocking can be deployed, but only through policy templates. That
-path plans the change, requires approval, applies it only to lab-listed firewalls, rolls it back automatically if it
-fails and reads the result back.
+Every change to a firewall goes through policy templates: the change is planned, approved (optionally by a second
+person), applied with a backup first, rolled back automatically if it is not confirmed, and read back. On a platform
+or version where a capability is still untested, writes are allowed only on firewalls an administrator designated as
+lab devices (`policy_apply_lab_firewall_ids`). How these pushes are trusted and logged:
+[UPDATE_TRUST.md](UPDATE_TRUST.md#6-configuration-campaigns-policy-deployments-and-profile-pushes).
 
 ## Threat intelligence feeds
 
@@ -242,9 +250,9 @@ To unblock, add a manual allow entry. It takes effect at the firewall's next lis
 - Blocked-connection counts come from agent 1.9.0 block telemetry (3.107.0); per-policy confidence, selected
   destinations and services, and the blocked-traffic alert from 3.112.0 (above). Time-based exceptions are manual allow
   entries with an expiry.
-- Never applied to a real firewall yet. Rendering is tested against the four sanitised or synthetic configuration
-  fixtures (OPNsense 26.7, pfSense CE 2.7.2, pfSense Plus 25.07); the endpoint and composition against the test
-  database.
+- Rendering is tested against the four sanitised or synthetic configuration fixtures (OPNsense 26.7, pfSense CE
+  2.7.2, pfSense Plus 25.07); the endpoint and composition against the test database. Real-device validation is
+  recorded per item in [ROADMAP.md](../ROADMAP.md), not here.
 
 ### Narrowing a policy (3.112.0)
 
