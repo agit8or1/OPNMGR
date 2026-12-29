@@ -15,6 +15,9 @@ All notable changes to OPNManager are documented here.
 ### Security
 - Every request re-reads the signed-in role and ends any non-staff session. Sign-in, single sign-on and API tokens refuse retired and unknown roles with the generic error; an unknown session role gets no capabilities (it used to fall back to read-only). Old portal URLs answer 404.
 
+- Manual agent updates (firewall page and Bulk operations) follow the agent rollout stage; outside it only an administrator can override, with an audited reason. Technicians can update within the stage on firewalls in their scope. Bulk agent updates on pfSense use the pfSense installer.
+- The audit log also records refusals by administrator-only pages, refused enrolment tokens (reason and source address only) and each manager update.
+
 ### Added
 - Security Center > Installation (administrators only): 36 read-only health checks of this manager, unknown where a fact cannot be observed, scoped exceptions with owner and expiry (migration 0091), redacted JSON export and print view. Nothing is sent anywhere.
 - Public security evidence: `security/trust-v1.json` and docs/OUTBOUND_CONNECTIONS.md, SECURITY_EVIDENCE.md, SECURITY_ARCHITECTURE.md, UPDATE_TRUST.md, HARDENING.md, SECURITY_CLAIMS.md, RELEASE_VERIFICATION.md. CI checks evidence drift, new external hosts and security-relevant changes without a trust review.
