@@ -169,7 +169,7 @@ copy(TEST_ROOT . '/downloads/plugins/install_opnmanager_agent.sh', "$dl/plugins/
 putenv('OPNMGR_DOWNLOADS_DIR=' . $dl);
 $tg = fn(?array $u, array $json, $csrf = API_FX_CSRF) => api_req('api/trigger_agent_update.php', $u, ['json' => $json + ['csrf' => $csrf]]);
 T::eq(405, api_req('api/trigger_agent_update.php', $admin, ['method' => 'GET'])['status'], 'GET: 405');
-T::eq(403, $tg($tech, ['firewall_id' => $fwA['id']])['status'], 'technician: 403');
+T::eq(403, $tg($readonly, ['firewall_id' => $fwA['id']])['status'], 'read-only: 403 (agent.update)');
 T::eq(403, $tg($admin, ['firewall_id' => $fwA['id']], 'bad')['status'], 'wrong CSRF token: 403');
 T::eq(400, $tg($admin, [])['status'], 'no firewall: 400');
 T::eq(404, $tg($admin, ['firewall_id' => 2000000000])['status'], 'unknown firewall: 404');
@@ -178,7 +178,16 @@ T::ok($r['status'] === 503 && str_contains((string)$r['json']['message'], 'manif
 $body = json_encode(build_release_manifest($dl), JSON_UNESCAPED_SLASHES);
 file_put_contents("$dl/manifest.json", json_encode(['algorithm' => 'Ed25519', 'public_key' => base64_encode(sodium_crypto_sign_publickey_from_secretkey($releaseSk)),
     'signature' => base64_encode(sodium_crypto_sign_detached($body, $releaseSk)), 'manifest' => $body], JSON_UNESCAPED_SLASHES));
-$r = $tg($admin, ['firewall_id' => $fwA['id']]);
+// 9.8.7 is not the promoted agent version, so the rollout holds it (3.150.0): refused for both roles without an
+// override; an administrator's override with a reason queues it.
+$heldCmds = (int)api2_val("SELECT COUNT(*) FROM firewall_commands WHERE firewall_id = ? AND action = 'agent_update'", [$fwA['id']]);
+foreach (['technician' => $tech, 'admin' => $admin] as $label => $u) {
+    $r = $tg($u, ['firewall_id' => $fwA['id']]);
+    T::ok($r['status'] === 409 && ($r['json']['code'] ?? '') === 'rollout_held', "{$label}: a version the rollout holds is refused (409)");
+}
+T::eq($heldCmds, (int)api2_val("SELECT COUNT(*) FROM firewall_commands WHERE firewall_id = ? AND action = 'agent_update'", [$fwA['id']]), 'and nothing was queued');
+T::eq(409, $tg($tech, ['firewall_id' => $fwA['id'], 'override_reason' => 'a technician may not override'])['status'], 'technician: no override (409)');
+$r = $tg($admin, ['firewall_id' => $fwA['id'], 'override_reason' => 'lab check of the new agent']);
 $row = db()->query('SELECT * FROM firewall_commands WHERE id = ' . (int)($r['json']['command_id'] ?? 0))->fetch(PDO::FETCH_ASSOC);
 T::ok(($r['json']['success'] ?? false) === true && $r['json']['version'] === $tag && $r['json']['artifact'] === "plugins/os-opnmanager-agent-{$tag}.tar.gz", 'the newest signed agent package is chosen');
 T::ok($row && $row['action'] === 'agent_update' && (int)$row['is_update_command'] === 1 && $row['risk_level'] === 'HIGH', 'queued as a HIGH-risk update command');

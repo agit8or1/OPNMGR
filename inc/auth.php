@@ -400,9 +400,37 @@ function requireLogin() {
     }
 }
 
+/**
+ * Audit a requireAdmin() refusal as authz.denied (3.150.0), like require_permission() does for a capability. At most one
+ * row per user and script every AUTH_ADMIN_DENIED_AUDIT_SECONDS, remembered in the session, so a page that polls or a
+ * repeated click cannot flood the log. Returns whether a row was written.
+ */
+if (!defined('AUTH_ADMIN_DENIED_AUDIT_SECONDS')) { define('AUTH_ADMIN_DENIED_AUDIT_SECONDS', 600); }
+function auth_audit_admin_denied(): bool {
+    if (!function_exists('audit_log')) {
+        return false;
+    }
+    $script = basename((string)($_SERVER['SCRIPT_NAME'] ?? ''));
+    $key = ($_SESSION['user_id'] ?? 0) . '|' . $script;
+    $seen = (int)($_SESSION['authz_admin_denied_at'][$key] ?? 0);
+    if ($seen > 0 && time() - $seen < AUTH_ADMIN_DENIED_AUDIT_SECONDS) {
+        return false;
+    }
+    $_SESSION['authz_admin_denied_at'][$key] = time();
+    audit_log('authz.denied', [
+        'success'     => false,
+        'object_type' => 'page',
+        'object_id'   => substr($script, 0, 64),
+        'message'     => sprintf('Role "%s" denied administrator-only %s', (string)($_SESSION['role'] ?? 'unknown'), $script),
+        'metadata'    => ['required' => 'admin', 'script' => $script],
+    ]);
+    return true;
+}
+
 function requireAdmin() {
     requireLogin();
     if (!isAdmin()) {
+        auth_audit_admin_denied();
         // An API caller gets a refusal it can read, as requireLogin() and require_permission() give: a redirect to the
         // dashboard answered a JSON request with a 302 and an HTML page.
         if (strpos($_SERVER['REQUEST_URI'] ?? '', '/api/') !== false

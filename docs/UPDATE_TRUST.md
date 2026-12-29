@@ -3,12 +3,14 @@
 What has to be trusted, who decides and what is recorded for each kind of change OPNManager can push to firewalls or
 to itself. Traced from the source at commit `abdaa08` (v3.149.1) on 2026-12-29. **Method: source review** unless a
 line names a test suite (run by CI) or a recorded production observation. Links are pinned to that commit.
+Statements marked **3.150.0** describe the unreleased 3.150.0 changes, read from that branch and its tests; they have no
+pinned links until it is released.
 
 | Kind of change | What moves | Default gate | Section |
 |---|---|---|---|
 | Agent release staging | a published agent package onto a manager | project release signature | [1](#1-agent-releases-staging-a-package) |
 | Agent update offers | the staged agent onto firewalls at check-in | rollout stage `held` | [2](#2-agent-update-offers-and-promotion) |
-| Manual agent updates | the staged agent onto chosen firewalls | the operator's action | [3](#3-manual-agent-updates) |
+| Manual agent updates | the staged agent onto chosen firewalls | the rollout stage (3.150.0); an administrator may override with an audited reason | [3](#3-manual-agent-updates) |
 | Firmware updates | OPNsense/pfSense packages on firewalls | campaigns and rings, manual progression | [4](#4-firewall-firmware-update-campaigns) |
 | Window updates | firmware updates inside a maintenance window | off unless scheduled or opted in | [5](#5-maintenance-window-updates) |
 | Configuration campaigns | aliases, rules and profiles on firewalls | plan, approval, apply | [6](#6-configuration-campaigns-policy-deployments-and-profile-pushes) |
@@ -100,18 +102,36 @@ has run cleanly on them", default "On by default".
 
 1. True on fresh and upgraded installs: the stage starts `held` and auto-promote is off unless an administrator turns
    it on (above). An installation that turned auto-promote on no longer waits.
-2. The hold covers only the **automatic offer at check-in**. Manual agent updates (section 3) do not consult the
-   rollout stage.
+2. At `abdaa08` the hold covered only the **automatic offer at check-in**; manual agent updates (section 3) did not
+   consult the rollout stage. **Fixed in 3.150.0**: manual updates follow the same stage, and only an administrator
+   can update outside it, with a reason that is audited.
 3. Marking pilots and promoting are command-line actions on the manager host, not web actions.
 
 The page reviewed v3.81.3; this verdict is for v3.149.1 and should be rechecked when either changes.
 
 ## 3. Manual agent updates
 
-- **One firewall**: Update Agent on the firewall page, administrators only [endpoint][trigger-agent-update].
-- **Bulk**: Bulk operations, `bulk.operate` + `agent.update`, which administrators **and technicians** hold
-  ([page][bulk-page], [bulk agent][bulk-agent], [capabilities][perm-update]).
-- Neither path consults the rollout stage. The queued command checks the package and installer against the SHA-256 the
+- **At `abdaa08`**: one firewall (Update Agent on the firewall page) was administrators only [endpoint][trigger-agent-update];
+  Bulk operations needed `bulk.operate` + `agent.update`, which administrators **and technicians** hold
+  ([page][bulk-page], [bulk agent][bulk-agent], [capabilities][perm-update]). Neither path consulted the rollout stage,
+  and the bulk path queued the OPNsense update on pfSense firewalls too.
+- **3.150.0: one rule for both paths** (`agent_manual_update_queue()` in `inc/agent_update.php`, gate
+  `agent_manual_update_gate()` in `inc/agent_rollout.php`):
+  - capability `agent.update` (administrators and technicians) on the firewall page and in bulk (with `bulk.operate`);
+  - the firewall must be in the user's customer scope: the firewall page answers 404 and audits
+    `authz.scope_denied`; bulk refuses the whole request when any target is outside the scope and checks each target
+    again as it runs;
+  - the update must pass the gate the check-in offer uses: for the OPNsense agent the rollout stage and pilot flag
+    (`held` refuses everyone, `pilot` only pilot firewalls, `fleet` everyone; a package newer than the promoted version
+    is held), for the pfSense agent its platform capability. Refusals are audited `agent.update.held`;
+  - outside the gate only an administrator (`agent.rollout_override`) can go ahead, with a reason of at least 10
+    characters, audited `agent.update.rollout_override` per firewall with the reason, stage and version.
+  - Why this rule: the rollout stage is the release gate, so it now binds every path that installs an agent. Inside the
+    stage a technician's manual update only brings forward what check-in would install anyway, so keeping the firewall
+    page administrator-only added no protection; outside it, the decision needs an administrator and leaves a record.
+  - Suites: `tests/trust_boundaries_test.php` (technician and administrator, scoped technician, held / pilot / fleet,
+    override audited, bulk), `tests/api2_firewall_actions_test.php`, `tests/api_admin_actions_test.php`.
+- What the queued command does is unchanged. It checks the package and installer against the SHA-256 the
   manager pinned into it [checksums][manual-update-sha], then runs `manifest_verify.py` against the key pinned on the
   firewall, or the manager's key carried in the command when none is pinned; without python3 it says so and relies on
   HTTPS and the pinned checksum [manifest step][manual-update-mv]. Downgrades and same-version reinstalls are refused
@@ -120,7 +140,7 @@ transactional updater, agent 1.9.7 [minimum][manual-min-version]. The only way b
 the installer by hand on the firewall, which the manager does not record. There is no manager-initiated rollback;
 rollback is automatic, inside `update_apply.sh`, when the new agent does not start.
 - Logged: `command.action` for every queued command [queue][queue-audit]; bulk runs also `bulk.execute` /
-  `bulk.denied`.
+  `bulk.denied`; since 3.150.0 also `agent.update.held` and `agent.update.rollout_override`.
 
 ## 4. Firewall firmware update campaigns
 
@@ -191,7 +211,11 @@ rule [two-person][two-person-emergency]. Logged: `security.emergency.block` [aud
   security preflight, syncs, migrates and verifies [steps][system-update-steps]; the pull is fast-forward only from the
   configured `origin` and refuses a diverged checkout [wrapper][update-wrapper-pull].
 - **Trust**: the code is trusted because it came over HTTPS from the configured Git remote. No commit or tag signature
-  is verified, and no audit entry is written for a manager update (none found in the source).
+  is verified. **Staged, not built**: verifying a signed release tag before the pull needs the maintainer's signing key
+  set up and published first; until then the pull is fast-forward only from the configured remote.
+- **Audit (3.150.0)**: an update writes `system.update.start` (the administrator, the version and commit before) and
+  `system.update.result` (success or the step that failed, the version and commit after) [`sysupdate_run_audited()` in
+  `inc/system_update.php`; suite `tests/system_update_test.php`]. At `abdaa08` a manager update wrote no audit entry.
 - `scripts/deploy.sh` and `scripts/install.sh` are host-level paths for the operator; both refuse a known-vulnerable PHP
   ([deploy][deploy-phpsec], [PHP_SECURITY.md](PHP_SECURITY.md)).
 - Steps for each version: [UPGRADING.md](UPGRADING.md).

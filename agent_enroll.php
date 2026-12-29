@@ -9,6 +9,7 @@
 
 require_once __DIR__ . '/inc/bootstrap_agent.php';
 require_once __DIR__ . '/inc/logging.php';
+require_once __DIR__ . '/inc/audit.php';
 
 header('Content-Type: application/json');
 
@@ -63,21 +64,35 @@ try {
     $stmt->execute([$token]);
     $enrollment = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    $refuse = function (int $status, string $message) use ($pdo) {
+    // Every refused redemption is audited agent.enrol_refused (3.150.0) with its reason category and the source
+    // address - never the token. Unauthenticated callers can repeat it, so a burst from one address with one reason is
+    // recorded once a minute (audit_log_throttled()).
+    $refuse = function (int $status, string $message, string $reason, ?int $firewallId = null) use ($pdo) {
         $pdo->rollBack();
+        audit_log_throttled('agent.enrol_refused', 60, [
+            'actor_type'  => 'anonymous',
+            'user_id'     => null,
+            'username'    => null,
+            'firewall_id' => $firewallId,
+            'object_type' => 'enrollment_token',
+            'success'     => false,
+            'message'     => 'Enrolment token refused: ' . $reason,
+            'metadata'    => ['reason' => $reason],
+        ]);
         http_response_code($status);
         echo json_encode(['success' => false, 'message' => $message]);
         exit;
     };
 
     if (!$enrollment) {
-        $refuse(404, 'Invalid enrollment token');
+        $refuse(404, 'Invalid enrollment token', 'unknown');
     }
+    $tokenFw = $enrollment['firewall_id'] ? (int)$enrollment['firewall_id'] : null;
     if ($enrollment['used'] || $enrollment['used_at']) {
-        $refuse(400, 'Enrollment token has already been used');
+        $refuse(400, 'Enrollment token has already been used', 'used', $tokenFw);
     }
     if (!(int)$enrollment['live']) {
-        $refuse(400, 'Enrollment token has expired');
+        $refuse(400, 'Enrollment token has expired', 'expired', $tokenFw);
     }
 
     // The proof hash is stored with the claim, in the same statement, so a token
@@ -111,7 +126,7 @@ try {
         $claim->execute([$hardware_id, $enrollment['id']]);
     }
     if ($claim->rowCount() !== 1) {
-        $refuse(400, 'Enrollment token has already been used');
+        $refuse(400, 'Enrollment token has already been used', 'used', $tokenFw);
     }
 
     $firewall_id = $enrollment['firewall_id'];
@@ -128,7 +143,7 @@ try {
     $fwStmt->execute([(int)$firewall_id]);
     $target = $firewall_id ? $fwStmt->fetch(PDO::FETCH_ASSOC) : false;
     if (!$target) {
-        $refuse(400, 'This enrollment key is not bound to a firewall. Create a new key on the firewall\'s page in OPNManager.');
+        $refuse(400, 'This enrollment key is not bound to a firewall. Create a new key on the firewall\'s page in OPNManager.', 'unbound', $tokenFw);
     }
 
     // Re-enrolment. The same device (a reinstall keeps its hardware id, see

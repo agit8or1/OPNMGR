@@ -118,7 +118,7 @@ $pinned = [
     'api/test_email.php'                         => ['require_permission(\'settings.manage\')'],
     'api/test_nginx.php'                         => ['require_permission(\'system.maintenance\')'],
     'api/toggle_alerts.php'                      => ['require_permission(\'settings.manage\')'],
-    'api/trigger_agent_update.php'               => ['requireAdmin()'],
+    'api/trigger_agent_update.php'               => ['require_permission(\'agent.update\', $firewall_id > 0 ? [\'firewall_id\' => $firewall_id] : [])'],
     'api/trigger_update.php'                     => ['require_permission(\'update.install\')'],
     'api/tunnel_connect.php'                     => ['agent-auth'],
     'api/tunnel_health_check.php'                => ['requireAdmin()'],

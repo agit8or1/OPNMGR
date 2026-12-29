@@ -6,8 +6,11 @@
  * endpoints, and checks the audit trail each one leaves:
  *
  *   1. Remote actions by role: readonly is refused everything; a technician may queue LOW/MEDIUM actions only on
- *      firewalls in its customer scope; agent updates, reboots and firewall deletion are administrator-only.
- *   2. Enrolment tokens: an expired, unknown or already used token enrols nothing; a fresh one enrols once.
+ *      firewalls in its customer scope; reboots and firewall deletion are administrator-only and their refusals are
+ *      audited. Agent updates (firewall page and bulk) follow the rollout stage for technicians and administrators
+ *      alike; only an administrator overrides it, with an audited reason.
+ *   2. Enrolment tokens: an expired, unknown or already used token enrols nothing and is audited; a fresh one enrols
+ *      once.
  *   3. Removed devices: once an administrator deletes a firewall, its agent's signed check-ins are refused, and a
  *      check-in signed with a wrong secret or carrying another key is refused while the firewall exists.
  *   4. Configuration approval: with two-person approval on, the planner cannot approve their own deployment; another
@@ -39,6 +42,9 @@ require_once TEST_ROOT . '/inc/agent_auth.php';
 require_once TEST_ROOT . '/inc/agent_package.php';
 require_once TEST_ROOT . '/inc/release_manifest.php';
 require_once TEST_ROOT . '/inc/policy/policy.php';
+require_once TEST_ROOT . '/inc/bulk_ops.php';
+require_once TEST_ROOT . '/inc/agent_rollout.php';
+require_once TEST_ROOT . '/inc/agent_update.php';
 
 if (strpos((string)db()->query('SELECT DATABASE()')->fetchColumn(), 'opnsense_fw_test') !== 0) {
     fwrite(STDERR, "Refusing: not connected to a test database\n");
@@ -46,7 +52,7 @@ if (strpos((string)db()->query('SELECT DATABASE()')->fetchColumn(), 'opnsense_fw
 }
 
 $made = ['fw' => [], 'users' => [], 'customers' => [], 'tokens' => [], 'templates' => []];
-$saved = db()->query("SELECT name, value FROM settings WHERE name IN ('policy_apply_lab_firewall_ids','policy_manager_source_ips','policy_max_backup_age_minutes','policy_two_person')")
+$saved = db()->query("SELECT name, value FROM settings WHERE name IN ('policy_apply_lab_firewall_ids','policy_manager_source_ips','policy_max_backup_age_minutes','policy_two_person','agent_rollout_stage','agent_rollout_version')")
     ->fetchAll(PDO::FETCH_KEY_PAIR);
 $restoreMode = test_set_agent_auth_mode('require_signed');
 register_shutdown_function(function () use (&$made, $work, $saved, $restoreMode) {
@@ -57,7 +63,7 @@ register_shutdown_function(function () use (&$made, $work, $saved, $restoreMode)
         db()->prepare('DELETE FROM policy_templates WHERE id = ?')->execute([$t]);
     }
     foreach ($made['fw'] as $id) {
-        foreach (['agent_request_nonces', 'firewall_commands', 'audit_log', 'firewall_agents', 'system_logs', 'backups', 'enrollment_tokens',
+        foreach (['agent_request_nonces', 'firewall_commands', 'audit_log', 'bulk_operation_targets', 'firewall_agents', 'system_logs', 'backups', 'enrollment_tokens',
                   'policy_deployment_targets', 'policy_firewall_locks', 'policy_firewall_state'] as $t) {
             try { db()->prepare("DELETE FROM {$t} WHERE firewall_id = ?")->execute([$id]); } catch (Throwable $e) {}
         }
@@ -67,6 +73,7 @@ register_shutdown_function(function () use (&$made, $work, $saved, $restoreMode)
     foreach ($made['users'] as $u) {
         db()->prepare('DELETE FROM user_customer_scopes WHERE user_id = ?')->execute([$u]);
         db()->prepare('DELETE FROM audit_log WHERE user_id = ?')->execute([$u]);
+        db()->prepare('DELETE FROM bulk_operations WHERE created_by_user_id = ?')->execute([$u]);
         db()->prepare('DELETE FROM users WHERE id = ?')->execute([$u]);
     }
     foreach ($made['customers'] as $c) { db()->prepare('DELETE FROM customers WHERE id = ?')->execute([$c]); }
@@ -178,7 +185,10 @@ $r = $qa($techAcme, $fwB, 'agent_status');
 T::ok($r['status'] === 404 && $cmds($fwB) === 0, "scoped technician: another customer's firewall is 'not found', nothing queued ({$r['status']})");
 T::eq(1, tb_audit('authz.scope_denied', ['user_id' => $techAcme['user_id'], 'firewall_id' => $fwB, 'success' => 0]), 'the scope refusal is audited (authz.scope_denied)');
 
-// Agent updates (run as root on the firewall) and reboots are administrator-only.
+// Agent updates run as root on the firewall. Since 3.150.0 the firewall page and bulk operations apply one rule:
+// agent.update (administrators and technicians), the firewall in the user's customer scope, and the rollout gate the
+// check-in offer uses. A version outside the gate (held, or pilot-only on a non-pilot) needs an administrator's
+// override with a reason, which is audited.
 [$rc, , $err] = (function () use ($work) {
     $p = proc_open(['sh', TEST_ROOT . '/scripts/build_agent_package.sh'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, TEST_ROOT,
         array_merge(getenv(), ['OUT_DIR' => $work . '/build']));
@@ -193,30 +203,140 @@ copy(TEST_ROOT . '/downloads/plugins/install_opnmanager_agent.sh', $downloads . 
 $signed = sign_release_manifest(build_release_manifest($downloads));
 file_put_contents($downloads . '/manifest.json', json_encode($signed['envelope'], JSON_UNESCAPED_SLASHES));
 
-$upd = fn(array $s, int $fw) => call_endpoint('api/trigger_agent_update.php', ['session' => $s, 'body' => json_encode(['firewall_id' => $fw, 'csrf' => $CSRF])]);
-foreach ([[$ro, 'readonly'], [$tech, 'technician']] as [$s, $label]) {
-    $before = $cmds($fwA);
-    $r = $upd($s, $fwA);
-    T::ok($r['status'] === 403 && $cmds($fwA) === $before, "{$label}: an agent update is refused, nothing queued ({$r['status']})");
-}
-$r = $upd($admin, $fwA);
-$row = db()->query("SELECT action, status FROM firewall_commands WHERE firewall_id = {$fwA} ORDER BY id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
-T::ok($r['status'] === 200 && ($row['action'] ?? '') === 'agent_update' && ($row['status'] ?? '') === 'pending',
-      "admin: the verified agent update is queued ({$r['status']}) " . substr($r['body'], 0, 160));
-T::ok(tb_audit('command.action', ['user_id' => $admin['user_id'], 'firewall_id' => $fwA]) >= 1, 'and audited (command.action) with the administrator');
-// Documented, not a pass: requireAdmin() refusals (trigger_agent_update, reboot, delete) write no authz.denied row; only
-// require_permission() refusals do.
-T::eq(0, tb_audit('authz.denied', ['user_id' => $tech['user_id'], 'object_type' => 'agent_update']), 'documented: an administrator-only refusal leaves no authz.denied row');
+$setStage = function (string $stage, string $version): void {
+    foreach (['agent_rollout_stage' => $stage, 'agent_rollout_version' => $version] as $k => $v) {
+        db()->prepare('INSERT INTO settings (name, value) VALUES (?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)')->execute([$k, $v]);
+    }
+};
+$setStage('held', '');
+$agentCmds = function (int $fwId): int {
+    $q = db()->prepare("SELECT COUNT(*) FROM firewall_commands WHERE firewall_id = ? AND action = 'agent_update'");
+    $q->execute([$fwId]);
+    return (int)$q->fetchColumn();
+};
+$clearAgentCmds = function (int $fwId): void {
+    db()->prepare("DELETE FROM firewall_commands WHERE firewall_id = ? AND action = 'agent_update'")->execute([$fwId]);
+};
+$upd = fn(array $s, int $fw, string $reason = '') => call_endpoint('api/trigger_agent_update.php', ['session' => $s,
+    'body' => json_encode(['firewall_id' => $fw, 'csrf' => $CSRF] + ($reason !== '' ? ['override_reason' => $reason] : []))]);
 
+$before = tb_audit('authz.denied', ['user_id' => $ro['user_id'], 'firewall_id' => $fwA]);
+$r = $upd($ro, $fwA);
+T::ok($r['status'] === 403 && $agentCmds($fwA) === 0, "readonly: an agent update is refused, nothing queued ({$r['status']})");
+T::eq($before + 1, tb_audit('authz.denied', ['user_id' => $ro['user_id'], 'firewall_id' => $fwA]), 'and audited (authz.denied)');
+
+// Held (the clean-install stage): nobody updates by a plain click, administrators included.
+foreach ([[$tech, 'technician'], [$admin, 'admin']] as [$s, $label]) {
+    $r = $upd($s, $fwA);
+    T::ok($r['status'] === 409 && ($r['json']['code'] ?? '') === 'rollout_held' && $agentCmds($fwA) === 0,
+          "{$label}: a held version is refused, nothing queued ({$r['status']})");
+}
+T::eq(2, tb_audit('agent.update.held', ['firewall_id' => $fwA, 'success' => 0]), 'each refusal is audited (agent.update.held)');
+T::ok(($upd($tech, $fwA)['json']['can_override'] ?? null) === false && ($upd($admin, $fwA)['json']['can_override'] ?? null) === true,
+      'the refusal tells an administrator, and only an administrator, that it can override');
+$r = $upd($tech, $fwA, 'customer asked for it today');
+T::ok($r['status'] === 409 && str_contains((string)($r['json']['message'] ?? ''), 'Only an administrator') && $agentCmds($fwA) === 0,
+      "technician: an override reason does not lift the hold ({$r['status']})");
+$r = $upd($admin, $fwA, 'too short');
+T::ok($r['status'] === 409 && str_contains((string)($r['json']['message'] ?? ''), 'at least 10 characters') && $agentCmds($fwA) === 0,
+      "admin: an override needs a reason of at least 10 characters ({$r['status']})");
+T::eq(0, tb_audit('agent.update.rollout_override', ['firewall_id' => $fwA]), 'no override recorded so far');
+
+$r = $upd($admin, $fwA, 'Vendor fix for a crash on this site');
+$row = db()->query("SELECT action, status, parameters FROM firewall_commands WHERE firewall_id = {$fwA} ORDER BY id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+T::ok($r['status'] === 200 && ($r['json']['override'] ?? null) === true && ($row['action'] ?? '') === 'agent_update' && ($row['status'] ?? '') === 'pending',
+      "admin with a reason: the verified agent update is queued ({$r['status']}) " . substr($r['body'], 0, 160));
+$q = db()->prepare("SELECT user_id, metadata FROM audit_log WHERE action = 'agent.update.rollout_override' AND firewall_id = ?");
+$q->execute([$fwA]);
+$ov = $q->fetchAll(PDO::FETCH_ASSOC);
+$ovMeta = json_decode((string)($ov[0]['metadata'] ?? ''), true);
+T::ok(count($ov) === 1 && (int)$ov[0]['user_id'] === $admin['user_id'] && ($ovMeta['reason'] ?? '') === 'Vendor fix for a crash on this site'
+      && ($ovMeta['stage'] ?? '') === 'held' && ($ovMeta['version'] ?? '') === AGENT_VERSION,
+      'the override is audited (agent.update.rollout_override) with the administrator, the reason, the stage and the version');
+T::ok(tb_audit('command.action', ['user_id' => $admin['user_id'], 'firewall_id' => $fwA]) >= 1, 'and the command itself (command.action)');
+$clearAgentCmds($fwA);
+
+// Pilot stage: only pilot firewalls; then fleet: everyone in scope.
+$setStage('pilot', AGENT_VERSION);
+$r = $upd($tech, $fwA);
+T::ok($r['status'] === 409 && $agentCmds($fwA) === 0 && str_contains((string)($r['json']['message'] ?? ''), 'pilot'),
+      "pilot stage: a technician cannot update a firewall that is not a pilot ({$r['status']})");
+db()->prepare('UPDATE firewalls SET agent_rollout_pilot = 1 WHERE id = ?')->execute([$fwA]);
+$r = $upd($tech, $fwA);
+T::ok($r['status'] === 200 && $agentCmds($fwA) === 1 && ($r['json']['override'] ?? null) === false,
+      "pilot stage: a technician updates a pilot firewall ({$r['status']})");
+T::ok(tb_audit('command.action', ['user_id' => $tech['user_id'], 'firewall_id' => $fwA]) >= 2, 'audited (command.action) with the technician');
+$clearAgentCmds($fwA);
+db()->prepare('UPDATE firewalls SET agent_rollout_pilot = 0 WHERE id = ?')->execute([$fwA]);
+$setStage('fleet', AGENT_VERSION);
+$r = $upd($techAcme, $fwA);
+T::ok($r['status'] === 200 && $agentCmds($fwA) === 1, "fleet stage: a scoped technician updates its own customer's firewall ({$r['status']})");
+$clearAgentCmds($fwA);
+$before = tb_audit('authz.scope_denied', ['user_id' => $techAcme['user_id'], 'firewall_id' => $fwB]);
+$r = $upd($techAcme, $fwB);
+T::ok($r['status'] === 404 && $agentCmds($fwB) === 0, "scoped technician: another customer's firewall is 'not found', nothing queued ({$r['status']})");
+T::eq($before + 1, tb_audit('authz.scope_denied', ['user_id' => $techAcme['user_id'], 'firewall_id' => $fwB]), 'and audited (authz.scope_denied)');
+// A newer package than the promoted version is not covered by the stage.
+$setStage('fleet', '1.0.0');
+$r = $upd($tech, $fwA);
+T::ok($r['status'] === 409 && $agentCmds($fwA) === 0, "a package newer than the promoted version is held ({$r['status']})");
+
+// Bulk operations: the same gate per firewall, and the customer scope per firewall.
+$as = function (array $s): void {
+    $_SESSION = $s;
+    auth_sync_session(true);
+    scope_cache_forget();
+};
+$setStage('held', '');
+$as($tech);
+$b = bulk_execute('agent_update', [$fwA]);
+$t = db()->query('SELECT status, detail FROM bulk_operation_targets WHERE bulk_id = ' . (int)$b['bulk_id'])->fetch(PDO::FETCH_ASSOC);
+T::ok($b['ok'] && $b['queued'] === 0 && ($t['status'] ?? '') === 'failed' && str_contains((string)$t['detail'], 'held') && $agentCmds($fwA) === 0,
+      'bulk, held: a technician\'s agent update is refused per firewall, nothing queued');
+$b = bulk_execute('agent_update', [$fwA], ['override_reason' => 'customer asked for it today']);
+T::ok($b['ok'] && $b['queued'] === 0 && $agentCmds($fwA) === 0, 'bulk, held: a technician\'s override reason is not accepted');
+$as($admin);
+$b = bulk_execute('agent_update', [$fwA], ['override_reason' => 'Vendor fix rolled out by hand']);
+T::ok($b['ok'] && $b['queued'] === 1 && $agentCmds($fwA) === 1, 'bulk, held: an administrator with a reason updates');
+T::eq(2, tb_audit('agent.update.rollout_override', ['firewall_id' => $fwA, 'user_id' => $admin['user_id']]), 'and the override is audited per firewall');
+$clearAgentCmds($fwA);
+$setStage('fleet', AGENT_VERSION);
+$as($tech);
+$b = bulk_execute('agent_update', [$fwA]);
+T::ok($b['ok'] && $b['queued'] === 1 && $agentCmds($fwA) === 1, 'bulk, fleet stage: a technician updates');
+$clearAgentCmds($fwA);
+$as($techAcme);
+$b = bulk_execute('agent_update', [$fwA, $fwB]);
+T::ok(!$b['ok'] && $agentCmds($fwA) === 0 && $agentCmds($fwB) === 0, 'bulk: a scoped technician naming another customer\'s firewall runs nothing');
+$before = tb_audit('authz.scope_denied', ['user_id' => $techAcme['user_id'], 'firewall_id' => $fwB]);
+[$st, $detail] = bulk_run_target(bulk_operation_catalog()['agent_update'], $fwB, [], null, 0);
+T::ok($st === 'skipped' && $detail === 'Outside your customer scope' && $agentCmds($fwB) === 0,
+      'bulk: each target is checked against the scope again as it runs (another customer\'s firewall is skipped)');
+T::eq($before + 1, tb_audit('authz.scope_denied', ['user_id' => $techAcme['user_id'], 'firewall_id' => $fwB]), 'and audited (authz.scope_denied)');
+$as([]);
+$setStage('held', '');
+
+// Reboots are administrator-only (requireAdmin()).
 $rb = fn(array $s, int $fw) => call_endpoint('api/reboot_firewall.php', ['session' => $s, 'body' => json_encode(['firewall_id' => $fw, 'csrf' => $CSRF])]);
 $before = $cmds($fwB);
 T::ok($rb($ro, $fwB)['status'] === 403 && $rb($tech, $fwB)['status'] === 403 && $cmds($fwB) === $before, 'readonly and technician: a reboot is refused');
 $r = $rb($admin, $fwB);
 T::ok($r['status'] === 200 && $cmds($fwB) === $before + 1, "admin: a reboot is queued ({$r['status']})");
 T::ok(tb_audit('command.action', ['user_id' => $admin['user_id'], 'firewall_id' => $fwB]) >= 1, 'and audited');
+// Since 3.150.0 a requireAdmin() refusal is audited authz.denied too, once per user and page every ten minutes.
+T::eq(1, tb_audit('authz.denied', ['user_id' => $tech['user_id'], 'object_type' => 'page', 'object_id' => 'reboot_firewall.php', 'success' => 0]),
+      'the technician\'s refusal is audited (authz.denied) with the page');
+T::eq(1, tb_audit('authz.denied', ['user_id' => $ro['user_id'], 'object_type' => 'page', 'object_id' => 'reboot_firewall.php']), 'and the readonly one');
+$recent = $tech + ['authz_admin_denied_at' => [$tech['user_id'] . '|reboot_firewall.php' => time() - 60]];
+T::ok($rb($recent, $fwB)['status'] === 403 && tb_audit('authz.denied', ['user_id' => $tech['user_id'], 'object_id' => 'reboot_firewall.php']) === 1,
+      'a repeat within ten minutes is refused the same way but not audited again (no log flood)');
+$stale = $tech + ['authz_admin_denied_at' => [$tech['user_id'] . '|reboot_firewall.php' => time() - 601]];
+T::ok($rb($stale, $fwB)['status'] === 403 && tb_audit('authz.denied', ['user_id' => $tech['user_id'], 'object_id' => 'reboot_firewall.php']) === 2,
+      'after ten minutes the next refusal is audited again');
 
 // ===========================================================================
 T::group('2. enrolment tokens');
+$enrolAuditFrom = (int)db()->query('SELECT COALESCE(MAX(id), 0) FROM audit_log')->fetchColumn();
 
 [$fwE] = tb_firewall('198.51.100.30', $acme, false);
 $token = function (string $expires) use ($fwE, &$made): string {
@@ -246,9 +366,26 @@ T::ok($logged >= 1, 'the enrolment is recorded in the system log');
 $r = $enrol($fresh, md5('second-device'));
 T::ok($r['status'] === 400 && str_contains((string)($r['json']['message'] ?? ''), 'already been used') && $hwOf() === $hwNew,
       "the same token is refused for a second device, which binds nothing ({$r['status']})");
-// Documented, not a pass: refused redemptions (expired, unknown, reused) answer the caller but write no audit row.
-T::eq(0, (int)db()->query("SELECT COUNT(*) FROM audit_log WHERE firewall_id = {$fwE} AND action LIKE 'agent.enroll%'")->fetchColumn(),
-      'documented: refused token redemptions leave no audit_log row');
+// Since 3.150.0 each refused redemption is audited agent.enrol_refused with its reason and the source address, never
+// the token; a burst from one address with one reason is recorded once a minute.
+$refused = function (string $reason) use ($enrolAuditFrom): array {
+    $q = db()->prepare("SELECT actor_type, source_ip, firewall_id, message, metadata FROM audit_log
+                         WHERE id > ? AND action = 'agent.enrol_refused' AND success = 0 AND source_ip = '198.51.100.30' AND message = ?");
+    $q->execute([$enrolAuditFrom, 'Enrolment token refused: ' . $reason]);
+    return $q->fetchAll(PDO::FETCH_ASSOC);
+};
+foreach (['expired' => $fwE, 'unknown' => null, 'used' => $fwE] as $reason => $fwOf) {
+    $rows = $refused($reason);
+    T::ok(count($rows) === 1 && $rows[0]['actor_type'] === 'anonymous' && (json_decode((string)$rows[0]['metadata'], true)['reason'] ?? '') === $reason
+          && ($fwOf === null ? $rows[0]['firewall_id'] === null : (int)$rows[0]['firewall_id'] === $fwOf),
+          "a refused redemption ({$reason}) is audited (agent.enrol_refused) with the reason and the source address");
+}
+$allRefusals = (string)json_encode(db()->query("SELECT * FROM audit_log WHERE action = 'agent.enrol_refused'")->fetchAll(PDO::FETCH_ASSOC));
+T::ok(!str_contains($allRefusals, $expired) && !str_contains($allRefusals, $fresh), 'the token itself is never written to the audit log');
+$enrol(bin2hex(random_bytes(32)), md5('unknown-2'));
+$enrol(bin2hex(random_bytes(32)), md5('unknown-3'));
+T::eq(1, count($refused('unknown')), 'repeated refusals from one address within a minute are recorded once (no log flood)');
+db()->exec("DELETE FROM audit_log WHERE action = 'agent.enrol_refused' AND source_ip = '198.51.100.30'");
 
 // ===========================================================================
 T::group('3. removed and impersonated devices at check-in');

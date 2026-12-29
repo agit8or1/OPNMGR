@@ -402,3 +402,84 @@ if (!function_exists('agent_manifest_update_offer')) {
         return ['ok' => true, 'code' => '', 'reason' => '', 'public_key' => $publicKey];
     }
 }
+
+if (!function_exists('agent_manual_update_queue')) {
+    /**
+     * Queue a manual agent update for one firewall: the firewall page (api/trigger_agent_update.php) and bulk
+     * operations both come here (3.150.0), so they apply the same rules. The caller has checked agent.update and the
+     * firewall's customer scope.
+     *
+     * The update must pass agent_manual_update_gate() (the rollout stage, or an administrator's audited override).
+     * OPNsense: the newest package in the signed manifest through the verified, transactional updater. pfSense: its
+     * installer re-run with the staged package's SHA-256 pinned (the same command check-in offers).
+     *
+     * @return array{ok:bool, status:int, code:string, error:string, command_id:int, version:string, artifact:string,
+     *               override:bool, pfsense:bool}
+     */
+    function agent_manual_update_queue(int $firewallId, string $overrideReason = '', string $descriptionPrefix = ''): array {
+        require_once __DIR__ . '/platform/platform.php';
+        require_once __DIR__ . '/agent_rollout.php';
+        require_once __DIR__ . '/agent_commands.php';
+        $out = ['ok' => false, 'status' => 200, 'code' => '', 'error' => '', 'command_id' => 0, 'version' => '',
+                'artifact' => '', 'override' => false, 'pfsense' => false];
+        $fail = static fn(int $status, string $error, string $code = 'error'): array
+            => ['ok' => false, 'status' => $status, 'code' => $code, 'error' => $error] + $out;
+
+        $fw = $firewallId > 0 ? platform_firewall($firewallId) : null;
+        if ($fw === null) {
+            return $fail(404, 'Firewall not found', 'not_found');
+        }
+        $pfsense = ($fw['agent_flavor'] ?? '') === 'pfsense-agent' || ($fw['platform_family'] ?? '') === 'pfsense';
+
+        if ($pfsense) {
+            require_once __DIR__ . '/pfsense_agent_package.php';
+            $ready = pfsense_package_readiness();
+            $base = opnmgr_server_url();
+            if (!$ready['ok'] || $base === '') {
+                return $fail(503, $ready['ok'] ? 'The manager URL is not configured' : 'No verified pfSense agent package is staged');
+            }
+            $version = (string)PFSENSE_AGENT_VERSION;
+            $command = 'fetch -o - ' . escapeshellarg($base . '/downloads/pfsense/install_opnmgr_agent_pfsense.sh')
+                     . ' | env OPNMGR_BASE_URL=' . escapeshellarg($base) . ' OPNMGR_AGENT_SHA256=' . $ready['sha256'] . ' sh';
+            $artifact = '';
+            $params = ['version' => $version, 'platform' => 'pfsense'];
+            $label = 'pfSense agent update to v' . $version;
+        } else {
+            $target = latest_agent_artifact();
+            if (!$target['ok']) {
+                return $fail(503, $target['error']);
+            }
+            $version = $target['version'];
+            $artifact = $target['artifact'];
+            $command = '';
+            $params = [];
+            $label = 'Verified agent update to v' . $version;
+        }
+
+        // The rollout gate comes before the command is built, so a refused update leaves nothing behind.
+        $gate = agent_manual_update_gate($fw, $version, $overrideReason);
+        if (!$gate['allowed']) {
+            return ['version' => $version] + $fail(409, $gate['message'], $gate['code']);
+        }
+
+        if (!$pfsense) {
+            $built = build_verified_agent_update_command($artifact, $version);
+            if (!$built['ok']) {
+                return $fail(503, $built['error']);
+            }
+            $command = $built['command'];
+            $params = ['artifact' => $artifact, 'version' => $version, 'update_id' => $built['update_id']];
+        }
+        if ($gate['override']) {
+            $params['rollout_override'] = true;
+        }
+
+        $q = queue_firewall_command($firewallId, $command, $descriptionPrefix . $label,
+            ['is_raw' => false, 'action' => 'agent_update', 'risk' => 'HIGH', 'parameters' => $params]);
+        if (!$q['ok']) {
+            return $fail($pfsense ? 409 : 404, (string)$q['error']);
+        }
+        return ['ok' => true, 'status' => 200, 'code' => $gate['code'], 'error' => '', 'command_id' => (int)$q['command_id'],
+                'version' => $version, 'artifact' => $artifact, 'override' => $gate['override'], 'pfsense' => $pfsense];
+    }
+}
