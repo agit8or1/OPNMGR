@@ -128,7 +128,7 @@ include __DIR__ . '/inc/header.php';
 <?php else: ?>
 <div class="alert alert-info" role="note" id="rv-source">
   <i class="fas fa-clock-rotate-left me-1" aria-hidden="true"></i>
-  From configuration backup #<?= (int)$full['backup']['id'] ?> taken <strong><?= $h($full['backup_at']) ?></strong>
+  From configuration backup #<?= (int)$full['backup']['id'] ?> taken <strong><?= $h($full['backup_at']) ?></strong> <span class="text-muted">(backup time)</span>
   (<?= $h($full['platform'] === 'pfsense' ? 'pfSense' : 'OPNsense') ?>). This reflects the last backup, not the live state of the firewall:
   changes made since then are not shown.
   <?php if ($canEdit): ?>Filter rule changes are planned against this backup and reach the firewall only after approval, through the policy deployment page.<?php endif; ?>
@@ -207,7 +207,8 @@ include __DIR__ . '/inc/header.php';
           <?= !$r['quick'] ? '<span class="badge text-bg-light" title="last matching rule wins">not quick</span>' : '' ?>
           <?= $r['gateway'] !== '' ? '<span class="badge text-bg-light" title="policy routing">gw ' . $h($r['gateway']) . '</span>' : '' ?>
         </td>
-        <td><?= $h($r['description']) ?></td>
+        <td><?= $h($r['description']) ?>
+          <details class="rv-explain small"><summary>Why here<span class="visually-hidden">: rule <?= (int)$r['position'] ?> in <?= $h($g['label']) ?></span></summary><?= $h(rules_viewer_explain($r, (string)$full['platform'])) ?></details></td>
         <?php if ($canEdit): ?>
         <td class="small"><?php if ($r['id'] === '' || stripos($r['description'], '[opnmgr:') !== false): ?><span class="text-muted"><?= $r['id'] === '' ? 'no reference' : 'template' ?></span><?php else: ?>
           <a href="/rules_edit.php?<?= $h(http_build_query(['id' => $id, 'op' => 'edit', 'section' => $r['section'], 'ref' => $editRef($r)])) ?>">Change<span class="visually-hidden"> rule <?= (int)$r['position'] ?> in <?= $h($g['label']) ?></span></a><?php endif; ?></td>

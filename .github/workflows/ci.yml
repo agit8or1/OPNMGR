@@ -38,6 +38,10 @@ jobs:
       - name: Version references agree
         run: php scripts/check_versions.php
 
+      # provider-contract/1: docs/CAPABILITY_MATRIX.md is generated from inc/providers/capabilities.php.
+      - name: Capability matrix document is current
+        run: php scripts/capability_matrix.php --check
+
       # "PHP syntax" is a required check on main, so these two make the roadmap
       # rule binding: generated status files must match docs/roadmap.json, and
       # product code may not change without a roadmap change or a Roadmap:
@@ -1038,6 +1042,17 @@ jobs:
 
       - name: Firewall rule viewer suite (policy.rules_ui)
         run: php tests/rules_viewer_test.php
+
+      # provider-contract/1: provider registry (fail closed at scheduling and delivery, rolling upgrades, old rows),
+      # the normalised snapshot (opnmgr-snapshot/1), the capability matrix, and the end-to-end read-only slice.
+      - name: Provider registry and capability matrix suite
+        run: php tests/provider_registry_test.php
+
+      - name: Normalised snapshot suite
+        run: php tests/provider_snapshot_test.php
+
+      - name: Read-only slice suite (identity, scope, snapshot, rule explanation, denied writes)
+        run: php tests/readonly_slice_test.php
 
       - name: Alerting detail suites (policies, certificates, SMTP delivery)
         run: |
