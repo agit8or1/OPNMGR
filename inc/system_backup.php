@@ -196,7 +196,7 @@ function sysbackup_prune(string $dir): array
     return $gone;
 }
 
-/** @return array<int,array{filename:string,size:int,date:string}> newest first */
+/** @return array<int,array{filename:string,size:int,date:string,mtime:int}> newest first */
 function sysbackup_list(): array
 {
     $out = [];

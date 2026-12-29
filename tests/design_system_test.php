@@ -195,7 +195,7 @@ foreach ($headerAllow as $name => $why) {
     T::ok(is_file("{$R}/{$name}"), "allowlisted page exists: {$name} ({$why})");
 }
 $subnav = (string)file_get_contents("{$R}/inc/security_subnav.php");
-$secPages = ['security_center.php', 'security_profiles.php', 'security_profile.php', 'security_emergency.php', 'security_exceptions.php', 'security_tools.php',
+$secPages = ['security_center.php', 'security_profiles.php', 'security_profile.php', 'security_emergency.php', 'security_exceptions.php', 'security_installation.php', 'security_tools.php',
     'security_reputation.php', 'security_geo.php', 'security_feeds.php', 'security_scan.php', 'security_lookup.php', 'security_dns.php', 'security_exposure.php'];
 $noSub = array_values(array_filter($secPages, fn($p) => !str_contains((string)file_get_contents("{$R}/{$p}"), "/inc/security_subnav.php'")));
 T::eq([], $noSub, 'every Security Center page shows the shared sub-navigation');

@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.148.8.
+-- Generated from the reference installation for OPNManager v3.149.1.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -2038,6 +2038,25 @@ CREATE TABLE IF NOT EXISTS `global_settings` (
   `updated_at` datetime DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
   UNIQUE KEY `setting_key` (`setting_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `installation_posture_exceptions` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `check_id` varchar(64) NOT NULL,
+  `scope` varchar(64) NOT NULL DEFAULT 'installation',
+  `reason` varchar(500) NOT NULL,
+  `owner` varchar(64) NOT NULL,
+  `expires_at` datetime NOT NULL,
+  `created_by` varchar(64) NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `revoked_at` datetime DEFAULT NULL,
+  `revoked_by` varchar(64) DEFAULT NULL,
+  `revoke_reason` varchar(255) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_ipe_check` (`check_id`,`scope`),
+  KEY `idx_ipe_expires` (`expires_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -4088,4 +4107,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0087_e
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0088_m0nitor_connector.sql', '9eef3480f5da2903221386417f3af441bee73195b2baf3decc1921039ce72af5');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0089_customer_logins.sql', 'e1d415fd0b188011a915bb87cc671dbe59ceaab69e5f1312934da1e2add73fa7');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0090_sso_saml_ldap.sql', '5818783fc00554b0bf70c260e06a3455d0974476f6c6833cf17b7080ee0973b5');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0091_installation_posture.sql', '8e18854ec0bfb9b0a806b37cf995fabdbbc36f44eac47a3c0acf7cef12be2dff');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

@@ -145,6 +145,10 @@ if (!function_exists('opnmgr_permission_matrix')) {
             'security.emergency_block'  => $operators,  // emergency block an address on firewalls in scope, and undo it (3.98.0)
             'security.emergency_permanent' => $adminOnly, // a permanent emergency block
             'security.exposure_accept'  => $operators,  // exposure: assess now, accept a risk (reason, owner, expiry) and withdraw it (3.99.0)
+            // Security Center > Installation: this installation's own host posture (file modes, PHP settings, keys, accounts,
+            // credentials) and its exceptions. Installation-wide, not customer-scoped, so administrators only: a scoped
+            // technician or a read-only user must not see host diagnostics of the whole installation.
+            'security.installation'     => $adminOnly,  // view, recheck and export the installation posture; add and withdraw its exceptions
             'system.maintenance'    => $adminOnly,
         ];
     }

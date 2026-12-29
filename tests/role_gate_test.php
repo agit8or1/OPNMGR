@@ -236,6 +236,13 @@ $pinnedIndirect = [
         'writes' => ['fg_save(', 'fg_delete(', 'fg_set_members('],
         'csrf'   => 'fg_save(',
     ],
+    // Security Center > Installation: administrators only (security.installation, a 403 for everyone else), then CSRF,
+    // before an installation posture exception is recorded or withdrawn or the cached posture is recomputed.
+    'security_installation.php' => [
+        'gates'  => ['if (!can(\'security.installation\')) exit', 'require_permission(\'security.installation\')'],
+        'writes' => ['installation_posture_exception_add(', 'installation_posture_exception_revoke(', 'installation_posture_result('],
+        'csrf'   => 'installation_posture_exception_add(',
+    ],
     // Single sign-on settings (security.sso): settings.manage, then CSRF, before any setting is saved or a link removed.
     'sso_settings.php' => [
         'gates'  => ['require_permission(\'settings.manage\')'],
