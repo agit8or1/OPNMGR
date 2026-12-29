@@ -881,6 +881,9 @@ include __DIR__ . '/inc/header.php';
                             </div>
                         </div></div>
                     </section>
+
+                    <!-- Capabilities (provider-contract/1): what the gates allow on this firewall now, and why not -->
+                    <?php require_once __DIR__ . '/inc/providers/capabilities.php'; echo provider_capability_device_card_html($firewall); ?>
 <script nonce="<?= htmlspecialchars(csp_nonce()) ?>">
                                             (function () {
                                               var c = document.getElementById('d_customer_id'), s = document.getElementById('d_site_id');

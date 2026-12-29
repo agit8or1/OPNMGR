@@ -258,6 +258,51 @@ paths:
         '405': { $ref: '#/components/responses/MethodNotAllowed' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '503': { $ref: '#/components/responses/Disabled' }
+  /capabilities:
+    get:
+      operationId: listCapabilities
+      summary: The capability matrix, every action graded per target (platform.view)
+      description: |
+        Repository evidence per action and target (provider contract provider-contract/1): implementation and evidence are
+        separate fields; the level never grants anything. Contains no firewall data. The run-time gates still decide
+        every command.
+      parameters:
+        - name: target
+          in: query
+          schema: { type: string, enum: [opnsense, pfsense-ce, pfsense-plus] }
+        - name: family
+          in: query
+          schema: { type: string, enum: [opnsense, pfsense] }
+        - name: level
+          in: query
+          schema: { type: string, enum: ['1', '2', '3', '4', '5'] }
+        - name: evidence
+          in: query
+          schema: { type: string, enum: [none, fixture_tested, lab_verified, production_validated] }
+        - name: implementation
+          in: query
+          schema: { type: string, enum: [implemented, unsupported, unknown, license_limited] }
+      responses:
+        '200':
+          description: The graded rows
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, contract_version]
+                properties:
+                  contract_version: { type: string }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/CapabilityGrade' }
+                  targets: { type: object }
+                  levels: { type: object }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Disabled' }
   /alerts:
     get:
       operationId: listAlerts
@@ -953,6 +998,28 @@ components:
         completed_at: { type: [string, 'null'], format: date-time }
         queued_by: { type: [string, 'null'] }
         has_result: { type: boolean }
+    CapabilityGrade:
+      type: object
+      properties:
+        action: { type: string }
+        label: { type: string }
+        capability: { type: string }
+        class: { type: string, enum: [read, write] }
+        level: { type: integer, minimum: 1, maximum: 5 }
+        target: { type: string, enum: [opnsense, pfsense-ce, pfsense-plus] }
+        family: { type: string }
+        edition: { type: [string, 'null'] }
+        version_range: { type: string }
+        transport: { type: string }
+        required_permission: { type: string }
+        implementation: { type: string, enum: [implemented, unsupported, unknown, license_limited] }
+        evidence: { type: string, enum: [none, fixture_tested, lab_verified, production_validated] }
+        evidence_date: { type: [string, 'null'], format: date }
+        evidence_environment: { type: string }
+        evidence_source: { type: string }
+        evidence_basis: { type: string, enum: [action, capability, none] }
+        write_policy: { type: string, enum: [read, validated, lab_devices_only, refused] }
+        unavailable_reason: { type: string }
     Action:
       type: object
       properties:

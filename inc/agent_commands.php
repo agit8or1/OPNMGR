@@ -509,7 +509,7 @@ if (!function_exists('queue_firewall_command')) {
      * @param string $command     Shell text
      * @param string $description Human-readable summary
      * @param array  $opts        action, parameters, is_raw, risk
-     * @return array{ok:bool, error:string, command_id:int, hostname:string}
+     * @return array{ok:bool, error:string, command_id:int, hostname:string, error_category?:?string}
      */
     function queue_firewall_command(int $firewallId, string $command, string $description, array $opts = []): array {
         $isRaw = (bool)($opts['is_raw'] ?? true);
@@ -541,16 +541,17 @@ if (!function_exists('queue_firewall_command')) {
             'command' => $command, 'action' => $action, 'is_raw' => $isRaw ? 1 : 0,
         ]);
         if (!$verdict['deliver']) {
-            $reason = preg_replace('/^Not delivered: /', '', $verdict['reason']);
+            $reason = preg_replace('/^Not delivered(?: \([a-z_]+\))?: /', '', $verdict['reason']);
             audit_log('command.queue', [
                 'success'     => false,
                 'object_type' => 'firewall',
                 'object_id'   => (string)$firewallId,
                 'firewall_id' => $firewallId,
                 'message'     => 'Refused by platform gate: ' . substr($reason, 0, 400),
-                'metadata'    => ['action' => $action, 'is_raw' => $isRaw],
+                'metadata'    => ['action' => $action, 'is_raw' => $isRaw, 'category' => $verdict['category'] ?? null],
             ]);
-            return ['ok' => false, 'error' => $reason, 'command_id' => 0, 'hostname' => $firewall['hostname']];
+            return ['ok' => false, 'error' => $reason, 'command_id' => 0, 'hostname' => $firewall['hostname'],
+                    'error_category' => $verdict['category'] ?? null];
         }
 
         $params = isset($opts['parameters']) && is_array($opts['parameters'])

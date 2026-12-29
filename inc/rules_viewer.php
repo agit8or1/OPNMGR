@@ -282,6 +282,35 @@ if (!function_exists('rules_viewer_filter_row')) {
     }
 }
 
+if (!function_exists('rules_viewer_explain')) {
+    /**
+     * One plain sentence on where a filter rule sits and what it does when it matches (provider-contract/1 read-only
+     * slice): its section, position and sequence, floating or interface scope, quick (first match wins) or not (last
+     * match wins), direction, action, logging, and whether it is evaluated at all. From the stored backup only.
+     */
+    function rules_viewer_explain(array $row, string $platform): string
+    {
+        $section = $row['section'] === 'mvc'
+            ? sprintf('Rule %d of the current (MVC) rules, sequence %d', (int)$row['position'], (int)$row['sequence'])
+            : sprintf('Rule %d of the legacy <filter> rules', (int)$row['position']);
+        $scope = $row['group'] === RULES_VIEWER_FLOATING
+            ? sprintf('floating on %s, direction %s', $row['interface_text'], $row['direction'] !== '' ? $row['direction'] : 'any')
+            : sprintf('on %s, inbound', $row['interface_text']);
+        if ($platform === 'pfsense') {
+            $scope .= $row['group'] === RULES_VIEWER_FLOATING ? ' (pfSense evaluates floating rules before interface rules)' : '';
+        }
+        $match = $row['quick'] ? 'the first matching rule decides (quick)' : 'not quick: a later matching rule overrides it (last match wins)';
+        $verb = match ($row['action']) {
+            'pass' => 'passes', 'block' => 'blocks (drops)', 'reject' => 'rejects', default => $row['action'],
+        };
+        $out = sprintf('%s; %s; %s; a match %s the traffic%s.', $section, $scope, $match, $verb, $row['log'] ? ' and is logged' : '');
+        if (!$row['enabled']) {
+            $out .= ' Disabled: the firewall does not evaluate it.';
+        }
+        return $out;
+    }
+}
+
 if (!function_exists('rules_viewer_group_filter')) {
     /**
      * Group filter rules for display: Floating first, then interface groups,

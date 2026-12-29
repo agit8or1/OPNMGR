@@ -984,6 +984,7 @@ if (!function_exists('papi_routes')) {
             'POST /firewalls/{id}/backups'         => 'backup.create',
             'POST /firewalls/{id}/actions'         => 'command.diagnostic',   // and the action's own risk capability
             'GET /actions'                         => 'command.view',
+            'GET /capabilities'                    => 'platform.view',
             'GET /alerts'                          => 'alert.view',
             'GET /alerts/{id}'                     => 'alert.view',
             'POST /alerts/{id}/acknowledge'        => 'alert.acknowledge',
@@ -1056,6 +1057,36 @@ if (!function_exists('papi_error')) {
 // Reads
 // ---------------------------------------------------------------------------------------------------------------------
 
+if (!function_exists('papi_capabilities')) {
+    /**
+     * GET /capabilities: the capability matrix (inc/providers/capabilities.php), repository evidence per action and
+     * target, the same for every caller; no firewall data, so no customer scope applies. Filters narrow it; an unknown
+     * value is an error rather than an empty answer.
+     *
+     * @return array{0:int, 1:array, 2:array}
+     */
+    function papi_capabilities(array $get, array $rl): array {
+        require_once __DIR__ . '/providers/capabilities.php';
+        $f = [];
+        foreach (['target' => array_keys(provider_capability_targets()), 'family' => ['opnsense', 'pfsense'],
+                  'evidence' => ['none', 'fixture_tested', 'lab_verified', 'production_validated'],
+                  'implementation' => ['implemented', 'unsupported', 'unknown', 'license_limited'],
+                  'level' => ['1', '2', '3', '4', '5']] as $k => $allowed) {
+            if (!isset($get[$k])) {
+                continue;
+            }
+            if (!is_string($get[$k]) || !in_array($get[$k], $allowed, true)) {
+                return papi_error(400, 'invalid_parameter', "{$k} must be one of: " . implode(', ', $allowed), $rl);
+            }
+            $f[$k] = $get[$k];
+        }
+        return [200, $rl, ['data' => provider_capability_filter(provider_capability_matrix(), $f),
+                           'contract_version' => PROVIDER_CONTRACT_VERSION,
+                           'targets' => provider_capability_targets(),
+                           'levels' => provider_capability_level_names()]];
+    }
+}
+
 if (!function_exists('papi_get')) {
     /** @return array{0:int, 1:array, 2:array} */
     function papi_get(string $route, ?int $id, array $get, array $auth, array $rl): array {
@@ -1069,9 +1100,16 @@ if (!function_exists('papi_get')) {
                 'limits'         => ['requests_per_minute' => papi_rate_limit(), 'writes_per_minute' => papi_write_rate_limit()],
             ]]];
         }
-        if ($route === '/actions') {
-            require_once __DIR__ . '/agent_commands.php';
-            return [200, $rl, ['data' => papi_action_catalog(), 'services' => agent_service_allowlist()]];
+        // Catalogues: the same for every caller in scope, no ids.
+        $catalogues = [
+            '/actions'      => function () use ($rl): array {
+                require_once __DIR__ . '/agent_commands.php';
+                return [200, $rl, ['data' => papi_action_catalog(), 'services' => agent_service_allowlist()]];
+            },
+            '/capabilities' => fn(): array => papi_capabilities($get, $rl),
+        ];
+        if (isset($catalogues[$route])) {
+            return $catalogues[$route]();
         }
 
         // Lists.

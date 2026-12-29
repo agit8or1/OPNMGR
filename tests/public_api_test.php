@@ -290,6 +290,21 @@ $r = pa_api('/firewalls', pa_bearer($roToken), ['query' => ['limit' => '200']]);
 T::ok(!array_diff([$fwA, $fwB, $fwN], pa_ids($r)), 'an unscoped read-only user sees all three');
 
 // ---------------------------------------------------------------------------------------------------------------------
+T::group('Capability matrix (provider-contract/1, read-only)');
+$r = pa_api('/capabilities', pa_bearer($roToken));
+$rows = $r['json']['data'] ?? [];
+T::ok($r['status'] === 200 && ($r['json']['contract_version'] ?? '') === 'provider-contract/1' && count($rows) > 30,
+    'a read-only token reads the capability matrix with the contract version');
+T::ok(!array_diff(['action', 'target', 'implementation', 'evidence', 'evidence_date', 'required_permission', 'write_policy'], array_keys($rows[0] ?? [])),
+    'each row carries implementation and evidence as separate fields, the permission and the write policy');
+$r = pa_api('/capabilities', pa_bearer($techToken), ['query' => ['target' => 'pfsense-plus']]);
+T::ok($r['status'] === 200 && $r['json']['data'] && !array_filter($r['json']['data'], fn($x) => $x['target'] !== 'pfsense-plus' || $x['evidence'] === 'lab_verified' || $x['evidence'] === 'production_validated'),
+    'filtered to pfSense Plus: nothing claims lab or production evidence');
+$r = pa_api('/capabilities', pa_bearer($techToken), ['query' => ['evidence' => 'proven']]);
+T::eq(400, $r['status'], 'an unknown filter value is a 400, not an empty list');
+T::eq(405, pa_post('/capabilities', $techToken, [])['status'], 'the matrix is read-only (POST is 405)');
+
+// ---------------------------------------------------------------------------------------------------------------------
 T::group('The token acts with the user\'s current role and scope');
 $r = pa_api('/me', pa_bearer($roToken));
 T::eq(capabilities_for_role('readonly'), $r['json']['data']['capabilities'] ?? null, 'read-only: the read-only capabilities');
