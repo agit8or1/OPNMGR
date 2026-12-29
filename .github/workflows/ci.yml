@@ -924,6 +924,12 @@ jobs:
       - name: Agent manifest verification suite
         run: php tests/agent_manifest_verify_test.php
 
+      # Trust boundaries end to end with simulated agents and synthetic organisations (staff roles only): remote
+      # actions by role and customer scope, enrolment tokens (expired, unknown, reused), removed and impersonated
+      # devices at check-in, two-person approval, and the audit row each leaves.
+      - name: Trust boundaries suite
+        run: php tests/trust_boundaries_test.php
+
       # GitHub issue #77: the GUI agent update on officially installed (tar) agents. Runs the generated update
       # command, the real installer and update_apply.sh with sh against a fake firewall root (FreeBSD tools stubbed):
       # upgrade, pkg-registered refusal, rollback to exact bytes and modes, bad signature, checksum mismatch,
