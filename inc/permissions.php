@@ -7,13 +7,12 @@
  * inline, so the answer to "who is allowed to do X" lives in one readable table
  * instead of being scattered across sixty files.
  *
- * OPNMGR is self-hosted software for an MSP's own staff. Customers are
- * organisational containers for grouping firewalls. Since msp.tenant_logins a
- * customer may also have read-only portal logins (role 'customer', one
- * customer per account, docs/CUSTOMER_PORTAL.md). That role is deliberately
- * NOT a staff role: it is not in OPNMGR_ROLES, holds no capability below, and
- * inc/customer_portal.php refuses it every page outside the portal. There is
- * no reseller role.
+ * OPNMGR is self-hosted software for an MSP's own staff, and staff only.
+ * Customers are organisational containers for grouping firewalls; they have
+ * no logins. The 3.149.0 customer portal was removed in 3.150.0 (owner
+ * decision, docs/CUSTOMER_PORTAL.md): role 'customer' is a retired role
+ * (OPNMGR_RETIRED_ROLES, inc/staff_roles.php) that holds no capability and
+ * cannot sign in. There is no reseller role.
  *
  * Roles
  * -----
@@ -27,10 +26,7 @@
  */
 
 require_once __DIR__ . '/audit.php';
-
-if (!defined('OPNMGR_ROLES')) {
-    define('OPNMGR_ROLES', ['admin', 'technician', 'readonly']);
-}
+require_once __DIR__ . '/staff_roles.php';   // OPNMGR_ROLES, OPNMGR_RETIRED_ROLES, opnmgr_is_staff_role()
 
 if (!function_exists('opnmgr_permission_matrix')) {
     /**
@@ -154,24 +150,22 @@ if (!function_exists('current_role')) {
     /**
      * Role of the signed-in user, or null when not signed in.
      *
-     * Unknown values fall back to the least-privileged role rather than being
-     * treated as an error, so a corrupted session cannot escalate.
+     * Only a staff role is ever returned. A retired role ('customer') or an
+     * unknown value answers null, exactly like no session: it is never folded
+     * into a staff role, so can() denies it everything (fail closed). Before
+     * 3.150.0 an unknown value fell back to 'readonly'.
      */
     function current_role(): ?string {
         if (!isset($_SESSION['user_id'])) {
             return null;
         }
-        // The role as the database has it now, not as it was at login.
+        // The role as the database has it now, not as it was at login. auth_sync_session() also ends the session of
+        // a non-staff account.
         if (function_exists('auth_sync_session') && !auth_sync_session()) {
             return null;
         }
-        $role = $_SESSION['role'] ?? '';
-        // A customer account is reported as itself, never folded into a staff role: no matrix row lists it, so can()
-        // denies it everything.
-        if ($role === 'customer') {
-            return 'customer';
-        }
-        return in_array($role, OPNMGR_ROLES, true) ? $role : 'readonly';
+        $role = $_SESSION['role'] ?? null;
+        return opnmgr_is_staff_role($role) ? $role : null;
     }
 }
 
@@ -264,7 +258,7 @@ if (!function_exists('role_label')) {
             'admin'      => 'Administrator',
             'technician' => 'Technician',
             'readonly'   => 'Read Only',
-            'customer'   => 'Customer',
+            'customer'   => 'Customer (retired)',
             default      => 'Unknown',
         };
     }
@@ -279,7 +273,7 @@ if (!function_exists('role_description')) {
             'admin'      => 'Full access, including users, settings, secrets, raw shell commands and configuration restores.',
             'technician' => 'Day-to-day fleet operations: monitoring, diagnostics, approved commands, backups and updates. No application administration.',
             'readonly'   => 'View dashboards, firewalls, reports and audit history. Cannot change anything.',
-            'customer'   => 'Customer portal only: one customer\'s firewall status, open alerts and published reports. No staff page.',
+            'customer'   => 'Retired customer portal account (removed in 3.150.0). Cannot sign in.',
             default      => '',
         };
     }
@@ -343,6 +337,23 @@ if (!function_exists('sanitize_role')) {
     }
 }
 
+if (!function_exists('role_for_update')) {
+    /**
+     * The role to store when an administrator edits an account. A staff account gets the submitted role through
+     * sanitize_role() (never 'customer'). A retired or unknown-role account keeps its role: editing it can neither
+     * turn it into staff nor change what it is, so a retired identity is never mapped to a staff role by accident.
+     * Give that person a new staff account instead.
+     *
+     * @param mixed $submitted
+     */
+    function role_for_update(?string $currentRole, $submitted): string {
+        if ($currentRole !== null && !opnmgr_is_staff_role($currentRole)) {
+            return $currentRole;
+        }
+        return sanitize_role($submitted);
+    }
+}
+
 if (!function_exists('render_role_options')) {
     /**
      * <option> list for a role selector.
@@ -373,7 +384,6 @@ if (!function_exists('role_badge_class')) {
             'admin'      => 'danger',
             'technician' => 'primary',
             'readonly'   => 'secondary',
-            'customer'   => 'info',
             default      => 'secondary',
         };
     }

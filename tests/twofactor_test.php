@@ -24,8 +24,7 @@ $root = rtrim(TEST_ROOT, '/');
 $page = $root . '/twofactor_setup.php';
 $src  = (string) file_get_contents($page) . (string) file_get_contents($root . '/inc/twofactor_enrol.php');
 
-// The helpers live in inc/twofactor_enrol.php (shared with the customer portal's account page); load them as the
-// page does.
+// The helpers live in inc/twofactor_enrol.php; load them as the page does.
 require $root . '/inc/twofactor_enrol.php';
 
 // ---------------------------------------------------------------------------

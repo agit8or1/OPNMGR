@@ -55,18 +55,28 @@ foreach ($roadmap['items'] as $it) {
     }
 }
 $byId = array_column($roadmap['items'], null, 'id');
-// Tenant isolation: until 3.149.0 there was none, so msp.tenant_logins had to stay 'none'. It may now be credited
-// only with its evidence: the central customer guard in inc/bootstrap.php and the suite that runs every script as a
-// customer, cited and run by CI. It may claim production validation only with the recorded run in its note (2026-12-27).
+// Tenant isolation: OPNManager is staff-only (owner decision, 3.150.0). The 3.149.0 customer portal was removed with no
+// option to turn it back on, so msp.tenant_logins is a retired item: future scope with the staff-only reason, nothing
+// credited (the code is gone), never ready. The product must match: no portal guard or portal module, the staff-only
+// session gate in inc/bootstrap.php, and the retirement suite run by CI in place of the old portal suite. No current
+// item may claim customer logins, a customer portal or tenant isolation.
 $tl = $byId['msp.tenant_logins'] ?? [];
-$bootstrapSrc = (string)@file_get_contents(dirname(__DIR__) . '/inc/bootstrap.php');
-$ciSrc = (string)@file_get_contents(dirname(__DIR__) . '/.github/workflows/ci.yml');
-check('tenant isolation is claimed only with its evidence', ($tl['development'] ?? '') === 'none' || (
-    str_contains($bootstrapSrc, 'customer_portal_guard(')
-    && in_array('tests/customer_portal_test.php', $tl['tests'] ?? [], true)
-    && str_contains($ciSrc, 'tests/customer_portal_test.php')
-    && in_array($tl['validation'] ?? '', ['none', 'production'], true)
-    && (($tl['validation'] ?? '') === 'none' || str_contains((string)($tl['note'] ?? ''), 'Validated on the production installation'))));
+$root = dirname(__DIR__);
+$bootstrapSrc = (string)@file_get_contents($root . '/inc/bootstrap.php');
+$ciSrc = (string)@file_get_contents($root . '/.github/workflows/ci.yml');
+check('msp.tenant_logins is kept as a retired item: future, staff-only reason, nothing credited',
+    ($tl['scope'] ?? '') === 'future' && str_contains((string)($tl['reason'] ?? ''), 'staff-only')
+    && ($tl['development'] ?? '') === 'none' && ($tl['testLevel'] ?? '') === 'none' && ($tl['validation'] ?? '') === 'none'
+    && ($tl['readiness'] ?? '') !== 'ready');
+check('the customer portal is gone from the product and its retirement is tested in CI',
+    !str_contains($bootstrapSrc, 'customer_portal_guard(') && str_contains($bootstrapSrc, 'auth_staff_session_guard();')
+    && !file_exists($root . '/inc/customer_portal.php') && !is_dir($root . '/inc/portal') && !file_exists($root . '/inc/reports/portal.php')
+    && (bool)preg_match('#^\s*php tests/customer_portal_retired_test\.php\b#m', $ciSrc)
+    && !preg_match('#^\s*php tests/customer_portal_test\.php\b#m', $ciSrc));
+$claims = array_filter($roadmap['items'], fn($it) => $it['scope'] === 'current'
+    && preg_match('/tenant isolation|customer portal|customer logins?/i', $it['title']));
+check('no current item claims customer logins, a customer portal or tenant isolation', $claims === [],
+    implode(', ', array_column($claims, 'id')));
 check('GeoIP is not credited as built while nothing enforces it', in_array($byId['policy.geoip']['development'] ?? '', ['early', 'none'], true));
 
 // --- Evidence rules -----------------------------------------------------------

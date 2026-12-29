@@ -14,6 +14,8 @@
  * @since 3.79.0
  */
 
+require_once __DIR__ . '/staff_roles.php';
+
 if (!function_exists('scope_customer_ids')) {
     /**
      * Customer ids the current user may access, or null for "all".
@@ -31,12 +33,11 @@ if (!function_exists('scope_customer_ids')) {
         $cache = &$GLOBALS['OPNMGR_SCOPE_CACHE'];
         $cache = is_array($cache) ? $cache : [];
         if (!array_key_exists($userId, $cache)) {
-            // A customer account (msp.tenant_logins) is limited to its one customer, never unrestricted: it has no
-            // user_customer_scopes rows, which for staff would mean "all". The role is read from the database for any
-            // user other than the signed-in staff member.
-            if (($self && ($_SESSION['role'] ?? '') === 'customer') || (!$self && scope_user_is_customer($userId))) {
-                $account = function_exists('customer_portal_account') ? customer_portal_account($userId) : null;
-                return $cache[$userId] = $account ? [$account['customer_id']] : [];
+            // A retired ('customer') or unknown-role account sees no customer at all, never "all": it has no
+            // user_customer_scopes rows, which for staff would mean unrestricted (3.150.0, staff only). The role is read
+            // from the database for any user other than the signed-in staff member.
+            if (($self && isset($_SESSION['role']) && !opnmgr_is_staff_role($_SESSION['role'])) || (!$self && scope_user_is_retired($userId))) {
+                return $cache[$userId] = [];
             }
             try {
                 $s = db()->prepare('SELECT customer_id FROM user_customer_scopes WHERE user_id = ?');
@@ -52,13 +53,18 @@ if (!function_exists('scope_customer_ids')) {
     }
 }
 
-if (!function_exists('scope_user_is_customer')) {
-    /** Whether a user id is a customer account. A database error answers true, so the caller fails closed. */
-    function scope_user_is_customer(int $userId): bool {
+if (!function_exists('scope_user_is_retired')) {
+    /**
+     * Whether a user id is an account whose role is not a staff role (a retired 'customer' role or an unknown one). A
+     * missing user is unchanged from before (its scope rows decide). A database error answers true, so the caller fails
+     * closed.
+     */
+    function scope_user_is_retired(int $userId): bool {
         try {
             $s = db()->prepare('SELECT role FROM users WHERE id = ?');
             $s->execute([$userId]);
-            return $s->fetchColumn() === 'customer';
+            $role = $s->fetchColumn();
+            return $role !== false && !opnmgr_is_staff_role($role);
         } catch (Throwable $e) {
             return true;
         }

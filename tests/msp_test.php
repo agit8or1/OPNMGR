@@ -60,7 +60,8 @@ T::ok(!can('customer.manage'),   'read-only may NOT change customers');
 T::ok(!can('no.such.capability'), 'an unknown capability denies rather than grants');
 
 $_SESSION['role'] = 'superuser';
-T::eq('readonly', current_role(), 'an unrecognised session role degrades to read-only');
+T::eq(null, current_role(), 'an unrecognised session role holds no role at all (fail closed, 3.150.0)');
+T::ok(!can('firewall.view'), 'and no capability');
 
 $_SESSION = [];
 T::ok(!can('firewall.view'),     'signed-out users hold no capabilities');

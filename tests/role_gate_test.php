@@ -43,7 +43,7 @@ check('php files were listed', $status === 0 && count($files) > 100, 'got ' . co
 $openToAllRoles = [
     'profile.php'               => 'a user editing their own profile and password',
     // twofactor_setup.php (a user enrolling or removing their own second factor) no longer writes itself: enable2FA()
-    // and disable2FA() moved to inc/twofactor_enrol.php, shared with portal/account.php. Behaviour: tests/twofactor_test.php.
+    // and disable2FA() moved to inc/twofactor_enrol.php. Behaviour: tests/twofactor_test.php.
     'verify2fa.php'             => 'completing sign-in; there is no role yet',
     'api/get_ai_settings.php'   => 'read; inserts a default row on first view',
     'api/get_map_locations.php' => 'read; caches geocoded coordinates',
@@ -196,13 +196,6 @@ foreach (array_merge(array_keys($pinned), array_keys($openToAllRoles), array_key
 // $pinned cannot list them): their gate is pinned here, and must come before
 // the first call that changes state.
 $pinnedIndirect = [
-    // Customer portal account (msp.tenant_logins): a signed-in customer account only, then CSRF, before the
-    // inc/portal/account.php writers change that account's own password or second factor.
-    'portal/account.php' => [
-        'gates'  => ['customer_portal_require()'],
-        'writes' => ['portal_account_handle('],
-        'csrf'   => 'portal_account_handle(',
-    ],
     // Push a firewall's security profile from the dashboard (3.144.0): POST, CSRF, then security.profiles, template.approve and
     // template.apply, then the firewall's scope, before security_profile_push_firewall() plans and requests the push.
     'api/profile_push.php' => [
@@ -323,8 +316,8 @@ check('analysis: a write hidden in a local function is found at its call',
     $shape("function w() { db()->prepare('INSERT INTO settings (name) VALUES (1)'); }\nw();"));
 check('analysis: a gate opening the block that writes passes',
     !$shape("if (\$_SERVER['REQUEST_METHOD'] === 'POST') { require_permission('x'); db()->prepare('UPDATE settings SET value = 1'); }"));
-check('analysis: the customer portal gate counts as a gate',
-    !$shape("customer_portal_require();\nqueue_firewall_command(1, 'x');"));
+check('analysis: the retired customer portal gate (3.150.0) is no longer a gate',
+    $shape("customer_portal_require();\nqueue_firewall_command(1, 'x');"));
 check('analysis: a deny-and-exit guard passes',
     !$shape("if (!can('x')) { http_response_code(403); exit; }\nexec('id');"));
 

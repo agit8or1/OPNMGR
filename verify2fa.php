@@ -60,10 +60,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $s = $user ? opnmgr_decrypt((string) $user['totp_secret']) : '';
 
     if ($s && auth_totp_consume((int)$user['id'], $s, (string)$code)) {   // once only (3.109.2)
-        // Customer logins turned off (or the customer removed) since the password step: no session.
-        if ($user['role'] === 'customer' && ($why = customer_portal_sign_in_refusal((int)$user['id'])) !== null) {
+        // Staff only (3.150.0): an account whose role is retired ('customer') or unknown, or that was disabled since
+        // the password step, gets no session. Same answer as an expired pending sign-in.
+        if (!opnmgr_is_staff_role($user['role'] ?? null) || (int)($user['is_active'] ?? 1) === 0) {
             unset($_SESSION['pending_2fa_user_id'], $_SESSION['pending_2fa_started'], $_SESSION['pending_2fa_ip'], $_SESSION['pending_2fa_tries']);
-            customer_portal_audit_sign_in($user, false, 'Customer sign-in refused: ' . $why);
+            if (!opnmgr_is_staff_role($user['role'] ?? null)) {
+                opnmgr_audit_retired_identity((int)$user['id'], (string)$user['username'], 'second factor', (string)$user['role']);
+            }
             header('Location: /login.php'); exit;
         }
         // Promote the pending session to an authenticated one. This used to
@@ -102,11 +105,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ]);
         }
 
-        if ($user['role'] === 'customer') {
-            customer_portal_audit_sign_in($user, true, 'Customer portal sign-in (second factor accepted)');
-        }
-
-        header('Location: ' . customer_portal_home_for((string)$user['role'])); exit;
+        header('Location: /dashboard.php'); exit;
     } else {
         $err = 'Invalid code';
         $_SESSION['pending_2fa_tries'] = $tries + 1;
