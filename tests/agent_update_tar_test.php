@@ -24,6 +24,10 @@
  *  12. manager: FAILED / no marker -> failed; STAGED -> sent; committed -> completed; rollback / timeout -> failed;
  *      agent update commands are no longer settled as completed by the reboot sweep
  *  13. the command itself: no pkill-matching literal, size, refusals
+ *  14. a corrupt (truncated) package the signer vouched for: refused as an archive, nothing changed
+ *  15. the command killed after extraction, before any swap: nothing changed (a 0700 work dir is left, documented)
+ *  16. downgrade policy vs rollback: rollback is the engine restoring its backup; the manager cannot downgrade;
+ *      root running the installer by hand with an older package is a plain copy (documented)
  *
  *   tests/lib/make_test_db.sh && DB_NAME=opnsense_fw_test php tests/agent_update_tar_test.php
  *
@@ -641,5 +645,85 @@ T::ok(!$old['ok'], 'a target without the transactional updater is refused: ' . $
 T::ok(!build_verified_agent_update_command('plugins/x;rm -rf.tar.gz', $version)['ok'], 'an artifact name that is not an agent package is refused');
 [$rc, $o] = ut_run(['sh', '-n', '-c', $command], ['PATH' => '/usr/bin:/bin']);
 T::eq(0, $rc, 'the command parses with sh -n ' . $o);
+
+// ===========================================================================
+T::group('14. a corrupt package that the signer vouched for (truncated before signing)');
+
+// Defence in depth: every digest matches because the manifest was signed over the broken bytes, so only the archive
+// checks in the update command stand between it and the firewall.
+$pkgGood = file_get_contents($pkgFile);
+$manifestGood = file_get_contents("$downloads/manifest.json");
+file_put_contents($pkgFile, substr($pkgGood, 0, intdiv(strlen($pkgGood), 2)));
+ut_sign("$downloads/manifest.json", build_release_manifest($downloads), $releaseSk);
+$corrupt = build_verified_agent_update_command($artifact, $version);
+T::ok($corrupt['ok'] && str_contains($corrupt['command'], hash('sha256', (string)file_get_contents($pkgFile))), 'precondition: the manager pins the truncated package\'s digest');
+$r = ut_root('root14', $older);
+$before = ut_snapshot($r);
+[$rc, $out] = ut_update($r, [], $corrupt['command']);
+T::ok($rc !== 0 && str_starts_with(ut_marker($out), 'OPNMGR_AGENT_UPDATE: FAILED') && preg_match('/not a readable archive|could not be extracted/', $out) === 1,
+      'it is refused as a corrupt archive, not installed: ' . substr(ut_marker($out), 0, 200));
+T::eq($before, ut_snapshot($r), 'nothing changed');
+file_put_contents($pkgFile, $pkgGood);
+file_put_contents("$downloads/manifest.json", $manifestGood);
+
+// ===========================================================================
+T::group('15. the update command killed after extraction, before any file is replaced');
+
+// A tar wrapper that extracts and then SIGKILLs the shell running the update command: the step between "downloaded and
+// extracted" and "handed to the installer". Nothing is journalled yet, so there is nothing to recover.
+$killBin = $work . '/bin-kill';
+@mkdir($killBin, 0700, true);
+file_put_contents("$killBin/tar", "#!/bin/sh\n/bin/tar \"\$@\"; rc=\$?\ncase \"\$*\" in *-xzf*gui-update.*/tree*) kill -9 \$PPID ;; esac\nexit \$rc\n");
+chmod("$killBin/tar", 0755);
+$r = ut_root('root15', $older);
+$before = ut_snapshot($r);
+[$rc, $out] = ut_update($r, ['PATH' => "$killBin:$bin:/usr/bin:/bin"]);
+T::ok($rc !== 0 && ut_marker($out) === '', 'the update command died without an outcome marker (the manager records that as failed, group 12)');
+$left = glob("$r/var/db/opnmanager_agent/gui-update.*") ?: [];
+$afterKill = array_filter(ut_snapshot($r), fn($k) => !str_starts_with($k, 'var/db/opnmanager_agent/gui-update.'), ARRAY_FILTER_USE_KEY);
+T::eq($before, $afterKill, 'every installed file, credential and the pinned key are exactly as before');
+T::ok(!is_file("$r/var/db/opnmanager_agent/update/journal") && !is_dir("$r/var/db/opnmanager_agent/update.lock"), 'no journal or lock: nothing to recover');
+// Actual behaviour, recorded rather than hidden: SIGKILL skips the EXIT trap, so the private work directory (the
+// downloaded package, installer and manifest) stays in the agent's 0700 state directory until someone removes it.
+T::ok(count($left) === 1 && (fileperms($left[0]) & 0777) === 0700, 'documented: the 0700 work directory is left behind under /var/db/opnmanager_agent (not cleaned automatically)');
+[$rc, $out] = ut_update($r);
+T::ok($rc === 0 && ut_wait_finalised($r) && str_starts_with(ut_result($r), "result=committed id={$updateId}"), 'the next update runs and commits normally');
+
+// ===========================================================================
+T::group('16. downgrade policy versus rollback');
+
+// (a) Rollback is the transactional engine restoring the exact previous files (groups 4, 5, 9 and 10). It never goes
+//     through the version check, so "previous is older" does not stop it; it is triggered only by the engine itself
+//     (failed start, wrong version reported, interrupted journal), not by the manager.
+T::ok(str_contains((string)file_get_contents("$tree/$S/update_apply.sh"), 'do_rollback'), 'rollback is update_apply.sh restoring its own backup (groups 4, 5, 9, 10 exercise it)');
+T::ok(is_dir("$committedRoot/var/db/opnmanager_agent/update/previous/backup"), 'after a commit the exact previous files are kept on the firewall for a manual restore');
+
+// (b) The manager cannot ask for an older agent: its command refuses (group 8), it offers none at check-in
+//     (agent_manifest_verify_test.php group 4), and the installer refuses a non-upgrade when the manager's command
+//     sets OPNMGR_REQUIRE_TRANSACTIONAL=1.
+$noNohup = $work . '/bin-nohup';
+@mkdir($noNohup, 0700, true);
+// The plain install path schedules a delayed agent restart with nohup; in the test it is only logged.
+file_put_contents("$noNohup/nohup", "#!/bin/sh\necho \"nohup \$*\" >> \"\$OPNMGR_ROOT/stub.log\"\n");
+chmod("$noNohup/nohup", 0755);
+$installEnv = fn(string $r, array $extra = []) => ut_env($r, $extra + ['PATH' => "$noNohup:$bin:/usr/bin:/bin",
+    'OPNMGR_BASE_URL' => 'https://manager.example.test', 'OPNMGR_AGENT_PACKAGE' => $built,
+    'OPNMGR_AGENT_SHA256' => hash_file('sha256', $built)]);
+$r = ut_root('root16', $newer);
+$before = ut_snapshot($r);
+[$rc, $out] = ut_run(['sh', "$downloads/plugins/install_opnmanager_agent.sh"], $installEnv($r, ['OPNMGR_REQUIRE_TRANSACTIONAL' => '1']));
+T::ok($rc !== 0 && str_contains(ut_marker($out), 'FAILED') && str_contains($out, 'transactional upgrade is not possible'),
+      "the manager's form of the install ({$version} over {$newer}, REQUIRE_TRANSACTIONAL) is refused");
+T::eq($before, ut_snapshot($r), 'nothing changed');
+
+// (c) The one way to put an older agent on a firewall is explicit and local: root runs the installer by hand with an
+//     older package. That is a plain copy - not transactional, no backup, no downgrade refusal - and it is recorded
+//     only in the installer's own output on the firewall, not in the manager's audit log.
+[$rc, $out] = ut_run(['sh', "$downloads/plugins/install_opnmanager_agent.sh"], $installEnv($r));
+$installed = (string)@file_get_contents("$r/usr/local/$S/agent.sh");
+T::ok($rc === 0 && str_contains($installed, "AGENT_VERSION=\"{$version}\"") && !str_contains($out, 'transactional'),
+      "documented: root running the installer by hand puts {$version} over {$newer} as a plain copy (the console is the authorisation)");
+T::ok(!is_file("$r/var/db/opnmanager_agent/update/journal") && !is_dir("$r/var/db/opnmanager_agent/update/previous"), 'with no transactional journal or backup');
+ut_credentials_kept($r, 'after a manual downgrade');
 
 exit(T::summary());
