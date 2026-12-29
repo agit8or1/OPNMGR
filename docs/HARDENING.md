@@ -87,7 +87,9 @@ map groups to roles, keep local TOTP required (the default), and keep an adminis
   `--stage fleet --apply` after the pilots run cleanly ([UPDATE_TRUST.md](UPDATE_TRUST.md)).
 - **Check**: `php scripts/agent_rollout.php` shows the stage; firewalls report `update_held` while held.
 - **Undo / stop**: `php scripts/agent_rollout.php --stage held --apply`.
-- **Limit**: manual and bulk agent updates bypass the stage; restrict `agent.update` by role if that matters.
+- **Manual updates** (firewall page and bulk operations) follow the same stage since 3.150.0 (before that they
+  bypassed it). Only an administrator can update a firewall outside the stage, with a reason that is audited
+  `agent.update.rollout_override`; review those entries in the audit log.
 
 ### 11. Back up and pin the manifest signing key
 

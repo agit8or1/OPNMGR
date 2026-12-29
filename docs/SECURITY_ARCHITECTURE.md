@@ -108,8 +108,12 @@ retired in the next release by a separate change, so it is not described here as
   [exemptions][auth-exempt]. Migration of older installations: [AGENT_AUTH_MIGRATION.md](AGENT_AUTH_MIGRATION.md).
 - **Rotation.** An administrator can request a new key pair; the old pair works until the agent adopts the new one
   [rotation][auth-rotate].
-- **Audit gaps.** Refusals by administrator-only pages (`requireAdmin()`) and refused enrolment-token redemptions do
-  not write audit rows (no audit call found in those paths); capability refusals do (`authz.denied`).
+- **Refusals in the audit log.** Capability refusals are audited `authz.denied`. At `abdaa08`, refusals by
+  administrator-only pages (`requireAdmin()`) and refused enrolment-token redemptions wrote no audit row. **Fixed in
+  3.150.0**: a `requireAdmin()` refusal is audited `authz.denied` (object type `page`, the script name), at most once
+  per user and page every ten minutes so a polling page cannot flood the log; a refused redemption is audited
+  `agent.enrol_refused` with the reason (`unknown`, `expired`, `used`, `unbound`) and the source address, never the
+  token, at most once a minute per address and reason. Suite: `tests/trust_boundaries_test.php`.
 - **Revocation.** There is no separate "revoke" or "disable" action. The options are rotation, or deleting the firewall
   (administrator only, refused while backups exist, audited `firewall.delete`) ([delete][delete-fw],
   [capability][perm-fwdelete]).
@@ -176,8 +180,13 @@ identity provider in production (roadmap `security.sso_saml_ldap`). Details: [SS
   window and nonce check [inbound.php][integ-inbound].
 - **Outbound HTTP** to operator-configured URLs: SSRF block list, DNS pinning, no redirects, TLS verified
   [http.php][integ-http]. Destination secrets are encrypted at rest [secret settings][secret-settings].
-- **m0nitor**: m0nitor posts findings signed with `X-Netmon-Signature` (HMAC over the body). There is no timestamp or
-  nonce; replays are handled by recording accepted signatures and findings [m0nitor.php][m0nitor].
+- **m0nitor**: m0nitor posts findings signed with `X-Netmon-Signature` (HMAC over the body). m0nitor's sender signs no
+  timestamp or nonce ([M0NITOR.md](M0NITOR.md)), so OPNManager cannot require one without breaking it, and a captured
+  message cannot be rejected for its age. Instead an accepted signature is remembered for two days (an identical
+  message is a no-op) and each finding id is recorded permanently per destination, so a replay never reopens a
+  resolved incident; at most it refreshes one that is still open for the same finding [m0nitor.php][m0nitor]. Tested
+  by `tests/m0nitor_connector_test.php` (duplicate, replay after the store is pruned) and
+  `tests/integrations_pages_test.php` (the two-day pruning). Rechecked for 3.150.0: no change needed.
 - **Agit8or Connect (ClientSt0r)**: off until `connect_enabled=1`, with a kill switch ([seed][seed-connect],
   [check][connect-enabled]); signed messages, private keys wrapped with a key derived from the master key
   [core.php][connect-core]; all Connect capabilities except viewing are administrator-only [capabilities][perm-connect].
@@ -256,7 +265,7 @@ change it. Ship it to an external log store if you need tamper evidence. Action 
 | Power | Who (default roles) | Reach | Guard rails |
 |---|---|---|---|
 | Firmware update campaigns, window updates | `update.install` — administrators and technicians [caps][perm-update] | every firewall in scope | rings, HA ordering, maintenance windows; see [UPDATE_TRUST.md](UPDATE_TRUST.md) |
-| Agent updates (bulk) | `agent.update` + `bulk.operate` — administrators and technicians [bulk][bulk-agent] | up to `bulk_max_targets` (200) per run | does **not** consult the rollout stage |
+| Agent updates (firewall page and bulk) | `agent.update` (+ `bulk.operate` for bulk) — administrators and technicians [bulk][bulk-agent] | one firewall, or up to `bulk_max_targets` (200) per run, in the user's customer scope | at `abdaa08` neither path consulted the rollout stage; **since 3.150.0** both follow it, and only an administrator can go outside it, with an audited reason ([UPDATE_TRUST.md §3](UPDATE_TRUST.md#3-manual-agent-updates)) |
 | Policy / security profile push | plan: technicians; approve and apply: administrators [caps][perm-template] | every target of the deployment | plan hash approval, optional two-person rule, backup first, auto-rollback ([deploy][policy-header]) |
 | Emergency blocking | `security.emergency_block` — administrators and technicians; permanent blocks administrators only [caps][perm-emergency] | customer or fleet | expires by itself; not subject to two-person approval [two-person][two-person-emergency] |
 | Raw shell | `command.raw` — administrators only, and only when `raw_command_mode` is not `off` ([cap][perm-raw], [mode][raw-mode-doc]) | any firewall, one command per request | off on clean installs [seed][seed-raw]; command text audited |
@@ -264,7 +273,7 @@ change it. Ship it to an external log store if you need tamper evidence. Action 
 | VPN creation | `vpn.manage` / `vpn.configure` — administrators and technicians [caps][perm-vpn] | designed topologies can span many firewalls | planned and applied through the policy pipeline |
 | Untested-capability writes | any firewall an administrator designates as a lab device [lab][lab-set] | that firewall | the designation is audited `platform.lab_designation` |
 | Settings, users, secrets, integrations, agent auth mode | administrators [caps][perm-admin], [security.manage][perm-security] | whole installation | audited |
-| Manager self-update | administrators [system update][system-update-admin] | the manager, hence the fleet | fast-forward `git pull` from the configured origin; no signature check [steps][system-update-steps] |
+| Manager self-update | administrators [system update][system-update-admin] | the manager, hence the fleet | fast-forward `git pull` from the configured origin; no signature check (tag verification is staged, see [UPDATE_TRUST.md §8](UPDATE_TRUST.md#8-manager-updates)) [steps][system-update-steps]; audited `system.update.start` / `system.update.result` since 3.150.0 |
 
 ---
 
