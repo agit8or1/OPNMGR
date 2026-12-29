@@ -445,19 +445,11 @@ function trust_git(string $root, array $args): ?string
  */
 function trust_apply_overlay(array $doc, array $inputs, array $overlay): array
 {
-    $p = [];
-    $event = (string)($overlay['event'] ?? '');
-    if (($overlay['repo'] ?? null) !== TRUST_REPO) { $p[] = 'overlay: repo does not match ' . TRUST_REPO; }
-    if (str_starts_with($event, 'pull_request')) {
-        $p[] = "overlay: event '{$event}' is not accepted (pull_request runs never update the evidence)";
-    } elseif (!in_array($event, ['push', 'schedule', 'workflow_dispatch', 'release'], true)) {
-        $p[] = "overlay: event '{$event}' is not accepted";
-    }
-    $sha = (string)($overlay['sha'] ?? '');
-    if (!preg_match('/^[0-9a-f]{40}$/', $sha)) { $p[] = 'overlay: sha must be a full commit SHA'; }
-    $jobs = $overlay['jobs'] ?? null;
-    if (!is_array($jobs) || $jobs === []) { $p[] = 'overlay: no jobs'; }
+    $p = trust_overlay_envelope_problems($overlay);
     if ($p) { return [$doc, $p]; }
+    $event = (string)$overlay['event'];
+    $sha = (string)$overlay['sha'];
+    $jobs = $overlay['jobs'];
 
     $meta = [];
     foreach ($inputs['checks']['items'] ?? [] as $c) { $meta[(string)$c['id']] = $c; }
@@ -480,6 +472,40 @@ function trust_apply_overlay(array $doc, array $inputs, array $overlay): array
         $updates[$hit] = ['result' => $map[(string)($j['conclusion'] ?? '')] ?? 'unavailable', 'runUrl' => $url];
     }
     if ($p) { return [$doc, $p]; }
+    $doc = trust_overlay_write($doc, $updates);
+    $v = trust_validate($doc);
+    return $v ? [$doc, array_map(fn($x) => "overlay result invalid: {$x}", $v)] : [$doc, []];
+}
+
+/**
+ * Envelope checks of an overlay: repository, event (never pull_request), full SHA, at least one job.
+ * @param array<string,mixed> $overlay
+ * @return list<string>
+ */
+function trust_overlay_envelope_problems(array $overlay): array
+{
+    $p = [];
+    $event = (string)($overlay['event'] ?? '');
+    if (($overlay['repo'] ?? null) !== TRUST_REPO) { $p[] = 'overlay: repo does not match ' . TRUST_REPO; }
+    if (str_starts_with($event, 'pull_request')) {
+        $p[] = "overlay: event '{$event}' is not accepted (pull_request runs never update the evidence)";
+    } elseif (!in_array($event, ['push', 'schedule', 'workflow_dispatch', 'release'], true)) {
+        $p[] = "overlay: event '{$event}' is not accepted";
+    }
+    if (!preg_match('/^[0-9a-f]{40}$/', (string)($overlay['sha'] ?? ''))) { $p[] = 'overlay: sha must be a full commit SHA'; }
+    $jobs = $overlay['jobs'] ?? null;
+    if (!is_array($jobs) || $jobs === []) { $p[] = 'overlay: no jobs'; }
+    return $p;
+}
+
+/**
+ * Write matched run results into the checks they belong to.
+ * @param array<string,mixed> $doc
+ * @param array<int, array{result:string, runUrl:string}> $updates
+ * @return array<string,mixed>
+ */
+function trust_overlay_write(array $doc, array $updates): array
+{
     foreach ($updates as $k => $u) {
         $doc['checks'][$k]['result'] = $u['result'];
         $doc['checks'][$k]['runUrl'] = $u['runUrl'];
@@ -488,8 +514,7 @@ function trust_apply_overlay(array $doc, array $inputs, array $overlay): array
             $doc['checks'][$k]['evidence'][] = $u['runUrl'];
         }
     }
-    $v = trust_validate($doc);
-    return $v ? [$doc, array_map(fn($x) => "overlay result invalid: {$x}", $v)] : [$doc, []];
+    return $doc;
 }
 
 /**
