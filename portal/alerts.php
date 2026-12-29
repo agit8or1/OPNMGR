@@ -1,18 +1,13 @@
 <?php
-/** Customer portal: open alerts of the customer's firewalls (msp.tenant_logins). Read-only. */
-require_once __DIR__ . '/../inc/bootstrap.php';
-require_once __DIR__ . '/../inc/portal/data.php';
-require_once __DIR__ . '/../inc/portal/shell.php';
-
-$account = customer_portal_require();
-$alerts = portal_open_alerts($account['customer_id']);
-$counts = portal_alert_counts($alerts);
-
-portal_start('Alerts', 'portal/alerts.php', $account);
-?>
-<p class="text-muted"><?= (int)$counts['total'] ?> open: <?= (int)$counts['critical'] ?> critical, <?= (int)$counts['warning'] ?> warning,
-  <?= (int)$counts['info'] ?> info. "Being handled" means your service provider has picked the alert up.</p>
-<div class="card"><div class="card-body">
-  <?php portal_alerts_table($alerts); ?>
-</div></div>
-<?php portal_end();
+/**
+ * Retired (3.150.0). The customer portal was removed by owner decision: OPNManager is staff-only (docs/CUSTOMER_PORTAL.md).
+ *
+ * This file is kept only so an upgrade that copies files over an older installation without deleting anything replaces
+ * the old portal page instead of leaving it runnable. It loads nothing, reads no session and answers 404 like a page that
+ * never existed. Do not add code here.
+ */
+http_response_code(404);
+header('Content-Type: text/plain; charset=utf-8');
+header('Cache-Control: no-store');
+header('X-Content-Type-Options: nosniff');
+echo "Not found\n";

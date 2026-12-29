@@ -2793,7 +2793,7 @@ CREATE TABLE IF NOT EXISTS `reports` (
   `snapshot_json` longtext NOT NULL COMMENT 'Metric snapshot and provenance used to build the report',
   `snapshot_sha256` char(64) NOT NULL,
   `ai_status` enum('none','ok','failed','discarded') NOT NULL DEFAULT 'none',
-  `portal_published_at` timestamp NULL DEFAULT NULL COMMENT 'When staff published this report to the customer portal; NULL = not shown to customer logins',
+  `portal_published_at` timestamp NULL DEFAULT NULL COMMENT 'Retired 3.150.0 (customer portal removed): always NULL; kept so a rollback to 3.149.x still runs',
   PRIMARY KEY (`id`),
   KEY `idx_customer` (`customer_id`,`generated_at`),
   KEY `idx_generated` (`generated_at`),
@@ -3382,7 +3382,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `timezone` varchar(50) DEFAULT 'America/Chicago',
   `alert_levels` set('info','warning','critical') DEFAULT 'warning,critical',
   `twofa_secret` varchar(32) DEFAULT NULL,
-  `role` enum('admin','technician','readonly','customer') NOT NULL DEFAULT 'technician' COMMENT 'admin (full), technician (operations), readonly (view only): MSP staff. customer: one customer''s portal only',
+  `role` enum('admin','technician','readonly','customer') NOT NULL DEFAULT 'technician' COMMENT 'admin (full), technician (operations), readonly (view only): MSP staff, the only roles that sign in. customer: retired in 3.150.0 (old portal accounts, cannot sign in)',
   `created_at` timestamp NULL DEFAULT current_timestamp(),
   `totp_secret` text DEFAULT NULL,
   `first_name` varchar(100) DEFAULT NULL,
@@ -3398,7 +3398,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `oidc_subject` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL COMMENT 'OIDC sub claim of the linked identity',
   `oidc_link_key` char(64) DEFAULT NULL COMMENT 'SHA-256 of issuer and subject, unique per provider identity',
   `oidc_linked_at` datetime DEFAULT NULL COMMENT 'When the OIDC link was recorded',
-  `customer_id` int(11) DEFAULT NULL COMMENT 'The one customer a customer-role account belongs to; NULL for staff (a customer account without one cannot sign in)',
+  `customer_id` int(11) DEFAULT NULL COMMENT 'Retired 3.150.0: the customer an old customer portal account belonged to (history only); NULL for staff',
   PRIMARY KEY (`id`),
   UNIQUE KEY `username` (`username`),
   UNIQUE KEY `uq_users_oidc_link` (`oidc_link_key`),
@@ -4108,4 +4108,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0088_m
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0089_customer_logins.sql', 'e1d415fd0b188011a915bb87cc671dbe59ceaab69e5f1312934da1e2add73fa7');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0090_sso_saml_ldap.sql', '5818783fc00554b0bf70c260e06a3455d0974476f6c6833cf17b7080ee0973b5');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0091_installation_posture.sql', '8e18854ec0bfb9b0a806b37cf995fabdbbc36f44eac47a3c0acf7cef12be2dff');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0092_retire_customer_portal.sql', 'ded5e14207c5b318c3df7bf890495cf07a40b0547402ab70b98bc3907b1baf4c');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

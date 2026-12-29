@@ -1,7 +1,6 @@
 <?php
 require_once __DIR__ . '/inc/bootstrap.php';
 require_once __DIR__ . '/inc/public_api.php';
-require_once __DIR__ . '/inc/portal/admin.php';
 
 // Authorise before anything is emitted. requireAdmin() sends a redirect and
 // exits, but inc/header.php starts sending the page, and header('Location: ...')
@@ -14,9 +13,6 @@ $message = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!csrf_verify($_POST['csrf'] ?? '')) {
         $message = '<div class="alert alert-danger">CSRF validation failed. Please try again.</div>';
-    } elseif (($cp = customer_portal_admin_post($_POST)) !== null) {
-        // Customer logins (msp.tenant_logins): the switches and adding a customer account.
-        $message = '<div class="alert alert-' . ($cp['ok'] ? 'success' : 'danger') . '">' . htmlspecialchars($cp['message']) . '</div>';
     } elseif (isset($_POST['add_user'])) {
         $username = trim($_POST['username']);
         $password = $_POST['password'];
@@ -74,6 +70,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if (!$targetUser) {
                 $message = '<div class="alert alert-danger">No such user.</div>';
+            } elseif ($makeActive && !opnmgr_is_staff_role($targetUser['role'])) {
+                // A retired customer portal account (3.150.0) cannot sign in, so enabling it would only mislead.
+                $message = '<div class="alert alert-danger">This account has a retired role and cannot be enabled. '
+                         . 'Create a staff account instead.</div>';
             } elseif (!$makeActive && $targetUser['role'] === 'admin' && $remaining === 0) {
                 $message = '<div class="alert alert-danger">This is the last active administrator. '
                          . 'Deactivating it would leave nobody able to administer this installation.</div>';
@@ -130,14 +130,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $lastName = trim($_POST['last_name']);
         $username = trim($_POST['username']);
         $email = trim($_POST['email']);
-        $role = sanitize_role($_POST['role'] ?? null);
-        // A customer account stays a customer account (msp.tenant_logins): the staff role selector cannot promote it,
-        // and no staff account can be turned into one here.
+        // Staff roles only. A retired ('customer') account keeps its role: it can neither be promoted to staff here nor
+        // can any account be given a retired role (3.150.0, staff only).
         $current = db()->prepare('SELECT role FROM users WHERE id = ?');
         $current->execute([(int) $userId]);
-        if ($current->fetchColumn() === 'customer') {
-            $role = 'customer';
-        }
+        $currentRole = $current->fetchColumn();
+        $role = role_for_update($currentRole === false ? null : (string) $currentRole, $_POST['role'] ?? null);
         $password = $_POST['password'];
         
         if (empty($username)) {
@@ -174,8 +172,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // Get all users
-$stmt = db()->query("SELECT u.id, u.username, u.first_name, u.last_name, u.email, u.role, u.created_at, u.is_active, u.last_login, c.name AS customer_name
-                      FROM users u LEFT JOIN customers c ON c.id = u.customer_id ORDER BY u.role = 'customer', u.username");
+$stmt = db()->query("SELECT u.id, u.username, u.first_name, u.last_name, u.email, u.role, u.created_at, u.is_active, u.last_login
+                      FROM users u ORDER BY u.role = 'customer', u.username");
 $users = $stmt->fetchAll();
 
 // Everything that might redirect has run; start the page.
@@ -271,7 +269,7 @@ require_once __DIR__ . '/inc/header.php';
                                         <span class="status-badge tone-<?php echo role_badge_class($user['role']); ?>" title="<?php echo htmlspecialchars(role_description($user['role'])); ?>">
                                             <?php echo ucfirst($user['username'] === $_SESSION['username'] ? $user['role'] . ' (You)' : $user['role']); ?>
                                         </span>
-                                        <?php if ($user['role'] === 'customer'): ?><div class="small text-muted mt-1"><?php echo htmlspecialchars($user['customer_name'] ?? 'No customer: cannot sign in'); ?></div><?php endif; ?>
+                                        <?php if (!opnmgr_is_staff_role($user['role'])): ?><div class="small text-muted mt-1">Retired: cannot sign in</div><?php endif; ?>
                                     </td>
                                     <td><?php echo date('M j, Y', strtotime($user['created_at'])); ?></td>
                                     <td>
@@ -321,8 +319,6 @@ require_once __DIR__ . '/inc/header.php';
         </div>
     </div>
 </div>
-
-<div class="container-fluid"><?php require __DIR__ . '/inc/portal/admin_card.php'; ?></div>
 
 <!-- Edit User Modal -->
 <div class="modal fade" id="editUserModal" tabindex="-1" aria-labelledby="editUserModal-title">

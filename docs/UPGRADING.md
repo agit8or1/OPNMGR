@@ -18,6 +18,28 @@ a database backup first.
 
 ---
 
+## Upgrading to 3.150.0: the customer portal is retired
+
+OPNManager is staff-only. The read-only customer portal of 3.149.0 is removed, with no option to turn it back on
+([CUSTOMER_PORTAL.md](CUSTOMER_PORTAL.md)). Preview what changes, read-only:
+
+```bash
+php scripts/retire_customer_portal.php --dry-run
+```
+
+Migration `0092_retire_customer_portal.sql` disables every customer-role account and revokes its sessions, API tokens
+and single sign-on links, withdraws every report published to the portal and deletes the settings
+`customer_logins_enabled` and `customer_logins_require_mfa`, recording each change in the audit log. Customers, staff
+scope, reports and the ClientSt0r integration are unchanged. Any customer session still open ends on its next request,
+and customer accounts are refused at every sign-in path even if re-enabled by hand.
+
+Installations upgraded by copying files over the old tree (no `rsync --delete`) keep stale `inc/portal/`,
+`inc/customer_portal.php` and `inc/reports/portal.php`; nothing loads them, and the `portal/*.php` pages are replaced by
+404 stubs. Delete the stale files by hand. Rolling back to 3.149.x: keep the migrated database (the missing
+`customer_logins_enabled` row keeps 3.149.x's portal off) and do not turn customer logins back on.
+
+---
+
 ## Upgrading to 3.141.0
 
 Migration `0085_php_security_check.sql` registers the daily PHP security check. Install the host files once (or re-run

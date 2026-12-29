@@ -6,7 +6,6 @@
 require_once __DIR__ . '/inc/bootstrap.php';
 require_once __DIR__ . '/inc/scope.php';
 require_once __DIR__ . '/inc/reports/actions.php';
-require_once __DIR__ . '/inc/reports/portal.php';
 
 require_permission('report.view');
 $rep = report_fetch_for_user((int)($_GET['id'] ?? 0));   // unknown and out-of-scope look the same
@@ -24,10 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     else {
         $_POST['report_id'] = $rep['id'];
         $act = (string)($_POST['action'] ?? '');
-        // Customer portal (msp.tenant_logins): publish or withdraw; report.deliver is checked in report_portal_publish().
-        $r = in_array($act, ['portal_publish', 'portal_withdraw'], true)
-            ? report_portal_publish((int)$rep['id'], $act === 'portal_publish')
-            : report_action($act, $_POST);
+        $r = report_action($act, $_POST);
         if ($r['ok']) { $rep = report_fetch_for_user((int)$rep['id']) ?: $rep; }
         $message = '<div class="alert alert-' . ($r['ok'] ? 'success' : 'danger') . '">' . htmlspecialchars($r['message']) . '</div>';
         if ($r['ok'] && !empty($r['data']['url'])) { $message .= '<div class="alert alert-warning">Share link (shown once): <code>' . htmlspecialchars($r['data']['url']) . '</code></div>'; }
@@ -57,15 +53,6 @@ include __DIR__ . '/inc/header.php';
     <br>Reports are immutable; every download is re-hashed and refused on mismatch.
   </div></div>
   <iframe src="/customer_report.php?id=<?= $id ?>&frame=1" sandbox="" class="report-frame" title="Report preview"></iframe>
-
-  <?php if (can('report.deliver') && $rep['customer_id'] !== null): $pub = !empty($rep['portal_published_at']); ?>
-  <div class="card mt-3"><div class="card-header">Customer portal</div><div class="card-body">
-    <p class="mb-2"><?= $pub ? 'Shown to this customer\'s portal logins since ' . $e($rep['portal_published_at']) . '.' : 'Not shown to this customer\'s portal logins.' ?></p>
-    <form method="post"><input type="hidden" name="csrf" value="<?= $e($csrf) ?>">
-      <button name="action" value="<?= $pub ? 'portal_withdraw' : 'portal_publish' ?>" class="btn btn-sm <?= $pub ? 'btn-outline-danger' : 'btn-outline-primary' ?>"><?= $pub ? 'Withdraw from portal' : 'Publish to customer portal' ?></button>
-    </form>
-  </div></div>
-  <?php endif; ?>
 
   <?php if (can('report.deliver')): ?>
   <div class="card mt-3"><div class="card-header">Share links</div><div class="card-body">

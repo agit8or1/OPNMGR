@@ -157,10 +157,10 @@ if (!function_exists('papi_token_create')) {
         if ($expiresDays !== null && ($expiresDays < 1 || $expiresDays > 730)) {
             return ['ok' => false, 'error' => 'Expiry must be between 1 and 730 days, or none.'];
         }
-        // Staff only: a customer account (msp.tenant_logins) never gets API access.
+        // Staff only (3.150.0): a retired or unknown-role account never gets API access.
         $r = db()->prepare('SELECT role FROM users WHERE id = ?');
         $r->execute([$userId]);
-        if (!in_array($r->fetchColumn(), OPNMGR_ROLES, true)) {
+        if (!opnmgr_is_staff_role($r->fetchColumn())) {
             return ['ok' => false, 'error' => 'API tokens are for staff accounts only.'];
         }
         $c = db()->prepare('SELECT COUNT(*) FROM api_tokens WHERE user_id = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > NOW())');
@@ -365,9 +365,11 @@ if (!function_exists('papi_authenticate')) {
         if ((int)$row['is_active'] !== 1) {
             return $fail('token of an inactive user', $row);
         }
-        // Customer accounts (msp.tenant_logins) have no API access: a token of one is refused, never mapped to a role.
-        if (!in_array($row['role'], OPNMGR_ROLES, true)) {
-            return $fail('token of a customer or unknown-role account', $row);
+        // Staff only (3.150.0): a token of a retired ('customer') or unknown-role account is refused, never mapped to a
+        // role. Migration 0092 also revoked every such token.
+        if (!opnmgr_is_staff_role($row['role'])) {
+            opnmgr_audit_retired_identity((int)$row['user_id'], (string)$row['username'], 'API token', (string)$row['role']);
+            return $fail('token of a non-staff account', $row);
         }
 
         $n = papi_rate_hit('tok:' . (int)$row['id']);
