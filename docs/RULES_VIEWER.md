@@ -112,3 +112,10 @@ Limits: never applied to a real firewall; MVC field names follow the 26.x model 
 live device check; the evaluation does not model NAT, schedules, gateways or tags.
 
 Tests: `tests/rules_editor_test.php` with `tests/fixtures/rules/opnsense-edit.xml` (documentation addresses only).
+
+## Rule analysis
+
+The **Analyse rules** button opens `rule_analysis.php` (roadmap `rules.analysis`, `rules.usage`, `rules.optimize`):
+shadowed, duplicate and conflicting rules with field-by-field proofs, broad permits, unused aliases, redundant NAT, the
+alias dependency graph, rule usage from agent counters, and optimisation proposals planned through the same policy
+pipeline as the rule editor. See [RULE_ANALYSIS.md](RULE_ANALYSIS.md).

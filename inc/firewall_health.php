@@ -140,6 +140,16 @@ if (!function_exists('health_ingest')) {
                 error_log('OPNMGR: block telemetry for firewall #' . $firewallId . ' not stored: ' . $e->getMessage());
             }
         }
+        // Per-rule pf counters (roadmap rules.usage, migration 0096; inc/rule_usage.php). No released agent sends these yet.
+        if (array_key_exists('rule_counters', $health) && is_array($health['rule_counters'])) {
+            require_once __DIR__ . '/rule_usage.php';
+            try {
+                $r = rule_usage_ingest($firewallId, $health['rule_counters']);
+                $stored['rule_counters'] = $r['ok'] ? $r['attributed'] : 0;
+            } catch (Throwable $e) {
+                error_log('OPNMGR: rule counters for firewall #' . $firewallId . ' not stored: ' . get_class($e));
+            }
+        }
         // Agent 1.9.3: CPU utilisation, resolver health, package updates (roadmap ui.dashboard_telemetry, migration 0056).
         foreach (['cpu' => 'health_ingest_cpu', 'dns' => 'health_ingest_dns', 'packages' => 'health_ingest_packages'] as $k => $fn) {
             if (array_key_exists($k, $health) && is_array($health[$k])) {

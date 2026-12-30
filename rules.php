@@ -115,6 +115,9 @@ include __DIR__ . '/inc/header.php';
     <a class="btn btn-outline-secondary btn-sm" href="/firewall_details.php?id=<?= $id ?>"><i class="fas fa-arrow-left" aria-hidden="true"></i>Back to the firewall</a>
     <?php if ($full['ok']): ?>
     <a class="btn btn-outline-primary btn-sm" href="/rules.php?<?= $h($exportQs) ?>"><i class="fas fa-file-csv" aria-hidden="true"></i>Export CSV</a>
+    <?php if (in_array($full['platform'], ['opnsense', 'pfsense'], true)): ?>
+    <a class="btn btn-outline-primary btn-sm" href="/rule_analysis.php?id=<?= $id ?>"><i class="fas fa-magnifying-glass-chart" aria-hidden="true"></i>Analyse rules</a>
+    <?php endif; ?>
     <?php endif; ?>
     <?php if ($canEdit): ?>
     <a class="btn btn-primary btn-sm" href="/rules_edit.php?<?= $h(http_build_query(['id' => $id, 'op' => 'add'])) ?>"><i class="fas fa-plus" aria-hidden="true"></i>Add a rule</a>

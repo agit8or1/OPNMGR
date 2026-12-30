@@ -2944,6 +2944,105 @@ CREATE TABLE IF NOT EXISTS `request_queue` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `rule_analysis_suppressions` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `firewall_id` int(11) NOT NULL,
+  `finding_id` char(20) NOT NULL,
+  `finding_type` varchar(32) NOT NULL,
+  `owner` varchar(100) NOT NULL,
+  `reason` varchar(500) NOT NULL,
+  `review_at` date NOT NULL,
+  `expires_at` date NOT NULL,
+  `created_by` varchar(64) NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `withdrawn_at` datetime DEFAULT NULL,
+  `withdrawn_by` varchar(64) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_ras_fw` (`firewall_id`,`finding_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `rule_counter_state` (
+  `firewall_id` int(11) NOT NULL,
+  `rule_key` varchar(80) NOT NULL,
+  `packets` bigint(20) unsigned NOT NULL DEFAULT 0,
+  `bytes` bigint(20) unsigned DEFAULT NULL,
+  `sampled_at` datetime NOT NULL,
+  `ruleset_loaded_at` datetime DEFAULT NULL,
+  `boot_id` varchar(64) DEFAULT NULL,
+  `segment_no` int(10) unsigned NOT NULL DEFAULT 1,
+  PRIMARY KEY (`firewall_id`,`rule_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `rule_optimization_plans` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `firewall_id` int(11) NOT NULL,
+  `kind` enum('disable','delete') NOT NULL,
+  `backup_id` int(11) DEFAULT NULL,
+  `revision_id` int(11) DEFAULT NULL,
+  `deployment_id` int(11) DEFAULT NULL,
+  `rules_json` mediumtext NOT NULL COMMENT 'Per rule: ref, section, finding id and type, outcome',
+  `summary_json` mediumtext DEFAULT NULL COMMENT 'Reduction estimate with its denominator, exceptions, recovery plan',
+  `created_by` varchar(64) NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_rop_fw` (`firewall_id`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `rule_usage_intervals` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `firewall_id` int(11) NOT NULL,
+  `rule_key` varchar(80) NOT NULL,
+  `revision` char(16) DEFAULT NULL COMMENT 'What the rule matched (inc/rule_usage.php rule_usage_revision); NULL when not in the newest backup',
+  `segment_no` int(10) unsigned NOT NULL DEFAULT 1,
+  `period_start` datetime NOT NULL,
+  `period_end` datetime NOT NULL,
+  `packets` bigint(20) unsigned NOT NULL DEFAULT 0,
+  `bytes` bigint(20) unsigned DEFAULT NULL,
+  `evidence` enum('exact','lower_bound') NOT NULL,
+  `reset_reason` varchar(32) DEFAULT NULL,
+  `first_hit_at` datetime DEFAULT NULL COMMENT 'End of the first sample interval in which the counter grew (at or before)',
+  `last_hit_at` datetime DEFAULT NULL,
+  `source` varchar(16) NOT NULL DEFAULT 'pf_counters',
+  PRIMARY KEY (`id`),
+  KEY `idx_rui_rule` (`firewall_id`,`rule_key`,`period_end`),
+  KEY `idx_rui_end` (`period_end`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `rule_usage_sources` (
+  `firewall_id` int(11) NOT NULL,
+  `last_report_at` datetime DEFAULT NULL,
+  `source` varchar(16) DEFAULT NULL,
+  `boot_id` varchar(64) DEFAULT NULL,
+  `ruleset_loaded_at` datetime DEFAULT NULL,
+  `rules_reported` int(10) unsigned NOT NULL DEFAULT 0,
+  `rules_attributed` int(10) unsigned NOT NULL DEFAULT 0,
+  `revisions_backup_id` int(11) DEFAULT NULL,
+  `revisions_json` mediumtext DEFAULT NULL,
+  PRIMARY KEY (`firewall_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `rule_usage_unattributed` (
+  `firewall_id` int(11) NOT NULL,
+  `day` date NOT NULL,
+  `label` varchar(80) NOT NULL,
+  `reason` varchar(32) NOT NULL,
+  `reports` int(10) unsigned NOT NULL DEFAULT 0,
+  `last_packets` bigint(20) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`firewall_id`,`day`,`label`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE IF NOT EXISTS `scheduled_tasks` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `task_name` varchar(255) NOT NULL,
@@ -4225,4 +4324,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0091_i
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0092_retire_customer_portal.sql', 'ded5e14207c5b318c3df7bf890495cf07a40b0547402ab70b98bc3907b1baf4c');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0094_manager_recovery.sql', '1c3c74a3854c2e46e60aa6e678caa1164c8aca9c548070b2d244f620467660f9');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0095_onboarding_offboarding.sql', '1407a28f6c7c11ba87dfb00b3689ea02a08502c3c0310c1897912e790205de88');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0096_rule_intelligence.sql', 'c41cfb48332ce30c59478dad51ef874a26cd3b625e32ba0609283d26e395e4a2');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

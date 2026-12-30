@@ -36,7 +36,7 @@ require_once __DIR__ . '/../platform/config_model.php';
 if (!defined('PROVIDER_SNAPSHOT_SCHEMA')) {
     define('PROVIDER_SNAPSHOT_SCHEMA', 'opnmgr-snapshot/1');
     /** Bump when the mapping from config model to snapshot changes, so stored or compared snapshots can tell. */
-    define('PROVIDER_SNAPSHOT_PARSER_VERSION', 'config_model+snapshot/1.0');
+    define('PROVIDER_SNAPSHOT_PARSER_VERSION', 'config_model+snapshot/1.1');
 }
 
 if (!function_exists('provider_snapshot_build')) {
@@ -159,6 +159,7 @@ if (!function_exists('provider_snapshot_rules')) {
     {
         $rules = [];
         foreach ($model['filter_rules'] as $i => $r) {
+            $pf = (array)($r['platform_fields'] ?? []);
             $rules[] = [
                 'native_id'   => (string)$r['id'],
                 'list_index'  => $i,
@@ -180,10 +181,29 @@ if (!function_exists('provider_snapshot_rules')) {
                 'gateway'     => $r['gateway'],
                 'schedule'    => $r['platform_fields']['sched'] ?? null,
                 'description' => $r['description'],
+                // snapshot/1.1 (additive): what rule analysis needs to reason soundly (inc/rule_analysis.php).
+                'tracker'     => $r['platform_fields']['tracker'] ?? null,
+                'state_type'  => $r['platform_fields']['statetype'] ?? null,
+                'tag'         => $r['platform_fields']['tag'] ?? null,
+                'tagged'      => $r['platform_fields']['tagged'] ?? null,
+                'associated_rule_id' => $r['platform_fields']['associated-rule-id'] ?? null,
+                'match_extras' => array_values(array_map(fn($k) => substr((string)$k, 6),
+                                      array_filter(array_keys($pf), fn($k) => str_starts_with((string)$k, 'match:')))),
+                'created_at'  => provider_snapshot_epoch($pf['created_time'] ?? null),
+                'updated_at'  => provider_snapshot_epoch($pf['updated_time'] ?? null),
             ];
         }
 
         return $rules;
+    }
+
+    /** A configuration time stamp (Unix seconds, as pfSense writes them) as 'Y-m-d H:i:s' UTC, or null. */
+    function provider_snapshot_epoch(?string $t): ?string
+    {
+        if ($t === null || !preg_match('/^\d{9,11}(\.\d+)?$/', $t)) {
+            return null;
+        }
+        return gmdate('Y-m-d H:i:s', (int)$t);
     }
 
     /**

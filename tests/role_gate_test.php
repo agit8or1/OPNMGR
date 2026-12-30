@@ -283,6 +283,14 @@ $pinnedIndirect = [
         'writes' => ['rules_editor_plan('],
         'csrf'   => 'rules_editor_plan(',
     ],
+    // Rule analysis (rules.analysis, rules.optimize): viewing needs config.search; every POST needs rules.optimize, then
+    // CSRF, before a finding is suppressed or a suppression withdrawn (inc/rule_optimization.php) or proposals become a
+    // draft plan (a revision and a deployment in the policy pipeline).
+    'rule_analysis.php' => [
+        'gates'  => ['require_permission(\'config.search\')', 'require_permission(\'rules.optimize\')'],
+        'writes' => ['rule_analysis_suppress(', 'rule_analysis_unsuppress(', 'rule_optimization_plan('],
+        'csrf'   => 'rule_analysis_suppress(',
+    ],
 ];
 foreach ($pinnedIndirect as $rel => $want) {
     $src = (string) @file_get_contents("$root/$rel");

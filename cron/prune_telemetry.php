@@ -100,6 +100,9 @@ $targets = [
     'firewall_block_daily'   => ['day', $days],
     'firewall_block_sources' => ['day', $days],
     'firewall_block_ports'   => ['day', $days],
+    // Rule usage intervals (rules.usage, 0096): kept 400 days at least, so a 365-day window stays answerable.
+    'rule_usage_intervals'    => ['period_end', max(400, $eventDays)],
+    'rule_usage_unattributed' => ['day', max(400, $eventDays)],
     // Customer probe results (3.81.0): a row per check per minute per probe.
     'customer_probe_results' => ['observed_at', telemetry_setting('customer_check_result_retention_days', 14, 1)],
     // Gateway and VPN transitions: the last event of each object is its current state for reports.

@@ -335,6 +335,28 @@ if (!function_exists('platform_norm_aliases')) {
 
 // --- filter rules -----------------------------------------------------------
 
+if (!function_exists('platform_rule_match_extras')) {
+    /**
+     * Rule options that narrow what a rule matches beyond interface, direction, address family, protocol, addresses and
+     * ports (ICMP type, TCP flags, OS fingerprint, state limits). Only the options that are set are returned (null
+     * otherwise), so rule analysis (inc/rule_analysis.php) can tell a rule it models completely from one it does not.
+     *
+     * @return array<string, ?string>
+     */
+    function platform_rule_match_extras(SimpleXMLElement $r): array {
+        $out = [];
+        foreach (['icmptype', 'icmp6-type', 'tcpflags1', 'tcpflags2', 'tcpflags_any', 'os', 'max', 'max-src-nodes', 'max-src-conn',
+                  'max-src-states', 'max-src-conn-rate', 'prio'] as $f) {
+            $v = platform_xml_text($r, $f);
+            if ($f === 'tcpflags_any') {
+                $v = isset($r->tcpflags_any) && trim((string)$r->tcpflags_any) !== '0' ? '1' : null;   // a presence flag on pfSense
+            }
+            $out['match:' . $f] = $v;
+        }
+        return $out;
+    }
+}
+
 if (!function_exists('platform_norm_filter')) {
     function platform_norm_filter(SimpleXMLElement $root, string $family): array {
         $out = [];
@@ -379,7 +401,8 @@ if (!function_exists('platform_norm_filter')) {
                     'tagged'       => platform_xml_text($r, 'tagged'),
                     'categories'   => platform_xml_text($r, 'categories'),
                     'nosync'       => platform_xml_text($r, 'nosync'),
-                ], fn($v) => $v !== null),
+                    'sched'        => platform_xml_text($r, 'sched'),
+                ] + platform_rule_match_extras($r), fn($v) => $v !== null),
             ];
         }
         usort($mvcRows, fn($a, $b) => [$a['sequence'], $a['doc_index']] <=> [$b['sequence'], $b['doc_index']]);
@@ -424,7 +447,10 @@ if (!function_exists('platform_norm_filter')) {
                         'tagged'    => platform_xml_text($r, 'tagged'),
                         'associated-rule-id' => platform_xml_text($r, 'associated-rule-id'),
                         'sched'     => platform_xml_text($r, 'sched'),
-                    ], fn($v) => $v !== null),
+                        // Change stamps (pfSense, OPNsense legacy): the time only, never the user name.
+                        'created_time' => isset($r->created) ? platform_xml_text($r->created, 'time') : null,
+                        'updated_time' => isset($r->updated) ? platform_xml_text($r->updated, 'time') : null,
+                    ] + platform_rule_match_extras($r), fn($v) => $v !== null),
                 ];
             }
         }
