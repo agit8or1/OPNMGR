@@ -219,6 +219,13 @@ if (!function_exists('ra_service_ports')) {
         return count($ifs) === 1 && isset($ctx['groups'][$ifs[0]]) ? 1 : 2;
     }
 
+    /** The usage summary of one rule, from a list keyed by native id; null for an old-section copy (rule_usage_superseded_copies()). */
+    function rule_usage_for_rule(array $usage, array $rule): ?array
+    {
+        $u = $usage[(string)$rule['native_id']] ?? null;
+        return $u !== null && !empty($u['current_copy_only']) && ($rule['section'] ?? '') === 'legacy' ? null : $u;
+    }
+
     /** The reference the rule editor uses: the uuid, or tracker:N for a legacy rule without one. */
     function ra_editor_ref(array $r): string
     {

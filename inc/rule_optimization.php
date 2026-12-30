@@ -74,6 +74,7 @@ if (!function_exists('rule_analysis_load')) {
         $usageByNative = [];
         if ($out['window'] !== null) {
             $keys = [];
+            $copies = rule_usage_superseded_copies((array)$snap['rules']['items']);
             foreach ((array)$snap['rules']['items'] as $r) {
                 if (($k = rule_usage_key($r)) !== '') {
                     $keys[$k] = (string)$r['native_id'];
@@ -81,7 +82,7 @@ if (!function_exists('rule_analysis_load')) {
             }
             $w = rule_usage_window_nodes($nodes, array_keys($keys), $out['window'][0], $out['window'][1]);
             foreach ($keys as $k => $native) {
-                $usageByNative[$native] = ['key' => $k, 'combined' => $w['combined'][$k], 'node' => $w['nodes'][(int)$fw['id']][$k]];
+                $usageByNative[$native] = ['key' => $k, 'current_copy_only' => isset($copies[$k]), 'combined' => $w['combined'][$k], 'node' => $w['nodes'][(int)$fw['id']][$k]];
             }
         }
         $out['usage'] = $usageByNative;
@@ -258,7 +259,7 @@ if (!function_exists('rule_analysis_load')) {
             $rule = $p['rule'];
             $outcome = $p['outcome'];
             $exceptions = array_values((array)$f['uncertainty']);
-            $u = $usage[$rule['native_id']] ?? null;
+            $u = rule_usage_for_rule($usage, $rule);
             if ($u !== null && !empty($f['decides_nothing']) && ($u['combined']['hits_min'] ?? 0) > 0) {
                 $outcome = 'uncertain';
                 $exceptions[] = 'Counters show traffic on this rule although the analysis proves it decides nothing: the stored backup may not match the firewall. Re-check before planning.';

@@ -12,6 +12,7 @@
  *    contiguous exact intervals of a day merge; an edited rule (new revision) is a new interval;
  *  - windows (30/60/90/180/365/custom): hits, observed zero only with full coverage, "no hits where observed" with
  *    gaps, "no evidence" for a rule never reported; renumbering keeps history; HA pairs per node;
+ *  - a rule in both OPNsense sections under one uuid is counted for its current copy only;
  *  - ingestion through the check-in health path (identity map from the newest backup, cached), agent clock skew,
  *    malformed counters, the retention floor of 400 days;
  *  - the OPNsense (Python) and pfSense (PHP) collectors parse pfctl -vvsr, sum a rule's pf rules, use ridentifier,
@@ -234,6 +235,37 @@ $zmap = rule_usage_identity_map(provider_snapshot_build(str_replace('<tracker>90
 T::ok(rule_usage_resolve(['tracker' => '100000101'], $zmap)['key'] === 'tracker:0100000101' && rule_usage_resolve(['tracker' => '0100000101'], $zmap)['key'] === 'tracker:0100000101',
       'pfSense default LAN rule: pf reports tracker 0100000101 as 100000101, and it is attributed to the configured rule');
 
+T::group('Seen on a real OPNsense (2026-12-30): one rule in both sections under the same uuid');
+$legacyId = 'aa0c0de0-0000-4000-8000-0000000000d1';
+$both = str_replace($legacyId, $C1, $OX);
+$bothSnap = provider_snapshot_build($both, []);
+$bmap = rule_usage_identity_map($bothSnap);
+$copies = array_values(array_filter($bothSnap['rules']['items'], fn($r) => $r['native_id'] === $C1));
+T::ok(array_column($copies, 'section') === ['mvc', 'legacy'] && rule_usage_revision($copies[0]) !== rule_usage_revision($copies[1]), 'the configuration holds two different copies of the rule');
+T::ok(rule_usage_resolve(['uuid' => $C1], $bmap) === ['key' => 'uuid:' . $C1, 'via' => 'uuid'] && $bmap['revisions']['uuid:' . $C1] === rule_usage_revision($copies[0]),
+      'its uuid counter belongs to the current (MVC) copy, with that copy\'s revision');
+$rmap = rule_usage_identity_map(['rules' => ['items' => array_reverse($bothSnap['rules']['items'])]]);
+T::ok($rmap['revisions']['uuid:' . $C1] === rule_usage_revision($copies[0]) && $rmap['dupes'] === [], 'whichever copy is read first');
+$C2 = 'cc0c0de0-0000-4000-8000-0000000000c2';
+T::ok(rule_usage_resolve(['uuid' => $C1], rule_usage_identity_map(provider_snapshot_build(str_replace($C2, $C1, $OX), [])))['reason'] === 'ambiguous',
+      'two rules of one section with the same uuid are still ambiguous');
+$fwD = ru_fw($both);
+db()->prepare("UPDATE firewalls SET platform_family = 'opnsense', platform_os_version = '26.7' WHERE id = ?")->execute([$fwD]);
+rule_usage_firewall_map($fwD);
+$old = ['revisions' => [], 'trackers' => [], 'md5' => [], 'enabled' => [], 'dupes' => ['uuid:' . $C1 => true]];   // as 3.151.1 cached it
+db()->prepare('UPDATE rule_usage_sources SET revisions_json = ? WHERE firewall_id = ?')->execute([json_encode($old), $fwD]);
+$repD = fn(int $t, int $p) => ['source' => 'pf_counters', 'agent_time' => $t, 'boot_time' => 1700000000, 'ruleset_loaded_at' => $t0, 'counter_bits' => 64,
+                               'rules' => [['uuid' => $C1, 'packets' => $p, 'bytes' => $p * 10], ['label' => md5('content of the old copy'), 'packets' => 7, 'bytes' => 70]]];
+$tD = time() - 600;
+$r1 = rule_usage_ingest($fwD, $repD($tD, 100), ['now' => $tD]);
+rule_usage_ingest($fwD, $repD($tD + 120, 130), ['now' => $tD + 120]);
+$rd = ru_rows($fwD, 'uuid:' . $C1);
+T::ok($r1['attributed'] === 1 && $r1['unattributed'] === 1 && count($rd) === 1 && (int)$rd[0]['packets'] === 30 && $rd[0]['revision'] === rule_usage_revision($copies[0]),
+      'a map cached before this version is rebuilt; the current copy gets its 30 packets, the old copy\'s hash label stays unattributed');
+$dd = rule_analysis_load($fwD, ['window' => rule_usage_window_bounds('30')]);
+T::ok(rule_usage_for_rule($dd['usage'], $copies[0])['combined']['hits_min'] === 30 && rule_usage_for_rule($dd['usage'], $copies[1]) === null
+      && rule_usage_for_rule($dd['usage'], ['native_id' => $C2, 'section' => 'mvc']) !== null, 'the old copy never shows the current copy\'s usage');
+
 T::group('A report is stored whole or not at all');
 $fwT = ru_fw($PF);
 $tT = time() - 7200;
@@ -326,6 +358,8 @@ $sess = ['user_id' => $uid, 'username' => 'u' . $uid, 'role' => 'readonly', 'ses
 $pg = call_endpoint('rule_analysis.php', ['method' => 'GET', 'session' => $sess, 'get' => ['id' => $fw2, 'tab' => 'usage', 'window' => '30']]);
 T::ok($pg['status'] === 200 && str_contains($pg['body'], '>used<') && str_contains($pg['body'], 'no hits where observed (gaps)')
       && str_contains($pg['body'], '>no evidence<') && str_contains($pg['body'], 'HA pair'), 'the usage tab shows used (the pair: traffic on the partner), gaps, no evidence and the HA note');
+$pd2 = call_endpoint('rule_analysis.php', ['method' => 'GET', 'session' => $sess, 'get' => ['id' => $fwD, 'tab' => 'usage', 'window' => '30']]);
+T::ok($pd2['status'] === 200 && substr_count($pd2['body'], 'Copy in the old rules section') === 1 && str_contains($pd2['body'], '>used<'), 'the usage tab says which copy has no counters of its own');
 $bad = call_endpoint('rule_analysis.php', ['method' => 'GET', 'session' => $sess, 'get' => ['id' => $fw2, 'tab' => 'usage', 'window' => 'custom', 'from' => '2026-05-09', 'to' => '2026-01-01']]);
 T::ok($bad['status'] === 200 && str_contains($bad['body'], 'The custom window needs'), 'an invalid custom window is explained, the default window is used');
 

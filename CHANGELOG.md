@@ -6,6 +6,14 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.151.2
+**Released**: December 30, 2026 | **Agent**: v1.9.10 | **pfSense agent**: v1.0.9
+
+### Fixed
+- Rule usage counts OPNsense rules that are in both the current and the old rules section under the same ID, as an upgrade leaves them. Such rules were set aside as ambiguous and showed no evidence. The counters belong to the copy in the current section, which is what OPNsense labels with that ID; the old copy is shown as having no counters of its own. Counting starts with the first report after this update.
+
+---
+
 ## Version 3.151.1
 **Released**: December 30, 2026 | **Agent**: v1.9.10 | **pfSense agent**: v1.0.9
 

@@ -347,10 +347,12 @@ include __DIR__ . '/inc/header.php';
     <caption class="visually-hidden">Rule usage in the window</caption>
     <thead><tr><th scope="col">Rule</th><th scope="col">Usage</th><th scope="col">Packets</th><th scope="col">Coverage</th><th scope="col">First hit</th><th scope="col">Last hit</th><th scope="col">Resets</th><th scope="col">Revisions</th></tr></thead>
     <tbody>
-    <?php foreach ($data['snapshot']['rules']['items'] as $r): $u = $data['usage'][(string)$r['native_id']] ?? null; ?>
+    <?php foreach ($data['snapshot']['rules']['items'] as $r): $u = rule_usage_for_rule($data['usage'], $r); ?>
       <tr class="<?= $r['enabled'] ? '' : 'ra-suppressed' ?>">
         <td class="small"><?= $h(($r['description'] ?? '') !== '' ? $r['description'] : $r['native_id']) ?> <span class="text-muted"><?= $h(implode(', ', $r['interfaces']) ?: 'floating') ?></span><?= $r['enabled'] ? '' : ' <span class="badge text-bg-secondary">disabled</span>' ?></td>
-        <?php if ($u === null): ?>
+        <?php if ($u === null && isset($data['usage'][(string)$r['native_id']])): ?>
+        <td colspan="7" class="text-muted small">Copy in the old rules section. The firewall reports counters under this ID for the copy in the current section only, so nothing is known about this one.</td>
+        <?php elseif ($u === null): ?>
         <td colspan="7" class="text-muted small">No stable identity (no uuid or tracker): usage is never attributed to this rule.</td>
         <?php else: $n = $u['node']; ?>
         <td><?= $statusBadge($u['combined']['status']) ?><?php if (count($data['nodes']) > 1): ?><div class="small text-muted"><?= $h(implode(' / ', array_map('rule_usage_status_label', $u['combined']['nodes']))) ?></div><?php endif; ?></td>

@@ -596,8 +596,8 @@ if (!function_exists('rule_analysis_run')) {
     {
         foreach ($S['findings'] as $id => $f) {
             foreach ($f['rules'] as $rr) {
-                if (isset($usage[$rr['native_id']])) {
-                    $S['findings'][$id]['usage'][$rr['native_id']] = $usage[$rr['native_id']];
+                if (($u = rule_usage_for_rule($usage, $rr)) !== null) {
+                    $S['findings'][$id]['usage'][$rr['native_id']] = $u;
                 }
             }
         }

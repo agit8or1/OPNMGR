@@ -1,5 +1,14 @@
 [
     {
+        "version": "3.151.2",
+        "date": "2026-12-30",
+        "type": "patch",
+        "title": "Rule usage for rules in both sections",
+        "changes": [
+            "FIXED: Rule usage counts OPNsense rules that are in both the current and the old rules section under the same ID, as an upgrade leaves them. Such rules were set aside as ambiguous and showed no evidence. The counters belong to the copy in the current section, which is what OPNsense labels with that ID; the old copy is shown as having no counters of its own. Counting starts with the first report after this update."
+        ]
+    },
+    {
         "version": "3.151.1",
         "date": "2026-12-30",
         "type": "patch",

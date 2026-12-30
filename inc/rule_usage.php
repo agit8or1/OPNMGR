@@ -11,6 +11,7 @@
  * label. A label is attributed only when it is exactly the uuid, or the MD5 of exactly one rule's uuid in the newest
  * backup (a test that cannot mis-attribute: an unrelated label never matches). Anything else (unknown labels, a
  * tracker two rules share) is stored as unattributed and never counted for any rule.
+ * A rule in both OPNsense sections under one uuid is counted for the current (MVC) copy: rule_usage_superseded_copies().
  *
  * Evidence. Counters are cumulative since the rule set was loaded. An increase between two samples of the same run is
  * exact. A decrease, a reboot (boot id changed) or a rule set reload (load time changed) starts a new segment: the
@@ -31,6 +32,8 @@ if (!defined('RULE_USAGE_WINDOWS')) {
     define('RULE_USAGE_RETENTION_DAYS', 400);
     // Load and boot times move by a few seconds between reports (transfer time, clock corrections) without a reload.
     define('RULE_USAGE_TIME_JITTER_SECONDS', 30);
+    // Raised when rule_usage_identity_map() changes, so a map cached for the newest backup is rebuilt.
+    define('RULE_USAGE_MAP_VERSION', 2);
 }
 
 if (!function_exists('rule_usage_key')) {
@@ -63,15 +66,33 @@ if (!function_exists('rule_usage_key')) {
     }
 
     /**
+     * The old-section copies of rules that are also in OPNsense's current (MVC) section under the same uuid, as an upgrade
+     * leaves them: uuid key => true. OPNsense labels a current rule in pf with its uuid and an old-section rule with a hash
+     * of its content (FilterRuleField::serialize(), filter_core_rules_user(); the same in 25.7, 26.1 and 26.7), so counters
+     * under the uuid belong to the current copy alone.
+     * @return array<string,bool>
+     */
+    function rule_usage_superseded_copies(array $items): array
+    {
+        $in = [];
+        foreach ($items as $r) {
+            $in[rule_usage_key($r)][(string)($r['section'] ?? '')] = true;
+        }
+        return array_map(fn() => true, array_filter($in, fn($s, $k) => str_starts_with((string)$k, 'uuid:') && isset($s['mvc'], $s['legacy']), ARRAY_FILTER_USE_BOTH));
+    }
+
+    /**
      * Identity map of a snapshot: key => revision, tracker => [keys], md5(uuid) => [keys].
-     * @return array{revisions:array<string,string>, trackers:array<string,string[]>, md5:array<string,string[]>, enabled:array<string,bool>}
+     * @return array{v:int, revisions:array<string,string>, trackers:array<string,string[]>, md5:array<string,string[]>, enabled:array<string,bool>, dupes:array<string,bool>}
      */
     function rule_usage_identity_map(array $snap): array
     {
-        $map = ['revisions' => [], 'trackers' => [], 'md5' => [], 'enabled' => [], 'dupes' => []];
-        foreach ((array)($snap['rules']['items'] ?? []) as $r) {
+        $map = ['v' => RULE_USAGE_MAP_VERSION, 'revisions' => [], 'trackers' => [], 'md5' => [], 'enabled' => [], 'dupes' => []];
+        $items = (array)($snap['rules']['items'] ?? []);
+        $copies = rule_usage_superseded_copies($items);
+        foreach ($items as $r) {
             $k = rule_usage_key($r);
-            if ($k === '') {
+            if ($k === '' || (isset($copies[$k]) && ($r['section'] ?? '') === 'legacy')) {
                 continue;
             }
             if (isset($map['revisions'][$k])) {
@@ -142,7 +163,7 @@ if (!function_exists('rule_usage_key')) {
         $cached = $c->fetch(PDO::FETCH_ASSOC);
         if ($cached && (int)$cached['revisions_backup_id'] === (int)$row['id'] && $cached['revisions_json']) {
             $m = json_decode((string)$cached['revisions_json'], true);
-            if (is_array($m)) {
+            if (is_array($m) && ($m['v'] ?? 0) === RULE_USAGE_MAP_VERSION) {
                 return $m;
             }
         }
