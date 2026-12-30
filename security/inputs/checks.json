@@ -1,0 +1,333 @@
+{
+  "review": {
+    "rules": [
+      "Human-reviewed source data for the checks array of security/trust-v1.json and for docs/SECURITY_EVIDENCE.md.",
+      "Each check names the exact commit it ran on and the run that produced its result (gh run list / gh run view on agit8or1/OPNMGR, read-only). A result is never written without its run.",
+      "status 'verified' only for a check whose run on the exact commit completed with result pass; a setting with no run is 'partial'; a scanner that did not run is 'unavailable', never pass.",
+      "Configured, executed, enforced and passed are separate: _dashboard.configured is the workflow file, executed is a run on the commit, enforced is a required status check on main (ruleset 'Require CI on main'), passed is the result.",
+      "Freshness: 'feed' indicators (advisory-database scanners, Scorecard) are stale 48 hours after asOf; 'cadence' checks are evaluated against their schedule; 'commit' checks describe the commit and do not age.",
+      "Keys starting with '_' and the dashboard block are rendered into docs/SECURITY_EVIDENCE.md and are not part of the public contract."
+    ],
+    "reviewedAgainst": {"version": "3.149.1", "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9"}
+  },
+  "asOf": "2026-12-29T22:30:00Z",
+  "dashboard": {
+    "release": {"version": "3.149.1", "tag": "v3.149.1", "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9", "committedAt": "2026-12-29T17:37:56Z", "releaseUrl": "https://github.com/agit8or1/OPNMGR/releases/tag/v3.149.1"},
+    "requiredChecks": {
+      "source": "https://api.github.com/repos/agit8or1/OPNMGR/rulesets/25518621",
+      "names": ["PHP syntax", "ShellCheck", "Composer validate and audit", "Security regression tests", "Upgrade from the previous schema"],
+      "note": "Ruleset 'Require CI on main' (active, default branch). It does not require strict up-to-date branches and requires no approving review."
+    },
+    "advisories": [
+      {"id": "GHSA-ggq9-rr3q-qxw9", "severity": "critical", "summary": "Technician with customer scope could trigger root SSH agent repair on firewalls outside that scope", "affected": ">= 3.80.0, < 3.119.0", "patched": "3.119.0", "patchedCommit": "b43e4c02d909c9842bf77c80846f5024af59cebe", "patchedCommittedAt": "2026-12-15T14:58:14Z", "publishedAt": "2026-12-29T16:11:34Z", "cve": null},
+      {"id": "GHSA-8x7v-vwpx-3wr7", "severity": "high", "summary": "Unauthenticated path traversal (arbitrary .json file read) in snyk_scan_progress.php", "affected": "<= 3.9.3", "patched": "3.10.0", "patchedCommit": "f86590ff7f5696d0dac5cbfa6c1aaad3df2b3654", "patchedCommittedAt": "2026-07-25T19:25:15Z", "publishedAt": "2026-12-29T16:11:43Z", "cve": null},
+      {"id": "GHSA-4vv2-h48x-6f47", "severity": "high", "summary": "Missing role checks, insecure clean-install defaults, plaintext secret storage and enrolment flaws", "affected": "<= 3.80.2", "patched": "3.80.3", "patchedCommit": null, "patchedCommittedAt": null, "releasePublishedAt": "2026-11-10T14:42:09Z", "publishedAt": "2026-11-10T17:25:07Z", "cve": null},
+      {"id": "GHSA-r7xj-q84q-rpwc", "severity": "critical", "summary": "Missing role checks allowed any signed-in user to run commands as root on managed firewalls and the server, and to create administrators", "affected": "<= 3.80.0", "patched": "3.80.1", "patchedCommit": null, "patchedCommittedAt": null, "releasePublishedAt": "2026-11-09T20:24:24Z", "publishedAt": "2026-11-09T20:26:20Z", "cve": null}
+    ],
+    "advisoriesSource": "https://api.github.com/repos/agit8or1/OPNMGR/security-advisories",
+    "independentReview": "None known. No third-party audit, penetration test or certification of OPNManager has been published; the reviews in this repository are the maintainer's own, assisted by automated tools."
+  },
+  "items": [
+    {
+      "id": "ci-php-syntax",
+      "version": "3.149.1",
+      "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
+      "reviewedAt": "2026-12-29T22:30:00Z",
+      "evidence": [
+        "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682937890",
+        "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/.github/workflows/ci.yml"
+      ],
+      "status": "verified",
+      "limitations": "Lint and roadmap reconciliation only; says nothing about behaviour.",
+      "name": "PHP syntax",
+      "scope": "push to main at the release commit: php -l on every first-party PHP file, version references, development status and roadmap reconciliation",
+      "result": "pass",
+      "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682937890",
+      "_dashboard": {"area": "Build integrity", "workflow": ".github/workflows/ci.yml", "ref": "refs/heads/main", "events": ["push"], "required": true, "freshness": "commit"}
+    },
+    {
+      "id": "ci-composer-audit",
+      "version": "3.149.1",
+      "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
+      "reviewedAt": "2026-12-29T22:30:00Z",
+      "evidence": [
+        "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682937844",
+        "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/scripts/ci/dependency_audit.php"
+      ],
+      "status": "verified",
+      "limitations": "Known advisories in composer.lock and package-lock.json at the time of the run (composer audit, npm audit); new advisories published later are not covered until the next run.",
+      "name": "Composer validate and audit",
+      "scope": "push to main at the release commit: composer validate --strict, reproducible lockfile installs, composer and npm advisory audit",
+      "result": "pass",
+      "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682937844",
+      "_dashboard": {"area": "Dependency checks", "workflow": ".github/workflows/ci.yml", "ref": "refs/heads/main", "events": ["push"], "required": true, "freshness": "feed"}
+    },
+    {
+      "id": "ci-shellcheck",
+      "version": "3.149.1",
+      "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
+      "reviewedAt": "2026-12-29T22:30:00Z",
+      "evidence": [
+        "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682937950",
+        "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/scripts/ci/shellcheck_gate.php"
+      ],
+      "status": "verified",
+      "limitations": "Gate against a reviewed baseline: existing findings in scripts/ci/shellcheck-baseline.json are not failures.",
+      "name": "ShellCheck",
+      "scope": "push to main at the release commit: ShellCheck 0.10.0 on the shell scripts and both agents, installer suite",
+      "result": "pass",
+      "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682937950",
+      "_dashboard": {"area": "Static analysis", "workflow": ".github/workflows/ci.yml", "ref": "refs/heads/main", "events": ["push"], "required": true, "freshness": "commit"}
+    },
+    {
+      "id": "ci-security-regression",
+      "version": "3.149.1",
+      "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
+      "reviewedAt": "2026-12-29T22:30:00Z",
+      "evidence": [
+        "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682938156",
+        "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/tests/security_test.php"
+      ],
+      "status": "verified",
+      "limitations": "Simulated firewalls and a disposable CI database; not a penetration test and not validation on real firewalls.",
+      "name": "Security regression tests",
+      "scope": "push to main at the release commit: clean-install schema, migrations, and the security, authorisation, agent signing and feature suites listed in ci.yml",
+      "result": "pass",
+      "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682938156",
+      "_dashboard": {"area": "Security regression tests", "workflow": ".github/workflows/ci.yml", "ref": "refs/heads/main", "events": ["push"], "required": true, "freshness": "commit"}
+    },
+    {
+      "id": "ci-upgrade-schema",
+      "version": "3.149.1",
+      "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
+      "reviewedAt": "2026-12-29T22:30:00Z",
+      "evidence": [
+        "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682938159",
+        "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/.github/workflows/ci.yml"
+      ],
+      "status": "verified",
+      "limitations": "Upgrade from the previous release's schema in CI only.",
+      "name": "Upgrade from the previous schema",
+      "scope": "push to main at the release commit: migrate the previous release's schema to this one",
+      "result": "pass",
+      "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682938159",
+      "_dashboard": {"area": "Build integrity", "workflow": ".github/workflows/ci.yml", "ref": "refs/heads/main", "events": ["push"], "required": true, "freshness": "commit"}
+    },
+    {
+      "id": "ci-code-assurance",
+      "version": "3.149.1",
+      "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
+      "reviewedAt": "2026-12-29T22:30:00Z",
+      "evidence": [
+        "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682937668",
+        "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/.gitleaks.toml"
+      ],
+      "status": "verified",
+      "limitations": "PHPStan level 3, ESLint, actionlint, Gitleaks 8.30.1 on the tree (and on pull request commits), quality metrics and the CycloneDX SBOM of the lockfiles. Not a required check: a failure would not block a merge by itself.",
+      "name": "Code assurance",
+      "scope": "push to main at the release commit: static analysis, workflow lint, secret scan of the tree, quality gate, lockfile SBOM",
+      "result": "pass",
+      "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682937668",
+      "_dashboard": {"area": "Secret scanning and static analysis", "workflow": ".github/workflows/ci.yml", "ref": "refs/heads/main", "events": ["push"], "required": false, "freshness": "commit"}
+    },
+    {
+      "id": "ci-osv-semgrep",
+      "version": "3.149.1",
+      "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
+      "reviewedAt": "2026-12-29T22:30:00Z",
+      "evidence": [
+        "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682938096",
+        "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/osv-scanner.toml"
+      ],
+      "status": "verified",
+      "limitations": "OSV-Scanner on composer.lock and package-lock.json; Semgrep PHP rules against a reviewed baseline (existing findings are not failures). Not a required check.",
+      "name": "OSV-Scanner and Semgrep",
+      "scope": "push to main at the release commit",
+      "result": "pass",
+      "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682938096",
+      "_dashboard": {"area": "Dependency checks", "workflow": ".github/workflows/ci.yml", "ref": "refs/heads/main", "events": ["push"], "required": false, "freshness": "feed"}
+    },
+    {
+      "id": "ci-dependency-review",
+      "version": "3.149.1",
+      "commit": "d00ea57e1d1a03009c7a4c218a85b7ae3518dd5e",
+      "reviewedAt": "2026-12-29T22:30:00Z",
+      "evidence": [
+        "https://github.com/agit8or1/OPNMGR/actions/runs/52561251872/job/162628780384"
+      ],
+      "status": "partial",
+      "limitations": "Runs on pull requests only (skipped on the push of the release commit). This result is for the head of the pull request merged as the release (d00ea57), not the merge commit abdaa08.",
+      "name": "Dependency review (GitHub)",
+      "scope": "pull request #190 head commit: dependency changes against the base branch",
+      "result": "pass",
+      "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/52561251872/job/162628780384",
+      "_dashboard": {"area": "Dependency checks", "workflow": ".github/workflows/ci.yml", "ref": "refs/pull/190/merge", "events": ["pull_request"], "required": false, "freshness": "feed"}
+    },
+    {
+      "id": "ci-coverage",
+      "version": "3.149.1",
+      "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
+      "reviewedAt": "2026-12-29T22:30:00Z",
+      "evidence": [
+        "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682937936"
+      ],
+      "status": "verified",
+      "limitations": "Line coverage of the suites CI runs; coverage is not a measure of test quality.",
+      "name": "Code coverage",
+      "scope": "push to main at the release commit",
+      "result": "pass",
+      "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682937936",
+      "_dashboard": {"area": "Security regression tests", "workflow": ".github/workflows/ci.yml", "ref": "refs/heads/main", "events": ["push"], "required": false, "freshness": "commit"}
+    },
+    {
+      "id": "ci-audit-report",
+      "version": "3.149.1",
+      "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
+      "reviewedAt": "2026-12-29T22:30:00Z",
+      "evidence": [
+        "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162764791118",
+        "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/scripts/ci/audit_report.php"
+      ],
+      "status": "verified",
+      "limitations": "Summarises the other jobs of the same run; it adds no scanning of its own.",
+      "name": "Audit report",
+      "scope": "push to main at the release commit",
+      "result": "pass",
+      "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162764791118",
+      "_dashboard": {"area": "Build integrity", "workflow": ".github/workflows/ci.yml", "ref": "refs/heads/main", "events": ["push"], "required": false, "freshness": "commit"}
+    },
+    {
+      "id": "ci-php-compatibility",
+      "version": "3.149.1",
+      "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
+      "reviewedAt": "2026-12-29T22:30:00Z",
+      "evidence": [
+        "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209"
+      ],
+      "status": "verified",
+      "limitations": "Syntax lint under PHP 8.1, 8.2, 8.4 and 8.5 (four jobs, all passed in this run); the suites run on 8.3 only.",
+      "name": "PHP compatibility",
+      "scope": "push to main at the release commit",
+      "result": "pass",
+      "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209",
+      "_dashboard": {"area": "Build integrity", "workflow": ".github/workflows/ci.yml", "ref": "refs/heads/main", "events": ["push"], "required": false, "freshness": "commit"}
+    },
+    {
+      "id": "codeql",
+      "version": "3.149.1",
+      "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
+      "reviewedAt": "2026-12-29T22:30:00Z",
+      "evidence": [
+        "https://github.com/agit8or1/OPNMGR/actions/runs/52576780289",
+        "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/.github/workflows/codeql.yml"
+      ],
+      "status": "verified",
+      "limitations": "CodeQL has no PHP support: it covers GitHub Actions workflows, JavaScript and Python (agent and probe), security-extended queries. PHP is covered by PHPStan and Semgrep. A passing run means the analysis completed; open alerts are listed on the repository's code scanning page, visible to maintainers.",
+      "name": "CodeQL",
+      "scope": "push to main at the release commit: actions, javascript-typescript, python (three jobs, all passed)",
+      "result": "pass",
+      "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/52576780289",
+      "_dashboard": {"area": "CodeQL", "workflow": ".github/workflows/codeql.yml", "ref": "refs/heads/main", "events": ["push"], "required": false, "freshness": "cadence", "cadenceHours": 168}
+    },
+    {
+      "id": "openssf-scorecard",
+      "version": "3.149.1",
+      "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
+      "reviewedAt": "2026-12-29T22:30:00Z",
+      "evidence": [
+        "https://github.com/agit8or1/OPNMGR/actions/runs/52576780338/job/162682936921",
+        "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/.github/workflows/scorecard.yml"
+      ],
+      "status": "verified",
+      "limitations": "The run completed and published results; the score itself is not reproduced here (it was not retrieved for this review) and is a heuristic of repository practices, not a security rating of the product.",
+      "name": "OpenSSF Scorecard",
+      "scope": "push to main at the release commit, run 2026-12-29",
+      "result": "pass",
+      "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/52576780338/job/162682936921",
+      "_dashboard": {"area": "OpenSSF Scorecard", "workflow": ".github/workflows/scorecard.yml", "ref": "refs/heads/main", "events": ["push"], "required": false, "freshness": "feed"}
+    },
+    {
+      "id": "source-evidence-sbom",
+      "version": "3.149.1",
+      "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
+      "reviewedAt": "2026-12-29T22:30:00Z",
+      "evidence": [
+        "https://github.com/agit8or1/OPNMGR/actions/runs/52576780185/job/162682936216",
+        "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/.github/workflows/msz-source-evidence.yml"
+      ],
+      "status": "verified",
+      "limitations": "A source SBOM (Syft CycloneDX of the tracked source snapshot), kept as a 30-day CI artifact; it does not describe packaged artifacts or a running installation.",
+      "name": "Source security evidence (source-evidence)",
+      "scope": "push to main at the release commit: git archive of HEAD, CycloneDX source SBOM, SHA256SUMS",
+      "result": "pass",
+      "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/52576780185/job/162682936216",
+      "_dashboard": {"area": "SBOM", "workflow": ".github/workflows/msz-source-evidence.yml", "ref": "refs/heads/main", "events": ["push"], "required": false, "freshness": "commit"}
+    },
+    {
+      "id": "source-attestation",
+      "version": "3.149.1",
+      "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
+      "reviewedAt": "2026-12-29T22:30:00Z",
+      "evidence": [
+        "https://github.com/agit8or1/OPNMGR/actions/runs/52576780185/job/162705556362",
+        "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/.github/workflows/msz-source-evidence.yml"
+      ],
+      "status": "verified",
+      "limitations": "GitHub artifact attestations of the source archive and its SBOM (build provenance of the snapshot). They attest the source snapshot, not the agent packages or an installation; the attestations were not independently verified for this review.",
+      "name": "Source security evidence (attest-source)",
+      "scope": "push to main at the release commit",
+      "result": "pass",
+      "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/52576780185/job/162705556362",
+      "_dashboard": {"area": "Checksums, signatures and provenance", "workflow": ".github/workflows/msz-source-evidence.yml", "ref": "refs/heads/main", "events": ["push"], "required": false, "freshness": "commit"}
+    },
+    {
+      "id": "release-agent-signing",
+      "version": "3.149.1",
+      "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
+      "reviewedAt": "2026-12-29T22:30:00Z",
+      "evidence": [
+        "https://github.com/agit8or1/OPNMGR/actions/runs/52576937301/job/162683496366",
+        "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/.github/workflows/release.yml"
+      ],
+      "status": "verified",
+      "limitations": "Reproducible build (two builds, identical bytes), Ed25519 signing with the repository secret, verification as a manager would, clean-manager staging. The signing key's custody is the maintainer's; no transparency log.",
+      "name": "Build, sign and attach the OPNsense and pfSense agents",
+      "scope": "release event for tag v3.149.1",
+      "result": "pass",
+      "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/52576937301/job/162683496366",
+      "_dashboard": {"area": "Checksums, signatures and provenance", "workflow": ".github/workflows/release.yml", "ref": "refs/tags/v3.149.1", "events": ["release"], "required": false, "freshness": "commit"}
+    },
+    {
+      "id": "development-status",
+      "version": "3.149.1",
+      "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
+      "reviewedAt": "2026-12-29T22:30:00Z",
+      "evidence": [
+        "https://github.com/agit8or1/OPNMGR/actions/runs/52576780480"
+      ],
+      "status": "verified",
+      "limitations": "Checks that the published development statistics match docs/roadmap.json; it does not test the product.",
+      "name": "Development status",
+      "scope": "push to main at the release commit",
+      "result": "pass",
+      "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/52576780480",
+      "_dashboard": {"area": "Build integrity", "workflow": ".github/workflows/dev-status.yml", "ref": "refs/heads/main", "events": ["push"], "required": false, "freshness": "commit"}
+    },
+    {
+      "id": "github-secret-scanning",
+      "version": null,
+      "commit": null,
+      "reviewedAt": "2026-12-29T22:30:00Z",
+      "evidence": [
+        "https://github.com/agit8or1/OPNMGR/security"
+      ],
+      "status": "partial",
+      "limitations": "A repository setting, not a run: secret scanning and push protection were enabled when read through the API on 2026-12-29 (non-provider patterns and validity checks disabled). The setting and any alerts are visible to maintainers only.",
+      "name": "GitHub secret scanning and push protection",
+      "scope": "repository setting",
+      "result": "unavailable",
+      "runUrl": null,
+      "_dashboard": {"area": "Secret scanning and static analysis", "workflow": null, "ref": null, "events": [], "required": false, "freshness": "feed"}
+    }
+  ]
+}

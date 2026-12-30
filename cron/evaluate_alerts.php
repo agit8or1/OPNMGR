@@ -786,6 +786,21 @@ if (!$dryRun) {
     }
 }
 
+// --- circuits and lifecycle (3.150.0, opt-in) -----------------------------------
+// circuit.outage keeps an outage state machine on the circuit row (hold-down against reconnects), so a dry run skips
+// it rather than advance that state. lifecycle.expiring only reads dates and goes through raise()/resolve() as usual.
+require_once __DIR__ . '/../inc/circuits/incidents.php';
+require_once __DIR__ . '/../inc/lifecycle.php';
+if (!$dryRun) {
+    $circuitCounts = circuit_incidents_evaluate(time(),
+        function (string $t, array $o) { raise($t, $o); },
+        function (string $t, int $f, string $k, string $r) { resolve($t, $f, $k, $r); });
+    say('Circuits: ' . json_encode($circuitCounts));
+}
+lifecycle_renewals_evaluate(time(),
+    function (string $t, array $o) { raise($t, $o); },
+    function (string $t, int $f, string $k, string $r) { resolve($t, $f, $k, $r); });
+
 say(sprintf('Detection complete: %d raised/updated, %d resolved%s',
     $raised, $resolved,
     $suppressed > 0 ? sprintf(', %d muted by policy', $suppressed) : ''));

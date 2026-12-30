@@ -1,7 +1,7 @@
 <?php
 /**
- * Two-factor enrolment helpers (TOTP), shared by twofactor_setup.php (staff) and portal/account.php (customer
- * accounts, msp.tenant_logins). Moved here unchanged from twofactor_setup.php.
+ * Two-factor enrolment helpers (TOTP) for twofactor_setup.php. Moved here unchanged from twofactor_setup.php (3.149.0);
+ * the customer portal that shared them was removed in 3.150.0.
  */
 require_once __DIR__ . '/../vendor/autoload.php';
 

@@ -1,0 +1,8 @@
+/* rule_analysis.php: rule analysis, dependencies, usage and optimisation proposals (rules.analysis). Tokens only. */
+.ra-table td { vertical-align: top; }
+.ra-table tr.ra-suppressed td { color: var(--cs-color-text-muted); background: var(--cs-color-bg-sunken); }
+.ra-detail > summary { cursor: pointer; color: var(--cs-color-text-muted); }
+.ra-detail[open] { max-width: 760px; }
+.ra-proof { font-size: inherit; }
+.ra-proof td, .ra-proof th { padding: 2px 6px; }
+.ra-stats .card-body { padding: 10px 12px; }

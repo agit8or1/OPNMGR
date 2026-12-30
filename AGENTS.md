@@ -55,7 +55,7 @@ never as one combined percentage. Full rules: [docs/DEVELOPMENT_STATUS.md](docs/
   Both need a `reason`, and neither is counted.
 - Never fabricate evidence: no tests that CI does not run, no validation that did not happen. Do not
   overstate platforms (only OPNsense has run on real hardware; pfSense has not), tenant isolation
-  (only the optional read-only customer portal, off by default; staff scope is not isolation), security capabilities or production readiness. When unsure, choose the
+  (there is none: OPNManager is staff-only and customers have no logins since 3.150.0; staff scope is not isolation), security capabilities or production readiness. When unsure, choose the
   lower level and say why in the note.
 
 ### Preserve history

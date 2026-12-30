@@ -121,8 +121,13 @@ require_once 'inc/header.php';
     <p class="page-description">
         Back up OPNManager itself: the database, <code>.env</code> (database credentials and the master key) and the firewall SSH keys.
         Restore replaces the database only; files are restored by hand with the steps shown after a restore.
+        A restored database starts paused: nothing is sent to firewalls or integrations until you resume it on Recovery.
     </p>
 </div>
+<ul class="nav nav-tabs mb-3" aria-label="System backup">
+    <li class="nav-item"><a class="nav-link active" aria-current="page" href="/system_backup.php">Backups</a></li>
+    <li class="nav-item"><a class="nav-link" href="/manager_recovery.php">Recovery</a></li>
+</ul>
 
 <?php if ($message): ?>
 <div class="alert alert-<?php echo htmlspecialchars($messageType); ?> alert-dismissible fade show" role="alert">

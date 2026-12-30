@@ -70,6 +70,11 @@ if (!function_exists('pushover_send')) {
         if (!pushover_ready($s)) {
             return ['ok' => false, 'error' => 'Pushover is not enabled or its keys are incomplete'];
         }
+        require_once __DIR__ . '/instance_control.php';
+        $held = instance_delivery_blocked('Pushover message');
+        if ($held !== null) {
+            return ['ok' => false, 'error' => $held];
+        }
         $transport = $transport ?? function (array $fields): array {
             // OPNMGR_PUSHOVER_API_URL exists for tests/pushover_delivery_test.php, which defines it in a CLI driver
             // to point the real transport at a local stand-in. Nothing in the product defines it.

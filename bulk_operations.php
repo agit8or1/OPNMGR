@@ -43,6 +43,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['run'])) {
             'ring'        => $_POST['ring'] ?? null,
             'tag'         => $_POST['tag'] ?? null,
             'service'     => $_POST['service'] ?? null,
+            // An administrator's reason to update agents outside the rollout gate (agent_manual_update_gate()).
+            'override_reason' => ($operation === 'agent_update' && can('agent.rollout_override')) ? ($_POST['override_reason'] ?? null) : null,
         ];
         $params = array_filter($params, fn($v) => $v !== null && $v !== '');
 
@@ -129,7 +131,7 @@ include __DIR__ . '/inc/header.php';
                     </select>
                 </div>
 
-                <div class="col-md-3 bulk-param" data-param="customer_id" style="display:none">
+                <div class="col-md-3 bulk-param" data-param="customer_id" hidden>
                     <label class="form-label small mb-1">Customer</label>
                     <select aria-label="Customer" name="customer_id" class="form-select form-select-sm">
                         <?php foreach ($customers as $c): ?>
@@ -137,7 +139,7 @@ include __DIR__ . '/inc/header.php';
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="col-md-3 bulk-param" data-param="site_id" style="display:none">
+                <div class="col-md-3 bulk-param" data-param="site_id" hidden>
                     <label class="form-label small mb-1">Site</label>
                     <select aria-label="Site" name="site_id" class="form-select form-select-sm">
                         <?php foreach ($sites as $s): ?>
@@ -146,7 +148,7 @@ include __DIR__ . '/inc/header.php';
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="col-md-2 bulk-param" data-param="ring" style="display:none">
+                <div class="col-md-2 bulk-param" data-param="ring" hidden>
                     <label class="form-label small mb-1">Ring</label>
                     <select aria-label="Ring" name="ring" class="form-select form-select-sm">
                         <option value="canary">Canary</option>
@@ -154,11 +156,18 @@ include __DIR__ . '/inc/header.php';
                         <option value="production">Production</option>
                     </select>
                 </div>
-                <div class="col-md-3 bulk-param" data-param="tag" style="display:none">
+                <div class="col-md-3 bulk-param" data-param="tag" hidden>
                     <label class="form-label small mb-1">Tag</label>
                     <input aria-label="Tag" type="text" name="tag" class="form-control form-control-sm" placeholder="tag name">
                 </div>
-                <div class="col-md-3 bulk-param" data-param="service" style="display:none">
+                <?php if (can('agent.rollout_override')): ?>
+                <div class="col-md-4 bulk-param" data-param="override_reason" hidden>
+                    <label for="bulkOverride" class="form-label small mb-1">Rollout override reason (administrators, optional)</label>
+                    <input id="bulkOverride" type="text" name="override_reason" class="form-control form-control-sm" maxlength="500"
+                           placeholder="only to update outside the rollout stage; audited">
+                </div>
+                <?php endif; ?>
+                <div class="col-md-3 bulk-param" data-param="service" hidden>
                     <label class="form-label small mb-1">Service</label>
                     <select aria-label="Service" name="service" class="form-select form-select-sm">
                         <?php foreach (agent_service_allowlist() as $svc): ?>
@@ -270,7 +279,7 @@ include __DIR__ . '/inc/header.php';
     var wanted = (op.selectedOptions[0].dataset.params || '').split(',').filter(Boolean);
     document.querySelectorAll('.bulk-param').forEach(function (el) {
       var show = wanted.indexOf(el.dataset.param) !== -1;
-      el.style.display = show ? '' : 'none';
+      el.hidden = !show;
       el.querySelectorAll('input,select').forEach(function (i) { i.disabled = !show; });
     });
   }

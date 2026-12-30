@@ -345,10 +345,24 @@ T::ok($v['blockers'] !== [], 'an already connected installation id is flagged on
 T::ok(str_contains(connect_qc_review_decide($v['review_id'], $admin['user_id'], $csrf, true, ['198.51.100.20/32'], 'tester'), '?error=access_denied&'),
     'and its approval is refused (no second-administrator workflow here)');
 
-$resetRate();
-$codes = [];
-for ($i = 0; $i < 11; $i++) {
-    $codes[] = $open($attempt());
+// connect_rate_limit counts fixed Unix minutes. Build invitations before
+// timing the database calls. If the minute changes mid-batch, repeat once
+// with fresh invitations, never retry a failure within a single minute.
+for ($batch = 0; $batch < 2; $batch++) {
+    $invitations = [];
+    for ($i = 0; $i < 11; $i++) {
+        $invitations[] = $attempt();
+    }
+    $resetRate();
+    $slot = intdiv(time(), 60);
+    $codes = [];
+    foreach ($invitations as $invitation) {
+        $codes[] = $open($invitation);
+    }
+    T::eq(array_fill(0, 10, 'valid'), array_slice($codes, 0, 10), 'the first ten reviews are accepted');
+    if (intdiv(time(), 60) === $slot || end($codes) !== 'valid') {
+        break;
+    }
 }
 T::eq('rate_limited', end($codes), 'reviews are rate limited per administrator (counted in the database)');
 

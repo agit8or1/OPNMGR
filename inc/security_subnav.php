@@ -16,9 +16,14 @@ $opnmgrSecTabs = [
     'profiles'   => ['Profiles', '/security_profiles.php', ['security_profiles.php', 'security_profile.php']],
     'emergency'  => ['Emergency blocking', '/security_emergency.php', ['security_emergency.php']],
     'exceptions' => ['Exceptions', '/security_exceptions.php', ['security_exceptions.php']],
+    'installation' => ['Installation', '/security_installation.php', ['security_installation.php']],
     'tools'      => ['More tools', '/security_tools.php', ['security_tools.php', 'security_reputation.php', 'security_geo.php', 'security_feeds.php',
                      'security_scan.php', 'security_lookup.php', 'security_dns.php']],
 ];
+// The Installation tab is this installation's host posture: administrators only (security.installation).
+if (!can('security.installation')) {
+    unset($opnmgrSecTabs['installation']);
+}
 $opnmgrSecCurrent = $security_subnav_current ?? null;
 if ($opnmgrSecCurrent === null) {
     $opnmgrSecScript = basename((string)($_SERVER['SCRIPT_NAME'] ?? ''));

@@ -150,12 +150,15 @@ function sysbackup_create(string $appRoot, array $db, string $version): array
                 throw new RuntimeException("copying the key directory {$keysDir} failed");
             }
         }
+        $schema = sysbackup_schema_state();
         file_put_contents("{$work}/{$base}/metadata.json", json_encode([
             'format' => 2,
             'backup_date' => date('c'),
             'version' => $version,
             'database' => $db['name'],
             'keys_from' => $keysDir,
+            'schema_latest' => $schema['latest'],
+            'schema_count' => $schema['count'],
             'contains' => array_values(array_filter([
                 'database.sql',
                 is_file("{$work}/{$base}/env/.env") ? 'env/.env' : null,
@@ -196,7 +199,7 @@ function sysbackup_prune(string $dir): array
     return $gone;
 }
 
-/** @return array<int,array{filename:string,size:int,date:string}> newest first */
+/** @return array<int,array{filename:string,size:int,date:string,mtime:int}> newest first */
 function sysbackup_list(): array
 {
     $out = [];
@@ -231,24 +234,16 @@ function sysbackup_database_member(string $archive): ?string
 }
 
 /**
- * Replace the database with the archive's database.sql.
+ * Import the archive's database.sql into $db['name'], nothing else (sysbackup_restore_database() adds the checks
+ * around it; scripts/manager_restore_rehearsal.php imports into a disposable database with it).
  * @param array{host:string,user:string,pass:string,name:string} $db
- * @return array{ok:bool,error?:string,auth_notes?:string[]}
+ * @return array{ok:bool,error?:string}
  */
-function sysbackup_restore_database(string $archive, array $db): array
+function sysbackup_import_database(string $archive, array $db): array
 {
     $member = sysbackup_database_member($archive);
     if ($member === null) {
         return ['ok' => false, 'error' => 'not an OPNManager backup: expected exactly one opnmgr_backup_*/database.sql'];
-    }
-    // A restore must not weaken agent authentication behind the operator's
-    // back (3.85.0): remember what is in force, compare afterwards.
-    require_once __DIR__ . '/agent_auth_policy.php';
-    $authBefore = null;
-    try {
-        $authBefore = agent_auth_snapshot();
-    } catch (Throwable $e) {
-        error_log('OPNMGR: could not snapshot agent auth before restore: ' . $e->getMessage());
     }
     $defaults = sysbackup_defaults_file($db['host'], $db['user'], $db['pass']);
     try {
@@ -260,20 +255,76 @@ function sysbackup_restore_database(string $archive, array $db): array
         if ($rc !== 0) {
             return ['ok' => false, 'error' => 'database import failed: ' . implode(' ', array_slice($err, 0, 3))];
         }
-        $notes = [];
-        if ($authBefore !== null) {
-            try {
-                $actor = function_exists('audit_actor_name') ? (string)audit_actor_name() : (string)($_SESSION['username'] ?? 'system restore');
-                $notes = agent_auth_guard_after_restore($authBefore, $actor !== '' ? $actor : 'system restore');
-            } catch (Throwable $e) {
-                error_log('OPNMGR: agent auth restore guard failed: ' . $e->getMessage());
-                $notes[] = 'Agent authentication could not be checked after the restore; review it on Agent authentication.';
-            }
-        }
-        return ['ok' => true, 'auth_notes' => $notes];
+        return ['ok' => true];
     } finally {
         @unlink($defaults);
     }
+}
+
+/**
+ * Replace the database with the archive's database.sql.
+ *
+ * The restored instance is left PAUSED (inc/instance_control.php, since 3.150.0): commands queued when the backup
+ * was taken are stale, and the installation the backup came from may still be running. Nothing is dispatched until
+ * an administrator resumes it on System backup > Recovery.
+ *
+ * @param array{host:string,user:string,pass:string,name:string} $db
+ * @return array{ok:bool,error?:string,auth_notes?:string[]}
+ */
+function sysbackup_restore_database(string $archive, array $db): array
+{
+    if (sysbackup_database_member($archive) === null) {
+        return ['ok' => false, 'error' => 'not an OPNManager backup: expected exactly one opnmgr_backup_*/database.sql'];
+    }
+    // A restore must not weaken agent authentication behind the operator's
+    // back (3.85.0): remember what is in force, compare afterwards.
+    require_once __DIR__ . '/agent_auth_policy.php';
+    $authBefore = null;
+    try {
+        $authBefore = agent_auth_snapshot();
+    } catch (Throwable $e) {
+        error_log('OPNMGR: could not snapshot agent auth before restore: ' . $e->getMessage());
+    }
+    $imported = sysbackup_import_database($archive, $db);
+    if (!$imported['ok']) {
+        return $imported;
+    }
+    $actor = function_exists('audit_actor_name') ? (string)audit_actor_name() : (string)($_SESSION['username'] ?? 'system restore');
+    $actor = $actor !== '' ? $actor : 'system restore';
+    $notes = [];
+    try {
+        require_once __DIR__ . '/instance_control.php';
+        instance_set_paused(true, 'restored from ' . basename($archive) . '; reconcile the command queue, then resume', $actor);
+        $notes[] = 'This instance is paused: nothing is sent to firewalls or integrations until you resume it on System backup > Recovery.';
+    } catch (Throwable $e) {
+        error_log('OPNMGR: could not pause the instance after restore: ' . $e->getMessage());
+        $notes[] = 'The restored instance could not be paused; check the command queue before agents check in.';
+    }
+    if ($authBefore !== null) {
+        try {
+            $notes = array_merge($notes, agent_auth_guard_after_restore($authBefore, $actor));
+        } catch (Throwable $e) {
+            error_log('OPNMGR: agent auth restore guard failed: ' . $e->getMessage());
+            $notes[] = 'Agent authentication could not be checked after the restore; review it on Agent authentication.';
+        }
+    }
+    return ['ok' => true, 'auth_notes' => $notes];
+}
+
+/**
+ * Applied migrations of the database this process uses: how many, and the newest numbered one.
+ * @return array{count:?int, latest:?string} nulls when the table cannot be read
+ */
+function sysbackup_schema_state(): array
+{
+    try {
+        $rows = db()->query('SELECT migration FROM schema_migrations')->fetchAll(PDO::FETCH_COLUMN);
+    } catch (Throwable $e) {
+        return ['count' => null, 'latest' => null];
+    }
+    $numbered = array_values(array_filter(array_map('strval', $rows), fn($m) => (bool)preg_match('/^\d{4}_/', $m)));
+    sort($numbered, SORT_STRING);
+    return ['count' => count($rows), 'latest' => $numbered ? end($numbered) : null];
 }
 
 /** Name of the user this process runs as, for error messages. */
@@ -293,11 +344,18 @@ function sysbackup_manual_restore_steps(string $archiveName, string $appRoot): s
 {
     $a = sysbackup_dir() . '/' . $archiveName;
     $keys = sysbackup_keys_dir($appRoot) ?? ($appRoot . '/keys');
+    $env = escapeshellarg($appRoot . '/.env');
+    // The live files are never overwritten without a copy (3.150.0): the current .env is kept as
+    // .env.pre-restore-<time>, replaced key files as <name>.~N~. A different OPNMGR_MASTER_KEY makes every stored
+    // secret unreadable, so the steps show whether it differs before anything is copied.
     return implode("\n", [
-        '# Restore .env and firewall SSH keys from this backup (run as root):',
+        '# Restore .env and firewall SSH keys from this backup (run as root).',
+        '# Current files are kept: .env as .env.pre-restore-<time>, replaced keys as <name>.~N~.',
         'tmp=$(mktemp -d) && tar -xzf ' . escapeshellarg($a) . ' -C "$tmp"',
-        'cp "$tmp"/opnmgr_backup_*/env/.env ' . escapeshellarg($appRoot . '/.env') . ' && chmod 640 ' . escapeshellarg($appRoot . '/.env'),
-        'cp -a "$tmp"/opnmgr_backup_*/keys/. ' . escapeshellarg($keys . '/') . ' && chmod 600 ' . escapeshellarg($keys) . '/id_firewall_*',
+        'cmp -s <(grep ^OPNMGR_MASTER_KEY= "$tmp"/opnmgr_backup_*/env/.env) <(grep ^OPNMGR_MASTER_KEY= ' . $env . ') || echo "NOTE: the backup has a different OPNMGR_MASTER_KEY"',
+        '[ -e ' . $env . ' ] && cp -p ' . $env . ' ' . $env . '.pre-restore-$(date +%Y%m%d%H%M%S)',
+        'cp "$tmp"/opnmgr_backup_*/env/.env ' . $env . ' && chmod 640 ' . $env,
+        'cp -a --backup=numbered "$tmp"/opnmgr_backup_*/keys/. ' . escapeshellarg($keys . '/') . ' && chmod 600 ' . escapeshellarg($keys) . '/id_firewall_*',
         'rm -rf "$tmp"',
     ]);
 }

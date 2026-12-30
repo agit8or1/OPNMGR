@@ -64,6 +64,53 @@ if (!function_exists('sso_link_key')) {
         }
     }
 
+    /** The staff roles as a quoted SQL list (constants only, never input). */
+    function sso_staff_roles_sql(): string
+    {
+        return implode(',', array_map(fn(string $r): string => "'" . $r . "'", OPNMGR_ROLES));
+    }
+
+    /**
+     * The account an executed link lookup found, unless the identity touches a retired account: [user|null, refused].
+     * Refused (audited) when the linked account's role is not a staff role, or when nothing is linked and the identity's
+     * verified e-mail address belongs to a retired account, which must never be linked to or provisioned as staff.
+     *
+     * @return array{0: ?array<string, mixed>, 1: bool}
+     */
+    function sso_linked_staff_account(PDOStatement $lookup, string $email, bool $emailOk, string $method): array
+    {
+        $user = $lookup->fetch(PDO::FETCH_ASSOC);
+        if (is_array($user) && !opnmgr_is_staff_role($user['role'] ?? null)) {
+            opnmgr_audit_retired_identity((int)$user['id'], (string)$user['username'], $method, (string)$user['role']);
+            return [null, true];
+        }
+        if (is_array($user)) {
+            return [$user, false];
+        }
+        return [null, $emailOk && sso_email_has_retired_account($email)];
+    }
+
+    /**
+     * Whether a (lower-case) e-mail address belongs to a retired ('customer') or unknown-role account. A database error
+     * answers true, so the caller refuses (fail closed).
+     */
+    function sso_email_has_retired_account(string $email): bool
+    {
+        try {
+            $s = db()->prepare('SELECT id, username, role FROM users WHERE LOWER(email) = ? AND role NOT IN (' . sso_staff_roles_sql() . ')');
+            $s->execute([$email]);
+            $row = $s->fetch(PDO::FETCH_ASSOC);
+            if ($row) {
+                opnmgr_audit_retired_identity((int)$row['id'], (string)$row['username'], 'single sign-on e-mail match', (string)$row['role']);
+                return true;
+            }
+            return false;
+        } catch (Throwable $e) {
+            error_log('OPNMGR: could not check an e-mail address against retired accounts: ' . $e->getMessage());
+            return true;
+        }
+    }
+
     /**
      * Which account this identity signs in as, linking or creating it when the configuration allows.
      *
@@ -82,15 +129,18 @@ if (!function_exists('sso_link_key')) {
         $email = $id['email'] !== null ? strtolower(trim($id['email'])) : '';
         $emailOk = $email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) !== false;
 
-        // Staff accounts only (msp.tenant_logins): a customer account is never found here, so it is never signed in,
-        // linked by e-mail or changed by role sync.
-        $s = db()->prepare("SELECT u.* FROM sso_identities i JOIN users u ON u.id = i.user_id WHERE i.link_key = ? AND u.role <> 'customer'");
+        // Staff accounts only (3.150.0): an identity linked to a retired ('customer') or unknown-role account is refused
+        // outright, never signed in, never re-linked or provisioned as someone else and never changed by role sync.
+        $s = db()->prepare('SELECT u.* FROM sso_identities i JOIN users u ON u.id = i.user_id WHERE i.link_key = ?');
         $s->execute([$key]);
-        $user = $s->fetch(PDO::FETCH_ASSOC) ?: null;
+        [$user, $retired] = sso_linked_staff_account($s, $email, $emailOk, $id['method']);
+        if ($retired) {
+            return $no('no_account', 'no account is linked to this identity');
+        }
         $via = 'linked';
 
         if ($user === null && !empty($cfg['link_by_email']) && $emailOk) {
-            $s = db()->prepare("SELECT * FROM users WHERE LOWER(email) = ? AND role <> 'customer'");
+            $s = db()->prepare('SELECT * FROM users WHERE LOWER(email) = ? AND role IN (' . sso_staff_roles_sql() . ')');
             $s->execute([$email]);
             $rows = $s->fetchAll(PDO::FETCH_ASSOC);
             if (count($rows) > 1) {
@@ -110,7 +160,7 @@ if (!function_exists('sso_link_key')) {
 
         if ($user === null && !empty($cfg['auto_provision'])) {
             $role = sso_map_groups($id['groups'], $cfg['role_map']) ?? ($cfg['default_role'] !== '' ? $cfg['default_role'] : null);
-            if ($role === null) {
+            if (!opnmgr_is_staff_role($role)) {
                 return $no('no_account', 'auto-provisioning found no role for this identity');
             }
             $user = sso_identity_provision($id, $key, $role, $emailOk ? $email : null);
@@ -125,7 +175,7 @@ if (!function_exists('sso_link_key')) {
         }
         if (!empty($cfg['role_sync']) && $via !== 'provisioned') {
             $mapped = sso_map_groups($id['groups'], $cfg['role_map']);
-            if ($mapped !== null && $mapped !== $user['role']) {
+            if (opnmgr_is_staff_role($mapped) && $mapped !== $user['role']) {
                 db()->prepare('UPDATE users SET role = ? WHERE id = ?')->execute([$mapped, $user['id']]);
                 audit_log('auth.' . $id['method'] . '.role_sync', ['success' => true, 'object_type' => 'user', 'object_id' => (string)$user['id'],
                     'user_id' => (int)$user['id'], 'username' => (string)$user['username'],
@@ -245,6 +295,11 @@ if (!function_exists('sso_link_key')) {
      */
     function sso_start_session(array $user, string $method, bool $idpMfa): void
     {
+        // Staff only (3.150.0): never a session for a retired or unknown role, whatever resolved it.
+        if (!opnmgr_is_staff_role($user['role'] ?? null)) {
+            opnmgr_audit_retired_identity((int)$user['id'], (string)($user['username'] ?? ''), $method, (string)($user['role'] ?? ''));
+            throw new RuntimeException('refused: not a staff account');
+        }
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_regenerate_id(true);
         }
@@ -285,8 +340,9 @@ if (!function_exists('sso_link_key')) {
      */
     function sso_local_login_permitted(array $user): bool
     {
-        // Administrators keep local sign-in as the break-glass path; customer accounts have only local sign-in.
-        if (in_array($user['role'] ?? '', ['admin', 'customer'], true)) {
+        // Administrators keep local sign-in as the break-glass path. (A non-staff account never gets this far: login()
+        // refuses it first.)
+        if (($user['role'] ?? '') === 'admin') {
             return true;
         }
         if (!sso_oidc_local_login_permitted($user)) {

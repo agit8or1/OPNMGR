@@ -133,4 +133,4 @@ The OPNsense plugin agent (1.6.4+) and the pfSense agent use the same credential
 (`/usr/local/etc/opnmanager_api_key`, `/usr/local/etc/opnmanager_api_secret`) and the same
 canonical string. The queued helper commands are POSIX `sh` with `openssl`, `curl` and
 `od`, all of which ship in the base system of both platforms. The pfSense paths are
-covered by fixture tests only. No pfSense device has run them yet.
+covered by fixture tests, and run on one pfSense CE 2.9.2 virtual lab machine since 2026-12-22 (roadmap `agent.pfsense`). No pfSense Plus or physical pfSense device has run them.

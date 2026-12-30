@@ -1,22 +1,30 @@
 # Security Center
 
-The Security Center is OPNManager's area for threat intelligence and firewall protection. It is being built in
-increments; this page describes **what exists now** and lists what does not yet exist.
+The Security Center is OPNManager's area for threat intelligence and firewall protection. This page describes what
+exists. Development, test and validation status per item is in [ROADMAP.md](../ROADMAP.md) (items `seccenter.*` and
+`policy.*`), which is generated from `docs/roadmap.json` and is the authoritative record; this table only says where
+each part is described.
 
-| Area | Status |
-|---|---|
-| Security Overview (fleet, feed health, manual entries, recent feed events) | built (3.88.0) |
-| Threat intelligence feed engine and Threat Intelligence page | built (3.88.0) |
-| Manual block and allow entries | built (3.88.0); enforced through IP reputation components (3.89.0) |
-| IP lookup / block explanation | built (3.88.0); per-firewall enforcement explanation (3.89.0) |
-| **IP reputation blocking** (URL-table alias + block rules through policy templates) | built (3.89.0); **lab-gated**, simulated and fixture tests only |
-| **Geographic restrictions** (country allow or block lists per service, DB-IP dataset) | built (3.90.0); **lab-gated**, simulated and fixture tests only |
-| DNS protection, network protections, security profiles, exceptions, emergency blocking, internet exposure and risk score, security reports | not built |
-| Blocked-connection statistics (counts, countries, categories) | not built: the agents do not report firewall-log or pf-table data yet |
+| Area | Since | Section |
+|---|---|---|
+| Security Overview, threat intelligence feeds, manual block and allow entries, IP lookup | 3.88.0 | below |
+| IP reputation blocking (URL-table alias and block rules through policy templates) | 3.89.0 | [IP reputation blocking](#ip-reputation-blocking-3890) |
+| Geographic restrictions (DB-IP dataset) | 3.90.0 | [Geographic restrictions](#geographic-restrictions-3900) |
+| Security profiles | 3.97.0 | [Security profiles](#security-profiles-3970) |
+| Emergency blocking | 3.98.0 | [Emergency blocking](#emergency-blocking-3980) |
+| Exposure and risk score | 3.99.0 | [Exposure and risk](#exposure-and-risk-3990) |
+| Two-person approval | 3.104.0 | [Two-person approval](#two-person-approval-31040) |
+| Exceptions and security reports | 3.105.0 | [Exceptions](#exceptions-31050), [Security reports](#security-reports-31050) |
+| DNS filtering and further network protections | 3.106.0 | [DNS filtering](#dns-filtering-31060) |
+| Blocked-traffic telemetry (agent 1.9.0+) | 3.107.0 | [Blocked-traffic telemetry](#blocked-traffic-telemetry-31070-agent-190) |
+| Known exploited vulnerabilities and EPSS | 3.131.0 | [KEV and EPSS](#known-exploited-vulnerabilities-and-epss-31310) |
+| Installation posture of the manager itself (`security_installation.php`) | next release | Security Center > Installation; operator steps in [HARDENING.md](HARDENING.md) |
 
-3.88.0 changed no firewall. From 3.89.0, IP reputation blocking can be deployed, but only through policy templates. That
-path plans the change, requires approval, applies it only to lab-listed firewalls, rolls it back automatically if it
-fails and reads the result back.
+Every change to a firewall goes through policy templates: the change is planned, approved (optionally by a second
+person), applied with a backup first, rolled back automatically if it is not confirmed, and read back. On a platform
+or version where a capability is still untested, writes are allowed only on firewalls an administrator designated as
+lab devices (`policy_apply_lab_firewall_ids`). How these pushes are trusted and logged:
+[UPDATE_TRUST.md](UPDATE_TRUST.md#6-configuration-campaigns-policy-deployments-and-profile-pushes).
 
 ## Threat intelligence feeds
 
@@ -242,9 +250,9 @@ To unblock, add a manual allow entry. It takes effect at the firewall's next lis
 - Blocked-connection counts come from agent 1.9.0 block telemetry (3.107.0); per-policy confidence, selected
   destinations and services, and the blocked-traffic alert from 3.112.0 (above). Time-based exceptions are manual allow
   entries with an expiry.
-- Never applied to a real firewall yet. Rendering is tested against the four sanitised or synthetic configuration
-  fixtures (OPNsense 26.7, pfSense CE 2.7.2, pfSense Plus 25.07); the endpoint and composition against the test
-  database.
+- Rendering is tested against the four sanitised or synthetic configuration fixtures (OPNsense 26.7, pfSense CE
+  2.7.2, pfSense Plus 25.07); the endpoint and composition against the test database. Real-device validation is
+  recorded per item in [ROADMAP.md](../ROADMAP.md), not here.
 
 ### Narrowing a policy (3.112.0)
 
@@ -369,6 +377,7 @@ The enforcement panel lists, for each firewall running IP reputation, whether th
 | `security.feed_credentials` | admin | set or remove a feed's API key |
 | `template.manage` | admin, technician | save the IP reputation template draft |
 | `template.approve` / `template.apply` | admin | approve and run deployments (policy pages) |
+| `security.installation` | admin | the Installation tab: view, recheck and export this installation's posture; add and withdraw its exceptions |
 
 ## Operations
 
@@ -726,3 +735,104 @@ Rollout: 1.9.0 is published held. Promote it to a pilot firewall first:
     php scripts/agent_rollout.php --pilot <firewall id> --stage pilot --apply
     php scripts/agent_rollout.php --stage fleet --apply
 
+## Installation (this OPNManager installation's own posture)
+
+*Security Center > Installation* (`security_installation.php`, `inc/security/installation_posture*.php`) reports the
+local configuration health of **this installation**: the manager host, its settings, accounts, keys and records. It does
+not assess managed firewalls (fleet exposure stays on the Overview tab) and **it is not a compliance certification**.
+
+### Who can see it
+
+Traced from `inc/permissions.php` and the pages: host diagnostics were already administrator-only (`system_update.php`
+with the PHP security section, `diagnostics.php`, `logs.php`, `nginx_logs.php`, `system_backup.php` and `settings.php`
+call `requireAdmin()`); `health.view` and `report.view` (all roles) cover firewalls and customers, never the manager
+host. The Installation tab is installation-wide and cannot be narrowed by customer scope, so it has its own capability
+`security.installation`, administrators only. No existing capability fitted exactly: `security.manage` and
+`settings.manage` mean changing settings, while this page is mainly reading and exporting host posture.
+
+| Who | Page, export, recheck, exceptions |
+|---|---|
+| Administrator | allowed |
+| Technician (scoped or unscoped) | 403, tab hidden |
+| Read-only | 403, tab hidden |
+| Any other role (the retired customer role) | refused before the page runs, or 403 |
+
+Every POST (recheck, add or withdraw an exception) also needs the CSRF token. The audit log records
+`security.installation_view` (at most once per user per 15 minutes), `security.installation_export`,
+`security.installation_recheck`, `security.installation_exception_add` and `security.installation_exception_revoke`;
+refusals are `authz.denied`.
+
+### What each check reads
+
+All checks are read-only and make **no network connection** and run no command. A check that could not be measured is
+**unknown**; one that does not apply (the feature is off, nothing enrolled) is **not applicable**. Severity says how
+serious the finding is when it does not pass.
+
+| Check | Reads | Pass / warn / fail |
+|---|---|---|
+| `identity.mfa_coverage` | `users` (TOTP enrolled, per role), `require_mfa_for_admins` (no row = required) | fail if not required; warn if an admin or other staff has no second factor |
+| `identity.privileged_accounts` | active admins, `last_login` | fail with no admin; warn if one has not signed in for 90 days (names masked) |
+| `identity.excessive_permissions` | roles, `user_customer_scopes` | warn if more than 3 admins and they are most of the staff; unscoped technicians are reported |
+| `identity.api_tokens` | `api_tokens`, `public_api_enabled` | not applicable when the API is off and no token is active; warn for tokens without expiry or unused 90 days |
+| `identity.retired_customer_accounts` | `users` with role `customer` | fail if any is still active (OPNManager is staff-only) |
+| `identity.sso` | `sso_*_enabled`, LDAP URI/StartTLS, SAML signing, OIDC local sign-in | not applicable when off; warn for unencrypted LDAP |
+| `exposure.raw_shell` | `raw_command_mode()` | fail for "any command" |
+| `exposure.public_api` | `public_api_enabled` | warn when on (accept with an exception if an integration uses it) |
+| `exposure.two_person` | `policy_two_person` | warn when off |
+| `exposure.agent_auth` | `agent_auth_policy()`, firewalls without signed requests, legacy exemptions | fail compatibility, warn prefer_signed or an active exemption |
+| `exposure.integrations` | `connect_enabled`, kill switch, enabled `integration_destinations`, AI report summaries | informational list |
+| `exposure.login_page` | nothing | always unknown: internet reachability can only be tested from outside |
+| `php.runtime_patch` | the stored verdict of `scripts/php_security_check.php` (`php_security_result`) | green/yellow/red; unknown if none or older than 7 days. It is never re-run here |
+| `php.display_errors`, `php.expose_php`, `php.session_cookies` | `ini_get()`, `session_get_cookie_params()` in the web request | unknown when computed from the command line |
+| `tls.manager_certificate` | a local PEM file: `OPNMGR_TLS_CERT_FILE`, else `/etc/letsencrypt/live/<manager host>/cert.pem` | unknown if not readable (usually root-only); fail under 14 days or a host mismatch, warn under 30 |
+| `files.env`, `files.code_writable`, `files.keys_dir` | `stat()` modes and owners, computed for the web server user (`www-data`), so the answer does not depend on who runs the check | `.env` world-readable = fail; code writable by the web server = fail; key directory open to others = fail |
+| `keys.master_key` | `opnmgr_crypto_status()` (presence only) | fail when secrets cannot be encrypted |
+| `keys.agent_release_keys` | `config/agent_release_keys.pub` (key-id prefix only) | fail with no pinned key |
+| `keys.release_manifest` | signing key configured, `downloads/manifest.json` verifies | warn without a key or manifest, fail if it does not verify |
+| `keys.firewall_ssh_keys` | count of enrolled firewalls with a stored key | warn for missing keys |
+| `backup.firewall_configs` | newest `backups` row per firewall | warn older than 48 hours, fail never |
+| `backup.manager_self` | archives in the System Backup directory | unknown if unreadable; warn none or older than 30 days. A VM snapshot cannot be seen |
+| `backup.restore_evidence` | audit `system_backup.restore`, `backup.restore.verified` | unknown when no restore is recorded |
+| `agents.versions_current` | agent versions against `AGENT_VERSION` / `PFSENSE_AGENT_VERSION` | warn when behind |
+| `agents.manifest_verification` | OPNsense agents older than 1.9.5 (the first that verifies the signed manifest) | warn |
+| `agents.pilot_coverage` | `agent_rollout_*` settings, pilot firewalls (read directly: `agent_rollout_state()` may auto-promote) | warn for auto-promote or no pilot |
+| `ops.emergency_access` | active admins (local sign-in always allowed for admins), active and permanent emergency blocks | warn with fewer than two admins |
+| `credentials.age` | agent credential rotation/issue date, `firewall_ssh_keys`, `api_tokens` | warn older than 365 days |
+| `audit.health` | `audit_log` volume, last entry, longest quiet period in 7 days | warn when nothing in 7 days; notes that the log is never pruned |
+| `install.version` | `VERSION` against the loaded application version | warn when they differ |
+| `install.dependencies` | `composer.lock` package count | always unknown: `composer audit` contacts the advisory database and is not run here (CI audits releases) |
+| `feeds.staleness` | enabled threat feeds' health | warn for stale, failing or never-downloaded feeds |
+
+### Caching
+
+The result is computed on demand and cached for 5 minutes in the settings row `installation_posture_cache` (one row,
+overwritten). *Recheck now* recomputes it. `php scripts/installation_posture_refresh.php` does the same from the
+command line (optional, not scheduled; PHP web settings then show unknown until a web recheck). Nothing is changed on
+the host or any firewall.
+
+### Exceptions
+
+An administrator can accept a warning or failure with an exception: the check and its scope (`installation`), a reason
+(10 to 500 characters), an owner (an active staff account) and an expiry date (required, at most 365 days). The
+finding is then shown as *Accepted* and counted separately. An expired exception stops suppressing at once (the page
+says it lapsed); *Withdraw* sets `revoked_at` / `revoked_by` and keeps the row. Rows are never deleted. They live in
+`installation_posture_exceptions` (migration 0091), separate from the firewall exceptions on *Exceptions*, because
+only administrators may see them.
+
+### Export
+
+`security_installation.php?export=json` downloads the report (`schema: opnmgr.installation-posture/1`): `generated_at`
+and `computed_at` (UTC), `installation_version`, `scope`, the statement *This report is not a compliance
+certification.*, `summary`, every check (as above, with `accepted_by_exception`), the exceptions (owner and creator
+masked as `a***e`) and `limitations`. It contains no secret value, no `.env` content, no key material, no password hash
+or TOTP secret, no firewall address or hostname, and no full username. The page prints cleanly (*Print*; forms are
+hidden). Posture data is never sent anywhere by OPNManager; the export is only what the administrator downloads.
+
+### Limitations
+
+- It describes this installation only; managed firewalls are on the Overview and Exposure pages.
+- Sign-in page reachability from the internet and the dependency audit are unknown by design (no outbound calls).
+- Root-only files (usually the TLS certificate) and directories the web server cannot list are unknown.
+- PHP web settings are measured only in a web request.
+- On a default host expect unknown for: sign-in page reachability, dependency audit, the TLS certificate (root-only),
+  restore evidence (until a restore is recorded), and the PHP verdict until `scripts/php_security_check.php` has run.

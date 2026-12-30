@@ -1,0 +1,3 @@
+/* circuit.php and lifecycle.php (circuits.inventory, lifecycle.capacity): fixed-height chart boxes so Chart.js can size its canvas. */
+.circuit-chart { position: relative; height: 240px; }
+.circuit-chart-sm { position: relative; height: 120px; }

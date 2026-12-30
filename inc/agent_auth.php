@@ -769,7 +769,7 @@ if (!function_exists('authenticateAgentRequest')) {
 
 if (!function_exists('agent_auth_load_firewall')) {
     /**
-     * The firewall row authentication needs, or null.
+     * The firewall row authentication needs, or null. Does not return for a firewall whose agent access is disabled.
      *
      * Falls back to the pre-3.85.0 column list if migration 0037 has not run
      * yet (files deployed before migrate.php), so a deploy cannot refuse the
@@ -779,22 +779,32 @@ if (!function_exists('agent_auth_load_firewall')) {
     function agent_auth_load_firewall(int $firewallId): ?array {
         $base = 'id, hostname, hardware_id, agent_api_key, agent_api_secret,
                  api_key_confirmed, api_key_issued_at, agent_signing_supported, agent_auth_failures';
-        try {
-            $stmt = db()->prepare(
-                "SELECT {$base}, agent_auth_legacy_until, agent_api_key_pending, agent_api_secret_pending
-                   FROM firewalls WHERE id = ?"
-            );
-            $stmt->execute([$firewallId]);
-        } catch (Throwable $e) {
+        // Newest column list first; each fallback serves a database a migration behind (0095: agent_disabled_at,
+        // 0037: exemptions and rotations).
+        $lists = [
+            "{$base}, agent_auth_legacy_until, agent_api_key_pending, agent_api_secret_pending, agent_disabled_at",
+            "{$base}, agent_auth_legacy_until, agent_api_key_pending, agent_api_secret_pending",
+            $base,
+        ];
+        $stmt = null;
+        foreach ($lists as $i => $cols) {
             try {
-                $stmt = db()->prepare("SELECT {$base} FROM firewalls WHERE id = ?");
+                $stmt = db()->prepare("SELECT {$cols} FROM firewalls WHERE id = ?");
                 $stmt->execute([$firewallId]);
-            } catch (Throwable $e2) {
-                error_log('OPNMGR: agent auth database error: ' . $e2->getMessage());
-                agent_auth_fail(503, 'database_error', $firewallId);
+                break;
+            } catch (Throwable $e) {
+                if ($i === count($lists) - 1) {
+                    error_log('OPNMGR: agent auth database error: ' . $e->getMessage());
+                    agent_auth_fail(503, 'database_error', $firewallId);
+                }
             }
         }
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        // Agent access disabled (customer offboarding, inc/offboarding.php): refused before anything is bound, issued or
+        // read, so a disconnected agent can neither fetch nor replay queued work, nor collect new credentials.
+        if ($row && !empty($row['agent_disabled_at'])) {
+            agent_auth_fail(403, 'agent_disabled', $firewallId);
+        }
         return $row ?: null;
     }
 }

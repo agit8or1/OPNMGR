@@ -58,7 +58,7 @@ How that differs from the pre-3.22.0 list:
 
 | Topic | Action | Why |
 |---|---|---|
-| `multi-tenant` | **Removed** | Inaccurate and actively misleading. Customers are organisational groupings for staff; the optional customer portal (off by default) gives them a narrow read-only view, which is not a multi-tenant platform. |
+| `multi-tenant` | **Removed** | Inaccurate and actively misleading. Customers are organisational groupings for staff; OPNManager is staff-only and customers have no logins, so it is not a multi-tenant platform. (The read-only customer portal of 3.149.0–3.149.1 is retired.) |
 | `bootstrap` | Removed | A CSS framework detail, not something anyone searches for to find a fleet manager. |
 | `firewall` | Removed | Subsumed by the more specific `firewall-management`. |
 | `ssh-tunnel` | Removed | An implementation detail of one optional feature. |

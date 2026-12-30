@@ -1,8 +1,7 @@
 <?php
 require_once __DIR__ . '/inc/bootstrap.php';
 require_once __DIR__ . '/inc/secrets.php';
-// The enrolment helpers (generate2FASecret, enable2FA, ...) live in inc/twofactor_enrol.php, shared with the customer
-// portal's account page (portal/account.php).
+// The enrolment helpers (generate2FASecret, enable2FA, ...) live in inc/twofactor_enrol.php.
 require_once __DIR__ . '/inc/twofactor_enrol.php';
 
 // Authenticate before anything is emitted. inc/header.php starts sending the

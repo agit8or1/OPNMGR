@@ -282,6 +282,35 @@ if (!function_exists('rules_viewer_filter_row')) {
     }
 }
 
+if (!function_exists('rules_viewer_explain')) {
+    /**
+     * One plain sentence on where a filter rule sits and what it does when it matches (provider-contract/1 read-only
+     * slice): its section, position and sequence, floating or interface scope, quick (first match wins) or not (last
+     * match wins), direction, action, logging, and whether it is evaluated at all. From the stored backup only.
+     */
+    function rules_viewer_explain(array $row, string $platform): string
+    {
+        $section = $row['section'] === 'mvc'
+            ? sprintf('Rule %d of the current (MVC) rules, sequence %d', (int)$row['position'], (int)$row['sequence'])
+            : sprintf('Rule %d of the legacy <filter> rules', (int)$row['position']);
+        $scope = $row['group'] === RULES_VIEWER_FLOATING
+            ? sprintf('floating on %s, direction %s', $row['interface_text'], $row['direction'] !== '' ? $row['direction'] : 'any')
+            : sprintf('on %s, inbound', $row['interface_text']);
+        if ($platform === 'pfsense') {
+            $scope .= $row['group'] === RULES_VIEWER_FLOATING ? ' (pfSense evaluates floating rules before interface rules)' : '';
+        }
+        $match = $row['quick'] ? 'the first matching rule decides (quick)' : 'not quick: a later matching rule overrides it (last match wins)';
+        $verb = match ($row['action']) {
+            'pass' => 'passes', 'block' => 'blocks (drops)', 'reject' => 'rejects', default => $row['action'],
+        };
+        $out = sprintf('%s; %s; %s; a match %s the traffic%s.', $section, $scope, $match, $verb, $row['log'] ? ' and is logged' : '');
+        if (!$row['enabled']) {
+            $out .= ' Disabled: the firewall does not evaluate it.';
+        }
+        return $out;
+    }
+}
+
 if (!function_exists('rules_viewer_group_filter')) {
     /**
      * Group filter rules for display: Floating first, then interface groups,
@@ -318,6 +347,15 @@ if (!function_exists('rules_viewer_group_filter')) {
     }
 }
 
+if (!function_exists('rules_viewer_rule_id')) {
+    /** A NAT rule's native identity for rule records (inc/rule_lifecycle.php): its uuid, else a pfSense tracker, else ''. */
+    function rules_viewer_rule_id(SimpleXMLElement $r): string
+    {
+        $uuid = (string)($r['uuid'] ?? '');
+        return $uuid !== '' ? $uuid : (string)(platform_xml_text($r, 'tracker') ?? '');
+    }
+}
+
 if (!function_exists('rules_viewer_nat')) {
     function rules_viewer_nat(SimpleXMLElement $root, array $ctx): array
     {
@@ -336,7 +374,7 @@ if (!function_exists('rules_viewer_nat')) {
                     'kind'        => 'port_forward',
                     'section'     => 'legacy',
                     'sort'        => [(int)platform_xml_text($r, 'sequence', '0'), $doc++],
-                    'id'          => (string)($r['uuid'] ?? ''),
+                    'id'          => rules_viewer_rule_id($r),
                     'enabled'     => !platform_xml_flag($r, 'disabled'),
                     'interface_text' => $ifLabel(platform_xml_text($r, 'interface')),
                     'interfaces'  => platform_split_list(platform_xml_text($r, 'interface')),
@@ -366,6 +404,7 @@ if (!function_exists('rules_viewer_nat')) {
                         'kind'        => 'outbound',
                         'section'     => 'legacy',
                         'position'    => ++$i,
+                        'id'          => rules_viewer_rule_id($r),
                         'enabled'     => !platform_xml_flag($r, 'disabled'),
                         'interface_text' => $ifLabel(platform_xml_text($r, 'interface')),
                         'interfaces'  => platform_split_list(platform_xml_text($r, 'interface')),
@@ -387,6 +426,7 @@ if (!function_exists('rules_viewer_nat')) {
                     'kind'        => 'one_to_one',
                     'section'     => 'legacy',
                     'position'    => ++$i,
+                    'id'          => rules_viewer_rule_id($r),
                     'enabled'     => !platform_xml_flag($r, 'disabled'),
                     'interface_text' => $ifLabel(platform_xml_text($r, 'interface')),
                     'interfaces'  => platform_split_list(platform_xml_text($r, 'interface')),
@@ -406,7 +446,7 @@ if (!function_exists('rules_viewer_nat')) {
                 'kind'        => 'outbound',
                 'section'     => 'mvc',
                 'sort'        => [(int)platform_xml_text($r, 'sequence', '0'), $doc],
-                'id'          => (string)($r['uuid'] ?? ''),
+                'id'          => rules_viewer_rule_id($r),
                 'enabled'     => platform_xml_bool01($r, 'enabled', true),
                 'interface_text' => $ifLabel(platform_xml_text($r, 'interface')),
                 'interfaces'  => platform_split_list(platform_xml_text($r, 'interface')),
@@ -434,6 +474,7 @@ if (!function_exists('rules_viewer_nat')) {
                 'kind'        => 'one_to_one',
                 'section'     => 'mvc',
                 'sort'        => [(int)platform_xml_text($r, 'sequence', '0'), $doc],
+                'id'          => rules_viewer_rule_id($r),
                 'enabled'     => platform_xml_bool01($r, 'enabled', true),
                 'interface_text' => $ifLabel(platform_xml_text($r, 'interface')),
                 'interfaces'  => platform_split_list(platform_xml_text($r, 'interface')),

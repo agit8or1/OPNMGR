@@ -53,8 +53,8 @@ if (!defined('OPNMGR_BOOTSTRAPPED')) {
 
 // ── Auth helpers ────────────────────────────────────────────────────────────
 
-// Customer accounts (msp.tenant_logins): the role, its sign-in rules and the portal's central guard.
-require_once __DIR__ . '/customer_portal.php';
+// Staff only (3.150.0): the staff roles, the retired roles and the refusal audit.
+require_once __DIR__ . '/staff_roles.php';
 
 /**
  * Session timeout settings, administrator-configurable.
@@ -227,9 +227,11 @@ function auth_sync_session(bool $reset = false): bool {
             destroySession();
             return false;
         }
-        // A customer account holds a session only while customer logins are on and it has an active customer.
-        if ($row['role'] === 'customer' && ($why = customer_portal_sign_in_refusal($uid)) !== null) {
-            error_log('SECURITY: customer session for user_id=' . $uid . ' ended: ' . $why);
+        // Staff only (3.150.0): a retired ('customer') or unknown role holds no session, whatever the session says.
+        if (!opnmgr_is_staff_role($row['role'])) {
+            error_log('SECURITY: session for non-staff user_id=' . $uid . ' - session destroyed');
+            opnmgr_audit_retired_identity($uid, isset($_SESSION['username']) ? (string)$_SESSION['username'] : null,
+                'session', (string)$row['role']);
             destroySession();
             return false;
         }
@@ -243,7 +245,28 @@ function auth_sync_session(bool $reset = false): bool {
         return true;
     } catch (Throwable $e) {
         error_log('OPNMGR: could not verify account status: ' . $e->getMessage());
+        // Nothing new is granted on a database error, and a session whose cached role is not a staff role ends.
+        if (!opnmgr_is_staff_role($_SESSION['role'] ?? null)) {
+            destroySession();
+            return false;
+        }
         return true;
+    }
+}
+
+/**
+ * Staff-only session gate, run by inc/bootstrap.php on every request (3.150.0; replaces the customer portal guard).
+ *
+ * Re-reads the signed-in account from the database before any page code runs, so a session of a retired ('customer')
+ * or unknown-role account, or one whose role was changed to such a role, is destroyed here and the page sees a
+ * signed-out request. Staff and anonymous requests pass untouched; command-line scripts have no browser session.
+ */
+function auth_staff_session_guard(): void {
+    if (PHP_SAPI === 'cli' && empty($_SERVER['REQUEST_METHOD'])) {
+        return;
+    }
+    if (isset($_SESSION['user_id'])) {
+        auth_sync_session();
     }
 }
 
@@ -292,10 +315,6 @@ function auth_revoke_sessions(int $userId, string $reason, bool $keepCurrent = f
  * purpose is to apply to administrators.
  */
 function mfa_enrolment_required(): bool {
-    // Customer accounts (msp.tenant_logins): a second factor is required unless an administrator turned that off.
-    if (($_SESSION['role'] ?? '') === 'customer') {
-        return customer_logins_require_mfa() && mfa_account_has_no_factor();
-    }
     if (($_SESSION['role'] ?? '') !== 'admin') {
         return false;
     }
@@ -364,11 +383,6 @@ function requireLogin() {
     // in an exempt name.
     $path = basename((string)($_SERVER['SCRIPT_NAME'] ?? ''));
     $exempt = ['twofactor_setup.php', 'verify2fa.php', 'logout.php', 'login.php'];
-    // A customer account enrols on its portal account page; it cannot open twofactor_setup.php.
-    $customer = ($_SESSION['role'] ?? '') === 'customer';
-    if ($customer) {
-        $exempt = customer_portal_current_script() === 'portal/account.php' ? [$path] : ['logout.php', 'login.php'];
-    }
 
     if (!in_array($path, $exempt, true) && mfa_enrolment_required()) {
         if (strpos($_SERVER['REQUEST_URI'] ?? '', '/api/') !== false) {
@@ -381,14 +395,42 @@ function requireLogin() {
             ]);
             exit;
         }
-        header('Location: ' . ($customer ? '/portal/account.php?required=1' : '/twofactor_setup.php?required=1'));
+        header('Location: /twofactor_setup.php?required=1');
         exit;
     }
+}
+
+/**
+ * Audit a requireAdmin() refusal as authz.denied (3.150.0), like require_permission() does for a capability. At most one
+ * row per user and script every AUTH_ADMIN_DENIED_AUDIT_SECONDS, remembered in the session, so a page that polls or a
+ * repeated click cannot flood the log. Returns whether a row was written.
+ */
+if (!defined('AUTH_ADMIN_DENIED_AUDIT_SECONDS')) { define('AUTH_ADMIN_DENIED_AUDIT_SECONDS', 600); }
+function auth_audit_admin_denied(): bool {
+    if (!function_exists('audit_log')) {
+        return false;
+    }
+    $script = basename((string)($_SERVER['SCRIPT_NAME'] ?? ''));
+    $key = ($_SESSION['user_id'] ?? 0) . '|' . $script;
+    $seen = (int)($_SESSION['authz_admin_denied_at'][$key] ?? 0);
+    if ($seen > 0 && time() - $seen < AUTH_ADMIN_DENIED_AUDIT_SECONDS) {
+        return false;
+    }
+    $_SESSION['authz_admin_denied_at'][$key] = time();
+    audit_log('authz.denied', [
+        'success'     => false,
+        'object_type' => 'page',
+        'object_id'   => substr($script, 0, 64),
+        'message'     => sprintf('Role "%s" denied administrator-only %s', (string)($_SESSION['role'] ?? 'unknown'), $script),
+        'metadata'    => ['required' => 'admin', 'script' => $script],
+    ]);
+    return true;
 }
 
 function requireAdmin() {
     requireLogin();
     if (!isAdmin()) {
+        auth_audit_admin_denied();
         // An API caller gets a refusal it can read, as requireLogin() and require_permission() give: a redirect to the
         // dashboard answered a JSON request with a 302 and an HTML page.
         if (strpos($_SERVER['REQUEST_URI'] ?? '', '/api/') !== false
@@ -437,6 +479,13 @@ function login($username, $password) {
     // Verified once, for known and unknown user names alike: each call costs a full password hash.
     $passwordOk = auth_password_verify((string)$password, $user ? (string)$user['password'] : null) && $user;
 
+    // Staff only (3.150.0): a retired ('customer') or unknown role never signs in, enabled or not. The caller shows
+    // the same "Invalid username or password" as for a wrong password; only the audit trail records why.
+    if ($passwordOk && !opnmgr_is_staff_role($user['role'] ?? null)) {
+        opnmgr_audit_retired_identity((int) $user['id'], (string) $user['username'], 'password', (string) $user['role']);
+        return false;
+    }
+
     // users.is_active has existed in the schema without a single line reading
     // it. Setting it to 0 looked like disabling an account and did nothing at
     // all - the account kept logging in. It is enforced here, so the column
@@ -476,14 +525,6 @@ function login($username, $password) {
             }
             return false;
         }
-    }
-
-    // Customer accounts (msp.tenant_logins) sign in only while customer logins are on and the account has an active
-    // customer. Checked after the password, so the refusal tells nothing to someone who does not know it.
-    if ($passwordOk && $user['role'] === 'customer'
-        && ($why = customer_portal_sign_in_refusal((int) $user['id'])) !== null) {
-        customer_portal_audit_sign_in($user, false, 'Customer sign-in refused: ' . $why);
-        return false;
     }
 
     if ($passwordOk) {
@@ -553,9 +594,6 @@ function login($username, $password) {
                 'object_id'   => (string)$user['id'],
                 'message'     => 'Successful login',
             ]);
-        }
-        if ($user['role'] === 'customer') {
-            customer_portal_audit_sign_in($user, true, 'Customer portal sign-in');
         }
 
         return true;

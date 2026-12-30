@@ -190,6 +190,10 @@ the fixed lines still appear). Outcome by rule:
 | `tainted-sql-string`, `tainted-callable` | 24, 21 | Fixed SQL fragments with bound parameters, a clamped `LIMIT`, allowlisted `ORDER BY`; `db()` is a fixed function |
 | `exec-use` in `scripts/ci/audit_report.php`, `scripts/ci/dependency_diff.php` (3.129.0) | 1, 1 | CI-only scripts: `git -C` with an `escapeshellarg` path, and `git show` with an `escapeshellarg` revision that is first checked against a revision-name pattern |
 | `exec-use` in `inc/php_security/facts.php` (3.141.0) | 1 | The PHP security checker's runner: `proc_open` with an argument array (no shell), stdin `/dev/null`, a fixed `PATH` and `LC_ALL=C`; every caller passes a literal command (`dpkg-query`, `apt-cache policy`) with package names that matched `^php[0-9a-z.+-]+$` in dpkg's own output. Reviewed 2026-12-22 |
+| `unlink-use` in `inc/manager_offhost.php` (3.150.0) | 1 | `offhost_remove_copy()`: the name must match the copy or partial-copy pattern, and `lstat` must still show the same regular, single-link file (device, inode) that was observed. Reviewed 2026-12-30 |
+| `weak-crypto` in `inc/rule_usage.php` (3.150.0) | 1 | MD5 of a rule's uuid, compared with the label pf reports for the rule; an identifier, not a security control. Reviewed 2026-12-30 |
+| `exec-use` in `scripts/manager_restore_rehearsal.php`, `scripts/security/trust_lib.php` (3.150.0) | 1, 1 | `proc_open` with argument arrays (no shell): a fixed list of rehearsal tasks with the archive member after `--`, and an allowlist of read-only `git` subcommands. Reviewed 2026-12-30 |
+| `tainted-filename` in `scripts/security/trust_build.php` (3.150.0) | 1 | CLI-only `--out` path: refused inside `security/`, `docs/` and `.git/`, for URLs, links and existing files, and created exclusively (`xb`). Reviewed 2026-12-30 |
 | `weak-crypto` | 15 | MD5 and SHA-1 used for identifiers and file comparison, never for passwords, signatures or integrity against an attacker |
 | `curl-ssl-verifypeer-off` | 2 | `scripts/create_opnmgr_alias.php` (CLI, unused: no firewall has API keys). Firewalls are reached without depending on their certificate by design (3.81.x, see the in-app changelog); the SSH tunnel carries authenticity |
 | `unserialize-use` | 1 | `ai_reports.php` with `allowed_classes => false` |
@@ -200,7 +204,7 @@ origin (`security.tunnel_origin`, 3.115.0), is built and turned off until the ma
 
 The CI runner finds one more than a local run: `firewalls.php:1009` (`tainted-callable`, the paging count built from the
 same reviewed query as line 138; Semgrep's taint analysis has limits that depend on the machine). The baseline follows
-CI, which is the reference: 641 findings. The gate prints the lines of any new finding.
+CI, which is the reference: 641 findings then, 648 since 3.150.0 (five reviewed on 2026-12-30, listed above). The gate prints the lines of any new finding.
 
 A new finding fails CI. Fix it, or review it, record the outcome here and raise the baseline with
 `php scripts/ci/semgrep_gate.php --rules=<dir> --update`.

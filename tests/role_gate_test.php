@@ -43,7 +43,7 @@ check('php files were listed', $status === 0 && count($files) > 100, 'got ' . co
 $openToAllRoles = [
     'profile.php'               => 'a user editing their own profile and password',
     // twofactor_setup.php (a user enrolling or removing their own second factor) no longer writes itself: enable2FA()
-    // and disable2FA() moved to inc/twofactor_enrol.php, shared with portal/account.php. Behaviour: tests/twofactor_test.php.
+    // and disable2FA() moved to inc/twofactor_enrol.php. Behaviour: tests/twofactor_test.php.
     'verify2fa.php'             => 'completing sign-in; there is no role yet',
     'api/get_ai_settings.php'   => 'read; inserts a default row on first view',
     'api/get_map_locations.php' => 'read; caches geocoded coordinates',
@@ -118,7 +118,7 @@ $pinned = [
     'api/test_email.php'                         => ['require_permission(\'settings.manage\')'],
     'api/test_nginx.php'                         => ['require_permission(\'system.maintenance\')'],
     'api/toggle_alerts.php'                      => ['require_permission(\'settings.manage\')'],
-    'api/trigger_agent_update.php'               => ['requireAdmin()'],
+    'api/trigger_agent_update.php'               => ['require_permission(\'agent.update\', $firewall_id > 0 ? [\'firewall_id\' => $firewall_id] : [])'],
     'api/trigger_update.php'                     => ['require_permission(\'update.install\')'],
     'api/tunnel_connect.php'                     => ['agent-auth'],
     'api/tunnel_health_check.php'                => ['requireAdmin()'],
@@ -196,13 +196,6 @@ foreach (array_merge(array_keys($pinned), array_keys($openToAllRoles), array_key
 // $pinned cannot list them): their gate is pinned here, and must come before
 // the first call that changes state.
 $pinnedIndirect = [
-    // Customer portal account (msp.tenant_logins): a signed-in customer account only, then CSRF, before the
-    // inc/portal/account.php writers change that account's own password or second factor.
-    'portal/account.php' => [
-        'gates'  => ['customer_portal_require()'],
-        'writes' => ['portal_account_handle('],
-        'csrf'   => 'portal_account_handle(',
-    ],
     // Push a firewall's security profile from the dashboard (3.144.0): POST, CSRF, then security.profiles, template.approve and
     // template.apply, then the firewall's scope, before security_profile_push_firewall() plans and requests the push.
     'api/profile_push.php' => [
@@ -236,6 +229,52 @@ $pinnedIndirect = [
         'writes' => ['fg_save(', 'fg_delete(', 'fg_set_members('],
         'csrf'   => 'fg_save(',
     ],
+    // System backup > Recovery (backup.self, 3.150.0): administrators, then system.recovery, then CSRF, before off-host
+    // copy settings are saved, a sealed copy is made, or the instance is paused, resumed or takes the dispatch lease.
+    'manager_recovery.php' => [
+        'gates'  => ['requireAdmin()', 'require_permission(\'system.recovery\')'],
+        'writes' => ['offhost_save_settings(', 'offhost_run(', 'instance_set_paused(', 'instance_lease_acquire('],
+        'csrf'   => 'offhost_save_settings(',
+    ],
+    // Guided onboarding (docs/ONBOARDING.md): every request needs onboarding.manage, then a POST is CSRF-checked before
+    // onboarding_post() (inc/onboarding_page_actions.php) imports, applies, cancels, rolls back or saves a blueprint.
+    'onboarding.php' => [
+        'gates'  => ['require_permission(\'onboarding.manage\')'],
+        'writes' => ['onboarding_post('],
+        'csrf'   => 'onboarding_post(',
+    ],
+    // Circuits (circuits.inventory, docs/CIRCUITS.md): viewing needs circuit.view; a POST needs circuit.manage, then CSRF,
+    // before a circuit is created (circuits.php) or saved, linked, unlinked, retired or a dispute report kept (circuit.php).
+    'circuits.php' => [
+        'gates'  => ['require_permission(\'circuit.view\')', 'require_permission(\'circuit.manage\')'],
+        'writes' => ['circuit_save('],
+        'csrf'   => 'circuit_save(',
+    ],
+    'circuit.php' => [
+        'gates'  => ['require_permission(\'circuit.view\')', 'require_permission(\'circuit.manage\')'],
+        'writes' => ['circuit_save(', 'circuit_link_save(', 'circuit_link_remove(', 'circuit_set_active(', 'circuit_report_keep('],
+        'csrf'   => 'circuit_save(',
+    ],
+    // Lifecycle and capacity (lifecycle.capacity): firewall.view to look; a POST needs lifecycle.catalog for the
+    // installation-wide vendor catalog or lifecycle.manage for one firewall's entries, then CSRF, before any writer.
+    'lifecycle.php' => [
+        'gates'  => ['require_permission(\'firewall.view\')', 'require_permission(\'lifecycle.catalog\')', 'require_permission(\'lifecycle.manage\')'],
+        'writes' => ['lifecycle_catalog_add(', 'lifecycle_catalog_delete(', 'lifecycle_save_profile(', 'lifecycle_save_date(', 'lifecycle_delete_date('],
+        'csrf'   => 'lifecycle_catalog_add(',
+    ],
+    // Customer offboarding: administrators only (customer.offboard), then CSRF, before a legal hold, an export or a run.
+    'offboarding.php' => [
+        'gates'  => ['require_permission(\'customer.offboard\')'],
+        'writes' => ['offb_set_hold(', 'offb_export(', 'offb_run('],
+        'csrf'   => 'offb_set_hold(',
+    ],
+    // Security Center > Installation: administrators only (security.installation, a 403 for everyone else), then CSRF,
+    // before an installation posture exception is recorded or withdrawn or the cached posture is recomputed.
+    'security_installation.php' => [
+        'gates'  => ['if (!can(\'security.installation\')) exit', 'require_permission(\'security.installation\')'],
+        'writes' => ['installation_posture_exception_add(', 'installation_posture_exception_revoke(', 'installation_posture_result('],
+        'csrf'   => 'installation_posture_exception_add(',
+    ],
     // Single sign-on settings (security.sso): settings.manage, then CSRF, before any setting is saved or a link removed.
     'sso_settings.php' => [
         'gates'  => ['require_permission(\'settings.manage\')'],
@@ -256,12 +295,45 @@ $pinnedIndirect = [
         'writes' => ['sysupdate_run('],
         'csrf'   => 'sysupdate_run(',
     ],
+    // Configuration ownership (drift.ownership): viewing needs drift.view; every POST needs drift.acknowledge, then CSRF,
+    // before a classification, an exception, a draft revert or a reviewed adoption (which also checks drift.set_baseline)
+    // is recorded by inc/change_ownership.php. Nothing is sent to a firewall.
+    'config_ownership.php' => [
+        'gates'  => ['require_permission(\'drift.view\')', 'require_permission(\'drift.acknowledge\')'],
+        'writes' => ['own_classify(', 'own_exception_add(', 'own_exception_revoke(', 'own_adopt(', 'own_propose_revert('],
+        'csrf'   => 'own_classify(',
+    ],
+    // Change calendar (change.calendar): viewing needs change.view; a POST needs change.freeze (freezes and blackouts) or
+    // change.override (emergency overrides), both administrator-only, then CSRF, before inc/change_calendar.php writes.
+    'change_calendar.php' => [
+        'gates'  => ['require_permission(\'change.view\')', 'require_permission($need)'],
+        'writes' => ['cal_freeze_create(', 'cal_freeze_cancel(', 'cal_override_create(', 'cal_override_revoke('],
+        'csrf'   => 'cal_freeze_create(',
+    ],
     // Firewall rule editor (policy.rules_editor): planning a rule change creates a revision and a deployment in
     // inc/rules_editor.php; the page needs template.manage for GET and POST, and verifies CSRF before planning.
     'rules_edit.php' => [
         'gates'  => ['require_permission(\'template.manage\')'],
         'writes' => ['rules_editor_plan('],
         'csrf'   => 'rules_editor_plan(',
+    ],
+    // Rule lifecycle (docs/RULE_LIFECYCLE.md): every request needs rule.lifecycle.view (read and the redacted export);
+    // each POST action then needs its own capability ($actions: rule.metadata.manage records, rule.recertify decides and
+    // delegates reviews, rule.access.request plans temporary access, rule.access.approve approves, rejects and re-checks
+    // it), then CSRF, before inc/rule_lifecycle.php or inc/rule_access.php writes anything.
+    'rule_lifecycle.php' => [
+        'gates'  => ['require_permission(\'rule.lifecycle.view\')', 'require_permission($need)'],
+        'writes' => ['rlc_meta_save(', 'rlc_meta_renew(', 'rlc_meta_archive(', 'rlc_review_open(', 'rlc_review_delegate(', 'rlc_review_decide(',
+                     'rla_request(', 'rla_replan(', 'rla_withdraw(', 'rla_approve(', 'rla_recheck(', 'rla_plan_removal('],
+        'csrf'   => 'rlc_meta_save(',
+    ],
+    // Rule analysis (rules.analysis, rules.optimize): viewing needs config.search; every POST needs rules.optimize, then
+    // CSRF, before a finding is suppressed or a suppression withdrawn (inc/rule_optimization.php) or proposals become a
+    // draft plan (a revision and a deployment in the policy pipeline).
+    'rule_analysis.php' => [
+        'gates'  => ['require_permission(\'config.search\')', 'require_permission(\'rules.optimize\')'],
+        'writes' => ['rule_analysis_suppress(', 'rule_analysis_unsuppress(', 'rule_optimization_plan('],
+        'csrf'   => 'rule_analysis_suppress(',
     ],
 ];
 foreach ($pinnedIndirect as $rel => $want) {
@@ -323,8 +395,8 @@ check('analysis: a write hidden in a local function is found at its call',
     $shape("function w() { db()->prepare('INSERT INTO settings (name) VALUES (1)'); }\nw();"));
 check('analysis: a gate opening the block that writes passes',
     !$shape("if (\$_SERVER['REQUEST_METHOD'] === 'POST') { require_permission('x'); db()->prepare('UPDATE settings SET value = 1'); }"));
-check('analysis: the customer portal gate counts as a gate',
-    !$shape("customer_portal_require();\nqueue_firewall_command(1, 'x');"));
+check('analysis: the retired customer portal gate (3.150.0) is no longer a gate',
+    $shape("customer_portal_require();\nqueue_firewall_command(1, 'x');"));
 check('analysis: a deny-and-exit guard passes',
     !$shape("if (!can('x')) { http_response_code(403); exit; }\nexec('id');"));
 

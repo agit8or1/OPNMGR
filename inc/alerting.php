@@ -65,6 +65,16 @@ if (!defined('ALERT_TYPES')) {
         'security.known_exploited' => ['severity' => 'critical', 'label' => 'Known exploited vulnerability installed'],
         // integ.m0nitor: a finding received from a linked m0nitor (inc/integrations/m0nitor.php); severity follows the finding.
         'm0nitor.finding'        => ['severity' => 'warning',  'label' => 'm0nitor finding'],
+        // Rule lifecycle (inc/rule_lifecycle.php, migration 0097): a recertification reminder and its escalation, raised
+        // once each by cron/rule_lifecycle.php; temporary access that could not be confirmed revoked at expiry.
+        'rule.recert_due'        => ['severity' => 'warning',  'label' => 'Firewall rule review due'],
+        'rule.recert_overdue'    => ['severity' => 'critical', 'label' => 'Firewall rule review overdue'],
+        'rule.access_unresolved' => ['severity' => 'critical', 'label' => 'Temporary access not confirmed revoked'],
+        // 3.150.0 (circuits.inventory): a mapped WAN gateway down on every linked firewall that is still checking in.
+        // Opt-in; one incident per outage, a reconnect inside the hold-down keeps it (inc/circuits/incidents.php).
+        'circuit.outage'         => ['severity' => 'critical', 'label' => 'Probable carrier failure'],
+        // 3.150.0 (lifecycle.capacity): support, licence, warranty or end-of-life date approaching. Opt-in (days).
+        'lifecycle.expiring'     => ['severity' => 'warning',  'label' => 'Support, licence or end of life approaching'],
     ]);
 }
 

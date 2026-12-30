@@ -235,3 +235,27 @@ if (!function_exists('audit_log_agent')) {
         ]));
     }
 }
+
+if (!function_exists('audit_log_throttled')) {
+    /**
+     * Write an audit entry unless the same action with the same message from the same source address was written in
+     * the last $windowSeconds (3.150.0). For refusals an unauthenticated caller can repeat at will (refused enrolment
+     * tokens): the first of a burst is recorded, the repeats are not, so the log cannot be flooded. Returns whether a
+     * row was written.
+     */
+    function audit_log_throttled(string $action, int $windowSeconds, array $opts = []): bool {
+        $ip = $opts['source_ip'] ?? audit_client_ip();
+        try {
+            $q = db()->prepare('SELECT 1 FROM audit_log WHERE action = ? AND source_ip <=> ? AND message <=> ?
+                                   AND occurred_at > DATE_SUB(NOW(), INTERVAL ? SECOND) LIMIT 1');
+            $q->execute([$action, $ip, $opts['message'] ?? null, max(1, $windowSeconds)]);
+            if ($q->fetchColumn() !== false) {
+                return false;
+            }
+        } catch (Throwable $e) {
+            error_log('OPNMGR audit_log_throttled lookup failed for "' . $action . '": ' . $e->getMessage());
+        }
+        audit_log($action, ['source_ip' => $ip] + $opts);
+        return true;
+    }
+}

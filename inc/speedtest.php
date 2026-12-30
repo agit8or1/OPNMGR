@@ -376,7 +376,14 @@ if (!function_exists('speedtest_queue')) {
         if (!speedtest_agent_supported($fw)) {
             return ['ok' => false, 'error' => 'Speed tests need pfSense agent ' . SPEEDTEST_PFSENSE_MIN_AGENT . ' or later on this firewall', 'command_id' => 0];
         }
-        $q = queue_firewall_command($firewallId, speedtest_command_for($fw, $site), $description,
+        // 3.150.0: a firewall linked to a circuit is tested only with consent, inside its window, under its concurrency
+        // limit and monthly budget (inc/circuits/test_gate.php). Every scheduled and on-demand path comes through here.
+        require_once __DIR__ . '/circuits/test_gate.php';
+        $gate = circuit_test_gate($firewallId, null, speedtest_config($fw)['duration']);
+        if (!$gate['allowed']) {
+            return ['ok' => false, 'error' => $gate['reason'], 'command_id' => 0];
+        }
+        $q =queue_firewall_command($firewallId, speedtest_command_for($fw, $site), $description,
             ['is_raw' => false, 'action' => 'speedtest_run', 'risk' => 'LOW', 'command_type' => 'speedtest',
              'parameters' => $site !== null ? ['ookla_server' => $site] : []]);
         return ['ok' => $q['ok'], 'error' => $q['error'], 'command_id' => (int)$q['command_id']];

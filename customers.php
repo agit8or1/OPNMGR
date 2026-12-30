@@ -9,6 +9,7 @@
 require_once __DIR__ . '/inc/bootstrap.php';
 require_once __DIR__ . '/inc/customers.php';
 require_once __DIR__ . '/inc/window_updates.php';
+require_once __DIR__ . '/inc/offboarding.php';
 
 // Authorise BEFORE any output. inc/header.php was previously included first,
 // so the page shell was already on the wire by the time requireLogin() tried to
@@ -107,6 +108,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($firewall_count > 0) {
                 $message = '<div class="alert alert-danger">Cannot delete: ' . $firewall_count
                          . ' firewall(s) are assigned to this customer. Reassign them first.</div>';
+            } elseif (offb_customer_on_hold($customer_id)) {
+                // Legal hold (customer.offboard, inc/offboarding.php): retention overrides deletion.
+                $message = '<div class="alert alert-danger">Cannot delete: this customer is on legal hold.</div>';
             } else {
                 $customer = customer_get($customer_id);
                 db()->prepare('DELETE FROM customers WHERE id = ?')->execute([$customer_id]);

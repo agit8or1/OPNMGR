@@ -255,6 +255,17 @@ try {
     $lan_ip = !empty($lan_ip_raw) ? $lan_ip_raw : ($existing['lan_ip'] ?? '');
     $ipv6_address = !empty($ipv6_raw) ? $ipv6_raw : ($existing['ipv6_address'] ?? '');
 
+    // 3.150.0 (circuits): keep public WAN address changes for the ISP dashboard and dispute reports. Best effort: a
+    // missing table (before migration 0098) or any error never affects the check-in.
+    if (!empty($wan_ip_raw) && !empty($existing['wan_ip']) && $wan_ip_raw !== $existing['wan_ip']) {
+        try {
+            db()->prepare('INSERT INTO firewall_wan_ip_events (firewall_id, old_ip, new_ip) VALUES (?, ?, ?)')
+                ->execute([$firewall_id, $existing['wan_ip'], $wan_ip_raw]);
+        } catch (Throwable $e) {
+            error_log('OPNMGR: WAN address change not recorded: ' . $e->getMessage());
+        }
+    }
+
     if (empty($opnsense_version)) {
         $opnsense_version = $existing['version'] ?? '';
     }
@@ -713,9 +724,17 @@ try {
     
 
     
-    // Check for queued custom commands
-    // Update agent only processes commands marked for update agent
-    if ($agent_type === 'update') {
+    // Only the active, unpaused instance hands out queued work (3.150.0, inc/instance_control.php): a restored copy
+    // starts paused, so the commands and proxy requests in its restored queue stay pending until an administrator
+    // has reconciled them and resumed it.
+    require_once __DIR__ . '/inc/instance_control.php';
+    $dispatch = instance_dispatch_allowed('agent_commands');
+    $queued_commands = [];
+    $pending_requests = [];
+    if (!$dispatch['ok']) {
+        error_log("Agent checkin for firewall $firewall_id: queued work held - " . $dispatch['reason']);
+    } elseif ($agent_type === 'update') {
+        // Update agent only processes commands marked for update agent
         $queued_commands = checkQueuedCommandsForUpdateAgent($firewall_id);
     } else {
         $queued_commands = checkQueuedCommands($firewall_id);
@@ -724,11 +743,13 @@ try {
         $response['queued_commands'] = $queued_commands;
         error_log("Agent checkin for firewall $firewall_id: Sending " . count($queued_commands) . " queued command(s)");
     }
-    
+
     // Check for pending proxy requests
-    $stmt = db()->prepare('SELECT id, tunnel_port, client_id, method, path, headers, body FROM request_queue WHERE firewall_id = ? AND status = "pending" ORDER BY created_at ASC LIMIT 10');
-    $stmt->execute([$firewall_id]);
-    $pending_requests = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    if ($dispatch['ok']) {
+        $stmt = db()->prepare('SELECT id, tunnel_port, client_id, method, path, headers, body FROM request_queue WHERE firewall_id = ? AND status = "pending" ORDER BY created_at ASC LIMIT 10');
+        $stmt->execute([$firewall_id]);
+        $pending_requests = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
     // Rows queued before the proxy stopped storing them may still hold an operator's manager session cookie or CSRF
     // token; those never leave the manager (inc/request_queue.php).
     require_once __DIR__ . '/inc/request_queue.php';

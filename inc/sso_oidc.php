@@ -37,6 +37,7 @@
 require_once __DIR__ . '/integrations/http.php';
 require_once __DIR__ . '/secrets.php';
 require_once __DIR__ . '/brute_force_protection.php';
+require_once __DIR__ . '/staff_roles.php';
 
 if (!defined('OPNMGR_ROLES_FOR_SSO')) {
     define('OPNMGR_ROLES_FOR_SSO', ['admin', 'technician', 'readonly']);
@@ -715,15 +716,19 @@ if (!function_exists('sso_oidc_begin')) {
             }
         }
 
-        // Staff accounts only (msp.tenant_logins): a customer account is never found here, so it is never signed in,
-        // linked by e-mail or changed by role sync.
-        $s = db()->prepare("SELECT * FROM users WHERE oidc_link_key = ? AND role <> 'customer'");
+        // Staff accounts only (3.150.0): an identity linked to a retired ('customer') or unknown-role account is refused
+        // outright, never signed in, never re-linked or provisioned as someone else and never changed by role sync.
+        require_once __DIR__ . '/sso_accounts.php';
+        $s = db()->prepare('SELECT * FROM users WHERE oidc_link_key = ?');
         $s->execute([$key]);
-        $user = $s->fetch(PDO::FETCH_ASSOC) ?: null;
+        [$user, $retired] = sso_linked_staff_account($s, $email, $emailOk, 'oidc');
+        if ($retired) {
+            return $no('no_account', 'no account is linked to this identity');
+        }
         $via = 'linked';
 
         if ($user === null && $cfg['link_by_email'] && $emailOk) {
-            $s = db()->prepare("SELECT * FROM users WHERE LOWER(email) = ? AND role <> 'customer'");
+            $s = db()->prepare('SELECT * FROM users WHERE LOWER(email) = ? AND role IN (' . sso_staff_roles_sql() . ')');
             $s->execute([$email]);
             $rows = $s->fetchAll(PDO::FETCH_ASSOC);
             if (count($rows) > 1) {
@@ -753,7 +758,7 @@ if (!function_exists('sso_oidc_begin')) {
 
         if ($user === null && $cfg['auto_provision']) {
             $role = sso_oidc_map_role($c, (string)$cfg['role_claim'], $cfg['role_map']) ?? ($cfg['default_role'] !== '' ? $cfg['default_role'] : null);
-            if ($role === null) {
+            if (!opnmgr_is_staff_role($role)) {
                 return $no('no_account', 'auto-provisioning found no role for this identity');
             }
             $user = sso_oidc_provision($c, $issuer, $sub, $key, $role, $emailOk ? $email : null);
@@ -769,7 +774,7 @@ if (!function_exists('sso_oidc_begin')) {
 
         if ($cfg['role_sync'] && $via !== 'provisioned') {
             $mapped = sso_oidc_map_role($c, (string)$cfg['role_claim'], $cfg['role_map']);
-            if ($mapped !== null && $mapped !== $user['role']) {
+            if (opnmgr_is_staff_role($mapped) && $mapped !== $user['role']) {
                 db()->prepare('UPDATE users SET role = ? WHERE id = ?')->execute([$mapped, $user['id']]);
                 audit_log('auth.sso.role_sync', ['success' => true, 'object_type' => 'user', 'object_id' => (string)$user['id'],
                     'user_id' => (int)$user['id'], 'username' => (string)$user['username'],
@@ -845,9 +850,9 @@ if (!function_exists('sso_oidc_begin')) {
      */
     function sso_oidc_local_login_permitted(array $user, ?array $cfg = null): bool
     {
-        // Administrators keep local sign-in as the break-glass path; customer accounts (msp.tenant_logins) have only
-        // local sign-in, as single sign-on is for staff.
-        if (in_array($user['role'] ?? '', ['admin', 'customer'], true)) {
+        // Administrators keep local sign-in as the break-glass path. (A non-staff account never gets this far: login()
+        // refuses it first.)
+        if (($user['role'] ?? '') === 'admin') {
             return true;
         }
         $cfg ??= sso_oidc_config();

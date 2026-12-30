@@ -27,6 +27,7 @@
 
 require_once __DIR__ . '/adapters.php';
 require_once __DIR__ . '/config_model.php';
+require_once __DIR__ . '/../providers/registry.php';
 
 const PLATFORM_FAMILIES = ['opnsense', 'pfsense'];
 
@@ -486,12 +487,19 @@ if (!function_exists('platform_action_verdict')) {
      * Whether a structured action can be queued for a firewall, and the shell
      * for it on that platform.
      *
-     * @return array{ok:bool, error:string, command:string}
+     * @return array{ok:bool, error:string, command:string, category?:string}
      */
     function platform_action_verdict(array $fw, string $action, array $validatedParams): array {
         $cap = platform_action_capability($action);
         if ($cap === null) {
             return ['ok' => false, 'error' => "Action {$action} is not mapped to a capability", 'command' => ''];
+        }
+        // Provider registry (provider-contract/1): unknown or conflicting family, unsupported action, agent too old.
+        if (!in_array($action, ['policy_confirm', 'policy_rollback'], true)) {
+            $gate = provider_gate($fw, ['action' => $action, 'is_raw' => 0]);
+            if ($gate !== null) {
+                return ['ok' => false, 'error' => $gate->message, 'command' => '', 'category' => $gate->category->value];
+            }
         }
         $allow = platform_capability_allows($fw, $cap);
         if (!$allow['allowed']) {
@@ -521,7 +529,7 @@ if (!function_exists('platform_delivery_verdict')) {
      *
      * @param array $fw  firewall row
      * @param array $cmd firewall_commands row (command, action, is_raw)
-     * @return array{deliver:bool, reason:string}
+     * @return array{deliver:bool, reason:string, category?:string}
      */
     function platform_delivery_verdict(array $fw, array $cmd): array {
         $adapter = platform_adapter($fw);
@@ -547,6 +555,14 @@ if (!function_exists('platform_delivery_verdict')) {
         // rollback, refusing the rollback would leave an unverified change.
         if (in_array($action, ['policy_confirm', 'policy_rollback'], true)) {
             return ['deliver' => true, 'reason' => ''];
+        }
+        // Provider registry (provider-contract/1), in front of the capability gate. Runs at queueing
+        // (queue_firewall_command) and at delivery (agent_checkin), so a row queued before an agent was downgraded, or
+        // before this gate existed, is judged again on the firewall as it is now.
+        $gate = provider_gate($fw, $cmd);
+        if ($gate !== null) {
+            return ['deliver' => false, 'reason' => 'Not delivered (' . $gate->category->value . '): ' . $gate->message,
+                    'category' => $gate->category->value];
         }
         if ($capability === null) {
             return ['deliver' => false, 'reason' => "Not delivered: action {$action} is not mapped to a platform capability."];

@@ -100,11 +100,17 @@ $targets = [
     'firewall_block_daily'   => ['day', $days],
     'firewall_block_sources' => ['day', $days],
     'firewall_block_ports'   => ['day', $days],
+    // Rule usage intervals (rules.usage, 0096): kept 400 days at least, so a 365-day window stays answerable.
+    'rule_usage_intervals'    => ['period_end', max(400, $eventDays)],
+    'rule_usage_unattributed' => ['day', max(400, $eventDays)],
     // Customer probe results (3.81.0): a row per check per minute per probe.
     'customer_probe_results' => ['observed_at', telemetry_setting('customer_check_result_retention_days', 14, 1)],
     // Gateway and VPN transitions: the last event of each object is its current state for reports.
     'firewall_gateway_events' => ['occurred_at', $eventDays, 'firewall_id, gateway_name'],
     'firewall_vpn_events'     => ['occurred_at', $eventDays, 'firewall_id, vpn_type, name'],
+    // 3.150.0 circuits: address changes like transitions (the newest per firewall is kept); test decisions as telemetry.
+    'firewall_wan_ip_events'  => ['observed_at', $eventDays, 'firewall_id'],
+    'circuit_test_log'        => ['decided_at', $days],
 ];
 
 printf("Telemetry retention: %d days   Log retention: %d days   Event retention: %d days   Mode: %s\n\n",

@@ -43,6 +43,8 @@ require_once __DIR__ . '/../backup_storage.php';
 require_once __DIR__ . '/../config_drift.php';
 require_once __DIR__ . '/../fleet_updates.php';
 require_once __DIR__ . '/../scope.php';
+require_once __DIR__ . '/../change_calendar.php';
+require_once __DIR__ . '/../change_ownership.php';
 
 if (!function_exists('policy_setting')) {
     function policy_setting(string $name, string $default): string {
@@ -452,10 +454,14 @@ if (!function_exists('policy_deployment_approve')) {
      * Approve the concrete plans of a deployment. Only targets whose plan is
      * approvable are bound; blocked and skipped targets are left as they are.
      */
-    function policy_deployment_approve(int $deploymentId): array {
+    function policy_deployment_approve(int $deploymentId, bool $accessGrant = false): array {
+        if (!$accessGrant && ($locked = policy_access_lock_refusal($deploymentId, 'approve'))) { return $locked; }   // inc/policy/access_lock.php
         $dep = policy_deployment_get($deploymentId);
         if (!$dep || $dep['status'] !== 'planned') {
             return ['ok' => false, 'error' => 'Only a planned deployment can be approved', 'approved' => 0];
+        }
+        if ($stale = own_approval_precheck($dep)) {   // 3.150.0: an unplanned local edit since planning voids the plan
+            return $stale;
         }
         $rev = policy_revision_get((int)$dep['revision_id']);
         if (!$rev || !$rev['integrity_ok'] || $rev['status'] !== 'published') {
@@ -498,7 +504,11 @@ if (!function_exists('policy_deployment_approve')) {
 
 if (!function_exists('policy_deployment_execute')) {
     /** Start an approved deployment; the reconciler carries it forward. */
-    function policy_deployment_execute(int $deploymentId): array {
+    function policy_deployment_execute(int $deploymentId, bool $accessGrant = false): array {
+        if (!$accessGrant && ($locked = policy_access_lock_refusal($deploymentId, 'start'))) { return $locked; }
+        if ($frozen = cal_gate_refusal($deploymentId, time(), 'started')) {   // 3.150.0: freezes; maintenance never permits
+            return $frozen;
+        }
         $stmt = db()->prepare('UPDATE policy_deployments SET status = "running", started_at = NOW() WHERE id = ? AND status = "approved"');
         $stmt->execute([$deploymentId]);
         if ($stmt->rowCount() === 0) {
@@ -517,6 +527,7 @@ if (!function_exists('policy_deployment_schedule')) {
      * policy_scheduled_step() runs policy_deployment_execute() with all its checks.
      */
     function policy_deployment_schedule(int $deploymentId, ?string $when): array {
+        if ($locked = policy_access_lock_refusal($deploymentId, 'schedule')) { return $locked; }
         $dep = policy_deployment_get($deploymentId);
         if (!$dep || $dep['status'] !== 'approved') {
             return ['ok' => false, 'error' => 'Only an approved deployment can be scheduled'];
@@ -533,6 +544,9 @@ if (!function_exists('policy_deployment_schedule')) {
         }
         if ($ts < time() + 60 || $ts > time() + 30 * 86400) {
             return ['ok' => false, 'error' => 'Choose a time between one minute and 30 days from now'];
+        }
+        if ($frozen = cal_gate_refusal($deploymentId, $ts, 'scheduled')) {
+            return $frozen;
         }
         $at = date('Y-m-d H:i:00', $ts);
         db()->prepare('UPDATE policy_deployments SET scheduled_for = ?, scheduled_by = ?, schedule_backup_requested_at = NULL WHERE id = ?')

@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.148.8.
+-- Generated from the reference installation for OPNManager v3.150.0.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -539,6 +539,26 @@ CREATE TABLE IF NOT EXISTS `bulk_operations` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `change_freezes` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `kind` enum('freeze','blackout') NOT NULL DEFAULT 'freeze',
+  `scope` enum('fleet','customer','site','firewall') NOT NULL,
+  `scope_id` int(11) DEFAULT NULL COMMENT 'NULL for fleet',
+  `starts_at` datetime NOT NULL,
+  `ends_at` datetime NOT NULL,
+  `reason` varchar(255) NOT NULL,
+  `created_by_user_id` int(11) DEFAULT NULL,
+  `created_by_username` varchar(64) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `cancelled_at` datetime DEFAULT NULL,
+  `cancelled_by` varchar(64) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_cf_time` (`starts_at`,`ends_at`),
+  KEY `idx_cf_scope` (`scope`,`scope_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE IF NOT EXISTS `change_log` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `version` varchar(20) NOT NULL,
@@ -557,6 +577,22 @@ CREATE TABLE IF NOT EXISTS `change_log` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `change_overrides` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `deployment_id` int(11) NOT NULL,
+  `reason` varchar(512) NOT NULL,
+  `expires_at` datetime NOT NULL,
+  `created_by_user_id` int(11) DEFAULT NULL,
+  `created_by_username` varchar(64) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `revoked_at` datetime DEFAULT NULL,
+  `revoked_by` varchar(64) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_co_dep` (`deployment_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE IF NOT EXISTS `changelog_entries` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `version` varchar(20) NOT NULL,
@@ -571,6 +607,100 @@ CREATE TABLE IF NOT EXISTS `changelog_entries` (
   KEY `idx_date` (`release_date`),
   KEY `idx_published` (`is_published`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `circuit_links` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `circuit_id` int(11) NOT NULL,
+  `firewall_id` int(11) NOT NULL,
+  `wan_interface` varchar(64) DEFAULT NULL,
+  `gateway_name` varchar(64) DEFAULT NULL COMMENT 'firewall_gateways.name; carrier failures need it',
+  `role` enum('primary','backup') NOT NULL DEFAULT 'primary',
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_circuit_link` (`circuit_id`,`firewall_id`),
+  KEY `idx_link_firewall` (`firewall_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `circuit_reports` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `circuit_id` int(11) NOT NULL,
+  `customer_id` int(11) NOT NULL,
+  `timezone` varchar(64) NOT NULL,
+  `period_start` int(10) unsigned NOT NULL,
+  `period_end` int(10) unsigned NOT NULL,
+  `html_path` varchar(512) NOT NULL,
+  `html_sha256` char(64) NOT NULL,
+  `csv_path` varchar(512) NOT NULL,
+  `csv_sha256` char(64) NOT NULL,
+  `snapshot_sha256` char(64) NOT NULL,
+  `breach` tinyint(1) DEFAULT NULL COMMENT '1 breach, 0 met, NULL no SLA or not measurable',
+  `generated_by` varchar(64) DEFAULT NULL,
+  `generated_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_cr_circuit` (`circuit_id`,`generated_at`),
+  KEY `idx_cr_customer` (`customer_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `circuit_test_log` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `circuit_id` int(11) NOT NULL,
+  `firewall_id` int(11) NOT NULL,
+  `verdict` enum('allowed','refused') NOT NULL,
+  `reason` varchar(255) NOT NULL,
+  `estimated_mb` decimal(12,2) DEFAULT NULL,
+  `used_mb` decimal(12,2) DEFAULT NULL COMMENT 'Budget used this local month before the decision',
+  `decided_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_ctl_circuit` (`circuit_id`,`decided_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `circuits` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `customer_id` int(11) NOT NULL,
+  `site_id` int(11) DEFAULT NULL,
+  `name` varchar(120) NOT NULL,
+  `provider` varchar(120) NOT NULL,
+  `account_ref` varchar(120) DEFAULT NULL COMMENT 'Provider account or circuit reference (not a credential)',
+  `contact_name` varchar(120) DEFAULT NULL,
+  `contact_phone` varchar(50) DEFAULT NULL,
+  `contact_email` varchar(190) DEFAULT NULL,
+  `plan_down_mbps` int(11) DEFAULT NULL,
+  `plan_up_mbps` int(11) DEFAULT NULL,
+  `monthly_cost` decimal(12,2) DEFAULT NULL,
+  `currency` char(3) DEFAULT NULL,
+  `contract_start` date DEFAULT NULL,
+  `contract_end` date DEFAULT NULL,
+  `sla_availability_pct` decimal(7,4) DEFAULT NULL COMMENT 'Contracted availability, e.g. 99.9000; NULL = no SLA recorded',
+  `sla_window` enum('month','quarter','year') NOT NULL DEFAULT 'month',
+  `sla_min_outage_minutes` int(11) NOT NULL DEFAULT 0 COMMENT 'Outages shorter than this are excluded by the contract',
+  `sla_exclusions` text DEFAULT NULL COMMENT 'Contract exclusion wording, printed in dispute reports',
+  `test_consent` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Customer agreed to bandwidth tests on this circuit',
+  `test_window_start` time DEFAULT NULL COMMENT 'Local (site time zone) start of the allowed test window',
+  `test_window_end` time DEFAULT NULL,
+  `test_window_days` varchar(32) DEFAULT NULL COMMENT 'Comma-separated day numbers, 0=Sunday; NULL = every day',
+  `test_max_concurrent` tinyint(4) NOT NULL DEFAULT 1 COMMENT 'Speed tests in flight at once across this circuit''s firewalls',
+  `test_budget_mb` int(11) NOT NULL DEFAULT 0 COMMENT 'Monthly data budget for tests in MB; 0 = no tests',
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `notes` text DEFAULT NULL,
+  `outage_down_since` datetime DEFAULT NULL COMMENT 'Probable carrier failure first seen (incident state)',
+  `outage_clear_since` datetime DEFAULT NULL COMMENT 'Recovered at; the incident resolves after the hold-down',
+  `outage_flaps` int(11) NOT NULL DEFAULT 0 COMMENT 'Reconnects inside the hold-down of the current outage',
+  `created_by` varchar(64) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NULL DEFAULT NULL ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_circuit_customer` (`customer_id`),
+  KEY `idx_circuit_site` (`site_id`),
+  KEY `idx_circuit_provider` (`provider`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
@@ -612,6 +742,32 @@ CREATE TABLE IF NOT EXISTS `config_drift` (
   KEY `idx_status` (`status`),
   KEY `idx_first_detected` (`first_detected_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Current drift state per firewall; one row per firewall';
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `config_ownership_decisions` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `firewall_id` int(11) NOT NULL,
+  `action` enum('classify','exception','adopt','revert_proposal') NOT NULL,
+  `classification` enum('planned','local_emergency','accepted_exception','unexpected','unresolved') DEFAULT NULL,
+  `path` varchar(255) DEFAULT NULL COMMENT 'Config path (prefix for an exception); NULL = whole config',
+  `diff_hash` char(64) DEFAULT NULL COMMENT 'sha256 of path|change|from|to: a new change to the path is a new difference',
+  `baseline_id` int(11) DEFAULT NULL COMMENT 'Baseline the difference was measured against (or the new one, for adopt)',
+  `observed_backup_id` int(11) DEFAULT NULL COMMENT 'Backup the difference was observed in',
+  `owner` varchar(128) DEFAULT NULL,
+  `reason` varchar(512) NOT NULL,
+  `expires_at` datetime DEFAULT NULL COMMENT 'Required for an exception',
+  `detail_json` mediumtext DEFAULT NULL COMMENT 'Reviewed differences, or the draft revert operations (no secrets)',
+  `status` enum('active','draft','superseded','revoked') NOT NULL DEFAULT 'active',
+  `created_by_user_id` int(11) DEFAULT NULL,
+  `created_by_username` varchar(64) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `revoked_at` datetime DEFAULT NULL,
+  `revoked_by` varchar(64) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_cod_fw` (`firewall_id`,`status`),
+  KEY `idx_cod_hash` (`diff_hash`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
@@ -1036,6 +1192,12 @@ CREATE TABLE IF NOT EXISTS `customers` (
   `maintenance_window_days` varchar(32) DEFAULT NULL COMMENT 'Comma-separated day numbers, 0=Sunday',
   `window_auto_update` tinyint(1) DEFAULT NULL COMMENT 'Install available updates automatically in the maintenance window (NULL = off)',
   `window_auto_reboot` tinyint(1) DEFAULT NULL COMMENT 'Reboot in the window when an automatic update requires it (NULL = no)',
+  `legal_hold` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Blocks deletion of the customer, its firewalls and backups',
+  `legal_hold_reason` varchar(255) DEFAULT NULL,
+  `legal_hold_set_by` varchar(64) DEFAULT NULL,
+  `legal_hold_set_at` datetime DEFAULT NULL,
+  `offboarded_at` datetime DEFAULT NULL COMMENT 'Set by the offboarding workflow; history is kept',
+  `offboarded_by` varchar(64) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `name` (`name`),
   KEY `idx_customers_name` (`name`),
@@ -1600,6 +1762,21 @@ CREATE TABLE IF NOT EXISTS `firewall_latency` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `firewall_lifecycle` (
+  `firewall_id` int(11) NOT NULL,
+  `vendor` varchar(80) DEFAULT NULL,
+  `model` varchar(120) DEFAULT NULL,
+  `serial_ref` varchar(120) DEFAULT NULL,
+  `state_table_max` int(11) DEFAULT NULL COMMENT 'Configured pf state limit, for the state table forecast',
+  `vpn_tunnel_max` int(11) DEFAULT NULL COMMENT 'Tunnels the hardware or licence is sized for',
+  `notes` text DEFAULT NULL,
+  `updated_by` varchar(64) DEFAULT NULL,
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`firewall_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE IF NOT EXISTS `firewall_package_updates` (
   `firewall_id` int(11) NOT NULL,
   `name` varchar(80) NOT NULL,
@@ -1850,6 +2027,18 @@ CREATE TABLE IF NOT EXISTS `firewall_wan_interfaces` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `firewall_wan_ip_events` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `firewall_id` int(11) NOT NULL,
+  `old_ip` varchar(45) DEFAULT NULL,
+  `new_ip` varchar(45) NOT NULL,
+  `observed_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_wanip_fw` (`firewall_id`,`observed_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE IF NOT EXISTS `firewalls` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `hostname` varchar(128) NOT NULL,
@@ -1987,6 +2176,9 @@ CREATE TABLE IF NOT EXISTS `firewalls` (
   `vulns_checked_at` datetime DEFAULT NULL,
   `window_auto_update` tinyint(1) DEFAULT NULL COMMENT 'NULL = inherit from the site, then the customer',
   `window_auto_reboot` tinyint(1) DEFAULT NULL COMMENT 'NULL = inherit from the site, then the customer',
+  `agent_disabled_at` datetime DEFAULT NULL COMMENT 'Agent requests are refused (offboarding); NULL = enabled',
+  `agent_disabled_reason` varchar(255) DEFAULT NULL,
+  `upstream_provider` varchar(100) DEFAULT NULL COMMENT 'Staff-entered WAN provider label; groups one upstream outage across sites of one customer (display only)',
   PRIMARY KEY (`id`),
   UNIQUE KEY `hardware_id` (`hardware_id`),
   UNIQUE KEY `uuid` (`uuid`),
@@ -2038,6 +2230,25 @@ CREATE TABLE IF NOT EXISTS `global_settings` (
   `updated_at` datetime DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
   UNIQUE KEY `setting_key` (`setting_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `installation_posture_exceptions` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `check_id` varchar(64) NOT NULL,
+  `scope` varchar(64) NOT NULL DEFAULT 'installation',
+  `reason` varchar(500) NOT NULL,
+  `owner` varchar(64) NOT NULL,
+  `expires_at` datetime NOT NULL,
+  `created_by` varchar(64) NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `revoked_at` datetime DEFAULT NULL,
+  `revoked_by` varchar(64) DEFAULT NULL,
+  `revoke_reason` varchar(255) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_ipe_check` (`check_id`,`scope`),
+  KEY `idx_ipe_expires` (`expires_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -2278,6 +2489,41 @@ CREATE TABLE IF NOT EXISTS `ip_reputation` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `lifecycle_catalog` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `kind` enum('firmware_eol','hardware_eol') NOT NULL,
+  `platform_family` varchar(16) DEFAULT NULL COMMENT 'opnsense | pfsense; firmware entries',
+  `version_prefix` varchar(32) DEFAULT NULL COMMENT 'Firmware series, e.g. 25.1 (matches 25.1 and 25.1.x)',
+  `model` varchar(120) DEFAULT NULL COMMENT 'Hardware model; hardware entries',
+  `ends_on` date NOT NULL,
+  `source_ref` varchar(255) NOT NULL,
+  `source_date` date NOT NULL,
+  `entered_by` varchar(64) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_lc_kind` (`kind`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `lifecycle_dates` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `firewall_id` int(11) NOT NULL,
+  `kind` enum('support','license','warranty','firmware_eol','hardware_eol') NOT NULL,
+  `ends_on` date NOT NULL,
+  `source_ref` varchar(255) NOT NULL COMMENT 'Where the date comes from: contract, invoice, vendor document title or URL',
+  `source_date` date NOT NULL COMMENT 'When that source was checked',
+  `is_override` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Manual override: wins over a catalog entry',
+  `note` varchar(255) DEFAULT NULL,
+  `updated_by` varchar(64) DEFAULT NULL,
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_lifecycle_kind` (`firewall_id`,`kind`),
+  KEY `idx_lifecycle_ends` (`ends_on`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE IF NOT EXISTS `log_analysis_results` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `report_id` int(11) NOT NULL,
@@ -2396,6 +2642,111 @@ CREATE TABLE IF NOT EXISTS `maintenance_windows` (
   KEY `idx_scope` (`scope`,`scope_id`),
   KEY `idx_window` (`starts_at`,`ends_at`),
   KEY `idx_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `manager_instance_lease` (
+  `lease_name` varchar(32) NOT NULL,
+  `holder_id` varchar(64) NOT NULL,
+  `holder_host` varchar(128) NOT NULL DEFAULT '',
+  `acquired_at` datetime NOT NULL,
+  `renewed_at` datetime NOT NULL,
+  `expires_at` datetime NOT NULL,
+  PRIMARY KEY (`lease_name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `offboarding_runs` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `customer_id` int(11) NOT NULL COMMENT 'Kept after the customer row is gone, for the record',
+  `customer_name` varchar(255) NOT NULL,
+  `reason` varchar(500) NOT NULL,
+  `status` enum('completed','partial') NOT NULL,
+  `receipt_json` mediumtext NOT NULL COMMENT 'Every step and its result; no secrets',
+  `run_by_user_id` int(11) DEFAULT NULL,
+  `run_by_username` varchar(64) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_offb_customer` (`customer_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `onboarding_batches` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `source` enum('csv','inventory') NOT NULL,
+  `content_sha256` char(64) NOT NULL,
+  `filename` varchar(255) DEFAULT NULL COMMENT 'Label only; never used as a path',
+  `status` enum('draft','applied','cancelled','rolled_back') NOT NULL DEFAULT 'draft',
+  `row_count` int(11) NOT NULL DEFAULT 0,
+  `blueprint_id` int(11) DEFAULT NULL,
+  `summary_json` text DEFAULT NULL,
+  `created_by_user_id` int(11) DEFAULT NULL,
+  `created_by_username` varchar(64) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `applied_at` datetime DEFAULT NULL,
+  `applied_by` varchar(64) DEFAULT NULL,
+  `cancelled_at` datetime DEFAULT NULL,
+  `cancelled_by` varchar(64) DEFAULT NULL,
+  `cancel_reason` varchar(255) DEFAULT NULL,
+  `rolled_back_at` datetime DEFAULT NULL,
+  `rolled_back_by` varchar(64) DEFAULT NULL,
+  `rollback_json` mediumtext DEFAULT NULL COMMENT 'What the rollback undid and what it kept, with reasons',
+  PRIMARY KEY (`id`),
+  KEY `idx_ob_hash` (`content_sha256`),
+  KEY `idx_ob_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `onboarding_blueprints` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `name` varchar(100) NOT NULL,
+  `customer_id` int(11) DEFAULT NULL COMMENT 'NULL = usable for every customer (unrestricted staff only)',
+  `description` varchar(255) NOT NULL DEFAULT '',
+  `addressing` varchar(100) DEFAULT NULL COMMENT 'LAN subnet template, e.g. 10.20.{site_index}.0/24',
+  `exceptions_json` text DEFAULT NULL COMMENT 'Service exceptions: [{name, protocol, port, source}]',
+  `created_by_username` varchar(64) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NULL DEFAULT NULL ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_ob_blueprint` (`customer_id`,`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `onboarding_rows` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `batch_id` int(11) NOT NULL,
+  `line_no` int(11) NOT NULL,
+  `input_json` text NOT NULL COMMENT 'The validated input fields (no credential columns are ever accepted)',
+  `customer_name` varchar(255) DEFAULT NULL,
+  `customer_id` int(11) DEFAULT NULL,
+  `customer_created` tinyint(1) NOT NULL DEFAULT 0 COMMENT '1 when this batch created the customer',
+  `site_name` varchar(255) DEFAULT NULL,
+  `site_id` int(11) DEFAULT NULL,
+  `site_created` tinyint(1) NOT NULL DEFAULT 0 COMMENT '1 when this batch created the site',
+  `firewall_id` int(11) DEFAULT NULL,
+  `identity` varchar(160) DEFAULT NULL COMMENT 'Durable identity used for deduplication (hw:, fw:, host:)',
+  `group_id` int(11) DEFAULT NULL,
+  `group_added` tinyint(1) NOT NULL DEFAULT 0 COMMENT '1 when this batch added the firewall to the group',
+  `assignment_made` tinyint(1) NOT NULL DEFAULT 0 COMMENT '1 when this batch assigned the firewall',
+  `previous_customer_id` int(11) DEFAULT NULL,
+  `previous_site_id` int(11) DEFAULT NULL,
+  `timezone` varchar(64) DEFAULT NULL,
+  `lan_subnet` varchar(43) DEFAULT NULL,
+  `circuit_json` text DEFAULT NULL,
+  `status` enum('valid','invalid','duplicate','conflict','applied','unchanged','cancelled','rolled_back') NOT NULL DEFAULT 'valid',
+  `messages_json` text DEFAULT NULL,
+  `baseline_json` text DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_obr_batch` (`batch_id`),
+  KEY `idx_obr_firewall` (`firewall_id`),
+  KEY `idx_obr_customer` (`customer_id`),
+  CONSTRAINT `fk_obr_batch` FOREIGN KEY (`batch_id`) REFERENCES `onboarding_batches` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -2774,7 +3125,7 @@ CREATE TABLE IF NOT EXISTS `reports` (
   `snapshot_json` longtext NOT NULL COMMENT 'Metric snapshot and provenance used to build the report',
   `snapshot_sha256` char(64) NOT NULL,
   `ai_status` enum('none','ok','failed','discarded') NOT NULL DEFAULT 'none',
-  `portal_published_at` timestamp NULL DEFAULT NULL COMMENT 'When staff published this report to the customer portal; NULL = not shown to customer logins',
+  `portal_published_at` timestamp NULL DEFAULT NULL COMMENT 'Retired 3.150.0 (customer portal removed): always NULL; kept so a rollback to 3.149.x still runs',
   PRIMARY KEY (`id`),
   KEY `idx_customer` (`customer_id`,`generated_at`),
   KEY `idx_generated` (`generated_at`),
@@ -2808,6 +3159,253 @@ CREATE TABLE IF NOT EXISTS `request_queue` (
   KEY `idx_firewall_status` (`firewall_id`,`status`),
   KEY `idx_client_id` (`client_id`),
   CONSTRAINT `request_queue_ibfk_1` FOREIGN KEY (`firewall_id`) REFERENCES `firewalls` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `rule_access_grants` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `firewall_id` int(11) NOT NULL,
+  `customer_id` int(11) DEFAULT NULL,
+  `requested_by` varchar(64) NOT NULL,
+  `requested_scope` varchar(255) NOT NULL DEFAULT 'all' COMMENT 'Requester customer scope at request time',
+  `requested_at` datetime NOT NULL,
+  `timezone` varchar(64) NOT NULL,
+  `starts_local` varchar(32) NOT NULL COMMENT 'As entered, in timezone',
+  `starts_epoch` bigint(20) NOT NULL,
+  `ends_epoch` bigint(20) NOT NULL,
+  `duration_minutes` int(11) NOT NULL,
+  `rule_spec` text NOT NULL COMMENT 'JSON: interface, protocol, source, destination, port',
+  `reason` varchar(1000) NOT NULL,
+  `customer_authorization` varchar(1000) NOT NULL,
+  `ticket_link_id` bigint(20) DEFAULT NULL,
+  `ticket_ref` varchar(64) DEFAULT NULL,
+  `ticket_url` varchar(500) DEFAULT NULL,
+  `template_id` int(11) DEFAULT NULL,
+  `revision_id` int(11) DEFAULT NULL,
+  `content_hash` char(64) DEFAULT NULL,
+  `activation_deployment_id` int(11) DEFAULT NULL,
+  `reversion_deployment_id` int(11) DEFAULT NULL,
+  `base_backup_id` int(11) DEFAULT NULL,
+  `base_fingerprint` char(64) DEFAULT NULL,
+  `activation_plan_hash` char(64) DEFAULT NULL,
+  `activation_changes` text DEFAULT NULL COMMENT 'JSON: expected activation diff',
+  `reversion_changes` text DEFAULT NULL COMMENT 'JSON: expected reversion diff (planned on the projected configuration)',
+  `reversion_plan_hash` char(64) DEFAULT NULL,
+  `binding_hash` char(64) DEFAULT NULL,
+  `approval_hash` char(64) DEFAULT NULL COMMENT 'binding_hash as approved; any later difference refuses automatic action',
+  `approved_by` varchar(64) DEFAULT NULL,
+  `approved_at` datetime DEFAULT NULL,
+  `status` enum('requested','scheduled','activating','active','reverting','revoked','unresolved','activation_failed','rejected','cancelled') NOT NULL DEFAULT 'requested',
+  `activation_backup_requested_at` datetime DEFAULT NULL,
+  `expiry_backup_requested_at` datetime DEFAULT NULL,
+  `active_backup_id` int(11) DEFAULT NULL,
+  `active_digest` char(64) DEFAULT NULL COMMENT 'Digest of the rules outside this grant after activation',
+  `rule_fingerprint` char(64) DEFAULT NULL COMMENT 'The granted rule as read back after activation',
+  `post_check_at` datetime DEFAULT NULL,
+  `post_check_detail` varchar(500) DEFAULT NULL,
+  `unresolved_code` varchar(32) DEFAULT NULL,
+  `unresolved_reason` varchar(500) DEFAULT NULL,
+  `escalated_at` datetime DEFAULT NULL,
+  `incident_id` bigint(20) DEFAULT NULL,
+  `revoked_confirmed_backup_id` int(11) DEFAULT NULL,
+  `revoked_at` datetime DEFAULT NULL,
+  `detail` varchar(500) DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_status` (`status`,`starts_epoch`,`ends_epoch`),
+  KEY `idx_fw` (`firewall_id`),
+  KEY `idx_customer` (`customer_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `rule_analysis_suppressions` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `firewall_id` int(11) NOT NULL,
+  `finding_id` char(20) NOT NULL,
+  `finding_type` varchar(32) NOT NULL,
+  `owner` varchar(100) NOT NULL,
+  `reason` varchar(500) NOT NULL,
+  `review_at` date NOT NULL,
+  `expires_at` date NOT NULL,
+  `created_by` varchar(64) NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `withdrawn_at` datetime DEFAULT NULL,
+  `withdrawn_by` varchar(64) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_ras_fw` (`firewall_id`,`finding_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `rule_counter_state` (
+  `firewall_id` int(11) NOT NULL,
+  `rule_key` varchar(80) NOT NULL,
+  `packets` bigint(20) unsigned NOT NULL DEFAULT 0,
+  `bytes` bigint(20) unsigned DEFAULT NULL,
+  `sampled_at` datetime NOT NULL,
+  `ruleset_loaded_at` datetime DEFAULT NULL,
+  `boot_id` varchar(64) DEFAULT NULL,
+  `segment_no` int(10) unsigned NOT NULL DEFAULT 1,
+  PRIMARY KEY (`firewall_id`,`rule_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `rule_metadata` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `firewall_id` int(11) NOT NULL,
+  `customer_id` int(11) DEFAULT NULL COMMENT 'Firewall customer when recorded; scope is always re-read from firewalls',
+  `rule_kind` enum('filter','port_forward','outbound_nat','one_to_one_nat') NOT NULL,
+  `rule_ref` varchar(80) NOT NULL COMMENT 'OPNsense uuid or tracker:N (pfSense)',
+  `section` enum('mvc','legacy') NOT NULL DEFAULT 'legacy',
+  `rule_label` varchar(255) NOT NULL DEFAULT '' COMMENT 'Last observed description or summary',
+  `rule_fingerprint` char(64) DEFAULT NULL COMMENT 'sha256 of the rule as last observed',
+  `owner_user_id` int(11) DEFAULT NULL,
+  `justification` text DEFAULT NULL,
+  `ticket_link_id` bigint(20) DEFAULT NULL COMMENT 'integration_ticket_links.id (ClientSt0r ticket), same customer',
+  `ticket_ref` varchar(64) DEFAULT NULL,
+  `ticket_url` varchar(500) DEFAULT NULL,
+  `customer_authorization` text DEFAULT NULL COMMENT 'Who at the customer authorised the rule, and how',
+  `approver_user_id` int(11) DEFAULT NULL,
+  `approved_at` datetime DEFAULT NULL,
+  `review_interval_days` int(11) NOT NULL DEFAULT 180,
+  `review_due_on` date DEFAULT NULL,
+  `expires_on` date DEFAULT NULL,
+  `renewal_note` varchar(500) DEFAULT NULL,
+  `renewed_at` datetime DEFAULT NULL,
+  `renewed_by` varchar(64) DEFAULT NULL,
+  `notify` tinyint(1) NOT NULL DEFAULT 1 COMMENT 'Reminders and escalations raise incidents (alert policy mutes still apply)',
+  `status` enum('active','missing','archived') NOT NULL DEFAULT 'active',
+  `last_seen_at` datetime DEFAULT NULL,
+  `last_seen_backup_id` int(11) DEFAULT NULL,
+  `last_observed_backup_id` int(11) DEFAULT NULL,
+  `missing_since` datetime DEFAULT NULL,
+  `created_by` varchar(64) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_by` varchar(64) DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_rule` (`firewall_id`,`rule_kind`,`rule_ref`),
+  KEY `idx_customer` (`customer_id`),
+  KEY `idx_due` (`status`,`review_due_on`),
+  KEY `idx_owner` (`owner_user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `rule_metadata_history` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `metadata_id` int(11) NOT NULL,
+  `firewall_id` int(11) NOT NULL,
+  `event` varchar(32) NOT NULL,
+  `source` enum('user','config_revision','deployment','system') NOT NULL DEFAULT 'user',
+  `detail` varchar(1000) DEFAULT NULL,
+  `backup_id` int(11) DEFAULT NULL,
+  `deployment_id` int(11) DEFAULT NULL,
+  `actor` varchar(64) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_meta` (`metadata_id`,`id`),
+  KEY `idx_fw` (`firewall_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `rule_optimization_plans` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `firewall_id` int(11) NOT NULL,
+  `kind` enum('disable','delete') NOT NULL,
+  `backup_id` int(11) DEFAULT NULL,
+  `revision_id` int(11) DEFAULT NULL,
+  `deployment_id` int(11) DEFAULT NULL,
+  `rules_json` mediumtext NOT NULL COMMENT 'Per rule: ref, section, finding id and type, outcome',
+  `summary_json` mediumtext DEFAULT NULL COMMENT 'Reduction estimate with its denominator, exceptions, recovery plan',
+  `created_by` varchar(64) NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_rop_fw` (`firewall_id`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `rule_reviews` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `metadata_id` int(11) NOT NULL,
+  `firewall_id` int(11) NOT NULL,
+  `customer_id` int(11) DEFAULT NULL,
+  `reason` enum('periodic','expiry','manual') NOT NULL DEFAULT 'periodic',
+  `due_on` date NOT NULL,
+  `status` enum('pending','decided','cancelled') NOT NULL DEFAULT 'pending',
+  `open_key` int(11) DEFAULT NULL COMMENT 'metadata_id while pending (one open review per rule); NULL once closed',
+  `delegated_to` int(11) DEFAULT NULL COMMENT 'users.id of the delegated reviewer',
+  `delegated_by` varchar(64) DEFAULT NULL,
+  `delegated_at` datetime DEFAULT NULL,
+  `reminder_sent_at` datetime DEFAULT NULL,
+  `reminder_incident_id` bigint(20) DEFAULT NULL,
+  `escalated_at` datetime DEFAULT NULL,
+  `escalation_incident_id` bigint(20) DEFAULT NULL,
+  `notify_note` varchar(255) DEFAULT NULL,
+  `decision` enum('keep','change','remove') DEFAULT NULL,
+  `decision_note` varchar(1000) DEFAULT NULL,
+  `decided_by` varchar(64) DEFAULT NULL,
+  `decided_at` datetime DEFAULT NULL,
+  `plan_deployment_id` int(11) DEFAULT NULL COMMENT 'Planned (unapproved) removal deployment',
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_open` (`open_key`),
+  KEY `idx_customer` (`customer_id`,`status`,`due_on`),
+  KEY `idx_meta` (`metadata_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `rule_usage_intervals` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `firewall_id` int(11) NOT NULL,
+  `rule_key` varchar(80) NOT NULL,
+  `revision` char(16) DEFAULT NULL COMMENT 'What the rule matched (inc/rule_usage.php rule_usage_revision); NULL when not in the newest backup',
+  `segment_no` int(10) unsigned NOT NULL DEFAULT 1,
+  `period_start` datetime NOT NULL,
+  `period_end` datetime NOT NULL,
+  `packets` bigint(20) unsigned NOT NULL DEFAULT 0,
+  `bytes` bigint(20) unsigned DEFAULT NULL,
+  `evidence` enum('exact','lower_bound') NOT NULL,
+  `reset_reason` varchar(32) DEFAULT NULL,
+  `first_hit_at` datetime DEFAULT NULL COMMENT 'End of the first sample interval in which the counter grew (at or before)',
+  `last_hit_at` datetime DEFAULT NULL,
+  `source` varchar(16) NOT NULL DEFAULT 'pf_counters',
+  PRIMARY KEY (`id`),
+  KEY `idx_rui_rule` (`firewall_id`,`rule_key`,`period_end`),
+  KEY `idx_rui_end` (`period_end`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `rule_usage_sources` (
+  `firewall_id` int(11) NOT NULL,
+  `last_report_at` datetime DEFAULT NULL,
+  `source` varchar(16) DEFAULT NULL,
+  `boot_id` varchar(64) DEFAULT NULL,
+  `ruleset_loaded_at` datetime DEFAULT NULL,
+  `rules_reported` int(10) unsigned NOT NULL DEFAULT 0,
+  `rules_attributed` int(10) unsigned NOT NULL DEFAULT 0,
+  `revisions_backup_id` int(11) DEFAULT NULL,
+  `revisions_json` mediumtext DEFAULT NULL,
+  PRIMARY KEY (`firewall_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `rule_usage_unattributed` (
+  `firewall_id` int(11) NOT NULL,
+  `day` date NOT NULL,
+  `label` varchar(80) NOT NULL,
+  `reason` varchar(32) NOT NULL,
+  `reports` int(10) unsigned NOT NULL DEFAULT 0,
+  `last_packets` bigint(20) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`firewall_id`,`day`,`label`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -3363,7 +3961,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `timezone` varchar(50) DEFAULT 'America/Chicago',
   `alert_levels` set('info','warning','critical') DEFAULT 'warning,critical',
   `twofa_secret` varchar(32) DEFAULT NULL,
-  `role` enum('admin','technician','readonly','customer') NOT NULL DEFAULT 'technician' COMMENT 'admin (full), technician (operations), readonly (view only): MSP staff. customer: one customer''s portal only',
+  `role` enum('admin','technician','readonly','customer') NOT NULL DEFAULT 'technician' COMMENT 'admin (full), technician (operations), readonly (view only): MSP staff, the only roles that sign in. customer: retired in 3.150.0 (old portal accounts, cannot sign in)',
   `created_at` timestamp NULL DEFAULT current_timestamp(),
   `totp_secret` text DEFAULT NULL,
   `first_name` varchar(100) DEFAULT NULL,
@@ -3379,7 +3977,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `oidc_subject` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL COMMENT 'OIDC sub claim of the linked identity',
   `oidc_link_key` char(64) DEFAULT NULL COMMENT 'SHA-256 of issuer and subject, unique per provider identity',
   `oidc_linked_at` datetime DEFAULT NULL COMMENT 'When the OIDC link was recorded',
-  `customer_id` int(11) DEFAULT NULL COMMENT 'The one customer a customer-role account belongs to; NULL for staff (a customer account without one cannot sign in)',
+  `customer_id` int(11) DEFAULT NULL COMMENT 'Retired 3.150.0: the customer an old customer portal account belonged to (history only); NULL for staff',
   PRIMARY KEY (`id`),
   UNIQUE KEY `username` (`username`),
   UNIQUE KEY `uq_users_oidc_link` (`oidc_link_key`),
@@ -3906,6 +4504,7 @@ INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `s
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('fleet_update_dispatch', 'Drives running update campaigns: retries held targets, auto-progresses rings, completes campaigns.', 'Every 5 minutes', 'active', '1', NULL, NULL, 'cron/fleet_update_dispatch.php', '5', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('integration_dispatch', 'Routes outbox events, fires escalations and delivers to integration destinations.', 'Every minute', 'active', '1', NULL, NULL, 'cron/integration_dispatch.php', '1', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('integration_poll', 'Polls ticketing destinations for status changes and prunes integration history.', 'Every 5 minutes', 'active', '1', NULL, NULL, 'cron/integration_poll.php', '5', NULL, NULL, NULL);
+INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('manager_offhost_copy', 'Encrypted off-host copy of this installation\'s backup (database, .env, keys) to the configured destination, sealed to an off-host public key; keeps the configured number of copies. Does nothing until configured on System backup > Recovery.', 'Daily at 02:30', 'active', '1', NULL, NULL, 'cron/manager_offhost_copy.php', '1440', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('monitor_agent_health', 'Marks firewalls offline and reports stuck commands.', 'Every 5 minutes', 'active', '1', NULL, NULL, 'scripts/monitor_agent_health.php', '5', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('nginx_tunnel_cleanup', 'Removes nginx proxy configs for finished sessions.', 'Every 5 minutes', 'active', '1', NULL, NULL, 'scripts/manage_nginx_tunnel_proxy.php', '5', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('nightly_backups', 'Configuration backup, second pass.', 'Daily at 02:00', 'active', '1', NULL, NULL, 'cron/nightly_backups.php', '1440', NULL, NULL, NULL);
@@ -3916,6 +4515,7 @@ INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `s
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('prune_telemetry', 'Applies retention to the telemetry and system log tables.', 'Daily at 03:45', 'active', '1', NULL, NULL, 'cron/prune_telemetry.php', '1440', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('report_prune', 'Deletes generated reports past the retention setting.', 'Daily at 03:30', 'active', '1', NULL, NULL, 'cron/report_prune.php', '1440', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('report_run', 'Queues due report schedules, builds queued reports, sends deliveries. Does nothing for schedules/delivery until enabled.', 'Every 10 minutes', 'active', '1', NULL, NULL, 'cron/report_run.php', '10', NULL, NULL, NULL);
+INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('rule_lifecycle', 'Rule lifecycle: recertification reminders and escalation (once each), observed rule changes, temporary access activation and pre-approved reversion with post-checks; unresolved access is escalated, never extended.', 'Every 2 minutes', 'active', '1', NULL, NULL, 'cron/rule_lifecycle.php', '2', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('run_auto_scans', 'Runs AI security scans for firewalls that enabled them.', 'Daily at 02:00', 'active', '1', NULL, NULL, 'scripts/run_auto_scans.php', '1440', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('schedule_speedtest', 'Queues speedtests that are due per firewall interval.', 'Hourly', 'active', '1', NULL, NULL, 'api/schedule_speedtest.php', '60', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('security_feed_refresh', 'Security Center: refreshes enabled threat-intelligence feeds that are due; a failed, empty or malformed refresh never replaces the last-known-good dataset.', 'Every 15 minutes', 'active', '1', NULL, NULL, 'cron/security_feed_refresh.php', '15', NULL, NULL, NULL);
@@ -4088,4 +4688,12 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0087_e
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0088_m0nitor_connector.sql', '9eef3480f5da2903221386417f3af441bee73195b2baf3decc1921039ce72af5');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0089_customer_logins.sql', 'e1d415fd0b188011a915bb87cc671dbe59ceaab69e5f1312934da1e2add73fa7');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0090_sso_saml_ldap.sql', '5818783fc00554b0bf70c260e06a3455d0974476f6c6833cf17b7080ee0973b5');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0091_installation_posture.sql', '8e18854ec0bfb9b0a806b37cf995fabdbbc36f44eac47a3c0acf7cef12be2dff');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0092_retire_customer_portal.sql', 'ded5e14207c5b318c3df7bf890495cf07a40b0547402ab70b98bc3907b1baf4c');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0094_manager_recovery.sql', '1c3c74a3854c2e46e60aa6e678caa1164c8aca9c548070b2d244f620467660f9');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0095_onboarding_offboarding.sql', '1407a28f6c7c11ba87dfb00b3689ea02a08502c3c0310c1897912e790205de88');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0096_rule_intelligence.sql', 'c41cfb48332ce30c59478dad51ef874a26cd3b625e32ba0609283d26e395e4a2');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0097_rule_lifecycle.sql', '5bbf75e0b93b9b28aba083bb8c5b37e97a8baf41cbdf6bd099b5b51364a56abd');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0098_circuits_lifecycle.sql', '988d2ae8b5768585c7ae4d163d7ecbdf9e254712219a42b528c42e93eeafff90');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0099_incident_timeline_change_ownership.sql', '322f8240c20dd062f56607c60778fb0eddb91484d370a4c1e7a690ddc016592f');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

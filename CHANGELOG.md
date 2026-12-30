@@ -6,6 +6,39 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.150.0
+**Released**: Unreleased | **Agent**: v1.9.9 | **pfSense agent**: v1.0.8
+
+### Removed
+- **Customer portal and customer logins.** OPNManager is for MSP staff only; there is no option to re-enable customer sign-in. Migration 0092 disables customer-role accounts (rows kept for audit history), revokes their API tokens and single sign-on links, withdraws portal-published reports and deletes the customer login settings. Customer records, staff customer scope, reports and ClientSt0r are unchanged. See docs/CUSTOMER_PORTAL.md and docs/UPGRADING.md (rollback notes).
+
+### Security
+- Validate restore inputs before preparing or cleaning a rehearsal database. Restrict archive reads, backup retention and evidence output to their intended files.
+- Restrict report download names and content types, prevent caching and sniffing, and escape markup in JSON exports. Use SHA-256 for report and rule form IDs. Run Git directly for trust review and fail when the changed files cannot be listed.
+- Every request re-reads the signed-in role and ends any non-staff session. Sign-in, single sign-on and API tokens refuse retired and unknown roles with the generic error; an unknown session role gets no capabilities (it used to fall back to read-only). Old portal URLs answer 404.
+
+- Manual agent updates (firewall page and Bulk operations) follow the agent rollout stage; outside it only an administrator can override, with an audited reason. Technicians can update within the stage on firewalls in their scope. Bulk agent updates on pfSense use the pfSense installer.
+- The audit log also records refusals by administrator-only pages, refused enrolment tokens (reason and source address only) and each manager update.
+
+### Added
+- Security Center > Installation (administrators only): 36 read-only health checks of this manager, unknown where a fact cannot be observed, scoped exceptions with owner and expiry (migration 0091), redacted JSON export and print view. Nothing is sent anywhere.
+- Onboarding and offboarding: Fleet > Onboarding (CSV or unassigned firewalls; dry run with validation, conflict flags, access and blueprint previews and a first-day report; apply, cancel, roll back; credential columns refused) and Fleet > Offboarding (administrators: dependency preview, legal hold, consented export without secrets, one confirmed run that drains queued work, revokes tokens, links, integrations and mappings and disables agent access; receipt and audit entry). Migration 0095.
+- Recovering OPNManager itself: System backup > Recovery (readiness: schema and code, settings present, key fingerprints, decrypt self-test, queue, backup age, off-host status; no values); optional daily off-host copies encrypted to a key kept off the host; restores start paused until an administrator resumes; only one instance sharing a database dispatches (lease); `scripts/manager_restore_rehearsal.php`; docs/MANAGER_RECOVERY.md. Migration 0094.
+- Incident timeline, configuration ownership (three-way drift classification, reviewed adoption, expiring exceptions, draft reverts) and a change calendar where freezes block policy deployments unless an administrator records an audited emergency override; maintenance windows only mute notifications. Migration 0099.
+- Rule lifecycle: per-rule owner, justification, ticket reference, review date and expiry; recertification queue with one reminder and one escalation; temporary access with activation and pre-approved reversion approved together and rechecked at expiry (never silently extended). Migration 0097.
+- Rule analysis per firewall from its newest backup (duplicate, shadowed, conflicting, redundant and broad rules, unused aliases, alias dependencies, each with proof and uncertainty) and Preview Optimization, which plans disabling through the normal approval. Rule usage counters are stored and shown on the manager side; no released agent reports them yet. Migration 0096 (docs/RULE_ANALYSIS.md).
+- Circuits: internet circuit inventory, ISP dashboard with classified outages, SLA availability and ISP dispute reports (HTML, CSV), optional outage incidents, and consent, window and budget limits for speed tests on linked firewalls. Migration 0098 (docs/CIRCUITS.md).
+- Lifecycle dates (support, licence, warranty, end of life) with optional alerts, and capacity forecasts that say when data is insufficient. Migration 0098 (docs/LIFECYCLE_CAPACITY.md).
+- Public security evidence: `security/trust-v1.json` and docs/OUTBOUND_CONNECTIONS.md, SECURITY_EVIDENCE.md, SECURITY_ARCHITECTURE.md, UPDATE_TRUST.md, HARDENING.md, SECURITY_CLAIMS.md, RELEASE_VERIFICATION.md. CI checks evidence drift, new external hosts and security-relevant changes without a trust review.
+- Releases also carry a source archive, a CycloneDX SBOM per archive and, on published releases, build-provenance and SBOM attestations.
+- Provider registry (provider-contract/1) for the OPNsense and pfSense agents: unknown or conflicting families, actions outside the contract and agents too old for an action are refused at queueing and at check-in. Per-action capability matrix (Capabilities page, firewall card, `GET /api/v1/capabilities`, docs/CAPABILITY_MATRIX.md) for OPNsense, pfSense CE and pfSense Plus separately. Normalised configuration snapshot from stored backups, labelled with backup time. The rules viewer explains each rule's position.
+- Tests: agent update trust, a trust-boundary suite with simulated agents, and an end-to-end read-only slice on OPNsense and pfSense fixtures.
+
+### Changed
+- README security summary and SECURITY.md reconciled with the code; overstated claims narrowed (docs/SECURITY_CLAIMS.md).
+
+---
+
 ## Version 3.149.1
 **Released**: December 29, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.8
 

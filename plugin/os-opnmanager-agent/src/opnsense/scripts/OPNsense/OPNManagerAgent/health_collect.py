@@ -719,6 +719,63 @@ def collect_blocks():
     return result
 
 
+# --- per-rule counters (manager roadmap rules.usage) --------------------------------------------------------------
+# Written and tested with the manager (tests/rule_usage_test.php); NOT released: no agent version carries it yet.
+# Every loaded pf rule with its cumulative packets and bytes since the rule set was loaded. A rule is identified by
+# what pf itself carries: "ridentifier <n>" (a tracker), a label that is a uuid, or otherwise only the label. The
+# manager attributes a plain label only when it proves exactly one rule; it never guesses.
+
+RIDENT_RE = re.compile(r"\bridentifier\s+(\d{1,20})\b")
+UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+BOOTTIME_RE = re.compile(r"\bsec\s*=\s*(\d+)")   # "{ sec = 1765000000, usec = 0 } ..."; not usec
+_boot = {}   # boot time read once per run (cp_time())
+RULE_LABEL_RE = re.compile(r'label "([^"]{1,128})"')
+
+
+def parse_rule_counters(text):
+    """pfctl -vvsr output -> [{tracker|uuid|label: value, packets, bytes}], summed per identity."""
+    totals = {}
+    current = None
+    for line in (text or "").splitlines():
+        if line.startswith("@"):
+            current = None
+            rid = RIDENT_RE.search(line)
+            lab = RULE_LABEL_RE.search(line)
+            if rid:
+                current = ("tracker", rid.group(1))
+            elif lab and UUID_RE.match(lab.group(1)):
+                current = ("uuid", lab.group(1).lower())
+            elif lab:
+                current = ("label", lab.group(1))
+            continue
+        if current is not None:
+            c = COUNTER_RE.search(line)
+            if c:
+                t = totals.setdefault(current, [0, 0])
+                t[0] += int(c.group(1))
+                t[1] += int(c.group(2))
+                current = None
+    return [{kind: value, "packets": t[0], "bytes": t[1]} for (kind, value), t in totals.items()][:5000]
+
+
+def collect_rule_counters():
+    """Counters of every loaded rule, with the run they belong to (boot time, rule set load time); None when unknown."""
+    import time
+    out = run(["/sbin/pfctl", "-vvsr"], timeout=20)
+    if out is None:
+        return None
+    boot = _boot.get("time")
+    if boot is None:
+        m = BOOTTIME_RE.search(run(["/sbin/sysctl", "-n", "kern.boottime"]) or "")
+        boot = int(m.group(1)) if m else None
+    try:
+        loaded = int(os.stat(RULES_DEBUG).st_mtime)
+    except OSError:
+        loaded = None
+    return {"source": "pf_counters", "agent_time": int(time.time()), "boot_time": boot, "ruleset_loaded_at": loaded,
+            "counter_bits": 64, "rules": parse_rule_counters(out)}
+
+
 # --- CPU utilisation, DNS health, package updates (agent 1.9.3) --------------------------------------------------
 
 AGENT_STATE_DIR = os.environ.get("OPNMGR_AGENT_STATE_DIR") or "/var/db/opnmanager_agent"   # override: tests only
@@ -750,9 +807,17 @@ def _write_json(path, value):
 
 def cp_time():
     """kern.cp_time: cumulative ticks user, nice, system, interrupt, idle (all CPUs)."""
-    out = run(["/sbin/sysctl", "-n", "kern.cp_time"])
-    parts = [int(x) for x in (out or "").split() if x.isdigit()]
-    return parts if len(parts) == 5 else None
+    # The boot time comes with the same call, for collect_rule_counters() later in this run (no extra process).
+    out = run(["/sbin/sysctl", "-n", "kern.boottime", "kern.cp_time"])
+    ticks = None
+    for line in (out or "").splitlines():
+        m = BOOTTIME_RE.search(line)
+        if m:
+            _boot["time"] = int(m.group(1))
+        parts = line.split()
+        if len(parts) == 5 and all(x.isdigit() for x in parts):
+            ticks = [int(x) for x in parts]
+    return ticks
 
 
 def cpu_busy_percent(prev, cur):
@@ -1235,6 +1300,7 @@ def main():
         ("packages", collect_packages),
         ("vulns", collect_vulns),
         ("routes", collect_routes),
+        ("rule_counters", collect_rule_counters),
     ):
         try:
             value = collector()

@@ -110,6 +110,7 @@ A method a path does not take answers `405` with `Allow`.
 | `GET /commands` | `command.view` | command history of firewalls in scope, newest first: action, description, parameters, risk, status, times, who queued it, whether a result exists; filters `firewall_id`, `status`; paginated |
 | `GET /commands/{id}` | `command.view` | one command |
 | `GET /actions` | `command.view` | the agent actions the API can queue, with each one's risk, the capability it needs and whether the user holds it, and its parameters; plus the service allow-list |
+| `GET /capabilities` | `platform.view` | the capability matrix (`docs/CAPABILITY_MATRIX.md`): every action graded per target (OPNsense, pfSense CE, pfSense Plus) with implementation, evidence, evidence date and source, required permission and write policy; filters `target`, `family`, `level`, `evidence`, `implementation`. Repository evidence, the same for every caller; the run-time gates still decide each command |
 
 Customers and sites are the organisational record: contact person, e-mail, phone, addresses and notes are not returned.
 Commands never carry their shell text or their output (they can hold addresses and configuration excerpts); a raw shell

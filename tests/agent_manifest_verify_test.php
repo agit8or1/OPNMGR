@@ -11,6 +11,12 @@
  *   3. agent_checkin.php: agents that verify (update_verify = manifest-v1) are given the release key and offered only
  *      updates the manifest covers; agents that do not (1.9.4 and older) keep the update command, which now also
  *      pins the key through the new installer; a manager without a signing key keeps the old behaviour.
+ *   4. Further refusals on both sides (manifest_verify.py and verify_release_manifest()): size mismatch, unknown
+ *      format or algorithm, missing signature, truncated package, the pfSense package in place of the OPNsense one,
+ *      an old manifest (documented: no expiry is enforced; replay cannot downgrade), and no downgrade offer at check-in.
+ *   5. The project release records, through scripts/sign_agent_release.php as .github/workflows/release.yml runs it,
+ *      with a disposable Ed25519 key: both platforms sign and verify, SHA256SUMS checks out, and wrong platform,
+ *      truncated package, tampered record and wrong signer are refused.
  *
  *   tests/lib/make_test_db.sh && DB_NAME=opnsense_fw_test php tests/agent_manifest_verify_test.php
  *
@@ -343,5 +349,171 @@ T::ok(empty($j['agent_update_available']) && !empty($j['agent_update_held']), 'o
 $j = $checkin([]);
 T::ok(!empty($j['agent_update_available']), 'and an agent that does not verify is unaffected');
 putenv('OPNMGR_RELEASE_SIGNING_KEY=' . base64_encode($releaseSk));
+
+// ===========================================================================
+T::group('4. further refusals, on both sides (manifest_verify.py on the firewall, verify_release_manifest() on the manager)');
+
+// Signed and internally consistent, but the size the signer recorded is not the downloaded size.
+$m4 = $manifest;
+$m4['artifacts']['plugins/' . agent_package_name($version)]['size'] += 1;
+mv_write_manifest($work . '/wrong_size.json', $m4, $releaseSk);
+[$rc, , $err] = mv_verify($work . '/wrong_size.json', $pin, $older, $version, $pkgPath, $instPath);
+T::ok($rc === 1 && str_contains($err, 'package size differs'), 'a package whose size differs from the signed size is refused: ' . trim($err));
+
+// A manifest format this verifier does not know, an envelope naming another algorithm, an envelope without a signature.
+$m5 = $manifest;
+$m5['manifest_version'] = 2;
+mv_write_manifest($work . '/format2.json', $m5, $releaseSk);
+[$rc, , $err] = mv_verify($work . '/format2.json', $pin, $older, $version, $pkgPath, $instPath);
+T::ok($rc === 1 && str_contains($err, 'unknown format'), 'a correctly signed manifest of an unknown format is refused: ' . trim($err));
+$e = json_decode((string)file_get_contents($downloads . '/manifest.json'), true);
+$e['algorithm'] = 'RSA';
+file_put_contents($work . '/algo.json', json_encode($e));
+[$rc, , $err] = mv_verify($work . '/algo.json', $pin, $older, $version, $pkgPath, $instPath);
+T::ok($rc === 1 && str_contains($err, 'unsupported signature algorithm'), 'an envelope naming another algorithm is refused');
+$e = json_decode((string)file_get_contents($downloads . '/manifest.json'), true);
+unset($e['signature']);
+file_put_contents($work . '/nosig.json', json_encode($e));
+[$rc, , $err] = mv_verify($work . '/nosig.json', $pin, $older, $version, $pkgPath, $instPath);
+T::ok($rc === 1 && str_contains($err, 'incomplete'), 'an envelope without a signature is refused');
+
+// Truncated download (what a broken transfer leaves).
+file_put_contents($work . '/pkg_truncated.tar.gz', substr((string)file_get_contents($pkgPath), 0, intdiv((int)filesize($pkgPath), 2)));
+[$rc, , $err] = mv_verify($downloads . '/manifest.json', $pin, $older, $version, $work . '/pkg_truncated.tar.gz', $instPath);
+T::ok($rc === 1 && str_contains($err, 'package checksum mismatch'), 'a truncated package is refused');
+
+// Wrong platform: the pfSense agent package offered where the OPNsense one is expected.
+[$rc, , $err] = mv_run(['sh', TEST_ROOT . '/scripts/build_pfsense_agent_package.sh'], ['OUT_DIR' => $work . '/build']);
+$pfPkg = glob($work . '/build/opnmgr-agent-pfsense-*.tar.gz')[0] ?? '';
+T::ok($rc === 0 && $pfPkg !== '', 'precondition: the pfSense agent package builds ' . trim($err));
+[$rc, , $err] = mv_verify($downloads . '/manifest.json', $pin, $older, $version, $pfPkg, $instPath);
+T::ok($rc === 1 && str_contains($err, 'package checksum mismatch'), 'the pfSense package in place of the OPNsense package is refused');
+$m6 = ['manifest_version' => 1, 'generated_at' => gmdate('c'), 'artifacts' => [
+    'pfsense/' . basename($pfPkg) => ['path' => 'downloads/pfsense/' . basename($pfPkg), 'sha256' => hash_file('sha256', $pfPkg),
+                                       'size' => filesize($pfPkg), 'version' => $version],
+    'plugins/install_opnmanager_agent.sh' => $manifest['artifacts']['plugins/install_opnmanager_agent.sh']]];
+mv_write_manifest($work . '/pf_only.json', $m6, $releaseSk);
+[$rc, , $err] = mv_verify($work . '/pf_only.json', $pin, $older, $version, $pfPkg, $instPath);
+T::ok($rc === 1 && str_contains($err, 'does not list plugins/os-opnmanager-agent-'),
+      'a signed manifest that vouches only for a pfSense package does not vouch for an OPNsense update: ' . trim($err));
+
+// Freshness. The manifest carries generated_at but no expiry, and neither verifier checks its age: an old, correctly
+// signed manifest still verifies (documented, not a pass for freshness). What an old manifest cannot do is move an
+// agent backwards: the running version, not the manifest, sets the floor.
+$m7 = $manifest;
+$m7['generated_at'] = '2000-01-01T00:00:00+00:00';
+mv_write_manifest($work . '/old.json', $m7, $releaseSk);
+[$rc, , $err] = mv_verify($work . '/old.json', $pin, $older, $version, $pkgPath, $instPath);
+T::ok($rc === 0, 'documented behaviour: a manifest generated in 2000 still verifies (no expiry is enforced) ' . trim($err));
+[$rc, , $err] = mv_verify($work . '/old.json', $pin, $newer, $version, $pkgPath, $instPath);
+T::ok($rc === 1 && str_contains($err, 'downgrade refused'), 'but replaying it to an agent that is already newer is a refused downgrade');
+
+// The manager side of the same checks.
+$env = json_decode((string)file_get_contents($downloads . '/manifest.json'), true);
+$v = verify_release_manifest($env, $releasePk);
+T::ok($v['ok'] && isset($v['manifest']['artifacts']['plugins/' . agent_package_name($version)]), 'verify_release_manifest(): the published manifest verifies against the manager key');
+$v = verify_release_manifest($env, base64_encode(sodium_crypto_sign_publickey(sodium_crypto_sign_keypair())));
+T::ok(!$v['ok'] && str_contains($v['error'], 'unexpected key'), 'verify_release_manifest(): refused against another expected key');
+$v = verify_release_manifest(json_decode((string)file_get_contents($work . '/other_key.json'), true), $releasePk);
+T::ok(!$v['ok'] && str_contains($v['error'], 'unexpected key'), 'verify_release_manifest(): a manifest re-signed by another key is refused');
+$t2 = $env;
+$t2['manifest'] = str_replace('"manifest_version":1', '"manifest_version":1 ', $t2['manifest']);
+$v = verify_release_manifest($t2, $releasePk);
+T::ok(!$v['ok'] && str_contains($v['error'], 'signature is not valid'), 'verify_release_manifest(): a body changed after signing is refused');
+$t2 = $env;
+$t2['signature'] = base64_encode('short');
+$v = verify_release_manifest($t2, $releasePk);
+T::ok(!$v['ok'] && str_contains($v['error'], 'Malformed'), 'verify_release_manifest(): a malformed signature is refused');
+$t2 = $env;
+unset($t2['manifest']);
+T::ok(!verify_release_manifest($t2, $releasePk)['ok'], 'verify_release_manifest(): an envelope without a body is refused');
+$junk = 'not json';
+$t2 = ['algorithm' => 'Ed25519', 'public_key' => $releasePk, 'manifest' => $junk,
+       'signature' => base64_encode(sodium_crypto_sign_detached($junk, $releaseSk))];
+$v = verify_release_manifest($t2, $releasePk);
+T::ok(!$v['ok'] && str_contains($v['error'], 'not valid JSON'), 'verify_release_manifest(): a signed body that is not JSON is refused');
+
+// The manager never offers an older agent: an agent newer than the published version is offered nothing.
+$checkinAs = function (string $agentVersion, array $extra) use ($fwId, $hw, $key, $sec): array {
+    $body = json_encode(['firewall_id' => $fwId, 'hardware_id' => $hw, 'agent_version' => $agentVersion] + $extra);
+    $ts = (string)time();
+    $n = bin2hex(random_bytes(12));
+    $r = call_endpoint('agent_checkin.php', ['body' => $body, 'headers' => [
+        'X-OPNMGR-API-Key' => $key, 'X-OPNMGR-Timestamp' => $ts, 'X-OPNMGR-Nonce' => $n,
+        'X-OPNMGR-Signature' => hash_hmac('sha256', implode("\n", ['POST', '/agent_checkin.php', $ts, $n, hash('sha256', $body)]), $sec)]]);
+    return $r['json'] ?? [];
+};
+$j = $checkinAs($newer, $verifying);
+T::ok(!empty($j['success']) && empty($j['agent_update_available']) && !isset($j['update_command']),
+      "an agent running {$newer} (newer than the published {$version}) is offered nothing: the manager never offers a downgrade");
+$j = $checkinAs($version, []);
+T::ok(!empty($j['success']) && empty($j['agent_update_available']), 'nor a reinstall of the version it runs');
+
+// ===========================================================================
+T::group('5. project release records: the release workflow\'s own signer and verifier, with a disposable key');
+
+// scripts/sign_agent_release.php exactly as .github/workflows/release.yml runs it, with an Ed25519 identity made here
+// and pinned through OPNMGR_AGENT_RELEASE_KEYS_FILE. The project key and its secret are never used.
+$rel = $work . '/release';
+@mkdir($rel, 0700, true);
+$opnPkg = $rel . '/' . basename($built);
+$pfRelPkg = $rel . '/' . basename($pfPkg);
+copy($built, $opnPkg);
+copy($pfPkg, $pfRelPkg);
+$opnRec = $rel . '/' . agent_release_record_name($version);
+$pfRec = (string)preg_replace('/\.tar\.gz$/', '.release.json', $pfRelPkg);
+$relKp = sodium_crypto_sign_keypair();
+$relSecret = base64_encode(sodium_crypto_sign_secretkey($relKp));
+file_put_contents($work . '/release_keys.pub', "# disposable test key\n" . base64_encode(sodium_crypto_sign_publickey($relKp)) . "\n");
+$intruderKp = sodium_crypto_sign_keypair();
+$intruderSecret = base64_encode(sodium_crypto_sign_secretkey($intruderKp));
+$relEnv = ['OPNMGR_AGENT_RELEASE_KEYS_FILE' => $work . '/release_keys.pub', 'OPNMGR_AGENT_RELEASE_PUBKEYS' => '', 'GITHUB_SHA' => str_repeat('a', 40)];
+$sign = fn(string $pkg, string $secret, array $extra = [], array $envExtra = []) => mv_run(
+    array_merge(['php', TEST_ROOT . '/scripts/sign_agent_release.php', '--sign', $pkg], $extra),
+    $envExtra + $relEnv + ['OPNMGR_AGENT_RELEASE_KEY' => $secret]);
+$check = fn(string $pkg, ?string $record = null, array $extra = []) => mv_run(
+    array_merge(['php', TEST_ROOT . '/scripts/sign_agent_release.php', '--verify', $pkg], $record !== null ? [$record] : [], $extra), $relEnv);
+
+[$rc, , $err] = $sign($opnPkg, $relSecret);
+T::ok($rc === 0 && is_file($opnRec), 'the OPNsense package is signed ' . trim($err));
+[$rc, , $err] = $sign($pfRelPkg, $relSecret, ['--platform', 'pfsense']);
+T::ok($rc === 0 && is_file($pfRec), 'the pfSense package is signed (platform pfsense) ' . trim($err));
+[$rc, $out] = $check($opnPkg);
+T::ok($rc === 0 && str_contains($out, 'OK  agent ' . $version), 'the OPNsense pair verifies as a manager would');
+[$rc, $out] = $check($pfRelPkg, null, ['--platform', 'pfsense']);
+T::ok($rc === 0 && str_starts_with($out, 'OK  agent '), 'the pfSense pair verifies');
+$body = json_decode((string)(json_decode((string)file_get_contents($opnRec), true)['body'] ?? ''), true);
+T::ok(($body['platform'] ?? '') === 'opnsense' && ($body['sha256'] ?? '') === hash_file('sha256', $opnPkg) && ($body['size'] ?? 0) === filesize($opnPkg)
+      && ($body['package'] ?? '') === basename($opnPkg) && ($body['source_commit'] ?? '') === str_repeat('a', 40),
+      'the signed record names the artifact, its platform, digest, size and source commit');
+
+// SHA256SUMS as the workflow writes it, and as a user checks it.
+[$rc, , $err] = mv_run(['sh', '-c', 'cd "$1" && sha256sum ./* > SHA256SUMS && sha256sum -c SHA256SUMS', 'sums', $rel]);
+T::ok($rc === 0, 'SHA256SUMS over the packages and records checks out with sha256sum -c ' . trim($err));
+$sums = (string)file_get_contents($rel . '/SHA256SUMS');
+file_put_contents($work . '/SHA256SUMS.bad', preg_replace('/^[0-9a-f]{64}/', str_repeat('0', 64), $sums, 1));
+[$rc] = mv_run(['sh', '-c', 'cd "$1" && sha256sum -c "$2"', 'sums', $rel, $work . '/SHA256SUMS.bad']);
+T::ok($rc !== 0, 'and sha256sum -c fails when a file does not match its line');
+
+// Refusals.
+[$rc, , $err] = $check($opnPkg, $pfRec);
+T::ok($rc !== 0, 'wrong platform: the OPNsense package against the pfSense record is refused: ' . trim((string)strtok($err, "\n")));
+[$rc, , $err] = $check($pfRelPkg, $pfRec);
+T::ok($rc !== 0 && str_contains($err, 'incompatible_platform'), 'wrong platform: the pfSense pair verified as an OPNsense release is refused');
+file_put_contents($work . '/trunc.tar.gz', substr((string)file_get_contents($opnPkg), 0, intdiv((int)filesize($opnPkg), 2)));
+[$rc, , $err] = $check($work . '/trunc.tar.gz', $opnRec);
+T::ok($rc !== 0, 'a truncated package with a valid record is refused: ' . trim((string)strtok($err, "\n")));
+$rec = json_decode((string)file_get_contents($opnRec), true);
+$rec['body'] = str_replace('"agent_version":"' . $version . '"', '"agent_version":"' . $newer . '"', (string)$rec['body']);
+file_put_contents($work . '/tampered.release.json', json_encode($rec));
+[$rc, , $err] = $check($opnPkg, $work . '/tampered.release.json');
+T::ok($rc !== 0 && str_contains($err, 'signature_invalid'), 'a record field changed after signing is refused: ' . trim((string)strtok($err, "\n")));
+[$rc, , $err] = $sign($opnPkg, $intruderSecret, ['--out', $work . '/intruder.release.json']);
+T::ok($rc !== 0 && str_contains($err, 'not pinned'), 'the signer refuses a key that is not pinned (managers would refuse the release)');
+// A record really signed by another key (trusted while signing), then verified by a manager that pins only ours.
+[$rc] = $sign($opnPkg, $intruderSecret, ['--out', $work . '/intruder.release.json'],
+              ['OPNMGR_AGENT_RELEASE_PUBKEYS' => base64_encode(sodium_crypto_sign_publickey($intruderKp))]);
+[$rc2, , $err] = $check($opnPkg, $work . '/intruder.release.json');
+T::ok($rc === 0 && $rc2 !== 0 && str_contains($err, 'untrusted_key'), 'wrong signer: a record signed by a key the manager does not pin is refused: ' . trim((string)strtok($err, "\n")));
 
 exit(T::summary());

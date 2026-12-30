@@ -72,6 +72,7 @@ if (!function_exists('firewall_webgui_from_backup')) {
      */
     function firewall_webgui_from_backup(int $firewallId): ?array {
         require_once __DIR__ . '/policy/deploy.php';
+        require_once __DIR__ . '/policy/access_lock.php';
         $base = policy_base_config($firewallId);
         if (!$base['ok']) {
             return null;

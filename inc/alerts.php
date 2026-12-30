@@ -25,7 +25,15 @@ function send_email_alert($level, $type, $subject, $message_html, $firewall_id =
         'sent' => 0,
         'errors' => []
     ];
-    
+
+    // A paused instance (a restored copy) sends no alerts (3.150.0, inc/instance_control.php).
+    require_once __DIR__ . '/instance_control.php';
+    $held = instance_delivery_blocked('alert e-mail');
+    if ($held !== null) {
+        $results['errors'][] = $held;
+        return $results;
+    }
+
     try {
         // Get email settings
         // Get alert settings (email_enabled, alert level enables)

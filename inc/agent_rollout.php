@@ -332,3 +332,90 @@ if (!function_exists('agent_rollout_targets')) {
         return $rows;
     }
 }
+
+if (!defined('AGENT_OVERRIDE_REASON_MIN')) {
+    /** Shortest override reason accepted for a manual agent update the rollout holds. */
+    define('AGENT_OVERRIDE_REASON_MIN', 10);
+}
+
+if (!function_exists('agent_manual_update_in_gate')) {
+    /**
+     * Whether the gate the check-in offer uses lets this firewall have $version: the OPNsense agent follows the
+     * rollout stage and pilot flag (the stage covers the promoted version and older ones only), the pfSense agent its
+     * platform capability (lab devices until validated).
+     *
+     * @return array{0:bool, 1:string, 2:string} in gate, stage, why not
+     */
+    function agent_manual_update_in_gate(array $fw, string $version, bool $pfsense): array
+    {
+        if ($pfsense) {
+            require_once __DIR__ . '/platform/platform.php';
+            $cap = platform_capability_allows($fw, 'agent.update');
+            return [(bool)$cap['allowed'], $cap['allowed'] ? 'capability-allowed' : 'capability-gated',
+                    'the pfSense agent update is offered only where the platform capability allows it (' . $cap['reason'] . ')'];
+        }
+        $state = agent_rollout_state();
+        $stage = $state['stage'];
+        $promoted = $state['promoted_version'];
+        $versionOk = $promoted !== '' && version_compare($version, $promoted, '<=');
+        $stageOk = $stage === 'fleet' || ($stage === 'pilot' && !empty($fw['agent_rollout_pilot']));
+        $why = $stage === 'pilot' && $versionOk
+            ? "agent {$version} is promoted to pilot firewalls only and this firewall is not a pilot"
+            : "agent {$version} is held by the rollout (stage '{$stage}'" . ($promoted !== '' ? ", promoted version {$promoted}" : '') . ')';
+        return [$stageOk && $versionOk, $stage, $why];
+    }
+}
+
+if (!function_exists('agent_manual_update_gate')) {
+    /**
+     * May the signed-in operator update this firewall's agent by hand to $version? (3.150.0)
+     *
+     * Manual updates (the firewall page and bulk operations) honour the gate the check-in offer uses
+     * (agent_manual_update_in_gate()), so a version still held, or promoted to pilots only, cannot reach a firewall
+     * outside that set by a button. Before 3.150.0 neither manual path consulted it.
+     *
+     * Inside the gate the operator's own capability decides (agent.update). Outside it only an administrator
+     * (agent.rollout_override) can go ahead, with a reason of at least AGENT_OVERRIDE_REASON_MIN characters; the
+     * override is audited agent.update.rollout_override and every refusal agent.update.held.
+     *
+     * @param array  $fw      firewalls row: id, agent_rollout_pilot, platform_family / agent_flavor (+ platform fields)
+     * @param string $version the agent version that would be installed
+     * @return array{allowed:bool, override:bool, code:string, stage:string, message:string}
+     */
+    function agent_manual_update_gate(array $fw, string $version, string $overrideReason = ''): array
+    {
+        $fwId = (int)($fw['id'] ?? 0);
+        $pfsense = ($fw['agent_flavor'] ?? '') === 'pfsense-agent' || ($fw['platform_family'] ?? '') === 'pfsense';
+        [$inGate, $stage, $why] = agent_manual_update_in_gate($fw, $version, $pfsense);
+        if ($inGate) {
+            return ['allowed' => true, 'override' => false, 'code' => 'ok', 'stage' => $stage, 'message' => ''];
+        }
+
+        $meta = ['version' => $version, 'stage' => $stage, 'pilot' => !empty($fw['agent_rollout_pilot']),
+                 'platform' => $pfsense ? 'pfsense' : 'opnsense'];
+        $reason = trim($overrideReason);
+        $mayOverride = function_exists('can') && can('agent.rollout_override');
+        if ($mayOverride && mb_strlen($reason) >= AGENT_OVERRIDE_REASON_MIN) {
+            audit_log('agent.update.rollout_override', [
+                'firewall_id' => $fwId, 'object_type' => 'firewall', 'object_id' => (string)$fwId,
+                'message'     => 'Manual agent update outside the rollout gate: ' . $why,
+                'metadata'    => $meta + ['reason' => mb_substr($reason, 0, 500)],
+            ]);
+            return ['allowed' => true, 'override' => true, 'code' => 'override', 'stage' => $stage, 'message' => ''];
+        }
+
+        if ($reason !== '' && !$mayOverride) {
+            $message = 'Only an administrator can override the agent rollout.';
+        } elseif ($reason !== '') {
+            $message = sprintf('Give a reason of at least %d characters to override the agent rollout.', AGENT_OVERRIDE_REASON_MIN);
+        } else {
+            $message = 'Not updated: ' . $why . '. Promote the version, or an administrator can override with a reason.';
+        }
+        audit_log('agent.update.held', [
+            'firewall_id' => $fwId, 'object_type' => 'firewall', 'object_id' => (string)$fwId, 'success' => false,
+            'message'     => 'Manual agent update refused: ' . $why,
+            'metadata'    => $meta + ['override_requested' => $reason !== ''],
+        ]);
+        return ['allowed' => false, 'override' => false, 'code' => 'rollout_held', 'stage' => $stage, 'message' => $message];
+    }
+}

@@ -1,0 +1,82 @@
+<?xml version="1.0"?>
+<!-- Synthetic OPNsense 26.x configuration for tests/rule_analysis_test.php: rules in the current (MVC) section and in the
+     legacy <filter> section, whose relative order is not in the file. Documentation addresses only. -->
+<opnsense>
+  <version>26.7</version>
+  <system>
+    <hostname>ra-opnsense</hostname>
+    <domain>example.invalid</domain>
+  </system>
+  <interfaces>
+    <wan><if>vtnet0</if><descr>WAN</descr><enable>1</enable><ipaddr>203.0.113.2</ipaddr><subnet>24</subnet><gateway>WAN_GW</gateway></wan>
+    <lan><if>vtnet1</if><descr>Office LAN</descr><enable>1</enable><ipaddr>192.0.2.1</ipaddr><subnet>24</subnet></lan>
+    <opt1><if>vtnet2</if><descr>DMZ</descr><enable>1</enable><ipaddr>198.51.100.129</ipaddr><subnet>25</subnet></opt1>
+  </interfaces>
+  <gateways>
+    <gateway_item><interface>wan</interface><gateway>203.0.113.1</gateway><name>WAN_GW</name><ipprotocol>inet</ipprotocol><defaultgw>1</defaultgw></gateway_item>
+  </gateways>
+  <filter>
+    <rule uuid="aa0c0de0-0000-4000-8000-0000000000d1">
+      <type>pass</type><interface>opt1</interface><ipprotocol>inet</ipprotocol><protocol>tcp</protocol>
+      <source><network>opt1</network></source><destination><address>192.0.2.25</address><port>25</port></destination>
+      <descr>DMZ to mail (legacy copy)</descr>
+    </rule>
+    <rule uuid="aa0c0de0-0000-4000-8000-0000000000d2">
+      <type>block</type><interface>wan</interface><ipprotocol>inet</ipprotocol><protocol>tcp</protocol>
+      <source><any/></source><destination><address>192.0.2.11</address><port>443</port></destination>
+      <descr>Legacy block web .11</descr>
+    </rule>
+  </filter>
+  <OPNsense>
+    <Firewall>
+      <Alias version="1.0.1">
+        <aliases>
+          <alias uuid="bb0c0de0-0000-4000-8000-0000000000a1"><enabled>1</enabled><name>WebPorts</name><type>port</type><content>80
+443</content><description>HTTP and HTTPS</description></alias>
+          <alias uuid="bb0c0de0-0000-4000-8000-0000000000a2"><enabled>1</enabled><name>WebServers</name><type>host</type><content>192.0.2.10
+192.0.2.11</content><description>Web hosts</description></alias>
+          <alias uuid="bb0c0de0-0000-4000-8000-0000000000a3"><enabled>1</enabled><name>Blocklist</name><type>urltable</type><content>https://lists.example.invalid/drop.txt</content><description>Drop list</description></alias>
+        </aliases>
+      </Alias>
+      <Filter version="1.0.6">
+        <rules>
+          <rule uuid="cc0c0de0-0000-4000-8000-0000000000c1">
+            <enabled>1</enabled><sequence>100</sequence><action>pass</action><quick>1</quick><interface>wan</interface><direction>in</direction>
+            <ipprotocol>inet</ipprotocol><protocol>TCP</protocol><source_net>any</source_net><source_not>0</source_not><source_port/>
+            <destination_net>WebServers</destination_net><destination_not>0</destination_not><destination_port>WebPorts</destination_port>
+            <gateway/><log>0</log><description>Web</description>
+          </rule>
+          <rule uuid="cc0c0de0-0000-4000-8000-0000000000c2">
+            <enabled>1</enabled><sequence>200</sequence><action>pass</action><quick>1</quick><interface>wan</interface><direction>in</direction>
+            <ipprotocol>inet</ipprotocol><protocol>TCP</protocol><source_net>any</source_net><source_not>0</source_not><source_port/>
+            <destination_net>192.0.2.10</destination_net><destination_not>0</destination_not><destination_port>443</destination_port>
+            <gateway/><log>0</log><description>Web .10 (redundant)</description>
+          </rule>
+          <rule uuid="cc0c0de0-0000-4000-8000-0000000000c3">
+            <enabled>1</enabled><sequence>300</sequence><action>pass</action><quick>1</quick><interface>wan</interface><direction>in</direction>
+            <ipprotocol>inet</ipprotocol><protocol>TCP</protocol><source_net>Blocklist</source_net><source_not>0</source_not><source_port/>
+            <destination_net>any</destination_net><destination_not>0</destination_not><destination_port>22</destination_port>
+            <gateway/><log>0</log><description>SSH from the URL table</description>
+          </rule>
+          <rule uuid="cc0c0de0-0000-4000-8000-0000000000c4">
+            <enabled>1</enabled><sequence>100</sequence><action>pass</action><quick>1</quick><interface>lan</interface><direction>in</direction>
+            <ipprotocol>inet</ipprotocol><protocol>any</protocol><source_net>lan</source_net><source_not>0</source_not>
+            <destination_net>any</destination_net><destination_not>0</destination_not><gateway/><log>0</log><description>LAN to any</description>
+          </rule>
+          <rule uuid="cc0c0de0-0000-4000-8000-0000000000c5">
+            <enabled>1</enabled><sequence>100</sequence><action>pass</action><quick>1</quick><interface>opt1</interface><direction>in</direction>
+            <ipprotocol>inet</ipprotocol><protocol>TCP</protocol><source_net>opt1</source_net><source_not>0</source_not><source_port/>
+            <destination_net>192.0.2.25</destination_net><destination_not>0</destination_not><destination_port>25</destination_port>
+            <gateway/><log>0</log><description>DMZ to mail</description>
+          </rule>
+          <rule uuid="cc0c0de0-0000-4000-8000-0000000000c6">
+            <enabled>0</enabled><sequence>400</sequence><action>pass</action><quick>1</quick><interface>wan</interface><direction>in</direction>
+            <ipprotocol>inet</ipprotocol><protocol>TCP</protocol><source_net>any</source_net><source_not>0</source_not><source_port/>
+            <destination_net>192.0.2.60</destination_net><destination_not>0</destination_not><destination_port>8443</destination_port>
+            <gateway/><log>0</log><description>Disabled MVC rule (no change stamp)</description>
+          </rule>
+        </rules>
+      </Filter>
+    </Firewall>
+  </OPNsense>
+</opnsense>

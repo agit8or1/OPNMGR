@@ -38,6 +38,10 @@ jobs:
       - name: Version references agree
         run: php scripts/check_versions.php
 
+      # provider-contract/1: docs/CAPABILITY_MATRIX.md is generated from inc/providers/capabilities.php.
+      - name: Capability matrix document is current
+        run: php scripts/capability_matrix.php --check
+
       # "PHP syntax" is a required check on main, so these two make the roadmap
       # rule binding: generated status files must match docs/roadmap.json, and
       # product code may not change without a roadmap change or a Roadmap:
@@ -56,6 +60,32 @@ jobs:
           elif git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then base="$BEFORE"; head="$AFTER"
           else base="$(git merge-base origin/main "$AFTER")"; head="$AFTER"; fi
           php scripts/dev_status.php --reconcile "$base" "$head"
+
+      # Public security evidence (security/trust-v1.json, docs/OUTBOUND_CONNECTIONS.md, docs/SECURITY_EVIDENCE.md):
+      # generated files match the reviewed inputs in security/inputs/, every rule of the contract holds (verified
+      # items carry evidence, an exact commit and reviewedAt; evidence links are public and bound to their commit),
+      # and no external host appears in product code without a review. Read-only: nothing is written back.
+      - name: Security evidence is current and honest
+        run: |
+          php scripts/security/trust_build.php --check
+          php scripts/security/check_destinations.php
+
+      # Security-relevant files (update trust, signing, authorisation, evidence workflows) never change without a
+      # change to security/inputs or a 'Trust-review:' trailer. Same range as the roadmap reconciliation.
+      - name: Trust review reconciliation
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          if [ -n "$PR_BASE" ]; then base="$PR_BASE"; head="$PR_HEAD"
+          elif git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then base="$BEFORE"; head="$AFTER"
+          else base="$(git merge-base origin/main "$AFTER")"; head="$AFTER"; fi
+          php scripts/security/trust_build.php --reconcile "$base" "$head"
+
+      - name: Security evidence contract suite
+        run: php tests/trust_contract_test.php
 
       - name: Lint every PHP file
         run: |
@@ -686,6 +716,23 @@ jobs:
       # idempotence, two-person impact, lab-only apply, pfSense refused, permission, CSRF, customer scope, audit.
       - name: Firewall rule editor suite (policy.rules_editor)
         run: php tests/rules_editor_test.php
+      # Rule lifecycle (docs/RULE_LIFECYCLE.md): rule records by native identity with customer scope, observed revisions,
+      # recertification (one reminder, one escalation, mutes, delegation), removal only planned, temporary access
+      # (timezones and DST, activation and reversion bound and pre-approved, paused instance holds, offline or changed
+      # firewall at expiry -> unresolved and escalated, never extended, revoked only after a later configuration read),
+      # redacted scoped evidence export, permission, CSRF.
+      - name: Rule lifecycle suite
+        run: php tests/rule_lifecycle_test.php
+      # Static rule analysis and Preview Optimization (rules.analysis, rules.optimize): shadowing true/false cases
+      # (negation, nested aliases, a cycle, address family, pfSense floating first, quick/non-quick, groups), schedules
+      # and OPNsense section order as uncertain, graph, NAT, proposals routed to the policy planner, deletion as a
+      # separate plan, suppressions, readonly view only, customer scope (404), CSRF, audit.
+      - name: Rule analysis suite (rules.analysis, rules.optimize)
+        run: php tests/rule_analysis_test.php
+      # Rule usage (rules.usage): counter identity and attribution, reset/reboot/wrap/decrease segments, windows,
+      # observed zero versus no evidence, renumbering, HA per node, check-in ingestion, both agents' collectors (python3).
+      - name: Rule usage suite (rules.usage)
+        run: php tests/rule_usage_test.php
       # Firewall certificates through the OPNsense ACME client plugin: domain validation (IDNA, wildcards only with
       # DNS-01), plugin presence from the stored configuration, the rendered plugin configuration for each option (XPath,
       # C14N, read-back), DNS credentials encrypted and masked in plans, pages and the audit log, preview-only outside
@@ -888,6 +935,19 @@ jobs:
       - name: Security reports suite
         run: php tests/security_reports_test.php
 
+      # Security Center > Installation: administrators only (403 for technicians, scoped or not, read-only and the
+      # customer role), CSRF, exceptions with expiry and history, export redaction, unknown vs not applicable,
+      # offline read-only checks and audit rows.
+      - name: Installation posture suite
+        run: php tests/installation_posture_test.php
+
+      # Manager recovery (backup.self, docs/MANAGER_RECOVERY.md): readiness inventory without values, sealed off-host
+      # copies (round trip, missing/wrong key, corrupt, truncated, newer version), the pause flag on every delivery
+      # path, the dispatch lease between two managers, a held restored queue, and a full restore rehearsal into a
+      # second disposable database (opnsense_fw_test_rr, created by the suite).
+      - name: Manager recovery suite
+        run: php tests/manager_recovery_test.php
+
       # Geographic restrictions: arithmetic, dataset pipeline, composition, rendering.
       - name: Security GeoIP suite
         run: php tests/security_geo_test.php
@@ -923,6 +983,12 @@ jobs:
       # (verify-only, local fixtures), and the per-capability update offer.
       - name: Agent manifest verification suite
         run: php tests/agent_manifest_verify_test.php
+
+      # Trust boundaries end to end with simulated agents and synthetic organisations (staff roles only): remote
+      # actions by role and customer scope, enrolment tokens (expired, unknown, reused), removed and impersonated
+      # devices at check-in, two-person approval, and the audit row each leaves.
+      - name: Trust boundaries suite
+        run: php tests/trust_boundaries_test.php
 
       # GitHub issue #77: the GUI agent update on officially installed (tar) agents. Runs the generated update
       # command, the real installer and update_apply.sh with sh against a fake firewall root (FreeBSD tools stubbed):
@@ -1039,6 +1105,17 @@ jobs:
       - name: Firewall rule viewer suite (policy.rules_ui)
         run: php tests/rules_viewer_test.php
 
+      # provider-contract/1: provider registry (fail closed at scheduling and delivery, rolling upgrades, old rows),
+      # the normalised snapshot (opnmgr-snapshot/1), the capability matrix, and the end-to-end read-only slice.
+      - name: Provider registry and capability matrix suite
+        run: php tests/provider_registry_test.php
+
+      - name: Normalised snapshot suite
+        run: php tests/provider_snapshot_test.php
+
+      - name: Read-only slice suite (identity, scope, snapshot, rule explanation, denied writes)
+        run: php tests/readonly_slice_test.php
+
       - name: Alerting detail suites (policies, certificates, SMTP delivery)
         run: |
           php tests/alert_policy_test.php
@@ -1077,7 +1154,7 @@ jobs:
       # alert evaluator to a local Pushover stand-in (incident.legacy_alerts), the manager certificate page through
       # sudo and the shipped certbot wrapper (cert.manager_acme), and the installer against a real database it creates
       # and drops, opnsense_fw_test_install (install.installer, its own step below).
-      - name: Integration suites (AI models, OpenAI request, report AI summary, Pushover delivery, ACME page, customer portal)
+      - name: Integration suites (AI models, OpenAI request, report AI summary, Pushover delivery, ACME page, staff-only access)
         env:
           OPNMGR_TEST_MYSQL: mysql
         run: |
@@ -1086,9 +1163,10 @@ jobs:
           php tests/report_ai_cron_test.php
           php tests/pushover_delivery_test.php
           php tests/acme_page_test.php
-          # msp.tenant_logins: every web script refuses a customer session except the portal; cross-tenant ids 404;
-          # customer logins off = no sign-in; API tokens refused (docs/CUSTOMER_PORTAL.md).
-          php tests/customer_portal_test.php
+          # Customer portal retired, staff only (3.150.0, docs/CUSTOMER_PORTAL.md): migration 0092 on a database where
+          # the portal was in use; a customer session ends on every script; sign-in, second factor, SSO and API tokens
+          # refuse retired identities; portal URLs 404; staff sign-in, two-factor, scope and reports unchanged.
+          php tests/customer_portal_retired_test.php
       # Its own database: the suite creates and drops opnsense_fw_test_install (never the shared opnsense_fw_test).
       - name: Installer with a real database (install.installer)
         env:
@@ -1106,6 +1184,42 @@ jobs:
       # CSRF, validation, the fleet list, dashboard and bulk-operation group filters; groups never touch firewalls.
       - name: Firewall groups suite
         run: php tests/firewall_groups_test.php
+
+      # Guided onboarding (docs/ONBOARDING.md): CSV bounds and credential-column refusal, validation, dedupe, conflict
+      # flags, idempotent reimport, apply, cancel, rollback that keeps earlier history, blueprints (preview only), the
+      # read-only baseline and first-day report, onboarding.manage, customer scope (404) and CSRF; no command queued.
+      - name: Onboarding suite
+        run: php tests/onboarding_test.php
+
+      # Customer offboarding: dependency preview, legal hold blocks deletion, consented export without secrets, job
+      # drain, token/integration/probe/share-link/Connect revocation, agent access disabled (a disconnected agent cannot
+      # fetch or replay queued work), receipt, customer.offboard, CSRF, no cross-customer reassignment.
+      - name: Offboarding suite
+        run: php tests/offboarding_test.php
+
+      # Circuits (docs/CIRCUITS.md): exact SLA downtime math, DST in the site time zone, manager gap vs device outage vs
+      # probable carrier vs maintenance, provider correlation (customer-only or anonymised), scope isolation (404, no leak
+      # in snapshots, reports or correlation), dispute report HTML/CSV and kept-file integrity, one incident per outage
+      # with reconnects and retries counted, bandwidth-test consent/window/concurrency/budget refusals.
+      - name: Circuits suite
+        run: php tests/circuits_test.php
+
+      # Lifecycle and capacity (docs/LIFECYCLE_CAPACITY.md): sources, override and catalog precedence, validation, scope,
+      # opt-in renewal incidents, linear forecasts with confidence and "insufficient data" below 14 days.
+      - name: Lifecycle and capacity suite
+        run: php tests/lifecycle_capacity_test.php
+      # Incident timeline: UTC with stored time and clock uncertainty, one provider outage of one customer grouped with
+      # its downstream symptoms while an unrelated VPN failure stays separate, nothing suppressed, manager telemetry gap
+      # versus firewall gap, confirmed (deployment window) versus correlated causes, audit-only actors, scope.
+      - name: Incident timeline suite
+        run: php tests/incident_timeline_test.php
+
+      # Configuration ownership and change calendar: five-way drift classification, exceptions with expiry, reviewed
+      # adoption refused after a new change, draft revert keeping local edits, possible concurrent managers, overlapping
+      # freezes, emergency override (admin, reason, expiry, audited), muted window does not permit a deployment, local
+      # edit during approval invalidates it; page gates, CSRF and scope.
+      - name: Configuration ownership and change calendar suite
+        run: php tests/change_ownership_test.php
 
       - name: Approved command catalogue gates the raw shell (3.83.0)
         run: php tests/approved_commands_test.php

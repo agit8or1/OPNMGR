@@ -163,6 +163,12 @@ if (!function_exists('smtp_verify_credentials')) {
 }
 
 function send_smtp_email($smtp_settings, $to, $subject, $message, $from_address, $from_name = '') {
+    // A paused instance (a restored copy) sends no mail (3.150.0, inc/instance_control.php).
+    require_once __DIR__ . '/instance_control.php';
+    $held = instance_delivery_blocked('e-mail');
+    if ($held !== null) {
+        return ['success' => false, 'error' => $held];
+    }
     $host = $smtp_settings['smtp_host'];
     $port = (int)$smtp_settings['smtp_port'];
 
