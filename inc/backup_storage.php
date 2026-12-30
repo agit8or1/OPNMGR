@@ -265,6 +265,14 @@ if (!function_exists('store_firewall_backup')) {
         // A new configuration is exactly when drift can change.
         require_once __DIR__ . '/config_drift.php';
         drift_refresh_firewall($firewallId);
+        // An unplanned local edit voids a pending plan or approval at once (inc/change_ownership.php), rather than
+        // only when the deployment starts.
+        try {
+            require_once __DIR__ . '/change_ownership.php';
+            own_check_plans($firewallId);
+        } catch (Throwable $e) {
+            error_log('OPNMGR: own_check_plans failed: ' . $e->getMessage());
+        }
 
         return [
             'backup_id' => $backupId,

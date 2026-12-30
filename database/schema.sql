@@ -539,6 +539,26 @@ CREATE TABLE IF NOT EXISTS `bulk_operations` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `change_freezes` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `kind` enum('freeze','blackout') NOT NULL DEFAULT 'freeze',
+  `scope` enum('fleet','customer','site','firewall') NOT NULL,
+  `scope_id` int(11) DEFAULT NULL COMMENT 'NULL for fleet',
+  `starts_at` datetime NOT NULL,
+  `ends_at` datetime NOT NULL,
+  `reason` varchar(255) NOT NULL,
+  `created_by_user_id` int(11) DEFAULT NULL,
+  `created_by_username` varchar(64) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `cancelled_at` datetime DEFAULT NULL,
+  `cancelled_by` varchar(64) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_cf_time` (`starts_at`,`ends_at`),
+  KEY `idx_cf_scope` (`scope`,`scope_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE IF NOT EXISTS `change_log` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `version` varchar(20) NOT NULL,
@@ -553,6 +573,22 @@ CREATE TABLE IF NOT EXISTS `change_log` (
   KEY `idx_version` (`version`),
   KEY `idx_change_type` (`change_type`),
   KEY `idx_component` (`component`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `change_overrides` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `deployment_id` int(11) NOT NULL,
+  `reason` varchar(512) NOT NULL,
+  `expires_at` datetime NOT NULL,
+  `created_by_user_id` int(11) DEFAULT NULL,
+  `created_by_username` varchar(64) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `revoked_at` datetime DEFAULT NULL,
+  `revoked_by` varchar(64) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_co_dep` (`deployment_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -612,6 +648,32 @@ CREATE TABLE IF NOT EXISTS `config_drift` (
   KEY `idx_status` (`status`),
   KEY `idx_first_detected` (`first_detected_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Current drift state per firewall; one row per firewall';
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `config_ownership_decisions` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `firewall_id` int(11) NOT NULL,
+  `action` enum('classify','exception','adopt','revert_proposal') NOT NULL,
+  `classification` enum('planned','local_emergency','accepted_exception','unexpected','unresolved') DEFAULT NULL,
+  `path` varchar(255) DEFAULT NULL COMMENT 'Config path (prefix for an exception); NULL = whole config',
+  `diff_hash` char(64) DEFAULT NULL COMMENT 'sha256 of path|change|from|to: a new change to the path is a new difference',
+  `baseline_id` int(11) DEFAULT NULL COMMENT 'Baseline the difference was measured against (or the new one, for adopt)',
+  `observed_backup_id` int(11) DEFAULT NULL COMMENT 'Backup the difference was observed in',
+  `owner` varchar(128) DEFAULT NULL,
+  `reason` varchar(512) NOT NULL,
+  `expires_at` datetime DEFAULT NULL COMMENT 'Required for an exception',
+  `detail_json` mediumtext DEFAULT NULL COMMENT 'Reviewed differences, or the draft revert operations (no secrets)',
+  `status` enum('active','draft','superseded','revoked') NOT NULL DEFAULT 'active',
+  `created_by_user_id` int(11) DEFAULT NULL,
+  `created_by_username` varchar(64) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `revoked_at` datetime DEFAULT NULL,
+  `revoked_by` varchar(64) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_cod_fw` (`firewall_id`,`status`),
+  KEY `idx_cod_hash` (`diff_hash`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
@@ -1995,6 +2057,7 @@ CREATE TABLE IF NOT EXISTS `firewalls` (
   `window_auto_reboot` tinyint(1) DEFAULT NULL COMMENT 'NULL = inherit from the site, then the customer',
   `agent_disabled_at` datetime DEFAULT NULL COMMENT 'Agent requests are refused (offboarding); NULL = enabled',
   `agent_disabled_reason` varchar(255) DEFAULT NULL,
+  `upstream_provider` varchar(100) DEFAULT NULL COMMENT 'Staff-entered WAN provider label; groups one upstream outage across sites of one customer (display only)',
   PRIMARY KEY (`id`),
   UNIQUE KEY `hardware_id` (`hardware_id`),
   UNIQUE KEY `uuid` (`uuid`),
@@ -4375,4 +4438,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0092_r
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0094_manager_recovery.sql', '1c3c74a3854c2e46e60aa6e678caa1164c8aca9c548070b2d244f620467660f9');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0095_onboarding_offboarding.sql', '1407a28f6c7c11ba87dfb00b3689ea02a08502c3c0310c1897912e790205de88');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0097_rule_lifecycle.sql', '5bbf75e0b93b9b28aba083bb8c5b37e97a8baf41cbdf6bd099b5b51364a56abd');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0099_incident_timeline_change_ownership.sql', '322f8240c20dd062f56607c60778fb0eddb91484d370a4c1e7a690ddc016592f');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');
