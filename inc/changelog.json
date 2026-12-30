@@ -1,5 +1,15 @@
 [
     {
+        "version": "3.151.1",
+        "date": "2026-12-30",
+        "type": "patch",
+        "title": "Rule usage counts correct",
+        "changes": [
+            "FIXED: Rule usage no longer treats a one-second difference in the reported rule load time as a reload. Each such report booked a rule's whole count since the last load to a few minutes. Seen on the first real firewall with a counting agent.",
+            "FIXED: Rule usage matches pfSense rules whose tracker starts with a zero, such as the default LAN rules (from the next configuration backup)."
+        ]
+    },
+    {
         "version": "3.151.0",
         "date": "2026-12-30",
         "type": "minor",
