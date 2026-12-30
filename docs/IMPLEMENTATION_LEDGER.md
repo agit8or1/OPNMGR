@@ -6,8 +6,8 @@ below that ships is reconciled there in the same commit. Nothing here is evidenc
 the test or run that supports it.
 
 - Started: 2026-12-29 (UTC). Base: `main` at `abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9` (release v3.149.1).
-- Integration branch: `security/transparency-installation-health` (local; not pushed — the instruction set does
-  not authorise publishing).
+- Integration branch: `security/transparency-installation-health` (pushed as draft PR #191 on the
+  owner's go-ahead, 2026-12-29; nothing merged, released or deployed).
 - Status words: `todo`, `in progress`, `done (local)` = committed and tested locally, hosted CI not yet run,
   `blocked` = needs a named resource, `not started`.
 
@@ -24,6 +24,7 @@ the test or run that supports it.
 |---|---|---|---|
 | 2026-12-29 | Ledger created; S1–S5 and 1A started as parallel isolated worktrees | 7c7f5bc | — |
 | 2026-12-29 | S1–S5, 1A, items 3/5/6 and the read-only slice merged; version 3.150.0; roadmap reconciled (172 current items) | c75490b | all 214 CI suites locally (see "Local verification") |
+| 2026-12-30 | Phase 2 items 7–12, C and D merged (workstreams K, L, M, N; migrations 0096–0099); 185 current items | f564a77 and the commit after it | 227 CI suites locally on six databases: 222 passed at once; job_outcome, referenced_files and manager_recovery pass in a clean clone with a rehearsal database; coverage_runner needs pcov and agent_checkin_efficiency is distorted by this session's rm wrapper, both left to hosted CI |
 
 ## Scope honesty
 
@@ -166,7 +167,6 @@ MikroTik→OPNsense, Cisco ASA→OPNsense, Sophos→OPNsense — all `not starte
 
 - pfSense Plus instance; OPNsense test VM test1 (promised); CARP pair.
 - Per vendor: a lab device/VM or sanitized exports, and a read-only API credential.
-- Approval to push the integration branch and open a pull request.
 
 ## Rollback notes
 
