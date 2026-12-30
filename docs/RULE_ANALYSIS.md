@@ -100,7 +100,14 @@ rule (tracker, uuid or label; on pfSense the label contains the rule's descripti
 ports. A firewall with an older agent shows "no evidence". The first report is only a baseline, so usage appears from the
 second. First run on a device on 2026-12-30: a pfSense CE 2.9.2 lab VM
 with agent 1.0.9 reported 55 rules, all by `ridentifier <tracker>`, including 14 of its 16 configured rules under their
-own tracker; the other two are LAN rules and its LAN is not connected. OPNsense's labels have not been checked on a device.
+own tracker; the other two are LAN rules and its LAN is not connected.
+
+**OPNsense labels.** OPNsense (25.7, 26.1 and 26.7 source) labels a rule of the current (MVC) section with its uuid and a
+rule of the old `<filter>` section with a hash of its content, so only current rules can be counted; the old section's
+hashes stay unattributed and those rules show "no evidence". An upgrade can leave the same rule in both sections under one
+uuid, sometimes with different content: its counters belong to the current copy, and the Usage tab says so on the old one.
+First run on a device on 2026-12-30 (OPNsense 26.7.11, agent 1.9.10): 59 labels, 18 of them the uuids of the 18 current
+rules, 10 of which also had an old copy; the other 41 were hashes that match no configured uuid.
 
 ## Preview Optimization
 
