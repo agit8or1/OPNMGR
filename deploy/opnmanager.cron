@@ -23,6 +23,7 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 */1 * * * *   www-data  php /var/www/opnsense/cron/integration_dispatch.php                >> /var/log/opnmgr/integration_dispatch.log 2>&1
 */2 * * * *   www-data  php /var/www/opnsense/cron/tunnel_health_monitor.php               >> /var/log/opnmgr/tunnel_health_monitor.log 2>&1
 */2 * * * *   www-data  php /var/www/opnsense/cron/policy_reconcile.php                    >> /var/log/opnmgr/policy_reconcile.log 2>&1
+*/2 * * * *   www-data  php /var/www/opnsense/cron/rule_lifecycle.php                      >> /var/log/opnmgr/rule_lifecycle.log 2>&1
 */5 * * * *   www-data  php /var/www/opnsense/cron/evaluate_alerts.php                     >> /var/log/opnmgr/evaluate_alerts.log 2>&1
 */5 * * * *   www-data  php /var/www/opnsense/cron/fleet_update_dispatch.php               >> /var/log/opnmgr/fleet_update_dispatch.log 2>&1
 */5 * * * *   www-data  php /var/www/opnsense/cron/connect_process_inbound.php             >> /var/log/opnmgr/connect_process_inbound.log 2>&1

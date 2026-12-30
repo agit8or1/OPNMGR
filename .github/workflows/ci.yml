@@ -716,6 +716,13 @@ jobs:
       # idempotence, two-person impact, lab-only apply, pfSense refused, permission, CSRF, customer scope, audit.
       - name: Firewall rule editor suite (policy.rules_editor)
         run: php tests/rules_editor_test.php
+      # Rule lifecycle (docs/RULE_LIFECYCLE.md): rule records by native identity with customer scope, observed revisions,
+      # recertification (one reminder, one escalation, mutes, delegation), removal only planned, temporary access
+      # (timezones and DST, activation and reversion bound and pre-approved, paused instance holds, offline or changed
+      # firewall at expiry -> unresolved and escalated, never extended, revoked only after a later configuration read),
+      # redacted scoped evidence export, permission, CSRF.
+      - name: Rule lifecycle suite
+        run: php tests/rule_lifecycle_test.php
       # Firewall certificates through the OPNsense ACME client plugin: domain validation (IDNA, wildcards only with
       # DNS-01), plugin presence from the stored configuration, the rendered plugin configuration for each option (XPath,
       # C14N, read-back), DNS credentials encrypted and masked in plans, pages and the audit log, preview-only outside

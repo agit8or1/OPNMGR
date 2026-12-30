@@ -158,6 +158,12 @@ if (!function_exists('opnmgr_permission_matrix')) {
             // credentials) and its exceptions. Installation-wide, not customer-scoped, so administrators only: a scoped
             // technician or a read-only user must not see host diagnostics of the whole installation.
             'security.installation'     => $adminOnly,  // view, recheck and export the installation posture; add and withdraw its exceptions
+            // Rule lifecycle (inc/rule_lifecycle.php, inc/rule_access.php, rule_lifecycle.php): read, then plan, then approve.
+            'rule.lifecycle.view'   => $all,        // rule records, review queue, temporary access, redacted evidence export (scoped)
+            'rule.metadata.manage'  => $operators,  // record owner, justification, ticket, authorisation, review and expiry; renew; archive
+            'rule.recertify'        => $operators,  // decide and delegate reviews; a removal is only PLANNED (template.manage), never applied
+            'rule.access.request'   => $operators,  // request temporary access (plans activation + reversion), re-plan, cancel before activation
+            'rule.access.approve'   => $adminOnly,  // approve (with template.approve + template.apply), reject, re-check unresolved, plan removal
             'system.maintenance'    => $adminOnly,
             'system.recovery'       => $adminOnly,  // manager recovery: readiness, off-host copies, pause/resume, dispatch take-over (3.150.0)
         ];

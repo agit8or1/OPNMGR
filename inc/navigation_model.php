@@ -53,6 +53,7 @@ if (!function_exists('opnmgr_nav_model')) {
                 ['label' => 'VPN client setup', 'href' => '/vpn_clients.php', 'icon' => 'fa-user-plus', 'pages' => ['vpn_clients.php'], 'cap' => 'vpn.configure'],
                 ['label' => 'Policy templates', 'href' => '/policy_templates.php', 'icon' => 'fa-file-shield',
                  'pages' => ['policy_templates.php', 'policy_template.php', 'policy_deploy.php', 'policy_compliance.php'], 'cap' => 'template.view'],
+                ['label' => 'Rule lifecycle', 'href' => '/rule_lifecycle.php', 'icon' => 'fa-user-check', 'pages' => ['rule_lifecycle.php'], 'cap' => 'rule.lifecycle.view'],
             ]],
             ['id' => 'security', 'label' => 'Security Center', 'icon' => 'fa-shield-halved', 'items' => [
                 // 3.101.3: four entries instead of nine. The specialist tools moved to one hub page; 'also' lists the pages each

@@ -66,7 +66,7 @@ adapter is counted as a live integration.
 | 7 | Rule intelligence: counters, windows, coverage | inc/rules_viewer.php (backup data only) | not started |
 | 8 | Shadow/duplicate/conflict analysis + dependency graph | none | not started |
 | 9 | Preview Optimization | none | not started |
-| 10 | Rule ownership, recertification, temporary access | none | not started |
+| 10 | Rule ownership, recertification, temporary access | none (proposed item `policy.rule_lifecycle`) | done (local, simulated agent; no real firewall run): inc/rule_lifecycle.php, inc/rule_access.php, rule_lifecycle.php, rules.php Ownership column, cron/rule_lifecycle.php, migration 0097, docs/RULE_LIFECYCLE.md; tests/rule_lifecycle_test.php 93/0. Last observed use waits for item 7 (`rule_intel_last_use()` hook) |
 | 11 | Circuit inventory, ISP dashboard, SLA reports | speed tests, latency (inc/reports) | not started |
 | 12 | Lifecycle/licence/EoL tracking + capacity forecasts | none | not started |
 | C | Incident timeline joining config revisions and events | incident engine | done (local, simulated): incident_timeline.php, inc/incident_timeline.php, firewalls.upstream_provider (0099); tests/incident_timeline_test.php 42/0; no circuit inventory, so grouping uses a staff provider label or the gateway address |
@@ -173,5 +173,7 @@ MikroTik→OPNsense, Cisco ASA→OPNsense, Sophos→OPNsense — all `not starte
 Until merged, nothing is deployed: discarding the branch is the rollback. Migration-specific notes are added per
 migration (0091 installation exceptions, 0092 portal retirement, 0094 manager recovery: drop table
 manager_instance_lease and the scheduled_tasks row manager_offhost_copy; settings rows instance_paused*, offhost_* and
-recovery_canary* may be deleted; with the code rolled back nothing reads them; 0099 incident timeline and change ownership:
-drop config_ownership_decisions, change_freezes, change_overrides and firewalls.upstream_provider).
+recovery_canary* may be deleted; with the code rolled back nothing reads them; 0097 rule lifecycle: drop rule_metadata,
+rule_metadata_history, rule_reviews, rule_access_grants and the scheduled_tasks row rule_lifecycle, after removing any
+still-active temporary access through a removal deployment (docs/RULE_LIFECYCLE.md); 0099 incident timeline and change
+ownership: drop config_ownership_decisions, change_freezes, change_overrides and firewalls.upstream_provider).

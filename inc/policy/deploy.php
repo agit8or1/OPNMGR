@@ -454,7 +454,8 @@ if (!function_exists('policy_deployment_approve')) {
      * Approve the concrete plans of a deployment. Only targets whose plan is
      * approvable are bound; blocked and skipped targets are left as they are.
      */
-    function policy_deployment_approve(int $deploymentId): array {
+    function policy_deployment_approve(int $deploymentId, bool $accessGrant = false): array {
+        if (!$accessGrant && ($locked = policy_access_lock_refusal($deploymentId, 'approve'))) { return $locked; }   // inc/policy/access_lock.php
         $dep = policy_deployment_get($deploymentId);
         if (!$dep || $dep['status'] !== 'planned') {
             return ['ok' => false, 'error' => 'Only a planned deployment can be approved', 'approved' => 0];
@@ -503,7 +504,8 @@ if (!function_exists('policy_deployment_approve')) {
 
 if (!function_exists('policy_deployment_execute')) {
     /** Start an approved deployment; the reconciler carries it forward. */
-    function policy_deployment_execute(int $deploymentId): array {
+    function policy_deployment_execute(int $deploymentId, bool $accessGrant = false): array {
+        if (!$accessGrant && ($locked = policy_access_lock_refusal($deploymentId, 'start'))) { return $locked; }
         if ($frozen = cal_gate_refusal($deploymentId, time(), 'started')) {   // 3.150.0: freezes; maintenance never permits
             return $frozen;
         }
@@ -525,6 +527,7 @@ if (!function_exists('policy_deployment_schedule')) {
      * policy_scheduled_step() runs policy_deployment_execute() with all its checks.
      */
     function policy_deployment_schedule(int $deploymentId, ?string $when): array {
+        if ($locked = policy_access_lock_refusal($deploymentId, 'schedule')) { return $locked; }
         $dep = policy_deployment_get($deploymentId);
         if (!$dep || $dep['status'] !== 'approved') {
             return ['ok' => false, 'error' => 'Only an approved deployment can be scheduled'];
