@@ -7,51 +7,51 @@
     "indicators": {
         "development": {
             "percent": 99,
-            "credit": 17375,
-            "max": 17400
+            "credit": 17475,
+            "max": 17500
         },
         "testing": {
             "percent": 82,
-            "credit": 14425,
-            "max": 17400
+            "credit": 14475,
+            "max": 17500
         },
         "readiness": {
-            "percent": 67,
+            "percent": 66,
             "credit": 11700,
-            "max": 17400
+            "max": 17500
         },
         "rounding": "down"
     },
     "scope": {
-        "current": 174,
+        "current": 175,
         "future": 2,
         "validation": 3,
-        "tracked": 179
+        "tracked": 180
     },
     "stages": {
         "ready": 117,
         "validated": 7,
-        "tested": 47,
+        "tested": 48,
         "untested": 2,
         "in_development": 1,
         "not_started": 0
     },
     "development": {
-        "complete": 173,
+        "complete": 174,
         "substantial": 1,
         "partial": 0,
         "early": 0,
         "none": 0
     },
     "testLevels": {
-        "integration": 157,
+        "integration": 158,
         "unit": 15,
         "none": 2
     },
     "validations": {
         "production": 113,
         "lab": 11,
-        "none": 50
+        "none": 51
     },
     "method": {
         "development": {
@@ -129,15 +129,15 @@
         {
             "id": "backup",
             "title": "Configuration backups and restoration",
-            "current": 4,
+            "current": 5,
             "future": 0,
             "development": 100,
-            "testing": 100,
-            "readiness": 100,
+            "testing": 90,
+            "readiness": 80,
             "stages": {
                 "ready": 4,
                 "validated": 0,
-                "tested": 0,
+                "tested": 1,
                 "untested": 0,
                 "in_development": 0,
                 "not_started": 0
@@ -2397,6 +2397,17 @@
             "id": "msp.offboarding",
             "category": "msp",
             "title": "Customer handover and offboarding",
+            "scope": "current",
+            "development": "complete",
+            "testLevel": "integration",
+            "validation": "none",
+            "readiness": "not_ready",
+            "stage": "tested"
+        },
+        {
+            "id": "backup.self_offhost",
+            "category": "backup",
+            "title": "Encrypted off-host manager copies, pause/lease and restore rehearsal",
             "scope": "current",
             "development": "complete",
             "testLevel": "integration",
