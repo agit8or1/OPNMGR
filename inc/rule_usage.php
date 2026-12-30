@@ -29,6 +29,8 @@ if (!defined('RULE_USAGE_WINDOWS')) {
     define('RULE_USAGE_MAX_RULES_PER_REPORT', 5000);
     define('RULE_USAGE_ZERO_TOLERANCE_SECONDS', 900);
     define('RULE_USAGE_RETENTION_DAYS', 400);
+    // Load and boot times move by a few seconds between reports (transfer time, clock corrections) without a reload.
+    define('RULE_USAGE_TIME_JITTER_SECONDS', 30);
 }
 
 if (!function_exists('rule_usage_key')) {
@@ -54,6 +56,12 @@ if (!function_exists('rule_usage_key')) {
         return substr(hash('sha256', json_encode($m)), 0, 16);
     }
 
+    /** A tracker as pf reports it: pf keeps a number, so the "0100000101" of pfSense's default LAN rule comes back without the zero. */
+    function rule_usage_tracker_number(string $tracker): string
+    {
+        return ltrim($tracker, '0') ?: '0';
+    }
+
     /**
      * Identity map of a snapshot: key => revision, tracker => [keys], md5(uuid) => [keys].
      * @return array{revisions:array<string,string>, trackers:array<string,string[]>, md5:array<string,string[]>, enabled:array<string,bool>}
@@ -76,7 +84,7 @@ if (!function_exists('rule_usage_key')) {
                 $t = substr($k, 8);
             }
             if ($t !== '' && ctype_digit($t)) {
-                $map['trackers'][$t][] = $k;
+                $map['trackers'][rule_usage_tracker_number($t)][] = $k;
             }
             if (str_starts_with($k, 'uuid:')) {
                 $map['md5'][md5(substr($k, 5))][] = $k;
@@ -99,7 +107,7 @@ if (!function_exists('rule_usage_key')) {
             return isset($map['dupes'][$k]) ? ['key' => '', 'reason' => 'ambiguous'] : ['key' => $k, 'via' => 'uuid'];
         }
         if ($tracker !== '' && ctype_digit($tracker) && strlen($tracker) <= 20) {
-            $keys = $map['trackers'][$tracker] ?? null;
+            $keys = $map['trackers'][rule_usage_tracker_number($tracker)] ?? null;
             if ($keys === null) {
                 return ['key' => 'tracker:' . $tracker, 'via' => 'tracker'];   // a rule newer than the backup keeps its own id
             }
@@ -270,6 +278,21 @@ if (!function_exists('rule_usage_key')) {
     }
 
     /**
+     * Whether the rule set was loaded again after the previous sample. The load time is moved onto the manager clock, so it
+     * shifts with every report's transfer time and with clock corrections: a reload is a clearly different time that is
+     * also later than the previous sample.
+     */
+    function rule_usage_reloaded(array $prev, array $run): bool
+    {
+        if ($run['loaded'] === null || $prev['ruleset_loaded_at'] === null) {
+            return false;
+        }
+        $loaded = strtotime($run['loaded']);
+        return abs($loaded - strtotime((string)$prev['ruleset_loaded_at'])) > RULE_USAGE_TIME_JITTER_SECONDS
+               && $loaded > strtotime((string)$prev['sampled_at']) - RULE_USAGE_TIME_JITTER_SECONDS;
+    }
+
+    /**
      * The increase since the previous sample: [packets, bytes, evidence, reset reason]. A reboot, a rule set reload or an
      * unexplained decrease is a reset (lower bound: only the count after it is known); one wrap of a 32-bit counter in the
      * same run is exact.
@@ -279,9 +302,9 @@ if (!function_exists('rule_usage_key')) {
         $pp = (int)$prev['packets'];
         $pb = $prev['bytes'] !== null ? (int)$prev['bytes'] : null;
         $reason = null;
-        if ($run['boot'] !== null && $prev['boot_id'] !== null && $run['boot'] !== (string)$prev['boot_id']) {
+        if ($run['boot'] !== null && $prev['boot_id'] !== null && abs((int)$run['boot'] - (int)$prev['boot_id']) > RULE_USAGE_TIME_JITTER_SECONDS) {
             $reason = 'reboot';
-        } elseif ($run['loaded'] !== null && $prev['ruleset_loaded_at'] !== null && $run['loaded'] !== (string)$prev['ruleset_loaded_at']) {
+        } elseif (rule_usage_reloaded($prev, $run)) {
             $reason = 'ruleset_reload';
         }
         $dp = $v['packets'] - $pp;

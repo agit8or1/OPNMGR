@@ -6,6 +6,15 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.151.1
+**Released**: December 30, 2026 | **Agent**: v1.9.10 | **pfSense agent**: v1.0.9
+
+### Fixed
+- Rule usage no longer treats a one-second difference in the reported rule load time as a reload. Each such report booked a rule's whole count since the last load to a few minutes. Seen on the first real firewall with a counting agent.
+- Rule usage matches pfSense rules whose tracker starts with a zero, such as the default LAN rules (from the next configuration backup).
+
+---
+
 ## Version 3.151.0
 **Released**: December 30, 2026 | **Agent**: v1.9.10 | **pfSense agent**: v1.0.9
 

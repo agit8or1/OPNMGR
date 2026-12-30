@@ -216,6 +216,24 @@ T::ok(count(ru_rows($fw3, 'tracker:1')) === 1, 'pruning keeps at least 400 days,
 $cron = (string)file_get_contents(TEST_ROOT . '/cron/prune_telemetry.php');
 T::ok(str_contains($cron, "'rule_usage_intervals'    => ['period_end', max(400"), 'the telemetry prune job covers usage intervals with the 400-day floor');
 
+T::group('Seen on a real pfSense (2026-12-30): load time jitter, trackers with a leading zero');
+$fwJ = ru_fw($PF);
+$tJ = time() - 7200;
+$loadJ = $tJ - 5 * 86400;
+$jit = fn(int $n, int $shift, int $p, array $o = []) => $o + ['t' => $tJ + $n * 180, 'boot' => 1700000000, 'loaded' => $loadJ + $shift, 'rules' => ['tracker:9001' => $p]];
+rule_usage_feed($fwJ, [$jit(0, 0, 220721398), $jit(1, 1, 220721457), $jit(2, -1, 220721500), $jit(3, 0, 220721510, ['boot' => 1700000002])], $map);
+$rj = ru_rows($fwJ, 'tracker:9001');
+T::ok(count($rj) >= 1 && array_sum(array_column($rj, 'packets')) === 112 && array_unique(array_column($rj, 'evidence')) === ['exact'] && array_filter(array_column($rj, 'reset_reason')) === [],
+      'a load or boot time off by a second is the same rule set: 112 new packets, not the 220 million counted since it was loaded');
+rule_usage_feed($fwJ, [$jit(4, 3600, 220721520)], $map);
+T::ok(array_filter(array_column(ru_rows($fwJ, 'tracker:9001'), 'reset_reason')) === [], 'the firewall clock is corrected by an hour: a load time before the previous sample is not a reload');
+rule_usage_feed($fwJ, [$jit(5, 0, 7, ['loaded' => $tJ + 4 * 180 + 60])], $map);
+$rj = ru_rows($fwJ, 'tracker:9001');
+T::ok(end($rj)['reset_reason'] === 'ruleset_reload' && (int)end($rj)['packets'] === 7, 'a real reload between two reports is still a reset');
+$zmap = rule_usage_identity_map(provider_snapshot_build(str_replace('<tracker>9001</tracker>', '<tracker>0100000101</tracker>', $PF), []));
+T::ok(rule_usage_resolve(['tracker' => '100000101'], $zmap)['key'] === 'tracker:0100000101' && rule_usage_resolve(['tracker' => '0100000101'], $zmap)['key'] === 'tracker:0100000101',
+      'pfSense default LAN rule: pf reports tracker 0100000101 as 100000101, and it is attributed to the configured rule');
+
 T::group('A report is stored whole or not at all');
 $fwT = ru_fw($PF);
 $tT = time() - 7200;

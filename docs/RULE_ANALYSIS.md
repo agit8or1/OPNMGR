@@ -11,7 +11,7 @@ and never changes it; a plan made from it reaches the firewall only through the 
 | `rules.optimize` | proposals, suppressions, plans | `inc/rule_optimization.php`, `rule_analysis.php` | `tests/rule_analysis_test.php` |
 
 Evidence: synthetic fixtures only (`tests/fixtures/rule_analysis/`). Nothing here has run against a real firewall's
-configuration on a device, and the agents' rule counters have not been collected on one.
+configuration on a device, except the pfSense rule counters (one lab VM, below).
 
 ## Input
 
@@ -98,8 +98,9 @@ pfSense agent **1.0.9** and later (`collect_rule_counters()` in `health_collect.
 `pfctl -vvsr` once per check-in and change nothing on the firewall. A report holds packets, bytes and one identity per
 rule (tracker, uuid or label; on pfSense the label contains the rule's description), at most 5000 rules, no addresses or
 ports. A firewall with an older agent shows "no evidence". The first report is only a baseline, so usage appears from the
-second. The collectors are tested against stand-in `pfctl` output only: whether pfSense writes `ridentifier <tracker>`
-and what OPNsense's labels are has not been checked on a device.
+second. First run on a device on 2026-12-30: a pfSense CE 2.9.2 lab VM
+with agent 1.0.9 reported 55 rules, all by `ridentifier <tracker>`, including 14 of its 16 configured rules under their
+own tracker; the other two are LAN rules and its LAN is not connected. OPNsense's labels have not been checked on a device.
 
 ## Preview Optimization
 
