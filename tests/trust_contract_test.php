@@ -252,6 +252,11 @@ tc_sh($g, ['add', '-A']);
 tc_sh($g, ['commit', '-q', '-m', 'base']);
 $base = trim((string)trust_git($g, ['rev-parse', 'HEAD']));
 check('unrelated git operations are not available to trust review', trust_git($g, ['status']) === null);
+file_put_contents($g . '/untracked_scratch.php', "<?php // https://untracked-host.dev/x\n");
+$tracked = trust_git($g, ['ls-files']);
+check('the destination scan reads tracked files only in a git checkout',
+    $tracked !== null && $tracked !== '' && !in_array('untracked_scratch.php', dest_files($g), true) && !isset(dest_scan($g)['untracked-host.dev']));
+unlink($g . '/untracked_scratch.php');
 check('an unavailable head cannot pass as an empty diff',
       has(trust_reconcile($g, $base, 'missing-revision', []), 'could not determine changed files'));
 $commit = function (string $file, string $content, string $msg) use ($g): string {

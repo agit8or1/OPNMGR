@@ -427,7 +427,7 @@ function trust_check_source_links(array $inputs, string $root): array
 function trust_git(string $root, array $args): ?string
 {
     // Never send a repository path, revision or evidence path through a shell.
-    if (!in_array($args[0] ?? '', ['cat-file', 'diff', 'log', 'rev-parse'], true)) {
+    if (!in_array($args[0] ?? '', ['cat-file', 'diff', 'log', 'ls-files', 'rev-parse'], true)) {
         return null;
     }
     $proc = proc_open(['git', '-C', $root, ...$args], [
