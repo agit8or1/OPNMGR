@@ -197,6 +197,24 @@ exec('php ' . escapeshellarg(TRUST_TEST_ROOT . '/scripts/security/trust_build.ph
     . escapeshellarg(dirname($out) . '/runs.json') . ' --out ' . escapeshellarg(TRUST_TEST_ROOT . '/security/overlay.json') . ' 2>&1', $o3, $rc3);
 check('the CLI never writes an overlay back into security/', $rc3 === 1 && !file_exists(TRUST_TEST_ROOT . '/security/overlay.json'));
 
+$sandbox = tmpdir();
+put($sandbox, 'docs/keep.md', 'unchanged');
+put($sandbox, 'security/keep.json', 'original');
+symlink($sandbox . '/security', $sandbox . '/alias');
+symlink($sandbox . '/docs/keep.md', $sandbox . '/link.json');
+check('overlay accepts a new file', trust_overlay_destination($sandbox, $sandbox . '/new.json') === realpath($sandbox) . '/new.json');
+foreach (['alias/new.json', 'docs/new.json', 'link.json', 'missing/out.json', 'security/../docs/new.json'] as $unsafe) {
+    check("overlay refuses {$unsafe}", trust_overlay_destination($sandbox, $sandbox . '/' . $unsafe) === null);
+}
+check('generated output refuses unexpected paths', !trust_write_generated($sandbox, 'docs/keep.md', 'changed'));
+symlink($sandbox . '/docs/keep.md', $sandbox . '/' . TRUST_OUT_JSON);
+check('a symlink cannot redirect a generated file', !trust_write_generated($sandbox, TRUST_OUT_JSON, 'changed'));
+link($sandbox . '/docs/keep.md', $sandbox . '/' . TRUST_OUT_CONNECTIONS);
+check('a hard link cannot redirect a generated file', !trust_write_generated($sandbox, TRUST_OUT_CONNECTIONS, 'changed'));
+check('the original file remains unchanged', file_get_contents($sandbox . '/docs/keep.md') === 'unchanged');
+check('a regular output can be created and shortened', trust_write_generated($sandbox, TRUST_OUT_EVIDENCE, 'long text')
+    && trust_write_generated($sandbox, TRUST_OUT_EVIDENCE, 'ok') && file_get_contents($sandbox . '/' . TRUST_OUT_EVIDENCE) === 'ok');
+
 // --- Destination drift ----------------------------------------------------------
 echo "Destination drift\n";
 $t = tmpdir();

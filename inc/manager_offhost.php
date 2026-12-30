@@ -92,7 +92,28 @@ if (!function_exists('offhost_fingerprint')) {
 if (!function_exists('offhost_valid_name')) {
     function offhost_valid_name(string $name): bool
     {
-        return (bool)preg_match('/^' . OFFHOST_PREFIX . '\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}(?:_[a-f0-9]{6})?' . preg_quote(OFFHOST_SUFFIX, '/') . '$/', $name);
+        return (bool)preg_match('/^' . OFFHOST_PREFIX . '\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}(?:_[a-f0-9]{6})?' . preg_quote(OFFHOST_SUFFIX, '/') . '$/D', $name);
+    }
+}
+
+if (!function_exists('offhost_remove_copy')) {
+    /** Only remove a regular, single-link copy still matching its observed identity. */
+    function offhost_remove_copy(string $path, array $expected, bool $partial = false): bool
+    {
+        $name = basename($path);
+        if ($partial ? !preg_match('/\.part-[a-f0-9]{16}$/D', $name) : !offhost_valid_name($name)) {
+            return false;
+        }
+        clearstatcache(true, $path);
+        $current = @lstat($path);
+        if (!$current || ($current['mode'] & 0170000) !== 0100000 || $current['nlink'] !== 1
+            || $current['dev'] !== ($expected['dev'] ?? null) || $current['ino'] !== ($expected['ino'] ?? null)) {
+            return false;
+        }
+        if (!$partial && ($current['size'] !== ($expected['size'] ?? null) || $current['mtime'] !== ($expected['mtime'] ?? null))) {
+            return false;
+        }
+        return @unlink($path);
     }
 }
 
@@ -106,7 +127,7 @@ if (!function_exists('offhost_encrypt_file')) {
         if (!is_file($src) || !is_readable($src)) {
             return ['ok' => false, 'error' => 'the source archive cannot be read'];
         }
-        if (file_exists($dst)) {
+        if (file_exists($dst) || is_link($dst)) {
             return ['ok' => false, 'error' => 'refusing to overwrite an existing file'];
         }
         if (strlen($rawPublic) !== SODIUM_CRYPTO_BOX_PUBLICKEYBYTES) {
@@ -127,23 +148,33 @@ if (!function_exists('offhost_encrypt_file')) {
         $sealed = sodium_crypto_box_seal($key, $rawPublic);
         sodium_memzero($key);
 
-        $tmp = $dst . '.part-' . bin2hex(random_bytes(4));
-        $old = umask(0077);
+        $tmp = $dst . '.part-' . bin2hex(random_bytes(8));
         $in = @fopen($src, 'rb');
+        if ($in === false) {
+            return ['ok' => false, 'error' => 'cannot read the source archive'];
+        }
+        $old = umask(0077);
         $out = @fopen($tmp, 'xb');
         umask($old);
-        if ($in === false || $out === false) {
+        if ($out === false) {
+            fclose($in);
             return ['ok' => false, 'error' => 'cannot open the source or the destination for writing'];
         }
+        $identity = fstat($out);
         try {
-            fwrite($out, OFFHOST_MAGIC . pack('N', strlen($json)) . $json . $sealed . $ssHeader);
-            $chunk = (string)fread($in, OFFHOST_CHUNK);
+            $prefix = OFFHOST_MAGIC . pack('N', strlen($json)) . $json . $sealed . $ssHeader;
+            if (fwrite($out, $prefix) !== strlen($prefix)) {
+                throw new RuntimeException('header write failed');
+            }
+            $chunk = fread($in, OFFHOST_CHUNK);
+            if ($chunk === false) { throw new RuntimeException('archive read failed'); }
             while (true) {
-                $next = feof($in) ? '' : (string)fread($in, OFFHOST_CHUNK);
+                $next = feof($in) ? '' : fread($in, OFFHOST_CHUNK);
+                if ($next === false) { throw new RuntimeException('archive read failed'); }
                 $last = $next === '' && feof($in);
                 $tag = $last ? SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_FINAL : SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_MESSAGE;
                 $c = sodium_crypto_secretstream_xchacha20poly1305_push($state, $chunk, $ad, $tag);
-                if (fwrite($out, pack('N', strlen($c)) . $c) === false) {
+                if (fwrite($out, pack('N', strlen($c)) . $c) !== 4 + strlen($c)) {
                     throw new RuntimeException('write failed');
                 }
                 if ($last) {
@@ -151,12 +182,17 @@ if (!function_exists('offhost_encrypt_file')) {
                 }
                 $chunk = $next;
             }
+            if (!fflush($out)) {
+                throw new RuntimeException('archive flush failed');
+            }
             fclose($out);
             $out = null;
             chmod($tmp, 0600);
-            if (!rename($tmp, $dst)) {
+            clearstatcache(true, $dst);
+            if (file_exists($dst) || is_link($dst) || !rename($tmp, $dst)) {
                 throw new RuntimeException('cannot move the copy into place');
             }
+            $identity = false;
             return ['ok' => true, 'header' => $header];
         } catch (Throwable $e) {
             return ['ok' => false, 'error' => 'encryption failed: ' . $e->getMessage()];
@@ -165,8 +201,8 @@ if (!function_exists('offhost_encrypt_file')) {
             if (is_resource($out)) {
                 fclose($out);
             }
-            if (is_file($tmp)) {
-                @unlink($tmp);
+            if ($identity !== false) {
+                offhost_remove_copy($tmp, $identity, true);
             }
         }
     }
@@ -218,7 +254,7 @@ if (!function_exists('offhost_decrypt_file')) {
         if ($rawKeypair === null || strlen($rawKeypair) !== SODIUM_CRYPTO_BOX_KEYPAIRBYTES) {
             return ['ok' => false, 'error' => 'a recipient private key is required to open an off-host copy'];
         }
-        if (file_exists($dst)) {
+        if (file_exists($dst) || is_link($dst)) {
             return ['ok' => false, 'error' => 'refusing to overwrite an existing file'];
         }
         $h = offhost_read_header($src);
@@ -232,7 +268,7 @@ if (!function_exists('offhost_decrypt_file')) {
         $ad = hash('sha256', OFFHOST_MAGIC . $h['json'], true);
         $fh = fopen($src, 'rb');
         fseek($fh, (int)$h['offset']);
-        $tmp = $dst . '.part-' . bin2hex(random_bytes(4));
+        $tmp = $dst . '.part-' . bin2hex(random_bytes(8));
         $old = umask(0077);
         $out = @fopen($tmp, 'xb');
         umask($old);
@@ -240,17 +276,23 @@ if (!function_exists('offhost_decrypt_file')) {
             fclose($fh);
             return ['ok' => false, 'error' => 'cannot write the decrypted archive'];
         }
+        $identity = fstat($out);
         try {
             offhost_decrypt_stream($fh, $out, $rawKeypair, $ad);
+            if (!fflush($out)) {
+                throw new RuntimeException('archive flush failed');
+            }
             fclose($out);
             $out = null;
             if (hash_file('sha256', $tmp) !== ($header['plaintext_sha256'] ?? '')) {
                 throw new RuntimeException('the decrypted archive does not match its recorded SHA-256');
             }
             chmod($tmp, 0600);
-            if (!rename($tmp, $dst)) {
+            clearstatcache(true, $dst);
+            if (file_exists($dst) || is_link($dst) || !rename($tmp, $dst)) {
                 throw new RuntimeException('cannot move the archive into place');
             }
+            $identity = false;
             return ['ok' => true, 'header' => $header];
         } catch (Throwable $e) {
             return ['ok' => false, 'error' => $e->getMessage()];
@@ -259,8 +301,8 @@ if (!function_exists('offhost_decrypt_file')) {
             if (is_resource($out)) {
                 fclose($out);
             }
-            if (is_file($tmp)) {
-                @unlink($tmp);
+            if ($identity !== false) {
+                offhost_remove_copy($tmp, $identity, true);
             }
         }
     }
@@ -300,7 +342,9 @@ if (!function_exists('offhost_decrypt_stream')) {
                 throw new RuntimeException('corrupt copy: a block failed authentication');
             }
             [$plain, $tag] = $r;
-            fwrite($out, $plain);
+            if (fwrite($out, $plain) !== strlen($plain)) {
+                throw new RuntimeException('archive write failed');
+            }
             $final = $tag === SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_FINAL;
         }
         if (fread($in, 1) !== '') {
@@ -430,18 +474,32 @@ if (!function_exists('offhost_save_settings')) {
     }
 }
 
-if (!function_exists('offhost_list')) {
-    /** Sealed copies in $dir, newest first. @return array<int,array{name:string,size:int,mtime:int}> */
-    function offhost_list(string $dir): array
+if (!function_exists('offhost_inventory')) {
+    /** @return array<int,array{name:string,size:int,mtime:int,dev:int,ino:int}> */
+    function offhost_inventory(string $dir): array
     {
         $out = [];
-        foreach (glob(rtrim($dir, '/') . '/' . OFFHOST_PREFIX . '*') ?: [] as $f) {
-            if (offhost_valid_name(basename($f)) && is_file($f)) {
-                $out[] = ['name' => basename($f), 'size' => (int)filesize($f), 'mtime' => (int)filemtime($f)];
+        if ($dir === '' || !is_dir($dir)) { return []; }
+        foreach (@scandir($dir) ?: [] as $name) {
+            if (!offhost_valid_name($name)) { continue; }
+            $path = rtrim($dir, '/') . '/' . $name;
+            clearstatcache(true, $path);
+            $stat = @lstat($path);
+            if ($stat && ($stat['mode'] & 0170000) === 0100000 && $stat['nlink'] === 1) {
+                $out[] = ['name' => $name, 'size' => $stat['size'], 'mtime' => $stat['mtime'],
+                    'dev' => $stat['dev'], 'ino' => $stat['ino']];
             }
         }
         usort($out, fn($a, $b) => $b['mtime'] <=> $a['mtime'] ?: strcmp($b['name'], $a['name']));
         return $out;
+    }
+}
+
+if (!function_exists('offhost_list')) {
+    /** Sealed copies in $dir, newest first. @return array<int,array{name:string,size:int,mtime:int}> */
+    function offhost_list(string $dir): array
+    {
+        return array_map(static fn($f) => ['name' => $f['name'], 'size' => $f['size'], 'mtime' => $f['mtime']], offhost_inventory($dir));
     }
 }
 
@@ -450,8 +508,9 @@ if (!function_exists('offhost_prune')) {
     function offhost_prune(string $dir, int $keep): array
     {
         $gone = [];
-        foreach (array_slice(offhost_list($dir), max(1, $keep)) as $f) {
-            if (@unlink(rtrim($dir, '/') . '/' . $f['name'])) {
+        foreach (array_slice(offhost_inventory($dir), max(1, $keep)) as $f) {
+            $path = rtrim($dir, '/') . '/' . $f['name'];
+            if (offhost_remove_copy($path, $f)) {
                 $gone[] = $f['name'];
             }
         }

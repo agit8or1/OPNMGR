@@ -5,6 +5,7 @@
         "type": "minor",
         "title": "Staff-only, installation health, security transparency",
         "changes": [
+            "SECURITY: Validate restore inputs before preparing or cleaning a rehearsal database. Restrict archive reads, backup retention and evidence output to their intended files.",
             "SECURITY: Restrict report download filenames and content types, escape markup in JSON exports and fail trust review if Git cannot list changes.",
             "BREAKING: The customer portal and customer logins are removed; OPNManager is for MSP staff only, with no option to re-enable. Migration 0092 disables customer-role accounts (rows kept for audit history), revokes their API tokens and single sign-on links, withdraws portal-published reports and deletes the customer login settings. Customer records, staff customer scope, reports and ClientSt0r are unchanged.",
             "SECURITY: Every request re-reads the signed-in role from the database and ends any session whose role is not a staff role; sign-in, single sign-on and API tokens refuse retired and unknown roles with the generic error. An unknown session role now gets no capabilities (it used to fall back to read-only). Old portal URLs answer 404.",

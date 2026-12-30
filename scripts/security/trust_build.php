@@ -13,7 +13,7 @@
  *   php scripts/security/trust_build.php --reconcile BASE HEAD
  *                                                         exit 1 when a security-relevant file changed in BASE..HEAD
  *                                                         without a change to security/inputs or a Trust-review trailer
- *   php scripts/security/trust_build.php --overlay RUNS.json --out FILE
+ *   php scripts/security/trust_build.php --overlay RUNS.json --out NEW_FILE
  *                                                         build-time live overlay: apply workflow run results to the
  *                                                         contract and write it to FILE (outside the repository's
  *                                                         security/ and docs/). Refused for pull_request events and on
@@ -72,6 +72,54 @@ function trust_arg(array $args, string $name): ?string
     return ($i !== false && isset($args[$i + 1])) ? $args[$i + 1] : null;
 }
 
+/** Overlays are new files only. Never follow an existing destination or
+ * allow an alias of the evidence, documentation or Git directories. */
+function trust_overlay_destination(string $root, string $out): ?string
+{
+    if ($out === '' || str_contains($out, "\0") || str_contains($out, '://') || str_ends_with($out, '/')) {
+        return null;
+    }
+    $dir = realpath(dirname($out));
+    $name = basename($out);
+    if ($dir === false || !is_dir($dir) || $name === '.' || $name === '..') { return null; }
+    foreach (['security', 'docs', '.git'] as $protected) {
+        $pd = realpath($root . '/' . $protected);
+        if ($pd !== false && str_starts_with($dir . '/', $pd . '/')) { return null; }
+    }
+    $path = $dir . '/' . $name;
+    return is_link($path) || file_exists($path) ? null : $path;
+}
+
+/** Replace only the three reviewed generated files. Check the open file before
+ * truncating it. Never replace linked or non-regular files. */
+function trust_write_generated(string $root, string $path, string $content): bool
+{
+    if (!in_array($path, [TRUST_OUT_JSON, TRUST_OUT_CONNECTIONS, TRUST_OUT_EVIDENCE], true)) { return false; }
+    $base = realpath($root);
+    if ($base === false) { return false; }
+    $dir = $base . '/' . dirname($path);
+    if (!is_dir($dir) && !@mkdir($dir, 0755)) { return false; }
+    if (realpath($dir) !== $dir) { return false; }
+    $dest = $base . '/' . $path;
+    clearstatcache(true, $dest);
+    if (is_link($dest) || (file_exists($dest) && !is_file($dest))) { return false; }
+    $fh = @fopen($dest, is_file($dest) ? 'r+b' : 'xb');
+    if ($fh === false) { return false; }
+    try {
+        if (!flock($fh, LOCK_EX)) { return false; }
+        $opened = fstat($fh);
+        clearstatcache(true, $dest);
+        $named = @lstat($dest);
+        if (!$opened || !$named || $opened['nlink'] !== 1 || ($named['mode'] & 0170000) !== 0100000
+            || $opened['dev'] !== $named['dev'] || $opened['ino'] !== $named['ino']) {
+            return false;
+        }
+        return ftruncate($fh, 0) && fwrite($fh, $content) === strlen($content) && fflush($fh);
+    } finally {
+        fclose($fh);
+    }
+}
+
 // Included by tests for its functions; run only as a script.
 if (PHP_SAPI !== 'cli' || realpath($_SERVER['argv'][0] ?? '') !== realpath(__FILE__)) {
     return;
@@ -112,15 +160,17 @@ if (($overlayFile = trust_arg($args, '--overlay')) !== null) {
     $event = (string)getenv('GITHUB_EVENT_NAME');
     if (str_starts_with($event, 'pull_request')) { fwrite(STDERR, "overlay refused: pull_request events never update the evidence\n"); exit(1); }
     if ($out === null) { fwrite(STDERR, "overlay needs --out FILE\n"); exit(2); }
-    $outDir = realpath(dirname($out)) ?: dirname($out);
-    foreach (['security', 'docs'] as $protected) {
-        $pd = realpath("{$root}/{$protected}");
-        if ($pd !== false && str_starts_with($outDir . '/', $pd . '/')) { fwrite(STDERR, "overlay refused: --out may not be inside {$protected}/\n"); exit(1); }
-    }
+    $dest = trust_overlay_destination($root, $out);
+    if ($dest === null) { fwrite(STDERR, "overlay refused: choose a new file outside protected directories\n"); exit(1); }
     $in = trust_load_inputs($root);
     [$doc, $p] = trust_apply_overlay(trust_build($in), $in, trust_read_json($overlayFile));
     if ($p) { fwrite(STDERR, "overlay rejected:\n  - " . implode("\n  - ", $p) . "\n"); exit(1); }
-    file_put_contents($out, trust_encode($doc));
+    $content = trust_encode($doc);
+    $fh = @fopen($dest, 'xb');
+    if ($fh === false) { fwrite(STDERR, "overlay refused: cannot create output\n"); exit(1); }
+    $ok = fwrite($fh, $content) === strlen($content) && fflush($fh);
+    fclose($fh);
+    if (!$ok) { fwrite(STDERR, "overlay write failed\n"); exit(1); }
     echo "overlay applied: {$out}\n";
     exit(0);
 }
@@ -129,7 +179,9 @@ $in = trust_load_inputs($root);
 $p = array_merge(trust_validate_inputs($in), trust_validate(trust_build($in)));
 if ($p) { fwrite(STDERR, "security/inputs break the evidence rules:\n  - " . implode("\n  - ", $p) . "\n"); exit(1); }
 foreach (trust_outputs($in) as $path => $content) {
-    if (!is_dir(dirname("{$root}/{$path}"))) { mkdir(dirname("{$root}/{$path}"), 0755, true); }
-    file_put_contents("{$root}/{$path}", $content);
+    if (!trust_write_generated($root, $path, $content)) {
+        fwrite(STDERR, "cannot safely write generated evidence\n");
+        exit(1);
+    }
     echo "wrote {$path}\n";
 }

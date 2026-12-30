@@ -37,7 +37,7 @@ if (PHP_SAPI !== 'cli') {
     exit("manager_restore_rehearsal.php may only be run from the command line\n");
 }
 
-const RR_DB_PATTERN = '/^opnsense_fw_test[A-Za-z0-9_]*$/';
+const RR_DB_PATTERN = '/^opnsense_fw_test[A-Za-z0-9_]*$/D';
 const RR_KEEP_ENV = ['DB_HOST', 'DB_USER', 'DB_PASS'];
 const RR_PASS_ENV = ['APP_ENV', 'APP_DEBUG', 'APP_TIMEZONE', 'APP_URL', 'DB_NAME', 'OPNMGR_MASTER_KEY'];
 
@@ -165,12 +165,48 @@ function rr_open_archive(string $file, ?string $keyFile, string $work): array
     return $r['ok'] ? ['ok' => true, 'archive' => $work . '/archive.tar.gz', 'sealed' => true, 'header' => $r['header']] : $r;
 }
 
-/** One member of the archive, read into memory (never written to disk). */
-function rr_archive_member(string $archive, string $pattern): string
+/**
+ * Run only the rehearsal's fixed tasks. No shell, inherited tar options or
+ * stderr pipe (a full second pipe can deadlock while PHP reads stdout).
+ * @return array{0:int,1:string}
+ */
+function rr_capture(string $task, array $env, string $archive = '', string $member = ''): array
 {
-    $out = [];
-    exec('tar -xzOf ' . escapeshellarg($archive) . ' --wildcards ' . escapeshellarg($pattern) . ' 2>/dev/null', $out, $rc);
-    return $rc === 0 ? implode("\n", $out) : '';
+    $argv = match ($task) {
+        'verify', 'render' => [PHP_BINARY, __FILE__, '--child=' . $task],
+        'migrate' => [PHP_BINARY, __DIR__ . '/migrate.php'],
+        'list' => ['/usr/bin/tar', '--force-local', '-tzf', $archive],
+        'read' => ['/usr/bin/tar', '--force-local', '-xzOf', $archive, '--', $member],
+        default => throw new RuntimeException('unsupported rehearsal task'),
+    };
+    if ($task === 'list' || $task === 'read') {
+        $env = ['PATH' => '/usr/bin:/bin', 'LC_ALL' => 'C'];
+    }
+    $p = proc_open($argv, [
+        0 => ['file', '/dev/null', 'r'],
+        1 => ['pipe', 'w'],
+        2 => ['file', '/dev/null', 'w'],
+    ], $pipes, dirname(__DIR__), $env);
+    if (!is_resource($p)) { throw new RuntimeException('cannot start rehearsal task'); }
+    $limit = 8 * 1024 * 1024;
+    $output = stream_get_contents($pipes[1], $limit + 1);
+    fclose($pipes[1]);
+    $rc = proc_close($p);
+    if ($output === false || strlen($output) > $limit) {
+        throw new RuntimeException('invalid or oversized rehearsal output');
+    }
+    return [$rc, $output];
+}
+
+/** Read optional metadata only from the directory containing the one SQL dump. */
+function rr_archive_member(string $archive, array $list, string $member): string
+{
+    $matches = array_keys($list, $member, true);
+    if (!$matches) { return ''; }
+    if (count($matches) !== 1) { throw new RuntimeException('duplicate archive metadata'); }
+    [$rc, $text] = rr_capture('read', [], $archive, $member);
+    if ($rc !== 0) { throw new RuntimeException('cannot read archive metadata'); }
+    return $text;
 }
 
 /** KEY=VALUE lines of an env file. @return array<string,string> */
@@ -224,19 +260,14 @@ function rr_child_env(string $target, array $archiveEnv, string $work): array
 /** Run this script as the restored copy. @return array decoded JSON from the child, ok=false on failure */
 function rr_run_child(string $mode, array $env): array
 {
-    $p = proc_open([PHP_BINARY, __FILE__, '--child=' . $mode], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, dirname(__DIR__), $env);
-    if (!is_resource($p)) {
-        return ['ok' => false, 'error' => 'could not start the restored copy'];
+    if (!in_array($mode, ['verify', 'render'], true)) {
+        throw new RuntimeException('unknown rehearsal child');
     }
-    $out = (string)stream_get_contents($pipes[1]);
-    $err = (string)stream_get_contents($pipes[2]);
-    fclose($pipes[1]);
-    fclose($pipes[2]);
-    $rc = proc_close($p);
+    [$rc, $out] = rr_capture($mode, $env);
     // The child's last line is __RR__<json>; a page it renders may print anything before it.
     $json = preg_match('/__RR__(\{[^\n]*\})\s*$/', $out, $m) ? json_decode($m[1], true) : null;
-    if (!is_array($json)) {
-        return ['ok' => false, 'error' => "the restored copy ({$mode}) exited {$rc}: " . substr(trim($err . ' ' . $out), 0, 300)];
+    if (!is_array($json) || ($rc !== 0 && !empty($json['ok']))) {
+        return ['ok' => false, 'error' => "the restored copy ({$mode}) exited {$rc}"];
     }
     return $json;
 }
@@ -273,7 +304,7 @@ function rr_main(array $argv): array
     if (!preg_match(RR_DB_PATTERN, $target) || strlen($target) > 64) {
         return $report + ['error' => 'the rehearsal database name must start with opnsense_fw_test (letters, digits, _)'];
     }
-    if ($target === DB_NAME) {
+    if (strcasecmp($target, DB_NAME) === 0) {
         return $report + ['error' => 'the rehearsal database must not be the database this installation uses'];
     }
     $work = sys_get_temp_dir() . '/opnmgr-rehearsal-' . bin2hex(random_bytes(6));
@@ -288,7 +319,8 @@ function rr_main(array $argv): array
     } catch (Throwable $e) {
         $report['error'] = $e->getMessage();
     } finally {
-        if (!in_array('--keep', $argv, true)) {
+        // A rejected input must never empty a database that this run did not prepare.
+        if (!empty($report['steps']['prepare_database']['ok']) && !in_array('--keep', $argv, true)) {
             rr_cleanup($target, $created);
         }
         sysbackup_rmtree($work);
@@ -316,10 +348,15 @@ function rr_run_steps(array &$report, string $file, ?string $keyFile, string $ta
     $open = rr_step($report, 'open', fn() => rr_open_archive($file, $keyFile, $work));
     $archive = (string)$open['archive'];
     unset($report['steps']['open']['archive']);
-    $meta = json_decode(rr_archive_member($archive, 'opnmgr_backup_*/metadata.json'), true) ?: [];
-    $archiveEnv = rr_parse_env(rr_archive_member($archive, 'opnmgr_backup_*/env/.env'));
-    $list = [];
-    exec('tar -tzf ' . escapeshellarg($archive) . ' 2>/dev/null', $list);
+    [$rc, $listing] = rr_capture('list', [], $archive);
+    $list = explode("\n", rtrim($listing, "\n"));
+    $dumps = array_values(preg_grep('#^(?:\./)?opnmgr_backup_[0-9_-]+/database\.sql$#D', $list) ?: []);
+    if ($rc !== 0 || count($dumps) !== 1) {
+        throw new RuntimeException('expected one database dump in a readable backup');
+    }
+    $prefix = dirname($dumps[0]);
+    $meta = json_decode(rr_archive_member($archive, $list, $prefix . '/metadata.json'), true) ?: [];
+    $archiveEnv = rr_parse_env(rr_archive_member($archive, $list, $prefix . '/env/.env'));
     $report['archive'] = [
         'sealed' => (bool)$open['sealed'], 'app_version' => (string)($meta['version'] ?? ($open['header']['app_version'] ?? 'unknown')),
         'taken_at' => (string)($meta['backup_date'] ?? ''), 'has_env' => $archiveEnv !== [], 'has_master_key' => ($archiveEnv['OPNMGR_MASTER_KEY'] ?? '') !== '',
@@ -367,12 +404,9 @@ function rr_migrate(string $target): array
     foreach (RR_KEEP_ENV as $k) {
         $env[$k] = (string)constant($k);
     }
-    $p = proc_open([PHP_BINARY, dirname(__DIR__) . '/scripts/migrate.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, dirname(__DIR__), $env);
-    $out = (string)stream_get_contents($pipes[1]) . (string)stream_get_contents($pipes[2]);
-    fclose($pipes[1]);
-    fclose($pipes[2]);
-    if (proc_close($p) !== 0) {
-        return ['ok' => false, 'error' => 'migrations failed: ' . substr(trim($out), 0, 300)];
+    [$rc] = rr_capture('migrate', $env);
+    if ($rc !== 0) {
+        return ['ok' => false, 'error' => 'migrations failed in the rehearsal database'];
     }
     $after = (int)rr_target_pdo($target)->query('SELECT COUNT(*) FROM schema_migrations')->fetchColumn();
     return ['ok' => true, 'applied' => $after - $before];

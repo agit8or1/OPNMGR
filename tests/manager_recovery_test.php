@@ -219,6 +219,20 @@ T::ok(!offhost_save_settings(true, $dest, $kp['secret'], 3, TEST_ROOT)['ok'], 's
 T::ok(!offhost_save_settings(true, TEST_ROOT . '/docs', $kp['public'], 3, TEST_ROOT)['ok'], 'a destination inside the application is refused');
 T::ok(!offhost_save_settings(true, "{$tmp}/missing", $kp['public'], 3, TEST_ROOT)['ok'], 'a missing destination is refused');
 T::ok(offhost_save_settings(true, $dest, $kp['public'], 2, TEST_ROOT)['ok'], 'a valid configuration is saved (keep 2)');
+$literal = $tmp . '/retention[1]';
+mkdir($literal, 0700);
+$copyName = OFFHOST_PREFIX . '2026-01-01_00-00-00' . OFFHOST_SUFFIX;
+$copyPath = $literal . '/' . $copyName;
+file_put_contents($copyPath, 'synthetic');
+T::eq([$copyName], array_column(offhost_list($literal), 'name'), 'the destination is a literal path, not a glob');
+T::ok(!offhost_valid_name($copyName . "\n"), 'a newline is not part of a backup name');
+$initial = lstat($copyPath);
+rename($copyPath, $literal . '/original');
+file_put_contents($copyPath, 'replacement');
+T::ok(!offhost_remove_copy($copyPath, $initial) && file_get_contents($copyPath) === 'replacement', 'cleanup refuses a replacement file');
+symlink($copyPath, $literal . '/' . OFFHOST_PREFIX . '2026-01-02_00-00-00' . OFFHOST_SUFFIX);
+T::eq([], offhost_prune($literal, 1), 'a symlink cannot displace the newest real backup');
+T::ok(is_file($copyPath), 'retention leaves the real backup in place');
 $admin = api_fx_user('admin');   // the restored copy needs an administrator
 $names = [];
 for ($i = 0; $i < 3; $i++) {
@@ -293,6 +307,15 @@ $keysHash = hash_file('sha256', "{$keysDir}/id_firewall_9");
 T::ok($rc === 1 && str_contains($out, 'must start with opnsense_fw_test'), 'a non-test database is refused');
 [$rc, $out] = mr_run([TEST_ROOT . '/scripts/manager_restore_rehearsal.php', '--archive', $sealed, '--db', DB_NAME, '--json']);
 T::ok($rc === 1 && str_contains($out, 'must not be the database this installation uses'), 'the database this installation uses is refused');
+$beforeTables = rr_test_tables($rrDb);
+file_put_contents("{$tmp}/not a backup.tar.gz", 'invalid archive');
+[$rc, $out] = mr_run([TEST_ROOT . '/scripts/manager_restore_rehearsal.php', '--archive', "{$tmp}/not a backup.tar.gz", '--db', $rrDb, '--json']);
+$invalid = json_decode($out, true) ?: [];
+T::ok($rc === 1 && str_contains($invalid['error'] ?? '', 'expected one database dump')
+    && !isset($invalid['steps']['prepare_database']), 'an invalid archive is rejected before database preparation');
+T::eq($beforeTables, rr_test_tables($rrDb), 'a rejected archive leaves the target untouched');
+[$rc, $out] = mr_run([TEST_ROOT . '/scripts/manager_restore_rehearsal.php', '--archive', $sealed, '--db', $rrDb . "\n", '--json']);
+T::ok($rc === 1 && str_contains($out, 'must start with opnsense_fw_test'), 'a trailing newline in the target is refused');
 [$rc, $out] = mr_run([TEST_ROOT . '/scripts/manager_restore_rehearsal.php', '--archive', $sealed, '--db', $rrDb, '--json']);
 T::ok($rc === 1 && str_contains($out, 'needs --key'), 'a sealed copy without the key is refused');
 [$rc, $out] = mr_run([TEST_ROOT . '/scripts/manager_restore_rehearsal.php', '--archive', "{$tmp}/flip.sealed", '--key', "{$tmp}/k.key", '--db', $rrDb, '--json']);
