@@ -49,7 +49,7 @@ function put(string $root, string $path, string $content): void
     file_put_contents("{$root}/{$path}", $content);
 }
 /** @param list<string> $args */
-function sh(string $dir, array $args): int
+function tc_sh(string $dir, array $args): int
 {
     $cmd = 'git -C ' . escapeshellarg($dir) . ' -c user.name=t -c user.email=t@t.invalid -c commit.gpgsign=false';
     foreach ($args as $a) { $cmd .= ' ' . escapeshellarg($a); }
@@ -226,17 +226,17 @@ check('the repository has no unreviewed external destination', $rc5 === 0, implo
 // --- Trust review reconciliation --------------------------------------------------
 echo "Trust review reconciliation\n";
 $g = tmpdir();
-sh($g, ['init', '-q']);
+tc_sh($g, ['init', '-q']);
 put($g, 'inc/permissions.php', "<?php // v1\n");
 put($g, 'security/inputs/claims.json', "{}\n");
 put($g, 'README.md', "x\n");
-sh($g, ['add', '-A']);
-sh($g, ['commit', '-q', '-m', 'base']);
+tc_sh($g, ['add', '-A']);
+tc_sh($g, ['commit', '-q', '-m', 'base']);
 $base = trim((string)trust_git($g, ['rev-parse', 'HEAD']));
 $commit = function (string $file, string $content, string $msg) use ($g): string {
     put($g, $file, $content);
-    sh($g, ['add', '-A']);
-    sh($g, ['commit', '-q', '-m', $msg]);
+    tc_sh($g, ['add', '-A']);
+    tc_sh($g, ['commit', '-q', '-m', $msg]);
     return trim((string)trust_git($g, ['rev-parse', 'HEAD']));
 };
 ob_start();
