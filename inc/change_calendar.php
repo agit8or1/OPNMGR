@@ -322,21 +322,14 @@ if (!function_exists('cal_gate_refusal')) {
 }
 
 if (!function_exists('cal_entries')) {
-    /**
-     * Everything on the change calendar between $from and $to, in the signed-in user's customer scope.
-     *
-     * @return array{entries:array<int, array<string, mixed>>, ha:array<int, array<string, mixed>>, notes:string[]}
-     */
-    function cal_entries(int $from, int $to): array {
-        $to = min($to, $from + 62 * 86400);
-        $entries = [];
-        $add = function (string $type, int $start, ?int $end, string $title, array $extra = []) use (&$entries) {
-            $entries[] = ['type' => $type, 'start' => $start, 'end' => $end, 'title' => $title] + $extra;
-        };
-        $fromDt = cal_dt($from);
-        $toDt = cal_dt($to);
+    /** One calendar entry. */
+    function cal_entry(string $type, int $start, ?int $end, string $title, array $extra = []): array {
+        return ['type' => $type, 'start' => $start, 'end' => $end, 'title' => $title] + $extra;
+    }
 
-        // Freezes and blackouts.
+    /** Freezes and blackouts overlapping the range, each with how many earlier ones it overlaps. */
+    function cal_entries_freezes(string $fromDt, string $toDt): array {
+        $entries = [];
         $s = db()->prepare('SELECT z.*, UNIX_TIMESTAMP(z.starts_at) AS s_ts, UNIX_TIMESTAMP(z.ends_at) AS e_ts FROM change_freezes z
                              WHERE z.cancelled_at IS NULL AND z.starts_at < ? AND z.ends_at > ? ORDER BY z.starts_at');
         $s->execute([$toDt, $fromDt]);
@@ -344,18 +337,17 @@ if (!function_exists('cal_entries')) {
             if (!cal_scope_visible((string)$z['scope'], $z['scope_id'] !== null ? (int)$z['scope_id'] : null)) {
                 continue;
             }
-            $overlap = 0;
-            foreach ($entries as $e) {
-                if (in_array($e['type'], ['freeze', 'blackout'], true) && $e['start'] < (int)$z['e_ts'] && (int)$e['end'] > (int)$z['s_ts']) {
-                    $overlap++;
-                }
-            }
-            $add((string)$z['kind'], (int)$z['s_ts'], (int)$z['e_ts'], CAL_FREEZE_KINDS[$z['kind']] . ': ' . $z['reason'],
+            $overlap = count(array_filter($entries, fn($e) => $e['start'] < (int)$z['e_ts'] && (int)$e['end'] > (int)$z['s_ts']));
+            $entries[] = cal_entry((string)$z['kind'], (int)$z['s_ts'], (int)$z['e_ts'], CAL_FREEZE_KINDS[$z['kind']] . ': ' . $z['reason'],
                 ['id' => (int)$z['id'], 'scope' => $z['scope'], 'scope_id' => $z['scope_id'], 'by' => $z['created_by_username'],
                  'effect' => 'Blocks scheduling and starting deployments (administrator emergency override only)', 'overlaps' => $overlap]);
         }
+        return $entries;
+    }
 
-        // Maintenance windows: notification muting only.
+    /** Maintenance windows: notification muting only. */
+    function cal_entries_maintenance(string $fromDt, string $toDt): array {
+        $entries = [];
         $s = db()->prepare('SELECT m.*, UNIX_TIMESTAMP(m.starts_at) AS s_ts, UNIX_TIMESTAMP(m.ends_at) AS e_ts FROM maintenance_windows m
                              WHERE m.status IN ("scheduled","active") AND m.starts_at < ? AND m.ends_at > ? ORDER BY m.starts_at');
         $s->execute([$toDt, $fromDt]);
@@ -363,12 +355,40 @@ if (!function_exists('cal_entries')) {
             if (!cal_scope_visible((string)$m['scope'], (int)$m['scope_id'])) {
                 continue;
             }
-            $add('maintenance', (int)$m['s_ts'], (int)$m['e_ts'], 'Maintenance window' . ($m['reason'] ? ': ' . $m['reason'] : ''),
+            $entries[] = cal_entry('maintenance', (int)$m['s_ts'], (int)$m['e_ts'], 'Maintenance window' . ($m['reason'] ? ': ' . $m['reason'] : ''),
                 ['id' => (int)$m['id'], 'scope' => $m['scope'], 'scope_id' => (int)$m['scope_id'],
                  'effect' => (int)$m['suppress_alerts'] === 1 ? 'Mutes notifications only; does not permit or block changes' : 'Marks work in progress; mutes nothing, permits nothing']);
         }
+        return $entries;
+    }
 
-        // Weekly customer / site update windows (automatic updates may run in them).
+    /** Occurrences of one weekly customer or site update window inside [$from, $to). */
+    function cal_window_occurrences(array $w, int $from, int $to): array {
+        $entries = [];
+        $tz = in_array((string)$w['tz'], timezone_identifiers_list(), true) ? (string)$w['tz'] : date_default_timezone_get();
+        $days = array_values(array_filter(array_map('trim', explode(',', (string)$w['wd'])), fn($d) => $d !== '' && ctype_digit($d) && (int)$d <= 6));
+        [$sh, $sm] = array_map('intval', explode(':', substr((string)$w['ws'], 0, 5)));
+        [$eh, $em] = array_map('intval', explode(':', substr((string)$w['we'], 0, 5)));
+        $day = (new DateTimeImmutable('@' . ($from - 86400)))->setTimezone(new DateTimeZone($tz))->setTime(0, 0);
+        for ($i = 0; $i < 64 && $day->getTimestamp() < $to; $i++, $day = $day->modify('+1 day')) {
+            if ($days && !in_array($day->format('w'), $days, true)) {
+                continue;
+            }
+            $st = $day->setTime($sh, $sm);
+            $en = $day->setTime($eh, $em);
+            if ($en <= $st) {
+                $en = $en->modify('+1 day');
+            }
+            if ($st->getTimestamp() < $to && $en->getTimestamp() > $from) {
+                $entries[] = cal_entry('update_window', $st->getTimestamp(), $en->getTimestamp(), ucfirst((string)$w['src']) . ' update window: ' . $w['name'],
+                    ['effect' => 'Scheduled and automatic updates may run; policy deployments are not permitted or blocked by it', 'tz' => $tz]);
+            }
+        }
+        return $entries;
+    }
+
+    /** Weekly customer / site update windows (automatic updates may run in them). */
+    function cal_entries_update_windows(int $from, int $to): array {
         [$cw, $cp] = scope_sql('c.id');
         $s = db()->prepare("SELECT 'customer' AS src, c.id, c.name, c.timezone AS tz, c.maintenance_window_start AS ws, c.maintenance_window_end AS we,
                                    c.maintenance_window_days AS wd FROM customers c WHERE c.maintenance_window_start IS NOT NULL AND {$cw}
@@ -377,29 +397,16 @@ if (!function_exists('cal_entries')) {
                                    s.maintenance_window_days FROM sites s JOIN customers c ON c.id = s.customer_id
                              WHERE s.maintenance_window_start IS NOT NULL AND {$cw}");
         $s->execute(array_merge($cp, $cp));
+        $entries = [];
         foreach ($s->fetchAll(PDO::FETCH_ASSOC) as $w) {
-            $tz = in_array((string)$w['tz'], timezone_identifiers_list(), true) ? (string)$w['tz'] : date_default_timezone_get();
-            $days = array_values(array_filter(array_map('trim', explode(',', (string)$w['wd'])), fn($d) => $d !== '' && ctype_digit($d) && (int)$d <= 6));
-            $day = (new DateTimeImmutable('@' . ($from - 86400)))->setTimezone(new DateTimeZone($tz))->setTime(0, 0);
-            for ($i = 0; $i < 64 && $day->getTimestamp() < $to; $i++, $day = $day->modify('+1 day')) {
-                if ($days && !in_array($day->format('w'), $days, true)) {
-                    continue;
-                }
-                [$sh, $sm] = array_map('intval', explode(':', substr((string)$w['ws'], 0, 5)));
-                [$eh, $em] = array_map('intval', explode(':', substr((string)$w['we'], 0, 5)));
-                $st = $day->setTime($sh, $sm);
-                $en = $day->setTime($eh, $em);
-                if ($en <= $st) {
-                    $en = $en->modify('+1 day');
-                }
-                if ($st->getTimestamp() < $to && $en->getTimestamp() > $from) {
-                    $add('update_window', $st->getTimestamp(), $en->getTimestamp(), ucfirst((string)$w['src']) . ' update window: ' . $w['name'],
-                        ['effect' => 'Scheduled and automatic updates may run; policy deployments are not permitted or blocked by it', 'tz' => $tz]);
-                }
-            }
+            $entries = array_merge($entries, cal_window_occurrences($w, $from, $to));
         }
+        return $entries;
+    }
 
-        // Scheduled deployments, deployments awaiting approval, scheduled update jobs.
+    /** Scheduled deployments (with freeze conflicts and HA gaps) and deployments awaiting approval. */
+    function cal_entries_deployments(int $from, string $fromDt, string $toDt): array {
+        $entries = [];
         $s = db()->prepare("SELECT d.id, d.status, d.scheduled_for, UNIX_TIMESTAMP(d.scheduled_for) AS s_ts, UNIX_TIMESTAMP(d.created_at) AS c_ts,
                                    t.name AS template_name, d.created_by
                               FROM policy_deployments d JOIN policy_templates t ON t.id = d.template_id
@@ -411,32 +418,36 @@ if (!function_exists('cal_entries')) {
             if (function_exists('policy_deployment_in_scope') && !policy_deployment_in_scope((int)$d['id'])) {
                 continue;
             }
-            if ($d['status'] === 'approved') {
-                $perm = cal_deployment_permission((int)$d['id'], (int)$d['s_ts']);
-                $add('deployment', (int)$d['s_ts'], null, 'Scheduled deployment #' . $d['id'] . ': ' . $d['template_name'],
-                    ['id' => (int)$d['id'], 'conflict' => $perm['allowed'] ? ($perm['override'] ? 'override' : '') : 'blocked', 'conflict_reason' => $perm['reason'],
-                     'ha' => cal_ha_gaps((int)$d['id'])]);
-            } else {
-                $add('pending_review', max($from, (int)$d['c_ts']), null, 'Deployment #' . $d['id'] . ' awaits approval: ' . $d['template_name'],
+            if ($d['status'] !== 'approved') {
+                $entries[] = cal_entry('pending_review', max($from, (int)$d['c_ts']), null, 'Deployment #' . $d['id'] . ' awaits approval: ' . $d['template_name'],
                     ['id' => (int)$d['id'], 'by' => $d['created_by']]);
+                continue;
             }
+            $perm = cal_deployment_permission((int)$d['id'], (int)$d['s_ts']);
+            $entries[] = cal_entry('deployment', (int)$d['s_ts'], null, 'Scheduled deployment #' . $d['id'] . ': ' . $d['template_name'],
+                ['id' => (int)$d['id'], 'conflict' => $perm['allowed'] ? ($perm['override'] ? 'override' : '') : 'blocked', 'conflict_reason' => $perm['reason'],
+                 'ha' => cal_ha_gaps((int)$d['id'])]);
         }
+        return $entries;
+    }
+
+    /** Pending update jobs and exceptions (configuration ownership and policy template) that expire in the range. */
+    function cal_entries_jobs_exceptions(int $from, string $fromDt, string $toDt): array {
+        $entries = [];
         [$fw, $fp] = scope_sql('f.customer_id');
         $s = db()->prepare("SELECT j.id, j.firewall_id, f.hostname, j.kind, UNIX_TIMESTAMP(j.created_at) AS c_ts FROM window_update_jobs j
                               JOIN firewalls f ON f.id = j.firewall_id WHERE j.status = 'pending' AND {$fw} LIMIT 200");
         $s->execute($fp);
         foreach ($s->fetchAll(PDO::FETCH_ASSOC) as $j) {
-            $add('update_job', max($from, (int)$j['c_ts']), null, ucfirst((string)$j['kind']) . ' update pending for ' . $j['hostname'] . ' (next update window)',
+            $entries[] = cal_entry('update_job', max($from, (int)$j['c_ts']), null, ucfirst((string)$j['kind']) . ' update pending for ' . $j['hostname'] . ' (next update window)',
                 ['id' => (int)$j['id'], 'firewall_id' => (int)$j['firewall_id']]);
         }
-
-        // Exceptions that expire in the range: configuration ownership and policy template exceptions.
         $s = db()->prepare("SELECT d.id, d.firewall_id, f.hostname, d.path, d.owner, UNIX_TIMESTAMP(d.expires_at) AS e_ts
                               FROM config_ownership_decisions d JOIN firewalls f ON f.id = d.firewall_id
                              WHERE d.action = 'exception' AND d.status = 'active' AND d.expires_at BETWEEN ? AND ? AND {$fw}");
         $s->execute(array_merge([$fromDt, $toDt], $fp));
         foreach ($s->fetchAll(PDO::FETCH_ASSOC) as $x) {
-            $add('exception_expiry', (int)$x['e_ts'], null, 'Configuration exception expires on ' . $x['hostname'] . ': ' . $x['path'],
+            $entries[] = cal_entry('exception_expiry', (int)$x['e_ts'], null, 'Configuration exception expires on ' . $x['hostname'] . ': ' . $x['path'],
                 ['id' => (int)$x['id'], 'firewall_id' => (int)$x['firewall_id'], 'by' => $x['owner']]);
         }
         $s = db()->prepare("SELECT x.id, x.firewall_id, f.hostname, x.object_key, x.owner, UNIX_TIMESTAMP(x.expires_at) AS e_ts
@@ -444,13 +455,27 @@ if (!function_exists('cal_entries')) {
                              WHERE x.revoked_at IS NULL AND x.expires_at BETWEEN ? AND ? AND {$fw}");
         $s->execute(array_merge([$fromDt, $toDt], $fp));
         foreach ($s->fetchAll(PDO::FETCH_ASSOC) as $x) {
-            $add('exception_expiry', (int)$x['e_ts'], null, 'Template exception expires on ' . $x['hostname'] . ': ' . $x['object_key'],
+            $entries[] = cal_entry('exception_expiry', (int)$x['e_ts'], null, 'Template exception expires on ' . $x['hostname'] . ': ' . $x['object_key'],
                 ['id' => (int)$x['id'], 'firewall_id' => (int)$x['firewall_id'], 'by' => $x['owner']]);
         }
+        return $entries;
+    }
 
+    /**
+     * Everything on the change calendar between $from and $to, in the signed-in user's customer scope.
+     *
+     * @return array{entries:array<int, array<string, mixed>>, ha:array<int, array<string, mixed>>, notes:string[]}
+     */
+    function cal_entries(int $from, int $to): array {
+        $to = min($to, $from + 62 * 86400);
+        $fromDt = cal_dt($from);
+        $toDt = cal_dt($to);
+        $entries = array_merge(cal_entries_freezes($fromDt, $toDt), cal_entries_maintenance($fromDt, $toDt), cal_entries_update_windows($from, $to),
+                               cal_entries_deployments($from, $fromDt, $toDt), cal_entries_jobs_exceptions($from, $fromDt, $toDt));
         usort($entries, fn($a, $b) => [$a['start'], $a['type']] <=> [$b['start'], $b['type']]);
 
         // HA dependencies: pairs whose members must be changed together (the deployment planner writes only the sync source).
+        [$fw, $fp] = scope_sql('f.customer_id');
         $s = db()->prepare("SELECT f.id, f.hostname, f.ha_peer_firewall_id, p.hostname AS peer_hostname, f.carp_state
                               FROM firewalls f JOIN firewalls p ON p.id = f.ha_peer_firewall_id
                              WHERE f.id < f.ha_peer_firewall_id AND {$fw}");
