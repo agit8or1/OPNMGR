@@ -95,6 +95,12 @@ if (!function_exists('opnmgr_permission_matrix')) {
 
             'drift.acknowledge'     => $operators,
             'drift.set_baseline'    => $operators,
+            // Change calendar (3.150.0, change_calendar.php): viewing is open to every role; recording or cancelling a
+            // freeze or blackout, and an emergency override that lets one deployment through a freeze (reason, expiry,
+            // audited), are administrator decisions.
+            'change.view'           => $all,
+            'change.freeze'         => $adminOnly,
+            'change.override'       => $adminOnly,
 
             'alert.manage'          => $operators,
             'alert.acknowledge'     => $operators,
