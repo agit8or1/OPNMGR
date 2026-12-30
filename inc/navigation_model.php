@@ -27,6 +27,8 @@ if (!function_exists('opnmgr_nav_model')) {
                  'pages' => ['add_firewall_page.php', 'add_firewall.php', 'enroll_firewall_new.php'], 'cap' => null],
                 ['label' => 'Onboarding', 'href' => '/onboarding.php', 'icon' => 'fa-file-import', 'pages' => ['onboarding.php'], 'cap' => 'onboarding.manage'],
                 ['label' => 'Offboarding', 'href' => '/offboarding.php', 'icon' => 'fa-door-open', 'pages' => ['offboarding.php'], 'cap' => 'customer.offboard'],
+                ['label' => 'Circuits', 'href' => '/circuits.php', 'icon' => 'fa-ethernet', 'pages' => ['circuits.php', 'circuit.php', 'circuit_report.php'], 'cap' => 'circuit.view'],
+                ['label' => 'Lifecycle and capacity', 'href' => '/lifecycle.php', 'icon' => 'fa-hourglass-half', 'pages' => ['lifecycle.php'], 'cap' => 'firewall.view'],
                 ['label' => 'Groups', 'href' => '/firewall_groups.php', 'icon' => 'fa-object-group', 'pages' => ['firewall_groups.php'], 'cap' => 'firewall.view'],
                 ['label' => 'Tags', 'href' => '/manage_tags_ui.php', 'icon' => 'fa-tags', 'pages' => ['manage_tags_ui.php'], 'cap' => null],
                 ['label' => 'Fleet updates', 'href' => '/fleet_updates.php', 'icon' => 'fa-arrows-rotate', 'pages' => ['fleet_updates.php'], 'cap' => 'firewall.view'],

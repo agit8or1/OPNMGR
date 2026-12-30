@@ -67,8 +67,8 @@ adapter is counted as a live integration.
 | 8 | Shadow/duplicate/conflict analysis + dependency graph | none | not started |
 | 9 | Preview Optimization | none | not started |
 | 10 | Rule ownership, recertification, temporary access | none | not started |
-| 11 | Circuit inventory, ISP dashboard, SLA reports | speed tests, latency (inc/reports) | not started |
-| 12 | Lifecycle/licence/EoL tracking + capacity forecasts | none | not started |
+| 11 | Circuit inventory, ISP dashboard, SLA reports | speed tests, latency (inc/reports) | done (local): circuits.php, circuit.php, circuit_report.php, inc/circuits/*, migration 0098, docs/CIRCUITS.md; tests/circuits_test.php 82/0; roadmap items proposed (circuits.inventory, circuits.sla_reports), not yet in docs/roadmap.json |
+| 12 | Lifecycle/licence/EoL tracking + capacity forecasts | none | done (local): lifecycle.php, inc/lifecycle.php, inc/capacity.php, migration 0098, docs/LIFECYCLE_CAPACITY.md; tests/lifecycle_capacity_test.php 40/0; no vendor dates shipped; state table not collected; roadmap item proposed (lifecycle.capacity) |
 | C | Incident timeline joining config revisions and events | incident engine | not started |
 | D | Configuration ownership (3-way) + change calendar | drift, maintenance windows | not started |
 
@@ -173,4 +173,6 @@ MikroTik→OPNsense, Cisco ASA→OPNsense, Sophos→OPNsense — all `not starte
 Until merged, nothing is deployed: discarding the branch is the rollback. Migration-specific notes are added per
 migration (0091 installation exceptions, 0092 portal retirement, 0094 manager recovery: drop table
 manager_instance_lease and the scheduled_tasks row manager_offhost_copy; settings rows instance_paused*, offhost_* and
-recovery_canary* may be deleted; with the code rolled back nothing reads them).
+recovery_canary* may be deleted; with the code rolled back nothing reads them; 0098 circuits and lifecycle: drop circuits,
+circuit_links, circuit_test_log, circuit_reports, firewall_wan_ip_events, firewall_lifecycle, lifecycle_dates and
+lifecycle_catalog; alert policies and incidents of types circuit.outage / lifecycle.expiring may be deleted).

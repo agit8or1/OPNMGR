@@ -85,6 +85,7 @@ if (!function_exists('connect_send_event')) {
             'config.drift' => ['configuration', 'config_drift'], 'backup.failed' => ['backup', 'backup_failed'],
             'update.failed' => ['firmware', 'firmware_update_failed'], 'agent.outdated' => ['agent', 'agent_outdated'],
             'agent.auth_failures' => ['agent', 'agent_auth_failures'], 'job.stale' => ['agent', 'manager_job_stale'],
+            'circuit.outage' => ['connectivity', 'isp_outage'], 'lifecycle.expiring' => ['firewall_health', 'lifecycle_expiring'],
         ];
         return $map[$t] ?? ['firewall_health', preg_replace('/[^a-z0-9_]/', '_', strtolower($t)) ?: 'other'];
     }

@@ -1180,6 +1180,18 @@ jobs:
       - name: Offboarding suite
         run: php tests/offboarding_test.php
 
+      # Circuits (docs/CIRCUITS.md): exact SLA downtime math, DST in the site time zone, manager gap vs device outage vs
+      # probable carrier vs maintenance, provider correlation (customer-only or anonymised), scope isolation (404, no leak
+      # in snapshots, reports or correlation), dispute report HTML/CSV and kept-file integrity, one incident per outage
+      # with reconnects and retries counted, bandwidth-test consent/window/concurrency/budget refusals.
+      - name: Circuits suite
+        run: php tests/circuits_test.php
+
+      # Lifecycle and capacity (docs/LIFECYCLE_CAPACITY.md): sources, override and catalog precedence, validation, scope,
+      # opt-in renewal incidents, linear forecasts with confidence and "insufficient data" below 14 days.
+      - name: Lifecycle and capacity suite
+        run: php tests/lifecycle_capacity_test.php
+
       - name: Approved command catalogue gates the raw shell (3.83.0)
         run: php tests/approved_commands_test.php
 

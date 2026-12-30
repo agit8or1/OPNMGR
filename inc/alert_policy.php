@@ -66,6 +66,10 @@ function alert_policy_catalogue(): array
         // 3.131.0: a reported CVE is in the CISA Known Exploited Vulnerabilities catalog. Opt-in; threshold = number of
         // such CVEs (1 = any).
         'security.known_exploited' => ['label' => 'Known exploited vulnerability installed', 'scope' => 'firewall', 'threshold' => 'CVEs'],
+        // 3.151.0: opt-in. circuit.outage threshold = minutes a probable carrier failure must last before it is raised (0 =
+        // at once); object = circuit:<id>. lifecycle.expiring threshold = days before the date; object = the date kind.
+        'circuit.outage'        => ['label' => 'Probable carrier failure (circuit)', 'scope' => 'object', 'threshold' => 'minutes'],
+        'lifecycle.expiring'    => ['label' => 'Support, licence or end of life approaching', 'scope' => 'object', 'threshold' => 'days'],
     ];
 }
 
@@ -167,7 +171,8 @@ function alert_policy_threshold(string $type, ?int $firewallId, ?string $objectK
  */
 function alert_policy_is_opt_in(string $type): bool
 {
-    return in_array($type, ['speedtest.slow', 'latency.high', 'security.blocked_surge', 'security.vulnerable_packages', 'security.known_exploited'], true);
+    return in_array($type, ['speedtest.slow', 'latency.high', 'security.blocked_surge', 'security.vulnerable_packages', 'security.known_exploited',
+        'circuit.outage', 'lifecycle.expiring'], true);
 }
 
 /**
@@ -239,6 +244,8 @@ function alert_policy_objects(string $type, int $firewallId): array
         'gateway.down'     => 'SELECT name AS k, CONCAT(name, " (", COALESCE(interface, "?"), ")") AS label FROM firewall_gateways WHERE firewall_id = ? ORDER BY name',
         'gateway.degraded' => 'SELECT name AS k, CONCAT(name, " (", COALESCE(interface, "?"), ")") AS label FROM firewall_gateways WHERE firewall_id = ? ORDER BY name',
         'gateway.flapping' => 'SELECT name AS k, CONCAT(name, " (", COALESCE(interface, "?"), ")") AS label FROM firewall_gateways WHERE firewall_id = ? ORDER BY name',
+        'circuit.outage'   => 'SELECT CONCAT("circuit:", c.id) AS k, CONCAT(c.provider, " - ", c.name) AS label FROM circuit_links l JOIN circuits c ON c.id = l.circuit_id WHERE l.firewall_id = ? ORDER BY c.name',
+        'lifecycle.expiring' => 'SELECT kind AS k, kind AS label FROM lifecycle_dates WHERE firewall_id = ? ORDER BY kind',
     ];
     if (!isset($queries[$type])) { return []; }
     try {

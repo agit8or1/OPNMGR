@@ -255,6 +255,17 @@ try {
     $lan_ip = !empty($lan_ip_raw) ? $lan_ip_raw : ($existing['lan_ip'] ?? '');
     $ipv6_address = !empty($ipv6_raw) ? $ipv6_raw : ($existing['ipv6_address'] ?? '');
 
+    // 3.151.0 (circuits): keep public WAN address changes for the ISP dashboard and dispute reports. Best effort: a
+    // missing table (before migration 0098) or any error never affects the check-in.
+    if (!empty($wan_ip_raw) && !empty($existing['wan_ip']) && $wan_ip_raw !== $existing['wan_ip']) {
+        try {
+            db()->prepare('INSERT INTO firewall_wan_ip_events (firewall_id, old_ip, new_ip) VALUES (?, ?, ?)')
+                ->execute([$firewall_id, $existing['wan_ip'], $wan_ip_raw]);
+        } catch (Throwable $e) {
+            error_log('OPNMGR: WAN address change not recorded: ' . $e->getMessage());
+        }
+    }
+
     if (empty($opnsense_version)) {
         $opnsense_version = $existing['version'] ?? '';
     }

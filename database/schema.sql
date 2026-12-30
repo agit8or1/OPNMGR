@@ -574,6 +574,100 @@ CREATE TABLE IF NOT EXISTS `changelog_entries` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `circuit_links` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `circuit_id` int(11) NOT NULL,
+  `firewall_id` int(11) NOT NULL,
+  `wan_interface` varchar(64) DEFAULT NULL,
+  `gateway_name` varchar(64) DEFAULT NULL COMMENT 'firewall_gateways.name; carrier failures need it',
+  `role` enum('primary','backup') NOT NULL DEFAULT 'primary',
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_circuit_link` (`circuit_id`,`firewall_id`),
+  KEY `idx_link_firewall` (`firewall_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `circuit_reports` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `circuit_id` int(11) NOT NULL,
+  `customer_id` int(11) NOT NULL,
+  `timezone` varchar(64) NOT NULL,
+  `period_start` int(10) unsigned NOT NULL,
+  `period_end` int(10) unsigned NOT NULL,
+  `html_path` varchar(512) NOT NULL,
+  `html_sha256` char(64) NOT NULL,
+  `csv_path` varchar(512) NOT NULL,
+  `csv_sha256` char(64) NOT NULL,
+  `snapshot_sha256` char(64) NOT NULL,
+  `breach` tinyint(1) DEFAULT NULL COMMENT '1 breach, 0 met, NULL no SLA or not measurable',
+  `generated_by` varchar(64) DEFAULT NULL,
+  `generated_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_cr_circuit` (`circuit_id`,`generated_at`),
+  KEY `idx_cr_customer` (`customer_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `circuit_test_log` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `circuit_id` int(11) NOT NULL,
+  `firewall_id` int(11) NOT NULL,
+  `verdict` enum('allowed','refused') NOT NULL,
+  `reason` varchar(255) NOT NULL,
+  `estimated_mb` decimal(12,2) DEFAULT NULL,
+  `used_mb` decimal(12,2) DEFAULT NULL COMMENT 'Budget used this local month before the decision',
+  `decided_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_ctl_circuit` (`circuit_id`,`decided_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `circuits` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `customer_id` int(11) NOT NULL,
+  `site_id` int(11) DEFAULT NULL,
+  `name` varchar(120) NOT NULL,
+  `provider` varchar(120) NOT NULL,
+  `account_ref` varchar(120) DEFAULT NULL COMMENT 'Provider account or circuit reference (not a credential)',
+  `contact_name` varchar(120) DEFAULT NULL,
+  `contact_phone` varchar(50) DEFAULT NULL,
+  `contact_email` varchar(190) DEFAULT NULL,
+  `plan_down_mbps` int(11) DEFAULT NULL,
+  `plan_up_mbps` int(11) DEFAULT NULL,
+  `monthly_cost` decimal(12,2) DEFAULT NULL,
+  `currency` char(3) DEFAULT NULL,
+  `contract_start` date DEFAULT NULL,
+  `contract_end` date DEFAULT NULL,
+  `sla_availability_pct` decimal(7,4) DEFAULT NULL COMMENT 'Contracted availability, e.g. 99.9000; NULL = no SLA recorded',
+  `sla_window` enum('month','quarter','year') NOT NULL DEFAULT 'month',
+  `sla_min_outage_minutes` int(11) NOT NULL DEFAULT 0 COMMENT 'Outages shorter than this are excluded by the contract',
+  `sla_exclusions` text DEFAULT NULL COMMENT 'Contract exclusion wording, printed in dispute reports',
+  `test_consent` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Customer agreed to bandwidth tests on this circuit',
+  `test_window_start` time DEFAULT NULL COMMENT 'Local (site time zone) start of the allowed test window',
+  `test_window_end` time DEFAULT NULL,
+  `test_window_days` varchar(32) DEFAULT NULL COMMENT 'Comma-separated day numbers, 0=Sunday; NULL = every day',
+  `test_max_concurrent` tinyint(4) NOT NULL DEFAULT 1 COMMENT 'Speed tests in flight at once across this circuit''s firewalls',
+  `test_budget_mb` int(11) NOT NULL DEFAULT 0 COMMENT 'Monthly data budget for tests in MB; 0 = no tests',
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `notes` text DEFAULT NULL,
+  `outage_down_since` datetime DEFAULT NULL COMMENT 'Probable carrier failure first seen (incident state)',
+  `outage_clear_since` datetime DEFAULT NULL COMMENT 'Recovered at; the incident resolves after the hold-down',
+  `outage_flaps` int(11) NOT NULL DEFAULT 0 COMMENT 'Reconnects inside the hold-down of the current outage',
+  `created_by` varchar(64) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NULL DEFAULT NULL ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_circuit_customer` (`customer_id`),
+  KEY `idx_circuit_site` (`site_id`),
+  KEY `idx_circuit_provider` (`provider`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE IF NOT EXISTS `config_baselines` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `firewall_id` int(11) NOT NULL,
@@ -1606,6 +1700,21 @@ CREATE TABLE IF NOT EXISTS `firewall_latency` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `firewall_lifecycle` (
+  `firewall_id` int(11) NOT NULL,
+  `vendor` varchar(80) DEFAULT NULL,
+  `model` varchar(120) DEFAULT NULL,
+  `serial_ref` varchar(120) DEFAULT NULL,
+  `state_table_max` int(11) DEFAULT NULL COMMENT 'Configured pf state limit, for the state table forecast',
+  `vpn_tunnel_max` int(11) DEFAULT NULL COMMENT 'Tunnels the hardware or licence is sized for',
+  `notes` text DEFAULT NULL,
+  `updated_by` varchar(64) DEFAULT NULL,
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`firewall_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE IF NOT EXISTS `firewall_package_updates` (
   `firewall_id` int(11) NOT NULL,
   `name` varchar(80) NOT NULL,
@@ -1853,6 +1962,18 @@ CREATE TABLE IF NOT EXISTS `firewall_wan_interfaces` (
   KEY `idx_last_updated` (`last_updated`),
   CONSTRAINT `firewall_wan_interfaces_ibfk_1` FOREIGN KEY (`firewall_id`) REFERENCES `firewalls` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Tracks individual WAN interface statistics per firewall';
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `firewall_wan_ip_events` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `firewall_id` int(11) NOT NULL,
+  `old_ip` varchar(45) DEFAULT NULL,
+  `new_ip` varchar(45) NOT NULL,
+  `observed_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_wanip_fw` (`firewall_id`,`observed_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
@@ -2302,6 +2423,41 @@ CREATE TABLE IF NOT EXISTS `ip_reputation` (
   KEY `idx_reputation_score` (`reputation_score`),
   KEY `idx_is_blacklisted` (`is_blacklisted`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `lifecycle_catalog` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `kind` enum('firmware_eol','hardware_eol') NOT NULL,
+  `platform_family` varchar(16) DEFAULT NULL COMMENT 'opnsense | pfsense; firmware entries',
+  `version_prefix` varchar(32) DEFAULT NULL COMMENT 'Firmware series, e.g. 25.1 (matches 25.1 and 25.1.x)',
+  `model` varchar(120) DEFAULT NULL COMMENT 'Hardware model; hardware entries',
+  `ends_on` date NOT NULL,
+  `source_ref` varchar(255) NOT NULL,
+  `source_date` date NOT NULL,
+  `entered_by` varchar(64) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_lc_kind` (`kind`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `lifecycle_dates` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `firewall_id` int(11) NOT NULL,
+  `kind` enum('support','license','warranty','firmware_eol','hardware_eol') NOT NULL,
+  `ends_on` date NOT NULL,
+  `source_ref` varchar(255) NOT NULL COMMENT 'Where the date comes from: contract, invoice, vendor document title or URL',
+  `source_date` date NOT NULL COMMENT 'When that source was checked',
+  `is_override` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Manual override: wins over a catalog entry',
+  `note` varchar(255) DEFAULT NULL,
+  `updated_by` varchar(64) DEFAULT NULL,
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_lifecycle_kind` (`firewall_id`,`kind`),
+  KEY `idx_lifecycle_ends` (`ends_on`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
@@ -4225,4 +4381,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0091_i
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0092_retire_customer_portal.sql', 'ded5e14207c5b318c3df7bf890495cf07a40b0547402ab70b98bc3907b1baf4c');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0094_manager_recovery.sql', '1c3c74a3854c2e46e60aa6e678caa1164c8aca9c548070b2d244f620467660f9');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0095_onboarding_offboarding.sql', '1407a28f6c7c11ba87dfb00b3689ea02a08502c3c0310c1897912e790205de88');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0098_circuits_lifecycle.sql', '6dfa4d2b656a8f7aa89837089170b21a8cd08d2eb201ae6b77b035a318d5400a');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

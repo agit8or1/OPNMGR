@@ -45,6 +45,25 @@ if (!function_exists('report_branding')) {
     }
 }
 
+if (!function_exists('report_html_head')) {
+    /**
+     * Document head and the one print stylesheet shared by every generated report (customer reports and the ISP
+     * dispute report, inc/circuits/report.php). The file is a downloaded document, not a page under the web CSP.
+     */
+    function report_html_head(string $title): string {
+        return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>' . report_h($title) . '</title><style>'
+           . 'body{font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#1b1f23;margin:24px}'
+           . 'h1{font-size:22px;margin:0 0 4px}h2{font-size:15px;border-bottom:2px solid #345;padding-bottom:3px;margin-top:26px;page-break-after:avoid}'
+           . 'h3{font-size:13px;margin:14px 0 4px}table{border-collapse:collapse;width:100%;margin:6px 0;page-break-inside:auto}'
+           . 'tr{page-break-inside:avoid}th,td{border:1px solid #c7ccd1;padding:3px 6px;text-align:left;vertical-align:top}'
+           . 'th{background:#eef1f4}.num{text-align:right}.muted{color:#5a6570}.na{color:#8a6d00;font-style:italic}'
+           . '.hdr{display:flex;align-items:center;gap:14px}.logo{max-height:48px}.note{background:#f6f8fa;border-left:4px solid #678;padding:6px 10px;margin:8px 0}'
+           . '.ai{background:#fffbe6;border-left:4px solid #b8860b;padding:6px 10px;margin:8px 0}'
+           . '.sev-high{color:#a00;font-weight:bold}.sev-medium{color:#a60}.sev-low{color:#345}'
+           . '</style></head><body>';
+    }
+}
+
 if (!function_exists('report_render_html')) {
     function report_render_html(array $s, ?array $brand = null): string {
         $brand = $brand ?? report_branding();
@@ -60,16 +79,7 @@ if (!function_exists('report_render_html')) {
         $secOnly = report_security_only($sections);
         $title = ($secOnly ? 'Security report' : ucfirst($s['scope']['type']) . ' report') . ': ' . $s['scope']['name'];
 
-        $o = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>' . $h($title) . '</title><style>'
-           . 'body{font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#1b1f23;margin:24px}'
-           . 'h1{font-size:22px;margin:0 0 4px}h2{font-size:15px;border-bottom:2px solid #345;padding-bottom:3px;margin-top:26px;page-break-after:avoid}'
-           . 'h3{font-size:13px;margin:14px 0 4px}table{border-collapse:collapse;width:100%;margin:6px 0;page-break-inside:auto}'
-           . 'tr{page-break-inside:avoid}th,td{border:1px solid #c7ccd1;padding:3px 6px;text-align:left;vertical-align:top}'
-           . 'th{background:#eef1f4}.num{text-align:right}.muted{color:#5a6570}.na{color:#8a6d00;font-style:italic}'
-           . '.hdr{display:flex;align-items:center;gap:14px}.logo{max-height:48px}.note{background:#f6f8fa;border-left:4px solid #678;padding:6px 10px;margin:8px 0}'
-           . '.ai{background:#fffbe6;border-left:4px solid #b8860b;padding:6px 10px;margin:8px 0}'
-           . '.sev-high{color:#a00;font-weight:bold}.sev-medium{color:#a60}.sev-low{color:#345}'
-           . '</style></head><body>';
+        $o = report_html_head($title);
         $o .= '<div class="hdr">';
         if ($brand['logo']) { $o .= '<img class="logo" alt="" src="' . $h($brand['logo']) . '">'; }
         $o .= '<div><h1>' . $h($title) . '</h1><div class="muted">' . $h($brand['name']) . ' &middot; Period '
