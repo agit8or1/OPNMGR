@@ -186,9 +186,34 @@ if (!function_exists('rule_usage_key')) {
                 'bits' => (int)($report['counter_bits'] ?? 64) === 32 ? 32 : 64];
         $map = array_key_exists('map', $opts) ? $opts['map'] : rule_usage_firewall_map($firewallId);
         [$sums, $un] = rule_usage_sum_records((array)($report['rules'] ?? []), $map);
+        // One commit per report, not one per statement: a report is stored whole or not at all, and quickly (it runs
+        // inside the check-in).
+        $own = !db()->inTransaction() && db()->beginTransaction();
+        try {
+            rule_usage_store_report($firewallId, $sums, $un, $run, $map, $source, $out);
+            if ($own) {
+                db()->commit();
+            }
+        } catch (Throwable $e) {
+            if ($own && db()->inTransaction()) {
+                db()->rollBack();
+            }
+            throw $e;
+        }
+        $out['ok'] = true;
+        return $out;
+    }
+
+    /** Store one summed report: every attributed rule, the labels that fit no single rule, and when it came. */
+    function rule_usage_store_report(int $firewallId, array $sums, array $un, array $run, ?array $map, string $source, array &$out): void
+    {
+        $q = db()->prepare('SELECT * FROM rule_counter_state WHERE firewall_id = ?');
+        $q->execute([$firewallId]);
+        $states = array_column($q->fetchAll(PDO::FETCH_ASSOC), null, 'rule_key');
+        $st = rule_usage_statements();
         foreach ($sums as $k => $v) {
             $out['attributed']++;
-            $r = rule_usage_store($firewallId, $k, $v, $run, $map['revisions'][$k] ?? null);
+            $r = rule_usage_store($firewallId, $k, $v, $run, $map['revisions'][$k] ?? null, $states[$k] ?? null, $st);
             $out['intervals'] += $r['interval'] ? 1 : 0;
             $out['resets'] += $r['reset'] ? 1 : 0;
         }
@@ -202,8 +227,6 @@ if (!function_exists('rule_usage_key')) {
                        VALUES (?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE last_report_at = VALUES(last_report_at), source = VALUES(source), boot_id = VALUES(boot_id),
                        ruleset_loaded_at = VALUES(ruleset_loaded_at), rules_reported = VALUES(rules_reported), rules_attributed = VALUES(rules_attributed)')
             ->execute([$firewallId, $run['now'], $source, $run['boot'], $run['loaded'], count($sums) + count($un), count($sums)]);
-        $out['ok'] = true;
-        return $out;
     }
 
     /** A reported counter as an integer, or null when negative, fractional or beyond what is stored exactly (no evidence). */
@@ -277,23 +300,34 @@ if (!function_exists('rule_usage_key')) {
         return [$dp, $db !== null && $db < 0 ? null : $db, 'exact', null];
     }
 
+    /** The statements rule_usage_store() runs for every rule, prepared once per report. @return array<string, PDOStatement> */
+    function rule_usage_statements(): array
+    {
+        return [
+            'state' => db()->prepare('INSERT INTO rule_counter_state (firewall_id, rule_key, packets, bytes, sampled_at, ruleset_loaded_at, boot_id, segment_no)
+                                      VALUES (?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE packets = VALUES(packets), bytes = VALUES(bytes),
+                                      sampled_at = VALUES(sampled_at), ruleset_loaded_at = VALUES(ruleset_loaded_at), boot_id = VALUES(boot_id),
+                                      segment_no = VALUES(segment_no)'),
+            'last' => db()->prepare('SELECT * FROM rule_usage_intervals WHERE firewall_id = ? AND rule_key = ? ORDER BY period_end DESC, id DESC LIMIT 1'),
+            'merge' => db()->prepare('UPDATE rule_usage_intervals SET period_end = ?, packets = packets + ?,
+                                      bytes = CASE WHEN bytes IS NULL OR ? IS NULL THEN NULL ELSE bytes + ? END,
+                                      first_hit_at = COALESCE(first_hit_at, ?), last_hit_at = COALESCE(?, last_hit_at) WHERE id = ?'),
+            'add' => db()->prepare('INSERT INTO rule_usage_intervals (firewall_id, rule_key, revision, segment_no, period_start, period_end, packets, bytes, evidence,
+                                    reset_reason, first_hit_at, last_hit_at, source) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)'),
+        ];
+    }
+
     /**
      * Fold one rule's sample into its state and intervals: a baseline on first sight, otherwise an interval (merged into the
-     * previous one when contiguous, exact, same segment, revision and day).
+     * previous one when contiguous, exact, same segment, revision and day). $prev is its stored state, null on first sight.
+     * @param array<string, PDOStatement> $st rule_usage_statements()
      * @return array{interval:bool, reset:bool}
      */
-    function rule_usage_store(int $firewallId, string $k, array $v, array $run, ?string $rev): array
+    function rule_usage_store(int $firewallId, string $k, array $v, array $run, ?string $rev, ?array $prev, array $st): array
     {
-        $q = db()->prepare('SELECT * FROM rule_counter_state WHERE firewall_id = ? AND rule_key = ?');
-        $q->execute([$firewallId, $k]);
-        $prev = $q->fetch(PDO::FETCH_ASSOC);
-        $setState = db()->prepare('INSERT INTO rule_counter_state (firewall_id, rule_key, packets, bytes, sampled_at, ruleset_loaded_at, boot_id, segment_no)
-                                   VALUES (?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE packets = VALUES(packets), bytes = VALUES(bytes),
-                                   sampled_at = VALUES(sampled_at), ruleset_loaded_at = VALUES(ruleset_loaded_at), boot_id = VALUES(boot_id),
-                                   segment_no = VALUES(segment_no)');
-        if ($prev === false) {
+        if ($prev === null) {
             // First sight: the baseline only. Traffic counted before OPNManager saw the rule is never placed in time.
-            $setState->execute([$firewallId, $k, $v['packets'], $v['bytes'], $run['now'], $run['loaded'], $run['boot'], 1]);
+            $st['state']->execute([$firewallId, $k, $v['packets'], $v['bytes'], $run['now'], $run['loaded'], $run['boot'], 1]);
             return ['interval' => false, 'reset' => false];
         }
         if (strtotime((string)$prev['sampled_at']) >= $run['now_ts']) {
@@ -302,22 +336,17 @@ if (!function_exists('rule_usage_key')) {
         [$dp, $db, $evidence, $reason] = rule_usage_delta($prev, $v, $run);
         $seg = (int)$prev['segment_no'] + ($reason !== null ? 1 : 0);
         $from = (string)$prev['sampled_at'];
-        $last = db()->prepare('SELECT * FROM rule_usage_intervals WHERE firewall_id = ? AND rule_key = ? ORDER BY period_end DESC, id DESC LIMIT 1');
-        $last->execute([$firewallId, $k]);
-        $li = $last->fetch(PDO::FETCH_ASSOC);
+        $st['last']->execute([$firewallId, $k]);
+        $li = $st['last']->fetch(PDO::FETCH_ASSOC);
         $merge = $li && $evidence === 'exact' && $li['evidence'] === 'exact' && (string)$li['period_end'] === $from && (int)$li['segment_no'] === $seg
                  && (string)$li['revision'] === (string)$rev && substr((string)$li['period_start'], 0, 10) === substr($run['now'], 0, 10);
         $hit = $dp > 0 ? $run['now'] : null;
         if ($merge) {
-            db()->prepare('UPDATE rule_usage_intervals SET period_end = ?, packets = packets + ?, bytes = CASE WHEN bytes IS NULL OR ? IS NULL THEN NULL ELSE bytes + ? END,
-                           first_hit_at = COALESCE(first_hit_at, ?), last_hit_at = COALESCE(?, last_hit_at) WHERE id = ?')
-                ->execute([$run['now'], $dp, $db, $db, $hit, $hit, (int)$li['id']]);
+            $st['merge']->execute([$run['now'], $dp, $db, $db, $hit, $hit, (int)$li['id']]);
         } else {
-            db()->prepare('INSERT INTO rule_usage_intervals (firewall_id, rule_key, revision, segment_no, period_start, period_end, packets, bytes, evidence,
-                           reset_reason, first_hit_at, last_hit_at, source) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
-                ->execute([$firewallId, $k, $rev, $seg, $from, $run['now'], $dp, $db, $evidence, $reason, $hit, $hit, 'pf_counters']);
+            $st['add']->execute([$firewallId, $k, $rev, $seg, $from, $run['now'], $dp, $db, $evidence, $reason, $hit, $hit, 'pf_counters']);
         }
-        $setState->execute([$firewallId, $k, $v['packets'], $v['bytes'], $run['now'], $run['loaded'], $run['boot'], $seg]);
+        $st['state']->execute([$firewallId, $k, $v['packets'], $v['bytes'], $run['now'], $run['loaded'], $run['boot'], $seg]);
         return ['interval' => true, 'reset' => $reason !== null];
     }
 

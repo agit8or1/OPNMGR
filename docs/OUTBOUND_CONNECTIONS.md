@@ -86,7 +86,7 @@ Not covered: destinations an administrator types in (SMTP server, webhooks, iden
 - **Destination:** The manager URL set at enrolment, HTTPS (TCP 443 or the configured port), POST /agent_checkin.php
 - **Purpose:** Required. Heartbeat, inventory and telemetry; the response carries queued commands and update offers.
 - **Trigger:** Every two minutes while the agent runs; immediately after a command completes.
-- **Data:** Firewall identity and hostname, platform and versions, interfaces and WAN/LAN addresses, gateway and VPN status, CPU/memory/disk/DNS/package telemetry, pkg audit results, command results and speed test results. Requests are signed with the per-firewall agent key (setting agent_auth_mode = require_signed on a clean install).
+- **Data:** Firewall identity and hostname, platform and versions, interfaces and WAN/LAN addresses, gateway and VPN status, CPU/memory/disk/DNS/package telemetry, packet and byte counters per filter rule with the rule's tracker, uuid or label (OPNsense agent 1.9.10+, pfSense agent 1.0.9+), pkg audit results, command results and speed test results. Requests are signed with the per-firewall agent key (setting agent_auth_mode = require_signed on a clean install).
 - **Third party:** None: the destination is the operator's own manager.
 - **On by default:** yes
 - **Turn off:** Stop or uninstall the agent on the firewall (System > Firmware > Plugins, or the uninstall script); delete the firewall in OPNManager.

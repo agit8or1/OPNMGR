@@ -336,7 +336,7 @@ include __DIR__ . '/inc/header.php';
 </form>
 <div class="alert alert-info small" role="note">
   Window <?= $h($bounds[0]) ?> to <?= $h($bounds[1]) ?>. Usage comes from per-rule pf counters reported by the agent<?= $sourceRow ? ', last report ' . $h($sourceRow['last_report_at']) . ' (' . (int)$sourceRow['rules_attributed'] . ' of ' . (int)$sourceRow['rules_reported'] . ' rules attributed)' : '' ?>.
-  <?php if (!$sourceRow): ?><strong>No counters have been reported for this firewall</strong>: no released agent sends them yet, so every rule shows "no evidence".<?php endif; ?>
+  <?php if (!$sourceRow): ?><strong>No counters have been reported for this firewall</strong>: they come from OPNsense agent 1.9.10 or pfSense agent 1.0.9 and later. Until then every rule shows "no evidence".<?php endif; ?>
   "No evidence" means nothing was observed, which is not the same as zero; "observed zero" needs counters covering the whole window.
   Counters reset when the rule set is reloaded or the firewall restarts; the time between the last sample and the reset is a gap.
   <?php if (count($data['nodes']) > 1): ?>This firewall is one node of an HA pair: each node is counted separately and a rule is "observed zero" only when every node observed zero.<?php endif; ?>

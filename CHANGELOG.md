@@ -6,6 +6,18 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.151.0
+**Released**: December 30, 2026 | **Agent**: v1.9.10 | **pfSense agent**: v1.0.9
+
+### Added
+- Rule usage counters from the agents. OPNsense agent 1.9.10 and pfSense agent 1.0.9 report packets and bytes per loaded filter rule at each check-in (`pfctl -vvsr`, read only), so Rule usage and last observed use show evidence once a firewall runs them. Tested against simulated firewalls, not on a real one.
+
+### Changed
+- The OPNsense agent runs `pfctl` once per check-in for block counters and rule counters together.
+- Rule counters are stored in one transaction per report: whole or not at all, and without slowing the check-in on large rule sets.
+
+---
+
 ## Version 3.150.1
 **Released**: December 30, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.8
 
