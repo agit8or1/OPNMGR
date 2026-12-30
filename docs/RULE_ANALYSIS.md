@@ -7,11 +7,11 @@ and never changes it; a plan made from it reaches the firewall only through the 
 | Roadmap item | What | Code | Tests |
 |---|---|---|---|
 | `rules.analysis` | static analysis, dependency graph | `inc/rule_analysis.php`, `inc/rule_analysis_sets.php` | `tests/rule_analysis_test.php` |
-| `rules.usage` | per-rule counters, windows, coverage | `inc/rule_usage.php`, migration 0096, agent collectors | `tests/rule_usage_test.php` |
+| `rules.usage` | per-rule counters, windows, coverage | `inc/rule_usage.php`, migration 0096 | `tests/rule_usage_test.php` |
 | `rules.optimize` | proposals, suppressions, plans | `inc/rule_optimization.php`, `rule_analysis.php` | `tests/rule_analysis_test.php` |
 
 Evidence: synthetic fixtures only (`tests/fixtures/rule_analysis/`). Nothing here has run against a real firewall's
-configuration on a device, and no released agent sends rule counters.
+configuration on a device, and no agent sends rule counters.
 
 ## Input
 
@@ -93,11 +93,11 @@ whole window, 15 minutes tolerance, and none has traffic), `no hits where observ
 each node is its own series; the pair is "observed zero" only when every node is. pf counters do not depend on a rule's
 log setting; log-based counts are refused. Intervals are kept at least 400 days (`cron/prune_telemetry.php`).
 
-Ingestion: the check-in's `health.rule_counters` (`inc/firewall_health.php`). The collectors are written in the agents
-(`collect_rule_counters()` in the OPNsense `health_collect.py` and the pfSense `opnmgr_collect.php`) and tested against
-stand-in `pfctl -vvsr` output, but **not released**: no agent version carries them, so production shows "no evidence"
-everywhere until an agent release is approved. Whether pfSense writes `ridentifier <tracker>` and what OPNsense's labels
-are has not been checked on a device.
+Ingestion: the check-in's `health.rule_counters` (`inc/firewall_health.php`). **No agent sends it yet**, so production
+shows "no evidence" everywhere. Collectors for both agents (`collect_rule_counters()`, reading `pfctl -vvsr`) were
+written for 3.150.0 and taken out of the agent source in 3.150.1, because that source must match the published agents
+1.9.9 and 1.0.8; they are in the git history (commit `8d60d3e`) for the next agent release, which needs new agent
+versions. Whether pfSense writes `ridentifier <tracker>` and what OPNsense's labels are has not been checked on a device.
 
 ## Preview Optimization
 

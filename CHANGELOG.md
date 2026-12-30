@@ -2,12 +2,26 @@
 
 All notable changes to OPNManager are documented here.
 
-**Last Updated**: December 29, 2026
+**Last Updated**: December 30, 2026
+
+---
+
+## Version 3.150.1
+**Released**: December 30, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.8
+
+### Fixed
+- The agent source matches the published agents 1.9.9 and 1.0.8 again. 3.150.0 had added rule counter collectors to both without a new agent version; they are taken out until the next agent release. Rule usage shows "no evidence" as before, and firewalls need no update.
+
+### Added
+- CI fails when the source of an already published agent version changes.
+
+### Documentation
+- The upgrade notes for 3.150.0 list its two new scheduled jobs.
 
 ---
 
 ## Version 3.150.0
-**Released**: Unreleased | **Agent**: v1.9.9 | **pfSense agent**: v1.0.8
+**Released**: December 30, 2026 | **Agent**: v1.9.9 | **pfSense agent**: v1.0.8
 
 ### Removed
 - **Customer portal and customer logins.** OPNManager is for MSP staff only; there is no option to re-enable customer sign-in. Migration 0092 disables customer-role accounts (rows kept for audit history), revokes their API tokens and single sign-on links, withdraws portal-published reports and deletes the customer login settings. Customer records, staff customer scope, reports and ClientSt0r are unchanged. See docs/CUSTOMER_PORTAL.md and docs/UPGRADING.md (rollback notes).

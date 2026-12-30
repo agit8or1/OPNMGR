@@ -33,6 +33,15 @@ and single sign-on links, withdraws every report published to the portal and del
 scope, reports and the ClientSt0r integration are unchanged. Any customer session still open ends on its next request,
 and customer accounts are refused at every sign-in path even if re-enabled by hand.
 
+Two new scheduled jobs are in `deploy/opnmanager.cron`. If you use a www-data crontab instead, add:
+
+```
+*/2 * * * * php /var/www/opnsense/cron/rule_lifecycle.php >> /var/log/opnmgr/rule_lifecycle.log 2>&1
+30 2 * * * php /var/www/opnsense/cron/manager_offhost_copy.php >> /var/log/opnmgr/manager_offhost_copy.log 2>&1
+```
+
+The first runs rule reviews and expires temporary access; the second does nothing until off-host copies are enabled.
+
 Installations upgraded by copying files over the old tree (no `rsync --delete`) keep stale `inc/portal/`,
 `inc/customer_portal.php` and `inc/reports/portal.php`; nothing loads them, and the `portal/*.php` pages are replaced by
 404 stubs. Delete the stale files by hand. Rolling back to 3.149.x: keep the migrated database (the missing

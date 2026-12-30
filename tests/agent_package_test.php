@@ -96,5 +96,60 @@ if (is_file($checkin)) {
         strpos($body, 'agent_version') !== false);
 }
 
+// ---------------------------------------------------------------------------
+// 4. A published agent version never changes contents.
+//
+// 3.150.0 added a collector to both agents without a version bump, so its
+// release would have attached a signed 1.9.9 and 1.0.8 that differ from the
+// packages firewalls already run. tests/fixtures/agent_published_digests.json
+// holds the content digest of each published version; add a line when a new
+// version is published, never edit one.
+// ---------------------------------------------------------------------------
+
+require_once $root . '/inc/agent_package.php';
+require_once $root . '/inc/pfsense_agent_package.php';
+
+/** Whether $version may be built with these contents: identical to what was published, or newer than all of it. */
+function published_contents_ok(array $published, string $version, ?string $digest): bool
+{
+    if ($digest === null || $published === []) {
+        return false;
+    }
+    if (isset($published[$version])) {
+        return hash_equals((string) $published[$version], $digest);
+    }
+    foreach (array_keys($published) as $v) {
+        if (version_compare($version, (string) $v, '<=')) {
+            return false;
+        }
+    }
+    return true;
+}
+
+check('the published-contents rule accepts the same contents and a newer version, and refuses changed contents, an older version and a failed build',
+    published_contents_ok(['1.9.9' => 'aa'], '1.9.9', 'aa') && published_contents_ok(['1.9.9' => 'aa'], '1.9.10', 'bb')
+    && !published_contents_ok(['1.9.9' => 'aa'], '1.9.9', 'bb') && !published_contents_ok(['1.9.9' => 'aa'], '1.9.8', 'bb')
+    && !published_contents_ok(['1.9.9' => 'aa'], '1.9.9', null) && !published_contents_ok([], '1.9.9', 'aa'));
+
+$published = json_decode((string) file_get_contents(__DIR__ . '/fixtures/agent_published_digests.json'), true);
+$out = sys_get_temp_dir() . '/opnmgr-agent-pkg-' . bin2hex(random_bytes(6));
+mkdir($out, 0700);
+$builds = [
+    'opnsense' => ['build_agent_package.sh', AGENT_VERSION, agent_package_name(AGENT_VERSION), 'agent_package_content_digest'],
+    'pfsense'  => ['build_pfsense_agent_package.sh', PFSENSE_AGENT_VERSION, pfsense_package_name(PFSENSE_AGENT_VERSION), 'pfsense_package_content_digest'],
+];
+foreach ($builds as $platform => [$script, $version, $name, $digestOf]) {
+    $log = [];
+    exec('OUT_DIR=' . escapeshellarg($out) . ' sh ' . escapeshellarg("{$root}/scripts/{$script}") . ' 2>&1', $log, $rc);
+    $digest = $rc === 0 ? $digestOf("{$out}/{$name}") : null;
+    check("the {$platform} agent source still builds the published {$version}, or carries a new version",
+        published_contents_ok((array) ($published[$platform] ?? []), $version, $digest),
+        'built ' . var_export($digest, true) . ($rc === 0 ? ': bump the agent version instead of changing a published one' : ': ' . implode(' | ', $log)));
+}
+foreach (glob($out . '/*') ?: [] as $f) {
+    unlink($f);
+}
+rmdir($out);
+
 echo "\n{$passed} passed, {$failed} failed\n";
 exit($failed === 0 ? 0 : 1);

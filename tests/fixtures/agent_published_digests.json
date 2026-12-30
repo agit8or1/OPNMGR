@@ -1,0 +1,8 @@
+{
+    "opnsense": {
+        "1.9.9": "94068b46f5a7bc5882aecf7782ece1d5ad6582256e33d52f6113f4e6114aa38a"
+    },
+    "pfsense": {
+        "1.0.8": "e068b961a64104fb5bd334b43c0f8e4a8bdceaa29710b94a8e91349fb43d908b"
+    }
+}

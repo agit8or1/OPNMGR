@@ -1,7 +1,18 @@
 [
     {
+        "version": "3.150.1",
+        "date": "2026-12-30",
+        "type": "patch",
+        "title": "Agent source matches the published agents",
+        "changes": [
+            "FIXED: The agent source matches the published agents 1.9.9 and 1.0.8 again. 3.150.0 had added rule counter collectors to both without a new agent version; they are taken out until the next agent release. Rule usage shows \"no evidence\" as before, and firewalls need no update.",
+            "ADDED: CI fails when the source of an already published agent version changes.",
+            "CHANGED: The upgrade notes for 3.150.0 list its two new scheduled jobs."
+        ]
+    },
+    {
         "version": "3.150.0",
-        "date": "2026-12-29",
+        "date": "2026-12-30",
         "type": "minor",
         "title": "Staff-only, installation health, security transparency",
         "changes": [
