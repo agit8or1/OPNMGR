@@ -7,51 +7,51 @@
     "indicators": {
         "development": {
             "percent": 99,
-            "credit": 17775,
-            "max": 17800
+            "credit": 17875,
+            "max": 17900
         },
         "testing": {
-            "percent": 82,
-            "credit": 14625,
-            "max": 17800
+            "percent": 81,
+            "credit": 14675,
+            "max": 17900
         },
         "readiness": {
             "percent": 65,
             "credit": 11700,
-            "max": 17800
+            "max": 17900
         },
         "rounding": "down"
     },
     "scope": {
-        "current": 178,
+        "current": 179,
         "future": 3,
         "validation": 3,
-        "tracked": 184
+        "tracked": 185
     },
     "stages": {
         "ready": 117,
         "validated": 7,
-        "tested": 51,
+        "tested": 52,
         "untested": 2,
         "in_development": 1,
         "not_started": 0
     },
     "development": {
-        "complete": 177,
+        "complete": 178,
         "substantial": 1,
         "partial": 0,
         "early": 0,
         "none": 0
     },
     "testLevels": {
-        "integration": 161,
+        "integration": 162,
         "unit": 15,
         "none": 2
     },
     "validations": {
         "production": 113,
         "lab": 11,
-        "none": 54
+        "none": 55
     },
     "method": {
         "development": {
@@ -163,15 +163,15 @@
         {
             "id": "policy",
             "title": "Firewall rules and policy management",
-            "current": 8,
+            "current": 9,
             "future": 2,
             "development": 100,
-            "testing": 87,
-            "readiness": 75,
+            "testing": 83,
+            "readiness": 66,
             "stages": {
                 "ready": 6,
                 "validated": 0,
-                "tested": 2,
+                "tested": 3,
                 "untested": 0,
                 "in_development": 0,
                 "not_started": 0
@@ -2458,6 +2458,17 @@
             "validation": "none",
             "readiness": "not_ready",
             "stage": "future"
+        },
+        {
+            "id": "policy.rule_lifecycle",
+            "category": "policy",
+            "title": "Rule ownership, recertification and temporary access",
+            "scope": "current",
+            "development": "complete",
+            "testLevel": "integration",
+            "validation": "none",
+            "readiness": "not_ready",
+            "stage": "tested"
         }
     ]
 }
