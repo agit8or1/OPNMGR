@@ -9,6 +9,7 @@
  * like one that does not exist.
  */
 require_once __DIR__ . '/inc/bootstrap.php';
+require_once __DIR__ . '/inc/export_attachment.php';
 require_once __DIR__ . '/inc/offboarding.php';
 require_once __DIR__ . '/inc/offboarding_page_customer.php';
 require_permission('customer.offboard');
@@ -27,10 +28,8 @@ if ($receiptId > 0) {
         echo json_encode(['success' => false, 'error' => 'Receipt not found']);
         exit;
     }
-    header('Content-Type: application/json');
-    header('Content-Disposition: attachment; filename="offboarding-receipt-' . $receiptId . '.json"');
-    echo json_encode(['receipt_id' => $receiptId, 'created_at' => $run['created_at'], 'status' => $run['status']]
-        + (json_decode((string)$run['receipt_json'], true) ?: []), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    send_report_attachment('offboarding-receipt-' . $receiptId . '.json', report_attachment_json(['receipt_id' => $receiptId, 'created_at' => $run['created_at'], 'status' => $run['status']]
+        + (json_decode((string)$run['receipt_json'], true) ?: [])));
     exit;
 }
 
@@ -51,9 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $customer !== null) {
     } elseif ($action === 'export') {
         $r = offb_export($cid, ($_POST['consent'] ?? '') === '1', (string)($_POST['reason'] ?? ''));
         if ($r['ok']) {
-            header('Content-Type: application/json');
-            header('Content-Disposition: attachment; filename="' . $r['filename'] . '"');
-            echo $r['json'];
+            send_report_attachment($r['filename'], $r['json']);
             exit;
         }
         [$notice, $noticeType] = [$r['error'], 'danger'];

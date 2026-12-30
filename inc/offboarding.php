@@ -28,6 +28,7 @@
  */
 
 require_once __DIR__ . '/audit.php';
+require_once __DIR__ . '/export_attachment.php';
 require_once __DIR__ . '/scope.php';
 require_once __DIR__ . '/customers.php';
 
@@ -155,7 +156,7 @@ if (!function_exists('offb_export')) {
             'message' => "Customer data exported with consent: {$reason}",
             'metadata' => ['firewalls' => count($data['firewalls']), 'reports' => count($data['reports'])]]);
         $slug = trim((string)preg_replace('/[^a-z0-9]+/', '-', strtolower((string)($data['customer']['name'] ?? 'customer'))), '-');
-        return ['ok' => true, 'error' => '', 'json' => (string)json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+        return ['ok' => true, 'error' => '', 'json' => report_attachment_json($data),
                 'filename' => 'customer-export-' . ($slug ?: 'customer') . '-' . date('Ymd') . '.json'];
     }
 }

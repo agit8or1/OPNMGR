@@ -426,12 +426,20 @@ function trust_check_source_links(array $inputs, string $root): array
  */
 function trust_git(string $root, array $args): ?string
 {
-    $cmd = 'git -C ' . escapeshellarg($root);
-    foreach ($args as $a) { $cmd .= ' ' . escapeshellarg($a); }
-    $out = [];
-    $rc = 0;
-    exec($cmd . ' 2>/dev/null', $out, $rc);
-    return $rc === 0 ? implode("\n", $out) : null;
+    // Never send a repository path, revision or evidence path through a shell.
+    if (!in_array($args[0] ?? '', ['cat-file', 'diff', 'log', 'rev-parse'], true)) {
+        return null;
+    }
+    $proc = proc_open(['git', '-C', $root, ...$args], [
+        0 => ['file', '/dev/null', 'r'],
+        1 => ['pipe', 'w'],
+        2 => ['file', '/dev/null', 'w'],
+    ], $pipes);
+    if (!is_resource($proc)) { return null; }
+    $output = stream_get_contents($pipes[1]);
+    fclose($pipes[1]);
+    $rc = proc_close($proc);
+    return $rc === 0 && $output !== false ? rtrim($output, "\r\n") : null;
 }
 
 /**
@@ -529,7 +537,9 @@ function trust_reconcile(string $root, string $base, string $head, array $ids): 
     if (trust_git($root, ['cat-file', '-e', $base . '^{commit}']) === null) {
         return ["base commit {$base} is not available (fetch full history)"];
     }
-    $files = array_filter(explode("\n", (string)trust_git($root, ['diff', '--name-only', $base, $head])));
+    $diff = trust_git($root, ['diff', '--name-only', $base, $head, '--']);
+    if ($diff === null) { return ['could not determine changed files for trust review']; }
+    $files = array_filter(explode("\n", $diff));
     $relevant = array_values(array_intersect($files, TRUST_RELEVANT_PATHS));
     if (!$relevant) { echo "trust reconcile: no security-relevant file changed in {$base}..{$head}\n"; return []; }
     if (array_filter($files, fn($f) => str_starts_with($f, 'security/inputs/'))) {

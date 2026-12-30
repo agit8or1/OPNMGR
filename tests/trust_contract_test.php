@@ -233,6 +233,9 @@ put($g, 'README.md', "x\n");
 tc_sh($g, ['add', '-A']);
 tc_sh($g, ['commit', '-q', '-m', 'base']);
 $base = trim((string)trust_git($g, ['rev-parse', 'HEAD']));
+check('unrelated git operations are not available to trust review', trust_git($g, ['status']) === null);
+check('an unavailable head cannot pass as an empty diff',
+      has(trust_reconcile($g, $base, 'missing-revision', []), 'could not determine changed files'));
 $commit = function (string $file, string $content, string $msg) use ($g): string {
     put($g, $file, $content);
     tc_sh($g, ['add', '-A']);

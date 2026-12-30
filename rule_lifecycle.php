@@ -15,6 +15,7 @@
  * policy deployments, approved and applied through the policy pipeline.
  */
 require_once __DIR__ . '/inc/bootstrap.php';
+require_once __DIR__ . '/inc/export_attachment.php';
 require_once __DIR__ . '/inc/rule_lifecycle.php';
 require_once __DIR__ . '/inc/rule_access.php';
 require_permission('rule.lifecycle.view');
@@ -45,13 +46,9 @@ if ($export !== '') {
     $stamp = gmdate('Ymd-His');
     if ($export === 'csv') {
         $section = in_array($str('section', 8), ['records', 'reviews', 'grants'], true) ? $str('section', 8) : 'records';
-        header('Content-Type: text/csv; charset=utf-8');
-        header('Content-Disposition: attachment; filename="rule-lifecycle-' . $section . '-' . $stamp . '.csv"');
-        echo rlc_export_csv($data, $section);
+        send_report_attachment('rule-lifecycle-' . $section . '-' . $stamp . '.csv', rlc_export_csv($data, $section));
     } else {
-        header('Content-Type: application/json');
-        header('Content-Disposition: attachment; filename="rule-lifecycle-' . $stamp . '.json"');
-        echo json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        send_report_attachment('rule-lifecycle-' . $stamp . '.json', report_attachment_json($data));
     }
     exit;
 }

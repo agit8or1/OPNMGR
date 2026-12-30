@@ -7,6 +7,7 @@
  * Needs alert.view; an incident outside the user's customer scope answers like a missing one.
  */
 require_once __DIR__ . '/inc/bootstrap.php';
+require_once __DIR__ . '/inc/export_attachment.php';
 require_once __DIR__ . '/inc/incident_timeline.php';
 require_permission('alert.view');
 
@@ -19,11 +20,9 @@ if ($tl === null) {
 }
 $asJson = ($_GET['format'] ?? '') === 'json';
 if ($asJson && $tl !== null) {
-    header('Content-Type: application/json');
-    header('Content-Disposition: attachment; filename="incident-' . $id . '-timeline.json"');
     $export = $tl;
     unset($export['gaps']['beats']);
-    echo json_encode($export, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    send_report_attachment('incident-' . $id . '-timeline.json', report_attachment_json($export));
     exit;
 }
 

@@ -10,6 +10,7 @@
  * change. A batch outside the user's customer scope answers exactly like one that does not exist (404).
  */
 require_once __DIR__ . '/inc/bootstrap.php';
+require_once __DIR__ . '/inc/export_attachment.php';
 require_once __DIR__ . '/inc/onboarding_apply.php';
 require_once __DIR__ . '/inc/onboarding_report.php';
 require_once __DIR__ . '/inc/onboarding_page_actions.php';
@@ -43,9 +44,7 @@ if ($batchId > 0 && $batch === null) {
 $rows = $batch !== null ? ob_batch_rows((int)$batch['id']) : [];
 
 if ($batch !== null && ($_GET['download'] ?? '') === 'report') {
-    header('Content-Type: application/json');
-    header('Content-Disposition: attachment; filename="onboarding-batch-' . (int)$batch['id'] . '-first-day.json"');
-    echo json_encode(['batch' => (int)$batch['id'], 'status' => $batch['status']] + ob_first_day_report((int)$batch['id']), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+    send_report_attachment('onboarding-batch-' . (int)$batch['id'] . '-first-day.json', report_attachment_json(['batch' => (int)$batch['id'], 'status' => $batch['status']] + ob_first_day_report((int)$batch['id'])));
     exit;
 }
 

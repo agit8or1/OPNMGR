@@ -34,6 +34,18 @@ if (strpos((string)db()->query('SELECT DATABASE()')->fetchColumn(), 'opnsense_fw
     fwrite(STDERR, "Refusing: not connected to a test database\n");
     exit(2);
 }
+require_once TEST_ROOT . '/inc/export_attachment.php';
+$sample = ['text' => '<b>Q & "A"</b>', 'count' => 0, 'active' => false];
+$encoded = report_attachment_json($sample);
+T::ok(!str_contains($encoded, '<') && !str_contains($encoded, '&')
+    && json_decode($encoded, true) === $sample, 'attachment JSON escapes markup without changing the data');
+T::ok(report_attachment_type('rule-analysis-fw.example-1.json') === 'application/json'
+    && report_attachment_type('rule-lifecycle-records-1.csv') === 'text/csv', 'only known report types');
+foreach (["a.json\r\nX-Bad: x", "a.csv\n", '../a.json', 'a.html', 'a".json', 'a.json.php'] as $unsafe) {
+    $rejected = false;
+    try { report_attachment_type($unsafe); } catch (InvalidArgumentException $e) { $rejected = true; }
+    T::ok($rejected, 'unsafe download name refused before headers');
+}
 $_SESSION = ['user_id' => 1, 'username' => 'ra-tester', 'role' => 'admin'];
 $TMP = sys_get_temp_dir() . '/opnmgr-ra-' . getmypid();
 @mkdir($TMP, 0700, true);

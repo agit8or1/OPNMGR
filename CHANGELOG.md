@@ -13,6 +13,7 @@ All notable changes to OPNManager are documented here.
 - **Customer portal and customer logins.** OPNManager is for MSP staff only; there is no option to re-enable customer sign-in. Migration 0092 disables customer-role accounts (rows kept for audit history), revokes their API tokens and single sign-on links, withdraws portal-published reports and deletes the customer login settings. Customer records, staff customer scope, reports and ClientSt0r are unchanged. See docs/CUSTOMER_PORTAL.md and docs/UPGRADING.md (rollback notes).
 
 ### Security
+- Restrict report download names and content types, prevent caching and sniffing, and escape markup in JSON exports. Use SHA-256 for report and rule form IDs. Run Git directly for trust review and fail when the changed files cannot be listed.
 - Every request re-reads the signed-in role and ends any non-staff session. Sign-in, single sign-on and API tokens refuse retired and unknown roles with the generic error; an unknown session role gets no capabilities (it used to fall back to read-only). Old portal URLs answer 404.
 
 - Manual agent updates (firewall page and Bulk operations) follow the agent rollout stage; outside it only an administrator can override, with an audited reason. Technicians can update within the stage on firewalls in their scope. Bulk agent updates on pfSense use the pfSense installer.

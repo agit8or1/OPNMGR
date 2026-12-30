@@ -14,6 +14,7 @@
  * only reaches the firewall after approval on the policy deployment page.
  */
 require_once __DIR__ . '/inc/bootstrap.php';
+require_once __DIR__ . '/inc/export_attachment.php';
 require_once __DIR__ . '/inc/rule_optimization.php';
 require_permission('config.search');
 
@@ -87,16 +88,11 @@ if ($export === 'csv' || $export === 'json') {
     $name = preg_replace('/[^A-Za-z0-9._-]+/', '_', (string)$fw['hostname']) ?: 'firewall';
     header('Cache-Control: no-store, max-age=0');
     if ($export === 'csv') {
-        header('Content-Type: text/csv; charset=utf-8');
-        header('Content-Disposition: attachment; filename="rule-analysis-' . $name . '-backup' . (int)$data['backup']['id'] . '.csv"');
-        echo rule_analysis_csv($an);
+        send_report_attachment('rule-analysis-' . $name . '-backup' . (int)$data['backup']['id'] . '.csv', rule_analysis_csv($an));
     } else {
-        header('Content-Type: application/json; charset=utf-8');
-        header('Content-Disposition: attachment; filename="rule-analysis-' . $name . '-backup' . (int)$data['backup']['id'] . '.json"');
-        echo json_encode(['version' => $an['version'], 'firewall_id' => $id, 'backup_id' => (int)$data['backup']['id'],
+        send_report_attachment('rule-analysis-' . $name . '-backup' . (int)$data['backup']['id'] . '.json', report_attachment_json(['version' => $an['version'], 'firewall_id' => $id, 'backup_id' => (int)$data['backup']['id'],
                           'backup_at' => (string)($data['backup']['uploaded_at'] ?: $data['backup']['created_at']), 'family' => $an['family'],
-                          'stats' => $an['stats'], 'limits' => $an['limits'], 'findings' => $an['findings'], 'graph' => $an['graph']],
-                         JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP);
+                          'stats' => $an['stats'], 'limits' => $an['limits'], 'findings' => $an['findings'], 'graph' => $an['graph']]));
     }
     exit;
 }
@@ -432,8 +428,8 @@ include __DIR__ . '/inc/header.php';
   <input type="hidden" name="csrf" value="<?= $h(csrf_token()) ?>"><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="action" value="plan_delete">
   <ul class="list-unstyled">
   <?php foreach ($deleteCands as $k => $c): ?>
-    <li><?php if ($canOptimize): ?><input class="form-check-input" type="checkbox" name="ids[]" value="<?= $h($k) ?>" id="d-<?= $h(md5($k)) ?>"> <?php endif; ?>
-      <label for="d-<?= $h(md5($k)) ?>"><?= $h($c['description'] !== '' ? $c['description'] : $c['ref']) ?> <span class="text-muted">(disabled by plan #<?= (int)$c['plan_id'] ?>)</span></label></li>
+    <li><?php if ($canOptimize): ?><input class="form-check-input" type="checkbox" name="ids[]" value="<?= $h($k) ?>" id="d-<?= $h(hash('sha256', $k)) ?>"> <?php endif; ?>
+      <label for="d-<?= $h(hash('sha256', $k)) ?>"><?= $h($c['description'] !== '' ? $c['description'] : $c['ref']) ?> <span class="text-muted">(disabled by plan #<?= (int)$c['plan_id'] ?>)</span></label></li>
   <?php endforeach; ?>
   </ul>
   <?php if ($canOptimize): ?><button type="submit" class="btn btn-outline-danger">Create a deletion plan</button><?php endif; ?>

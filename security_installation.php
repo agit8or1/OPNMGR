@@ -158,8 +158,8 @@ include __DIR__ . '/inc/header.php';
 </section>
 
 <?php foreach ($groups as $group => $list): usort($list, fn($a, $b) => $order[$a['status']] <=> $order[$b['status']]); ?>
-<section class="mb-3" aria-labelledby="g-<?= $h(md5($group)) ?>">
-  <h2 class="h5" id="g-<?= $h(md5($group)) ?>"><?= $h($group) ?></h2>
+<section class="mb-3" aria-labelledby="g-<?= $h(hash('sha256', $group)) ?>">
+  <h2 class="h5" id="g-<?= $h(hash('sha256', $group)) ?>"><?= $h($group) ?></h2>
   <?php foreach ($list as $c): $st = !empty($c['exception']) ? 'accepted' : $c['status']; $sid = $slug($c['id']); ?>
   <article class="card mb-2" id="<?= $h($sid) ?>" aria-labelledby="<?= $h($sid) ?>-t"><div class="card-body">
     <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
