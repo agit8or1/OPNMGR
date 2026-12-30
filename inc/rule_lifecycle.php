@@ -281,43 +281,25 @@ if (!function_exists('rlc_setting')) {
         return $q->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    /**
-     * Create or update the record of one rule. Creating requires the rule to exist, with that identity, in the newest
-     * readable configuration backup. Callers check rule.metadata.manage; customer scope is enforced here.
-     *
-     * $in: owner_user_id, justification, ticket_link_id | ticket_ref + ticket_url, customer_authorization,
-     *      approver_user_id, review_interval_days, review_due_on, expires_on, notify
-     * @return array{ok:bool, errors:string[], id:int}
-     */
-    function rlc_meta_save(int $firewallId, string $kind, string $ref, array $in): array
+    /** A staff account id from a form field: [id or null, error or '']; $required refuses an empty field. */
+    function rlc_input_user(array $in, string $field, int $firewallId, string $label, bool $required): array
     {
-        $fail = fn(array $e) => ['ok' => false, 'errors' => $e, 'id' => 0];
-        if (!scope_can_firewall($firewallId) || !($fw = rlc_firewall($firewallId))) {
-            return $fail(['Firewall not found']);
+        $id = (int)($in[$field] ?? 0);
+        if ($id <= 0) {
+            return [null, $required ? "Choose an {$label}" : ''];
         }
-        if (!isset(RLC_KINDS[$kind]) || !rlc_valid_ref($ref)) {
-            return $fail(['Not a rule identity (OPNsense uuid or pfSense tracker)']);
-        }
-        $existing = rlc_meta_find($firewallId, $kind, $ref);
-        $observed = null;
-        $inv = rlc_load_inventory($firewallId);
-        if ($inv['ok']) { $observed = $inv['inventory'][$kind . '|' . $ref] ?? null; }
-        if (!$existing && $observed === null) {
-            return $fail(['This rule is not in the newest configuration backup of this firewall' . ($inv['ok'] ? '' : ': ' . $inv['error'])]);
-        }
-        $errors = [];
-        $owner = null;
-        if ((int)($in['owner_user_id'] ?? 0) > 0) {
-            $o = rlc_staff_user((int)$in['owner_user_id'], $firewallId);
-            if ($o['ok']) { $owner = (int)$o['user']['id']; } else { $errors[] = 'Owner: ' . $o['error']; }
-        } else {
-            $errors[] = 'Choose an owner';
-        }
-        $approver = null;
-        if ((int)($in['approver_user_id'] ?? 0) > 0) {
-            $a = rlc_staff_user((int)$in['approver_user_id'], $firewallId);
-            if ($a['ok']) { $approver = (int)$a['user']['id']; } else { $errors[] = 'Approver: ' . $a['error']; }
-        }
+        $u = rlc_staff_user($id, $firewallId);
+        return $u['ok'] ? [(int)$u['user']['id'], ''] : [null, ucfirst($label) . ': ' . $u['error']];
+    }
+
+    /**
+     * Validate the form fields of a record. @return array{errors:string[], cols:array}
+     */
+    function rlc_meta_validate(int $firewallId, array $in): array
+    {
+        [$owner, $e1] = rlc_input_user($in, 'owner_user_id', $firewallId, 'owner', true);
+        [$approver, $e2] = rlc_input_user($in, 'approver_user_id', $firewallId, 'approver', false);
+        $errors = array_values(array_filter([$e1, $e2]));
         $just = trim((string)($in['justification'] ?? ''));
         if ($just === '' || mb_strlen($just) > 4000) { $errors[] = 'Give a justification (at most 4000 characters)'; }
         $auth = trim((string)($in['customer_authorization'] ?? ''));
@@ -329,36 +311,79 @@ if (!function_exists('rlc_setting')) {
         $due = rlc_date($in['review_due_on'] ?? null);
         $exp = rlc_date($in['expires_on'] ?? null);
         if ($due === '' || $exp === '') { $errors[] = 'Dates are YYYY-MM-DD'; }
-        if ($errors) { return $fail($errors); }
-        $due ??= date('Y-m-d', strtotime("+{$interval} days"));
-        $cols = ['owner_user_id' => $owner, 'justification' => $just, 'ticket_link_id' => $ticket['link_id'], 'ticket_ref' => $ticket['ref'],
-                 'ticket_url' => $ticket['url'], 'customer_authorization' => $auth !== '' ? $auth : null, 'approver_user_id' => $approver,
-                 'review_interval_days' => $interval, 'review_due_on' => $due, 'expires_on' => $exp, 'notify' => !empty($in['notify']) ? 1 : 0];
+        return ['errors' => $errors, 'cols' => ['owner_user_id' => $owner, 'justification' => $just, 'ticket_link_id' => $ticket['link_id'], 'ticket_ref' => $ticket['ref'],
+                'ticket_url' => $ticket['url'], 'customer_authorization' => $auth !== '' ? $auth : null, 'approver_user_id' => $approver,
+                'review_interval_days' => $interval, 'review_due_on' => $due ?: date('Y-m-d', strtotime("+{$interval} days")), 'expires_on' => $exp,
+                'notify' => !empty($in['notify']) ? 1 : 0]];
+    }
+
+    /** Insert a new record for an observed rule. */
+    function rlc_meta_insert(array $fw, string $kind, string $ref, array $cols, array $observed, int $backupId): int
+    {
+        $cols += ['firewall_id' => (int)$fw['id'], 'customer_id' => $fw['customer_id'], 'rule_kind' => $kind, 'rule_ref' => $ref,
+                  'section' => $observed['section'] === 'mvc' ? 'mvc' : 'legacy', 'rule_label' => $observed['label'],
+                  'rule_fingerprint' => $observed['fingerprint'], 'last_seen_at' => date('Y-m-d H:i:s'), 'last_seen_backup_id' => $backupId,
+                  'last_observed_backup_id' => $backupId, 'created_by' => rlc_actor(), 'updated_by' => rlc_actor(),
+                  'approved_at' => $cols['approver_user_id'] !== null ? date('Y-m-d H:i:s') : null];
+        db()->prepare('INSERT INTO rule_metadata (' . implode(',', array_map(fn($c) => "`{$c}`", array_keys($cols))) . ') VALUES ('
+                      . implode(',', array_fill(0, count($cols), '?')) . ')')->execute(array_values($cols));
+        $id = (int)db()->lastInsertId();
+        rlc_history($id, (int)$fw['id'], 'created', 'Record created for ' . RLC_KINDS[$kind] . ' ' . $ref . ' as seen in backup #' . $backupId, 'user', $backupId);
+        return $id;
+    }
+
+    /** Update a record; its history names the fields that changed. */
+    function rlc_meta_update(array $existing, array $cols): void
+    {
+        $changed = array_keys(array_filter($cols, fn($v, $k) => (string)($existing[$k] ?? '') !== (string)($v ?? ''), ARRAY_FILTER_USE_BOTH));
+        if ($cols['approver_user_id'] !== null && (int)($existing['approver_user_id'] ?? 0) !== $cols['approver_user_id']) {
+            $cols['approved_at'] = date('Y-m-d H:i:s');
+        }
+        $set = implode(', ', array_map(fn($c) => "`{$c}` = ?", array_keys($cols)));
+        db()->prepare("UPDATE rule_metadata SET {$set}, updated_by = ? WHERE id = ?")->execute([...array_values($cols), rlc_actor(), (int)$existing['id']]);
+        rlc_history((int)$existing['id'], (int)$existing['firewall_id'], 'updated', $changed ? 'Changed: ' . implode(', ', $changed) : 'Saved without changes');
+    }
+
+    /**
+     * Create or update the record of one rule. Creating requires the rule to exist, with that identity, in the newest
+     * readable configuration backup. Callers check rule.metadata.manage; customer scope is enforced here.
+     *
+     * $in: owner_user_id, justification, ticket_link_id | ticket_ref + ticket_url, customer_authorization,
+     *      approver_user_id, review_interval_days, review_due_on, expires_on, notify
+     * @return array{ok:bool, errors:string[], id:int}
+     */
+    function rlc_meta_save(int $firewallId, string $kind, string $ref, array $in): array
+    {
+        $fail = fn(array $e) => ['ok' => false, 'errors' => $e, 'id' => 0];
+        $fw = scope_can_firewall($firewallId) ? rlc_firewall($firewallId) : null;
+        if (!$fw) {
+            return $fail(['Firewall not found']);
+        }
+        if (!isset(RLC_KINDS[$kind]) || !rlc_valid_ref($ref)) {
+            return $fail(['Not a rule identity (OPNsense uuid or pfSense tracker)']);
+        }
+        $existing = rlc_meta_find($firewallId, $kind, $ref);
+        $inv = rlc_load_inventory($firewallId);
+        $observed = $inv['inventory'][$kind . '|' . $ref] ?? null;
+        if (!$existing && $observed === null) {
+            return $fail(['This rule is not in the newest configuration backup of this firewall' . ($inv['ok'] ? '' : ': ' . $inv['error'])]);
+        }
+        $v = rlc_meta_validate($firewallId, $in);
+        if ($v['errors']) {
+            return $fail($v['errors']);
+        }
+        $cols = $v['cols'];
         if ($existing) {
-            $changed = [];
-            foreach ($cols as $k => $v) {
-                if ((string)($existing[$k] ?? '') !== (string)($v ?? '')) { $changed[] = $k; }
-            }
-            if ($approver !== null && (int)($existing['approver_user_id'] ?? 0) !== $approver) { $cols['approved_at'] = date('Y-m-d H:i:s'); }
-            $set = implode(', ', array_map(fn($c) => "`{$c}` = ?", array_keys($cols)));
-            db()->prepare("UPDATE rule_metadata SET {$set}, updated_by = ? WHERE id = ?")->execute([...array_values($cols), rlc_actor(), (int)$existing['id']]);
+            rlc_meta_update($existing, $cols);
             $id = (int)$existing['id'];
-            rlc_history($id, $firewallId, 'updated', $changed ? 'Changed: ' . implode(', ', $changed) : 'Saved without changes');
         } else {
-            $cols += ['firewall_id' => $firewallId, 'customer_id' => $fw['customer_id'], 'rule_kind' => $kind, 'rule_ref' => $ref,
-                      'section' => $observed['section'] === 'mvc' ? 'mvc' : 'legacy', 'rule_label' => $observed['label'],
-                      'rule_fingerprint' => $observed['fingerprint'], 'last_seen_at' => date('Y-m-d H:i:s'), 'last_seen_backup_id' => $inv['backup_id'],
-                      'last_observed_backup_id' => $inv['backup_id'], 'created_by' => rlc_actor(), 'updated_by' => rlc_actor(),
-                      'approved_at' => $approver !== null ? date('Y-m-d H:i:s') : null];
-            db()->prepare('INSERT INTO rule_metadata (' . implode(',', array_map(fn($c) => "`{$c}`", array_keys($cols))) . ') VALUES ('
-                          . implode(',', array_fill(0, count($cols), '?')) . ')')->execute(array_values($cols));
-            $id = (int)db()->lastInsertId();
-            rlc_history($id, $firewallId, 'created', 'Record created for ' . RLC_KINDS[$kind] . ' ' . $ref . ' as seen in backup #' . $inv['backup_id'], 'user', $inv['backup_id']);
+            $id = rlc_meta_insert($fw, $kind, $ref, $cols, $observed, (int)$inv['backup_id']);
         }
         audit_log('rule.metadata.save', ['object_type' => 'rule_metadata', 'object_id' => (string)$id, 'firewall_id' => $firewallId,
             'customer_id' => $fw['customer_id'] !== null ? (int)$fw['customer_id'] : null,
             'message' => ($existing ? 'Rule record updated: ' : 'Rule record created: ') . RLC_KINDS[$kind] . ' ' . $ref . ' on ' . $fw['hostname'],
-            'metadata' => ['kind' => $kind, 'rule_ref' => $ref, 'owner_user_id' => $owner, 'approver_user_id' => $approver, 'review_due_on' => $due, 'expires_on' => $exp]]);
+            'metadata' => ['kind' => $kind, 'rule_ref' => $ref, 'owner_user_id' => $cols['owner_user_id'], 'approver_user_id' => $cols['approver_user_id'],
+                           'review_due_on' => $cols['review_due_on'], 'expires_on' => $cols['expires_on']]]);
         return ['ok' => true, 'errors' => [], 'id' => $id];
     }
 

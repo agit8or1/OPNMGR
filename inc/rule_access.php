@@ -265,6 +265,39 @@ if (!function_exists('rla_parse_local')) {
     }
 
     /**
+     * The activation planned on the newest backup and the reversion planned on its result (the projected configuration).
+     * @return array{errors:string[], base:array, activation:?array, reversion:?array, content_hash:?string}
+     */
+    function rla_plan_pair(array $fw, int $revisionId): array
+    {
+        $out = ['errors' => [], 'base' => policy_base_config((int)$fw['id']), 'activation' => null, 'reversion' => null, 'content_hash' => null];
+        $ca = policy_context($fw, $revisionId, 'apply');
+        $cr = policy_context($fw, $revisionId, 'remove');
+        $out['content_hash'] = $ca['revision']['content_hash'] ?? null;
+        if (!$out['base']['ok']) {
+            $out['errors'][] = 'No usable configuration backup: ' . $out['base']['error'];
+            return $out;
+        }
+        if (!$ca['ok'] || !$cr['ok']) {
+            $out['errors'] = array_merge($ca['errors'], $cr['errors']);
+            return $out;
+        }
+        $pa = policy_plan($out['base']['xml'], $ca['ctx']);
+        if (!$pa['ok'] || $pa['blockers'] || $pa['xml'] === null) {
+            $out['errors'][] = 'The activation does not plan: ' . implode('; ', array_merge($pa['errors'], $pa['blockers']) ?: ['no change']);
+            return $out;
+        }
+        $out['activation'] = $pa;
+        $pr = policy_plan($pa['xml'], $cr['ctx']);
+        if (!$pr['ok'] || $pr['blockers'] || !$pr['change_count']) {
+            $out['errors'][] = 'The reversion does not plan on the projected configuration: ' . implode('; ', array_merge($pr['errors'], $pr['blockers']) ?: ['no change']);
+            return $out;
+        }
+        $out['reversion'] = $pr;
+        return $out;
+    }
+
+    /**
      * (Re)compute the expected diffs and the binding from the newest backup: the activation as planned for its deployment
      * target, and the reversion planned on the projected configuration. @return array{ok:bool, errors:string[]}
      */
@@ -273,26 +306,10 @@ if (!function_exists('rla_parse_local')) {
         $g = rla_row($id);
         $fw = $g ? platform_firewall((int)$g['firewall_id']) : null;
         if (!$g || !$fw) { return ['ok' => false, 'errors' => ['Not found']]; }
-        $errors = [];
-        $base = policy_base_config((int)$fw['id']);
-        $ca = policy_context($fw, (int)$g['revision_id'], 'apply');
-        $cr = policy_context($fw, (int)$g['revision_id'], 'remove');
-        $pa = $pr = null;
-        if (!$base['ok']) {
-            $errors[] = 'No usable configuration backup: ' . $base['error'];
-        } elseif (!$ca['ok'] || !$cr['ok']) {
-            $errors = array_merge($errors, $ca['errors'], $cr['errors']);
-        } else {
-            $pa = policy_plan($base['xml'], $ca['ctx']);
-            if (!$pa['ok'] || $pa['blockers'] || $pa['xml'] === null) {
-                $errors[] = 'The activation does not plan: ' . implode('; ', array_merge($pa['errors'], $pa['blockers']) ?: ['no change']);
-            } else {
-                $pr = policy_plan($pa['xml'], $cr['ctx']);
-                if (!$pr['ok'] || $pr['blockers'] || !$pr['change_count']) {
-                    $errors[] = 'The reversion does not plan on the projected configuration: ' . implode('; ', array_merge($pr['errors'], $pr['blockers']) ?: ['no change']);
-                }
-            }
-        }
+        $pp = rla_plan_pair($fw, (int)$g['revision_id']);
+        $errors = $pp['errors'];
+        $pa = $pp['activation'];
+        $pr = $pp['reversion'];
         $dep = policy_deployment_get((int)$g['activation_deployment_id']);
         $t = $dep['targets'][0] ?? null;
         if ($pa && $t && (string)$t['plan_hash'] !== (string)$pa['plan_hash']) {
@@ -302,12 +319,11 @@ if (!function_exists('rla_parse_local')) {
             $bl = json_decode((string)$t['blockers'], true) ?: [];
             $errors[] = 'The activation is not approvable yet (' . $t['status'] . ')' . ($bl ? ': ' . implode('; ', $bl) : '');
         }
-        $cols = ['base_backup_id' => $base['backup']['id'] ?? null, 'base_fingerprint' => $pa['base_fingerprint'] ?? null,
-                 'activation_plan_hash' => $pa['plan_hash'] ?? null,
-                 'activation_changes' => $pa ? json_encode(rla_norm_changes($pa['changes']), JSON_UNESCAPED_SLASHES) : null,
-                 'reversion_changes' => $pr ? json_encode(rla_norm_changes($pr['changes']), JSON_UNESCAPED_SLASHES) : null,
-                 'reversion_plan_hash' => $pr['plan_hash'] ?? null, 'content_hash' => $ca['revision']['content_hash'] ?? null];
-        rla_update($id, $cols);
+        rla_update($id, ['base_backup_id' => $pp['base']['backup']['id'] ?? null, 'base_fingerprint' => $pa['base_fingerprint'] ?? null,
+                         'activation_plan_hash' => $pa['plan_hash'] ?? null,
+                         'activation_changes' => $pa ? json_encode(rla_norm_changes($pa['changes']), JSON_UNESCAPED_SLASHES) : null,
+                         'reversion_changes' => $pr ? json_encode(rla_norm_changes($pr['changes']), JSON_UNESCAPED_SLASHES) : null,
+                         'reversion_plan_hash' => $pr['plan_hash'] ?? null, 'content_hash' => $pp['content_hash']]);
         $g = rla_row($id);
         rla_update($id, ['binding_hash' => rla_binding($g), 'detail' => $errors ? mb_substr(implode('; ', $errors), 0, 500) : 'Planned; waiting for approval']);
         return ['ok' => !$errors, 'errors' => $errors];
@@ -497,97 +513,141 @@ if (!function_exists('rla_parse_local')) {
     }
 
     /**
-     * Expiry: recheck everything the pre-approval was bound to, then plan the reversion from the real configuration and
-     * start it only when it matches the approved diff.
+     * The configuration read an expiry decision is made on: the newest validated backup, newer than the activation read,
+     * taken no earlier than 15 minutes before expiry and fresh. Requests one when missing.
+     * @return array{state:string, base:?array, problem:?array}  state 'ok' | 'waiting' | 'problem'
      */
-    function rla_expire(array $g, int $now): string
+    function rla_expiry_read(array $g, int $now): array
     {
         $fwId = (int)$g['firewall_id'];
-        if (!$g['approval_hash'] || !hash_equals((string)$g['approval_hash'], rla_binding($g))) {
-            rla_unresolved($g, 'binding', 'The access record differs from what was approved; nothing is reverted or extended automatically.');
-            return 'unresolved';
-        }
-        $on = rla_online($fwId);
-        if (!$on['ok']) {
-            rla_unresolved($g, 'offline', 'The firewall is offline at expiry (last check-in ' . ($on['last_checkin'] ?? 'never') . '); the reversion is retried when it is back and unchanged.');
-            return 'unresolved';
-        }
         $base = policy_base_config($fwId);
         $bt = $base['ok'] ? strtotime((string)($base['backup']['uploaded_at'] ?: $base['backup']['created_at'])) : false;
-        if (!$base['ok'] || (int)$base['backup']['id'] <= (int)$g['active_backup_id'] || $bt === false || $bt < (int)$g['ends_epoch'] - RLA_LEAD_SECONDS || !$base['fresh']) {
-            if ($now < (int)$g['ends_epoch'] + RLA_READ_GRACE_SECONDS) {
-                if ($g['expiry_backup_requested_at'] === null) {
-                    policy_request_backup($fwId, 'Configuration read at the expiry of temporary access #' . $g['id']);
-                    rla_update((int)$g['id'], ['expiry_backup_requested_at' => date('Y-m-d H:i:s', $now)]);
-                }
-                if ($g['status'] !== 'unresolved') { rla_update((int)$g['id'], ['detail' => 'Expired; waiting for a configuration read taken at expiry']); }
-                return 'waiting';
-            }
-            $asked = $g['expiry_backup_requested_at'] ? strtotime((string)$g['expiry_backup_requested_at']) : false;
-            if ($asked === false || $now - $asked > RLA_READ_GRACE_SECONDS) {
-                policy_request_backup($fwId, 'Configuration read for unresolved temporary access #' . $g['id']);
-                rla_update((int)$g['id'], ['expiry_backup_requested_at' => date('Y-m-d H:i:s', $now)]);
-            }
-            rla_unresolved($g, 'no_config_read', 'No configuration read was received at expiry, so the reversion cannot be checked against the firewall.');
-            return 'unresolved';
+        $usable = $base['ok'] && $base['fresh'] && $bt !== false && (int)$base['backup']['id'] > (int)$g['active_backup_id']
+                  && $bt >= (int)$g['ends_epoch'] - RLA_LEAD_SECONDS;
+        if ($usable) {
+            return ['state' => 'ok', 'base' => $base, 'problem' => null];
         }
-        $view = rules_viewer_build($base['xml']);
-        [$n, $fp] = rla_find_rule($view, (int)$g['template_id']);
+        $asked = $g['expiry_backup_requested_at'] ? strtotime((string)$g['expiry_backup_requested_at']) : false;
+        if ($asked === false || $now - $asked > RLA_READ_GRACE_SECONDS) {
+            policy_request_backup($fwId, 'Configuration read at the expiry of temporary access #' . $g['id']);
+            rla_update((int)$g['id'], ['expiry_backup_requested_at' => date('Y-m-d H:i:s', $now)]);
+        }
+        if ($now < (int)$g['ends_epoch'] + RLA_READ_GRACE_SECONDS) {
+            if ($g['status'] !== 'unresolved') { rla_update((int)$g['id'], ['detail' => 'Expired; waiting for a configuration read taken at expiry']); }
+            return ['state' => 'waiting', 'base' => null, 'problem' => null];
+        }
+        return ['state' => 'problem', 'base' => null,
+                'problem' => ['no_config_read', 'No configuration read was received at expiry, so the reversion cannot be checked against the firewall.']];
+    }
+
+    /** Why the pre-approval no longer holds on this configuration, as [code, reason], or null. */
+    function rla_expiry_problem(array $g, array $base, array $view): ?array
+    {
+        $tpl = (int)$g['template_id'];
+        $bid = (int)$base['backup']['id'];
+        [$n, $fp] = rla_find_rule($view, $tpl);
         if ($n !== 1 || !hash_equals((string)$g['rule_fingerprint'], $fp)) {
-            rla_unresolved($g, 'rule_changed', 'The temporary rule was changed or removed outside OPNManager after activation (found ' . $n . ' copies in backup #' . $base['backup']['id'] . '); confirm and plan by hand.');
-            return 'unresolved';
+            return ['rule_changed', "The temporary rule was changed or removed outside OPNManager after activation (found {$n} copies in backup #{$bid}); confirm and plan by hand."];
         }
-        if (!hash_equals((string)$g['active_digest'], rla_digest($view, (int)$g['template_id']))) {
-            rla_unresolved($g, 'config_changed', 'Other rules on the firewall changed after the access was activated (backup #' . $base['backup']['id'] . '); the pre-approved reversion is not used. Plan the removal for review.');
-            return 'unresolved';
+        if (!hash_equals((string)$g['active_digest'], rla_digest($view, $tpl))) {
+            return ['config_changed', "Other rules on the firewall changed after the access was activated (backup #{$bid}); the pre-approved reversion is not used. Plan the removal for review."];
         }
+        $why = rla_authorization_problems($g);
+        if ($why) {
+            return ['authorization', 'The pre-approval no longer holds: ' . implode('; ', $why) . '.'];
+        }
+        $spec = json_decode((string)$g['rule_spec'], true) ?: [];
+        if (!isset($view['interfaces'][$spec['interface'] ?? ''])) {
+            return ['dependency', 'The interface ' . ($spec['interface'] ?? '?') . ' no longer exists on the firewall.'];
+        }
+        return null;
+    }
+
+    /** Approver still entitled, firewall still the same customer's, revision intact. @return string[] */
+    function rla_authorization_problems(array $g): array
+    {
         $q = db()->prepare('SELECT role, is_active FROM users WHERE username = ?');
         $q->execute([$g['approved_by']]);
         $ap = $q->fetch(PDO::FETCH_ASSOC);
         $rev = policy_revision_get((int)$g['revision_id']);
-        $fw = rlc_firewall($fwId);
+        $fw = rlc_firewall((int)$g['firewall_id']);
         $why = [];
-        if (!$ap || (int)$ap['is_active'] !== 1 || !in_array($ap['role'], opnmgr_permission_matrix()['template.approve'] ?? [], true)) { $why[] = 'the approver no longer holds approval rights'; }
-        if (!$fw || (string)$fw['customer_id'] !== (string)$g['customer_id']) { $why[] = 'the firewall now belongs to another customer'; }
-        if (!$rev || !$rev['integrity_ok'] || $rev['status'] !== 'published' || (string)$rev['content_hash'] !== (string)$g['content_hash']) { $why[] = 'the access revision is no longer intact'; }
-        if ($why) {
-            rla_unresolved($g, 'authorization', 'The pre-approval no longer holds: ' . implode('; ', $why) . '.');
-            return 'unresolved';
+        if (!$ap || (int)$ap['is_active'] !== 1 || !in_array($ap['role'], opnmgr_permission_matrix()['template.approve'] ?? [], true)) {
+            $why[] = 'the approver no longer holds approval rights';
         }
-        $spec = json_decode((string)$g['rule_spec'], true) ?: [];
-        if (!isset($view['interfaces'][$spec['interface'] ?? ''])) {
-            rla_unresolved($g, 'dependency', 'The interface ' . ($spec['interface'] ?? '?') . ' no longer exists on the firewall.');
-            return 'unresolved';
+        if (!$fw || (string)$fw['customer_id'] !== (string)$g['customer_id']) {
+            $why[] = 'the firewall now belongs to another customer';
         }
-        $dep = policy_deployment_create((int)$g['revision_id'], [$fwId], "Temporary access #{$g['id']}: reversion at expiry", ['mode' => 'remove']);
+        if (!$rev || !$rev['integrity_ok'] || $rev['status'] !== 'published' || (string)$rev['content_hash'] !== (string)$g['content_hash']) {
+            $why[] = 'the access revision is no longer intact';
+        }
+        return $why;
+    }
+
+    /**
+     * Plan the removal from the real configuration; when it equals the approved reversion, bind the pre-approval to it
+     * (the policy approval hash of that target) and start it. @return array{state:string, problem:?array}
+     */
+    function rla_start_reversion(array $g, array $base): array
+    {
+        $dep = policy_deployment_create((int)$g['revision_id'], [(int)$g['firewall_id']], "Temporary access #{$g['id']}: reversion at expiry", ['mode' => 'remove']);
         if (!$dep['ok']) {
-            rla_unresolved($g, 'reversion_plan', 'The reversion could not be planned: ' . $dep['error']);
-            return 'unresolved';
+            return ['state' => 'problem', 'problem' => ['reversion_plan', 'The reversion could not be planned: ' . $dep['error']]];
         }
         rla_update((int)$g['id'], ['reversion_deployment_id' => $dep['id']]);
         $d = policy_deployment_get((int)$dep['id']);
         $t = $d['targets'][0] ?? null;
         $plan = $t ? (json_decode((string)$t['plan_json'], true) ?: []) : [];
-        if (!$t || $t['status'] !== 'planned' || (int)$t['approvable'] !== 1
-            || rla_norm_changes($plan['changes'] ?? []) !== (json_decode((string)$g['reversion_changes'], true) ?: [])) {
+        $same = $t && $t['status'] === 'planned' && (int)$t['approvable'] === 1
+                && rla_norm_changes($plan['changes'] ?? []) === (json_decode((string)$g['reversion_changes'], true) ?: []);
+        if (!$same) {
             $bl = $t ? (json_decode((string)$t['blockers'], true) ?: []) : [];
-            rla_unresolved($g, 'reversion_plan', "The reversion planned at expiry (deployment #{$dep['id']}) differs from the approved one or is not approvable"
-                . ($bl ? ': ' . implode('; ', $bl) : '') . '; it waits for review.');
-            return 'unresolved';
+            return ['state' => 'problem', 'problem' => ['reversion_plan', "The reversion planned at expiry (deployment #{$dep['id']}) differs from the approved one or is not approvable"
+                . ($bl ? ': ' . implode('; ', $bl) : '') . '; it waits for review.']];
         }
         $rev = policy_revision_get((int)$g['revision_id']);
+        $by = mb_substr($g['approved_by'] . ' (pre-approved #' . $g['id'] . ')', 0, 64);
         db()->prepare('UPDATE policy_deployment_targets SET status = "approved", approval_hash = ?, approved_plan_hash = plan_hash, approved_fingerprint = base_fingerprint,
                               approved_by = ?, approved_at = NOW() WHERE id = ? AND status = "planned"')
-            ->execute([policy_approval_hash($t, $d, (string)$rev['content_hash']), mb_substr($g['approved_by'] . ' (pre-approved #' . $g['id'] . ')', 0, 64), $t['id']]);
-        db()->prepare('UPDATE policy_deployments SET status = "approved", approved_by = ?, approved_at = NOW() WHERE id = ? AND status = "planned"')
-            ->execute([mb_substr($g['approved_by'] . ' (pre-approved #' . $g['id'] . ')', 0, 64), $dep['id']]);
+            ->execute([policy_approval_hash($t, $d, (string)$rev['content_hash']), $by, $t['id']]);
+        db()->prepare('UPDATE policy_deployments SET status = "approved", approved_by = ?, approved_at = NOW() WHERE id = ? AND status = "planned"')->execute([$by, $dep['id']]);
         $x = policy_deployment_execute((int)$dep['id'], true);
         if (!$x['ok']) {
-            rla_unresolved($g, 'reversion_failed', "The reversion (deployment #{$dep['id']}) could not start: " . ($x['error'] ?? 'unknown'));
-            return 'unresolved';
+            return ['state' => 'problem', 'problem' => ['reversion_failed', "The reversion (deployment #{$dep['id']}) could not start: " . ($x['error'] ?? 'unknown')]];
         }
         rla_update((int)$g['id'], ['status' => 'reverting', 'detail' => "Reverting at expiry (deployment #{$dep['id']}); revoked only once a later configuration read confirms it"]);
         rla_audit($g, 'reverting', "reversion started under the pre-approval (deployment #{$dep['id']})", ['reversion_deployment_id' => (int)$dep['id'], 'base_backup_id' => (int)$base['backup']['id']]);
+        return ['state' => 'reverting', 'problem' => null];
+    }
+
+    /**
+     * Expiry: recheck everything the pre-approval was bound to, then plan the reversion from the real configuration and
+     * start it only when it matches the approved diff. Anything else is unresolved (escalated once per cause).
+     */
+    function rla_expire(array $g, int $now): string
+    {
+        $problem = null;
+        $on = rla_online((int)$g['firewall_id']);
+        if (!$g['approval_hash'] || !hash_equals((string)$g['approval_hash'], rla_binding($g))) {
+            $problem = ['binding', 'The access record differs from what was approved; nothing is reverted or extended automatically.'];
+        } elseif (!$on['ok']) {
+            $problem = ['offline', 'The firewall is offline at expiry (last check-in ' . ($on['last_checkin'] ?? 'never') . '); the reversion is retried when it is back and unchanged.'];
+        } else {
+            $read = rla_expiry_read($g, $now);
+            if ($read['state'] === 'waiting') { return 'waiting'; }
+            $problem = $read['problem'];
+            if ($read['state'] === 'ok') {
+                $problem = rla_expiry_problem($g, $read['base'], rules_viewer_build($read['base']['xml']));
+                if ($problem === null) {
+                    $started = rla_start_reversion($g, $read['base']);
+                    $problem = $started['problem'];
+                }
+            }
+        }
+        if ($problem !== null) {
+            rla_unresolved($g, $problem[0], $problem[1]);
+            return 'unresolved';
+        }
         return 'reverting';
     }
 
