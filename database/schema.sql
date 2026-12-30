@@ -2427,6 +2427,18 @@ CREATE TABLE IF NOT EXISTS `maintenance_windows` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `manager_instance_lease` (
+  `lease_name` varchar(32) NOT NULL,
+  `holder_id` varchar(64) NOT NULL,
+  `holder_host` varchar(128) NOT NULL DEFAULT '',
+  `acquired_at` datetime NOT NULL,
+  `renewed_at` datetime NOT NULL,
+  `expires_at` datetime NOT NULL,
+  PRIMARY KEY (`lease_name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE IF NOT EXISTS `offboarding_runs` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `customer_id` int(11) NOT NULL COMMENT 'Kept after the customer row is gone, for the record',
@@ -4026,6 +4038,7 @@ INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `s
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('fleet_update_dispatch', 'Drives running update campaigns: retries held targets, auto-progresses rings, completes campaigns.', 'Every 5 minutes', 'active', '1', NULL, NULL, 'cron/fleet_update_dispatch.php', '5', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('integration_dispatch', 'Routes outbox events, fires escalations and delivers to integration destinations.', 'Every minute', 'active', '1', NULL, NULL, 'cron/integration_dispatch.php', '1', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('integration_poll', 'Polls ticketing destinations for status changes and prunes integration history.', 'Every 5 minutes', 'active', '1', NULL, NULL, 'cron/integration_poll.php', '5', NULL, NULL, NULL);
+INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('manager_offhost_copy', 'Encrypted off-host copy of this installation\'s backup (database, .env, keys) to the configured destination, sealed to an off-host public key; keeps the configured number of copies. Does nothing until configured on System backup > Recovery.', 'Daily at 02:30', 'active', '1', NULL, NULL, 'cron/manager_offhost_copy.php', '1440', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('monitor_agent_health', 'Marks firewalls offline and reports stuck commands.', 'Every 5 minutes', 'active', '1', NULL, NULL, 'scripts/monitor_agent_health.php', '5', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('nginx_tunnel_cleanup', 'Removes nginx proxy configs for finished sessions.', 'Every 5 minutes', 'active', '1', NULL, NULL, 'scripts/manage_nginx_tunnel_proxy.php', '5', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('nightly_backups', 'Configuration backup, second pass.', 'Daily at 02:00', 'active', '1', NULL, NULL, 'cron/nightly_backups.php', '1440', NULL, NULL, NULL);
@@ -4210,5 +4223,6 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0089_c
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0090_sso_saml_ldap.sql', '5818783fc00554b0bf70c260e06a3455d0974476f6c6833cf17b7080ee0973b5');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0091_installation_posture.sql', '8e18854ec0bfb9b0a806b37cf995fabdbbc36f44eac47a3c0acf7cef12be2dff');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0092_retire_customer_portal.sql', 'ded5e14207c5b318c3df7bf890495cf07a40b0547402ab70b98bc3907b1baf4c');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0094_manager_recovery.sql', '1c3c74a3854c2e46e60aa6e678caa1164c8aca9c548070b2d244f620467660f9');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0095_onboarding_offboarding.sql', '1407a28f6c7c11ba87dfb00b3689ea02a08502c3c0310c1897912e790205de88');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

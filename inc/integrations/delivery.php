@@ -339,6 +339,12 @@ if (!function_exists('integration_run_cycle')) {
     /** One worker pass: route, sweep, escalate, deliver until idle or out of time. */
     function integration_run_cycle(int $budgetSeconds = 50): array {
         $stats = ['routed' => 0, 'escalated' => 0, 'swept' => 0, 'sent' => 0, 'by_status' => []];
+        // A paused instance leaves its outbox untouched (3.150.0, inc/instance_control.php).
+        require_once __DIR__ . '/../instance_control.php';
+        if (instance_paused()) {
+            $stats['paused'] = true;
+            return $stats;
+        }
         $deadline = microtime(true) + $budgetSeconds;
         $stats['swept'] = integration_sweep_leases();
         $stats['escalated'] = integration_escalation_sweep();

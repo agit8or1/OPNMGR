@@ -57,7 +57,7 @@ adapter is counted as a live integration.
 | 5 | Normalised snapshot with provenance | `providers.snapshot` (substantial) | partial | inc/providers/snapshot.php | provider_snapshot 49/0 | Page/API consumer; full VPN detail; sanitised real backup fixture |
 | 6 | Capability matrix (levels 1–5, per-action grading) | `providers.capability_matrix` | done (local) for OPNsense, pfSense CE, pfSense Plus (unknown) | inc/providers/capabilities.php, capabilities.php, firewall_details.php card, GET /api/v1/capabilities, docs/CAPABILITY_MATRIX.md | provider_registry, public_api 368/0 | Onboarding and fleet views; add families as adapters land |
 | A | Onboarding wizard + handover/offboarding | `msp.onboarding`, `msp.offboarding` | done (local) | onboarding.php, offboarding.php, inc/onboarding*.php, inc/offboarding.php, inc/agent_auth.php, migration 0095, docs/ONBOARDING.md | onboarding 93/0, offboarding 57/0 | Close open SSH tunnels on offboarding; page to re-enable an agent |
-| B | Manager recovery readiness + restore rehearsal | `backup.self`; inc/system_backup.php | todo | — | — | — |
+| B | Manager recovery readiness + restore rehearsal | `backup.self`; inc/system_backup.php | done (local, test databases only) | inc/instance_control.php (pause + dispatch lease), inc/manager_recovery.php, inc/manager_offhost.php, manager_recovery.php, cron/manager_offhost_copy.php, scripts/manager_offhost.php, scripts/manager_restore_rehearsal.php, scripts/lib/rehearsal_child.php, migration 0094, docs/MANAGER_RECOVERY.md; gates in cron_run_begin, agent_checkin.php, api/check_updater_commands.php, SMTP, alert e-mail, Pushover, integration HTTP/worker, connect_http | tests/manager_recovery_test.php 99/0 (rehearsal 2.5–3.0 s on a test DB); system_backup 34/0 | Owner: rehearse a real off-host copy of production into a test database; then record validation in backup.self |
 
 ## Phase 2 — rule intelligence, lifecycle, WAN service
 
@@ -171,4 +171,6 @@ MikroTik→OPNsense, Cisco ASA→OPNsense, Sophos→OPNsense — all `not starte
 ## Rollback notes
 
 Until merged, nothing is deployed: discarding the branch is the rollback. Migration-specific notes are added per
-migration (0091 installation exceptions, 0092 portal retirement).
+migration (0091 installation exceptions, 0092 portal retirement, 0094 manager recovery: drop table
+manager_instance_lease and the scheduled_tasks row manager_offhost_copy; settings rows instance_paused*, offhost_* and
+recovery_canary* may be deleted; with the code rolled back nothing reads them).

@@ -134,6 +134,13 @@ if (!function_exists('integration_http_request')) {
         $r = ['ok' => false, 'status' => 0, 'body' => '', 'headers' => [], 'ip' => '', 'error' => '',
               'blocked' => false, 'sent' => false, 'retry_after' => null, 'duration_ms' => 0];
         $t0 = microtime(true);
+        // A paused instance (a restored copy) sends nothing (3.150.0); sent=false, so the delivery is retried later.
+        require_once __DIR__ . '/../instance_control.php';
+        $held = instance_delivery_blocked('integration request');
+        if ($held !== null) {
+            $r['error'] = $held;
+            return $r;
+        }
         $allow = !empty($opt['allow_internal']);
         $pin = integration_pin_target($url, $allow);
         $r['ip'] = $pin['ip'];
