@@ -63,9 +63,9 @@ adapter is counted as a live integration.
 
 | ID | Requirement | Existing | Status |
 |---|---|---|---|
-| 7 | Rule intelligence: counters, windows, coverage | inc/rules_viewer.php (backup data only) | not started |
-| 8 | Shadow/duplicate/conflict analysis + dependency graph | none | not started |
-| 9 | Preview Optimization | none | not started |
+| 7 | Rule intelligence: counters, windows, coverage | inc/rules_viewer.php (backup data only) | done (local, simulated): inc/rule_usage.php, migration 0096, check-in ingestion, collectors in both agents written but NOT released; tests/rule_usage_test.php (workstream K) |
+| 8 | Shadow/duplicate/conflict analysis + dependency graph | none | done (local, synthetic fixtures): inc/rule_analysis.php, rule_analysis.php; tests/rule_analysis_test.php (workstream K) |
+| 9 | Preview Optimization | none | done (local, simulated): inc/rule_optimization.php, disable plans through inc/policy/deploy.php, deletion as a later plan, suppressions; tests/rule_analysis_test.php (workstream K) |
 | 10 | Rule ownership, recertification, temporary access | none (proposed item `policy.rule_lifecycle`) | done (local, simulated agent; no real firewall run): inc/rule_lifecycle.php, inc/rule_access.php, rule_lifecycle.php, rules.php Ownership column, cron/rule_lifecycle.php, migration 0097, docs/RULE_LIFECYCLE.md; tests/rule_lifecycle_test.php 93/0. Last observed use waits for item 7 (`rule_intel_last_use()` hook) |
 | 11 | Circuit inventory, ISP dashboard, SLA reports | speed tests, latency (inc/reports) | not started |
 | 12 | Lifecycle/licence/EoL tracking + capacity forecasts | none | not started |

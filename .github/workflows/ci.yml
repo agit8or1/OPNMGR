@@ -723,6 +723,16 @@ jobs:
       # redacted scoped evidence export, permission, CSRF.
       - name: Rule lifecycle suite
         run: php tests/rule_lifecycle_test.php
+      # Static rule analysis and Preview Optimization (rules.analysis, rules.optimize): shadowing true/false cases
+      # (negation, nested aliases, a cycle, address family, pfSense floating first, quick/non-quick, groups), schedules
+      # and OPNsense section order as uncertain, graph, NAT, proposals routed to the policy planner, deletion as a
+      # separate plan, suppressions, readonly view only, customer scope (404), CSRF, audit.
+      - name: Rule analysis suite (rules.analysis, rules.optimize)
+        run: php tests/rule_analysis_test.php
+      # Rule usage (rules.usage): counter identity and attribution, reset/reboot/wrap/decrease segments, windows,
+      # observed zero versus no evidence, renumbering, HA per node, check-in ingestion, both agents' collectors (python3).
+      - name: Rule usage suite (rules.usage)
+        run: php tests/rule_usage_test.php
       # Firewall certificates through the OPNsense ACME client plugin: domain validation (IDNA, wildcards only with
       # DNS-01), plugin presence from the stored configuration, the rendered plugin configuration for each option (XPath,
       # C14N, read-back), DNS credentials encrypted and masked in plans, pages and the audit log, preview-only outside
