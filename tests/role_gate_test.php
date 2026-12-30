@@ -283,6 +283,16 @@ $pinnedIndirect = [
         'writes' => ['rules_editor_plan('],
         'csrf'   => 'rules_editor_plan(',
     ],
+    // Rule lifecycle (docs/RULE_LIFECYCLE.md): every request needs rule.lifecycle.view (read and the redacted export);
+    // each POST action then needs its own capability ($actions: rule.metadata.manage records, rule.recertify decides and
+    // delegates reviews, rule.access.request plans temporary access, rule.access.approve approves, rejects and re-checks
+    // it), then CSRF, before inc/rule_lifecycle.php or inc/rule_access.php writes anything.
+    'rule_lifecycle.php' => [
+        'gates'  => ['require_permission(\'rule.lifecycle.view\')', 'require_permission($need)'],
+        'writes' => ['rlc_meta_save(', 'rlc_meta_renew(', 'rlc_meta_archive(', 'rlc_review_open(', 'rlc_review_delegate(', 'rlc_review_decide(',
+                     'rla_request(', 'rla_replan(', 'rla_withdraw(', 'rla_approve(', 'rla_recheck(', 'rla_plan_removal('],
+        'csrf'   => 'rlc_meta_save(',
+    ],
 ];
 foreach ($pinnedIndirect as $rel => $want) {
     $src = (string) @file_get_contents("$root/$rel");

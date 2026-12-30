@@ -15,6 +15,7 @@
 require_once __DIR__ . '/inc/bootstrap.php';
 require_once __DIR__ . '/inc/rules_viewer.php';
 require_once __DIR__ . '/inc/platform/platform.php';
+require_once __DIR__ . '/inc/rule_lifecycle.php';
 require_permission('config.search');
 
 $id = (int)($_GET['id'] ?? 0);
@@ -99,6 +100,31 @@ $stateCell = function (array $r): string {
 $canEdit = $full['ok'] && in_array($full['platform'], ['opnsense', 'pfsense'], true) && can('template.manage');
 $editRef = fn(array $r): string => $r['section'] === 'legacy' && ctype_digit($r['id']) ? 'tracker:' . $r['id'] : $r['id'];
 
+// Rule lifecycle (inc/rule_lifecycle.php): the ownership panel of each rule, keyed by its native identity.
+$canLc = $full['ok'] && can('rule.lifecycle.view');
+$lcMeta = $canLc ? rlc_meta_for_firewall($id) : [];
+$lcCell = function (string $kind, array $r) use ($h, $id, $lcMeta): string {
+    $ref = rlc_ref((string)($r['id'] ?? ''));
+    if ($ref === '' || !rlc_valid_ref($ref)) {
+        return '<span class="text-muted small" title="This rule has no uuid or tracker, so it cannot carry a record">no identity</span>';
+    }
+    $url = '/rule_lifecycle.php?' . http_build_query(['view' => 'rule', 'id' => $id, 'kind' => $kind, 'ref' => $ref]);
+    $m = $lcMeta[$kind . '|' . $ref] ?? null;
+    $label = ' rule ' . (int)($r['position'] ?? 0) . ' ' . (string)($r['description'] ?? '');
+    if ($m === null) {
+        return '<a class="small" href="' . $h($url) . '">Ownership<span class="visually-hidden">:' . $h($label) . '</span></a>';
+    }
+    $due = (string)($m['review_due_on'] ?? '');
+    $late = $due !== '' && $due < date('Y-m-d');
+    return '<details class="rv-explain small"><summary>' . $h($m['owner_name'] ?? 'no owner') . ($late ? ' <span class="badge text-bg-danger">review overdue</span>' : '')
+         . ($m['review_id'] ? ' <span class="badge text-bg-info">in review</span>' : '') . '<span class="visually-hidden">: ownership of' . $h($label) . '</span></summary>'
+         . '<div>Review ' . $h($due ?: 'not set') . ' · expires ' . $h($m['expires_on'] ?? 'never') . '</div>'
+         . '<div>' . $h(mb_substr((string)$m['justification'], 0, 160)) . '</div>'
+         . ($m['ticket_ref'] ? '<div>Ticket ' . $h($m['ticket_ref']) . ' (reference only)</div>' : '')
+         . '<div>Last use: ' . $h(rlc_last_use($id, $kind, $ref)['text']) . '</div>'
+         . '<a href="' . $h($url) . '">Record and history</a></details>';
+};
+
 $filterCount = $full['ok'] ? count($full['filter']) : 0;
 $shownCount = $full['ok'] ? array_sum(array_map(fn($g) => count($g['rules']), $view['groups'])) : 0;
 $options = $full['ok'] ? rules_viewer_interface_options($full) : [];
@@ -115,6 +141,9 @@ include __DIR__ . '/inc/header.php';
     <a class="btn btn-outline-secondary btn-sm" href="/firewall_details.php?id=<?= $id ?>"><i class="fas fa-arrow-left" aria-hidden="true"></i>Back to the firewall</a>
     <?php if ($full['ok']): ?>
     <a class="btn btn-outline-primary btn-sm" href="/rules.php?<?= $h($exportQs) ?>"><i class="fas fa-file-csv" aria-hidden="true"></i>Export CSV</a>
+    <?php endif; ?>
+    <?php if ($full['ok'] && can('rule.access.request')): ?>
+    <a class="btn btn-outline-primary btn-sm" href="/rule_lifecycle.php?<?= $h(http_build_query(['view' => 'request', 'id' => $id])) ?>"><i class="fas fa-hourglass-half" aria-hidden="true"></i>Temporary access</a>
     <?php endif; ?>
     <?php if ($canEdit): ?>
     <a class="btn btn-primary btn-sm" href="/rules_edit.php?<?= $h(http_build_query(['id' => $id, 'op' => 'add'])) ?>"><i class="fas fa-plus" aria-hidden="true"></i>Add a rule</a>
@@ -188,6 +217,7 @@ include __DIR__ . '/inc/header.php';
       <?php if ($key === RULES_VIEWER_FLOATING): ?><th scope="col">Interfaces</th><th scope="col">Dir</th><?php endif; ?>
       <th scope="col">Proto</th><th scope="col">Source</th><th scope="col">Port</th><th scope="col">Destination</th><th scope="col">Port</th>
       <th scope="col">Options</th><th scope="col">Description</th>
+      <?php if ($canLc): ?><th scope="col">Ownership</th><?php endif; ?>
       <?php if ($canEdit): ?><th scope="col">Change</th><?php endif; ?>
     </tr></thead>
     <tbody>
@@ -209,6 +239,7 @@ include __DIR__ . '/inc/header.php';
         </td>
         <td><?= $h($r['description']) ?>
           <details class="rv-explain small"><summary>Why here<span class="visually-hidden">: rule <?= (int)$r['position'] ?> in <?= $h($g['label']) ?></span></summary><?= $h(rules_viewer_explain($r, (string)$full['platform'])) ?></details></td>
+        <?php if ($canLc): ?><td><?= $lcCell('filter', $r) ?></td><?php endif; ?>
         <?php if ($canEdit): ?>
         <td class="small"><?php if ($r['id'] === '' || stripos($r['description'], '[opnmgr:') !== false): ?><span class="text-muted"><?= $r['id'] === '' ? 'no reference' : 'template' ?></span><?php else: ?>
           <a href="/rules_edit.php?<?= $h(http_build_query(['id' => $id, 'op' => 'edit', 'section' => $r['section'], 'ref' => $editRef($r)])) ?>">Change<span class="visually-hidden"> rule <?= (int)$r['position'] ?> in <?= $h($g['label']) ?></span></a><?php endif; ?></td>
@@ -231,7 +262,7 @@ include __DIR__ . '/inc/header.php';
 <div class="card mb-3"><div class="table-responsive">
   <table class="table table-sm mb-0 rv-table">
     <thead><tr><th scope="col">#</th><th scope="col">Interface</th><th scope="col">Proto</th><th scope="col">Source</th><th scope="col">Destination</th>
-      <th scope="col">Port</th><th scope="col">Redirect to</th><th scope="col">Port</th><th scope="col">Description</th></tr></thead>
+      <th scope="col">Port</th><th scope="col">Redirect to</th><th scope="col">Port</th><th scope="col">Description</th><?php if ($canLc): ?><th scope="col">Ownership</th><?php endif; ?></tr></thead>
     <tbody>
     <?php foreach ($view['nat']['port_forwards'] as $r): ?>
       <tr class="<?= $r['enabled'] ? '' : 'rv-disabled' ?>">
@@ -244,6 +275,7 @@ include __DIR__ . '/inc/header.php';
         <td><?= $endpoint($r['target']) ?></td>
         <td><?= $ports($r['target']) ?></td>
         <td><?= $h($r['description']) ?></td>
+        <?php if ($canLc): ?><td><?= $lcCell('port_forward', $r) ?></td><?php endif; ?>
       </tr>
     <?php endforeach; ?>
     </tbody>
@@ -260,7 +292,7 @@ include __DIR__ . '/inc/header.php';
 <div class="card mb-3"><div class="table-responsive">
   <table class="table table-sm mb-0 rv-table">
     <thead><tr><th scope="col">#</th><th scope="col">Section</th><th scope="col">Interface</th><th scope="col">Proto</th><th scope="col">Source</th><th scope="col">Destination</th>
-      <th scope="col">Translation</th><th scope="col">Description</th></tr></thead>
+      <th scope="col">Translation</th><th scope="col">Description</th><?php if ($canLc): ?><th scope="col">Ownership</th><?php endif; ?></tr></thead>
     <tbody>
     <?php foreach ($view['nat']['outbound']['rules'] as $r): ?>
       <tr class="<?= $r['enabled'] ? '' : 'rv-disabled' ?>">
@@ -272,6 +304,7 @@ include __DIR__ . '/inc/header.php';
         <td><?= $endpoint($r['destination']) ?> <?= $r['destination']['ports'] ? ': ' . $ports($r['destination']) : '' ?></td>
         <td><?= $r['nonat'] ? '<span class="badge text-bg-light">no NAT</span>' : $endpoint($r['target']) . ($r['target']['ports'] ? ': ' . $ports($r['target']) : '') ?></td>
         <td><?= $h($r['description']) ?></td>
+        <?php if ($canLc): ?><td><?= $lcCell('outbound_nat', $r) ?></td><?php endif; ?>
       </tr>
     <?php endforeach; ?>
     </tbody>
@@ -286,7 +319,7 @@ include __DIR__ . '/inc/header.php';
 <div class="card mb-3"><div class="table-responsive">
   <table class="table table-sm mb-0 rv-table">
     <thead><tr><th scope="col">#</th><th scope="col">Interface</th><th scope="col">Type</th><th scope="col">External</th><th scope="col">Internal</th>
-      <th scope="col">Destination</th><th scope="col">Description</th></tr></thead>
+      <th scope="col">Destination</th><th scope="col">Description</th><?php if ($canLc): ?><th scope="col">Ownership</th><?php endif; ?></tr></thead>
     <tbody>
     <?php foreach ($view['nat']['one_to_one'] as $r): ?>
       <tr class="<?= $r['enabled'] ? '' : 'rv-disabled' ?>">
@@ -297,6 +330,7 @@ include __DIR__ . '/inc/header.php';
         <td><?= $endpoint($r['internal']) ?></td>
         <td><?= $endpoint($r['destination']) ?></td>
         <td><?= $h($r['description']) ?></td>
+        <?php if ($canLc): ?><td><?= $lcCell('one_to_one_nat', $r) ?></td><?php endif; ?>
       </tr>
     <?php endforeach; ?>
     </tbody>

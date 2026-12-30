@@ -43,6 +43,7 @@ require_once __DIR__ . '/../backup_storage.php';
 require_once __DIR__ . '/../config_drift.php';
 require_once __DIR__ . '/../fleet_updates.php';
 require_once __DIR__ . '/../scope.php';
+require_once __DIR__ . '/access_lock.php';   // temporary access activations (inc/rule_access.php)
 
 if (!function_exists('policy_setting')) {
     function policy_setting(string $name, string $default): string {
@@ -452,7 +453,10 @@ if (!function_exists('policy_deployment_approve')) {
      * Approve the concrete plans of a deployment. Only targets whose plan is
      * approvable are bound; blocked and skipped targets are left as they are.
      */
-    function policy_deployment_approve(int $deploymentId): array {
+    function policy_deployment_approve(int $deploymentId, bool $accessGrant = false): array {
+        if (!$accessGrant && policy_deployment_access_locked($deploymentId)) {
+            return ['ok' => false, 'error' => 'This is the activation of temporary access; approve it with its reversion in Rule lifecycle', 'approved' => 0];
+        }
         $dep = policy_deployment_get($deploymentId);
         if (!$dep || $dep['status'] !== 'planned') {
             return ['ok' => false, 'error' => 'Only a planned deployment can be approved', 'approved' => 0];
@@ -498,7 +502,10 @@ if (!function_exists('policy_deployment_approve')) {
 
 if (!function_exists('policy_deployment_execute')) {
     /** Start an approved deployment; the reconciler carries it forward. */
-    function policy_deployment_execute(int $deploymentId): array {
+    function policy_deployment_execute(int $deploymentId, bool $accessGrant = false): array {
+        if (!$accessGrant && policy_deployment_access_locked($deploymentId)) {
+            return ['ok' => false, 'error' => 'This is the activation of temporary access; it starts by itself at the approved time'];
+        }
         $stmt = db()->prepare('UPDATE policy_deployments SET status = "running", started_at = NOW() WHERE id = ? AND status = "approved"');
         $stmt->execute([$deploymentId]);
         if ($stmt->rowCount() === 0) {
@@ -517,6 +524,9 @@ if (!function_exists('policy_deployment_schedule')) {
      * policy_scheduled_step() runs policy_deployment_execute() with all its checks.
      */
     function policy_deployment_schedule(int $deploymentId, ?string $when): array {
+        if (policy_deployment_access_locked($deploymentId)) {
+            return ['ok' => false, 'error' => 'This is the activation of temporary access; its time is part of the approved request'];
+        }
         $dep = policy_deployment_get($deploymentId);
         if (!$dep || $dep['status'] !== 'approved') {
             return ['ok' => false, 'error' => 'Only an approved deployment can be scheduled'];

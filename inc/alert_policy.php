@@ -66,6 +66,10 @@ function alert_policy_catalogue(): array
         // 3.131.0: a reported CVE is in the CISA Known Exploited Vulnerabilities catalog. Opt-in; threshold = number of
         // such CVEs (1 = any).
         'security.known_exploited' => ['label' => 'Known exploited vulnerability installed', 'scope' => 'firewall', 'threshold' => 'CVEs'],
+        // Rule lifecycle (inc/rule_lifecycle.php): per rule (rule_meta:N) or per temporary access grant (access_grant:N).
+        'rule.recert_due'        => ['label' => 'Firewall rule review due',               'scope' => 'object', 'threshold' => null],
+        'rule.recert_overdue'    => ['label' => 'Firewall rule review overdue',           'scope' => 'object', 'threshold' => null],
+        'rule.access_unresolved' => ['label' => 'Temporary access not confirmed revoked', 'scope' => 'object', 'threshold' => null],
     ];
 }
 

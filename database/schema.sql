@@ -2944,6 +2944,154 @@ CREATE TABLE IF NOT EXISTS `request_queue` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `rule_access_grants` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `firewall_id` int(11) NOT NULL,
+  `customer_id` int(11) DEFAULT NULL,
+  `requested_by` varchar(64) NOT NULL,
+  `requested_scope` varchar(255) NOT NULL DEFAULT 'all' COMMENT 'Requester customer scope at request time',
+  `requested_at` datetime NOT NULL,
+  `timezone` varchar(64) NOT NULL,
+  `starts_local` varchar(32) NOT NULL COMMENT 'As entered, in timezone',
+  `starts_epoch` bigint(20) NOT NULL,
+  `ends_epoch` bigint(20) NOT NULL,
+  `duration_minutes` int(11) NOT NULL,
+  `rule_spec` text NOT NULL COMMENT 'JSON: interface, protocol, source, destination, port',
+  `reason` varchar(1000) NOT NULL,
+  `customer_authorization` varchar(1000) NOT NULL,
+  `ticket_link_id` bigint(20) DEFAULT NULL,
+  `ticket_ref` varchar(64) DEFAULT NULL,
+  `ticket_url` varchar(500) DEFAULT NULL,
+  `template_id` int(11) DEFAULT NULL,
+  `revision_id` int(11) DEFAULT NULL,
+  `content_hash` char(64) DEFAULT NULL,
+  `activation_deployment_id` int(11) DEFAULT NULL,
+  `reversion_deployment_id` int(11) DEFAULT NULL,
+  `base_backup_id` int(11) DEFAULT NULL,
+  `base_fingerprint` char(64) DEFAULT NULL,
+  `activation_plan_hash` char(64) DEFAULT NULL,
+  `activation_changes` text DEFAULT NULL COMMENT 'JSON: expected activation diff',
+  `reversion_changes` text DEFAULT NULL COMMENT 'JSON: expected reversion diff (planned on the projected configuration)',
+  `reversion_plan_hash` char(64) DEFAULT NULL,
+  `binding_hash` char(64) DEFAULT NULL,
+  `approval_hash` char(64) DEFAULT NULL COMMENT 'binding_hash as approved; any later difference refuses automatic action',
+  `approved_by` varchar(64) DEFAULT NULL,
+  `approved_at` datetime DEFAULT NULL,
+  `status` enum('requested','scheduled','activating','active','reverting','revoked','unresolved','activation_failed','rejected','cancelled') NOT NULL DEFAULT 'requested',
+  `activation_backup_requested_at` datetime DEFAULT NULL,
+  `expiry_backup_requested_at` datetime DEFAULT NULL,
+  `active_backup_id` int(11) DEFAULT NULL,
+  `active_digest` char(64) DEFAULT NULL COMMENT 'Digest of the rules outside this grant after activation',
+  `rule_fingerprint` char(64) DEFAULT NULL COMMENT 'The granted rule as read back after activation',
+  `post_check_at` datetime DEFAULT NULL,
+  `post_check_detail` varchar(500) DEFAULT NULL,
+  `unresolved_code` varchar(32) DEFAULT NULL,
+  `unresolved_reason` varchar(500) DEFAULT NULL,
+  `escalated_at` datetime DEFAULT NULL,
+  `incident_id` bigint(20) DEFAULT NULL,
+  `revoked_confirmed_backup_id` int(11) DEFAULT NULL,
+  `revoked_at` datetime DEFAULT NULL,
+  `detail` varchar(500) DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_status` (`status`,`starts_epoch`,`ends_epoch`),
+  KEY `idx_fw` (`firewall_id`),
+  KEY `idx_customer` (`customer_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `rule_metadata` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `firewall_id` int(11) NOT NULL,
+  `customer_id` int(11) DEFAULT NULL COMMENT 'Firewall customer when recorded; scope is always re-read from firewalls',
+  `rule_kind` enum('filter','port_forward','outbound_nat','one_to_one_nat') NOT NULL,
+  `rule_ref` varchar(80) NOT NULL COMMENT 'OPNsense uuid or tracker:N (pfSense)',
+  `section` enum('mvc','legacy') NOT NULL DEFAULT 'legacy',
+  `rule_label` varchar(255) NOT NULL DEFAULT '' COMMENT 'Last observed description or summary',
+  `rule_fingerprint` char(64) DEFAULT NULL COMMENT 'sha256 of the rule as last observed',
+  `owner_user_id` int(11) DEFAULT NULL,
+  `justification` text DEFAULT NULL,
+  `ticket_link_id` bigint(20) DEFAULT NULL COMMENT 'integration_ticket_links.id (ClientSt0r ticket), same customer',
+  `ticket_ref` varchar(64) DEFAULT NULL,
+  `ticket_url` varchar(500) DEFAULT NULL,
+  `customer_authorization` text DEFAULT NULL COMMENT 'Who at the customer authorised the rule, and how',
+  `approver_user_id` int(11) DEFAULT NULL,
+  `approved_at` datetime DEFAULT NULL,
+  `review_interval_days` int(11) NOT NULL DEFAULT 180,
+  `review_due_on` date DEFAULT NULL,
+  `expires_on` date DEFAULT NULL,
+  `renewal_note` varchar(500) DEFAULT NULL,
+  `renewed_at` datetime DEFAULT NULL,
+  `renewed_by` varchar(64) DEFAULT NULL,
+  `notify` tinyint(1) NOT NULL DEFAULT 1 COMMENT 'Reminders and escalations raise incidents (alert policy mutes still apply)',
+  `status` enum('active','missing','archived') NOT NULL DEFAULT 'active',
+  `last_seen_at` datetime DEFAULT NULL,
+  `last_seen_backup_id` int(11) DEFAULT NULL,
+  `last_observed_backup_id` int(11) DEFAULT NULL,
+  `missing_since` datetime DEFAULT NULL,
+  `created_by` varchar(64) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_by` varchar(64) DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_rule` (`firewall_id`,`rule_kind`,`rule_ref`),
+  KEY `idx_customer` (`customer_id`),
+  KEY `idx_due` (`status`,`review_due_on`),
+  KEY `idx_owner` (`owner_user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `rule_metadata_history` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `metadata_id` int(11) NOT NULL,
+  `firewall_id` int(11) NOT NULL,
+  `event` varchar(32) NOT NULL,
+  `source` enum('user','config_revision','deployment','system') NOT NULL DEFAULT 'user',
+  `detail` varchar(1000) DEFAULT NULL,
+  `backup_id` int(11) DEFAULT NULL,
+  `deployment_id` int(11) DEFAULT NULL,
+  `actor` varchar(64) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_meta` (`metadata_id`,`id`),
+  KEY `idx_fw` (`firewall_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `rule_reviews` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `metadata_id` int(11) NOT NULL,
+  `firewall_id` int(11) NOT NULL,
+  `customer_id` int(11) DEFAULT NULL,
+  `reason` enum('periodic','expiry','manual') NOT NULL DEFAULT 'periodic',
+  `due_on` date NOT NULL,
+  `status` enum('pending','decided','cancelled') NOT NULL DEFAULT 'pending',
+  `open_key` int(11) DEFAULT NULL COMMENT 'metadata_id while pending (one open review per rule); NULL once closed',
+  `delegated_to` int(11) DEFAULT NULL COMMENT 'users.id of the delegated reviewer',
+  `delegated_by` varchar(64) DEFAULT NULL,
+  `delegated_at` datetime DEFAULT NULL,
+  `reminder_sent_at` datetime DEFAULT NULL,
+  `reminder_incident_id` bigint(20) DEFAULT NULL,
+  `escalated_at` datetime DEFAULT NULL,
+  `escalation_incident_id` bigint(20) DEFAULT NULL,
+  `notify_note` varchar(255) DEFAULT NULL,
+  `decision` enum('keep','change','remove') DEFAULT NULL,
+  `decision_note` varchar(1000) DEFAULT NULL,
+  `decided_by` varchar(64) DEFAULT NULL,
+  `decided_at` datetime DEFAULT NULL,
+  `plan_deployment_id` int(11) DEFAULT NULL COMMENT 'Planned (unapproved) removal deployment',
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_open` (`open_key`),
+  KEY `idx_customer` (`customer_id`,`status`,`due_on`),
+  KEY `idx_meta` (`metadata_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE IF NOT EXISTS `scheduled_tasks` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `task_name` varchar(255) NOT NULL,
@@ -4049,6 +4197,7 @@ INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `s
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('prune_telemetry', 'Applies retention to the telemetry and system log tables.', 'Daily at 03:45', 'active', '1', NULL, NULL, 'cron/prune_telemetry.php', '1440', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('report_prune', 'Deletes generated reports past the retention setting.', 'Daily at 03:30', 'active', '1', NULL, NULL, 'cron/report_prune.php', '1440', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('report_run', 'Queues due report schedules, builds queued reports, sends deliveries. Does nothing for schedules/delivery until enabled.', 'Every 10 minutes', 'active', '1', NULL, NULL, 'cron/report_run.php', '10', NULL, NULL, NULL);
+INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('rule_lifecycle', 'Rule lifecycle: recertification reminders and escalation (once each), observed rule changes, temporary access activation and pre-approved reversion with post-checks; unresolved access is escalated, never extended.', 'Every 2 minutes', 'active', '1', NULL, NULL, 'cron/rule_lifecycle.php', '2', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('run_auto_scans', 'Runs AI security scans for firewalls that enabled them.', 'Daily at 02:00', 'active', '1', NULL, NULL, 'scripts/run_auto_scans.php', '1440', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('schedule_speedtest', 'Queues speedtests that are due per firewall interval.', 'Hourly', 'active', '1', NULL, NULL, 'api/schedule_speedtest.php', '60', NULL, NULL, NULL);
 INSERT IGNORE INTO `scheduled_tasks` (`task_name`, `description`, `schedule`, `status`, `enabled`, `last_run`, `next_run`, `script_path`, `expected_interval_minutes`, `last_status`, `last_duration_ms`, `last_message`) VALUES ('security_feed_refresh', 'Security Center: refreshes enabled threat-intelligence feeds that are due; a failed, empty or malformed refresh never replaces the last-known-good dataset.', 'Every 15 minutes', 'active', '1', NULL, NULL, 'cron/security_feed_refresh.php', '15', NULL, NULL, NULL);
@@ -4225,4 +4374,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0091_i
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0092_retire_customer_portal.sql', 'ded5e14207c5b318c3df7bf890495cf07a40b0547402ab70b98bc3907b1baf4c');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0094_manager_recovery.sql', '1c3c74a3854c2e46e60aa6e678caa1164c8aca9c548070b2d244f620467660f9');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0095_onboarding_offboarding.sql', '1407a28f6c7c11ba87dfb00b3689ea02a08502c3c0310c1897912e790205de88');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0097_rule_lifecycle.sql', '5bbf75e0b93b9b28aba083bb8c5b37e97a8baf41cbdf6bd099b5b51364a56abd');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

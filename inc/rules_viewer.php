@@ -347,6 +347,15 @@ if (!function_exists('rules_viewer_group_filter')) {
     }
 }
 
+if (!function_exists('rules_viewer_rule_id')) {
+    /** A NAT rule's native identity for rule records (inc/rule_lifecycle.php): its uuid, else a pfSense tracker, else ''. */
+    function rules_viewer_rule_id(SimpleXMLElement $r): string
+    {
+        $uuid = (string)($r['uuid'] ?? '');
+        return $uuid !== '' ? $uuid : (string)(platform_xml_text($r, 'tracker') ?? '');
+    }
+}
+
 if (!function_exists('rules_viewer_nat')) {
     function rules_viewer_nat(SimpleXMLElement $root, array $ctx): array
     {
@@ -365,7 +374,7 @@ if (!function_exists('rules_viewer_nat')) {
                     'kind'        => 'port_forward',
                     'section'     => 'legacy',
                     'sort'        => [(int)platform_xml_text($r, 'sequence', '0'), $doc++],
-                    'id'          => (string)($r['uuid'] ?? ''),
+                    'id'          => rules_viewer_rule_id($r),
                     'enabled'     => !platform_xml_flag($r, 'disabled'),
                     'interface_text' => $ifLabel(platform_xml_text($r, 'interface')),
                     'interfaces'  => platform_split_list(platform_xml_text($r, 'interface')),
@@ -395,6 +404,7 @@ if (!function_exists('rules_viewer_nat')) {
                         'kind'        => 'outbound',
                         'section'     => 'legacy',
                         'position'    => ++$i,
+                        'id'          => rules_viewer_rule_id($r),
                         'enabled'     => !platform_xml_flag($r, 'disabled'),
                         'interface_text' => $ifLabel(platform_xml_text($r, 'interface')),
                         'interfaces'  => platform_split_list(platform_xml_text($r, 'interface')),
@@ -416,6 +426,7 @@ if (!function_exists('rules_viewer_nat')) {
                     'kind'        => 'one_to_one',
                     'section'     => 'legacy',
                     'position'    => ++$i,
+                    'id'          => rules_viewer_rule_id($r),
                     'enabled'     => !platform_xml_flag($r, 'disabled'),
                     'interface_text' => $ifLabel(platform_xml_text($r, 'interface')),
                     'interfaces'  => platform_split_list(platform_xml_text($r, 'interface')),
@@ -435,7 +446,7 @@ if (!function_exists('rules_viewer_nat')) {
                 'kind'        => 'outbound',
                 'section'     => 'mvc',
                 'sort'        => [(int)platform_xml_text($r, 'sequence', '0'), $doc],
-                'id'          => (string)($r['uuid'] ?? ''),
+                'id'          => rules_viewer_rule_id($r),
                 'enabled'     => platform_xml_bool01($r, 'enabled', true),
                 'interface_text' => $ifLabel(platform_xml_text($r, 'interface')),
                 'interfaces'  => platform_split_list(platform_xml_text($r, 'interface')),
@@ -463,6 +474,7 @@ if (!function_exists('rules_viewer_nat')) {
                 'kind'        => 'one_to_one',
                 'section'     => 'mvc',
                 'sort'        => [(int)platform_xml_text($r, 'sequence', '0'), $doc],
+                'id'          => rules_viewer_rule_id($r),
                 'enabled'     => platform_xml_bool01($r, 'enabled', true),
                 'interface_text' => $ifLabel(platform_xml_text($r, 'interface')),
                 'interfaces'  => platform_split_list(platform_xml_text($r, 'interface')),
