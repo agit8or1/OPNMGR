@@ -250,6 +250,18 @@ T::ok($ok['status'] === 200 && str_contains($ok['body'], 'Rule record saved') &&
 $rv = call_endpoint('rules.php', ['method' => 'GET', 'session' => $U['admin'], 'get' => ['id' => $fwA]]);
 T::ok($rv['status'] === 200 && str_contains($rv['body'], '>Ownership</th>') && str_contains($rv['body'], 'Record and history') && str_contains($rv['body'], 'Last use: No evidence')
       && str_contains($rv['body'], 'kind=port_forward'), 'the rule viewer shows an ownership panel per filter and NAT rule, with last use "No evidence"');
+// Rule usage counters (inc/rule_usage.php) feed the last observed use, by the rule's own identity and firewall only.
+db()->prepare("INSERT INTO rule_usage_intervals (firewall_id, rule_key, period_start, period_end, packets, evidence, first_hit_at, last_hit_at)
+               VALUES (?, ?, '2026-01-01 10:00:00', '2026-01-01 12:00:00', 7, 'exact', '2026-01-01 11:00:00', '2026-01-01 11:30:00'),
+                      (?, ?, '2026-01-02 10:00:00', '2026-01-02 12:00:00', 0, 'exact', NULL, NULL)")
+    ->execute([$fwA, rule_usage_key(['native_id' => $M('2')]), $fwA, rule_usage_key(['native_id' => $M('2')])]);
+$lu = rlc_last_use($fwA, 'filter', $M('2'));
+T::ok($lu['evidence'] && $lu['at'] === '2026-01-01 11:30:00' && $lu['source'] === 'pf_counters', 'last observed use is the newest counter increase; a later interval without hits does not move it');
+T::ok(!rlc_last_use($fwA, 'filter', $M('4'))['evidence'] && !rlc_last_use($fwB, 'filter', $M('2'))['evidence'] && !rlc_last_use($fwA, 'port_forward', $M('2'))['evidence'],
+      'another rule, another firewall and a NAT rule stay "No evidence"');
+db()->prepare("INSERT INTO rule_usage_intervals (firewall_id, rule_key, period_start, period_end, packets, evidence, last_hit_at)
+               VALUES (?, 'tracker:9001', '2026-01-01 10:00:00', '2026-01-01 12:00:00', 7, 'exact', '2026-01-01 11:45:00')")->execute([$fwB]);
+T::ok(rlc_last_use($fwB, 'filter', 'tracker:9001')['at'] === '2026-01-01 11:45:00', 'a pfSense style tracker reference finds its counters');
 foreach (['register', 'queue', 'access'] as $v) {
     $pg = call_endpoint('rule_lifecycle.php', ['method' => 'GET', 'session' => $U['ro'], 'get' => ['view' => $v]]);
     T::ok($pg['status'] === 200 && str_contains($pg['body'], 'Rule lifecycle'), "the {$v} view renders for a read-only user");

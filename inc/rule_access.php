@@ -38,7 +38,7 @@
  *
  * Covered by tests/rule_lifecycle_test.php.
  *
- * @since 3.151.0 (proposed)
+ * @since 3.150.0
  */
 
 require_once __DIR__ . '/rule_lifecycle.php';

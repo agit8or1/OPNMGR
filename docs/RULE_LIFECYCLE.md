@@ -27,9 +27,9 @@ History comes from three sources and is shown on the record: edits of the record
 user); rule editor deployments whose revision names the rule (read from `policy_deployments`, never copied); and
 configuration backups compared once per backup by the scheduler (changed, missing, back; source `config_revision`).
 
-**Last observed use** shows "No evidence" until rule hit counters exist (Phase 2 item 7, not built). The page reads a
-function `rule_intel_last_use(int $firewallId, string $kind, string $ref): ?array{at, source}` when one is defined.
-Nothing is inferred from the absence of evidence.
+**Last observed use** comes from the rule usage counters of the rule's own identity on that firewall
+([RULE_ANALYSIS.md](RULE_ANALYSIS.md)). It shows "No evidence" for NAT rules (they have no counters of their own) and until
+an agent that reports counters is installed; no released agent does yet. Nothing is inferred from the absence of evidence.
 
 ## Recertification
 

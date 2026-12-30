@@ -456,6 +456,26 @@ if (!function_exists('rule_usage_key')) {
         return $p ? (int)$p : null;
     }
 
+    /**
+     * When a filter rule was last seen matching traffic on this firewall, for its ownership record (rlc_last_use()).
+     * The time is the end of the sample interval in which the counter grew, so the traffic came at or before it. Null
+     * means no evidence (NAT rules have no counters of their own, or no agent reported any), never "unused".
+     * @param string $ref a rule uuid or 'tracker:<n>'
+     * @return array{at:string, source:string}|null
+     */
+    function rule_intel_last_use(int $firewallId, string $kind, string $ref): ?array
+    {
+        $key = $kind === 'filter' ? rule_usage_key(['native_id' => preg_replace('/^tracker:/', '', $ref)]) : '';
+        if ($key === '') {
+            return null;
+        }
+        $q = db()->prepare('SELECT last_hit_at, source FROM rule_usage_intervals
+                             WHERE firewall_id = ? AND rule_key = ? AND last_hit_at IS NOT NULL ORDER BY last_hit_at DESC LIMIT 1');
+        $q->execute([$firewallId, $key]);
+        $r = $q->fetch(PDO::FETCH_ASSOC);
+        return $r ? ['at' => (string)$r['last_hit_at'], 'source' => (string)$r['source']] : null;
+    }
+
     /** Status words for pages. */
     function rule_usage_status_label(string $s): string
     {

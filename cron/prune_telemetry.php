@@ -108,6 +108,9 @@ $targets = [
     // Gateway and VPN transitions: the last event of each object is its current state for reports.
     'firewall_gateway_events' => ['occurred_at', $eventDays, 'firewall_id, gateway_name'],
     'firewall_vpn_events'     => ['occurred_at', $eventDays, 'firewall_id, vpn_type, name'],
+    // 3.150.0 circuits: address changes like transitions (the newest per firewall is kept); test decisions as telemetry.
+    'firewall_wan_ip_events'  => ['observed_at', $eventDays, 'firewall_id'],
+    'circuit_test_log'        => ['decided_at', $days],
 ];
 
 printf("Telemetry retention: %d days   Log retention: %d days   Event retention: %d days   Mode: %s\n\n",

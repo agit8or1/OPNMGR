@@ -18,7 +18,7 @@ opnmgr_block_direct_web_access(__FILE__);
  * Schedule every 2 minutes:
  *   *\/2 * * * * www-data php /var/www/opnsense/cron/rule_lifecycle.php >> /var/log/opnmgr/rule_lifecycle.log 2>&1
  *
- * @since 3.151.0 (proposed)
+ * @since 3.150.0
  */
 
 require_once __DIR__ . '/../inc/bootstrap_agent.php';

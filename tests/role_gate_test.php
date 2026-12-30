@@ -243,6 +243,25 @@ $pinnedIndirect = [
         'writes' => ['onboarding_post('],
         'csrf'   => 'onboarding_post(',
     ],
+    // Circuits (circuits.inventory, docs/CIRCUITS.md): viewing needs circuit.view; a POST needs circuit.manage, then CSRF,
+    // before a circuit is created (circuits.php) or saved, linked, unlinked, retired or a dispute report kept (circuit.php).
+    'circuits.php' => [
+        'gates'  => ['require_permission(\'circuit.view\')', 'require_permission(\'circuit.manage\')'],
+        'writes' => ['circuit_save('],
+        'csrf'   => 'circuit_save(',
+    ],
+    'circuit.php' => [
+        'gates'  => ['require_permission(\'circuit.view\')', 'require_permission(\'circuit.manage\')'],
+        'writes' => ['circuit_save(', 'circuit_link_save(', 'circuit_link_remove(', 'circuit_set_active(', 'circuit_report_keep('],
+        'csrf'   => 'circuit_save(',
+    ],
+    // Lifecycle and capacity (lifecycle.capacity): firewall.view to look; a POST needs lifecycle.catalog for the
+    // installation-wide vendor catalog or lifecycle.manage for one firewall's entries, then CSRF, before any writer.
+    'lifecycle.php' => [
+        'gates'  => ['require_permission(\'firewall.view\')', 'require_permission(\'lifecycle.catalog\')', 'require_permission(\'lifecycle.manage\')'],
+        'writes' => ['lifecycle_catalog_add(', 'lifecycle_catalog_delete(', 'lifecycle_save_profile(', 'lifecycle_save_date(', 'lifecycle_delete_date('],
+        'csrf'   => 'lifecycle_catalog_add(',
+    ],
     // Customer offboarding: administrators only (customer.offboard), then CSRF, before a legal hold, an export or a run.
     'offboarding.php' => [
         'gates'  => ['require_permission(\'customer.offboard\')'],

@@ -19,13 +19,12 @@
  * go through the incident engine (inc/alerting.php): alert policy mutes are honoured and maintenance windows only delay
  * notifications; neither is permission to change anything.
  *
- * Last observed use: rule hit counters are roadmap Phase 2 item 7 (rule intelligence), not built yet. When a function
- * rule_intel_last_use(int $firewallId, string $kind, string $ref): ?array{at:string, source:string} exists, its answer is
- * shown; otherwise "no evidence". Nothing is inferred from the absence of evidence.
+ * Last observed use comes from the rule usage counters (inc/rule_usage.php, rule_intel_last_use(), docs/RULE_ANALYSIS.md)
+ * of the rule's own identity on this firewall; otherwise "no evidence". Nothing is inferred from the absence of evidence.
  *
  * Covered by tests/rule_lifecycle_test.php.
  *
- * @since 3.151.0 (proposed)
+ * @since 3.150.0
  */
 
 require_once __DIR__ . '/rules_viewer.php';
@@ -37,6 +36,7 @@ require_once __DIR__ . '/alerting.php';
 require_once __DIR__ . '/alert_policy.php';
 require_once __DIR__ . '/integrations/util.php';
 require_once __DIR__ . '/instance_control.php';
+require_once __DIR__ . '/rule_usage.php';
 
 const RLC_KINDS = ['filter' => 'Filter rule', 'port_forward' => 'Port forward', 'outbound_nat' => 'Outbound NAT', 'one_to_one_nat' => '1:1 NAT'];
 
@@ -450,15 +450,9 @@ if (!function_exists('rlc_setting')) {
     /** @return array{evidence:bool, text:string, at:?string, source:?string} */
     function rlc_last_use(int $firewallId, string $kind, string $ref): array
     {
-        if (function_exists('rule_intel_last_use')) {
-            try {
-                $r = rule_intel_last_use($firewallId, $kind, $ref);
-            } catch (Throwable $e) {
-                $r = null;
-            }
-            if (is_array($r) && !empty($r['at'])) {
-                return ['evidence' => true, 'text' => 'Last observed use ' . $r['at'], 'at' => (string)$r['at'], 'source' => (string)($r['source'] ?? '')];
-            }
+        $r = rule_intel_last_use($firewallId, $kind, $ref);
+        if ($r !== null) {
+            return ['evidence' => true, 'text' => 'Last observed use ' . $r['at'], 'at' => $r['at'], 'source' => $r['source']];
         }
         return ['evidence' => false, 'text' => 'No evidence', 'at' => null, 'source' => null];
     }
