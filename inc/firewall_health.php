@@ -140,7 +140,7 @@ if (!function_exists('health_ingest')) {
                 error_log('OPNMGR: block telemetry for firewall #' . $firewallId . ' not stored: ' . $e->getMessage());
             }
         }
-        // Per-rule pf counters (roadmap rules.usage, migration 0096; inc/rule_usage.php). No released agent sends these yet.
+        // Per-rule pf counters (roadmap rules.usage, migration 0096; inc/rule_usage.php). Sent by OPNsense agent 1.9.10+ and pfSense agent 1.0.9+.
         if (array_key_exists('rule_counters', $health) && is_array($health['rule_counters'])) {
             require_once __DIR__ . '/rule_usage.php';
             try {

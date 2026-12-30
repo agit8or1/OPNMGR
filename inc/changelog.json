@@ -1,5 +1,16 @@
 [
     {
+        "version": "3.151.0",
+        "date": "2026-12-30",
+        "type": "minor",
+        "title": "Agents report rule usage",
+        "changes": [
+            "NEW: Rule usage counters from the agents. OPNsense agent 1.9.10 and pfSense agent 1.0.9 report packets and bytes per loaded filter rule at each check-in (pfctl -vvsr, read only), so Rule usage and last observed use show evidence once a firewall runs them. Tested against simulated firewalls, not on a real one.",
+            "IMPROVED: The OPNsense agent runs pfctl once per check-in for block counters and rule counters together.",
+            "IMPROVED: Rule counters are stored in one transaction per report: whole or not at all, and without slowing the check-in on large rule sets."
+        ]
+    },
+    {
         "version": "3.150.1",
         "date": "2026-12-30",
         "type": "patch",

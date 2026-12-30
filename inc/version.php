@@ -12,7 +12,7 @@ $app_version = file_exists($version_file) ? trim(file_get_contents($version_file
 if (!defined('APP_NAME')) { define('APP_NAME', 'OPNManager'); }
 if (!defined('APP_VERSION')) { define('APP_VERSION', $app_version); }
 if (!defined('APP_VERSION_DATE')) { define('APP_VERSION_DATE', '2026-12-30'); }
-if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Agent source matches the published agents'); }
+if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Agents report rule usage'); }
 
 // AGENT_VERSION is THE single constant for "newest agent available to install".
 // Its value must match the newest released tarball in downloads/plugins/, because
@@ -20,15 +20,15 @@ if (!defined('APP_VERSION_NAME')) { define('APP_VERSION_NAME', 'Agent source mat
 // source bump here tells every agent to fetch a package that does not exist.
 // inc/agent_version.php aliases LATEST_AGENT_VERSION to it; do not redefine it there.
 // scripts/check_versions.php enforces this against the released artifact.
-if (!defined('AGENT_VERSION')) { define('AGENT_VERSION', '1.9.9'); }
-if (!defined('AGENT_VERSION_DATE')) { define('AGENT_VERSION_DATE', '2026-12-16'); }
+if (!defined('AGENT_VERSION')) { define('AGENT_VERSION', '1.9.10'); }
+if (!defined('AGENT_VERSION_DATE')) { define('AGENT_VERSION_DATE', '2026-12-30'); }
 // Oldest manager that can serve AGENT_VERSION (1.8.2 sends Ookla results, which
 // 3.80.0 was the first to accept). Written into signed agent release records;
 // a manager older than this refuses to stage the package.
 if (!defined('AGENT_MIN_MANAGER_VERSION')) { define('AGENT_MIN_MANAGER_VERSION', '3.80.0'); }
 // The pfSense agent (agent/pfsense/) is a separate package with its own
 // version line: it shares the check-in protocol, not the OPNsense plugin.
-if (!defined('PFSENSE_AGENT_VERSION')) { define('PFSENSE_AGENT_VERSION', '1.0.8'); }
+if (!defined('PFSENSE_AGENT_VERSION')) { define('PFSENSE_AGENT_VERSION', '1.0.9'); }
 if (!defined('AGENT_MIN_VERSION')) { define('AGENT_MIN_VERSION', '1.3.0'); } // Minimum supported agent version
 
 // First agent release that collects OPNsense health telemetry (gateways, VPN,

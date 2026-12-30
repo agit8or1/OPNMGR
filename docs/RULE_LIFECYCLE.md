@@ -29,7 +29,7 @@ configuration backups compared once per backup by the scheduler (changed, missin
 
 **Last observed use** comes from the rule usage counters of the rule's own identity on that firewall
 ([RULE_ANALYSIS.md](RULE_ANALYSIS.md)). It shows "No evidence" for NAT rules (they have no counters of their own) and until
-an agent that reports counters is installed; no agent does yet. Nothing is inferred from the absence of evidence.
+an agent that reports counters is installed; OPNsense agent 1.9.10 and pfSense agent 1.0.9 do. Nothing is inferred from the absence of evidence.
 
 ## Recertification
 

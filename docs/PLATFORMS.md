@@ -120,7 +120,7 @@ including whether `Config::restoreBackup()` exists). It is published held:
 the rollout gate (`scripts/agent_rollout.php`) must promote it before any
 firewall is offered it.
 
-### pfSense: `agent/pfsense/` (1.0.8)
+### pfSense: `agent/pfsense/` (1.0.9)
 
 Staged and signed like the OPNsense agent. First run on a real device on 2026-12-22: a pfSense CE 2.9.2 lab VM
 (roadmap `testing.pfsense_lab`). That run found the gaps fixed in 1.0.4:
@@ -144,6 +144,9 @@ drops expired lines; nothing happens while the table is not loaded (no profile w
 manager's reconciler advances every two minutes, each needing a check-in. After running commands the agent checks in
 every 20 seconds until nine quick check-ins (three minutes) pass without a command, never more than 45 in a row; a
 failed check-in always backs off to the normal interval.
+
+**Rule counters (1.0.9).** Each check-in carries packets and bytes per loaded filter rule (`pfctl -vvsr`), for rule usage
+([RULE_ANALYSIS.md](RULE_ANALYSIS.md)). Read only; not yet run on a pfSense device.
 
 **Speed tests and latency (1.0.6).** The agent handles the manager's `run_speedtest` word itself, with the OPNsense
 agent's arguments and result format. Until 1.0.6 the word ran as a shell command, failed with "not found", and was

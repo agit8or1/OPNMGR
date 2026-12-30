@@ -19,7 +19,7 @@
 # Emergency blocks (1.0.7): pfSense empties the OPNMGR_EMERGENCY table on every filter reload (the table is an empty
 # host alias), so each check-in sets it to the unexpired entries of /var/db/opnmgr/emergency.list and drops expired ones.
 
-AGENT_VERSION="1.0.8"
+AGENT_VERSION="1.0.9"
 
 # Private scratch directory (1.0.2): command output and request headers live here, root-only, not under /tmp with
 # fixed names (a local user could pre-create those as symlinks and have root overwrite a file of their choosing).

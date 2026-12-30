@@ -578,6 +578,50 @@ function collect_firmware_updates(string $current): ?array {
     return $r === null ? null : $r + ['updates_checked_at' => (int)filemtime($file)];
 }
 
+// --- per-rule counters (agent 1.0.9, manager roadmap policy.rule_usage) -------
+// pfctl -vvsr prints each loaded rule ("@N ...", with pfSense's "ridentifier <tracker>") followed by
+// "[ Evaluations: E Packets: P Bytes: B States: S ]". A rule on several interfaces or both address families is
+// several pf rules with one tracker: their counters are summed. Rules without a tracker are reported by label only,
+// and the manager attributes a label only when it proves exactly one rule (inc/rule_usage.php).
+
+function parse_rule_counters(string $text): array {
+    $totals = [];
+    $current = null;
+    foreach (preg_split('/\r?\n/', $text) as $line) {
+        if (strncmp($line, '@', 1) === 0) {
+            $current = null;
+            if (preg_match('/\bridentifier\s+(\d{1,20})\b/', $line, $m)) {
+                $current = 'tracker|' . $m[1];
+            } elseif (preg_match('/label "([^"]{1,128})"/', $line, $m)) {
+                $current = preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $m[1]) ? 'uuid|' . strtolower($m[1]) : 'label|' . $m[1];
+            }
+            continue;
+        }
+        if ($current !== null && preg_match('/Packets:\s*(\d+)\s+Bytes:\s*(\d+)/', $line, $c)) {
+            $totals[$current] = [($totals[$current][0] ?? 0) + (int)$c[1], ($totals[$current][1] ?? 0) + (int)$c[2]];
+            $current = null;
+        }
+    }
+    $out = [];
+    foreach ($totals as $k => [$p, $b]) {
+        [$kind, $v] = explode('|', $k, 2);
+        $out[] = [$kind => $v, 'packets' => $p, 'bytes' => $b];
+    }
+    return array_slice($out, 0, 5000);
+}
+
+function collect_rule_counters(): ?array {
+    $text = sh('pfctl -vvsr');
+    if ($text === '') {
+        return null;
+    }
+    $boot = preg_match('/sec\s*=\s*(\d+)/', sh('sysctl -n kern.boottime'), $m) ? (int)$m[1] : null;
+    $loaded = @filemtime('/tmp/rules.debug');
+    return ['source' => 'pf_counters', 'agent_time' => time(), 'boot_time' => $boot,
+            'ruleset_loaded_at' => $loaded === false ? null : (int)$loaded, 'counter_bits' => 64,
+            'rules' => parse_rule_counters($text)];
+}
+
 // --- main -------------------------------------------------------------------
 $payload = ['platform' => collect_platform()];
 if (!in_array('--platform-only', $argv ?? [], true)) {
@@ -585,7 +629,8 @@ if (!in_array('--platform-only', $argv ?? [], true)) {
     $health = [];
     foreach (['gateways' => 'collect_gateways', 'vpn' => 'collect_vpn', 'carp' => 'collect_carp',
               'services' => 'collect_services', 'certificates' => 'collect_certificates', 'vulns' => 'collect_vulns',
-              'cpu' => 'collect_cpu', 'dns' => 'collect_dns', 'packages' => 'collect_packages'] as $k => $fn) {
+              'cpu' => 'collect_cpu', 'dns' => 'collect_dns', 'packages' => 'collect_packages',
+              'rule_counters' => 'collect_rule_counters'] as $k => $fn) {
         try {
             $v = $fn();
         } catch (Throwable $e) {
