@@ -295,6 +295,21 @@ $pinnedIndirect = [
         'writes' => ['sysupdate_run('],
         'csrf'   => 'sysupdate_run(',
     ],
+    // Configuration ownership (drift.ownership): viewing needs drift.view; every POST needs drift.acknowledge, then CSRF,
+    // before a classification, an exception, a draft revert or a reviewed adoption (which also checks drift.set_baseline)
+    // is recorded by inc/change_ownership.php. Nothing is sent to a firewall.
+    'config_ownership.php' => [
+        'gates'  => ['require_permission(\'drift.view\')', 'require_permission(\'drift.acknowledge\')'],
+        'writes' => ['own_classify(', 'own_exception_add(', 'own_exception_revoke(', 'own_adopt(', 'own_propose_revert('],
+        'csrf'   => 'own_classify(',
+    ],
+    // Change calendar (change.calendar): viewing needs change.view; a POST needs change.freeze (freezes and blackouts) or
+    // change.override (emergency overrides), both administrator-only, then CSRF, before inc/change_calendar.php writes.
+    'change_calendar.php' => [
+        'gates'  => ['require_permission(\'change.view\')', 'require_permission($need)'],
+        'writes' => ['cal_freeze_create(', 'cal_freeze_cancel(', 'cal_override_create(', 'cal_override_revoke('],
+        'csrf'   => 'cal_freeze_create(',
+    ],
     // Firewall rule editor (policy.rules_editor): planning a rule change creates a revision and a deployment in
     // inc/rules_editor.php; the page needs template.manage for GET and POST, and verifies CSRF before planning.
     'rules_edit.php' => [

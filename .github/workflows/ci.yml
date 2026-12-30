@@ -1191,6 +1191,18 @@ jobs:
       # opt-in renewal incidents, linear forecasts with confidence and "insufficient data" below 14 days.
       - name: Lifecycle and capacity suite
         run: php tests/lifecycle_capacity_test.php
+      # Incident timeline: UTC with stored time and clock uncertainty, one provider outage of one customer grouped with
+      # its downstream symptoms while an unrelated VPN failure stays separate, nothing suppressed, manager telemetry gap
+      # versus firewall gap, confirmed (deployment window) versus correlated causes, audit-only actors, scope.
+      - name: Incident timeline suite
+        run: php tests/incident_timeline_test.php
+
+      # Configuration ownership and change calendar: five-way drift classification, exceptions with expiry, reviewed
+      # adoption refused after a new change, draft revert keeping local edits, possible concurrent managers, overlapping
+      # freezes, emergency override (admin, reason, expiry, audited), muted window does not permit a deployment, local
+      # edit during approval invalidates it; page gates, CSRF and scope.
+      - name: Configuration ownership and change calendar suite
+        run: php tests/change_ownership_test.php
 
       - name: Approved command catalogue gates the raw shell (3.83.0)
         run: php tests/approved_commands_test.php

@@ -7,51 +7,51 @@
     "indicators": {
         "development": {
             "percent": 99,
-            "credit": 17475,
-            "max": 17500
+            "credit": 17775,
+            "max": 17800
         },
         "testing": {
             "percent": 82,
-            "credit": 14475,
-            "max": 17500
+            "credit": 14625,
+            "max": 17800
         },
         "readiness": {
-            "percent": 66,
+            "percent": 65,
             "credit": 11700,
-            "max": 17500
+            "max": 17800
         },
         "rounding": "down"
     },
     "scope": {
-        "current": 175,
-        "future": 2,
+        "current": 178,
+        "future": 3,
         "validation": 3,
-        "tracked": 180
+        "tracked": 184
     },
     "stages": {
         "ready": 117,
         "validated": 7,
-        "tested": 48,
+        "tested": 51,
         "untested": 2,
         "in_development": 1,
         "not_started": 0
     },
     "development": {
-        "complete": 174,
+        "complete": 177,
         "substantial": 1,
         "partial": 0,
         "early": 0,
         "none": 0
     },
     "testLevels": {
-        "integration": 158,
+        "integration": 161,
         "unit": 15,
         "none": 2
     },
     "validations": {
         "production": 113,
         "lab": 11,
-        "none": 51
+        "none": 54
     },
     "method": {
         "development": {
@@ -146,15 +146,15 @@
         {
             "id": "drift",
             "title": "Configuration drift detection",
-            "current": 4,
+            "current": 5,
             "future": 0,
             "development": 100,
-            "testing": 100,
-            "readiness": 100,
+            "testing": 90,
+            "readiness": 80,
             "stages": {
                 "ready": 4,
                 "validated": 0,
-                "tested": 0,
+                "tested": 1,
                 "untested": 0,
                 "in_development": 0,
                 "not_started": 0
@@ -163,15 +163,15 @@
         {
             "id": "policy",
             "title": "Firewall rules and policy management",
-            "current": 7,
-            "future": 1,
+            "current": 8,
+            "future": 2,
             "development": 100,
-            "testing": 92,
-            "readiness": 85,
+            "testing": 87,
+            "readiness": 75,
             "stages": {
                 "ready": 6,
                 "validated": 0,
-                "tested": 1,
+                "tested": 2,
                 "untested": 0,
                 "in_development": 0,
                 "not_started": 0
@@ -299,15 +299,15 @@
         {
             "id": "incident",
             "title": "Incident management and alerting",
-            "current": 6,
+            "current": 7,
             "future": 0,
             "development": 100,
-            "testing": 79,
-            "readiness": 66,
+            "testing": 75,
+            "readiness": 57,
             "stages": {
                 "ready": 4,
                 "validated": 0,
-                "tested": 2,
+                "tested": 3,
                 "untested": 0,
                 "in_development": 0,
                 "not_started": 0
@@ -2414,6 +2414,50 @@
             "validation": "none",
             "readiness": "not_ready",
             "stage": "tested"
+        },
+        {
+            "id": "incident.timeline",
+            "category": "incident",
+            "title": "Incident timeline joining changes, events and gaps",
+            "scope": "current",
+            "development": "complete",
+            "testLevel": "integration",
+            "validation": "none",
+            "readiness": "not_ready",
+            "stage": "tested"
+        },
+        {
+            "id": "drift.ownership",
+            "category": "drift",
+            "title": "Configuration ownership: three-way drift classification",
+            "scope": "current",
+            "development": "complete",
+            "testLevel": "integration",
+            "validation": "none",
+            "readiness": "not_ready",
+            "stage": "tested"
+        },
+        {
+            "id": "change.calendar",
+            "category": "policy",
+            "title": "Change calendar with freezes and audited emergency override",
+            "scope": "current",
+            "development": "complete",
+            "testLevel": "integration",
+            "validation": "none",
+            "readiness": "not_ready",
+            "stage": "tested"
+        },
+        {
+            "id": "change.freeze_window_updates",
+            "category": "policy",
+            "title": "Freezes also block window updates and emergency blocks",
+            "scope": "future",
+            "development": "none",
+            "testLevel": "none",
+            "validation": "none",
+            "readiness": "not_ready",
+            "stage": "future"
         }
     ]
 }

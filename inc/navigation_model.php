@@ -37,10 +37,11 @@ if (!function_exists('opnmgr_nav_model')) {
             ]],
             ['id' => 'operations', 'label' => 'Operations', 'icon' => 'fa-bell', 'items' => [
                 ['label' => 'Alerts', 'href' => '/alerts.php', 'icon' => 'fa-bell', 'pages' => ['alerts.php', 'alert_history.php'], 'cap' => null],
-                ['label' => 'Incidents', 'href' => '/incidents.php', 'icon' => 'fa-triangle-exclamation', 'pages' => ['incidents.php'], 'cap' => 'alert.view'],
+                ['label' => 'Incidents', 'href' => '/incidents.php', 'icon' => 'fa-triangle-exclamation', 'pages' => ['incidents.php', 'incident_timeline.php'], 'cap' => 'alert.view'],
                 ['label' => 'Maintenance windows', 'href' => '/maintenance.php', 'icon' => 'fa-calendar-check', 'pages' => ['maintenance.php'], 'cap' => 'maintenance.manage'],
                 ['label' => 'Firewall health', 'href' => '/firewall_health.php', 'icon' => 'fa-heart-pulse', 'pages' => ['firewall_health.php'], 'cap' => 'health.view'],
-                ['label' => 'Configuration drift', 'href' => '/config_drift.php', 'icon' => 'fa-code-compare', 'pages' => ['config_drift.php'], 'cap' => 'drift.view'],
+                ['label' => 'Configuration drift', 'href' => '/config_drift.php', 'icon' => 'fa-code-compare', 'pages' => ['config_drift.php', 'config_ownership.php'], 'cap' => 'drift.view'],
+                ['label' => 'Change calendar', 'href' => '/change_calendar.php', 'icon' => 'fa-calendar-days', 'pages' => ['change_calendar.php'], 'cap' => 'change.view'],
                 ['label' => 'Configuration search', 'href' => '/config_search.php', 'icon' => 'fa-file-magnifying-glass', 'pages' => ['config_search.php'], 'cap' => 'config.search'],
                 ['label' => 'Customer reports', 'href' => '/customer_reports.php', 'icon' => 'fa-file-lines',
                  'pages' => ['customer_reports.php', 'customer_report.php'], 'cap' => 'report.view'],

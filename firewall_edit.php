@@ -79,6 +79,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $st_streams = trim((string)($_POST['speedtest_streams'] ?? ''));
     $link_down = trim((string)($_POST['wan_link_down_mbps'] ?? ''));
     $link_up = trim((string)($_POST['wan_link_up_mbps'] ?? ''));
+    // WAN provider label (3.150.0): only groups one upstream outage across this customer's sites on the incident timeline.
+    $upstream_provider = trim(preg_replace('/\s+/', ' ', (string)($_POST['upstream_provider'] ?? '')));
     $st_servers_ok = $st_server === '' || count(array_filter(explode(',', $st_server), fn($e) => !speedtest_valid_server(trim($e)))) === 0;
     $st_engine = ($_POST['speedtest_engine'] ?? 'iperf3') === 'ookla' ? 'ookla' : 'iperf3';
     $st_ookla_server = trim((string)($_POST['speedtest_ookla_server_id'] ?? ''));
@@ -112,6 +114,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif (($link_down !== '' && (!ctype_digit($link_down) || (int)$link_down > 400000))
            || ($link_up !== '' && (!ctype_digit($link_up) || (int)$link_up > 400000))) {
         $error = 'Provisioned link speed must be a whole number of Mbps';
+    } elseif (mb_strlen($upstream_provider) > 100) {
+        $error = 'The WAN provider label can be at most 100 characters';
     } elseif ($st_ookla_server !== '' && (!ctype_digit($st_ookla_server) || (int)$st_ookla_server > 9999999)) {
         $error = 'Ookla server id must be a number';
     } elseif ($st_engine === 'ookla' && speedtest_ookla_terms() === null) {
@@ -125,6 +129,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 WHERE id = ?
             ");
             $stmt->execute([$hostname, $notes, $firewall_id]);
+
+            db()->prepare('UPDATE firewalls SET upstream_provider = ? WHERE id = ?')
+                ->execute([$upstream_provider !== '' ? $upstream_provider : null, $firewall_id]);
 
             db()->prepare('UPDATE firewalls SET speedtest_server = ?, speedtest_streams = ?,
                                   wan_link_down_mbps = ?, wan_link_up_mbps = ?,
@@ -311,6 +318,14 @@ include __DIR__ . '/inc/header.php';
                             <label for="notes" class="form-label">Notes</label>
                             <textarea class="form-control" id="notes" name="notes" rows="3"
                                      ><?php echo htmlspecialchars($firewall['notes'] ?? ''); ?></textarea>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="upstream_provider" class="form-label">WAN provider</label>
+                            <input class="form-control" id="upstream_provider" name="upstream_provider" maxlength="100"
+                                   placeholder="e.g. ExampleNet fibre (optional)"
+                                   value="<?php echo htmlspecialchars((string)($firewall['upstream_provider'] ?? '')); ?>">
+                            <div class="form-text">Used only to group one provider outage across this customer's sites on the incident timeline.</div>
                         </div>
 
                         <div class="mb-3">
