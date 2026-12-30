@@ -28,6 +28,12 @@ try {
     exit;
 }
 
+// A paused or non-active instance (a restored copy) hands out nothing (3.150.0, inc/instance_control.php).
+require_once __DIR__ . '/../inc/instance_control.php';
+if (!instance_dispatch_allowed('updater_commands')['ok']) {
+    exit;
+}
+
 try {
     // Check for pending updater commands
     $stmt = db()->prepare("

@@ -146,6 +146,7 @@ if (!function_exists('opnmgr_permission_matrix')) {
             // technician or a read-only user must not see host diagnostics of the whole installation.
             'security.installation'     => $adminOnly,  // view, recheck and export the installation posture; add and withdraw its exceptions
             'system.maintenance'    => $adminOnly,
+            'system.recovery'       => $adminOnly,  // manager recovery: readiness, off-host copies, pause/resume, dispatch take-over (3.150.0)
         ];
     }
 }

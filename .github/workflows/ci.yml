@@ -924,6 +924,13 @@ jobs:
       - name: Installation posture suite
         run: php tests/installation_posture_test.php
 
+      # Manager recovery (backup.self, docs/MANAGER_RECOVERY.md): readiness inventory without values, sealed off-host
+      # copies (round trip, missing/wrong key, corrupt, truncated, newer version), the pause flag on every delivery
+      # path, the dispatch lease between two managers, a held restored queue, and a full restore rehearsal into a
+      # second disposable database (opnsense_fw_test_rr, created by the suite).
+      - name: Manager recovery suite
+        run: php tests/manager_recovery_test.php
+
       # Geographic restrictions: arithmetic, dataset pipeline, composition, rendering.
       - name: Security GeoIP suite
         run: php tests/security_geo_test.php

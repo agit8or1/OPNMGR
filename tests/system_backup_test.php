@@ -77,6 +77,10 @@ db()->exec("UPDATE settings SET `value` = 'after' WHERE `name` = '__sysbackup_pr
 $r2 = sysbackup_restore_database($archive, $db);
 T::ok($r2['ok'], 'restore succeeds' . ($r2['ok'] ? '' : ': ' . ($r2['error'] ?? '')));
 T::eq('before', db()->query("SELECT `value` FROM settings WHERE `name` = '__sysbackup_probe'")->fetchColumn(), 'row is back to its backed-up value');
+// 3.150.0: a restored database starts paused (inc/instance_control.php); the suites after this one need it resumed.
+require_once TEST_ROOT . '/inc/instance_control.php';
+T::ok(instance_paused(), 'the restored instance is paused until an administrator resumes it');
+instance_set_paused(false, 'system_backup_test: resumed after the restore check', 'test');
 
 T::group('Restore refuses anything else and writes no files');
 $evil = "{$tmp}/evil";

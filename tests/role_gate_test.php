@@ -229,6 +229,13 @@ $pinnedIndirect = [
         'writes' => ['fg_save(', 'fg_delete(', 'fg_set_members('],
         'csrf'   => 'fg_save(',
     ],
+    // System backup > Recovery (backup.self, 3.150.0): administrators, then system.recovery, then CSRF, before off-host
+    // copy settings are saved, a sealed copy is made, or the instance is paused, resumed or takes the dispatch lease.
+    'manager_recovery.php' => [
+        'gates'  => ['requireAdmin()', 'require_permission(\'system.recovery\')'],
+        'writes' => ['offhost_save_settings(', 'offhost_run(', 'instance_set_paused(', 'instance_lease_acquire('],
+        'csrf'   => 'offhost_save_settings(',
+    ],
     // Security Center > Installation: administrators only (security.installation, a 403 for everyone else), then CSRF,
     // before an installation posture exception is recorded or withdrawn or the cached posture is recomputed.
     'security_installation.php' => [

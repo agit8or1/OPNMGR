@@ -43,6 +43,11 @@ if (!function_exists('cron_run_begin')) {
             return;
         }
 
+        // Only the active instance runs scheduled jobs (3.150.0, inc/instance_control.php): a paused instance (a
+        // restored copy, or one an administrator paused) and an instance that does not hold the dispatch lease end
+        // here, successfully and without touching the row, before the job does anything.
+        cron_run_gate($job);
+
         $started = microtime(true);
 
         try {
@@ -85,6 +90,19 @@ if (!function_exists('cron_run_begin')) {
             }
             cron_run_finish($job, !$failed, $message, $ms);
         });
+    }
+}
+
+if (!function_exists('cron_run_gate')) {
+    /** End the process (exit 0) when this instance may not dispatch; returns otherwise. */
+    function cron_run_gate(string $job): void
+    {
+        require_once __DIR__ . '/instance_control.php';
+        $gate = instance_dispatch_allowed('cron:' . $job);
+        if (!$gate['ok']) {
+            echo date('c') . " {$job}: not run - {$gate['reason']}\n";
+            exit(0);
+        }
     }
 }
 

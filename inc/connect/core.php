@@ -320,21 +320,21 @@ if (!function_exists('connect_http')) {
                           int $timeout = 10, int $maxBytes = CONNECT_MAX_RESPONSE_BYTES): array
     {
         $r = ['ok' => false, 'status' => 0, 'body' => '', 'headers' => [], 'error' => '', 'ip' => '', 'sent' => false, 'cert_expires' => null];
+        // A paused instance (a restored copy) sends nothing to connected applications (3.150.0).
+        require_once __DIR__ . '/../instance_control.php';
+        $held = instance_delivery_blocked('Connect request');
+        if ($held !== null) {
+            $r['error'] = $held;
+            return $r;
+        }
         // Test seam: CLI only (a web request cannot set it), used by tests/agit8or_connect_test.php to route to a
         // simulated peer. Every production request takes the guarded path below.
         if (PHP_SAPI === 'cli' && isset($GLOBALS['CONNECT_TEST_TRANSPORT']) && is_callable($GLOBALS['CONNECT_TEST_TRANSPORT'])) {
             $t = ($GLOBALS['CONNECT_TEST_TRANSPORT'])($method, $url, $headers, $body);
             return array_merge($r, $t, ['ok' => ($t['status'] ?? 0) >= 200 && ($t['status'] ?? 0) < 300, 'sent' => true, 'ip' => '203.0.113.50']);
         }
-        $p = parse_url($url);
-        if (!$p || strtolower($p['scheme'] ?? '') !== 'https' || empty($p['host']) || isset($p['user']) || isset($p['pass'])) {
-            $r['error'] = 'only https URLs without credentials are allowed';
-            return $r;
-        }
-        $host = trim(strtolower($p['host']), '[]');
-        $port = (int)($p['port'] ?? 443);
-        if ($port < 1 || $port > 65535) {
-            $r['error'] = 'bad port';
+        [$host, $port, $r['error']] = connect_http_target($url);
+        if ($r['error'] !== '') {
             return $r;
         }
         $ips = [];
@@ -411,6 +411,23 @@ if (!function_exists('connect_http')) {
         $r['headers'] = $hdrs;
         $r['ok'] = $r['error'] === '' && $r['status'] >= 200 && $r['status'] < 300;
         return $r;
+    }
+
+    /**
+     * Host and port of an outbound Connect URL: HTTPS only, no credentials, a valid port.
+     * @return array{0:string, 1:int, 2:string} host, port, error ('' when acceptable)
+     */
+    function connect_http_target(string $url): array
+    {
+        $p = parse_url($url);
+        if (!$p || strtolower($p['scheme'] ?? '') !== 'https' || empty($p['host']) || isset($p['user']) || isset($p['pass'])) {
+            return ['', 0, 'only https URLs without credentials are allowed'];
+        }
+        $port = (int)($p['port'] ?? 443);
+        if ($port < 1 || $port > 65535) {
+            return ['', 0, 'bad port'];
+        }
+        return [trim(strtolower($p['host']), '[]'), $port, ''];
     }
 
     /** The peer certificate's expiry (unix time) from a finished curl handle with CURLOPT_CERTINFO, or null. */
