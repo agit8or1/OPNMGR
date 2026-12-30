@@ -68,10 +68,10 @@ register_shutdown_function(function () use (&$FWS, &$CUST, &$U, $TMP, $savedSett
     foreach ($savedSettings as $k => $v) { db()->prepare('INSERT INTO settings (name, value) VALUES (?,?)')->execute([$k, $v]); }
     exec('rm -rf ' . escapeshellarg($TMP));
 });
-function ra_setting(string $k, string $v): void {
+function rat_setting(string $k, string $v): void {
     db()->prepare('INSERT INTO settings (name, value) VALUES (?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)')->execute([$k, $v]);
 }
-function ra_backup(int $id, string $xml, int $secondsAgo = 0): int {
+function rat_backup(int $id, string $xml, int $secondsAgo = 0): int {
     global $TMP;
     $path = "{$TMP}/fw{$id}-" . bin2hex(random_bytes(4)) . '.xml';
     file_put_contents($path, $xml);
@@ -80,7 +80,7 @@ function ra_backup(int $id, string $xml, int $secondsAgo = 0): int {
         ->execute([$id, basename($path), 'test', strlen($xml), $path, hash('sha256', $xml), $secondsAgo, $secondsAgo]);
     return (int)db()->lastInsertId();
 }
-function ra_fw(string $xml, string $family, ?int $customer = null): int {
+function rat_fw(string $xml, string $family, ?int $customer = null): int {
     global $FWS;
     $wan = '203.0.113.' . random_int(20, 40);
     $cols = ['hostname' => 'ra-' . bin2hex(random_bytes(3)) . '.example', 'ip_address' => $wan, 'wan_ip' => $wan, 'hardware_id' => bin2hex(random_bytes(16)),
@@ -90,11 +90,11 @@ function ra_fw(string $xml, string $family, ?int $customer = null): int {
              'last_checkin' => date('Y-m-d H:i:s', time() - 60), 'customer_id' => $customer, 'agent_version' => $family === 'pfsense' ? '1.0.8' : '1.9.9'];
     db()->prepare('INSERT INTO firewalls (' . implode(',', array_keys($cols)) . ') VALUES (' . implode(',', array_fill(0, count($cols), '?')) . ')')->execute(array_values($cols));
     $id = $FWS[] = (int)db()->lastInsertId();
-    ra_backup($id, $xml, 60);
+    rat_backup($id, $xml, 60);
     return $id;
 }
 /** Findings indexed by type and the native id of the first rule (or the first object). */
-function ra_index(array $an): array {
+function rat_index(array $an): array {
     $ix = [];
     foreach ($an['findings'] as $f) {
         $who = $f['rules'][0]['native_id'] ?? ($f['objects'][0] ?? '');
@@ -102,7 +102,7 @@ function ra_index(array $an): array {
     }
     return $ix;
 }
-function ra_has(array $ix, string $type, string $who, ?string $coveredBy = null, ?string $confidence = null): bool {
+function rat_has(array $ix, string $type, string $who, ?string $coveredBy = null, ?string $confidence = null): bool {
     foreach ($ix[$type . ':' . $who] ?? [] as $f) {
         $cov = array_map(fn($c) => $c['native_id'], $f['covering']);
         if (($coveredBy === null || in_array($coveredBy, $cov, true)) && ($confidence === null || $f['confidence'] === $confidence)) {
@@ -111,7 +111,7 @@ function ra_has(array $ix, string $type, string $who, ?string $coveredBy = null,
     }
     return false;
 }
-function ra_any_about(array $an, string $native, array $types): array {
+function rat_any_about(array $an, string $native, array $types): array {
     return array_values(array_filter($an['findings'], fn($f) => in_array($f['type'], $types, true) && in_array($native, array_map(fn($r) => $r['native_id'], $f['rules']), true)));
 }
 
@@ -141,7 +141,7 @@ T::group('pfSense: shadowing, order, negation, aliases, families');
 $PF = file_get_contents(TEST_ROOT . '/tests/fixtures/rule_analysis/pfsense-analysis.xml');
 $snap = provider_snapshot_build($PF, ['firewall_id' => 1]);
 $an = rule_analysis_run($snap, ['raw_xml' => $PF, 'now' => strtotime('2026-12-29 12:00:00')]);
-$ix = ra_index($an);
+$ix = rat_index($an);
 T::ok($an['ok'] && $an['family'] === 'pfsense' && $an['stats']['rules'] === 42 && $an['stats']['enabled'] === 40, 'the fixture is analysed: 42 rules, 40 enabled');
 foreach ($an['findings'] as $f) {
     if (!isset($f['id'], $f['type'], $f['severity'], $f['confidence'], $f['proof'], $f['counterexamples'], $f['scope'], $f['uncertainty'], $f['objects'], $f['rules'], $f['covering'])
@@ -151,83 +151,83 @@ foreach ($an['findings'] as $f) {
     }
 }
 T::ok(true, 'every finding carries proof, objects, confidence, counterexamples, scope and uncertainty');
-T::ok(ra_has($ix, 'redundant', '9003', '9001', 'proven'), 'wholly shadowed, same action: 9003 (.11:443) within the earlier quick 9001 (WebServers:443)');
+T::ok(rat_has($ix, 'redundant', '9003', '9001', 'proven'), 'wholly shadowed, same action: 9003 (.11:443) within the earlier quick 9001 (WebServers:443)');
 $f3 = $ix['redundant:9003'][0];
 $dst = array_values(array_filter($f3['proof'], fn($p) => $p['field'] === 'destination'))[0];
 T::ok($dst['covered'] === '10.20.0.11' && $dst['covering'] === 'WebServers' && $dst['relation'] === 'within' && $f3['proposal']['outcome'] === 'unchanged',
       'the proof names the matching fields (destination 10.20.0.11 within WebServers) and the proposal outcome is unchanged');
-T::ok(ra_has($ix, 'shadowed_conflict', '9004', '9002', 'proven'), 'conflict: the block 9004 (.10:80) never takes effect, 9002 passes WebServers:WebPorts first (port alias resolved)');
-T::ok(ra_has($ix, 'redundant', '9006', '9005', 'proven'), 'negation, true case: 198.51.100.0/24 is within "not 203.0.113.0/24"');
-T::ok(!ra_any_about($an, '9007', ['redundant', 'shadowed_conflict', 'duplicate', 'possibly_shadowed']), 'negation, false case: 203.0.113.5 is inside the negated network, so 9007 is not shadowed by 9005');
-T::ok(ra_has($ix, 'possibly_shadowed', '9009', '9008', 'uncertain') && $ix['possibly_shadowed:9009'][0]['proposal'] === null
-      && !ra_has($ix, 'redundant', '9009'), 'a URL table cannot be compared with an address: uncertain, never proposed');
+T::ok(rat_has($ix, 'shadowed_conflict', '9004', '9002', 'proven'), 'conflict: the block 9004 (.10:80) never takes effect, 9002 passes WebServers:WebPorts first (port alias resolved)');
+T::ok(rat_has($ix, 'redundant', '9006', '9005', 'proven'), 'negation, true case: 198.51.100.0/24 is within "not 203.0.113.0/24"');
+T::ok(!rat_any_about($an, '9007', ['redundant', 'shadowed_conflict', 'duplicate', 'possibly_shadowed']), 'negation, false case: 203.0.113.5 is inside the negated network, so 9007 is not shadowed by 9005');
+T::ok(rat_has($ix, 'possibly_shadowed', '9009', '9008', 'uncertain') && $ix['possibly_shadowed:9009'][0]['proposal'] === null
+      && !rat_has($ix, 'redundant', '9009'), 'a URL table cannot be compared with an address: uncertain, never proposed');
 $sched = $ix['possibly_shadowed:9011'][0] ?? null;
 T::ok($sched !== null && $sched['confidence'] === 'uncertain' && str_contains(implode(' ', $sched['uncertainty']), 'schedule') && str_contains(implode(' ', $sched['uncertainty']), 'time-dependent'),
       'schedule on the covering rule: time-dependent, uncertain');
-T::ok(ra_has($ix, 'redundant', '9014', '9013', 'proven'), 'address family: an inet rule within an inet46 rule');
-T::ok(!ra_any_about($an, '9012', ['redundant', 'shadowed_conflict', 'possibly_shadowed']) || ra_has($ix, 'redundant', '9012', '9022'),
+T::ok(rat_has($ix, 'redundant', '9014', '9013', 'proven'), 'address family: an inet rule within an inet46 rule');
+T::ok(!rat_any_about($an, '9012', ['redundant', 'shadowed_conflict', 'possibly_shadowed']) || rat_has($ix, 'redundant', '9012', '9022'),
       'address family: the IPv6 rule is not covered by an IPv4 rule');
-T::ok(ra_has($ix, 'matches_nothing', '9015', null, 'proven') && $ix['matches_nothing:9015'][0]['proposal']['outcome'] === 'unchanged',
+T::ok(rat_has($ix, 'matches_nothing', '9015', null, 'proven') && $ix['matches_nothing:9015'][0]['proposal']['outcome'] === 'unchanged',
       'an inet6 rule to an IPv4 host matches nothing');
-T::ok(ra_has($ix, 'shadowed_conflict', '9016', '9070', 'proven') && str_contains($ix['shadowed_conflict:9016'][0]['summary'], 'in floating'),
+T::ok(rat_has($ix, 'shadowed_conflict', '9016', '9070', 'proven') && str_contains($ix['shadowed_conflict:9016'][0]['summary'], 'in floating'),
       'pfSense floating first: the floating quick telnet block (written last) decides before the WAN pass');
-T::ok(ra_has($ix, 'shadowed_conflict', '9072', '9033', 'proven') && str_contains($ix['shadowed_conflict:9072'][0]['summary'], 'not quick'),
+T::ok(rat_has($ix, 'shadowed_conflict', '9072', '9033', 'proven') && str_contains($ix['shadowed_conflict:9072'][0]['summary'], 'not quick'),
       'non-quick: the floating non-quick IRC block is overridden by the later LAN pass (last match wins)');
-T::ok(ra_has($ix, 'shadowed_conflict', '9034', '9073', 'proven') && !ra_any_about($an, '9073', ['redundant', 'shadowed_conflict', 'duplicate']),
+T::ok(rat_has($ix, 'shadowed_conflict', '9034', '9073', 'proven') && !rat_any_about($an, '9073', ['redundant', 'shadowed_conflict', 'duplicate']),
       'quick: the floating quick block wins over the LAN pass; the quick block itself is not shadowed');
-T::ok(ra_has($ix, 'redundant', '9021', '9020', 'proven') && in_array('AllServers', $ix['redundant:9021'][0]['objects'] ?: ['AllServers'], true),
+T::ok(rat_has($ix, 'redundant', '9021', '9020', 'proven') && in_array('AllServers', $ix['redundant:9021'][0]['objects'] ?: ['AllServers'], true),
       'nested aliases: 10.20.0.50 is within AllServers (WebServers nested plus 10.20.0.50)');
-T::ok(ra_has($ix, 'shadowed_conflict', '9032', '9060', 'proven'), 'interface group rules are evaluated before interface rules');
-T::ok(ra_has($ix, 'redundant', '9047', '9045') && ra_has($ix, 'redundant', '9047', '9046'), 'wholly shadowed by a combination: .80/31 within .80 plus .81');
-T::ok(ra_has($ix, 'duplicate', '9043', '9042', 'proven'), 'duplicate rules');
-T::ok(ra_has($ix, 'possibly_shadowed', '9051', '9050', 'uncertain'), 'the network of a DHCP interface is unknown: uncertain');
+T::ok(rat_has($ix, 'shadowed_conflict', '9032', '9060', 'proven'), 'interface group rules are evaluated before interface rules');
+T::ok(rat_has($ix, 'redundant', '9047', '9045') && rat_has($ix, 'redundant', '9047', '9046'), 'wholly shadowed by a combination: .80/31 within .80 plus .81');
+T::ok(rat_has($ix, 'duplicate', '9043', '9042', 'proven'), 'duplicate rules');
+T::ok(rat_has($ix, 'possibly_shadowed', '9051', '9050', 'uncertain'), 'the network of a DHCP interface is unknown: uncertain');
 T::ok(!isset($ix['redundant:9001']) && empty(array_filter(rule_optimization_proposals($an), fn($p) => $p['rule']['native_id'] === '9001')),
       'a rule another finding relies on (9001 covers 9003) is not proposed in the same analysis');
 
 T::group('pfSense: cycle, graph, broad permits, unused, NAT, descriptions, disabled, consolidation');
 $cyc = array_values(array_filter($an['findings'], fn($f) => $f['type'] === 'alias_cycle'));
 T::ok(count($cyc) === 1 && $cyc[0]['objects'] === ['CycA', 'CycB'] && $an['graph']['cycles'] === [['CycA', 'CycB', 'CycA']], 'one alias cycle CycA > CycB > CycA, detected once');
-T::ok(ra_has($ix, 'possibly_shadowed', '9017') && !ra_has($ix, 'redundant', '9017', '9001'), 'a rule using the cycle is never proven covered by an exact rule');
+T::ok(rat_has($ix, 'possibly_shadowed', '9017') && !rat_has($ix, 'redundant', '9017', '9001'), 'a rule using the cycle is never proven covered by an exact rule');
 $g = $an['graph']['aliases'];
 $ruleIds = fn(array $refs) => array_map(fn($r) => $r['native_id'], $refs);
 T::ok(in_array('9001', $ruleIds($g['WebServers']['rules']), true) && $g['WebServers']['member_of'] === ['AllServers']
       && in_array('9020', $ruleIds($g['WebServers']['impact_rules']), true) && !in_array('9020', $ruleIds($g['WebServers']['rules']), true),
       'dependency graph: WebServers is used directly by 9001, and through AllServers by 9020 (impact of a change)');
 T::ok($g['WebPorts']['rules'] && count($g['WebServers']['nat']) === 0 && $g['CycA']['in_cycle'] && $g['CycB']['in_cycle'], 'port alias references, cycle flags');
-T::ok(ra_has($ix, 'broad_permit', '9022') && $ix['broad_permit:9022'][0]['severity'] === 'high', 'any to any on the internet-facing interface (it has the gateway) is high');
-T::ok(ra_has($ix, 'unused_alias', 'UnusedHosts', null, 'likely') && ra_has($ix, 'unused_service', 'UnusedPorts', null, 'likely'), 'unused alias and unused port alias, likely (consumers outside the configuration are unseen)');
+T::ok(rat_has($ix, 'broad_permit', '9022') && $ix['broad_permit:9022'][0]['severity'] === 'high', 'any to any on the internet-facing interface (it has the gateway) is high');
+T::ok(rat_has($ix, 'unused_alias', 'UnusedHosts', null, 'likely') && rat_has($ix, 'unused_service', 'UnusedPorts', null, 'likely'), 'unused alias and unused port alias, likely (consumers outside the configuration are unseen)');
 T::ok(!isset($ix['unused_alias:DnsSrv']) && $g['DnsSrv']['elsewhere'] && !isset($ix['unused_alias:BadIPs']), 'an alias referenced elsewhere in the configuration is not unused');
 $nat = array_values(array_filter($an['findings'], fn($f) => $f['type'] === 'redundant_nat'));
 T::ok(count($nat) === 2 && array_filter($nat, fn($f) => str_contains($f['summary'], 'automatic')) && array_filter($nat, fn($f) => str_contains($f['summary'], 'Port forward #2')),
       'redundant NAT: a duplicate port forward, outbound rules in automatic mode');
 T::ok(!array_filter($nat, fn($f) => $f['proposal'] !== null), 'NAT findings are export only (no proposal)');
-T::ok(ra_has($ix, 'missing_description', '9007'), 'a rule without a description');
-T::ok(ra_has($ix, 'long_disabled', '9018', null, 'proven') && str_contains($ix['long_disabled:9018'][0]['title'], 'at least')
-      && ra_has($ix, 'long_disabled', '9019', null, 'uncertain'), 'long disabled: proven from the change stamp; no stamp is uncertain');
+T::ok(rat_has($ix, 'missing_description', '9007'), 'a rule without a description');
+T::ok(rat_has($ix, 'long_disabled', '9018', null, 'proven') && str_contains($ix['long_disabled:9018'][0]['title'], 'at least')
+      && rat_has($ix, 'long_disabled', '9019', null, 'uncertain'), 'long disabled: proven from the change stamp; no stamp is uncertain');
 T::ok($ix['long_disabled:9018'][0]['proposal'] === null && $ix['long_disabled:9019'][0]['proposal'] === null, 'age alone never makes a proposal');
 $an2 = rule_analysis_run($snap, ['now' => strtotime('2026-12-29 12:00:00'), 'disabled_since' => ['9019' => '2026-01-01 00:00:00']]);
-T::ok(ra_has(ra_index($an2), 'long_disabled', '9019', null, 'proven'), 'backup history gives a lower bound for a rule without a change stamp');
-T::ok(ra_has($ix, 'consolidation', '9040') && $ix['consolidation:9040'][0]['proposal'] === null && str_contains(implode(' ', $ix['consolidation:9040'][0]['uncertainty']), 'Export only'),
+T::ok(rat_has(rat_index($an2), 'long_disabled', '9019', null, 'proven'), 'backup history gives a lower bound for a rule without a change stamp');
+T::ok(rat_has($ix, 'consolidation', '9040') && $ix['consolidation:9040'][0]['proposal'] === null && str_contains(implode(' ', $ix['consolidation:9040'][0]['uncertainty']), 'Export only'),
       'safe consolidation candidate (RDP to .5 and .6), export only');
 T::ok(!array_filter($an['findings'], fn($f) => $f['type'] === 'consolidation' && in_array('9008', array_map(fn($r) => $r['native_id'], $f['rules']), true)),
       'no consolidation with a value that is not exact (URL table)');
-T::ok(!ra_any_about($an, '9044', ['redundant', 'shadowed_conflict', 'duplicate', 'possibly_shadowed', 'matches_nothing']), 'the legitimate quarterly batch rule has no structural finding');
+T::ok(!rat_any_about($an, '9044', ['redundant', 'shadowed_conflict', 'duplicate', 'possibly_shadowed', 'matches_nothing']), 'the legitimate quarterly batch rule has no structural finding');
 
 // ---------------------------------------------------------------------------------------------------------------------
 T::group('OPNsense: current and legacy sections');
 $OX = file_get_contents(TEST_ROOT . '/tests/fixtures/rule_analysis/opnsense-analysis.xml');
 $oan = rule_analysis_run(provider_snapshot_build($OX, []), ['raw_xml' => $OX]);
-$oix = ra_index($oan);
+$oix = rat_index($oan);
 $D1 = 'aa0c0de0-0000-4000-8000-0000000000d1';
 $D2 = 'aa0c0de0-0000-4000-8000-0000000000d2';
 $C1 = 'cc0c0de0-0000-4000-8000-0000000000c1';
 $C2 = 'cc0c0de0-0000-4000-8000-0000000000c2';
 $C5 = 'cc0c0de0-0000-4000-8000-0000000000c5';
-T::ok(ra_has($oix, 'redundant', $C2, $C1, 'proven'), 'within the MVC section: the order is known, shadowing is proven');
+T::ok(rat_has($oix, 'redundant', $C2, $C1, 'proven'), 'within the MVC section: the order is known, shadowing is proven');
 $pos = $oix['possibly_shadowed:' . $D2][0] ?? null;
 T::ok($pos !== null && $pos['confidence'] === 'uncertain' && str_contains(implode(' ', $pos['uncertainty']), 'order between the current (MVC) and legacy sections'),
       'between sections the order is unknown: the legacy block against the MVC pass is uncertain, not guessed');
-T::ok(ra_has($oix, 'duplicate', $D1, $C5, 'proven') && $oix['duplicate:' . $D1][0]['proposal']['outcome'] === 'unchanged',
+T::ok(rat_has($oix, 'duplicate', $D1, $C5, 'proven') && $oix['duplicate:' . $D1][0]['proposal']['outcome'] === 'unchanged',
       'identical rules in the two sections: a duplicate whichever runs first');
 T::ok(str_contains(implode(' ', $oan['limits']), 'both current (MVC) and legacy rules'), 'the limit is stated');
 
@@ -263,18 +263,18 @@ T::ok($sum['reduction']['rules'] === 1 && $sum['reduction']['of_enabled'] === 40
 
 // ---------------------------------------------------------------------------------------------------------------------
 T::group('Page: scope, roles, CSRF, export, suppressions');
-ra_setting('policy_manager_source_ips', '192.0.2.50');
-ra_setting('policy_max_backup_age_minutes', '60');
-ra_setting('policy_apply_lab_firewall_ids', '');
-ra_setting('policy_two_person', 'off');
+rat_setting('policy_manager_source_ips', '192.0.2.50');
+rat_setting('policy_max_backup_age_minutes', '60');
+rat_setting('policy_apply_lab_firewall_ids', '');
+rat_setting('policy_two_person', 'off');
 $mk = function (string $name) use (&$CUST): int {
     db()->prepare('INSERT INTO customers (name) VALUES (?)')->execute([$name . getmypid()]);
     return $CUST[] = (int)db()->lastInsertId();
 };
 $cA = $mk('__ra_a_');
 $cB = $mk('__ra_b_');
-$fwA = ra_fw(str_replace('Web .11 443 (redundant)', 'Web .11 443 (redundant) <script>alert(1)</script>', $PF), 'pfsense', $cA);
-$fwB = ra_fw($PF, 'pfsense', $cB);
+$fwA = rat_fw(str_replace('Web .11 443 (redundant)', 'Web .11 443 (redundant) <script>alert(1)</script>', $PF), 'pfsense', $cA);
+$fwB = rat_fw($PF, 'pfsense', $cB);
 foreach (['admin', 'technician', 'readonly'] as $role) {
     db()->prepare('INSERT INTO users (username, password, role, is_active, totp_secret) VALUES (?, "x", ?, 1, "JBSWY3DPEHPK3PXP")')->execute(['__ra_' . $role . bin2hex(random_bytes(3)), $role]);
     $uid = (int)db()->lastInsertId();
@@ -383,7 +383,7 @@ $candidates = rule_optimization_delete_candidates($fwA, rule_analysis_load($fwA)
 T::ok($candidates === [], 'nothing can be deleted before the disable plan has succeeded and a backup shows the rule disabled');
 db()->prepare("UPDATE policy_deployment_targets SET status = 'succeeded', finished_at = NOW() WHERE deployment_id = ?")->execute([$depId]);
 $disabledXml = str_replace('<rule><tracker>9003</tracker><type>pass</type>', '<rule><tracker>9003</tracker><disabled/><type>pass</type>', $PF);
-ra_backup($fwA, $disabledXml, 0);
+rat_backup($fwA, $disabledXml, 0);
 $candidates = rule_optimization_delete_candidates($fwA, rule_analysis_load($fwA)['snapshot']);
 T::ok(array_keys($candidates) === ['legacy:9003'], 'after success, the rule the plan disabled is a deletion candidate; rules disabled otherwise (9018) are not');
 $delBad = call_endpoint('rule_analysis.php', ['session' => $U['technician'], 'post' => ['id' => $fwA, 'action' => 'plan_delete', 'csrf' => str_repeat('k', 64), 'ids' => ['legacy:9018']]]);

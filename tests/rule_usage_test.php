@@ -247,6 +247,7 @@ file_put_contents("{$TMP}/harness.py", $harness);
 if ($py === '') {
     T::ok(false, 'python3 is available (needed to run the agent collector)');
 } else {
+    $hadCache = is_dir(dirname($collector) . '/__pycache__');   // another suite may have left one
     $out = json_decode((string)shell_exec(escapeshellarg($py) . ' -I -B ' . escapeshellarg("{$TMP}/harness.py") . ' ' . escapeshellarg($collector) . ' ' . escapeshellarg($TMP) . ' 2>&1'), true);
     $byId = [];
     foreach ((array)($out['rules'] ?? []) as $r) { $byId[$r['tracker'] ?? $r['uuid'] ?? $r['label']] = $r; }
@@ -256,7 +257,7 @@ if ($py === '') {
     T::ok(isset($byId[$C1]['uuid']) && ($byId['aaaa']['label'] ?? '') === 'aaaa', 'OPNsense collector: a uuid label is a uuid; anything else stays a label');
     $res = rule_usage_ingest($fw3, $out, ['map' => $omap + ['trackers' => $map['trackers']]]);
     T::ok($res['ok'] && $res['attributed'] === 2 && $res['unattributed'] === 1, 'the collector output is accepted by the manager: 2 rules attributed, the plain label not');
-    T::ok(!is_dir(dirname($collector) . '/__pycache__'), 'running the collector left no bytecode in the source tree');
+    T::ok(is_dir(dirname($collector) . '/__pycache__') === $hadCache, 'running the collector left no bytecode in the source tree');
 }
 // pfSense collector, run with stand-in tools on PATH (as tests/pfsense_collector_test.php does).
 file_put_contents("{$TMP}/bin/pfctl", "#!/bin/sh\ncat " . escapeshellarg("{$TMP}/pfctl.txt") . "\n");

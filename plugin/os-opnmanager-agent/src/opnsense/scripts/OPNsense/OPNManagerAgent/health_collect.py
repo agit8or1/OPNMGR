@@ -727,6 +727,8 @@ def collect_blocks():
 
 RIDENT_RE = re.compile(r"\bridentifier\s+(\d{1,20})\b")
 UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+BOOTTIME_RE = re.compile(r"\bsec\s*=\s*(\d+)")   # "{ sec = 1765000000, usec = 0 } ..."; not usec
+_boot = {}   # boot time read once per run (cp_time())
 RULE_LABEL_RE = re.compile(r'label "([^"]{1,128})"')
 
 
@@ -762,10 +764,10 @@ def collect_rule_counters():
     out = run(["/sbin/pfctl", "-vvsr"], timeout=20)
     if out is None:
         return None
-    boot = None
-    m = re.search(r"sec\s*=\s*(\d+)", run(["/sbin/sysctl", "-n", "kern.boottime"]) or "")
-    if m:
-        boot = int(m.group(1))
+    boot = _boot.get("time")
+    if boot is None:
+        m = BOOTTIME_RE.search(run(["/sbin/sysctl", "-n", "kern.boottime"]) or "")
+        boot = int(m.group(1)) if m else None
     try:
         loaded = int(os.stat(RULES_DEBUG).st_mtime)
     except OSError:
@@ -805,9 +807,17 @@ def _write_json(path, value):
 
 def cp_time():
     """kern.cp_time: cumulative ticks user, nice, system, interrupt, idle (all CPUs)."""
-    out = run(["/sbin/sysctl", "-n", "kern.cp_time"])
-    parts = [int(x) for x in (out or "").split() if x.isdigit()]
-    return parts if len(parts) == 5 else None
+    # The boot time comes with the same call, for collect_rule_counters() later in this run (no extra process).
+    out = run(["/sbin/sysctl", "-n", "kern.boottime", "kern.cp_time"])
+    ticks = None
+    for line in (out or "").splitlines():
+        m = BOOTTIME_RE.search(line)
+        if m:
+            _boot["time"] = int(m.group(1))
+        parts = line.split()
+        if len(parts) == 5 and all(x.isdigit() for x in parts):
+            ticks = [int(x) for x in parts]
+    return ticks
 
 
 def cpu_busy_percent(prev, cur):
