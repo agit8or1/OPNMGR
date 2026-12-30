@@ -313,7 +313,10 @@ include __DIR__ . '/inc/header.php';
                 <strong>Incident #<?php echo (int) $incident['id']; ?></strong>
                 <span class="text-muted ms-2"><?php echo htmlspecialchars($incident['title']); ?></span>
             </div>
-            <a class="btn btn-sm btn-outline-secondary" href="incidents.php">Close</a>
+            <div class="d-flex gap-2">
+                <a class="btn btn-sm btn-outline-primary" href="/incident_timeline.php?incident=<?php echo (int) $incident['id']; ?>">Timeline</a>
+                <a class="btn btn-sm btn-outline-secondary" href="incidents.php">Close</a>
+            </div>
         </div>
         <div class="card-body">
 
