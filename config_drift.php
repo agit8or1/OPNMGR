@@ -246,7 +246,10 @@ include __DIR__ . '/inc/header.php';
     <div class="card">
         <div class="card-header d-flex justify-content-between align-items-center">
             <strong><?php echo htmlspecialchars($detail['firewall']['hostname']); ?></strong>
-            <a class="btn btn-sm btn-outline-secondary" href="config_drift.php">Close</a>
+            <div class="d-flex gap-2">
+                <a class="btn btn-sm btn-outline-primary" href="/config_ownership.php?firewall=<?php echo (int)$detail['firewall']['id']; ?>">Ownership and decisions</a>
+                <a class="btn btn-sm btn-outline-secondary" href="config_drift.php">Close</a>
+            </div>
         </div>
         <div class="card-body">
             <?php if ($detail['error']): ?>

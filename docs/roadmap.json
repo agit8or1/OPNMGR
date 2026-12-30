@@ -1353,6 +1353,36 @@
       "implementation": ["inc/manager_offhost.php", "inc/instance_control.php", "inc/manager_recovery.php", "manager_recovery.php", "scripts/manager_offhost.php", "scripts/manager_restore_rehearsal.php", "cron/manager_offhost_copy.php", "database/migrations/0094_manager_recovery.sql"],
       "tests": ["tests/manager_recovery_test.php"],
       "docs": "docs/MANAGER_RECOVERY.md"
+    },
+    {
+      "id": "incident.timeline", "category": "incident", "title": "Incident timeline joining changes, events and gaps",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.150.0: incident_timeline.php (Timeline on the incident page, read-only, JSON export) joins backups and changed revisions, policy deployment ids, audit events, certificate expiry, VPN and gateway changes, CARP incidents, monitoring gaps, probes and linked tickets in UTC, keeping source time, source clock and a clock-uncertainty field. Shows last known healthy, first observed degraded, the config diff between them and recovery evidence. A cause is confirmed only when a deployment to the same firewall was inside its confirmation window when the problem began; otherwise correlated. A technician is named only from the audit actor of a manager-made change. One provider outage across at least two sites of one customer is grouped with its symptoms (display only; nothing suppressed, customers never mixed); a silence of every firewall is labelled a manager telemetry gap. HA failovers come only from CARP incidents (no CARP state history is stored). Simulated only.",
+      "implementation": ["incident_timeline.php"],
+      "tests": ["tests/incident_timeline_test.php"],
+      "docs": "docs/INCIDENT_TIMELINE_AND_CHANGE_OWNERSHIP.md"
+    },
+    {
+      "id": "drift.ownership", "category": "drift", "title": "Configuration ownership: three-way drift classification",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.150.0: config_ownership.php compares the approved baseline, the latest backup and the desired plan of a pending deployment and classifies each difference as planned (proven by the deployment's own before/after backups), accepted exception, local emergency, unexpected or unresolved. Actions: reviewed adoption into the baseline (refused if the config changed after review), time-limited exception (owner, reason, at most 180 days), or a draft revert that restores only the selected values, keeps every other local edit and queues nothing. Possible concurrent ownership (HA sync, CARP backup/partner, central management plugin, sync saves) is reported with evidence. A backup with different content arriving while a deployment is planned or approved marks the plan stale. List entries such as rules are left to a person in reverts. Simulated only.",
+      "implementation": ["config_ownership.php"],
+      "tests": ["tests/change_ownership_test.php"],
+      "docs": "docs/INCIDENT_TIMELINE_AND_CHANGE_OWNERSHIP.md"
+    },
+    {
+      "id": "change.calendar", "category": "policy", "title": "Change calendar with freezes and audited emergency override",
+      "scope": "current", "development": "complete", "testLevel": "integration", "validation": "none", "readiness": "not_ready",
+      "note": "3.150.0: change_calendar.php shows freezes, blackouts, customer maintenance and update windows, scheduled deployments, pending approvals, expiring exceptions and HA pairs. A freeze or blackout blocks scheduling and starting a policy deployment (including a scheduled start) unless an administrator records an emergency override with a reason and an expiry of at most 72 hours, all audited (change.freeze, change.override: administrators). Maintenance windows only mute notifications and never permit a change. Freezes do not yet cover window updates or emergency blocks (change.freeze_window_updates). Migration 0099. Simulated only.",
+      "implementation": ["change_calendar.php", "database/migrations/0099_incident_timeline_change_ownership.sql"],
+      "tests": ["tests/change_ownership_test.php"],
+      "docs": "docs/INCIDENT_TIMELINE_AND_CHANGE_OWNERSHIP.md"
+    },
+    {
+      "id": "change.freeze_window_updates", "category": "policy", "title": "Freezes also block window updates and emergency blocks",
+      "scope": "future", "development": "none", "testLevel": "none", "validation": "none", "readiness": "not_ready",
+      "reason": "Follow-up to change.calendar (3.150.0): freezes currently block policy deployments only; extending them to firmware window updates and emergency blocks needs a decision on whether an emergency block may override a freeze.",
+      "note": "Not built."
     }
   ]
 }

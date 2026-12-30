@@ -69,8 +69,8 @@ adapter is counted as a live integration.
 | 10 | Rule ownership, recertification, temporary access | none | not started |
 | 11 | Circuit inventory, ISP dashboard, SLA reports | speed tests, latency (inc/reports) | not started |
 | 12 | Lifecycle/licence/EoL tracking + capacity forecasts | none | not started |
-| C | Incident timeline joining config revisions and events | incident engine | not started |
-| D | Configuration ownership (3-way) + change calendar | drift, maintenance windows | not started |
+| C | Incident timeline joining config revisions and events | incident engine | done (local, simulated): incident_timeline.php, inc/incident_timeline.php, firewalls.upstream_provider (0099); tests/incident_timeline_test.php 42/0; no circuit inventory, so grouping uses a staff provider label or the gateway address |
+| D | Configuration ownership (3-way) + change calendar | drift, maintenance windows | done (local, simulated): config_ownership.php, change_calendar.php, inc/change_ownership.php, inc/change_calendar.php, hooks in inc/policy/deploy.php and inc/backup_storage.php, migration 0099; tests/change_ownership_test.php 89/0; revert is a draft only; window updates and emergency blocks do not consult freezes |
 
 ## Phase 3 — first four read-only vendor integrations
 
@@ -173,4 +173,5 @@ MikroTik→OPNsense, Cisco ASA→OPNsense, Sophos→OPNsense — all `not starte
 Until merged, nothing is deployed: discarding the branch is the rollback. Migration-specific notes are added per
 migration (0091 installation exceptions, 0092 portal retirement, 0094 manager recovery: drop table
 manager_instance_lease and the scheduled_tasks row manager_offhost_copy; settings rows instance_paused*, offhost_* and
-recovery_canary* may be deleted; with the code rolled back nothing reads them).
+recovery_canary* may be deleted; with the code rolled back nothing reads them; 0099 incident timeline and change ownership:
+drop config_ownership_decisions, change_freezes, change_overrides and firewalls.upstream_provider).
