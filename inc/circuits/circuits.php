@@ -31,33 +31,48 @@ if (!function_exists('circuit_fields')) {
     }
 }
 
+if (!function_exists('circuit_value_checkers')) {
+    /**
+     * One checker per field type: fn(string $value, string $field, mixed $limit): [value, error]. Kept as a table so each
+     * rule stays small (code quality limit on complexity).
+     */
+    function circuit_value_checkers(): array {
+        $num = fn($v, float $lo, float $hi, bool $loOpen) => is_numeric($v) && ($loOpen ? (float)$v > $lo : (float)$v >= $lo) && (float)$v <= $hi;
+        return [
+            'str' => fn($v, $k, $lim) => [mb_substr($v, 0, $lim), null],
+            'email' => fn($v, $k, $lim) => filter_var($v, FILTER_VALIDATE_EMAIL) ? [mb_substr($v, 0, $lim), null] : [null, 'Contact e-mail is not an address'],
+            'int' => fn($v, $k, $lim) => (ctype_digit($v) && (int)$v <= $lim) ? [(int)$v, null] : [null, "{$k} must be a whole number 0-{$lim}"],
+            'money' => fn($v, $k, $lim) => $num($v, 0, 1e10 - 0.01, false) ? [round((float)$v, 2), null] : [null, 'Cost must be a positive amount'],
+            'currency' => fn($v, $k, $lim) => preg_match('/^[A-Za-z]{3}$/', $v) ? [strtoupper($v), null] : [null, 'Currency is a three-letter ISO 4217 code'],
+            'date' => function ($v, $k, $lim) {
+                $d = DateTimeImmutable::createFromFormat('!Y-m-d', $v);
+                return ($d && $d->format('Y-m-d') === $v) ? [$v, null] : [null, "{$k} must be YYYY-MM-DD"];
+            },
+            'time' => fn($v, $k, $lim) => preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $v) ? [$v . ':00', null] : [null, "{$k} must be HH:MM"],
+            'pct' => fn($v, $k, $lim) => $num($v, 0, 100, true) ? [round((float)$v, 4), null] : [null, 'SLA availability is a percentage above 0 and at most 100'],
+            'enum' => fn($v, $k, $lim) => in_array($v, $lim, true) ? [$v, null] : [null, "{$k} is not a known value"],
+            'bool' => fn($v, $k, $lim) => [empty($v) ? 0 : 1, null],
+            'days' => function ($v, $k, $lim) {
+                $days = array_values(array_unique(array_filter(array_map('trim', explode(',', $v)), fn($d) => $d !== '')));
+                foreach ($days as $d) { if (!preg_match('/^[0-6]$/', $d)) { return [null, 'Test days are numbers 0 (Sunday) to 6']; } }
+                sort($days);
+                return [$days ? implode(',', $days) : null, null];
+            },
+        ];
+    }
+}
+
 if (!function_exists('circuit_clean_value')) {
     /** @return array{0:mixed,1:?string} [value, error] */
     function circuit_clean_value(string $k, array $spec, $raw): array {
         [$type, $lim] = $spec;
-        $v = is_string($raw) ? trim($raw) : $raw;
-        if ($v === null || $v === '') {
-            return [$type === 'bool' ? 0 : ($type === 'int' && in_array($k, ['sla_min_outage_minutes', 'test_budget_mb'], true) ? 0 : null), null];
+        $v = is_scalar($raw) ? trim((string)$raw) : '';
+        if ($v === '') {
+            $zero = $type === 'bool' || in_array($k, ['sla_min_outage_minutes', 'test_budget_mb'], true);
+            return [$zero ? 0 : null, null];
         }
-        switch ($type) {
-            case 'str': return [mb_substr((string)$v, 0, $lim), null];
-            case 'email': return filter_var($v, FILTER_VALIDATE_EMAIL) ? [mb_substr((string)$v, 0, $lim), null] : [null, 'Contact e-mail is not an address'];
-            case 'int': return (is_numeric($v) && (int)$v >= 0 && (int)$v <= $lim && (string)(int)$v === (string)$v) ? [(int)$v, null] : [null, "{$k} must be a whole number 0-{$lim}"];
-            case 'money': return (is_numeric($v) && (float)$v >= 0 && (float)$v < 1e10) ? [round((float)$v, 2), null] : [null, 'Cost must be a positive amount'];
-            case 'currency': return preg_match('/^[A-Za-z]{3}$/', (string)$v) ? [strtoupper((string)$v), null] : [null, 'Currency is a three-letter ISO 4217 code'];
-            case 'date': $d = DateTimeImmutable::createFromFormat('!Y-m-d', (string)$v);
-                return ($d && $d->format('Y-m-d') === $v) ? [$v, null] : [null, "{$k} must be YYYY-MM-DD"];
-            case 'time': return preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', (string)$v) ? [$v . ':00', null] : [null, "{$k} must be HH:MM"];
-            case 'pct': return (is_numeric($v) && (float)$v > 0 && (float)$v <= 100) ? [round((float)$v, 4), null] : [null, 'SLA availability is a percentage above 0 and at most 100'];
-            case 'enum': return in_array($v, $lim, true) ? [$v, null] : [null, "{$k} is not a known value"];
-            case 'bool': return [empty($v) ? 0 : 1, null];
-            case 'days':
-                $days = array_values(array_unique(array_filter(array_map('trim', explode(',', (string)$v)), fn($d) => $d !== '')));
-                foreach ($days as $d) { if (!preg_match('/^[0-6]$/', $d)) { return [null, 'Test days are numbers 0 (Sunday) to 6']; } }
-                sort($days);
-                return [$days ? implode(',', $days) : null, null];
-        }
-        return [null, "{$k}: unsupported"];
+        $check = circuit_value_checkers()[$type] ?? null;
+        return $check === null ? [null, "{$k}: unsupported"] : $check($v, $k, $lim);
     }
 }
 
