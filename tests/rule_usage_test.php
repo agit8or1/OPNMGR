@@ -1,8 +1,8 @@
 <?php
 /**
  * Rule intelligence: per-rule usage from agent-reported pf counters (roadmap rules.usage), against the disposable
- * database. Counter reports are synthetic (tests/lib/rule_usage_feeder.php) or produced by the agents' own collector
- * code run against stand-in pfctl/sysctl output. No firewall is contacted, and the collectors are not released.
+ * database. Counter reports are synthetic (tests/lib/rule_usage_feeder.php). No firewall is contacted, and neither agent collects
+ * these counters yet (docs/RULE_ANALYSIS.md).
  *
  * Proves:
  *  - identity: uuid and tracker keys, never positions; a label is attributed only when it is the uuid or the MD5 of
@@ -14,8 +14,6 @@
  *    gaps, "no evidence" for a rule never reported; renumbering keeps history; HA pairs per node;
  *  - ingestion through the check-in health path (identity map from the newest backup, cached), agent clock skew,
  *    malformed counters, the retention floor of 400 days;
- *  - the OPNsense (Python) and pfSense (PHP) collectors parse pfctl -vvsr, sum a rule's pf rules, use ridentifier,
- *    and report the run identity (boot time, rule set load time);
  *  - the usage tab shows evidence and gaps.
  *
  *   tests/lib/make_test_db.sh opnsense_fw_test_ru && DB_NAME=opnsense_fw_test_ru php tests/rule_usage_test.php
@@ -33,7 +31,7 @@ if (strpos((string)db()->query('SELECT DATABASE()')->fetchColumn(), 'opnsense_fw
 }
 $_SESSION = ['user_id' => 1, 'username' => 'ru-tester', 'role' => 'admin'];
 $TMP = sys_get_temp_dir() . '/opnmgr-ru-' . getmypid();
-@mkdir($TMP . '/bin', 0700, true);
+@mkdir($TMP, 0700, true);
 $FWS = [];
 $U = [];
 register_shutdown_function(function () use (&$FWS, &$U, $TMP) {
@@ -215,69 +213,6 @@ rule_usage_prune(30);
 T::ok(count(ru_rows($fw3, 'tracker:1')) === 1, 'pruning keeps at least 400 days, so a 365-day window stays answerable');
 $cron = (string)file_get_contents(TEST_ROOT . '/cron/prune_telemetry.php');
 T::ok(str_contains($cron, "'rule_usage_intervals'    => ['period_end', max(400"), 'the telemetry prune job covers usage intervals with the 400-day floor');
-
-// ---------------------------------------------------------------------------------------------------------------------
-T::group('Agent collectors (written, not released)');
-$pfctl = implode("\n", [
-    '@0 pass in quick on lo0 all label "aaaa"', '  [ Evaluations: 5 Packets: 5 Bytes: 50 States: 0 ]',
-    '@10 pass in quick on vtnet0 inet proto tcp from any to <WebServers> port = https ridentifier 9001 label "USER_RULE: Web 443"',
-    '  [ Evaluations: 900 Packets: 10 Bytes: 600 States: 0 ]', '  [ Inserted: uid 0 pid 1 State Creations: 0 ]',
-    '@11 pass in quick on vtnet0 inet6 proto tcp from any to <WebServers> port = https ridentifier 9001 label "USER_RULE: Web 443"',
-    '  [ Evaluations: 800 Packets: 5 Bytes: 300 States: 0 ]',
-    '@12 pass in quick on vtnet1 inet from any to any label "' . $C1 . '"', '  [ Evaluations: 7 Packets: 7 Bytes: 70 States: 0 ]',
-]);
-file_put_contents("{$TMP}/pfctl.txt", $pfctl . "\n");
-$py = trim((string)shell_exec('command -v python3'));
-$collector = TEST_ROOT . '/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/health_collect.py';
-$harness = <<<'PY'
-import importlib.util, json, sys
-spec = importlib.util.spec_from_file_location("hc", sys.argv[1]); hc = importlib.util.module_from_spec(spec); spec.loader.exec_module(hc)
-d = sys.argv[2]
-hc.RULES_DEBUG = d + "/pfctl.txt"
-def fake(cmd, timeout=10):
-    if cmd[0].endswith("pfctl"):
-        return open(d + "/pfctl.txt").read()
-    if cmd[0].endswith("sysctl"):
-        return "{ sec = 1700000123, usec = 5 } Tue Nov 14 22:15:23 2023"
-    return None
-hc.run = fake
-print(json.dumps(hc.collect_rule_counters()))
-PY;
-file_put_contents("{$TMP}/harness.py", $harness);
-if ($py === '') {
-    T::ok(false, 'python3 is available (needed to run the agent collector)');
-} else {
-    $hadCache = is_dir(dirname($collector) . '/__pycache__');   // another suite may have left one
-    $out = json_decode((string)shell_exec(escapeshellarg($py) . ' -I -B ' . escapeshellarg("{$TMP}/harness.py") . ' ' . escapeshellarg($collector) . ' ' . escapeshellarg($TMP) . ' 2>&1'), true);
-    $byId = [];
-    foreach ((array)($out['rules'] ?? []) as $r) { $byId[$r['tracker'] ?? $r['uuid'] ?? $r['label']] = $r; }
-    T::ok(($out['source'] ?? '') === 'pf_counters' && $out['boot_time'] === 1700000123 && is_int($out['ruleset_loaded_at']) && $out['counter_bits'] === 64,
-          'OPNsense collector: source, boot time (kern.boottime), rule set load time');
-    T::ok(($byId['9001']['packets'] ?? 0) === 15 && ($byId['9001']['bytes'] ?? 0) === 900, 'OPNsense collector: ridentifier wins over the label; one rule on two families is summed');
-    T::ok(isset($byId[$C1]['uuid']) && ($byId['aaaa']['label'] ?? '') === 'aaaa', 'OPNsense collector: a uuid label is a uuid; anything else stays a label');
-    $res = rule_usage_ingest($fw3, $out, ['map' => $omap + ['trackers' => $map['trackers']]]);
-    T::ok($res['ok'] && $res['attributed'] === 2 && $res['unattributed'] === 1, 'the collector output is accepted by the manager: 2 rules attributed, the plain label not');
-    T::ok(is_dir(dirname($collector) . '/__pycache__') === $hadCache, 'running the collector left no bytecode in the source tree');
-}
-// pfSense collector, run with stand-in tools on PATH (as tests/pfsense_collector_test.php does).
-file_put_contents("{$TMP}/bin/pfctl", "#!/bin/sh\ncat " . escapeshellarg("{$TMP}/pfctl.txt") . "\n");
-file_put_contents("{$TMP}/bin/sysctl", "#!/bin/sh\ncase \"\$*\" in\n  '-n kern.boottime') echo '{ sec = 1700000456, usec = 0 } x' ;;\nesac\n");
-chmod("{$TMP}/bin/pfctl", 0755);
-chmod("{$TMP}/bin/sysctl", 0755);
-@mkdir("{$TMP}/inc", 0700, true);
-$p = proc_open([PHP_BINARY, '-d', 'include_path=' . $TMP . '/inc', '-f', TEST_ROOT . '/agent/pfsense/opnmgr_collect.php', '--'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $TMP,
-               array_merge(getenv(), ['PATH' => $TMP . '/bin:/usr/bin:/bin', 'OPNMGR_STATE_DIR' => $TMP . '/state', 'OPNMGR_NO_BG_REFRESH' => '1']));
-$raw = stream_get_contents($pipes[1]);
-fclose($pipes[1]);
-stream_get_contents($pipes[2]);
-fclose($pipes[2]);
-proc_close($p);
-$pd = json_decode((string)$raw, true);
-$rc = $pd['health']['rule_counters'] ?? null;
-$pById = [];
-foreach ((array)($rc['rules'] ?? []) as $r) { $pById[$r['tracker'] ?? $r['uuid'] ?? $r['label']] = $r; }
-T::ok(is_array($rc) && $rc['boot_time'] === 1700000456 && ($pById['9001']['packets'] ?? 0) === 15 && isset($pById[$C1]['uuid']),
-      'pfSense collector: health.rule_counters with the summed tracker counters and the boot time');
 
 // ---------------------------------------------------------------------------------------------------------------------
 T::group('Usage tab');
