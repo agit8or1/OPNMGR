@@ -194,8 +194,11 @@ T::ok(!preg_match("/reboot_firewall[\s\S]{0,900}'❌ Error: ' \+ data\.error\)/"
 T::group('trigger_agent_update.php');
 $r = api_req('api/trigger_agent_update.php', $admin, ['method' => 'GET']);
 T::eq(405, $r['status'], 'GET: 405');
+$r = api_req('api/trigger_agent_update.php', $readonly, ['json' => ['firewall_id' => $fw['id']]]);
+T::ok($noSuccess($r) && $cmds($fw['id'], 'agent_update') === 0, 'read-only: refused, nothing queued');
+// 3.150.0: technicians hold agent.update; the rollout gate (or no published package) decides, never a plain success here.
 $r = api_req('api/trigger_agent_update.php', $tech, ['json' => ['firewall_id' => $fw['id']]]);
-T::ok($noSuccess($r) && $cmds($fw['id'], 'agent_update') === 0, 'technician: refused, nothing queued');
+T::ok(!str_contains($r['body'], '"success":true') && $cmds($fw['id'], 'agent_update') === 0, 'technician: not queued without a promoted, published package');
 $r = api_req('api/trigger_agent_update.php', $admin, ['json' => ['firewall_id' => $fw['id']], 'csrf' => false]);
 T::eq(403, $r['status'], 'no CSRF token: 403');
 $r = api_req('api/trigger_agent_update.php', $admin, ['json' => []]);

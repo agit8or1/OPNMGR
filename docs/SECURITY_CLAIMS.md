@@ -82,7 +82,7 @@ files, and at least when the owner reviews this document.
 | S12 | Customer scope; public API; sessions; deployment hardening | kept | — | various | — | source review; integration test in CI | `tests/scope_api_test.php`, `tests/public_api_test.php`, `tests/session_revocation_test.php` | — |
 | S13 | SSO: "Not built: SAML and LDAP" | withdrawn | LDAP and SAML exist since 3.149.0, off by default, CI-tested, not used in production. | SSO · 3.149.0 · off | — | source review; integration test in CI | [SAML][saml-header], [LDAP][ldap-header]; `tests/sso_saml_test.php`, `tests/sso_ldap_test.php` | — |
 | S14 | CSP: legacy pages "23 of 103 … keep `'unsafe-inline'`" | narrowed | The legacy list is empty since 3.126.0; every page gets the strict policy. | CSP | — | source review; integration test in CI | [list][csp-legacy]; `tests/deferred_security_ops_test.php` | a page added to the list |
-| S15 | Audit log fields and scrubbing | narrowed | Added: kept indefinitely; not tamper-evident. | Audit | — | source review | [writer][audit-writer], [scrub][audit-scrub], [pruner skips it][prune-telemetry] | retention added |
+| S15 | Audit log fields and scrubbing | narrowed | Added: kept indefinitely; not tamper-evident. 3.150.0 (unreleased) adds rows that were missing at `abdaa08`: administrator-only page refusals (`authz.denied`, at most once per user and page every ten minutes), refused enrolment-token redemptions (`agent.enrol_refused`, reason and source address, never the token), manager updates (`system.update.start` / `.result`) and manual agent updates outside the rollout stage (`agent.update.held` / `.rollout_override`). | Audit | — | source review | [writer][audit-writer], [scrub][audit-scrub], [pruner skips it][prune-telemetry] | retention added |
 | S16 | AI: "The disclosure is shown in the UI and must be acknowledged before AI can be enabled." | kept (not re-verified) | — | AI | — | — | — | next review |
 | S17 | Duplicate "## Roles" heading | narrowed | Second one renamed "Role matrix" (the `#roles` anchor still points to the first) | — | — | — | — | — |
 
@@ -170,7 +170,8 @@ A proposal, not a commitment. Suggested scope for a first assessment by a qualif
 1. **Agent trust boundary**: enrolment (token, claim window, enrolment proof), request signing and replay protection,
    key rotation, command delivery, and what a hostile or cloned firewall can do to the manager.
 2. **Update chain**: release workflow and the project release key, staging on the manager, manifest signing, the
-   agent's verifier and installer, rollback; the manager self-update path (no signature verification today).
+   agent's verifier and installer, rollback; manual agent updates against the rollout stage (enforced since 3.150.0);
+   the manager self-update path (no signature verification today; audited since 3.150.0).
 3. **Web application**: authentication, MFA, SSO (OIDC, LDAP, SAML), sessions, CSRF/CSP, role and scope enforcement
    (horizontal and vertical), public API, file downloads (backups), tunnels and the GUI proxy.
 4. **Integrations**: inbound webhooks, m0nitor, Agit8or Connect, outbound SSRF guards.

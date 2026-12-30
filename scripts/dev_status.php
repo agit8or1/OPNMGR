@@ -520,7 +520,7 @@ function readme_block(array $r, array $s): string
         . sprintf('. Not counted: %d future items and %d validation prerequisites.', $s['scopes']['future'], $s['scopes']['validation']);
     $L[] = '';
     $L[] = 'Development measures what is built, weighted by stage; untested work still counts as built. Testing & validation measures CI tests and real use separately. '
-        . 'Validation means two OPNsense 26.7 production firewalls: pfSense, CARP pairs and firewall restores have not been run on real hardware.';
+        . 'Validation means two OPNsense 26.7 production firewalls, plus lab runs on one pfSense CE 2.9.2 virtual machine: pfSense Plus, physical pfSense hardware, CARP pairs and OPNsense firewall restores have not been validated.';
     $L[] = '';
     $L[] = '[Full roadmap](ROADMAP.md) · [How the figures are calculated](docs/DEVELOPMENT_STATUS.md) · [docs/dev-status.json](docs/dev-status.json)';
     $L[] = '<!-- dev-status:end -->';

@@ -3118,15 +3118,27 @@ async function updateAgent(firewallId) {
     const originalHtml = btn.innerHTML;
     btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Updating...';
 
-    fetch('/api/trigger_agent_update.php', {
+    // 3.150.0: a version the rollout holds for this firewall is refused (409 rollout_held); an administrator may go
+    // ahead with a reason, which is audited.
+    const send = (overrideReason) => fetch('/api/trigger_agent_update.php', {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
             'X-CSRF-Token': csrfToken
         },
-        body: JSON.stringify({firewall_id: firewallId, csrf: csrfToken})
+        body: JSON.stringify({firewall_id: firewallId, csrf: csrfToken, override_reason: overrideReason || ''})
+    }).then(response => response.json());
+    send('')
+    .then(data => {
+        if (!data.success && data.code === 'rollout_held' && data.can_override) {
+            const reason = window.prompt(data.message + '\n\nAs an administrator you can update this firewall anyway. '
+                + 'Reason (at least 10 characters; recorded in the audit log):', '');
+            if (reason && reason.trim() !== '') {
+                return send(reason.trim());
+            }
+        }
+        return data;
     })
-    .then(response => response.json())
     .then(data => {
         if (data.success) {
             alert('✅ Agent update queued!\n\nThe firewall will update to version <?php echo htmlspecialchars(latestAgentVersionFor($firewall)); ?> within 2-3 minutes.\n\nThe page will reload to show the new version.');

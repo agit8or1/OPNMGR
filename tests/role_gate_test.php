@@ -118,7 +118,7 @@ $pinned = [
     'api/test_email.php'                         => ['require_permission(\'settings.manage\')'],
     'api/test_nginx.php'                         => ['require_permission(\'system.maintenance\')'],
     'api/toggle_alerts.php'                      => ['require_permission(\'settings.manage\')'],
-    'api/trigger_agent_update.php'               => ['requireAdmin()'],
+    'api/trigger_agent_update.php'               => ['require_permission(\'agent.update\', $firewall_id > 0 ? [\'firewall_id\' => $firewall_id] : [])'],
     'api/trigger_update.php'                     => ['require_permission(\'update.install\')'],
     'api/tunnel_connect.php'                     => ['agent-auth'],
     'api/tunnel_health_check.php'                => ['requireAdmin()'],
@@ -235,6 +235,19 @@ $pinnedIndirect = [
         'gates'  => ['requireAdmin()', 'require_permission(\'system.recovery\')'],
         'writes' => ['offhost_save_settings(', 'offhost_run(', 'instance_set_paused(', 'instance_lease_acquire('],
         'csrf'   => 'offhost_save_settings(',
+    ],
+    // Guided onboarding (docs/ONBOARDING.md): every request needs onboarding.manage, then a POST is CSRF-checked before
+    // onboarding_post() (inc/onboarding_page_actions.php) imports, applies, cancels, rolls back or saves a blueprint.
+    'onboarding.php' => [
+        'gates'  => ['require_permission(\'onboarding.manage\')'],
+        'writes' => ['onboarding_post('],
+        'csrf'   => 'onboarding_post(',
+    ],
+    // Customer offboarding: administrators only (customer.offboard), then CSRF, before a legal hold, an export or a run.
+    'offboarding.php' => [
+        'gates'  => ['require_permission(\'customer.offboard\')'],
+        'writes' => ['offb_set_hold(', 'offb_export(', 'offb_run('],
+        'csrf'   => 'offb_set_hold(',
     ],
     // Security Center > Installation: administrators only (security.installation, a 403 for everyone else), then CSRF,
     // before an installation posture exception is recorded or withdrawn or the cached posture is recomputed.

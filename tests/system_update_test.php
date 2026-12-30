@@ -32,6 +32,7 @@ $tmp = sys_get_temp_dir() . '/opnmgr-selfupdate-' . getmypid();
 $made = ['users' => []];
 register_shutdown_function(function () use (&$made, $tmp) {
     foreach ($made['users'] as $u) { try { db()->prepare('DELETE FROM users WHERE id = ?')->execute([$u]); } catch (Throwable $e) {} }
+    if (isset($made['audit_from'])) { try { db()->prepare("DELETE FROM audit_log WHERE id > ? AND action LIKE 'system.update.%'")->execute([$made['audit_from']]); } catch (Throwable $e) {} }
     exec('chmod -R u+w ' . escapeshellarg($tmp) . ' 2>/dev/null; rm -rf ' . escapeshellarg($tmp));
 });
 
@@ -306,7 +307,12 @@ function run_update(array $fail = [], array $over = []): array {
         // phase => result array, or null (the check could not run)
         $ops['php_security'] = function (string $phase) use (&$calls, $over) { $calls[] = 'php:' . $phase; return $over['php'][$phase] ?? null; };
     }
-    $ok = sysupdate_run($ops, function ($step, $msg, $status) use (&$events) { $events[] = [$step, $msg, $status]; });
+    if (!empty($over['audited'])) {
+        $ops['commit'] = fn() => 'old1234';
+        $ops['version'] = function () use (&$calls) { return in_array('sync', $calls, true) ? '9.9.9' : '9.9.8'; };
+    }
+    $run = !empty($over['audited']) ? 'sysupdate_run_audited' : 'sysupdate_run';
+    $ok = $run($ops, function ($step, $msg, $status) use (&$events) { $events[] = [$step, $msg, $status]; });
     $last = end($events);
     return ['ok' => $ok, 'calls' => $calls, 'events' => $events, 'done' => $last,
             'statuses' => array_column($events, 2, 0)];
@@ -424,7 +430,39 @@ T::ok(!str_contains($r['body'], 'Current Version'), 'page: logged out is refused
 T::eq('', $sudoLog(), 'no request above ran sudo or mysqldump');
 
 $src = (string)file_get_contents(TEST_ROOT . '/api/system_update_stream.php');
-T::ok(str_contains($src, "escapeshellarg(\$verb)") && str_contains($src, 'sysupdate_run('), 'the stream runs only fixed wrapper verbs through sysupdate_run');
-T::ok((bool)preg_match('/requireAdmin\(\);.*csrf_verify\(.*sysupdate_run\(/s', $src), 'admin check and CSRF check come before any step');
+T::ok(str_contains($src, "escapeshellarg(\$verb)") && str_contains($src, 'sysupdate_run_audited('), 'the stream runs only fixed wrapper verbs through sysupdate_run_audited');
+T::ok((bool)preg_match('/requireAdmin\(\);.*csrf_verify\(.*\nsysupdate_run_audited\(/s', $src), 'admin check and CSRF check come before any step');
+
+// ===========================================================================
+T::group('Update: audit trail (3.150.0)');
+// Before 3.150.0 a manager update wrote no audit row. Now the start and the result are recorded with the administrator,
+// the version and commit before, and after.
+$_SESSION = ['user_id' => $admin['user_id'], 'username' => $admin['username'], 'role' => 'admin'];
+$auditMax = (int)db()->query('SELECT COALESCE(MAX(id), 0) FROM audit_log')->fetchColumn();
+$made['audit_from'] = $auditMax;
+$auditRows = function () use (&$auditMax): array {
+    $q = db()->prepare("SELECT action, user_id, success, message, metadata FROM audit_log WHERE id > ? AND action LIKE 'system.update.%' ORDER BY id");
+    $q->execute([$auditMax]);
+    $rows = $q->fetchAll(PDO::FETCH_ASSOC);
+    $auditMax = (int)db()->query('SELECT COALESCE(MAX(id), 0) FROM audit_log')->fetchColumn();
+    return $rows;
+};
+$r = run_update([], ['audited' => true]);
+$rows = $auditRows();
+T::eq(['system.update.start', 'system.update.result'], array_column($rows, 'action'), 'a completed update writes system.update.start then system.update.result');
+T::ok((int)$rows[0]['user_id'] === $admin['user_id'] && (int)$rows[1]['user_id'] === $admin['user_id'], 'both with the administrator who ran it');
+$m0 = json_decode((string)$rows[0]['metadata'], true);
+$m1 = json_decode((string)$rows[1]['metadata'], true);
+T::ok(($m0['from_version'] ?? '') === '9.9.8' && ($m0['from_commit'] ?? '') === 'old1234', 'the start records the version and commit it ran before');
+T::ok($r['ok'] && (int)$rows[1]['success'] === 1 && ($m1['to_version'] ?? '') === '9.9.9' && ($m1['to_commit'] ?? '') === 'abc1234'
+      && ($m1['from_version'] ?? '') === '9.9.8' && str_contains((string)$rows[1]['message'], 'from v9.9.8 to v9.9.9'),
+      'the result records success, from and to version and the new commit');
+T::ok(in_array(['done', $r['done'][1], 'done'], $r['events'], true), 'the progress events reach the page unchanged');
+$r = run_update(['sync'], ['audited' => true]);
+$rows = $auditRows();
+$m1 = json_decode((string)($rows[1]['metadata'] ?? ''), true);
+T::ok(!$r['ok'] && count($rows) === 2 && (int)$rows[1]['success'] === 0 && ($m1['failed_step'] ?? '') === 'sync' && ($m1['to_commit'] ?? 'x') === '',
+      'a failed update is recorded as failed, with the step that failed and no new commit');
+$_SESSION = [];
 
 exit(T::summary());

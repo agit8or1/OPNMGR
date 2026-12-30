@@ -1036,6 +1036,12 @@ CREATE TABLE IF NOT EXISTS `customers` (
   `maintenance_window_days` varchar(32) DEFAULT NULL COMMENT 'Comma-separated day numbers, 0=Sunday',
   `window_auto_update` tinyint(1) DEFAULT NULL COMMENT 'Install available updates automatically in the maintenance window (NULL = off)',
   `window_auto_reboot` tinyint(1) DEFAULT NULL COMMENT 'Reboot in the window when an automatic update requires it (NULL = no)',
+  `legal_hold` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Blocks deletion of the customer, its firewalls and backups',
+  `legal_hold_reason` varchar(255) DEFAULT NULL,
+  `legal_hold_set_by` varchar(64) DEFAULT NULL,
+  `legal_hold_set_at` datetime DEFAULT NULL,
+  `offboarded_at` datetime DEFAULT NULL COMMENT 'Set by the offboarding workflow; history is kept',
+  `offboarded_by` varchar(64) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `name` (`name`),
   KEY `idx_customers_name` (`name`),
@@ -1987,6 +1993,8 @@ CREATE TABLE IF NOT EXISTS `firewalls` (
   `vulns_checked_at` datetime DEFAULT NULL,
   `window_auto_update` tinyint(1) DEFAULT NULL COMMENT 'NULL = inherit from the site, then the customer',
   `window_auto_reboot` tinyint(1) DEFAULT NULL COMMENT 'NULL = inherit from the site, then the customer',
+  `agent_disabled_at` datetime DEFAULT NULL COMMENT 'Agent requests are refused (offboarding); NULL = enabled',
+  `agent_disabled_reason` varchar(255) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `hardware_id` (`hardware_id`),
   UNIQUE KEY `uuid` (`uuid`),
@@ -2427,6 +2435,99 @@ CREATE TABLE IF NOT EXISTS `manager_instance_lease` (
   `renewed_at` datetime NOT NULL,
   `expires_at` datetime NOT NULL,
   PRIMARY KEY (`lease_name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `offboarding_runs` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `customer_id` int(11) NOT NULL COMMENT 'Kept after the customer row is gone, for the record',
+  `customer_name` varchar(255) NOT NULL,
+  `reason` varchar(500) NOT NULL,
+  `status` enum('completed','partial') NOT NULL,
+  `receipt_json` mediumtext NOT NULL COMMENT 'Every step and its result; no secrets',
+  `run_by_user_id` int(11) DEFAULT NULL,
+  `run_by_username` varchar(64) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_offb_customer` (`customer_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `onboarding_batches` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `source` enum('csv','inventory') NOT NULL,
+  `content_sha256` char(64) NOT NULL,
+  `filename` varchar(255) DEFAULT NULL COMMENT 'Label only; never used as a path',
+  `status` enum('draft','applied','cancelled','rolled_back') NOT NULL DEFAULT 'draft',
+  `row_count` int(11) NOT NULL DEFAULT 0,
+  `blueprint_id` int(11) DEFAULT NULL,
+  `summary_json` text DEFAULT NULL,
+  `created_by_user_id` int(11) DEFAULT NULL,
+  `created_by_username` varchar(64) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `applied_at` datetime DEFAULT NULL,
+  `applied_by` varchar(64) DEFAULT NULL,
+  `cancelled_at` datetime DEFAULT NULL,
+  `cancelled_by` varchar(64) DEFAULT NULL,
+  `cancel_reason` varchar(255) DEFAULT NULL,
+  `rolled_back_at` datetime DEFAULT NULL,
+  `rolled_back_by` varchar(64) DEFAULT NULL,
+  `rollback_json` mediumtext DEFAULT NULL COMMENT 'What the rollback undid and what it kept, with reasons',
+  PRIMARY KEY (`id`),
+  KEY `idx_ob_hash` (`content_sha256`),
+  KEY `idx_ob_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `onboarding_blueprints` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `name` varchar(100) NOT NULL,
+  `customer_id` int(11) DEFAULT NULL COMMENT 'NULL = usable for every customer (unrestricted staff only)',
+  `description` varchar(255) NOT NULL DEFAULT '',
+  `addressing` varchar(100) DEFAULT NULL COMMENT 'LAN subnet template, e.g. 10.20.{site_index}.0/24',
+  `exceptions_json` text DEFAULT NULL COMMENT 'Service exceptions: [{name, protocol, port, source}]',
+  `created_by_username` varchar(64) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NULL DEFAULT NULL ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_ob_blueprint` (`customer_id`,`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `onboarding_rows` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `batch_id` int(11) NOT NULL,
+  `line_no` int(11) NOT NULL,
+  `input_json` text NOT NULL COMMENT 'The validated input fields (no credential columns are ever accepted)',
+  `customer_name` varchar(255) DEFAULT NULL,
+  `customer_id` int(11) DEFAULT NULL,
+  `customer_created` tinyint(1) NOT NULL DEFAULT 0 COMMENT '1 when this batch created the customer',
+  `site_name` varchar(255) DEFAULT NULL,
+  `site_id` int(11) DEFAULT NULL,
+  `site_created` tinyint(1) NOT NULL DEFAULT 0 COMMENT '1 when this batch created the site',
+  `firewall_id` int(11) DEFAULT NULL,
+  `identity` varchar(160) DEFAULT NULL COMMENT 'Durable identity used for deduplication (hw:, fw:, host:)',
+  `group_id` int(11) DEFAULT NULL,
+  `group_added` tinyint(1) NOT NULL DEFAULT 0 COMMENT '1 when this batch added the firewall to the group',
+  `assignment_made` tinyint(1) NOT NULL DEFAULT 0 COMMENT '1 when this batch assigned the firewall',
+  `previous_customer_id` int(11) DEFAULT NULL,
+  `previous_site_id` int(11) DEFAULT NULL,
+  `timezone` varchar(64) DEFAULT NULL,
+  `lan_subnet` varchar(43) DEFAULT NULL,
+  `circuit_json` text DEFAULT NULL,
+  `status` enum('valid','invalid','duplicate','conflict','applied','unchanged','cancelled','rolled_back') NOT NULL DEFAULT 'valid',
+  `messages_json` text DEFAULT NULL,
+  `baseline_json` text DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_obr_batch` (`batch_id`),
+  KEY `idx_obr_firewall` (`firewall_id`),
+  KEY `idx_obr_customer` (`customer_id`),
+  CONSTRAINT `fk_obr_batch` FOREIGN KEY (`batch_id`) REFERENCES `onboarding_batches` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -4123,4 +4224,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0090_s
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0091_installation_posture.sql', '8e18854ec0bfb9b0a806b37cf995fabdbbc36f44eac47a3c0acf7cef12be2dff');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0092_retire_customer_portal.sql', 'ded5e14207c5b318c3df7bf890495cf07a40b0547402ab70b98bc3907b1baf4c');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0094_manager_recovery.sql', '1c3c74a3854c2e46e60aa6e678caa1164c8aca9c548070b2d244f620467660f9');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0095_onboarding_offboarding.sql', '1407a28f6c7c11ba87dfb00b3689ea02a08502c3c0310c1897912e790205de88');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

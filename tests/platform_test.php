@@ -252,8 +252,11 @@ T::ok(!isUpdateAvailable(PFSENSE_AGENT_VERSION, latestAgentVersionFor(['platform
 $probe = platform_adapter('pfsense')->buildAction('agent_install_verify', []);
 T::ok(str_contains($probe, '/usr/local/opnmgr/opnmgr_collect.php') && !str_contains($probe, 'opnmgr_health.php'),
     'the pfSense install probe checks the files the installer writes (it reported opnmgr_health.php MISSING)');
-$tau = (string)file_get_contents(TEST_ROOT . '/api/trigger_agent_update.php');
-T::ok(strpos($tau, "'pfsense-agent'") !== false && strpos($tau, 'install_opnmgr_agent_pfsense.sh') !== false
+// 3.150.0: the firewall page and bulk operations share agent_manual_update_queue() (inc/agent_update.php).
+$tauSrc = (string)file_get_contents(TEST_ROOT . '/inc/agent_update.php');
+$tau = substr($tauSrc, (int)strpos($tauSrc, 'function agent_manual_update_queue'));
+T::ok(str_contains((string)file_get_contents(TEST_ROOT . '/api/trigger_agent_update.php'), 'agent_manual_update_queue(')
+    && strpos($tau, "'pfsense-agent'") !== false && strpos($tau, 'install_opnmgr_agent_pfsense.sh') !== false
     && strpos($tau, "'pfsense-agent'") < strpos($tau, 'latest_agent_artifact()'), 'Update agent on pfSense queues the pfSense installer, never the OPNsense plugin update');
 
 

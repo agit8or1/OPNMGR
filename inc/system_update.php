@@ -195,6 +195,57 @@ if (!function_exists('sysupdate_run')) {
     }
 }
 
+if (!function_exists('sysupdate_run_audited')) {
+    /**
+     * sysupdate_run() with an audit trail (3.150.0): system.update.start before the first step and system.update.result
+     * after the last, each with the administrator (from the session), the version and commit the manager ran before,
+     * and on the result the version and commit it runs now, the step that failed and the final message. Before 3.150.0
+     * a manager update wrote no audit row.
+     *
+     * Extra optional operation: commit(): string, the deployed commit before the update (the COMMIT file).
+     */
+    function sysupdate_run_audited(array $ops, callable $emit): bool {
+        require_once __DIR__ . '/audit.php';
+        $from = ['from_version' => (string)($ops['version'])(), 'from_commit' => isset($ops['commit']) ? (string)($ops['commit'])() : ''];
+        audit_log('system.update.start', [
+            'object_type' => 'manager',
+            'message'     => sprintf('Manager update started from v%s%s', $from['from_version'],
+                                     $from['from_commit'] !== '' ? ' (' . $from['from_commit'] . ')' : ''),
+            'metadata'    => $from,
+        ]);
+
+        $toCommit = '';
+        $writeCommit = $ops['write_commit'];
+        $ops['write_commit'] = function (string $sha) use ($writeCommit, &$toCommit): bool {
+            $toCommit = $sha;
+            return (bool)$writeCommit($sha);
+        };
+        $failedStep = '';
+        $final = '';
+        $ok = sysupdate_run($ops, function (string $step, string $message, string $status) use ($emit, &$failedStep, &$final): void {
+            if ($status === 'error' && $step !== 'done' && $failedStep === '') {
+                $failedStep = $step;
+            }
+            if ($step === 'done') {
+                $final = $message;
+            }
+            $emit($step, $message, $status);
+        });
+
+        $to = (string)($ops['version'])();
+        audit_log('system.update.result', [
+            'object_type' => 'manager',
+            'success'     => $ok,
+            'message'     => $ok
+                ? sprintf('Manager updated from v%s to v%s%s', $from['from_version'], $to, $toCommit !== '' ? ' (' . $toCommit . ')' : '')
+                : sprintf('Manager update from v%s failed%s', $from['from_version'], $failedStep !== '' ? ' at ' . $failedStep : ''),
+            'metadata'    => $from + ['to_version' => $to, 'to_commit' => $toCommit, 'failed_step' => $failedStep,
+                                      'result' => substr($final, 0, 300)],
+        ]);
+        return $ok;
+    }
+}
+
 if (!function_exists('sysupdate_php_gate')) {
     /**
      * One PHP security gate of the update. $check(phase) returns the checker's result (array), or null when the check

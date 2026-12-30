@@ -7,51 +7,51 @@
     "indicators": {
         "development": {
             "percent": 99,
-            "credit": 17175,
-            "max": 17200
+            "credit": 17375,
+            "max": 17400
         },
         "testing": {
-            "percent": 83,
-            "credit": 14325,
-            "max": 17200
+            "percent": 82,
+            "credit": 14425,
+            "max": 17400
         },
         "readiness": {
-            "percent": 68,
+            "percent": 67,
             "credit": 11700,
-            "max": 17200
+            "max": 17400
         },
         "rounding": "down"
     },
     "scope": {
-        "current": 172,
+        "current": 174,
         "future": 2,
         "validation": 3,
-        "tracked": 177
+        "tracked": 179
     },
     "stages": {
         "ready": 117,
         "validated": 7,
-        "tested": 45,
+        "tested": 47,
         "untested": 2,
         "in_development": 1,
         "not_started": 0
     },
     "development": {
-        "complete": 171,
+        "complete": 173,
         "substantial": 1,
         "partial": 0,
         "early": 0,
         "none": 0
     },
     "testLevels": {
-        "integration": 155,
+        "integration": 157,
         "unit": 15,
         "none": 2
     },
     "validations": {
         "production": 113,
         "lab": 11,
-        "none": 48
+        "none": 50
     },
     "method": {
         "development": {
@@ -316,15 +316,15 @@
         {
             "id": "msp",
             "title": "MSP customer and site management",
-            "current": 5,
+            "current": 7,
             "future": 1,
             "development": 100,
-            "testing": 100,
-            "readiness": 80,
+            "testing": 85,
+            "readiness": 57,
             "stages": {
                 "ready": 4,
                 "validated": 1,
-                "tested": 0,
+                "tested": 2,
                 "untested": 0,
                 "in_development": 0,
                 "not_started": 0
@@ -2375,6 +2375,28 @@
             "id": "testing.readonly_slice",
             "category": "testing",
             "title": "End-to-end read-only slice (OPNsense and pfSense fixtures)",
+            "scope": "current",
+            "development": "complete",
+            "testLevel": "integration",
+            "validation": "none",
+            "readiness": "not_ready",
+            "stage": "tested"
+        },
+        {
+            "id": "msp.onboarding",
+            "category": "msp",
+            "title": "Guided onboarding wizard",
+            "scope": "current",
+            "development": "complete",
+            "testLevel": "integration",
+            "validation": "none",
+            "readiness": "not_ready",
+            "stage": "tested"
+        },
+        {
+            "id": "msp.offboarding",
+            "category": "msp",
+            "title": "Customer handover and offboarding",
             "scope": "current",
             "development": "complete",
             "testLevel": "integration",

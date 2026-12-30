@@ -15,8 +15,12 @@ All notable changes to OPNManager are documented here.
 ### Security
 - Every request re-reads the signed-in role and ends any non-staff session. Sign-in, single sign-on and API tokens refuse retired and unknown roles with the generic error; an unknown session role gets no capabilities (it used to fall back to read-only). Old portal URLs answer 404.
 
+- Manual agent updates (firewall page and Bulk operations) follow the agent rollout stage; outside it only an administrator can override, with an audited reason. Technicians can update within the stage on firewalls in their scope. Bulk agent updates on pfSense use the pfSense installer.
+- The audit log also records refusals by administrator-only pages, refused enrolment tokens (reason and source address only) and each manager update.
+
 ### Added
 - Security Center > Installation (administrators only): 36 read-only health checks of this manager, unknown where a fact cannot be observed, scoped exceptions with owner and expiry (migration 0091), redacted JSON export and print view. Nothing is sent anywhere.
+- Onboarding and offboarding: Fleet > Onboarding (CSV or unassigned firewalls; dry run with validation, conflict flags, access and blueprint previews and a first-day report; apply, cancel, roll back; credential columns refused) and Fleet > Offboarding (administrators: dependency preview, legal hold, consented export without secrets, one confirmed run that drains queued work, revokes tokens, links, integrations and mappings and disables agent access; receipt and audit entry). Migration 0095.
 - Public security evidence: `security/trust-v1.json` and docs/OUTBOUND_CONNECTIONS.md, SECURITY_EVIDENCE.md, SECURITY_ARCHITECTURE.md, UPDATE_TRUST.md, HARDENING.md, SECURITY_CLAIMS.md, RELEASE_VERIFICATION.md. CI checks evidence drift, new external hosts and security-relevant changes without a trust review.
 - Releases also carry a source archive, a CycloneDX SBOM per archive and, on published releases, build-provenance and SBOM attestations.
 - Provider registry (provider-contract/1) for the OPNsense and pfSense agents: unknown or conflicting families, actions outside the contract and agents too old for an action are refused at queueing and at check-in. Per-action capability matrix (Capabilities page, firewall card, `GET /api/v1/capabilities`, docs/CAPABILITY_MATRIX.md) for OPNsense, pfSense CE and pfSense Plus separately. Normalised configuration snapshot from stored backups, labelled with backup time. The rules viewer explains each rule's position.
