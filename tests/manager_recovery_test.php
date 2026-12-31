@@ -191,7 +191,7 @@ T::ok($ok && str_contains($err, 'truncated'), 'truncated: refused (' . $err . ')
 [$ok, $err] = $corrupt('trail', $blob . 'X');
 T::ok($ok && str_contains($err, 'after the final'), 'trailing data: refused');
 $hdr = offhost_read_header("{$tmp}/multi.sealed");
-$tampered = str_replace('"app_version":"' . APP_VERSION . '"', '"app_version":"' . strrev(APP_VERSION) . '"', $blob);
+$tampered = str_replace('"app_version":"' . APP_VERSION . '"', '"app_version":"' . str_repeat('9', strlen(APP_VERSION)) . '"', $blob);   // not strrev(): 3.151.3 is a palindrome
 [$ok, $err] = $corrupt('hdr', $tampered);
 T::ok($tampered !== $blob && $ok, 'a changed header (same length) fails authentication');
 [$ok, $err] = $corrupt('magic', 'NOTACOPY' . substr($blob, 8));
