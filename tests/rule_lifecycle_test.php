@@ -283,6 +283,56 @@ T::ok(rlc_observe_firewall($fwA)['back'] === 1 && rlc_meta_get($r['id'])['status
 T::ok(count(rlc_deployment_history($fwA, $M('2'))) === 0, 'planner history is read from rule editor deployments (none yet)');
 
 // ---------------------------------------------------------------------------------------------------------------------
+T::group('OPNsense: one rule in both sections under the same uuid');
+// As an upgrade leaves it: rule 2 is in the current rules and, with another description, in the old <filter> section.
+$oldCopy = '<rule uuid="' . $M('2') . '"><type>pass</type><interface>lan</interface><ipprotocol>inet</ipprotocol><source><any/></source><destination><any/></destination><descr>Web servers, old copy</descr></rule>';
+$BOTH = str_replace("</filter>", $oldCopy . '</filter>', $XML);
+$CUR = '~<rule uuid="2f8b1d44-6b40-4c1f-8b3d-0000000000c2">(?:(?!</rule>).)*<description>.*?</rule>~s';
+$fwD = rl_fw($BOTH, $CUST['A']);
+$di = rlc_load_inventory($fwD)['inventory'];
+T::ok(rlc_in_both_sections($di, 'filter', $M('2')) && !rlc_in_both_sections($di, 'filter', $M('3')) && count($di) === count($inv['inventory']) + 1
+      && rlc_inventory_rule($di, 'filter', $M('2'))['label'] === 'Web servers' && rlc_inventory_rule($di, 'filter', $M('2'), 'legacy')['label'] === 'Web servers, old copy',
+      'both copies are in the inventory; without a section, the current one is meant');
+$dm = rlc_meta_save($fwD, 'filter', $M('2'), $base);
+$dl = rlc_meta_save($fwD, 'filter', $M('2'), ['justification' => 'Left by the upgrade'] + $base, 'legacy');
+T::ok($dm['ok'] && $dl['ok'] && $dm['id'] !== $dl['id'] && rlc_meta_get($dm['id'])['rule_label'] === 'Web servers' && rlc_meta_get($dl['id'])['rule_label'] === 'Web servers, old copy',
+      'each copy has its own record, describing that copy');
+T::ok(rlc_meta_save($fwD, 'filter', $M('2'), $base)['id'] === $dm['id'] && rlc_meta_get($dl['id'])['justification'] === 'Left by the upgrade', 'saving one leaves the other alone');
+db()->prepare("INSERT INTO rule_usage_intervals (firewall_id, rule_key, period_start, period_end, packets, evidence, last_hit_at)
+               VALUES (?, ?, '2026-01-01 10:00:00', '2026-01-01 12:00:00', 7, 'exact', '2026-01-01 11:45:00')")->execute([$fwD, rule_usage_key(['native_id' => $M('2')])]);
+T::ok(rlc_last_use($fwD, 'filter', $M('2'), 'mvc')['evidence'] && !rlc_last_use($fwD, 'filter', $M('2'), 'legacy')['evidence'], 'the counters are the current copy\'s last use, never the old copy\'s');
+$pgL = call_endpoint('rule_lifecycle.php', ['method' => 'GET', 'session' => $U['techA'], 'get' => ['view' => 'rule', 'id' => $fwD, 'kind' => 'filter', 'ref' => $M('2'), 'section' => 'legacy']]);
+$pgM = call_endpoint('rule_lifecycle.php', ['method' => 'GET', 'session' => $U['techA'], 'get' => ['view' => 'rule', 'id' => $fwD, 'kind' => 'filter', 'ref' => $M('2')]]);
+T::ok($pgL['status'] === 200 && str_contains($pgL['body'], 'Left by the upgrade') && str_contains($pgL['body'], 'Two copies') && str_contains($pgL['body'], 'name="section" value="legacy"')
+      && $pgM['status'] === 200 && !str_contains($pgM['body'], 'Left by the upgrade') && str_contains($pgM['body'], 'name="section" value="mvc"'), 'the page shows the chosen copy, says there are two, and saves to the one shown');
+$ps = call_endpoint('rule_lifecycle.php', ['session' => $U['techA'], 'post' => ['csrf' => str_repeat('k', 64), 'action' => 'save_meta', 'view' => 'rule', 'id' => $fwD, 'kind' => 'filter', 'ref' => $M('2'),
+                                                                                'section' => 'legacy', 'justification' => 'Edited on the page'] + $base]);
+T::ok(str_contains($ps['body'], 'Rule record saved') && rlc_meta_get($dl['id'])['justification'] === 'Edited on the page' && rlc_meta_get($dm['id'])['justification'] === $base['justification'], 'the form edits only that copy\'s record');
+$rvD = call_endpoint('rules.php', ['method' => 'GET', 'session' => $U['admin'], 'get' => ['id' => $fwD]]);
+T::ok(str_contains($rvD['body'], 'Edited on the page') && str_contains($rvD['body'], $base['justification']) && str_contains($rvD['body'], 'section=legacy'), 'the rule viewer shows each copy with its own record');
+rl_backup($fwD, str_replace('Web servers, old copy', 'Web servers, old copy edited', $BOTH), time() - 60);
+$c0 = fn(int $id, string $e) => rl_count('SELECT COUNT(*) FROM rule_metadata_history WHERE metadata_id = ? AND event = ?', [$id, $e]);
+T::ok(rlc_observe_firewall($fwD)['changed'] === 1 && $c0($dl['id'], 'observed_change') === 1 && $c0($dm['id'], 'observed_change') === 0, 'a change to the old copy is history of its record only');
+$vw = fn(string $x) => rules_viewer_build($x);
+T::ok(rla_digest($vw($BOTH), 0) !== rla_digest($vw(str_replace('<description>Web servers</description>', '<description>Changed</description>', $BOTH)), 0)
+      && rla_digest($vw($BOTH), 0) !== rla_digest($vw(str_replace('Web servers, old copy', 'Changed', $BOTH)), 0), 'temporary access notices a change to either copy');
+rl_backup($fwD, $XML, time() - 50);
+T::ok(rlc_observe_firewall($fwD)['missing'] === 1 && rlc_meta_get($dl['id'])['status'] === 'missing' && rlc_meta_get($dm['id'])['status'] === 'active', 'the old copy removed: its record is missing, the other stays active');
+rlc_meta_archive($dm['id']);
+// Only the old copy has a record. Removing that copy must not hand its record to the current one; an upgrade that moves the rule must.
+$OLD = (string)preg_replace($CUR, '', $BOTH);
+foreach ([[$BOTH, 'missing', 'legacy', 'one of two copies removed: the record does not jump to the other copy'],
+          [$OLD, 'active', 'mvc', 'the rule moved from the old section to the current one: its record follows']] as [$first, $status, $section, $what]) {
+    $fwM = rl_fw($first, $CUST['A']);
+    $mv = rlc_meta_save($fwM, 'filter', $M('2'), $base, 'legacy');
+    rl_backup($fwM, $XML, time() - 60);
+    rlc_observe_firewall($fwM);
+    $now = $mv['ok'] ? rlc_meta_get($mv['id']) : [];
+    T::ok(($now['status'] ?? '') === $status && $now['section'] === $section && $c0($mv['id'], 'observed_moved') === ($status === 'active' ? 1 : 0), $what);
+}
+T::ok(isset(rlc_export_data($CUST['A'])['records'][0]['section']), 'the evidence export names the section');
+
+// ---------------------------------------------------------------------------------------------------------------------
 T::group('Recertification: reminder once, mutes, escalation, delegation');
 $now = time();
 db()->prepare('UPDATE rule_metadata SET review_due_on = ? WHERE id = ?')->execute([date('Y-m-d', $now + 3 * 86400), $r['id']]);

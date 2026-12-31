@@ -1,5 +1,16 @@
 [
     {
+        "version": "3.151.4",
+        "date": "2026-12-31",
+        "type": "patch",
+        "title": "Rule records for rules in both sections",
+        "changes": [
+            "FIXED: Rule records (owner, justification, review date) keep one record per copy for an OPNsense rule that is in both the current and the old rules section under the same ID. Before, the two copies shared one record that described only one of them. The record page says which copy it shows and links to the other.",
+            "FIXED: Temporary access notices a change to either copy of such a rule when it checks that the firewall did not change meanwhile. Before, a change to one of the copies went unnoticed.",
+            "FIXED: The agent rollout command no longer lists pfSense firewalls as due for the OPNsense agent, or counts them in the audit log. They were never offered it."
+        ]
+    },
+    {
         "version": "3.151.3",
         "date": "2026-12-31",
         "type": "patch",

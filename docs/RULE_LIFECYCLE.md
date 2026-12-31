@@ -2,7 +2,7 @@
 
 Phase 2 item 10 of the multi-vendor programme (docs/IMPLEMENTATION_LEDGER.md). Code: `inc/rule_lifecycle.php`,
 `inc/rule_access.php`, `rule_lifecycle.php` (page), the Ownership column of `rules.php`, `cron/rule_lifecycle.php`,
-migration `0097_rule_lifecycle.sql`. Tests: `tests/rule_lifecycle_test.php` (CI). Nothing here has run against a real
+migrations `0097_rule_lifecycle.sql` and `0100_rule_metadata_section.sql`. Tests: `tests/rule_lifecycle_test.php` (CI). Nothing here has run against a real
 firewall yet: the temporary access pipeline is exercised with a simulated agent only.
 
 ## Rule records
@@ -11,6 +11,11 @@ A record belongs to one ordinary filter or NAT rule (port forward, outbound NAT,
 the rule's native identity: the OPNsense `uuid`, or the pfSense `tracker` written `tracker:N`. Never the position, so a
 record follows its rule when rules are reordered. A rule without either (some legacy NAT rules) shows "no identity" and
 cannot carry a record.
+
+An OPNsense upgrade can leave one rule in both the current rules and the old `<filter>` section under the same uuid. They
+are two rules, so each copy has its own record (the section is part of the key) and the record page says which copy it is
+about and links to the other. When a later backup has the rule in the other section only, and it was not there before, the
+rule was moved and its record follows; when both copies existed and one was removed, that copy's record is marked missing.
 
 | Field | Notes |
 |---|---|
@@ -29,7 +34,9 @@ configuration backups compared once per backup by the scheduler (changed, missin
 
 **Last observed use** comes from the rule usage counters of the rule's own identity on that firewall
 ([RULE_ANALYSIS.md](RULE_ANALYSIS.md)). It shows "No evidence" for NAT rules (they have no counters of their own) and until
-an agent that reports counters is installed; OPNsense agent 1.9.10 and pfSense agent 1.0.9 do. Nothing is inferred from the absence of evidence.
+an agent that reports counters is installed; OPNsense agent 1.9.10 and pfSense agent 1.0.9 do. The old copy of
+a rule that is in both OPNsense sections shows "No evidence", because OPNsense counts by uuid for the current copy only.
+Nothing is inferred from the absence of evidence.
 
 ## Recertification
 

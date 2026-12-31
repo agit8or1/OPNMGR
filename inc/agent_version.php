@@ -61,11 +61,15 @@ function isUpdateAvailable($current_version, ?string $latest = null) {
     return compareVersions($current_version, $latest ?? LATEST_AGENT_VERSION) < 0;
 }
 
+/** Whether this firewall runs the pfSense agent, not the OPNsense plugin. */
+function usesPfsenseAgent(?array $firewall): bool {
+    return ($firewall['agent_flavor'] ?? '') === 'pfsense-agent' || ($firewall['platform_family'] ?? '') === 'pfsense';
+}
+
 /**
  * The newest agent for this firewall's platform (3.138.1): the pfSense agent has its own version line
  * (PFSENSE_AGENT_VERSION); comparing it with the OPNsense plugin's showed "1.9.8 available" on the first pfSense.
  */
 function latestAgentVersionFor(?array $firewall): string {
-    $pf = ($firewall['agent_flavor'] ?? '') === 'pfsense-agent' || ($firewall['platform_family'] ?? '') === 'pfsense';
-    return $pf && defined('PFSENSE_AGENT_VERSION') ? PFSENSE_AGENT_VERSION : LATEST_AGENT_VERSION;
+    return usesPfsenseAgent($firewall) && defined('PFSENSE_AGENT_VERSION') ? PFSENSE_AGENT_VERSION : LATEST_AGENT_VERSION;
 }

@@ -30,6 +30,7 @@ $fid = (int)($src['id'] ?? 0);
 if ($fid) { require_firewall_scope($fid); }
 $kind = $str('kind', 20);
 $ref = $str('ref', 80);
+$sec = isset(RLC_SECTIONS[$str('section', 8)]) ? $str('section', 8) : null;   // which copy of a rule that is in both OPNsense sections
 $notFound = function (): void {
     http_response_code(404);
     exit('Not found');
@@ -79,7 +80,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif (!csrf_verify($_POST['csrf'] ?? '')) {
         $errors[] = 'Invalid CSRF token. Reload the page and try again.';
     } elseif ($action === 'save_meta') {
-        $done(rlc_meta_save($fid, $kind, $ref, $_POST), 'Rule record saved.');
+        $done(rlc_meta_save($fid, $kind, $ref, $_POST, $sec), 'Rule record saved.');
     } elseif ($action === 'renew') {
         $done(rlc_meta_renew($metaId, $str('expires_on', 10), $str('renewal_note', 500)), 'Renewed.');
     } elseif ($action === 'archive') {
@@ -116,14 +117,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // What the chosen view shows, resolved before any output so a missing or out-of-scope object is a plain 404.
 $fw = $meta = $obs = $g = null;
+$both = false;   // the rule is in both OPNsense sections
 $inv = ['ok' => false, 'error' => '', 'inventory' => [], 'backup_id' => 0, 'view' => []];
 if ($view === 'rule') {
     $fw = $fid ? rlc_firewall($fid) : null;
     if (!$fw || !isset(RLC_KINDS[$kind]) || !rlc_valid_ref($ref)) { $notFound(); }
-    $meta = rlc_meta_find($fid, $kind, $ref);
     $inv = rlc_load_inventory($fid);
-    $obs = $inv['inventory'][$kind . '|' . $ref] ?? null;
+    $obs = rlc_inventory_rule($inv['inventory'], $kind, $ref, $sec);
+    $meta = rlc_meta_find($fid, $kind, $ref, $sec ?? $obs['section'] ?? null);
     if (!$meta && !$obs) { $notFound(); }
+    $sec = $obs['section'] ?? $meta['section'];
+    $both = rlc_in_both_sections($inv['inventory'], $kind, $ref);
 } elseif ($view === 'request') {
     $fw = $fid ? platform_firewall($fid) : null;
     if (!$fw) { $notFound(); }
@@ -187,7 +191,7 @@ include __DIR__ . '/inc/header.php';
 </ul></nav>
 
 <?php if ($view === 'rule'):
-    $use = rlc_last_use($fid, $kind, $ref);
+    $use = rlc_last_use($fid, $kind, $ref, $sec);
     $owners = $canMeta ? rlc_staff_options($fid) : [];
     $tickets = $canMeta ? rlc_ticket_options($fid) : [];
     $v = fn(string $k) => $h($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_meta' && $errors ? ($_POST[$k] ?? '') : ($meta[$k] ?? ''));
@@ -196,8 +200,11 @@ include __DIR__ . '/inc/header.php';
 <div class="card card-body mb-3">
   <dl class="row mb-0 small">
     <dt class="col-sm-3">Rule</dt><dd class="col-sm-9"><?= $h($obs['label'] ?? $meta['rule_label'] ?? '') ?> <span class="text-muted font-monospace"><?= $h($ref) ?></span></dd>
+    <?php if ($both): $other = $sec === 'mvc' ? 'legacy' : 'mvc'; ?>
+    <dt class="col-sm-3">Two copies</dt><dd class="col-sm-9">This rule is in both rule sections of the firewall under one ID. This page is about the copy in the <strong><?= $h(RLC_SECTIONS[$sec]) ?></strong>; <a href="/rule_lifecycle.php?<?= $h(http_build_query(['view' => 'rule', 'id' => $fid, 'kind' => $kind, 'ref' => $ref, 'section' => $other])) ?>">see the copy in the <?= $h(RLC_SECTIONS[$other]) ?></a>. Each has its own record.</dd>
+    <?php endif; ?>
     <dt class="col-sm-3">In the newest backup</dt><dd class="col-sm-9"><?= $obs ? 'yes, backup #' . (int)$inv['backup_id'] . ', position ' . (int)$obs['position'] . ($obs['enabled'] ? '' : ' (disabled)') . ($obs['managed'] ? ' · managed by an OPNManager template' : '') : '<span class="badge text-bg-danger">not found</span>' ?></dd>
-    <dt class="col-sm-3">Last observed use</dt><dd class="col-sm-9"><?= $h($use['text']) ?><?= $use['evidence'] ? '' : ' <span class="text-muted">(rule hit counters are not collected yet)</span>' ?></dd>
+    <dt class="col-sm-3">Last observed use</dt><dd class="col-sm-9"><?= $h($use['text']) ?><?= $use['evidence'] ? '' : ' <span class="text-muted">(never read as unused)</span>' ?></dd>
     <?php if ($meta): ?>
     <dt class="col-sm-3">Record</dt><dd class="col-sm-9"><?= $statusBadge($meta['status']) ?> created by <?= $h($meta['created_by']) ?> <?= $h($meta['created_at']) ?><?= $meta['updated_at'] ? ', updated by ' . $h($meta['updated_by']) . ' ' . $h($meta['updated_at']) : '' ?></dd>
     <dt class="col-sm-3">Next review</dt><dd class="col-sm-9"><?= $dueBadge($meta['review_due_on']) ?> · expires <?= $dueBadge($meta['expires_on']) ?><?= $meta['renewed_at'] ? ' · renewed ' . $h($meta['renewed_at']) . ' by ' . $h($meta['renewed_by']) : '' ?></dd>
@@ -207,7 +214,7 @@ include __DIR__ . '/inc/header.php';
 <?php if ($canMeta): ?>
 <form method="post" action="/rule_lifecycle.php" class="card card-body mb-3" aria-label="Rule record">
   <?= $csrf ?><input type="hidden" name="action" value="save_meta"><input type="hidden" name="view" value="rule">
-  <input type="hidden" name="id" value="<?= $fid ?>"><input type="hidden" name="kind" value="<?= $h($kind) ?>"><input type="hidden" name="ref" value="<?= $h($ref) ?>">
+  <input type="hidden" name="id" value="<?= $fid ?>"><input type="hidden" name="kind" value="<?= $h($kind) ?>"><input type="hidden" name="ref" value="<?= $h($ref) ?>"><input type="hidden" name="section" value="<?= $h($sec) ?>">
   <div class="row g-3">
     <div class="col-md-4"><label class="form-label" for="rl-owner">Owner (staff)</label>
       <select class="form-select" id="rl-owner" name="owner_user_id" required><option value="">Choose</option>
@@ -238,7 +245,7 @@ include __DIR__ . '/inc/header.php';
 <div class="row g-3 mb-3">
   <form method="post" action="/rule_lifecycle.php" class="col-md-8" aria-label="Renew">
     <?= $csrf ?><input type="hidden" name="action" value="renew"><input type="hidden" name="meta" value="<?= (int)$meta['id'] ?>"><input type="hidden" name="view" value="rule">
-    <input type="hidden" name="id" value="<?= $fid ?>"><input type="hidden" name="kind" value="<?= $h($kind) ?>"><input type="hidden" name="ref" value="<?= $h($ref) ?>">
+    <input type="hidden" name="id" value="<?= $fid ?>"><input type="hidden" name="kind" value="<?= $h($kind) ?>"><input type="hidden" name="ref" value="<?= $h($ref) ?>"><input type="hidden" name="section" value="<?= $h($sec) ?>">
     <div class="input-group"><label class="input-group-text" for="rl-renew">Renew until</label><input class="form-control" type="date" id="rl-renew" name="expires_on" required>
       <label class="visually-hidden" for="rl-renew-note">Reason for renewal</label><input class="form-control" id="rl-renew-note" name="renewal_note" maxlength="500" placeholder="why" required>
       <button class="btn btn-outline-primary" type="submit">Renew</button></div>
@@ -261,7 +268,7 @@ include __DIR__ . '/inc/header.php';
 </div>
 <?php endif; ?>
 <h3 class="section-title">Planner deployments of this rule</h3>
-<?php $deps = rlc_deployment_history($fid, $ref); ?>
+<?php $deps = rlc_deployment_history($fid, $ref, $both ? $sec : null); ?>
 <?php if (!$deps): ?><p class="small text-muted">No rule editor deployment names this rule.</p><?php else: ?>
 <div class="table-responsive"><table class="table table-sm"><thead><tr><th scope="col">Deployment</th><th scope="col">Operation</th><th scope="col">Status</th><th scope="col">Planned by</th><th scope="col">Approved by</th><th scope="col">Created</th></tr></thead><tbody>
 <?php foreach ($deps as $d): ?><tr><td><a href="/policy_deploy.php?id=<?= (int)$d['id'] ?>">#<?= (int)$d['id'] ?></a></td><td><?= $h($d['operation']) ?></td><td><?= $h($d['status']) ?></td><td><?= $h($d['created_by']) ?></td><td><?= $h($d['approved_by'] ?? '—') ?></td><td><?= $h($d['created_at']) ?></td></tr><?php endforeach; ?>
@@ -285,7 +292,7 @@ include __DIR__ . '/inc/header.php';
     <td><?= $r['status'] === 'pending' ? $dueBadge($r['due_on']) : $h($r['due_on']) ?></td>
     <td><?= $h($r['customer_name'] ?? '—') ?></td>
     <td><?= $h($r['hostname']) ?></td>
-    <td><a href="/rule_lifecycle.php?<?= $h(http_build_query(['view' => 'rule', 'id' => $r['firewall_id'], 'kind' => $r['rule_kind'], 'ref' => $r['rule_ref']])) ?>"><?= $h($r['rule_label'] ?: $r['rule_ref']) ?></a></td>
+    <td><a href="/rule_lifecycle.php?<?= $h(http_build_query(['view' => 'rule', 'id' => $r['firewall_id'], 'kind' => $r['rule_kind'], 'ref' => $r['rule_ref'], 'section' => $r['section']])) ?>"><?= $h($r['rule_label'] ?: $r['rule_ref']) ?></a><?= $h(rlc_section_note($r)) ?></td>
     <td><?= $h($r['reason']) ?><?= $r['escalated_at'] ? ' <span class="badge text-bg-danger">escalated</span>' : '' ?></td>
     <td><?= $h($r['delegate_name'] ?? $r['owner_name'] ?? '—') ?><?= $r['delegate_name'] ? ' <span class="text-muted">(delegated)</span>' : '' ?></td>
     <td><?= $statusBadge($r['status']) ?></td>
@@ -405,7 +412,7 @@ include __DIR__ . '/inc/header.php';
 <div class="table-responsive"><table class="table table-sm"><thead><tr><th scope="col">Firewall</th><th scope="col">Kind</th><th scope="col">Rule</th><th scope="col">Owner</th><th scope="col">Next review</th><th scope="col">Expires</th><th scope="col">Ticket</th><th scope="col">Status</th></tr></thead><tbody>
 <?php foreach ($rows as $m): ?><tr>
   <td><?= $h($m['hostname']) ?></td><td><?= $h($kindLabel($m['rule_kind'])) ?></td>
-  <td><a href="/rule_lifecycle.php?<?= $h(http_build_query(['view' => 'rule', 'id' => $m['firewall_id'], 'kind' => $m['rule_kind'], 'ref' => $m['rule_ref']])) ?>"><?= $h($m['rule_label'] ?: $m['rule_ref']) ?></a></td>
+  <td><a href="/rule_lifecycle.php?<?= $h(http_build_query(['view' => 'rule', 'id' => $m['firewall_id'], 'kind' => $m['rule_kind'], 'ref' => $m['rule_ref'], 'section' => $m['section']])) ?>"><?= $h($m['rule_label'] ?: $m['rule_ref']) ?></a><?= $h(rlc_section_note($m)) ?></td>
   <td><?= $h($m['owner_name'] ?? '—') ?></td><td><?= $dueBadge($m['review_due_on']) ?><?= $m['review_id'] ? ' <span class="badge text-bg-info">in queue</span>' : '' ?></td><td><?= $dueBadge($m['expires_on']) ?></td>
   <td><?= $h($m['ticket_ref'] ?? '—') ?></td><td><?= $statusBadge($m['status']) ?></td></tr><?php endforeach; ?>
 </tbody></table></div>

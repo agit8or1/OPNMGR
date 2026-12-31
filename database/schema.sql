@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.150.0.
+-- Generated from the reference installation for OPNManager v3.151.4.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -3287,7 +3287,7 @@ CREATE TABLE IF NOT EXISTS `rule_metadata` (
   `updated_by` varchar(64) DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uniq_rule` (`firewall_id`,`rule_kind`,`rule_ref`),
+  UNIQUE KEY `uniq_rule_section` (`firewall_id`,`rule_kind`,`rule_ref`,`section`),
   KEY `idx_customer` (`customer_id`),
   KEY `idx_due` (`status`,`review_due_on`),
   KEY `idx_owner` (`owner_user_id`)
@@ -4696,4 +4696,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0096_r
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0097_rule_lifecycle.sql', '5bbf75e0b93b9b28aba083bb8c5b37e97a8baf41cbdf6bd099b5b51364a56abd');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0098_circuits_lifecycle.sql', '988d2ae8b5768585c7ae4d163d7ecbdf9e254712219a42b528c42e93eeafff90');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0099_incident_timeline_change_ownership.sql', '322f8240c20dd062f56607c60778fb0eddb91484d370a4c1e7a690ddc016592f');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0100_rule_metadata_section.sql', 'eac112848859d50bc0cce0983d4eef6c78ed80fe8cf4cdc538fab6765f48ed29');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

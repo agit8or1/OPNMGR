@@ -39,6 +39,7 @@ require_once __DIR__ . '/instance_control.php';
 require_once __DIR__ . '/rule_usage.php';
 
 const RLC_KINDS = ['filter' => 'Filter rule', 'port_forward' => 'Port forward', 'outbound_nat' => 'Outbound NAT', 'one_to_one_nat' => '1:1 NAT'];
+const RLC_SECTIONS = ['mvc' => 'current rules', 'legacy' => 'old rules section'];
 
 if (!function_exists('rlc_setting')) {
     function rlc_setting(string $name, int $default, int $min, int $max): int
@@ -82,7 +83,8 @@ if (!function_exists('rlc_setting')) {
     }
 
     /**
-     * Every rule of a rule viewer model that has a stable identity, keyed "kind|ref".
+     * Every rule of a rule viewer model that has a stable identity, keyed "kind|ref". OPNsense can hold one uuid in both
+     * rule sections, as two rules: the current (MVC) copy has that key and the old one "kind|ref|legacy".
      * @return array<string, array{kind:string, ref:string, section:string, label:string, fingerprint:string, position:int, enabled:bool, managed:bool, interfaces:array, description:string}>
      */
     function rlc_inventory(array $view): array
@@ -95,7 +97,12 @@ if (!function_exists('rlc_setting')) {
             unset($fpRow['position'], $fpRow['sequence']);
             $desc = (string)($r['description'] ?? '');
             $label = $desc !== '' ? $desc : trim(($r['action'] ?? $kind) . ' ' . ($r['source']['text'] ?? '') . ' → ' . ($r['destination']['text'] ?? ''));
-            $out[$kind . '|' . $ref] = ['kind' => $kind, 'ref' => $ref, 'section' => (string)($r['section'] ?? 'legacy'), 'label' => mb_substr($label, 0, 255),
+            $key = $kind . '|' . $ref;
+            $section = (string)($r['section'] ?? 'legacy');
+            if (isset($out[$key]) && $out[$key]['section'] !== $section) {
+                if ($section === 'mvc') { $out[$key . '|legacy'] = $out[$key]; } else { $key .= '|legacy'; }
+            }
+            $out[$key] = ['kind' => $kind, 'ref' => $ref, 'section' => $section, 'label' => mb_substr($label, 0, 255),
                 'fingerprint' => hash('sha256', (string)json_encode($fpRow)), 'position' => (int)($r['position'] ?? 0), 'enabled' => (bool)($r['enabled'] ?? true),
                 'managed' => policy_parse_marker($desc) !== null, 'interfaces' => (array)($r['interfaces'] ?? []), 'description' => $desc];
         };
@@ -104,6 +111,28 @@ if (!function_exists('rlc_setting')) {
         foreach ($view['nat']['outbound']['rules'] ?? [] as $r) { $add('outbound_nat', $r); }
         foreach ($view['nat']['one_to_one'] ?? [] as $r) { $add('one_to_one_nat', $r); }
         return $out;
+    }
+
+    /** One rule of an inventory; without a section, the current copy when a rule is in both sections. */
+    function rlc_inventory_rule(array $inventory, string $kind, string $ref, ?string $section = null): ?array
+    {
+        foreach (['', '|legacy'] as $suffix) {
+            $r = $inventory[$kind . '|' . $ref . $suffix] ?? null;
+            if ($r !== null && ($section === null || $r['section'] === $section)) { return $r; }
+        }
+        return null;
+    }
+
+    /** Tells an OPNsense rule of the old section apart in a list ('' for the current section and for pfSense). */
+    function rlc_section_note(array $m): string
+    {
+        return $m['section'] === 'legacy' && !str_starts_with((string)$m['rule_ref'], 'tracker:') ? ' (' . RLC_SECTIONS['legacy'] . ')' : '';
+    }
+
+    /** Whether an inventory holds this rule in both OPNsense sections. */
+    function rlc_in_both_sections(array $inventory, string $kind, string $ref): bool
+    {
+        return isset($inventory[$kind . '|' . $ref . '|legacy']);
     }
 
     /** The newest readable backup of a firewall as an inventory. @return array{ok:bool, error:string, inventory:array, backup_id:int, backup_at:?string, view:array} */
@@ -238,15 +267,17 @@ if (!function_exists('rlc_setting')) {
         return $q->fetch(PDO::FETCH_ASSOC) ?: null;
     }
 
-    function rlc_meta_find(int $firewallId, string $kind, string $ref): ?array
+    /** The record of a rule; without a section, that of the current copy when both copies have one. */
+    function rlc_meta_find(int $firewallId, string $kind, string $ref, ?string $section = null): ?array
     {
-        $q = db()->prepare('SELECT id FROM rule_metadata WHERE firewall_id = ? AND rule_kind = ? AND rule_ref = ?');
-        $q->execute([$firewallId, $kind, $ref]);
+        $q = db()->prepare("SELECT id FROM rule_metadata WHERE firewall_id = ? AND rule_kind = ? AND rule_ref = ? AND section = COALESCE(?, section)
+                             ORDER BY section = 'mvc' DESC LIMIT 1");
+        $q->execute([$firewallId, $kind, $ref, $section]);
         $id = (int)$q->fetchColumn();
         return $id ? rlc_meta_get($id) : null;
     }
 
-    /** Records of one firewall keyed "kind|ref" (scope-checked). */
+    /** Records of one firewall keyed "kind|ref|section" (scope-checked). */
     function rlc_meta_for_firewall(int $firewallId): array
     {
         if (!scope_can_firewall($firewallId)) { return []; }
@@ -256,7 +287,7 @@ if (!function_exists('rlc_setting')) {
                              WHERE m.firewall_id = ? AND m.status <> "archived"');
         $q->execute([$firewallId]);
         $out = [];
-        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $m) { $out[$m['rule_kind'] . '|' . $m['rule_ref']] = $m; }
+        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $m) { $out[$m['rule_kind'] . '|' . $m['rule_ref'] . '|' . $m['section']] = $m; }
         return $out;
     }
 
@@ -347,12 +378,13 @@ if (!function_exists('rlc_setting')) {
     /**
      * Create or update the record of one rule. Creating requires the rule to exist, with that identity, in the newest
      * readable configuration backup. Callers check rule.metadata.manage; customer scope is enforced here.
+     * $section picks the copy of a rule that is in both OPNsense sections; without it, the current one.
      *
      * $in: owner_user_id, justification, ticket_link_id | ticket_ref + ticket_url, customer_authorization,
      *      approver_user_id, review_interval_days, review_due_on, expires_on, notify
      * @return array{ok:bool, errors:string[], id:int}
      */
-    function rlc_meta_save(int $firewallId, string $kind, string $ref, array $in): array
+    function rlc_meta_save(int $firewallId, string $kind, string $ref, array $in, ?string $section = null): array
     {
         $fail = fn(array $e) => ['ok' => false, 'errors' => $e, 'id' => 0];
         $fw = scope_can_firewall($firewallId) ? rlc_firewall($firewallId) : null;
@@ -362,9 +394,9 @@ if (!function_exists('rlc_setting')) {
         if (!isset(RLC_KINDS[$kind]) || !rlc_valid_ref($ref)) {
             return $fail(['Not a rule identity (OPNsense uuid or pfSense tracker)']);
         }
-        $existing = rlc_meta_find($firewallId, $kind, $ref);
         $inv = rlc_load_inventory($firewallId);
-        $observed = $inv['inventory'][$kind . '|' . $ref] ?? null;
+        $observed = rlc_inventory_rule($inv['inventory'], $kind, $ref, $section);
+        $existing = rlc_meta_find($firewallId, $kind, $ref, $section ?? $observed['section'] ?? null);
         if (!$existing && $observed === null) {
             return $fail(['This rule is not in the newest configuration backup of this firewall' . ($inv['ok'] ? '' : ': ' . $inv['error'])]);
         }
@@ -382,7 +414,7 @@ if (!function_exists('rlc_setting')) {
         audit_log('rule.metadata.save', ['object_type' => 'rule_metadata', 'object_id' => (string)$id, 'firewall_id' => $firewallId,
             'customer_id' => $fw['customer_id'] !== null ? (int)$fw['customer_id'] : null,
             'message' => ($existing ? 'Rule record updated: ' : 'Rule record created: ') . RLC_KINDS[$kind] . ' ' . $ref . ' on ' . $fw['hostname'],
-            'metadata' => ['kind' => $kind, 'rule_ref' => $ref, 'owner_user_id' => $cols['owner_user_id'], 'approver_user_id' => $cols['approver_user_id'],
+            'metadata' => ['kind' => $kind, 'rule_ref' => $ref, 'section' => $existing['section'] ?? $observed['section'], 'owner_user_id' => $cols['owner_user_id'], 'approver_user_id' => $cols['approver_user_id'],
                            'review_due_on' => $cols['review_due_on'], 'expires_on' => $cols['expires_on']]]);
         return ['ok' => true, 'errors' => [], 'id' => $id];
     }
@@ -427,9 +459,10 @@ if (!function_exists('rlc_setting')) {
 
     /**
      * Rule editor deployments that touched this rule (planner history), newest first: read from policy_deployments of
-     * the firewall's rule-editor template whose revision names the rule. Never copied, so it cannot drift.
+     * the firewall's rule-editor template whose revision names the rule. Never copied, so it cannot drift. $section
+     * leaves out the other copy of a rule that is in both OPNsense sections.
      */
-    function rlc_deployment_history(int $firewallId, string $ref): array
+    function rlc_deployment_history(int $firewallId, string $ref, ?string $section = null): array
     {
         $q = db()->prepare("SELECT d.id, d.status, d.created_by, d.approved_by, d.created_at, d.finished_at, d.notes, r.content
                               FROM policy_deployments d JOIN policy_templates t ON t.id = d.template_id
@@ -439,7 +472,7 @@ if (!function_exists('rlc_setting')) {
         $out = [];
         foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $d) {
             $c = json_decode((string)$d['content'], true)['components'][0] ?? [];
-            if (($c['rule_ref'] ?? '') !== $ref) { continue; }
+            if (($c['rule_ref'] ?? '') !== $ref || ($section !== null && ($c['section'] ?? '') !== $section)) { continue; }
             unset($d['content']);
             $d['operation'] = (string)($c['operation'] ?? '');
             $out[] = $d;
@@ -447,9 +480,27 @@ if (!function_exists('rlc_setting')) {
         return $out;
     }
 
-    /** @return array{evidence:bool, text:string, at:?string, source:?string} */
-    function rlc_last_use(int $firewallId, string $kind, string $ref): array
+    /**
+     * Whether this is the old copy of a filter rule that is also in the current section: OPNsense counts traffic by uuid
+     * for the current copy only (inc/rule_usage.php). The newest backup is read once per firewall and backup.
+     */
+    function rlc_is_old_copy(int $firewallId, string $kind, string $ref, ?string $section): bool
     {
+        static $both = [];
+        if ($kind !== 'filter' || $section !== 'legacy' || str_starts_with($ref, 'tracker:')) { return false; }
+        $q = db()->prepare('SELECT MAX(id) FROM backups WHERE firewall_id = ?');
+        $q->execute([$firewallId]);
+        $k = $firewallId . ':' . (int)$q->fetchColumn();
+        $both[$k] ??= array_filter(rlc_load_inventory($firewallId)['inventory'], fn($key) => str_ends_with((string)$key, '|legacy'), ARRAY_FILTER_USE_KEY);
+        return rlc_in_both_sections($both[$k], $kind, $ref);
+    }
+
+    /** @return array{evidence:bool, text:string, at:?string, source:?string} */
+    function rlc_last_use(int $firewallId, string $kind, string $ref, ?string $section = null): array
+    {
+        if (rlc_is_old_copy($firewallId, $kind, $ref, $section)) {
+            return ['evidence' => false, 'text' => 'No evidence (the counters belong to the copy in the current rules)', 'at' => null, 'source' => null];
+        }
         $r = rule_intel_last_use($firewallId, $kind, $ref);
         if ($r !== null) {
             return ['evidence' => true, 'text' => 'Last observed use ' . $r['at'], 'at' => $r['at'], 'source' => $r['source']];
@@ -458,8 +509,24 @@ if (!function_exists('rlc_setting')) {
     }
 
     /**
+     * Where a rule that left its section went: the same rule in the other OPNsense section, when that section did not have
+     * it in the backup the record was last seen in (an upgrade moved it). Null when both copies existed (one was removed),
+     * when the other copy has a record of its own, or when that backup can no longer be read.
+     */
+    function rlc_moved_rule(array $m, array $inventory): ?array
+    {
+        $o = rlc_inventory_rule($inventory, $m['rule_kind'], $m['rule_ref']);
+        if ($o === null || rlc_meta_find((int)$m['firewall_id'], $m['rule_kind'], $m['rule_ref'], $o['section'])) { return null; }
+        $was = drift_load_backup_xml((int)$m['last_seen_backup_id']);
+        if (!$was['ok'] || (int)$was['row']['firewall_id'] !== (int)$m['firewall_id']) { return null; }
+        $before = rlc_inventory(rules_viewer_build($was['xml']));
+        return rlc_inventory_rule($before, $m['rule_kind'], $m['rule_ref'], $m['section']) !== null
+            && rlc_inventory_rule($before, $m['rule_kind'], $m['rule_ref'], $o['section']) === null ? $o : null;
+    }
+
+    /**
      * Compare a firewall's records with its newest readable backup, once per backup: a changed rule, a rule that is gone,
-     * and one that came back are written to the history (source config_revision). @return array{changed:int, missing:int, back:int}
+     * one that came back and one that moved to the other section are written to the history (source config_revision). @return array{changed:int, missing:int, back:int}
      */
     function rlc_observe_firewall(int $firewallId): array
     {
@@ -473,7 +540,7 @@ if (!function_exists('rlc_setting')) {
         $b = $inv['backup_id'];
         foreach ($rows as $m) {
             if ((int)$m['last_observed_backup_id'] >= $b) { continue; }
-            $o = $inv['inventory'][$m['rule_kind'] . '|' . $m['rule_ref']] ?? null;
+            $o = rlc_inventory_rule($inv['inventory'], $m['rule_kind'], $m['rule_ref'], $m['section']) ?? rlc_moved_rule($m, $inv['inventory']);
             if ($o === null) {
                 if ($m['status'] === 'active') {
                     db()->prepare("UPDATE rule_metadata SET status = 'missing', missing_since = NOW(), last_observed_backup_id = ? WHERE id = ?")->execute([$b, $m['id']]);
@@ -487,6 +554,9 @@ if (!function_exists('rlc_setting')) {
             if ($m['status'] === 'missing') {
                 rlc_history((int)$m['id'], $firewallId, 'observed_back', "Back in configuration backup #{$b}", 'config_revision', $b);
                 $out['back']++;
+            } elseif ($o['section'] !== $m['section']) {
+                rlc_history((int)$m['id'], $firewallId, 'observed_moved', 'Moved to the ' . RLC_SECTIONS[$o['section']] . " in configuration backup #{$b}", 'config_revision', $b);
+                $out['changed']++;
             } elseif ($m['rule_fingerprint'] !== null && !hash_equals((string)$m['rule_fingerprint'], $o['fingerprint'])) {
                 rlc_history((int)$m['id'], $firewallId, 'observed_change', "The rule differs in configuration backup #{$b}", 'config_revision', $b);
                 $out['changed']++;
@@ -520,7 +590,7 @@ if (!function_exists('rlc_setting')) {
         $where = [$w];
         if ($customerId) { $where[] = 'f.customer_id = ?'; $p[] = $customerId; }
         if (!$includeDecided) { $where[] = "r.status = 'pending'"; }
-        $q = db()->prepare('SELECT r.*, m.rule_kind, m.rule_ref, m.rule_label, m.status AS rule_status, f.hostname, c.name AS customer_name,
+        $q = db()->prepare('SELECT r.*, m.rule_kind, m.rule_ref, m.section, m.rule_label, m.status AS rule_status, f.hostname, c.name AS customer_name,
                                    d.username AS delegate_name, o.username AS owner_name
                               FROM rule_reviews r JOIN rule_metadata m ON m.id = r.metadata_id JOIN firewalls f ON f.id = r.firewall_id
                          LEFT JOIN customers c ON c.id = f.customer_id LEFT JOIN users d ON d.id = r.delegated_to LEFT JOIN users o ON o.id = m.owner_user_id
@@ -720,11 +790,11 @@ if (!function_exists('rlc_setting')) {
         $records = [];
         foreach (rlc_register(['customer_id' => $customerId ?? 0], 5000) as $m) {
             $records[] = ['id' => (int)$m['id'], 'firewall' => $m['hostname'], 'customer' => $m['customer_name'], 'kind' => $m['rule_kind'],
-                'rule_ref' => $m['rule_ref'], 'rule' => rlc_redact($m['rule_label'], 255), 'status' => $m['status'], 'owner' => $m['owner_name'],
+                'rule_ref' => $m['rule_ref'], 'section' => $m['section'], 'rule' => rlc_redact($m['rule_label'], 255), 'status' => $m['status'], 'owner' => $m['owner_name'],
                 'justification' => rlc_redact($m['justification']), 'ticket_ref' => $m['ticket_ref'], 'ticket_link' => rlc_redact($m['ticket_url'], 200),
                 'customer_authorization' => rlc_redact($m['customer_authorization']), 'approver' => $m['approver_name'], 'approved_at' => $m['approved_at'],
                 'review_due_on' => $m['review_due_on'], 'expires_on' => $m['expires_on'], 'renewed_at' => $m['renewed_at'],
-                'last_seen_at' => $m['last_seen_at'], 'last_use' => rlc_last_use((int)$m['firewall_id'], $m['rule_kind'], $m['rule_ref'])['text']];
+                'last_seen_at' => $m['last_seen_at'], 'last_use' => rlc_last_use((int)$m['firewall_id'], $m['rule_kind'], $m['rule_ref'], $m['section'])['text']];
         }
         $reviews = [];
         foreach (rlc_queue($customerId, true, 5000) as $r) {
