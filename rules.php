@@ -108,8 +108,8 @@ $lcCell = function (string $kind, array $r) use ($h, $id, $lcMeta): string {
     if ($ref === '' || !rlc_valid_ref($ref)) {
         return '<span class="text-muted small" title="This rule has no uuid or tracker, so it cannot carry a record">no identity</span>';
     }
-    $url = '/rule_lifecycle.php?' . http_build_query(['view' => 'rule', 'id' => $id, 'kind' => $kind, 'ref' => $ref]);
-    $m = $lcMeta[$kind . '|' . $ref] ?? null;
+    $url = '/rule_lifecycle.php?' . http_build_query(['view' => 'rule', 'id' => $id, 'kind' => $kind, 'ref' => $ref, 'section' => (string)$r['section']]);
+    $m = $lcMeta[$kind . '|' . $ref . '|' . $r['section']] ?? null;
     $label = ' rule ' . (int)($r['position'] ?? 0) . ' ' . (string)($r['description'] ?? '');
     if ($m === null) {
         return '<a class="small" href="' . $h($url) . '">Ownership<span class="visually-hidden">:' . $h($label) . '</span></a>';
@@ -121,7 +121,7 @@ $lcCell = function (string $kind, array $r) use ($h, $id, $lcMeta): string {
          . '<div>Review ' . $h($due ?: 'not set') . ' · expires ' . $h($m['expires_on'] ?? 'never') . '</div>'
          . '<div>' . $h(mb_substr((string)$m['justification'], 0, 160)) . '</div>'
          . ($m['ticket_ref'] ? '<div>Ticket ' . $h($m['ticket_ref']) . ' (reference only)</div>' : '')
-         . '<div>Last use: ' . $h(rlc_last_use($id, $kind, $ref)['text']) . '</div>'
+         . '<div>Last use: ' . $h(rlc_last_use($id, $kind, $ref, (string)$r['section'])['text']) . '</div>'
          . '<a href="' . $h($url) . '">Record and history</a></details>';
 };
 

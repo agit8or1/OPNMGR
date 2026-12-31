@@ -251,6 +251,9 @@ T::eq(1, (int)db()->query("SELECT agent_rollout_pilot FROM firewalls WHERE id = 
 T::ok((int)db()->query("SELECT COUNT(*) FROM audit_log WHERE action = 'agent.rollout.pilot' AND message LIKE " . db()->quote('%' . $behind['id'] . '%'))->fetchColumn() >= 1, 'and the change is audited');
 $r = job_run('scripts/agent_rollout.php', ['--stage', 'pilot'], $env);
 T::ok((bool)preg_match('/OFFER\s+fw' . $behind['id'] . '\s.*\(pilot\)/', $r['out']) && str_contains($r['out'], 'Nothing changed'), 'a dry run of stage pilot shows the pilot would be offered, and changes nothing');
+$pfs = api_fx_firewall('rolloutpf', null, ['agent_version' => '0.0.1', 'platform_family' => 'pfsense', 'agent_flavor' => 'pfsense-agent']);
+$r = job_run('scripts/agent_rollout.php', ['--stage', 'fleet'], $env);
+T::ok(str_contains($r['out'], 'fw' . $behind['id'] . ' ') && !str_contains($r['out'], 'fw' . $pfs['id'] . ' '), 'a pfSense firewall is not listed: it has its own agent and update offer');
 $r = job_run('scripts/agent_rollout.php', ['--stage', 'everyone'], $env);
 T::ok($r['code'] === 1 && str_contains($r['err'], "unknown stage 'everyone'"), 'an unknown stage is refused');
 $r = job_run('scripts/agent_rollout.php', ['--stage', 'held', '--apply'], $env);

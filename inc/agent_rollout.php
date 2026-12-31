@@ -295,7 +295,8 @@ if (!function_exists('agent_rollout_targets')) {
     /**
      * Firewalls below the published version, and whether each would be offered
      * it right now. Used by the CLI and the settings page so the effect of a
-     * promotion is visible before it is made.
+     * promotion is visible before it is made. pfSense firewalls are not in it: their agent has its own version line and
+     * update offer (checkPfsenseAgentUpdate() in agent_checkin.php), which these stages do not control.
      *
      * @return array<int, array{id:int, hostname:string, agent_version:string,
      *                          pilot:bool, offered:bool}>
@@ -305,10 +306,13 @@ if (!function_exists('agent_rollout_targets')) {
         $rows = [];
         try {
             $stmt = db()->query(
-                'SELECT id, hostname, agent_version, agent_rollout_pilot
+                'SELECT id, hostname, agent_version, agent_rollout_pilot, agent_flavor, platform_family
                    FROM firewalls ORDER BY id'
             );
             foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                if (usesPfsenseAgent($row)) {
+                    continue; // follows another agent
+                }
                 $current = (string) ($row['agent_version'] ?? '');
                 if ($current === '' || version_compare(
                         preg_replace('/[^0-9.]/', '', $current),

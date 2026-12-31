@@ -6,6 +6,18 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.151.4
+**Released**: December 31, 2026 | **Agent**: v1.9.10 | **pfSense agent**: v1.0.9
+
+### Fixed
+- Rule records (owner, justification, review date) keep one record per copy for an OPNsense rule that is in both the current and the old rules section under the same ID. Before, the two copies shared one record that described only one of them. The record page says which copy it shows and links to the other.
+- Temporary access notices a change to either copy of such a rule when it checks that the firewall did not change meanwhile. Before, a change to one of the copies went unnoticed.
+- The agent rollout command no longer lists pfSense firewalls as due for the OPNsense agent, or counts them in the audit log. They were never offered it.
+
+Database migration: `0100_rule_metadata_section.sql` (applied by the updater).
+
+---
+
 ## Version 3.151.3
 **Released**: December 31, 2026 | **Agent**: v1.9.10 | **pfSense agent**: v1.0.9
 
