@@ -53,7 +53,7 @@ if (!function_exists('rule_analysis_run')) {
      * @param array<string, mixed> $snap opnmgr-snapshot/1
      * @param array{raw_xml?:string, now?:int, disabled_since?:array<string,string>, long_disabled_days?:int, usage?:array<string,array>} $opts
      *        raw_xml: the configuration the snapshot came from, to find alias references outside rules;
-     *        disabled_since: rule native id => earliest backup time from which the rule was disabled without a break;
+     *        disabled_since: ra_rule_key() => earliest backup time from which the rule was disabled without a break;
      *        usage: rule native id => a usage summary (inc/rule_usage.php), shown with findings, never used to decide them.
      * @return array<string, mixed>
      */
@@ -73,7 +73,7 @@ if (!function_exists('rule_analysis_run')) {
             $out['limits'][] = 'Only the first ' . RULE_ANALYSIS_MAX_RULES . " of {$total} rules were compared with each other.";
         }
         // State shared by the stages: dead = rules removable without changing a verdict; coverers = rules a proof relies on
-        // (never proposed themselves in the same analysis).
+        // (never proposed themselves in the same analysis). Both by 'idx': an OPNsense rule can be in both sections under one uuid.
         $S = ['family' => $family, 'ctx' => $ctx, 'rules' => $rules, 'enabled' => array_values(array_filter($rules, fn($r) => !empty($r['enabled']))),
               'dead' => [], 'coverers' => [], 'findings' => [], 'opts' => $opts, 'now' => (int)($opts['now'] ?? time())];
         ra_stage_shadow($S);
@@ -221,7 +221,7 @@ if (!function_exists('rule_analysis_run')) {
         $partial = [];
         foreach ($cands as $i) {
             $a = $S['enabled'][$i];
-            if ($i === $j || isset($S['dead'][$a['native_id']]) || !ra_may_take($a, $b, $S['family'])) {
+            if ($i === $j || isset($S['dead'][$a['idx']]) || !ra_may_take($a, $b, $S['family'])) {
                 continue;
             }
             $order = ra_order($a, $b, $S['family']);
@@ -272,7 +272,7 @@ if (!function_exists('rule_analysis_run')) {
 
     function ra_finding_nothing(array &$S, array $b): void
     {
-        $S['dead'][$b['native_id']] = true;
+        $S['dead'][$b['idx']] = true;
         ra_add($S, ['severity' => 'low', 'confidence' => 'proven', 'decides_nothing' => true, 'title' => 'Rule that matches nothing',
             'summary' => "Rule {$b['label']} is for {$b['ip_version']} but its source or destination has no address of that family, so it matches no packet.",
             'proof' => [['field' => 'address family', 'covered' => (string)$b['ip_version'],
@@ -306,8 +306,8 @@ if (!function_exists('rule_analysis_run')) {
             ? "rule {$a['label']} comes first, is quick, and matches every packet this rule matches"
             : "this rule is not quick and the later rule {$a['label']} matches every packet it matches, so the later rule's verdict wins";
         $caveats = ra_dead_caveats($b, $order);
-        $S['dead'][$b['native_id']] = true;
-        $S['coverers'][$a['native_id']] = true;
+        $S['dead'][$b['idx']] = true;
+        $S['coverers'][$a['idx']] = true;
         $titles = ['duplicate' => 'Duplicate rule', 'redundant' => 'Redundant rule (wholly shadowed, same action)',
                    'shadowed_conflict' => 'Wholly shadowed rule with the opposite outcome'];
         $extra = ['duplicate' => ' The two rules match exactly the same traffic.', 'redundant' => '',
@@ -334,9 +334,9 @@ if (!function_exists('rule_analysis_run')) {
 
     function ra_finding_combined(array &$S, array $b, array $comb): void
     {
-        $S['dead'][$b['native_id']] = true;
+        $S['dead'][$b['idx']] = true;
         foreach ($comb['rules'] as $cr) {
-            $S['coverers'][$cr['native_id']] = true;
+            $S['coverers'][$cr['idx']] = true;
         }
         $same = !array_filter($comb['rules'], fn($a) => $a['action'] !== $b['action']);
         $type = $same ? 'redundant' : 'shadowed_conflict';
@@ -364,8 +364,8 @@ if (!function_exists('rule_analysis_run')) {
                 || ra_side_effects($a) != ra_side_effects($b) || ra_within($a['spec'], $b['spec'])['result'] !== 'yes') {
                 continue;
             }
-            $S['dead'][$b['native_id']] = true;
-            $S['coverers'][$a['native_id']] = true;
+            $S['dead'][$b['idx']] = true;
+            $S['coverers'][$a['idx']] = true;
             ra_add($S, ['severity' => 'low', 'confidence' => 'proven', 'decides_nothing' => true, 'title' => 'Duplicate rule in the other rule section',
                 'summary' => "Rule {$b['label']} is identical to rule {$a['label']} in what it matches and does. "
                     . 'Which of the two is evaluated first is not in the configuration, but because they are identical either one can go without changing any verdict.',
@@ -421,14 +421,14 @@ if (!function_exists('rule_analysis_run')) {
     function ra_stage_later(array &$S): void
     {
         foreach ($S['enabled'] as $b) {
-            if (isset($S['dead'][$b['native_id']]) || isset($S['coverers'][$b['native_id']]) || !$b['quick'] || $b['spec']['limits'] || ra_editor_ref($b) === '') {
+            if (isset($S['dead'][$b['idx']]) || isset($S['coverers'][$b['idx']]) || !$b['quick'] || $b['spec']['limits'] || ra_editor_ref($b) === '') {
                 continue;
             }
             $a = ra_later_cover($S, $b);
             if ($a === null) {
                 continue;
             }
-            $S['dead'][$b['native_id']] = true;
+            $S['dead'][$b['idx']] = true;
             ra_add($S, ['severity' => 'low', 'confidence' => 'proven', 'decides_nothing' => false, 'title' => 'Redundant rule (a later rule does the same)',
                 'summary' => "Rule {$b['label']} is covered by the later rule {$a['label']}, which has the same action and options, and no rule between them "
                     . 'decides any of its traffic differently. Without it, the same packets get the same verdict from the later rule.',
@@ -446,7 +446,7 @@ if (!function_exists('rule_analysis_run')) {
     function ra_later_cover(array $S, array $b): ?array
     {
         foreach ($S['enabled'] as $a) {
-            if ($a === $b || isset($S['dead'][$a['native_id']]) || !$a['quick'] || ra_order($b, $a, $S['family']) !== 'before'
+            if ($a === $b || isset($S['dead'][$a['idx']]) || !$a['quick'] || ra_order($b, $a, $S['family']) !== 'before'
                 || ra_side_effects($a) != ra_side_effects($b) || ra_within($b['spec'], $a['spec'])['result'] !== 'yes') {
                 continue;
             }
@@ -538,7 +538,7 @@ if (!function_exists('rule_analysis_run')) {
     /** [days at least, evidence lines] from backup history (an unbroken run) and the rule's own change stamp. */
     function ra_disabled_age(array $S, array $r): array
     {
-        $since = $S['opts']['disabled_since'][$r['native_id']] ?? null;
+        $since = $S['opts']['disabled_since'][ra_rule_key($r)] ?? null;
         $stamp = $r['updated_at'] ?? $r['created_at'] ?? null;
         $evidence = [];
         $age = null;

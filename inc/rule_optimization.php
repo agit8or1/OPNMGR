@@ -95,14 +95,14 @@ if (!function_exists('rule_analysis_load')) {
     /**
      * For each rule disabled in the newest backup: the time of the oldest backup in an unbroken run of stored backups
      * (newest first, at most $max) in which it is disabled too. A lower bound: the rule may have been disabled earlier.
-     * @return array<string, string> native id => 'Y-m-d H:i:s'
+     * @return array<string, string> ra_rule_key() => 'Y-m-d H:i:s'
      */
     function rule_analysis_disabled_since(int $firewallId, array $snap, int $newestId, int $max = 40): array
     {
         $want = [];
         foreach ((array)$snap['rules']['items'] as $r) {
             if (empty($r['enabled']) && (string)$r['native_id'] !== '') {
-                $want[(string)$r['native_id']] = true;
+                $want[ra_rule_key($r)] = true;
             }
         }
         if (!$want || $max < 1) {
@@ -133,7 +133,7 @@ if (!function_exists('rule_analysis_load')) {
         return $since;
     }
 
-    /** native id => enabled, read directly from a configuration (cheap; for history only). */
+    /** ra_rule_key() => enabled, read directly from a configuration (cheap; for history only). Rules that share a key: enabled if any is. */
     function rule_analysis_enabled_states(string $xml): array
     {
         $root = platform_parse_xml($xml);
@@ -142,15 +142,17 @@ if (!function_exists('rule_analysis_load')) {
         }
         $out = [];
         foreach ($root->xpath('/opnsense/OPNsense/Firewall/Filter/rules/rule') ?: [] as $r) {
-            $out[(string)($r['uuid'] ?? '')] = platform_xml_bool01($r, 'enabled', true);
+            $key = ra_rule_key(['section' => 'mvc', 'native_id' => (string)($r['uuid'] ?? '')]);
+            $out[$key] = ($out[$key] ?? false) || platform_xml_bool01($r, 'enabled', true);
         }
         if (isset($root->filter)) {
             foreach ($root->filter->rule as $r) {
                 $id = (string)($r['uuid'] ?? '') ?: (string)(platform_xml_text($r, 'tracker') ?? '');
-                $out[$id] = !platform_xml_flag($r, 'disabled') && platform_xml_text($r, 'enabled', '1') !== '0';
+                $key = ra_rule_key(['section' => 'legacy', 'native_id' => $id]);
+                $out[$key] = ($out[$key] ?? false) || (!platform_xml_flag($r, 'disabled') && platform_xml_text($r, 'enabled', '1') !== '0');
             }
         }
-        unset($out['']);
+        unset($out['mvc:'], $out['legacy:']);
         return $out;
     }
 

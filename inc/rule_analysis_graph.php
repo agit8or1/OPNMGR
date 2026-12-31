@@ -17,7 +17,7 @@ if (!function_exists('ra_combined_cover')) {
         foreach ($dims as $label => $key) {
             $cands = [];
             foreach ($enabled as $a) {
-                if ($a['native_id'] === $b['native_id'] && $a['section'] === $b['section'] || !$a['quick'] || ra_order($a, $b, $family) !== 'before' || $a['spec']['limits'] || isset($dead[$a['native_id']])) {
+                if ($a['idx'] === $b['idx'] || !$a['quick'] || ra_order($a, $b, $family) !== 'before' || $a['spec']['limits'] || isset($dead[$a['idx']])) {
                     continue;
                 }
                 $w = ra_within($b['spec'], $a['spec']);
@@ -84,12 +84,12 @@ if (!function_exists('ra_combined_cover')) {
         $n = count($enabled);
         for ($i = 0; $i < $n && count($out) < 200; $i++) {
             $a = $enabled[$i];
-            if (isset($dead[$a['native_id']]) || $a['spec']['limits']) {
+            if (isset($dead[$a['idx']]) || $a['spec']['limits']) {
                 continue;
             }
             for ($j = $i + 1; $j < $n && $j <= $i + 25; $j++) {
                 $b = $enabled[$j];
-                $field = isset($dead[$b['native_id']]) ? null : ra_consolidation_field($a, $b);
+                $field = isset($dead[$b['idx']]) ? null : ra_consolidation_field($a, $b);
                 if ($field === null || ra_consolidation_blocked($enabled, $i, $j)) {
                     continue;
                 }

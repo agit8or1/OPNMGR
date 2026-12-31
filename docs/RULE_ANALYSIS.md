@@ -29,7 +29,8 @@ change stamps of pfSense/legacy rules (time only, never the user name).
 - **OPNsense**: the current (MVC, by sequence) and legacy `<filter>` sections are separate lists with the same
   floating/group/interface order inside each. The order **between** them is the ruleset compiler's and not in the file:
   every relation that depends on it is reported as **uncertain**. Identical rules in the two sections are still a
-  proven duplicate (either can go, whichever runs first).
+  proven duplicate (either can go, whichever runs first). A rule that is in both sections under one uuid, as an upgrade
+  can leave it, is two rules here: what is found about one copy, and how long it has been disabled, never applies to the other.
 - Disabled rules are not loaded. Rules the firewall adds itself (anti-lockout, default deny, bogons, automatic outbound
   NAT) are not in the configuration. A rule proven to decide nothing stays proven (an implicit rule can only take
   traffic away from it); nothing here claims what a rule decides.
@@ -107,7 +108,8 @@ rule of the old `<filter>` section with a hash of its content, so only current r
 hashes stay unattributed and those rules show "no evidence". An upgrade can leave the same rule in both sections under one
 uuid, sometimes with different content: its counters belong to the current copy, and the Usage tab says so on the old one.
 First run on a device on 2026-12-30 (OPNsense 26.7.11, agent 1.9.10): 59 labels, 18 of them the uuids of the 18 current
-rules, 10 of which also had an old copy; the other 41 were hashes that match no configured uuid.
+rules, 10 of which also had an old copy; the other 41 were hashes that match no configured uuid. With 3.151.2 all 18 are
+counted (2026-12-31).
 
 ## Preview Optimization
 
