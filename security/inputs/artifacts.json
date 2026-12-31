@@ -4,90 +4,98 @@
       "Human-reviewed source data for the artifacts array of security/trust-v1.json.",
       "An artifact is 'verified' only with its sha256 and a description of how it was verified (who, what key or check, when); the commit is the release commit it was built from.",
       "A CI artifact that expires (30-day retention) or a tag without a signature is described as such and never marked verified.",
-      "The OPNManager manager itself is distributed as source (git tag); there is no packaged, signed manager archive. Do not describe one."
+      "The manager is distributed as source: a git tag and, since 3.150.1, a source archive attached to the release with GitHub attestations. It has no Ed25519 project signature; do not describe one."
     ],
-    "reviewedAgainst": {"version": "3.149.1", "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9"}
+    "preparedBy": "Prepared by an AI coding agent from the runs, release files and source diff of this release; accepted by the maintainer when merged.",
+    "reviewedAgainst": {
+      "version": "3.151.4",
+      "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124"
+    }
   },
   "items": [
     {
-      "id": "agent-opnsense-1.9.9",
-      "version": "1.9.9",
-      "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-      "reviewedAt": "2026-12-29T22:30:00Z",
+      "id": "agent-opnsense-1.9.10",
+      "version": "1.9.10",
+      "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+      "reviewedAt": "2026-12-31T23:42:00Z",
       "evidence": [
-        "https://github.com/agit8or1/OPNMGR/releases/tag/v3.149.1",
-        "https://github.com/agit8or1/OPNMGR/actions/runs/52576937301/job/162683496366",
-        "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/config/agent_release_keys.pub"
+        "https://github.com/agit8or1/OPNMGR/releases/tag/v3.151.4",
+        "https://github.com/agit8or1/OPNMGR/actions/runs/53022214833/job/164177935945",
+        "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/config/agent_release_keys.pub",
+        "https://github.com/agit8or1/OPNMGR/actions/runs/53022214833/job/164178232929"
       ],
       "status": "verified",
-      "limitations": "Verified twice: by the release workflow on the tag, and by a local re-check on 2026-12-29 (SHA256SUMS matched; php scripts/sign_agent_release.php --verify at abdaa08 accepted the record against the pinned key). Proves the bytes are the ones the key holder signed, not that the build is free of defects.",
+      "limitations": "Verified by the release workflow on the tag and by a local re-check on 2026-12-31 (SHA256SUMS matched; php scripts/sign_agent_release.php --verify accepted the record against the pinned key; attestations verified). Proves the bytes are the ones the key holder signed and the release workflow built, not that the build is free of defects.",
       "kind": "agent-package (OPNsense plugin)",
-      "url": "https://github.com/agit8or1/OPNMGR/releases/download/v3.149.1/os-opnmanager-agent-1.9.9.tar.gz",
-      "sha256": "74baed373fa48f651149366076d24214c908eac236361c95f66677b65b95ebe3",
-      "verification": "Ed25519 signed release record os-opnmanager-agent-1.9.9.release.json (format opnmgr-agent-release/1, key id 27c1666a2cd1fbd5) checked against config/agent_release_keys.pub; managers and agents perform the same check before installing."
+      "url": "https://github.com/agit8or1/OPNMGR/releases/download/v3.151.4/os-opnmanager-agent-1.9.10.tar.gz",
+      "sha256": "3cc521f37ad69a02252a1474ac13ea8d639ad596e1ab3c81ace2665cae2f40ec",
+      "verification": "Ed25519 signed release record os-opnmanager-agent-1.9.10.release.json (format opnmgr-agent-release/1, key id 27c1666a2cd1fbd5) checked against config/agent_release_keys.pub; managers and agents perform the same check before installing. GitHub build-provenance and SBOM attestations verified with gh attestation verify."
     },
     {
-      "id": "agent-pfsense-1.0.8",
-      "version": "1.0.8",
-      "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-      "reviewedAt": "2026-12-29T22:30:00Z",
+      "id": "agent-pfsense-1.0.9",
+      "version": "1.0.9",
+      "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+      "reviewedAt": "2026-12-31T23:42:00Z",
       "evidence": [
-        "https://github.com/agit8or1/OPNMGR/releases/tag/v3.149.1",
-        "https://github.com/agit8or1/OPNMGR/actions/runs/52576937301/job/162683496366",
-        "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/config/agent_release_keys.pub"
+        "https://github.com/agit8or1/OPNMGR/releases/tag/v3.151.4",
+        "https://github.com/agit8or1/OPNMGR/actions/runs/53022214833/job/164177935945",
+        "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/config/agent_release_keys.pub",
+        "https://github.com/agit8or1/OPNMGR/actions/runs/53022214833/job/164178232929"
       ],
       "status": "verified",
-      "limitations": "Same verification as the OPNsense agent (release workflow and a local re-check on 2026-12-29 with --platform pfsense). pfSense support has been run on a lab firewall only.",
+      "limitations": "Same verification as the OPNsense agent (release workflow and a local re-check on 2026-12-31 with --platform pfsense). pfSense support has been run on a lab firewall only.",
       "kind": "agent-package (pfSense)",
-      "url": "https://github.com/agit8or1/OPNMGR/releases/download/v3.149.1/opnmgr-agent-pfsense-1.0.8.tar.gz",
-      "sha256": "3b15621ebf0e65a3c17dd4815eb24f039e0bbdc4b91e4de5a40d26240200efde",
-      "verification": "Ed25519 signed release record opnmgr-agent-pfsense-1.0.8.release.json checked against config/agent_release_keys.pub with platform pfsense."
+      "url": "https://github.com/agit8or1/OPNMGR/releases/download/v3.151.4/opnmgr-agent-pfsense-1.0.9.tar.gz",
+      "sha256": "2bbdc91567e9cabd1af42533437e48a9f58bb01f5366438bc39cb0919a9966da",
+      "verification": "Ed25519 signed release record opnmgr-agent-pfsense-1.0.9.release.json checked against config/agent_release_keys.pub with platform pfsense. GitHub build-provenance and SBOM attestations verified with gh attestation verify."
     },
     {
-      "id": "agent-release-checksums-v3.149.1",
-      "version": "3.149.1",
-      "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-      "reviewedAt": "2026-12-29T22:30:00Z",
+      "id": "agent-release-checksums-v3.151.4",
+      "version": "3.151.4",
+      "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+      "reviewedAt": "2026-12-31T23:42:00Z",
       "evidence": [
-        "https://github.com/agit8or1/OPNMGR/releases/tag/v3.149.1"
+        "https://github.com/agit8or1/OPNMGR/releases/tag/v3.151.4"
       ],
       "status": "partial",
-      "limitations": "SHA256SUMS is unsigned: it detects corruption, not substitution. Authenticity comes from the signed release records.",
+      "limitations": "SHA256SUMS is neither signed nor attested itself (checked on 2026-12-31: GitHub holds no attestation for it). It detects corruption, not substitution. Authenticity comes from the signed release records and from the attestations, which cover every file it lists.",
       "kind": "checksums",
-      "url": "https://github.com/agit8or1/OPNMGR/releases/download/v3.149.1/SHA256SUMS",
-      "sha256": "391bf6670e6a31d47c614eb6dc310c95196c0aadc33c9ba9a3b7f3492cb29c73",
+      "url": "https://github.com/agit8or1/OPNMGR/releases/download/v3.151.4/SHA256SUMS",
+      "sha256": "1a638e9c45523db7fe604b9861791327a270053d4d23119cc0b9ae89e8445ce8",
       "verification": null
     },
     {
-      "id": "manager-source-v3.149.1",
-      "version": "3.149.1",
-      "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-      "reviewedAt": "2026-12-29T22:30:00Z",
+      "id": "manager-source-v3.151.4",
+      "version": "3.151.4",
+      "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+      "reviewedAt": "2026-12-31T23:42:00Z",
       "evidence": [
-        "https://github.com/agit8or1/OPNMGR/releases/tag/v3.149.1",
-        "https://github.com/agit8or1/OPNMGR/actions/runs/52576780185/job/162705556362"
+        "https://github.com/agit8or1/OPNMGR/releases/tag/v3.151.4",
+        "https://github.com/agit8or1/OPNMGR/actions/runs/53022214833/job/164178232929",
+        "https://github.com/agit8or1/OPNMGR/actions/runs/53020206577/job/164171551908"
       ],
-      "status": "partial",
-      "limitations": "The manager ships as source. The tag v3.149.1 is a lightweight, unsigned tag pointing at the commit; GitHub's generated archives are not checksummed by the project. The source-evidence workflow attests its own git archive of the commit (a 30-day CI artifact), not GitHub's download. A release source archive with CycloneDX SBOMs and GitHub build-provenance attestations is prepared in an unreleased change to the release workflow; no release has produced them yet, so none is listed.",
-      "kind": "source-tag",
-      "url": "https://github.com/agit8or1/OPNMGR/tree/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-      "sha256": null,
-      "verification": null
+      "status": "verified",
+      "limitations": "Covers this attached archive only. The tag v3.151.4 is a lightweight, unsigned tag, GitHub's generated 'Source code' downloads are not covered, and the manager's own update (git fetch) checks neither a signature nor an attestation.",
+      "kind": "source-archive",
+      "url": "https://github.com/agit8or1/OPNMGR/releases/download/v3.151.4/opnmgr-source-v3.151.4.tar.gz",
+      "sha256": "5502f292205201e055b42725bd1ffe0417a73df3f843f55ec874799d38bef168",
+      "verification": "SHA256SUMS matched and the GitHub build-provenance and SBOM attestations verified on 2026-12-31 with gh attestation verify; the archive contents were compared with git archive of the release commit and are identical."
     },
     {
-      "id": "source-sbom-v3.149.1",
-      "version": "3.149.1",
-      "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-      "reviewedAt": "2026-12-29T22:30:00Z",
+      "id": "source-sbom-v3.151.4",
+      "version": "3.151.4",
+      "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+      "reviewedAt": "2026-12-31T23:42:00Z",
       "evidence": [
-        "https://github.com/agit8or1/OPNMGR/actions/runs/52576780185/job/162682936216"
+        "https://github.com/agit8or1/OPNMGR/releases/tag/v3.151.4",
+        "https://github.com/agit8or1/OPNMGR/actions/runs/53022214833/job/164178232929"
       ],
-      "status": "partial",
-      "limitations": "Source SBOM (CycloneDX JSON by Syft) of the tracked source at the commit, uploaded as the CI artifact 'source-security-evidence' with 30-day retention (downloading needs a GitHub login). It is not an SBOM of the agent packages or of an installed system.",
+      "status": "verified",
+      "limitations": "CycloneDX SBOM of the source archive. The check shows which workflow produced the file, not that the component list is complete. Each agent package has its own SBOM on the release; none describes an installed system.",
       "kind": "sbom (source, CycloneDX)",
-      "url": "https://github.com/agit8or1/OPNMGR/actions/runs/52576780185",
-      "sha256": null,
-      "verification": null
+      "url": "https://github.com/agit8or1/OPNMGR/releases/download/v3.151.4/opnmgr-source-v3.151.4.tar.gz.cdx.json",
+      "sha256": "589751172be2f65a379c60cce7ea9a40a13e0a59532a9194f8c020a4bf08c97c",
+      "verification": "SHA256SUMS matched and the GitHub build-provenance attestation of the file verified on 2026-12-31 with gh attestation verify."
     }
   ]
 }

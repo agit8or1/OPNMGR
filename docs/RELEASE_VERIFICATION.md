@@ -13,12 +13,12 @@ The workflow that builds and attaches these files is [.github/workflows/release.
 | `os-opnmanager-agent-<v>.release.json` | Signed release record for that package: platform `opnsense`, file name, version, SHA-256, size, source commit | Ed25519 signature by the project key; `SHA256SUMS` |
 | `opnmgr-agent-pfsense-<v>.tar.gz` | pfSense agent, built reproducibly from `agent/pfsense/` | `SHA256SUMS`; Ed25519 release record; attestation (new releases) |
 | `opnmgr-agent-pfsense-<v>.release.json` | Signed release record, platform `pfsense` | Ed25519 signature; `SHA256SUMS` |
-| `SHA256SUMS` | SHA-256 of every other file the workflow attached | attestation subjects (new releases) |
+| `SHA256SUMS` | SHA-256 of every other file the workflow attached, except the attestation bundles | None of its own: it is neither signed nor attested. Every file it lists is attested (new releases) |
 | `opnmgr-source-<tag>.tar.gz` | The manager itself: `git archive` of the tag (tracked files only) | `SHA256SUMS`; attestation (new releases) |
 | `<archive>.cdx.json` | CycloneDX SBOM of that archive's contents (one per archive above) | `SHA256SUMS`; SBOM attestation (new releases) |
 | `*.sigstore.jsonl` | GitHub attestation bundles (build provenance, and one SBOM attestation per archive) | Sigstore |
 
-**Available only for releases built after this change:** `opnmgr-source-<tag>.tar.gz`, the `*.cdx.json` SBOMs, the
+**Available since v3.150.1 only:** `opnmgr-source-<tag>.tar.gz`, the `*.cdx.json` SBOMs, the
 attestations and their `*.sigstore.jsonl` bundles. Releases up to and including v3.149.1 carry the two agent packages,
 their two `.release.json` records and `SHA256SUMS` only (v3.149.1: five assets). For those, use steps 1 and 2.
 
