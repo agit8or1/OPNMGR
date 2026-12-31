@@ -169,7 +169,7 @@ check('a source link naming no file at its commit is reported (when the commit i
 
 // --- Overlay ------------------------------------------------------------------
 echo "Overlay\n";
-$sha = 'abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9';
+$sha = $release;   // the commit the evidence is bound to
 $ov = ['repo' => 'agit8or1/OPNMGR', 'workflow' => '.github/workflows/ci.yml', 'event' => 'push', 'ref' => 'refs/heads/main', 'sha' => $sha,
     'runUrl' => 'https://github.com/agit8or1/OPNMGR/actions/runs/9', 'jobs' => [['name' => 'PHP syntax', 'conclusion' => 'failure',
         'url' => 'https://github.com/agit8or1/OPNMGR/actions/runs/9/job/10']]];
@@ -180,7 +180,7 @@ check('a matching overlay is applied', $p === [] && $row['result'] === 'fail' &&
 $rejects = [
     'another repository' => ['repo' => 'someone/else'], 'a pull_request event' => ['event' => 'pull_request'],
     'pull_request_target' => ['event' => 'pull_request_target'], 'an unknown event' => ['event' => 'issue_comment'],
-    'another SHA' => ['sha' => str_repeat('2', 40)], 'a short SHA' => ['sha' => 'abdaa08'], 'another scope' => ['ref' => 'refs/heads/feature/x'],
+    'another SHA' => ['sha' => str_repeat('2', 40)], 'a short SHA' => ['sha' => substr($sha, 0, 7)], 'another scope' => ['ref' => 'refs/heads/feature/x'],
     'another workflow' => ['workflow' => '.github/workflows/codeql.yml'], 'a job matching no check' => ['jobs' => [['name' => 'Nope', 'conclusion' => 'success']]],
     'no jobs' => ['jobs' => []],
 ];

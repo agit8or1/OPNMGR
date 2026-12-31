@@ -4,12 +4,12 @@
     "claims": [
         {
             "id": "admin-mfa-required",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682938156",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/tests/mfa_requirement_test.php"
+                "https://github.com/agit8or1/OPNMGR/actions/runs/53020206585/job/164171263842",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/tests/mfa_requirement_test.php"
             ],
             "status": "verified",
             "limitations": "Tested in CI. Administrators can turn the requirement off.",
@@ -21,13 +21,13 @@
         },
         {
             "id": "agent-checkins-signed",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682938156",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/tests/agent_request_signing_test.php",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/tests/secure_defaults_test.php"
+                "https://github.com/agit8or1/OPNMGR/actions/runs/53020206585/job/164171263842",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/tests/agent_request_signing_test.php",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/tests/secure_defaults_test.php"
             ],
             "status": "verified",
             "limitations": "Tested with simulated agents in CI. An administrator can lower agent_auth_mode; this evidence covers the clean-install default only.",
@@ -39,17 +39,17 @@
         },
         {
             "id": "agent-updates-signed",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682938156",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/tests/agent_manifest_verify_test.php",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/manifest_verify.py",
-                "https://github.com/agit8or1/OPNMGR/actions/runs/52576937301/job/162683496366"
+                "https://github.com/agit8or1/OPNMGR/actions/runs/53020206585/job/164171263842",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/tests/agent_manifest_verify_test.php",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/manifest_verify.py",
+                "https://github.com/agit8or1/OPNMGR/actions/runs/53022214833/job/164177935945"
             ],
             "status": "verified",
-            "limitations": "Verified in CI against local fixtures and in the release workflow. On pfSense the agent-side check is the SHA-256 from the manager's command over HTTPS, not a signature. This evidence does not include an update performed on a real firewall. The signing key is held by the maintainer; there is no transparency log or key rotation record in this evidence.",
+            "limitations": "Verified in CI against local fixtures and in the release workflow. On pfSense the agent-side check is the SHA-256 from the manager's command over HTTPS, not a signature. This evidence does not include an update performed on a real firewall. The signing key is held by the maintainer; there is no transparency log of the signed records and no key rotation record in this evidence.",
             "title": "Agent packages are signed and verified before they are installed",
             "summary": "Each agent release has an Ed25519-signed release record. The manager accepts a package only with a valid record for the pinned key. The OPNsense agent also verifies the signed update manifest itself before installing; the pfSense agent verifies no manifest and relies on HTTPS plus the SHA-256 in the update command.",
             "defaultState": "on",
@@ -58,11 +58,11 @@
         },
         {
             "id": "no-maintainer-telemetry",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/system_update.php#L52"
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/system_update.php#L52"
             ],
             "status": "partial",
             "limitations": "Source review. Requests to GitHub (update check, release downloads) reach GitHub, which shows repository owners aggregate traffic statistics; no OPNManager-specific telemetry endpoint was found.",
@@ -74,29 +74,29 @@
         },
         {
             "id": "optional-connections-default",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/database/schema.sql",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/deploy/opnmanager.cron"
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/database/schema.sql",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/deploy/opnmanager.cron"
             ],
             "status": "partial",
             "limitations": "Source review, not observed on the network. Several optional connections are on by default (see the connection inventory): KEV/EPSS downloads, php.net release data, address geocoding, OpenStreetMap tiles in the browser, the System Update check, public-IP discovery for SSH access, and scheduled iperf3 speed tests from firewalls.",
             "title": "Most optional third-party connections are off on a clean install",
-            "summary": "Threat feeds, DB-IP, IP geolocation, AI providers, Snyk, Pushover, SMTP, integrations, Connect, SSO, m0nitor, Ookla and firewall ACME stay off until an administrator configures them. The inventory lists every connection found, including the ones that are on.",
+            "summary": "Threat feeds, DB-IP, IP geolocation, AI providers, Snyk, Pushover, SMTP, integrations, Connect, SSO, m0nitor, Ookla, firewall ACME and the off-host backup copy stay off until an administrator configures them. The inventory lists every connection found, including the ones that are on.",
             "defaultState": "conditional",
             "setup": "Review docs/OUTBOUND_CONNECTIONS.md and turn off what you do not want.",
             "method": "Source review of every outbound call site at the release commit, cross-checked by scripts/security/check_destinations.php."
         },
         {
             "id": "raw-commands-off",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682938156",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/tests/secure_defaults_test.php"
+                "https://github.com/agit8or1/OPNMGR/actions/runs/53020206585/job/164171263842",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/tests/secure_defaults_test.php"
             ],
             "status": "verified",
             "limitations": "Covers the clean-install default; an administrator can enable raw commands (admin-only).",
@@ -108,11 +108,11 @@
         },
         {
             "id": "strict-csp",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/inc/csp.php"
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/csp.php"
             ],
             "status": "partial",
             "limitations": "Source review; browsers enforce the policy, not OPNManager. style-src allows 'unsafe-inline'.",
@@ -126,218 +126,218 @@
     "checks": [
         {
             "id": "ci-audit-report",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162764791118",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/scripts/ci/audit_report.php"
+                "https://github.com/agit8or1/OPNMGR/actions/runs/53020206585/job/164177272634",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/scripts/ci/audit_report.php"
             ],
             "status": "verified",
             "limitations": "Summarises the other jobs of the same run; it adds no scanning of its own.",
             "name": "Audit report",
             "scope": "push to main at the release commit",
             "result": "pass",
-            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162764791118"
+            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/53020206585/job/164177272634"
         },
         {
             "id": "ci-code-assurance",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682937668",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/.gitleaks.toml"
+                "https://github.com/agit8or1/OPNMGR/actions/runs/53020206585/job/164171263898",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/.gitleaks.toml"
             ],
             "status": "verified",
             "limitations": "PHPStan level 3, ESLint, actionlint, Gitleaks 8.30.1 on the tree (and on pull request commits), quality metrics and the CycloneDX SBOM of the lockfiles. Not a required check: a failure would not block a merge by itself.",
             "name": "Code assurance",
             "scope": "push to main at the release commit: static analysis, workflow lint, secret scan of the tree, quality gate, lockfile SBOM",
             "result": "pass",
-            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682937668"
+            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/53020206585/job/164171263898"
         },
         {
             "id": "ci-composer-audit",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682937844",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/scripts/ci/dependency_audit.php"
+                "https://github.com/agit8or1/OPNMGR/actions/runs/53020206585/job/164171263853",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/scripts/ci/dependency_audit.php"
             ],
             "status": "verified",
-            "limitations": "Known advisories in composer.lock and package-lock.json at the time of the run (composer audit, npm audit); new advisories published later are not covered until the next run.",
+            "limitations": "Known advisories in composer.lock and package-lock.json at the time of the run (composer audit, npm audit), except one accepted exception that expires 2027-01-26: GHSA-c6f7-963g-57x7 in robrichards/xmlseclibs 4.0.2 (docs/CODE_ASSURANCE.md); new advisories published later are not covered until the next run.",
             "name": "Composer validate and audit",
             "scope": "push to main at the release commit: composer validate --strict, reproducible lockfile installs, composer and npm advisory audit",
             "result": "pass",
-            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682937844"
+            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/53020206585/job/164171263853"
         },
         {
             "id": "ci-coverage",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682937936"
+                "https://github.com/agit8or1/OPNMGR/actions/runs/53020206585/job/164171263978"
             ],
             "status": "verified",
             "limitations": "Line coverage of the suites CI runs; coverage is not a measure of test quality.",
             "name": "Code coverage",
             "scope": "push to main at the release commit",
             "result": "pass",
-            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682937936"
+            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/53020206585/job/164171263978"
         },
         {
             "id": "ci-dependency-review",
-            "version": "3.149.1",
-            "commit": "d00ea57e1d1a03009c7a4c218a85b7ae3518dd5e",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "503854ec1de9cf4724b95a4ee8e03a7e9100d0db",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/actions/runs/52561251872/job/162628780384"
+                "https://github.com/agit8or1/OPNMGR/actions/runs/53017384681/job/164161831885"
             ],
             "status": "partial",
-            "limitations": "Runs on pull requests only (skipped on the push of the release commit). This result is for the head of the pull request merged as the release (d00ea57), not the merge commit abdaa08.",
+            "limitations": "Runs on pull requests only (skipped on the push of the release commit). This result is for the head of the pull request merged as the release (503854e), not the merge commit f2c0ae8.",
             "name": "Dependency review (GitHub)",
-            "scope": "pull request #190 head commit: dependency changes against the base branch",
+            "scope": "pull request #198 head commit: dependency changes against the base branch",
             "result": "pass",
-            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/52561251872/job/162628780384"
+            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/53017384681/job/164161831885"
         },
         {
             "id": "ci-osv-semgrep",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682938096",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/osv-scanner.toml"
+                "https://github.com/agit8or1/OPNMGR/actions/runs/53020206585/job/164171263885",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/osv-scanner.toml"
             ],
             "status": "verified",
-            "limitations": "OSV-Scanner on composer.lock and package-lock.json; Semgrep PHP rules against a reviewed baseline (existing findings are not failures). Not a required check.",
+            "limitations": "OSV-Scanner on composer.lock and package-lock.json. It reported no issue, but one known advisory is outside its data: GHSA-c6f7-963g-57x7 (robrichards/xmlseclibs 4.0.2, used for optional SAML sign-in) is published by its project and on Packagist, not yet in the OSV database; it is an accepted, expiring exception (docs/CODE_ASSURANCE.md). Semgrep PHP rules against a reviewed baseline (existing findings are not failures). Not a required check.",
             "name": "OSV-Scanner and Semgrep",
             "scope": "push to main at the release commit",
             "result": "pass",
-            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682938096"
+            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/53020206585/job/164171263885"
         },
         {
             "id": "ci-php-compatibility",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209"
+                "https://github.com/agit8or1/OPNMGR/actions/runs/53020206585"
             ],
             "status": "verified",
             "limitations": "Syntax lint under PHP 8.1, 8.2, 8.4 and 8.5 (four jobs, all passed in this run); the suites run on 8.3 only.",
             "name": "PHP compatibility",
             "scope": "push to main at the release commit",
             "result": "pass",
-            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209"
+            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/53020206585"
         },
         {
             "id": "ci-php-syntax",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682937890",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/.github/workflows/ci.yml"
+                "https://github.com/agit8or1/OPNMGR/actions/runs/53020206585/job/164171263431",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/.github/workflows/ci.yml"
             ],
             "status": "verified",
             "limitations": "Lint and roadmap reconciliation only; says nothing about behaviour.",
             "name": "PHP syntax",
             "scope": "push to main at the release commit: php -l on every first-party PHP file, version references, development status and roadmap reconciliation",
             "result": "pass",
-            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682937890"
+            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/53020206585/job/164171263431"
         },
         {
             "id": "ci-security-regression",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682938156",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/tests/security_test.php"
+                "https://github.com/agit8or1/OPNMGR/actions/runs/53020206585/job/164171263842",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/tests/security_test.php"
             ],
             "status": "verified",
             "limitations": "Simulated firewalls and a disposable CI database; not a penetration test and not validation on real firewalls.",
             "name": "Security regression tests",
             "scope": "push to main at the release commit: clean-install schema, migrations, and the security, authorisation, agent signing and feature suites listed in ci.yml",
             "result": "pass",
-            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682938156"
+            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/53020206585/job/164171263842"
         },
         {
             "id": "ci-shellcheck",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682937950",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/scripts/ci/shellcheck_gate.php"
+                "https://github.com/agit8or1/OPNMGR/actions/runs/53020206585/job/164171263980",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/scripts/ci/shellcheck_gate.php"
             ],
             "status": "verified",
             "limitations": "Gate against a reviewed baseline: existing findings in scripts/ci/shellcheck-baseline.json are not failures.",
             "name": "ShellCheck",
             "scope": "push to main at the release commit: ShellCheck 0.10.0 on the shell scripts and both agents, installer suite",
             "result": "pass",
-            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682937950"
+            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/53020206585/job/164171263980"
         },
         {
             "id": "ci-upgrade-schema",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682938159",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/.github/workflows/ci.yml"
+                "https://github.com/agit8or1/OPNMGR/actions/runs/53020206585/job/164171263940",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/.github/workflows/ci.yml"
             ],
             "status": "verified",
             "limitations": "Upgrade from the previous release's schema in CI only.",
             "name": "Upgrade from the previous schema",
             "scope": "push to main at the release commit: migrate the previous release's schema to this one",
             "result": "pass",
-            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/52576780209/job/162682938159"
+            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/53020206585/job/164171263940"
         },
         {
             "id": "codeql",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/actions/runs/52576780289",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/.github/workflows/codeql.yml"
+                "https://github.com/agit8or1/OPNMGR/actions/runs/53020206581",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/.github/workflows/codeql.yml"
             ],
             "status": "verified",
             "limitations": "CodeQL has no PHP support: it covers GitHub Actions workflows, JavaScript and Python (agent and probe), security-extended queries. PHP is covered by PHPStan and Semgrep. A passing run means the analysis completed; open alerts are listed on the repository's code scanning page, visible to maintainers.",
             "name": "CodeQL",
             "scope": "push to main at the release commit: actions, javascript-typescript, python (three jobs, all passed)",
             "result": "pass",
-            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/52576780289"
+            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/53020206581"
         },
         {
             "id": "development-status",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/actions/runs/52576780480"
+                "https://github.com/agit8or1/OPNMGR/actions/runs/53020206704"
             ],
             "status": "verified",
             "limitations": "Checks that the published development statistics match docs/roadmap.json; it does not test the product.",
             "name": "Development status",
             "scope": "push to main at the release commit",
             "result": "pass",
-            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/52576780480"
+            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/53020206704"
         },
         {
             "id": "github-secret-scanning",
             "version": null,
             "commit": null,
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
                 "https://github.com/agit8or1/OPNMGR/security"
             ],
             "status": "partial",
-            "limitations": "A repository setting, not a run: secret scanning and push protection were enabled when read through the API on 2026-12-29 (non-provider patterns and validity checks disabled). The setting and any alerts are visible to maintainers only.",
+            "limitations": "A repository setting, not a run: secret scanning and push protection were enabled when read through the API on 2026-12-31 (non-provider patterns and validity checks disabled). The setting and any alerts are visible to maintainers only.",
             "name": "GitHub secret scanning and push protection",
             "scope": "repository setting",
             "result": "unavailable",
@@ -345,78 +345,95 @@
         },
         {
             "id": "openssf-scorecard",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/actions/runs/52576780338/job/162682936921",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/.github/workflows/scorecard.yml"
+                "https://github.com/agit8or1/OPNMGR/actions/runs/53020206529/job/164171262984",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/.github/workflows/scorecard.yml"
             ],
             "status": "verified",
             "limitations": "The run completed and published results; the score itself is not reproduced here (it was not retrieved for this review) and is a heuristic of repository practices, not a security rating of the product.",
             "name": "OpenSSF Scorecard",
-            "scope": "push to main at the release commit, run 2026-12-29",
+            "scope": "push to main at the release commit, run 2026-12-31",
             "result": "pass",
-            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/52576780338/job/162682936921"
+            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/53020206529/job/164171262984"
         },
         {
             "id": "release-agent-signing",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/actions/runs/52576937301/job/162683496366",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/.github/workflows/release.yml"
+                "https://github.com/agit8or1/OPNMGR/actions/runs/53022214833/job/164177935945",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/.github/workflows/release.yml"
             ],
             "status": "verified",
-            "limitations": "Reproducible build (two builds, identical bytes), Ed25519 signing with the repository secret, verification as a manager would, clean-manager staging. The signing key's custody is the maintainer's; no transparency log.",
+            "limitations": "Reproducible build (two builds, identical bytes), Ed25519 signing with the repository secret, verification as a manager would, clean-manager staging. The signing key's custody is the maintainer's; the signed release records are in no transparency log (the separate GitHub attestations are).",
             "name": "Build, sign and attach the OPNsense and pfSense agents",
-            "scope": "release event for tag v3.149.1",
+            "scope": "release event for tag v3.151.4",
             "result": "pass",
-            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/52576937301/job/162683496366"
+            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/53022214833/job/164177935945"
+        },
+        {
+            "id": "release-attestations",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
+            "evidence": [
+                "https://github.com/agit8or1/OPNMGR/actions/runs/53022214833/job/164178232929",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/.github/workflows/release.yml",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/docs/RELEASE_VERIFICATION.md"
+            ],
+            "status": "verified",
+            "limitations": "Verified for this review with gh 2.108.0 (gh attestation verify, bound to this repository, release.yml, the release commit and the tag): the two agent packages, the source archive and their SBOM files passed, and an altered copy was refused. SHA256SUMS itself is not attested; the files it lists are. An attestation proves which workflow and commit produced a file, not that the file is free of defects.",
+            "name": "Attest the attached release files",
+            "scope": "release event for tag v3.151.4: GitHub build-provenance attestation of the attached files and an SBOM attestation per archive",
+            "result": "pass",
+            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/53022214833/job/164178232929"
         },
         {
             "id": "source-attestation",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/actions/runs/52576780185/job/162705556362",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/.github/workflows/msz-source-evidence.yml"
+                "https://github.com/agit8or1/OPNMGR/actions/runs/53020206577/job/164171551908",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/.github/workflows/msz-source-evidence.yml"
             ],
             "status": "verified",
-            "limitations": "GitHub artifact attestations of the source archive and its SBOM (build provenance of the snapshot). They attest the source snapshot, not the agent packages or an installation; the attestations were not independently verified for this review.",
+            "limitations": "GitHub artifact attestations of the source archive and its SBOM (build provenance of the snapshot). They attest the source snapshot, not the agent packages or an installation; these push-time attestations were not verified for this review (the release's own attestations were, see release-attestations).",
             "name": "Source security evidence (attest-source)",
             "scope": "push to main at the release commit",
             "result": "pass",
-            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/52576780185/job/162705556362"
+            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/53020206577/job/164171551908"
         },
         {
             "id": "source-evidence-sbom",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/actions/runs/52576780185/job/162682936216",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/.github/workflows/msz-source-evidence.yml"
+                "https://github.com/agit8or1/OPNMGR/actions/runs/53020206577/job/164171263221",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/.github/workflows/msz-source-evidence.yml"
             ],
             "status": "verified",
             "limitations": "A source SBOM (Syft CycloneDX of the tracked source snapshot), kept as a 30-day CI artifact; it does not describe packaged artifacts or a running installation.",
             "name": "Source security evidence (source-evidence)",
             "scope": "push to main at the release commit: git archive of HEAD, CycloneDX source SBOM, SHA256SUMS",
             "result": "pass",
-            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/52576780185/job/162682936216"
+            "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/53020206577/job/164171263221"
         }
     ],
     "connections": [
         {
             "id": "address-geocoding",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/inc/firewall_location.php#L20",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/inc/firewall_location.php#L111"
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/firewall_location.php#L20",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/firewall_location.php#L111"
             ],
             "status": "partial",
             "limitations": "Source review. address_geocoding_enabled is seeded '1' on a clean install.",
@@ -431,16 +448,16 @@
         },
         {
             "id": "agent-checkin",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/checkin.sh#L68",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/agent/pfsense/opnmgr_agent.sh#L334",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/agent_checkin.php"
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/checkin.sh#L68",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/agent/pfsense/opnmgr_agent.sh#L334",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/agent_checkin.php"
             ],
             "status": "partial",
-            "limitations": "Source review of the OPNsense agent 1.9.9 and pfSense agent 1.0.8 shipped with v3.149.1. Payload fields change between agent versions; not observed on the wire for this review.",
+            "limitations": "Source review of the OPNsense agent 1.9.10 and pfSense agent 1.0.9 shipped with v3.151.4. Payload fields change between agent versions; not observed on the wire for this review.",
             "component": "OPNsense agent and pfSense agent (on each managed firewall) to the OPNManager server",
             "destination": "The manager URL set at enrolment, HTTPS (TCP 443 or the configured port), POST /agent_checkin.php",
             "purpose": "Required. Heartbeat, inventory and telemetry; the response carries queued commands and update offers.",
@@ -452,13 +469,13 @@
         },
         {
             "id": "agent-package-download",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/self_update.sh",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/manifest_verify.py",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/downloads/plugins/install_opnmanager_agent.sh"
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/self_update.sh",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/manifest_verify.py",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/downloads/plugins/install_opnmanager_agent.sh"
             ],
             "status": "partial",
             "limitations": "Source review. The OPNsense agent verifies an Ed25519-signed manifest against the key pinned at install time before installing; the pfSense agent verifies no manifest (HTTPS plus the SHA-256 given in the update command). The install script itself is fetched over TLS from the manager on enrolment and is trusted on first use.",
@@ -473,13 +490,13 @@
         },
         {
             "id": "agit8or-connect",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/inc/connect/outbound.php",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/inc/connect/core.php#L366",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/cron/connect_sync.php"
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/connect/outbound.php",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/connect/core.php#L366",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/cron/connect_sync.php"
             ],
             "status": "partial",
             "limitations": "Source review. connect_enabled is seeded '0'; each connection chooses which data kinds it receives.",
@@ -494,13 +511,13 @@
         },
         {
             "id": "ai-providers",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/api/ai_scan.php#L836",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/api/ai_models.php#L53",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/inc/ai_redaction.php"
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/api/ai_scan.php#L836",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/api/ai_models.php#L53",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/ai_redaction.php"
             ],
             "status": "partial",
             "limitations": "Source review. Redaction removes known secret fields and addresses before sending; it is pattern based and cannot be proven complete.",
@@ -515,12 +532,12 @@
         },
         {
             "id": "customer-probe",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/tools/opnmgr-probe/opnmgr_probe.py",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/inc/customer_checks.php"
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/tools/opnmgr-probe/opnmgr_probe.py",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/customer_checks.php"
             ],
             "status": "partial",
             "limitations": "Source review. Targets are defined by administrators per customer.",
@@ -535,11 +552,11 @@
         },
         {
             "id": "dbip-geolocation-database",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/inc/security/feeds.php#L1378"
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/security/feeds.php#L1378"
             ],
             "status": "partial",
             "limitations": "Source review. Disabled until enabled on Geographic Restrictions.",
@@ -554,11 +571,11 @@
         },
         {
             "id": "firewall-acme",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/inc/cert/firewall_acme.php"
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/cert/firewall_acme.php"
             ],
             "status": "partial",
             "limitations": "Source review. Requests are made by the firewall's os-acme-client plugin.",
@@ -573,11 +590,11 @@
         },
         {
             "id": "firewall-dns-blocklists",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/inc/security/dns.php#L26"
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/security/dns.php#L26"
             ],
             "status": "partial",
             "limitations": "Source review. OPNManager only selects OPNsense's built-in blocklist keys; the firewall's Unbound fetches the lists.",
@@ -593,11 +610,11 @@
         {
             "id": "firewall-firmware-mirrors",
             "version": "1.9.9",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh#L1169",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/inc/fleet_updates.php"
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh#L1169",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/fleet_updates.php"
             ],
             "status": "partial",
             "limitations": "Source review. Mirrors and package signing are OPNsense's or pfSense's own; OPNManager only triggers the firmware tools.",
@@ -613,19 +630,19 @@
         {
             "id": "firewall-iperf3-speedtest",
             "version": "1.9.9",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh#L733",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/api/schedule_speedtest.php",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/database/schema.sql"
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh#L733",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/api/schedule_speedtest.php",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/database/schema.sql"
             ],
             "status": "partial",
             "limitations": "Source review. The seeded server list (iperf.he.net, bouygues.iperf.fr, speedtest.wtnet.de, iperf.par2.as49434.net) is written without a URL scheme and is not found by check_destinations.php; it is listed here by hand.",
             "component": "Managed firewall (agent) to public iperf3 servers; the firewall's package mirror if iperf3 is missing",
             "destination": "Seeded public iperf3 servers or per-firewall servers, TCP 5201 (or the given port); pkg install iperf3 from the firewall's configured package mirror",
             "purpose": "Optional. WAN bandwidth measurement.",
-            "trigger": "api/schedule_speedtest.php (hourly cron) queues a test for each online firewall whose last test is older than speedtest_interval_hours (column default 4); a manual test.",
+            "trigger": "api/schedule_speedtest.php (hourly cron) queues a test for each online firewall whose last test is older than speedtest_interval_hours (column default 4); a manual test. A firewall linked to an active circuit is tested only with recorded consent, inside the test window and within the monthly budget (since 3.150.0).",
             "data": "Bulk test traffic for about 10 seconds in each direction with 16 streams; the server sees the firewall's WAN address.",
             "disable": "Set the firewall's speed test interval to 0 (Edit firewall).",
             "offlineImpact": "No bandwidth figures.",
@@ -634,10 +651,10 @@
         {
             "id": "firewall-latency-fallback",
             "version": "1.9.9",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh#L696"
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh#L696"
             ],
             "status": "partial",
             "limitations": "Source review.",
@@ -653,12 +670,12 @@
         {
             "id": "firewall-ookla-speedtest",
             "version": "1.9.9",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh#L835",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/agent/pfsense/opnmgr_agent.sh#L177",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/inc/speedtest.php#L24"
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh#L835",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/agent/pfsense/opnmgr_agent.sh#L177",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/speedtest.php#L24"
             ],
             "status": "partial",
             "limitations": "Source review. The Ookla CLI package is downloaded from install.speedtest.net over HTTPS and both agents check the package and the extracted binary against pinned SHA-256 values before use.",
@@ -674,11 +691,11 @@
         {
             "id": "firewall-package-audit",
             "version": "1.9.9",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/health_collect.py#L854",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/inc/firewall_vulns.php"
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/health_collect.py#L928",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/firewall_vulns.php"
             ],
             "status": "partial",
             "limitations": "Source review. The download is performed by FreeBSD's pkg tool, from the location pkg is configured with.",
@@ -693,11 +710,11 @@
         },
         {
             "id": "github-agent-release-staging",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/scripts/stage_agent_package.php#L147"
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/scripts/stage_agent_package.php#L147"
             ],
             "status": "partial",
             "limitations": "Source review. The downloaded package is accepted only with a release record signed by the key pinned in config/agent_release_keys.pub.",
@@ -712,12 +729,12 @@
         },
         {
             "id": "github-manager-update-check",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/system_update.php#L52",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/deploy/opnmgr-update-wrapper"
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/system_update.php#L52",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/deploy/opnmgr-update-wrapper"
             ],
             "status": "partial",
             "limitations": "Source review. The update check runs on every load of the System Update page; the update itself is a git fetch of the configured origin, which does not verify signed tags.",
@@ -732,12 +749,12 @@
         },
         {
             "id": "host-package-repositories",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/deploy/opnmgr-php-remediate",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/deploy/opnmanager-php-security.cron"
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/deploy/opnmgr-php-remediate",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/deploy/opnmanager-php-security.cron"
             ],
             "status": "partial",
             "limitations": "Source review. The host's APT sources are the operator's; installer runs also reach them.",
@@ -752,13 +769,13 @@
         },
         {
             "id": "integration-destinations",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/inc/integrations/http.php#L133",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/inc/integrations/connector_slack.php",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/inc/integrations/connector_webhook.php"
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/integrations/http.php#L133",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/integrations/connector_slack.php",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/integrations/connector_webhook.php"
             ],
             "status": "partial",
             "limitations": "Source review. Destinations are customer-controlled URLs; private addresses are refused unless a destination explicitly allows internal endpoints.",
@@ -773,11 +790,11 @@
         },
         {
             "id": "ip-geolocation-lookup",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/inc/geoip.php#L22"
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/geoip.php#L22"
             ],
             "status": "partial",
             "limitations": "Source review. The 'http' mode sends addresses to ip-api.com in clear text; only the 'https' mode (paid key) is encrypted.",
@@ -792,12 +809,12 @@
         },
         {
             "id": "kev-epss",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/inc/cve_intel.php#L24",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/database/schema.sql"
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/cve_intel.php#L24",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/database/schema.sql"
             ],
             "status": "partial",
             "limitations": "Source review. cve_intel_enabled is seeded '1' on a clean install, so the downloads start with the feed cron.",
@@ -812,12 +829,12 @@
         },
         {
             "id": "m0nitor-connector",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/inc/integrations/m0nitor.php#L49",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/inc/integrations/inbound.php"
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/integrations/m0nitor.php#L49",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/integrations/inbound.php"
             ],
             "status": "partial",
             "limitations": "Source review. The roadmap item integ.m0nitor is off by default on a clean install.",
@@ -832,12 +849,12 @@
         },
         {
             "id": "manager-acme-certbot",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/acme.php#L45",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/deploy/opnmgr-certbot-wrapper"
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/acme.php#L45",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/deploy/opnmgr-certbot-wrapper"
             ],
             "status": "partial",
             "limitations": "Source review. The CA is certbot's default (Let's Encrypt) unless the host's certbot configuration says otherwise.",
@@ -851,13 +868,34 @@
             "enabledByDefault": false
         },
         {
-            "id": "manager-public-ip-discovery",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "id": "manager-offhost-copy",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/scripts/manage_ssh_access.php#L27",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/inc/geoip.php#L223"
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/manager_offhost.php",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/cron/manager_offhost_copy.php",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/deploy/opnmanager.cron"
+            ],
+            "status": "partial",
+            "limitations": "Source review. OPNManager writes to a directory and opens no connection itself; where the data goes, and whether that transport is encrypted, is decided by what the operator mounts there. A destination on the same filesystem as the application is reported as not off-host.",
+            "component": "OPNManager server to a directory the operator mounts",
+            "destination": "An administrator-chosen directory: an NFS, SMB or sshfs mount, or a local or removable disk",
+            "purpose": "Optional. Keep a sealed copy of the manager's own backup away from the manager.",
+            "trigger": "Daily at 02:30 (cron/manager_offhost_copy.php) once an administrator has saved a destination and a recipient public key; a manual copy.",
+            "data": "The complete manager backup (database, .env and SSH keys), encrypted to the recipient public key before it is written. The private key is never on the manager. A readable header names the version, creation time, sizes, digest and key fingerprint.",
+            "disable": "Leave off-host copies off (default: nothing runs without a destination and a key).",
+            "offlineImpact": "The copy fails and the failure is recorded; the local backups are unaffected.",
+            "enabledByDefault": false
+        },
+        {
+            "id": "manager-public-ip-discovery",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
+            "evidence": [
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/scripts/manage_ssh_access.php#L27",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/geoip.php#L223"
             ],
             "status": "partial",
             "limitations": "Source review. The SSH access path asks the services in order until one answers; there is no setting to turn it off.",
@@ -872,13 +910,13 @@
         },
         {
             "id": "manager-ssh-to-firewall",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/scripts/manage_ssh_tunnel.php#L159",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/inc/ssh_host.php",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/cron/tunnel_health_monitor.php"
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/scripts/manage_ssh_tunnel.php#L159",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/ssh_host.php",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/cron/tunnel_health_monitor.php"
             ],
             "status": "partial",
             "limitations": "Source review. Host keys are pinned on first use (StrictHostKeyChecking=accept-new into /etc/opnmgr/known_hosts), so the first connection is trust-on-first-use.",
@@ -893,12 +931,12 @@
         },
         {
             "id": "map-tiles-browser",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/inc/dashboard/map_tiles.php",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/inc/csp.php#L65"
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/dashboard/map_tiles.php",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/csp.php#L65"
             ],
             "status": "partial",
             "limitations": "Source review. The request is made by the viewer's browser, not the server; the Content-Security-Policy allows only the configured tile origin.",
@@ -913,12 +951,12 @@
         },
         {
             "id": "php-release-data",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/inc/php_security/store.php#L117",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/deploy/opnmanager.cron"
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/php_security/store.php#L117",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/deploy/opnmanager.cron"
             ],
             "status": "partial",
             "limitations": "Source review. The only off switch is the environment variable OPNMGR_PHPSEC_OFFLINE=1 or removing the cron line; there is no setting in the UI.",
@@ -933,12 +971,12 @@
         },
         {
             "id": "public-api-and-web-ui",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/inc/public_api.php",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/inc/csp.php"
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/public_api.php",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/csp.php"
             ],
             "status": "partial",
             "limitations": "Source review. Exposure of the manager to the internet is decided by the operator's network, not by OPNManager.",
@@ -953,11 +991,11 @@
         },
         {
             "id": "pushover",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/inc/pushover.php#L76"
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/pushover.php#L81"
             ],
             "status": "partial",
             "limitations": "Source review.",
@@ -972,11 +1010,11 @@
         },
         {
             "id": "smtp-email",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/inc/smtp_mailer.php#L165"
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/smtp_mailer.php#L165"
             ],
             "status": "partial",
             "limitations": "Source review. Transport security depends on the configured port and encryption setting.",
@@ -991,13 +1029,13 @@
         },
         {
             "id": "snyk-scans",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/inc/snyk_scan.php",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/snyk_scan_runner.php",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/scripts/install_snyk.sh"
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/snyk_scan.php",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/snyk_scan_runner.php",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/scripts/install_snyk.sh"
             ],
             "status": "partial",
             "limitations": "Source review. What the Snyk CLI uploads is decided by the CLI, not by OPNManager: 'snyk code test' uploads the scanned source, 'snyk monitor' stores a dependency snapshot in the Snyk account.",
@@ -1012,13 +1050,13 @@
         },
         {
             "id": "sso-identity-providers",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/inc/sso_oidc.php#L422",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/inc/sso_ldap.php#L65",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/saml_acs.php"
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/sso_oidc.php#L423",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/sso_ldap.php#L65",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/saml_acs.php"
             ],
             "status": "partial",
             "limitations": "Source review. Destinations are customer-controlled; LDAP without TLS sends bind credentials in clear text if an administrator configures ldap:// without StartTLS.",
@@ -1033,13 +1071,13 @@
         },
         {
             "id": "threat-intel-feeds",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/inc/security/feeds.php#L1323",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/inc/security/feeds.php#L338",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/cron/security_feed_refresh.php"
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/security/feeds.php#L1323",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/security/feeds.php#L338",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/cron/security_feed_refresh.php"
             ],
             "status": "partial",
             "limitations": "Source review. Every built-in provider row is created disabled (security_feed_providers.enabled defaults to 0) and enabling one requires a licence acknowledgement; administrators can add custom feed URLs, which are not listed here.",
@@ -1055,84 +1093,88 @@
     ],
     "artifacts": [
         {
-            "id": "agent-opnsense-1.9.9",
-            "version": "1.9.9",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "id": "agent-opnsense-1.9.10",
+            "version": "1.9.10",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/releases/tag/v3.149.1",
-                "https://github.com/agit8or1/OPNMGR/actions/runs/52576937301/job/162683496366",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/config/agent_release_keys.pub"
+                "https://github.com/agit8or1/OPNMGR/releases/tag/v3.151.4",
+                "https://github.com/agit8or1/OPNMGR/actions/runs/53022214833/job/164177935945",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/config/agent_release_keys.pub",
+                "https://github.com/agit8or1/OPNMGR/actions/runs/53022214833/job/164178232929"
             ],
             "status": "verified",
-            "limitations": "Verified twice: by the release workflow on the tag, and by a local re-check on 2026-12-29 (SHA256SUMS matched; php scripts/sign_agent_release.php --verify at abdaa08 accepted the record against the pinned key). Proves the bytes are the ones the key holder signed, not that the build is free of defects.",
+            "limitations": "Verified by the release workflow on the tag and by a local re-check on 2026-12-31 (SHA256SUMS matched; php scripts/sign_agent_release.php --verify accepted the record against the pinned key; attestations verified). Proves the bytes are the ones the key holder signed and the release workflow built, not that the build is free of defects.",
             "kind": "agent-package (OPNsense plugin)",
-            "url": "https://github.com/agit8or1/OPNMGR/releases/download/v3.149.1/os-opnmanager-agent-1.9.9.tar.gz",
-            "sha256": "74baed373fa48f651149366076d24214c908eac236361c95f66677b65b95ebe3",
-            "verification": "Ed25519 signed release record os-opnmanager-agent-1.9.9.release.json (format opnmgr-agent-release/1, key id 27c1666a2cd1fbd5) checked against config/agent_release_keys.pub; managers and agents perform the same check before installing."
+            "url": "https://github.com/agit8or1/OPNMGR/releases/download/v3.151.4/os-opnmanager-agent-1.9.10.tar.gz",
+            "sha256": "3cc521f37ad69a02252a1474ac13ea8d639ad596e1ab3c81ace2665cae2f40ec",
+            "verification": "Ed25519 signed release record os-opnmanager-agent-1.9.10.release.json (format opnmgr-agent-release/1, key id 27c1666a2cd1fbd5) checked against config/agent_release_keys.pub; managers and agents perform the same check before installing. GitHub build-provenance and SBOM attestations verified with gh attestation verify."
         },
         {
-            "id": "agent-pfsense-1.0.8",
-            "version": "1.0.8",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "id": "agent-pfsense-1.0.9",
+            "version": "1.0.9",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/releases/tag/v3.149.1",
-                "https://github.com/agit8or1/OPNMGR/actions/runs/52576937301/job/162683496366",
-                "https://github.com/agit8or1/OPNMGR/blob/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9/config/agent_release_keys.pub"
+                "https://github.com/agit8or1/OPNMGR/releases/tag/v3.151.4",
+                "https://github.com/agit8or1/OPNMGR/actions/runs/53022214833/job/164177935945",
+                "https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/config/agent_release_keys.pub",
+                "https://github.com/agit8or1/OPNMGR/actions/runs/53022214833/job/164178232929"
             ],
             "status": "verified",
-            "limitations": "Same verification as the OPNsense agent (release workflow and a local re-check on 2026-12-29 with --platform pfsense). pfSense support has been run on a lab firewall only.",
+            "limitations": "Same verification as the OPNsense agent (release workflow and a local re-check on 2026-12-31 with --platform pfsense). pfSense support has been run on a lab firewall only.",
             "kind": "agent-package (pfSense)",
-            "url": "https://github.com/agit8or1/OPNMGR/releases/download/v3.149.1/opnmgr-agent-pfsense-1.0.8.tar.gz",
-            "sha256": "3b15621ebf0e65a3c17dd4815eb24f039e0bbdc4b91e4de5a40d26240200efde",
-            "verification": "Ed25519 signed release record opnmgr-agent-pfsense-1.0.8.release.json checked against config/agent_release_keys.pub with platform pfsense."
+            "url": "https://github.com/agit8or1/OPNMGR/releases/download/v3.151.4/opnmgr-agent-pfsense-1.0.9.tar.gz",
+            "sha256": "2bbdc91567e9cabd1af42533437e48a9f58bb01f5366438bc39cb0919a9966da",
+            "verification": "Ed25519 signed release record opnmgr-agent-pfsense-1.0.9.release.json checked against config/agent_release_keys.pub with platform pfsense. GitHub build-provenance and SBOM attestations verified with gh attestation verify."
         },
         {
-            "id": "agent-release-checksums-v3.149.1",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "id": "agent-release-checksums-v3.151.4",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/releases/tag/v3.149.1"
+                "https://github.com/agit8or1/OPNMGR/releases/tag/v3.151.4"
             ],
             "status": "partial",
-            "limitations": "SHA256SUMS is unsigned: it detects corruption, not substitution. Authenticity comes from the signed release records.",
+            "limitations": "SHA256SUMS is neither signed nor attested itself (checked on 2026-12-31: GitHub holds no attestation for it). It detects corruption, not substitution. Authenticity comes from the signed release records and from the attestations, which cover every file it lists.",
             "kind": "checksums",
-            "url": "https://github.com/agit8or1/OPNMGR/releases/download/v3.149.1/SHA256SUMS",
-            "sha256": "391bf6670e6a31d47c614eb6dc310c95196c0aadc33c9ba9a3b7f3492cb29c73",
+            "url": "https://github.com/agit8or1/OPNMGR/releases/download/v3.151.4/SHA256SUMS",
+            "sha256": "1a638e9c45523db7fe604b9861791327a270053d4d23119cc0b9ae89e8445ce8",
             "verification": null
         },
         {
-            "id": "manager-source-v3.149.1",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "id": "manager-source-v3.151.4",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/releases/tag/v3.149.1",
-                "https://github.com/agit8or1/OPNMGR/actions/runs/52576780185/job/162705556362"
+                "https://github.com/agit8or1/OPNMGR/releases/tag/v3.151.4",
+                "https://github.com/agit8or1/OPNMGR/actions/runs/53022214833/job/164178232929",
+                "https://github.com/agit8or1/OPNMGR/actions/runs/53020206577/job/164171551908"
             ],
-            "status": "partial",
-            "limitations": "The manager ships as source. The tag v3.149.1 is a lightweight, unsigned tag pointing at the commit; GitHub's generated archives are not checksummed by the project. The source-evidence workflow attests its own git archive of the commit (a 30-day CI artifact), not GitHub's download. A release source archive with CycloneDX SBOMs and GitHub build-provenance attestations is prepared in an unreleased change to the release workflow; no release has produced them yet, so none is listed.",
-            "kind": "source-tag",
-            "url": "https://github.com/agit8or1/OPNMGR/tree/abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "sha256": null,
-            "verification": null
+            "status": "verified",
+            "limitations": "Covers this attached archive only. The tag v3.151.4 is a lightweight, unsigned tag, GitHub's generated 'Source code' downloads are not covered, and the manager's own update (git fetch) checks neither a signature nor an attestation.",
+            "kind": "source-archive",
+            "url": "https://github.com/agit8or1/OPNMGR/releases/download/v3.151.4/opnmgr-source-v3.151.4.tar.gz",
+            "sha256": "5502f292205201e055b42725bd1ffe0417a73df3f843f55ec874799d38bef168",
+            "verification": "SHA256SUMS matched and the GitHub build-provenance and SBOM attestations verified on 2026-12-31 with gh attestation verify; the archive contents were compared with git archive of the release commit and are identical."
         },
         {
-            "id": "source-sbom-v3.149.1",
-            "version": "3.149.1",
-            "commit": "abdaa08b65b5c0ce3f282d27a4b298d7aed7d7e9",
-            "reviewedAt": "2026-12-29T22:30:00Z",
+            "id": "source-sbom-v3.151.4",
+            "version": "3.151.4",
+            "commit": "f2c0ae886370e7ff46f251f0f3981e3453cb7124",
+            "reviewedAt": "2026-12-31T23:42:00Z",
             "evidence": [
-                "https://github.com/agit8or1/OPNMGR/actions/runs/52576780185/job/162682936216"
+                "https://github.com/agit8or1/OPNMGR/releases/tag/v3.151.4",
+                "https://github.com/agit8or1/OPNMGR/actions/runs/53022214833/job/164178232929"
             ],
-            "status": "partial",
-            "limitations": "Source SBOM (CycloneDX JSON by Syft) of the tracked source at the commit, uploaded as the CI artifact 'source-security-evidence' with 30-day retention (downloading needs a GitHub login). It is not an SBOM of the agent packages or of an installed system.",
+            "status": "verified",
+            "limitations": "CycloneDX SBOM of the source archive. The check shows which workflow produced the file, not that the component list is complete. Each agent package has its own SBOM on the release; none describes an installed system.",
             "kind": "sbom (source, CycloneDX)",
-            "url": "https://github.com/agit8or1/OPNMGR/actions/runs/52576780185",
-            "sha256": null,
-            "verification": null
+            "url": "https://github.com/agit8or1/OPNMGR/releases/download/v3.151.4/opnmgr-source-v3.151.4.tar.gz.cdx.json",
+            "sha256": "589751172be2f65a379c60cce7ea9a40a13e0a59532a9194f8c020a4bf08c97c",
+            "verification": "SHA256SUMS matched and the GitHub build-provenance attestation of the file verified on 2026-12-31 with gh attestation verify."
         }
     ],
     "policyUrl": "https://github.com/agit8or1/OPNMGR/security/policy",

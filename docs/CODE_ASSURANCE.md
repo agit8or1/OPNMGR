@@ -393,7 +393,10 @@ on 3.1.1 (`composer.lock`).
   (encrypted assertions, logout messages) are not used. Recorded in `composer.json` (`config.audit.ignore`),
   `osv-scanner.toml` (`effectiveUntil` 2027-01-26) and the dependency review (`allow-ghsas`). Owner agit8or1; expires
   2027-01-26 (the SAML suite fails after that date). Fix plan: xmlseclibs 5.x once php-saml supports it, or when PHP
-  8.3 becomes the minimum; remove all three entries then.
+  8.3 becomes the minimum; remove all three entries then. Rechecked 2026-12-31: OSV-Scanner reports the
+  `osv-scanner.toml` entry as an unused ignore, because the advisory is published by the project and on Packagist
+  (`>=4.0.0,<5.0.3`, so 4.0.2 is affected) but not yet in the OSV or GitHub advisory databases. The entry stays: the
+  package is still affected, and the scan would fail as soon as the advisory is imported.
 - **Outdated, deliberately not upgraded (2026-12-15).** Composer: all direct dependencies are current
   (`composer outdated --direct`). npm (development tools only, exact versions): `eslint` 10.16.0 -> 10.17.0 (minor,
   released 2026-12-11) and `puppeteer` 26.1.0 -> 26.2.0 (minor, released 2026-12-15). Neither fixes a known
