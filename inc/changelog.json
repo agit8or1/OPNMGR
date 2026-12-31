@@ -1,5 +1,14 @@
 [
     {
+        "version": "3.151.3",
+        "date": "2026-12-31",
+        "type": "patch",
+        "title": "Rule analysis for rules in both sections",
+        "changes": [
+            "FIXED: Rule analysis treats an OPNsense rule that is in both the current and the old rules section under the same ID as two rules. Before, a finding about one copy could hide findings about the other or leave it out of proposals, and the time one copy was disabled could be shown for the other."
+        ]
+    },
+    {
         "version": "3.151.2",
         "date": "2026-12-30",
         "type": "patch",

@@ -226,6 +226,12 @@ if (!function_exists('ra_service_ports')) {
         return $u !== null && !empty($u['current_copy_only']) && ($rule['section'] ?? '') === 'legacy' ? null : $u;
     }
 
+    /** A rule's identity across backups: OPNsense can hold one uuid in both rule sections, as two rules. */
+    function ra_rule_key(array $r): string
+    {
+        return ($r['section'] ?? '') . ':' . ($r['native_id'] ?? '');
+    }
+
     /** The reference the rule editor uses: the uuid, or tracker:N for a legacy rule without one. */
     function ra_editor_ref(array $r): string
     {

@@ -6,6 +6,14 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.151.3
+**Released**: December 31, 2026 | **Agent**: v1.9.10 | **pfSense agent**: v1.0.9
+
+### Fixed
+- Rule analysis treats an OPNsense rule that is in both the current and the old rules section under the same ID as two rules. Before, a finding about one copy could hide findings about the other or leave it out of proposals, and the time one copy was disabled could be shown for the other.
+
+---
+
 ## Version 3.151.2
 **Released**: December 30, 2026 | **Agent**: v1.9.10 | **pfSense agent**: v1.0.9
 

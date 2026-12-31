@@ -217,7 +217,7 @@ T::ok(rat_has($ix, 'missing_description', '9007'), 'a rule without a description
 T::ok(rat_has($ix, 'long_disabled', '9018', null, 'proven') && str_contains($ix['long_disabled:9018'][0]['title'], 'at least')
       && rat_has($ix, 'long_disabled', '9019', null, 'uncertain'), 'long disabled: proven from the change stamp; no stamp is uncertain');
 T::ok($ix['long_disabled:9018'][0]['proposal'] === null && $ix['long_disabled:9019'][0]['proposal'] === null, 'age alone never makes a proposal');
-$an2 = rule_analysis_run($snap, ['now' => strtotime('2026-12-29 12:00:00'), 'disabled_since' => ['9019' => '2026-01-01 00:00:00']]);
+$an2 = rule_analysis_run($snap, ['now' => strtotime('2026-12-29 12:00:00'), 'disabled_since' => ['legacy:9019' => '2026-01-01 00:00:00']]);
 T::ok(rat_has(rat_index($an2), 'long_disabled', '9019', null, 'proven'), 'backup history gives a lower bound for a rule without a change stamp');
 T::ok(rat_has($ix, 'consolidation', '9040') && $ix['consolidation:9040'][0]['proposal'] === null && str_contains(implode(' ', $ix['consolidation:9040'][0]['uncertainty']), 'Export only'),
       'safe consolidation candidate (RDP to .5 and .6), export only');
@@ -242,6 +242,32 @@ T::ok($pos !== null && $pos['confidence'] === 'uncertain' && str_contains(implod
 T::ok(rat_has($oix, 'duplicate', $D1, $C5, 'proven') && $oix['duplicate:' . $D1][0]['proposal']['outcome'] === 'unchanged',
       'identical rules in the two sections: a duplicate whichever runs first');
 T::ok(str_contains(implode(' ', $oan['limits']), 'both current (MVC) and legacy rules'), 'the limit is stated');
+
+T::group('OPNsense: one rule in both sections under the same uuid');
+// The legacy section holds a copy of the web rule (C1), as an upgrade leaves it: identical, so the copy decides nothing.
+$copyXml = fn(string $id, string $port, string $extra = '') => '<rule uuid="' . $id . '"><type>pass</type><interface>wan</interface><ipprotocol>inet</ipprotocol><protocol>tcp</protocol>'
+    . '<source><any/></source><destination><address>' . ($port === 'WebPorts' ? 'WebServers' : '192.0.2.60') . '</address><port>' . $port . '</port></destination>' . $extra . '<descr>Old copy</descr></rule>';
+$BX = str_replace('</filter>', $copyXml($C1, 'WebPorts') . '</filter>', $OX);
+$ban = rule_analysis_run(provider_snapshot_build($BX, []), ['raw_xml' => $BX]);
+$bix = rat_index($ban);
+$dupC1 = $bix['duplicate:' . $C1] ?? [];
+T::ok(count($dupC1) === 1 && $dupC1[0]['proposal']['rule']['section'] === 'legacy' && $dupC1[0]['covering'][0]['section'] === 'mvc',
+      'the old copy is the duplicate, and the current copy is the rule that stays');
+T::ok(rat_has($bix, 'redundant', $C2, $C1, 'proven'), 'the current copy still covers the rule after it: the old copy deciding nothing says nothing about it');
+T::ok($ban['stats']['decide_nothing'] === $oan['stats']['decide_nothing'] + 1, 'one more rule decides nothing, not two rules counted as one');
+// The current copy was disabled recently, its old copy long ago: each has its own history.
+$C6 = 'cc0c0de0-0000-4000-8000-0000000000c6';
+$nowX = str_replace('</filter>', $copyXml($C6, '8443', '<disabled>1</disabled>') . '</filter>', $OX);
+$thenX = str_replace('<rule uuid="' . $C6 . "\">\n            <enabled>0</enabled>", '<rule uuid="' . $C6 . "\">\n            <enabled>1</enabled>", $nowX);
+$fwC = rat_fw($nowX, 'opnsense');
+rat_backup($fwC, $thenX, 200 * 86400);
+$long = [];
+foreach (rule_analysis_load($fwC)['analysis']['findings'] as $f) {
+    if ($f['type'] === 'long_disabled' && $f['rules'][0]['native_id'] === $C6) { $long[$f['rules'][0]['section']] = $f['confidence']; }
+}
+T::ok($thenX !== $nowX && $long === ['legacy' => 'proven'], 'only the old copy is reported as disabled for at least 200 days, not the current copy disabled since');
+$states = rule_analysis_enabled_states($thenX);
+T::ok(($states['mvc:' . $C6] ?? null) === true && ($states['legacy:' . $C6] ?? null) === false, 'the backup history keeps the two copies apart');
 
 // ---------------------------------------------------------------------------------------------------------------------
 T::group('Proposals: structural only, selection rules');
