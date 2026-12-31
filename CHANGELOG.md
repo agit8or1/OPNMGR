@@ -12,6 +12,9 @@ All notable changes to OPNManager are documented here.
 ### Fixed
 - Rule analysis treats an OPNsense rule that is in both the current and the old rules section under the same ID as two rules. Before, a finding about one copy could hide findings about the other or leave it out of proposals, and the time one copy was disabled could be shown for the other.
 
+### Security
+- The development-only npm package ws, used by the browser checks, is updated to 8.23.4 for two published advisories. It is not part of an installed manager.
+
 ---
 
 ## Version 3.151.2
