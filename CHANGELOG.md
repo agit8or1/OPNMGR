@@ -2,7 +2,15 @@
 
 All notable changes to OPNManager are documented here.
 
-**Last Updated**: December 30, 2026
+**Last Updated**: January 1, 2027
+
+---
+
+## Version 3.151.5
+**Released**: January 1, 2027 | **Agent**: v1.9.10 | **pfSense agent**: v1.0.9
+
+### Changed
+- The included Agit8or Connect SDK and application catalog are updated to the published release 1.3.0 (catalog 0.5.0). Pairing, events and what OPNManager shares are unchanged, and Connect stays off by default. The new shared contracts for companies, sites, contacts and tickets are included in the SDK but OPNManager does not use them yet.
 
 ---
 

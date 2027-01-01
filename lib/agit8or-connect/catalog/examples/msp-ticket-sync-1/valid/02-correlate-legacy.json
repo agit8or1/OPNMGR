@@ -1,0 +1,24 @@
+{
+  "description": "rem0te names the ticket its legacy integration already opened, so the hub does not open a second one",
+  "envelope": {
+    "id": "bf1e05db-e70e-5127-a266-73a1c1cba57e",
+    "type": "msp.ticket.correlate",
+    "version": 1,
+    "tenant": "business-3",
+    "data": {
+      "schema": "msp.ticket.correlation/1",
+      "revision": 1,
+      "observed_at": 1767225600,
+      "incident_id": "inc-45",
+      "ticket_id": "T-1024",
+      "origin": "legacy_integration"
+    },
+    "sender": "1c9ddf14-3531-5c5c-b2c6-9a2902ebed1f",
+    "origin": "1c9ddf14-3531-5c5c-b2c6-9a2902ebed1f",
+    "correlation_id": "example-2",
+    "causation_id": "",
+    "hops": 0,
+    "idempotency_key": "0c0ffee0-0000-0000-0000-000000002202",
+    "occurred_at": 1767225600
+  }
+}

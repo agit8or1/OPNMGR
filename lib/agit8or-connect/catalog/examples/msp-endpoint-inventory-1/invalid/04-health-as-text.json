@@ -1,0 +1,27 @@
+{
+  "description": "Refused: an unknown antivirus state is null, never a free-text value.",
+  "envelope": {
+    "id": "51325983-4a2e-5713-a3a2-360944127fa1",
+    "type": "msp.endpoint.inventory",
+    "version": 1,
+    "tenant": "business-3",
+    "data": {
+      "schema": "msp.endpoint.inventory/1",
+      "revision": 7,
+      "observed_at": 1767225600,
+      "device_id": "device-17",
+      "removed": false,
+      "security": {
+        "antivirus": "fine"
+      }
+    },
+    "sender": "1c9ddf14-3531-5c5c-b2c6-9a2902ebed1f",
+    "origin": "1c9ddf14-3531-5c5c-b2c6-9a2902ebed1f",
+    "correlation_id": "example-7",
+    "causation_id": "",
+    "hops": 0,
+    "idempotency_key": "0c0ffee0-0000-0000-0000-000000002307",
+    "occurred_at": 1767225600
+  },
+  "receiver_outcome": "refused"
+}

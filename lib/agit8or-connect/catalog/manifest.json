@@ -1,10 +1,10 @@
 {
   "schema": "agit8or-catalog/manifest/1",
-  "catalog_version": "0.4.0",
+  "catalog_version": "0.5.0",
   "files": [
     {
       "path": "applications/clientst0r.json",
-      "sha256": "f53ccc31b6c9dc79d18402bae92b5c8ffdd9413b1774538d5f86f5c56f89c1e7"
+      "sha256": "3de0b666c0ba3a9d8065f020e839a4dabf58a4a41a61b096c8e03791fdeb92a6"
     },
     {
       "path": "applications/depl0y.json",
@@ -24,11 +24,83 @@
     },
     {
       "path": "applications/rem0te.json",
-      "sha256": "ed27ae0832033649dbb89bc1b62f7d92251e5b5c9209e6278509ed68f5c418e4"
+      "sha256": "bd0dfacc1057e305fa712abb27ecc358d3cf11a6d091c75889832d52f6199dc5"
     },
     {
       "path": "applications/st0r.json",
       "sha256": "1c68c003272c49cc581ea88a292a9b641faaeaad021e2ace8ffd6c587ab85047"
+    },
+    {
+      "path": "examples/msp-asset-1/invalid/01-credential-member.json",
+      "sha256": "6261cc8d9bb4eb148dcda49bdc8b6c96e4cdbb11515ee67b6fec3bdab21cbf55"
+    },
+    {
+      "path": "examples/msp-asset-1/invalid/02-absolute-url.json",
+      "sha256": "35fe6c7d1d4582630d8cf294f1bfac89efabc84237ce36ff920c7ec6f9e0e134"
+    },
+    {
+      "path": "examples/msp-asset-1/invalid/03-unknown-state.json",
+      "sha256": "d130696165d4603958af515b392cb989aa6d732d2657c68e499501acb8b50133"
+    },
+    {
+      "path": "examples/msp-asset-1/valid/01-linked.json",
+      "sha256": "f326fcd17bb70963b0676141c3816db1c1c988734cf6ef7b8984f270d193e792"
+    },
+    {
+      "path": "examples/msp-asset-1/valid/02-suggested.json",
+      "sha256": "8a2480f2fc4aac2435ec9d9ea0345423f64b7f5b8f9984ae1c67d58ade884b5f"
+    },
+    {
+      "path": "examples/msp-asset-1/valid/03-unlinked.json",
+      "sha256": "8e28d909a855a46a9d0814f1c9081e1a1bfe76d641629c316f6a66079a46ac2d"
+    },
+    {
+      "path": "examples/msp-endpoint-inventory-1/invalid/01-local-admin-password.json",
+      "sha256": "f0bd6c40e186fccbee7e957fd5971b4b22f2a11168aec0f3565f8000adddad6e"
+    },
+    {
+      "path": "examples/msp-endpoint-inventory-1/invalid/02-nested-agent-secret.json",
+      "sha256": "de89c8699a15dfbeba41515062924975edbdc41d37d97873b6e29dbd4138e6f6"
+    },
+    {
+      "path": "examples/msp-endpoint-inventory-1/invalid/03-bad-mac.json",
+      "sha256": "8f6eb48269c09fbc444986fd05b7783861366300762cff4cb9e416c43bc0b289"
+    },
+    {
+      "path": "examples/msp-endpoint-inventory-1/invalid/04-health-as-text.json",
+      "sha256": "d8fff79e96c8e5d7cd1fd67194b5f833db3da4d7b18a18a6df8020b43b2b96cf"
+    },
+    {
+      "path": "examples/msp-endpoint-inventory-1/valid/01-full.json",
+      "sha256": "eed73c25ed133a0b47b9eb20f3f3ac1b6f7a9f5b9ec452ac62efbefc4db1dc17"
+    },
+    {
+      "path": "examples/msp-endpoint-inventory-1/valid/02-minimal.json",
+      "sha256": "f594af12338e93a8c207c8b1968fbbd9698a206096fab0b124bc86f83aa824d5"
+    },
+    {
+      "path": "examples/msp-endpoint-inventory-1/valid/03-removed.json",
+      "sha256": "2614085714d4ee4c0e579ae1ffb879d194d2692615230cd69c390e33c74c3337"
+    },
+    {
+      "path": "examples/msp-ticket-sync-1/invalid/01-private-note.json",
+      "sha256": "759788f0f874bb369963aaf781cbf2ad599e82cb10ccd4f7c3e12956f15da91c"
+    },
+    {
+      "path": "examples/msp-ticket-sync-1/invalid/02-state-as-health.json",
+      "sha256": "7b1f033e4111d1c1c711b7099c67046f3066209a7e8fa66e0f638bac869ab499"
+    },
+    {
+      "path": "examples/msp-ticket-sync-1/invalid/03-comment-too-long.json",
+      "sha256": "3d22118c3fdafa52b19e177a74c1da54a7235fcafdd6a8aaf1a126f87ee54fda"
+    },
+    {
+      "path": "examples/msp-ticket-sync-1/valid/01-acknowledged.json",
+      "sha256": "627ac5f194e33199186a939895750a391742e44f17e4425e33ebac6f492be72d"
+    },
+    {
+      "path": "examples/msp-ticket-sync-1/valid/02-correlate-legacy.json",
+      "sha256": "0e978b420a177209eccb396fedf8aa472fa75463df99bfd674956ea744162d3c"
     },
     {
       "path": "examples/opnmgr-clientst0r-1/invalid/01-absolute-url-in-path.json",
@@ -61,6 +133,22 @@
     {
       "path": "examples/opnmgr-clientst0r-1/invalid/08-ticket-private-note.json",
       "sha256": "1c44adbd23016ca0a4a4312d61c5e449644872f3ebcc3edf3bf856f948ba0900"
+    },
+    {
+      "path": "examples/opnmgr-clientst0r-1/invalid/09-health-invalid-interface-role.json",
+      "sha256": "c06091526864424e674285d3dd19cc16aa936585033ed49d7e9dcd5908b9e143"
+    },
+    {
+      "path": "examples/opnmgr-clientst0r-1/invalid/10-health-too-many-interfaces.json",
+      "sha256": "7a17aaff96b410e5082b4167d6692a7b2c35a92d280bcfbbfb59213cd82530b3"
+    },
+    {
+      "path": "examples/opnmgr-clientst0r-1/invalid/11-inventory-negative-update-count.json",
+      "sha256": "7f41de49ba31c3db719ce64f701217bb4cf5998de07ad9b0837ea252d260dc7b"
+    },
+    {
+      "path": "examples/opnmgr-clientst0r-1/invalid/12-health-invalid-interface-name.json",
+      "sha256": "1472d1e24337caeb21ac37ab175aa390e1a4017c9e5851e2a98334f97e397280"
     },
     {
       "path": "examples/opnmgr-clientst0r-1/valid/01-alert-raised-firewall-offline.json",
@@ -119,6 +207,14 @@
       "sha256": "188550188f907bf2cdd13b855dc7e33dacf04333cc15d821700d0f1c891da464"
     },
     {
+      "path": "examples/opnmgr-clientst0r-1/valid/15-inventory-optional-summary.json",
+      "sha256": "69c9c1294f740c1084655fd44da2b3bccd8753c9d2b8e755e8b946c0f34ae931"
+    },
+    {
+      "path": "examples/opnmgr-clientst0r-1/valid/16-health-optional-summary.json",
+      "sha256": "b34408758c2a53e2dd466fe9a50154a755db18baddb9a64111ef603d6c849977"
+    },
+    {
       "path": "examples/opnmgr-rem0te-1/valid/opnmgr.json",
       "sha256": "abf7da1c78fa913f70ca268e9186ce92d574ee0621b450e6ac3baf6b898579d7"
     },
@@ -167,6 +263,18 @@
       "sha256": "6749f1d414a9c45e3ebef66809f47c64612805611bbdab3649396440dcefede9"
     },
     {
+      "path": "integration-profiles/msp-asset-1.json",
+      "sha256": "193a7e151b3a7e1fde4baa67b65a963cdb8be0a3e49520c7e675809105849500"
+    },
+    {
+      "path": "integration-profiles/msp-endpoint-inventory-1.json",
+      "sha256": "5214e64e1d11dbb8b7a74b210caaafbd3f2ddc249ad5c4d3dc5da921d389525c"
+    },
+    {
+      "path": "integration-profiles/msp-ticket-sync-1.json",
+      "sha256": "11845df047bd21aed0054f1926d998dac5ee2cd1e0f3d96230c4ab8110936d87"
+    },
+    {
       "path": "integration-profiles/opnmgr-clientst0r-1.json",
       "sha256": "552f0b30cc33493cf00f638bed82a38c5137796335777b564a96219b87d48e53"
     },
@@ -211,8 +319,40 @@
       "sha256": "1198898a170b96c1b7e61695fe6266b73df922c4d3fbb3358115b7b3ea6d5ddc"
     },
     {
+      "path": "schemas/profiles/msp/msp.address-1.schema.json",
+      "sha256": "003dbc0deb4a323e1906a31f9e57d49f93928c56ec79c7ed69c615f225e97f77"
+    },
+    {
+      "path": "schemas/profiles/msp/msp.asset-1.schema.json",
+      "sha256": "b766b9368d64c61d85537daa6536d15ffc5cb09d84d5530459a20a39bcf0f22e"
+    },
+    {
+      "path": "schemas/profiles/msp/msp.company-1.schema.json",
+      "sha256": "631766710cdc8fc661c2bc61c05c3631289c1643dc92dfc59e68b5eb72c11877"
+    },
+    {
+      "path": "schemas/profiles/msp/msp.contact-1.schema.json",
+      "sha256": "6d2f2d55b70e7523eb061d89391c7fd61692c0c322b4e62b04cc130ab61ddbab"
+    },
+    {
+      "path": "schemas/profiles/msp/msp.endpoint.inventory-1.schema.json",
+      "sha256": "db255c937f71fc9329bd7b10c12eabefacc07a8248d3349b6550525d8009da5a"
+    },
+    {
+      "path": "schemas/profiles/msp/msp.site-1.schema.json",
+      "sha256": "eb35c70638cfa34d70b0153c41b488c6151c7db802ac2c661bf5a6b432c89249"
+    },
+    {
       "path": "schemas/profiles/msp/msp.ticket-1.schema.json",
       "sha256": "e82a7153591565a72c66f9c7dc8f1f1caa6732947a6e38ac6aee4994d64f7046"
+    },
+    {
+      "path": "schemas/profiles/msp/msp.ticket.correlation-1.schema.json",
+      "sha256": "bd40c9d060eba490ca7e60ad145c03abdc9b890a57ae6e11ffda7fac7c3bb89e"
+    },
+    {
+      "path": "schemas/profiles/msp/msp.ticket.sync-1.schema.json",
+      "sha256": "50a4073f19b638eaf8789180318e84bcce97443e472b7bd3bbb7525af8553557"
     },
     {
       "path": "schemas/profiles/msp/rem0te.alert-1.schema.json",
@@ -244,11 +384,11 @@
     },
     {
       "path": "schemas/profiles/opnmgr-clientst0r-1/opnmgr.firewall.health-1.schema.json",
-      "sha256": "ecf1351588382c0278f36b4d10228735626b4521895c23bee184788edcbbcaa3"
+      "sha256": "adcd4f5143a06868995d93b692c3d7d8a56c6c06b37c89da04d8846b816a09f4"
     },
     {
       "path": "schemas/profiles/opnmgr-clientst0r-1/opnmgr.firewall.inventory-1.schema.json",
-      "sha256": "e40fa4656f488101f16e090f8ab06f8f5935d18234fd4c3c92a9cf21bf580c4a"
+      "sha256": "180ad17911980e39d202d19fb739f8619db34a0e56c25fe425e2ce97cedd29b1"
     },
     {
       "path": "schemas/profiles/opnmgr-clientst0r-1/opnmgr.ref-1.schema.json",

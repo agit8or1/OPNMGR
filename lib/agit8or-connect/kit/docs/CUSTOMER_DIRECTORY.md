@@ -76,3 +76,6 @@ or conflict roll back and refresh the preview. Never issue an operational grant 
 Example: OPNMGR offers account-7. ClientSt0r creates org-42 or links it to an existing organization.
 The administrator can then offer org-42 to rem0te or St0r. Each destination chooses its own local ID.
 No direct connection between the other products is required.
+
+Company details, sites and individually selected business contacts for the same directory IDs are
+separate, optional extensions: [msp-company/1, msp-site/1 and msp-contact/1](profiles/MSP_SHARED_CONTRACTS.md).

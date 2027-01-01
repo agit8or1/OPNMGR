@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Individually selected business contact (msp-contact/1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "customer",
+    "revision",
+    "display_name"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+    },
+    "customer": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-note": "A customer-directory/1 id that is in the connection's directory selection."
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991,
+      "description": "Monotonic per object and schema on the sending installation."
+    },
+    "display_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "site": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+      "x-note": "An msp-site/1 id on the same connection."
+    },
+    "role": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "primary",
+        "technical",
+        "site_contact",
+        "escalation",
+        null
+      ]
+    },
+    "job_title": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "business_email": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 254,
+      "pattern": "^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(\\.[A-Za-z0-9-]{1,63}){1,8}$",
+      "x-note": "A business address only. Never a personal address."
+    },
+    "business_phone": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^\\+[1-9][0-9]{5,14}$",
+      "x-note": "E.164, business line only."
+    }
+  }
+}

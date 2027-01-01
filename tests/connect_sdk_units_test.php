@@ -7,7 +7,7 @@
  * checks (QuickConnect, the parts the responder suite does not reach), and the application catalog's schema
  * validator, event-data checks,
  * release verification and capability review (Catalog), the last on tampered copies of the bundled catalog in a
- * temporary directory.
+ * temporary directory, and the msp-* contract helpers (Msp) on the upstream test vectors.
  *
  * Pure library behaviour with fixed clocks and fixed times: no database, network or wall-clock boundary is used.
  * The suite still refuses a non-test DB_NAME like every other suite.
@@ -18,7 +18,7 @@
 require_once __DIR__ . '/bootstrap.php';
 require_once TEST_ROOT . '/lib/agit8or-connect/autoload.php';
 
-use Agit8or\Connect\{Audit, Bytes, Catalog, ConnectError, Destinations, DpopNonceRequired, Extensions, Json, Keys, NonceIssuer, QuickConnect, Rotation};
+use Agit8or\Connect\{Audit, Bytes, Catalog, ConnectError, Destinations, DpopNonceRequired, Extensions, Json, Keys, Msp, NonceIssuer, QuickConnect, Rotation};
 
 /** 'valid' when $fn returns, else the ConnectError code (or the exception class for other errors). */
 function csdk_code(callable $fn): string
@@ -504,8 +504,48 @@ T::ok(in_array('clientst0r: new scope assets:write (preview)', $exp, true), 'a n
 T::ok(in_array('clientst0r: scope assets:read planned -> preview', $exp, true), 'a scope status upgrade is shown');
 T::eq([], Catalog::capabilityExpansions($old, $old), 'the same release expands nothing');
 $d = $copy('newapp');
-unlink("{$d}/applications/depl0y.json");   // depl0y is in no integration profile (catalog 0.4.0 profiles name st0r)
+unlink("{$d}/applications/depl0y.json");   // depl0y is in no integration profile (its profiles name st0r)
 T::ok(in_array('depl0y: new application (' . $old->applications['depl0y']['status'] . ')', Catalog::capabilityExpansions(Catalog::load($d), $old), true),
     'an application missing from the old release is shown as new');
+
+// ---------------------------------------------------------------------------------------------------
+T::group('msp-* contracts (Msp) on the upstream vectors');
+$vecFile = __DIR__ . '/fixtures/agit8or-connect-msp/msp-contracts.json';
+$v = Json::decode((string)file_get_contents($vecFile));
+T::eq(Json::canonical([$v['resources'], $v['sensitive_fields']]), Json::canonical([Msp::RESOURCES, Msp::SENSITIVE_FIELDS]), 'resources and sensitive fields match');
+// Canonical JSON: the order of object members has no meaning.
+$run = static function (callable $fn): string {
+    try {
+        return Json::canonical([null, $fn()]);
+    } catch (ConnectError $e) {
+        return Json::canonical([$e->errorCode, null]);
+    }
+};
+$lookup = static function (mixed $links): callable {
+    $m = Json::members($links) ?? [];
+    return static fn(string $key): ?array => $m[$key] ?? null;
+};
+foreach ($v['select'] as $i => $k) {
+    T::eq(Json::canonical([$k['error'], $k['expect']]), $run(fn() => Msp::selectFields($cat, $k['schema'], $k['data'], $k['approved'])), "select {$i}");
+}
+foreach ($v['export'] as $i => $k) {
+    T::eq(Json::canonical([$k['error'], $k['expect']]), $run(fn() => Msp::export($cat, $k['kind'], $k['negotiated'], $k['scopes'], $k['approved'],
+        $k['selection'], $k['rows'])), "export {$i}");
+}
+foreach ($v['preview'] as $k) {
+    // The fixture leaves out key and parent_key (see its README); the review digest covers both.
+    $preview = fn() => array_map(fn($row) => array_diff_key($row, ['key' => 1, 'parent_key' => 1]),
+        Msp::preview($cat, $k['kind'], $k['binding'], $k['response'], $lookup($k['links'])));
+    T::eq(Json::canonical([$k['error'], $k['expect']]), $run($preview), 'preview: ' . $k['name']);
+}
+foreach ($v['apply'] as $k) {
+    $writes = [];
+    $write = static function (string $action, array $row, ?string $target, array $fields) use (&$writes): void {
+        $writes[] = [$action, $row['id'], $target, $fields];
+    };
+    T::eq(Json::canonical([$k['error'], $k['expect']]), $run(fn() => Msp::apply($cat, $k['kind'], $k['binding'], $k['response'], $lookup($k['links']),
+        $k['decision'], $write)), 'apply: ' . $k['name']);
+    T::eq($k['writes'], $writes, 'apply: ' . $k['name'] . ' (writes)');
+}
 
 exit(T::summary());

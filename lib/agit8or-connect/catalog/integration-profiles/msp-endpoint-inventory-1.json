@@ -1,0 +1,29 @@
+{
+  "schema": "agit8or-catalog/integration-profile/1",
+  "id": "msp-endpoint-inventory/1",
+  "extension": {
+    "name": "msp-endpoint-inventory",
+    "version": 1
+  },
+  "title": "Measured endpoint inventory from rem0te to the hub",
+  "status": "planned",
+  "applications": [
+    "rem0te",
+    "clientst0r"
+  ],
+  "requires_scopes": [
+    "events:publish"
+  ],
+  "documentation": "docs/profiles/MSP_SHARED_CONTRACTS.md",
+  "events": [
+    {
+      "type": "msp.endpoint.inventory",
+      "sender": "rem0te",
+      "receiver": "clientst0r",
+      "data_schema": "msp.endpoint.inventory-1",
+      "optional": false,
+      "status": "planned",
+      "description": "rem0te is authoritative for every measured member. Only approved members are sent."
+    }
+  ]
+}

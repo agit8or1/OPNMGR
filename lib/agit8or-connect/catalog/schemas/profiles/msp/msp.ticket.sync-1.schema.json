@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Ticket state for an incident the receiver raised (msp-ticket-sync/1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "revision",
+    "observed_at",
+    "incident_id",
+    "ticket_id",
+    "state"
+  ],
+  "properties": {
+    "schema": {
+      "const": "msp.ticket.sync/1"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991,
+      "description": "Monotonic per object and schema on the sending installation."
+    },
+    "observed_at": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "incident_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+    },
+    "ticket_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "open",
+        "acknowledged",
+        "resolved",
+        "closed"
+      ],
+      "x-note": "Ticket state is never health: it never resolves an alert or marks a device healthy."
+    },
+    "ticket_number": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 32
+    },
+    "ticket_path": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^/[A-Za-z0-9_./?=&%-]{0,200}$",
+      "x-note": "A path on the sender's approved origin. The receiver joins it to the origin it verified at pairing and never follows an absolute URL from a record."
+    },
+    "customer_path": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^/[A-Za-z0-9_./?=&%-]{0,200}$",
+      "x-note": "A path on the sender's approved origin. The receiver joins it to the origin it verified at pairing and never follows an absolute URL from a record."
+    },
+    "asset_path": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^/[A-Za-z0-9_./?=&%-]{0,200}$",
+      "x-note": "A path on the sender's approved origin. The receiver joins it to the origin it verified at pairing and never follows an absolute URL from a record."
+    },
+    "assigned": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "acknowledged": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "public_comment": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 500,
+      "x-note": "Public-safe text only, never a technician note."
+    }
+  }
+}

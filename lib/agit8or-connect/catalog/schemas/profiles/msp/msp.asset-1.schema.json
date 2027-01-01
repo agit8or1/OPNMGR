@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Hub asset mapping for an object the receiver sent (msp-asset/1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "revision",
+    "observed_at",
+    "source_id",
+    "source_type",
+    "asset_id",
+    "state"
+  ],
+  "properties": {
+    "schema": {
+      "const": "msp.asset/1"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991,
+      "description": "Monotonic per object and schema on the sending installation."
+    },
+    "observed_at": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "source_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+      "x-note": "The receiver's own stable id, as it sent it on this connection."
+    },
+    "source_type": {
+      "type": "string",
+      "enum": [
+        "endpoint",
+        "firewall",
+        "backup_client"
+      ]
+    },
+    "asset_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "linked",
+        "suggested",
+        "unlinked"
+      ],
+      "x-note": "suggested is a proposal for administrator review on the receiver; it is never applied automatically. unlinked removes the mapping and never deletes anything."
+    },
+    "asset_path": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^/[A-Za-z0-9_./?=&%-]{0,200}$",
+      "x-note": "A path on the sender's approved origin. The receiver joins it to the origin it verified at pairing and never follows an absolute URL from a record."
+    },
+    "customer_path": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^/[A-Za-z0-9_./?=&%-]{0,200}$",
+      "x-note": "A path on the sender's approved origin. The receiver joins it to the origin it verified at pairing and never follows an absolute URL from a record."
+    },
+    "asset_tag": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "site": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+      "x-note": "An msp-site/1 id on the same connection."
+    },
+    "owner_customer": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 128,
+      "x-note": "The hub's directory id for the owning company. A difference from the receiver's mapping is an ownership change for approval."
+    },
+    "lifecycle": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "ordered",
+        "in_service",
+        "spare",
+        "in_repair",
+        "retired",
+        null
+      ]
+    },
+    "warranty_expires_at": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 9007199254740991
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "description": "The hub removed the link. Nothing is deleted on either side",
+  "envelope": {
+    "id": "3cd2bb48-6736-5a3c-93a9-ad0aa37b0a63",
+    "type": "msp.asset.mapped",
+    "version": 1,
+    "tenant": "org-7",
+    "data": {
+      "schema": "msp.asset/1",
+      "revision": 2,
+      "observed_at": 1767225600,
+      "source_id": "device-17",
+      "source_type": "endpoint",
+      "asset_id": "asset-301",
+      "state": "unlinked"
+    },
+    "sender": "45f37758-82db-550e-90ef-8c8ccea572ea",
+    "origin": "45f37758-82db-550e-90ef-8c8ccea572ea",
+    "correlation_id": "example-3",
+    "causation_id": "",
+    "hops": 0,
+    "idempotency_key": "0c0ffee0-0000-0000-0000-000000002103",
+    "occurred_at": 1767225600
+  }
+}

@@ -31,6 +31,21 @@
         "id": "st0r-rem0te/1",
         "role": "Send rem0te.device.health to st0r",
         "status": "planned"
+      },
+      {
+        "id": "msp-asset/1",
+        "role": "Receive the hub asset id and approved asset metadata for its endpoints",
+        "status": "planned"
+      },
+      {
+        "id": "msp-ticket-sync/1",
+        "role": "Receive ticket links and state, name existing tickets to avoid duplicates",
+        "status": "planned"
+      },
+      {
+        "id": "msp-endpoint-inventory/1",
+        "role": "Send approved measured endpoint inventory to clientst0r",
+        "status": "planned"
       }
     ],
     "scopes": [
@@ -38,6 +53,24 @@
         "scope": "customers:discover",
         "risk": "read",
         "status": "planned"
+      },
+      {
+        "scope": "companies:read",
+        "risk": "read",
+        "status": "planned",
+        "description": "msp-company/1: approved details of companies already selected in customer-directory/1"
+      },
+      {
+        "scope": "sites:read",
+        "risk": "read",
+        "status": "planned",
+        "description": "msp-site/1: individually selected sites of directory companies"
+      },
+      {
+        "scope": "contacts:read",
+        "risk": "read",
+        "status": "planned",
+        "description": "msp-contact/1: individually selected business contacts; approval needs step-up"
       }
     ]
   },

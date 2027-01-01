@@ -1,0 +1,5388 @@
+{
+ "apply": [
+  {
+   "binding": {
+    "active": true,
+    "connection_id": "connection-9",
+    "fields": [
+     "address",
+     "code"
+    ],
+    "negotiated": {
+     "customer-directory": 1,
+     "msp-company": 1,
+     "msp-contact": 1,
+     "msp-site": 1
+    },
+    "owner_id": "operator-1",
+    "peer_installation": "peer-installation-id",
+    "scopes": [
+     "customers:discover",
+     "companies:read",
+     "sites:read",
+     "contacts:read"
+    ]
+   },
+   "decision": {
+    "action": "create",
+    "review": "d8a48f8727183961172dd694bc2d99216b419370b6c4e20422b5eb14d94b8463"
+   },
+   "error": null,
+   "expect": "applied",
+   "kind": "site",
+   "links": {
+    "6745fc9d3d93b7a2553b215de779b9891a87dc84e4c0822bed93c75c19ac4f0a": {
+     "last_label": "Example Company",
+     "local_id": "company-42",
+     "local_label": "Example Company"
+    }
+   },
+   "name": "create a new site",
+   "response": {
+    "fields": [
+     "address",
+     "code"
+    ],
+    "schema": "msp.site/1",
+    "sites": [
+     {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ2",
+      "customer": "account-7",
+      "id": "site-3",
+      "name": "Head office",
+      "revision": 2,
+      "status": "active",
+      "timezone": "Europe/London"
+     }
+    ]
+   },
+   "writes": [
+    [
+     "create",
+     "site-3",
+     null,
+     [
+      "address",
+      "code",
+      "name"
+     ]
+    ]
+   ]
+  },
+  {
+   "binding": {
+    "active": true,
+    "connection_id": "connection-9",
+    "fields": [
+     "address",
+     "code"
+    ],
+    "negotiated": {
+     "customer-directory": 1,
+     "msp-company": 1,
+     "msp-contact": 1,
+     "msp-site": 1
+    },
+    "owner_id": "operator-1",
+    "peer_installation": "peer-installation-id",
+    "scopes": [
+     "customers:discover",
+     "companies:read",
+     "sites:read",
+     "contacts:read"
+    ]
+   },
+   "decision": {
+    "action": "link",
+    "fields": [
+     "code"
+    ],
+    "local_id": "site-local-1",
+    "review": "d8a48f8727183961172dd694bc2d99216b419370b6c4e20422b5eb14d94b8463"
+   },
+   "error": null,
+   "expect": "applied",
+   "kind": "site",
+   "links": {
+    "6745fc9d3d93b7a2553b215de779b9891a87dc84e4c0822bed93c75c19ac4f0a": {
+     "last_label": "Example Company",
+     "local_id": "company-42",
+     "local_label": "Example Company"
+    }
+   },
+   "name": "link a new site to an existing local site, accepting code",
+   "response": {
+    "fields": [
+     "address",
+     "code"
+    ],
+    "schema": "msp.site/1",
+    "sites": [
+     {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ2",
+      "customer": "account-7",
+      "id": "site-3",
+      "name": "Head office",
+      "revision": 2,
+      "status": "active",
+      "timezone": "Europe/London"
+     }
+    ]
+   },
+   "writes": [
+    [
+     "link",
+     "site-3",
+     "site-local-1",
+     [
+      "code"
+     ]
+    ]
+   ]
+  },
+  {
+   "binding": {
+    "active": true,
+    "connection_id": "connection-9",
+    "fields": [
+     "address",
+     "code"
+    ],
+    "negotiated": {
+     "customer-directory": 1,
+     "msp-company": 1,
+     "msp-contact": 1,
+     "msp-site": 1
+    },
+    "owner_id": "operator-1",
+    "peer_installation": "peer-installation-id",
+    "scopes": [
+     "customers:discover",
+     "companies:read",
+     "sites:read",
+     "contacts:read"
+    ]
+   },
+   "decision": {
+    "action": "link",
+    "fields": [],
+    "review": "d8a48f8727183961172dd694bc2d99216b419370b6c4e20422b5eb14d94b8463"
+   },
+   "error": "conflict",
+   "expect": null,
+   "kind": "site",
+   "links": {
+    "6745fc9d3d93b7a2553b215de779b9891a87dc84e4c0822bed93c75c19ac4f0a": {
+     "last_label": "Example Company",
+     "local_id": "company-42",
+     "local_label": "Example Company"
+    }
+   },
+   "name": "link without a local id",
+   "response": {
+    "fields": [
+     "address",
+     "code"
+    ],
+    "schema": "msp.site/1",
+    "sites": [
+     {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ2",
+      "customer": "account-7",
+      "id": "site-3",
+      "name": "Head office",
+      "revision": 2,
+      "status": "active",
+      "timezone": "Europe/London"
+     }
+    ]
+   },
+   "writes": []
+  },
+  {
+   "binding": {
+    "active": true,
+    "connection_id": "connection-9",
+    "fields": [
+     "address",
+     "code"
+    ],
+    "negotiated": {
+     "customer-directory": 1,
+     "msp-company": 1,
+     "msp-contact": 1,
+     "msp-site": 1
+    },
+    "owner_id": "operator-1",
+    "peer_installation": "peer-installation-id",
+    "scopes": [
+     "customers:discover",
+     "companies:read",
+     "sites:read",
+     "contacts:read"
+    ]
+   },
+   "decision": {
+    "action": "update",
+    "fields": [
+     "code"
+    ],
+    "review": "7dad66eb281a320d638ba3a44b7b77f60d98245453749df5ec8c763476f6c230"
+   },
+   "error": null,
+   "expect": "applied",
+   "kind": "site",
+   "links": {
+    "1a2a4b3e3a56bd21c502ee1a843d5e47e6d1c8501730b99e97bdad2bdf987570": {
+     "last": {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ",
+      "name": "Head office"
+     },
+     "local": {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ",
+      "name": "Head office"
+     },
+     "local_id": "site-local-1",
+     "revision": 1
+    },
+    "6745fc9d3d93b7a2553b215de779b9891a87dc84e4c0822bed93c75c19ac4f0a": {
+     "last_label": "Example Company",
+     "local_id": "company-42",
+     "local_label": "Example Company"
+    }
+   },
+   "name": "accept the remote code",
+   "response": {
+    "fields": [
+     "address",
+     "code"
+    ],
+    "schema": "msp.site/1",
+    "sites": [
+     {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ2",
+      "customer": "account-7",
+      "id": "site-3",
+      "name": "Head office",
+      "revision": 2,
+      "status": "active",
+      "timezone": "Europe/London"
+     }
+    ]
+   },
+   "writes": [
+    [
+     "update",
+     "site-3",
+     "site-local-1",
+     [
+      "code"
+     ]
+    ]
+   ]
+  },
+  {
+   "binding": {
+    "active": true,
+    "connection_id": "connection-9",
+    "fields": [
+     "address",
+     "code"
+    ],
+    "negotiated": {
+     "customer-directory": 1,
+     "msp-company": 1,
+     "msp-contact": 1,
+     "msp-site": 1
+    },
+    "owner_id": "operator-1",
+    "peer_installation": "peer-installation-id",
+    "scopes": [
+     "customers:discover",
+     "companies:read",
+     "sites:read",
+     "contacts:read"
+    ]
+   },
+   "decision": {
+    "action": "update",
+    "fields": [],
+    "review": "7dad66eb281a320d638ba3a44b7b77f60d98245453749df5ec8c763476f6c230"
+   },
+   "error": "conflict",
+   "expect": null,
+   "kind": "site",
+   "links": {
+    "1a2a4b3e3a56bd21c502ee1a843d5e47e6d1c8501730b99e97bdad2bdf987570": {
+     "last": {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ",
+      "name": "Head office"
+     },
+     "local": {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ",
+      "name": "Head office"
+     },
+     "local_id": "site-local-1",
+     "revision": 1
+    },
+    "6745fc9d3d93b7a2553b215de779b9891a87dc84e4c0822bed93c75c19ac4f0a": {
+     "last_label": "Example Company",
+     "local_id": "company-42",
+     "local_label": "Example Company"
+    }
+   },
+   "name": "update with no field chosen",
+   "response": {
+    "fields": [
+     "address",
+     "code"
+    ],
+    "schema": "msp.site/1",
+    "sites": [
+     {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ2",
+      "customer": "account-7",
+      "id": "site-3",
+      "name": "Head office",
+      "revision": 2,
+      "status": "active",
+      "timezone": "Europe/London"
+     }
+    ]
+   },
+   "writes": []
+  },
+  {
+   "binding": {
+    "active": true,
+    "connection_id": "connection-9",
+    "fields": [
+     "address",
+     "code"
+    ],
+    "negotiated": {
+     "customer-directory": 1,
+     "msp-company": 1,
+     "msp-contact": 1,
+     "msp-site": 1
+    },
+    "owner_id": "operator-1",
+    "peer_installation": "peer-installation-id",
+    "scopes": [
+     "customers:discover",
+     "companies:read",
+     "sites:read",
+     "contacts:read"
+    ]
+   },
+   "decision": {
+    "action": "update",
+    "fields": [
+     "address"
+    ],
+    "review": "7dad66eb281a320d638ba3a44b7b77f60d98245453749df5ec8c763476f6c230"
+   },
+   "error": "conflict",
+   "expect": null,
+   "kind": "site",
+   "links": {
+    "1a2a4b3e3a56bd21c502ee1a843d5e47e6d1c8501730b99e97bdad2bdf987570": {
+     "last": {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ",
+      "name": "Head office"
+     },
+     "local": {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ",
+      "name": "Head office"
+     },
+     "local_id": "site-local-1",
+     "revision": 1
+    },
+    "6745fc9d3d93b7a2553b215de779b9891a87dc84e4c0822bed93c75c19ac4f0a": {
+     "last_label": "Example Company",
+     "local_id": "company-42",
+     "local_label": "Example Company"
+    }
+   },
+   "name": "update an unchanged field",
+   "response": {
+    "fields": [
+     "address",
+     "code"
+    ],
+    "schema": "msp.site/1",
+    "sites": [
+     {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ2",
+      "customer": "account-7",
+      "id": "site-3",
+      "name": "Head office",
+      "revision": 2,
+      "status": "active",
+      "timezone": "Europe/London"
+     }
+    ]
+   },
+   "writes": []
+  },
+  {
+   "binding": {
+    "active": true,
+    "connection_id": "connection-9",
+    "fields": [
+     "address",
+     "code"
+    ],
+    "negotiated": {
+     "customer-directory": 1,
+     "msp-company": 1,
+     "msp-contact": 1,
+     "msp-site": 1
+    },
+    "owner_id": "operator-1",
+    "peer_installation": "peer-installation-id",
+    "scopes": [
+     "customers:discover",
+     "companies:read",
+     "sites:read",
+     "contacts:read"
+    ]
+   },
+   "decision": {
+    "action": "update",
+    "fields": [
+     "code"
+    ],
+    "review": "edfb992b0885f06815f33977189cb811d876bd4c3365e46e70f6e0d2f7b5bf4a"
+   },
+   "error": null,
+   "expect": "applied",
+   "kind": "site",
+   "links": {
+    "1a2a4b3e3a56bd21c502ee1a843d5e47e6d1c8501730b99e97bdad2bdf987570": {
+     "last": {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ",
+      "name": "Head office"
+     },
+     "local": {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "LOCAL",
+      "name": "Head office"
+     },
+     "local_id": "site-local-1",
+     "revision": 1
+    },
+    "6745fc9d3d93b7a2553b215de779b9891a87dc84e4c0822bed93c75c19ac4f0a": {
+     "last_label": "Example Company",
+     "local_id": "company-42",
+     "local_label": "Example Company"
+    }
+   },
+   "name": "resolve a conflict for the remote value",
+   "response": {
+    "fields": [
+     "address",
+     "code"
+    ],
+    "schema": "msp.site/1",
+    "sites": [
+     {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ2",
+      "customer": "account-7",
+      "id": "site-3",
+      "name": "Head office",
+      "revision": 2,
+      "status": "active",
+      "timezone": "Europe/London"
+     }
+    ]
+   },
+   "writes": [
+    [
+     "update",
+     "site-3",
+     "site-local-1",
+     [
+      "code"
+     ]
+    ]
+   ]
+  },
+  {
+   "binding": {
+    "active": true,
+    "connection_id": "connection-9",
+    "fields": [
+     "address",
+     "code"
+    ],
+    "negotiated": {
+     "customer-directory": 1,
+     "msp-company": 1,
+     "msp-contact": 1,
+     "msp-site": 1
+    },
+    "owner_id": "operator-1",
+    "peer_installation": "peer-installation-id",
+    "scopes": [
+     "customers:discover",
+     "companies:read",
+     "sites:read",
+     "contacts:read"
+    ]
+   },
+   "decision": {
+    "action": "create",
+    "review": "7dad66eb281a320d638ba3a44b7b77f60d98245453749df5ec8c763476f6c230"
+   },
+   "error": "conflict",
+   "expect": null,
+   "kind": "site",
+   "links": {
+    "1a2a4b3e3a56bd21c502ee1a843d5e47e6d1c8501730b99e97bdad2bdf987570": {
+     "last": {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ",
+      "name": "Head office"
+     },
+     "local": {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ",
+      "name": "Head office"
+     },
+     "local_id": "site-local-1",
+     "revision": 1
+    },
+    "6745fc9d3d93b7a2553b215de779b9891a87dc84e4c0822bed93c75c19ac4f0a": {
+     "last_label": "Example Company",
+     "local_id": "company-42",
+     "local_label": "Example Company"
+    }
+   },
+   "name": "create over an existing link",
+   "response": {
+    "fields": [
+     "address",
+     "code"
+    ],
+    "schema": "msp.site/1",
+    "sites": [
+     {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ2",
+      "customer": "account-7",
+      "id": "site-3",
+      "name": "Head office",
+      "revision": 2,
+      "status": "active",
+      "timezone": "Europe/London"
+     }
+    ]
+   },
+   "writes": []
+  },
+  {
+   "binding": {
+    "active": true,
+    "connection_id": "connection-9",
+    "fields": [
+     "address",
+     "code"
+    ],
+    "negotiated": {
+     "customer-directory": 1,
+     "msp-company": 1,
+     "msp-contact": 1,
+     "msp-site": 1
+    },
+    "owner_id": "operator-1",
+    "peer_installation": "peer-installation-id",
+    "scopes": [
+     "customers:discover",
+     "companies:read",
+     "sites:read",
+     "contacts:read"
+    ]
+   },
+   "decision": {
+    "action": "update",
+    "fields": [
+     "code"
+    ],
+    "review": "stale"
+   },
+   "error": "conflict",
+   "expect": null,
+   "kind": "site",
+   "links": {
+    "1a2a4b3e3a56bd21c502ee1a843d5e47e6d1c8501730b99e97bdad2bdf987570": {
+     "last": {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ",
+      "name": "Head office"
+     },
+     "local": {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ",
+      "name": "Head office"
+     },
+     "local_id": "site-local-1",
+     "revision": 1
+    },
+    "6745fc9d3d93b7a2553b215de779b9891a87dc84e4c0822bed93c75c19ac4f0a": {
+     "last_label": "Example Company",
+     "local_id": "company-42",
+     "local_label": "Example Company"
+    }
+   },
+   "name": "stale review",
+   "response": {
+    "fields": [
+     "address",
+     "code"
+    ],
+    "schema": "msp.site/1",
+    "sites": [
+     {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ2",
+      "customer": "account-7",
+      "id": "site-3",
+      "name": "Head office",
+      "revision": 2,
+      "status": "active",
+      "timezone": "Europe/London"
+     }
+    ]
+   },
+   "writes": []
+  },
+  {
+   "binding": {
+    "active": true,
+    "connection_id": "connection-9",
+    "fields": [
+     "address",
+     "code"
+    ],
+    "negotiated": {
+     "customer-directory": 1,
+     "msp-company": 1,
+     "msp-contact": 1,
+     "msp-site": 1
+    },
+    "owner_id": "operator-1",
+    "peer_installation": "peer-installation-id",
+    "scopes": [
+     "customers:discover",
+     "companies:read",
+     "sites:read",
+     "contacts:read"
+    ]
+   },
+   "decision": {
+    "action": "skip",
+    "review": "anything"
+   },
+   "error": null,
+   "expect": "skipped",
+   "kind": "site",
+   "links": {
+    "6745fc9d3d93b7a2553b215de779b9891a87dc84e4c0822bed93c75c19ac4f0a": {
+     "last_label": "Example Company",
+     "local_id": "company-42",
+     "local_label": "Example Company"
+    }
+   },
+   "name": "skip",
+   "response": {
+    "fields": [
+     "address",
+     "code"
+    ],
+    "schema": "msp.site/1",
+    "sites": [
+     {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ2",
+      "customer": "account-7",
+      "id": "site-3",
+      "name": "Head office",
+      "revision": 2,
+      "status": "active",
+      "timezone": "Europe/London"
+     }
+    ]
+   },
+   "writes": []
+  },
+  {
+   "binding": {
+    "active": true,
+    "connection_id": "connection-9",
+    "fields": [
+     "code"
+    ],
+    "negotiated": {
+     "customer-directory": 1,
+     "msp-company": 1,
+     "msp-contact": 1,
+     "msp-site": 1
+    },
+    "owner_id": "operator-1",
+    "peer_installation": "peer-installation-id",
+    "scopes": [
+     "customers:discover",
+     "companies:read",
+     "sites:read",
+     "contacts:read"
+    ]
+   },
+   "decision": {
+    "action": "link",
+    "fields": [
+     "code"
+    ],
+    "local_id": "company-42",
+    "review": "645b2103c9685363fa5ba408d6353828e635438ac6fc8db5677fc9e03c723efb"
+   },
+   "error": null,
+   "expect": "applied",
+   "kind": "company",
+   "links": {
+    "6745fc9d3d93b7a2553b215de779b9891a87dc84e4c0822bed93c75c19ac4f0a": {
+     "last_label": "Example Company",
+     "local_id": "company-42",
+     "local_label": "Example Company"
+    }
+   },
+   "name": "company details onto the directory-linked company",
+   "response": {
+    "companies": [
+     {
+      "code": "EXAMPLE",
+      "id": "account-7",
+      "revision": 3
+     }
+    ],
+    "fields": [
+     "code"
+    ],
+    "schema": "msp.company/1"
+   },
+   "writes": [
+    [
+     "link",
+     "account-7",
+     "company-42",
+     [
+      "code"
+     ]
+    ]
+   ]
+  },
+  {
+   "binding": {
+    "active": true,
+    "connection_id": "connection-9",
+    "fields": [
+     "code"
+    ],
+    "negotiated": {
+     "customer-directory": 1,
+     "msp-company": 1,
+     "msp-contact": 1,
+     "msp-site": 1
+    },
+    "owner_id": "operator-1",
+    "peer_installation": "peer-installation-id",
+    "scopes": [
+     "customers:discover",
+     "companies:read",
+     "sites:read",
+     "contacts:read"
+    ]
+   },
+   "decision": {
+    "action": "link",
+    "fields": [
+     "code"
+    ],
+    "local_id": "company-43",
+    "review": "645b2103c9685363fa5ba408d6353828e635438ac6fc8db5677fc9e03c723efb"
+   },
+   "error": "conflict",
+   "expect": null,
+   "kind": "company",
+   "links": {
+    "6745fc9d3d93b7a2553b215de779b9891a87dc84e4c0822bed93c75c19ac4f0a": {
+     "last_label": "Example Company",
+     "local_id": "company-42",
+     "local_label": "Example Company"
+    }
+   },
+   "name": "company details onto another company",
+   "response": {
+    "companies": [
+     {
+      "code": "EXAMPLE",
+      "id": "account-7",
+      "revision": 3
+     }
+    ],
+    "fields": [
+     "code"
+    ],
+    "schema": "msp.company/1"
+   },
+   "writes": []
+  },
+  {
+   "binding": {
+    "active": true,
+    "connection_id": "connection-9",
+    "fields": [
+     "code"
+    ],
+    "negotiated": {
+     "customer-directory": 1,
+     "msp-company": 1,
+     "msp-contact": 1,
+     "msp-site": 1
+    },
+    "owner_id": "operator-1",
+    "peer_installation": "peer-installation-id",
+    "scopes": [
+     "customers:discover",
+     "companies:read",
+     "sites:read",
+     "contacts:read"
+    ]
+   },
+   "decision": {
+    "action": "create",
+    "review": "645b2103c9685363fa5ba408d6353828e635438ac6fc8db5677fc9e03c723efb"
+   },
+   "error": "conflict",
+   "expect": null,
+   "kind": "company",
+   "links": {
+    "6745fc9d3d93b7a2553b215de779b9891a87dc84e4c0822bed93c75c19ac4f0a": {
+     "last_label": "Example Company",
+     "local_id": "company-42",
+     "local_label": "Example Company"
+    }
+   },
+   "name": "a company is never created here",
+   "response": {
+    "companies": [
+     {
+      "code": "EXAMPLE",
+      "id": "account-7",
+      "revision": 3
+     }
+    ],
+    "fields": [
+     "code"
+    ],
+    "schema": "msp.company/1"
+   },
+   "writes": []
+  },
+  {
+   "binding": {
+    "active": true,
+    "connection_id": "connection-9",
+    "fields": [
+     "address",
+     "code"
+    ],
+    "negotiated": {
+     "customer-directory": 1,
+     "msp-company": 1,
+     "msp-contact": 1,
+     "msp-site": 1
+    },
+    "owner_id": "operator-1",
+    "peer_installation": "peer-installation-id",
+    "scopes": [
+     "customers:discover",
+     "companies:read",
+     "sites:read",
+     "contacts:read"
+    ]
+   },
+   "decision": {
+    "action": "create",
+    "review": "044b10de83592e722cffb376cdd63164e4ffea61266e616dbd54c8476fac35a1"
+   },
+   "error": "conflict",
+   "expect": null,
+   "kind": "site",
+   "links": {},
+   "name": "site without its company",
+   "response": {
+    "fields": [
+     "address",
+     "code"
+    ],
+    "schema": "msp.site/1",
+    "sites": [
+     {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ2",
+      "customer": "account-7",
+      "id": "site-3",
+      "name": "Head office",
+      "revision": 2,
+      "status": "active",
+      "timezone": "Europe/London"
+     }
+    ]
+   },
+   "writes": []
+  }
+ ],
+ "description": "msp-* helpers (python/agit8or_connect/msp.py): select_fields keeps the required and the connection-approved members and validates strictly; export_records serves companies, sites and contacts of the directory selection; preview_records and apply_record review imports. error is the ConnectError code, or null with the result in expect. lookup(key) reads links.",
+ "export": [
+  {
+   "approved": [
+    "timezone",
+    "code"
+   ],
+   "error": null,
+   "expect": {
+    "companies": [
+     {
+      "code": "EXAMPLE",
+      "id": "account-7",
+      "revision": 3,
+      "timezone": "Europe/London"
+     }
+    ],
+    "fields": [
+     "code",
+     "timezone"
+    ],
+    "schema": "msp.company/1"
+   },
+   "kind": "company",
+   "negotiated": {
+    "customer-directory": 1,
+    "msp-company": 1,
+    "msp-contact": 1,
+    "msp-site": 1
+   },
+   "rows": [
+    {
+     "address": {
+      "city": "Example City",
+      "country": "GB",
+      "lines": [
+       "1 Example Street"
+      ],
+      "postal_code": "EX1 1AA",
+      "region": null
+     },
+     "business_email": "office@example.com",
+     "business_phone": "+442079460000",
+     "code": "EXAMPLE",
+     "id": "account-7",
+     "revision": 3,
+     "status": "active",
+     "timezone": "Europe/London",
+     "website": "https://www.example.com/"
+    }
+   ],
+   "scopes": [
+    "customers:discover",
+    "companies:read",
+    "sites:read",
+    "contacts:read"
+   ],
+   "selection": [
+    "account-7"
+   ]
+  },
+  {
+   "approved": [
+    "address",
+    "business_email",
+    "business_phone",
+    "code",
+    "status",
+    "timezone",
+    "website"
+   ],
+   "error": null,
+   "expect": {
+    "companies": [
+     {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "business_email": "office@example.com",
+      "business_phone": "+442079460000",
+      "code": "EXAMPLE",
+      "id": "account-7",
+      "revision": 3,
+      "status": "active",
+      "timezone": "Europe/London",
+      "website": "https://www.example.com/"
+     }
+    ],
+    "fields": [
+     "address",
+     "business_email",
+     "business_phone",
+     "code",
+     "status",
+     "timezone",
+     "website"
+    ],
+    "schema": "msp.company/1"
+   },
+   "kind": "company",
+   "negotiated": {
+    "customer-directory": 1,
+    "msp-company": 1,
+    "msp-contact": 1,
+    "msp-site": 1
+   },
+   "rows": [
+    {
+     "address": {
+      "city": "Example City",
+      "country": "GB",
+      "lines": [
+       "1 Example Street"
+      ],
+      "postal_code": "EX1 1AA",
+      "region": null
+     },
+     "business_email": "office@example.com",
+     "business_phone": "+442079460000",
+     "code": "EXAMPLE",
+     "id": "account-7",
+     "revision": 3,
+     "status": "active",
+     "timezone": "Europe/London",
+     "website": "https://www.example.com/"
+    }
+   ],
+   "scopes": [
+    "customers:discover",
+    "companies:read",
+    "sites:read",
+    "contacts:read"
+   ],
+   "selection": [
+    "account-7"
+   ]
+  },
+  {
+   "approved": [],
+   "error": null,
+   "expect": {
+    "companies": [
+     {
+      "id": "account-7",
+      "revision": 1
+     }
+    ],
+    "fields": [],
+    "schema": "msp.company/1"
+   },
+   "kind": "company",
+   "negotiated": {
+    "customer-directory": 1,
+    "msp-company": 1,
+    "msp-contact": 1,
+    "msp-site": 1
+   },
+   "rows": [
+    {
+     "id": "account-7",
+     "revision": 1
+    }
+   ],
+   "scopes": [
+    "customers:discover",
+    "companies:read",
+    "sites:read",
+    "contacts:read"
+   ],
+   "selection": [
+    "account-7"
+   ]
+  },
+  {
+   "approved": [
+    "address"
+   ],
+   "error": null,
+   "expect": {
+    "fields": [
+     "address"
+    ],
+    "schema": "msp.site/1",
+    "sites": [
+     {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "customer": "account-7",
+      "id": "site-3",
+      "name": "Head office",
+      "revision": 2
+     }
+    ]
+   },
+   "kind": "site",
+   "negotiated": {
+    "customer-directory": 1,
+    "msp-company": 1,
+    "msp-contact": 1,
+    "msp-site": 1
+   },
+   "rows": [
+    {
+     "address": {
+      "city": "Example City",
+      "country": "GB",
+      "lines": [
+       "1 Example Street"
+      ],
+      "postal_code": "EX1 1AA",
+      "region": null
+     },
+     "code": "HQ",
+     "customer": "account-7",
+     "id": "site-3",
+     "name": "Head office",
+     "revision": 2,
+     "status": "active",
+     "timezone": "Europe/London"
+    }
+   ],
+   "scopes": [
+    "customers:discover",
+    "companies:read",
+    "sites:read",
+    "contacts:read"
+   ],
+   "selection": [
+    "account-7"
+   ]
+  },
+  {
+   "approved": [
+    "role",
+    "business_email"
+   ],
+   "error": null,
+   "expect": {
+    "contacts": [
+     {
+      "business_email": "person@example.com",
+      "customer": "account-7",
+      "display_name": "Example Person",
+      "id": "ct-9",
+      "revision": 1,
+      "role": "site_contact"
+     }
+    ],
+    "fields": [
+     "business_email",
+     "role"
+    ],
+    "schema": "msp.contact/1"
+   },
+   "kind": "contact",
+   "negotiated": {
+    "customer-directory": 1,
+    "msp-company": 1,
+    "msp-contact": 1,
+    "msp-site": 1
+   },
+   "rows": [
+    {
+     "business_email": "person@example.com",
+     "business_phone": "+442079460001",
+     "customer": "account-7",
+     "display_name": "Example Person",
+     "id": "ct-9",
+     "job_title": "Office manager",
+     "revision": 1,
+     "role": "site_contact",
+     "site": "site-3"
+    }
+   ],
+   "scopes": [
+    "customers:discover",
+    "companies:read",
+    "sites:read",
+    "contacts:read"
+   ],
+   "selection": [
+    "account-7"
+   ]
+  },
+  {
+   "approved": [],
+   "error": null,
+   "expect": {
+    "contacts": [],
+    "fields": [],
+    "schema": "msp.contact/1"
+   },
+   "kind": "contact",
+   "negotiated": {
+    "customer-directory": 1,
+    "msp-company": 1,
+    "msp-contact": 1,
+    "msp-site": 1
+   },
+   "rows": [],
+   "scopes": [
+    "customers:discover",
+    "companies:read",
+    "sites:read",
+    "contacts:read"
+   ],
+   "selection": []
+  },
+  {
+   "approved": [],
+   "error": "invalid_request",
+   "expect": null,
+   "kind": "company",
+   "negotiated": {
+    "customer-directory": 1,
+    "msp-company": 1,
+    "msp-contact": 1,
+    "msp-site": 1
+   },
+   "rows": [
+    {
+     "address": {
+      "city": "Example City",
+      "country": "GB",
+      "lines": [
+       "1 Example Street"
+      ],
+      "postal_code": "EX1 1AA",
+      "region": null
+     },
+     "business_email": "office@example.com",
+     "business_phone": "+442079460000",
+     "code": "EXAMPLE",
+     "id": "account-7",
+     "revision": 3,
+     "status": "active",
+     "timezone": "Europe/London",
+     "website": "https://www.example.com/"
+    }
+   ],
+   "scopes": [
+    "customers:discover",
+    "companies:read",
+    "sites:read",
+    "contacts:read"
+   ],
+   "selection": [
+    "account-8"
+   ]
+  },
+  {
+   "approved": [],
+   "error": "invalid_request",
+   "expect": null,
+   "kind": "site",
+   "negotiated": {
+    "customer-directory": 1,
+    "msp-company": 1,
+    "msp-contact": 1,
+    "msp-site": 1
+   },
+   "rows": [
+    {
+     "address": {
+      "city": "Example City",
+      "country": "GB",
+      "lines": [
+       "1 Example Street"
+      ],
+      "postal_code": "EX1 1AA",
+      "region": null
+     },
+     "code": "HQ",
+     "customer": "account-7",
+     "id": "site-3",
+     "name": "Head office",
+     "revision": 2,
+     "status": "active",
+     "timezone": "Europe/London"
+    },
+    {
+     "address": {
+      "city": "Example City",
+      "country": "GB",
+      "lines": [
+       "1 Example Street"
+      ],
+      "postal_code": "EX1 1AA",
+      "region": null
+     },
+     "code": "HQ",
+     "customer": "account-7",
+     "id": "site-3",
+     "name": "Head office",
+     "revision": 2,
+     "status": "active",
+     "timezone": "Europe/London"
+    }
+   ],
+   "scopes": [
+    "customers:discover",
+    "companies:read",
+    "sites:read",
+    "contacts:read"
+   ],
+   "selection": [
+    "account-7"
+   ]
+  },
+  {
+   "approved": [],
+   "error": "insufficient_scope",
+   "expect": null,
+   "kind": "company",
+   "negotiated": {
+    "customer-directory": 1,
+    "msp-company": 1,
+    "msp-contact": 1,
+    "msp-site": 1
+   },
+   "rows": [
+    {
+     "address": {
+      "city": "Example City",
+      "country": "GB",
+      "lines": [
+       "1 Example Street"
+      ],
+      "postal_code": "EX1 1AA",
+      "region": null
+     },
+     "business_email": "office@example.com",
+     "business_phone": "+442079460000",
+     "code": "EXAMPLE",
+     "id": "account-7",
+     "revision": 3,
+     "status": "active",
+     "timezone": "Europe/London",
+     "website": "https://www.example.com/"
+    }
+   ],
+   "scopes": [
+    "customers:discover"
+   ],
+   "selection": [
+    "account-7"
+   ]
+  },
+  {
+   "approved": [],
+   "error": "insufficient_scope",
+   "expect": null,
+   "kind": "company",
+   "negotiated": {
+    "customer-directory": 1,
+    "msp-company": 1,
+    "msp-contact": 1,
+    "msp-site": 1
+   },
+   "rows": [
+    {
+     "address": {
+      "city": "Example City",
+      "country": "GB",
+      "lines": [
+       "1 Example Street"
+      ],
+      "postal_code": "EX1 1AA",
+      "region": null
+     },
+     "business_email": "office@example.com",
+     "business_phone": "+442079460000",
+     "code": "EXAMPLE",
+     "id": "account-7",
+     "revision": 3,
+     "status": "active",
+     "timezone": "Europe/London",
+     "website": "https://www.example.com/"
+    }
+   ],
+   "scopes": [
+    "companies:read"
+   ],
+   "selection": [
+    "account-7"
+   ]
+  },
+  {
+   "approved": [],
+   "error": "insufficient_scope",
+   "expect": null,
+   "kind": "company",
+   "negotiated": {
+    "customer-directory": 1,
+    "msp-company": 2,
+    "msp-contact": 1,
+    "msp-site": 1
+   },
+   "rows": [
+    {
+     "address": {
+      "city": "Example City",
+      "country": "GB",
+      "lines": [
+       "1 Example Street"
+      ],
+      "postal_code": "EX1 1AA",
+      "region": null
+     },
+     "business_email": "office@example.com",
+     "business_phone": "+442079460000",
+     "code": "EXAMPLE",
+     "id": "account-7",
+     "revision": 3,
+     "status": "active",
+     "timezone": "Europe/London",
+     "website": "https://www.example.com/"
+    }
+   ],
+   "scopes": [
+    "customers:discover",
+    "companies:read",
+    "sites:read",
+    "contacts:read"
+   ],
+   "selection": [
+    "account-7"
+   ]
+  },
+  {
+   "approved": [],
+   "error": "insufficient_scope",
+   "expect": null,
+   "kind": "company",
+   "negotiated": {
+    "msp-company": 1
+   },
+   "rows": [
+    {
+     "address": {
+      "city": "Example City",
+      "country": "GB",
+      "lines": [
+       "1 Example Street"
+      ],
+      "postal_code": "EX1 1AA",
+      "region": null
+     },
+     "business_email": "office@example.com",
+     "business_phone": "+442079460000",
+     "code": "EXAMPLE",
+     "id": "account-7",
+     "revision": 3,
+     "status": "active",
+     "timezone": "Europe/London",
+     "website": "https://www.example.com/"
+    }
+   ],
+   "scopes": [
+    "customers:discover",
+    "companies:read",
+    "sites:read",
+    "contacts:read"
+   ],
+   "selection": [
+    "account-7"
+   ]
+  },
+  {
+   "approved": [
+    "private_notes"
+   ],
+   "error": "invalid_request",
+   "expect": null,
+   "kind": "contact",
+   "negotiated": {
+    "customer-directory": 1,
+    "msp-company": 1,
+    "msp-contact": 1,
+    "msp-site": 1
+   },
+   "rows": [
+    {
+     "business_email": "person@example.com",
+     "business_phone": "+442079460001",
+     "customer": "account-7",
+     "display_name": "Example Person",
+     "id": "ct-9",
+     "job_title": "Office manager",
+     "revision": 1,
+     "role": "site_contact",
+     "site": "site-3"
+    }
+   ],
+   "scopes": [
+    "customers:discover",
+    "companies:read",
+    "sites:read",
+    "contacts:read"
+   ],
+   "selection": [
+    "account-7"
+   ]
+  },
+  {
+   "approved": [],
+   "error": "invalid_request",
+   "expect": null,
+   "kind": "contact",
+   "negotiated": {
+    "customer-directory": 1,
+    "msp-company": 1,
+    "msp-contact": 1,
+    "msp-site": 1
+   },
+   "rows": [
+    {
+     "business_email": "person@example.com",
+     "business_phone": "+442079460001",
+     "customer": "account-7",
+     "display_name": "Example Person",
+     "id": "ct-9",
+     "job_title": "Office manager",
+     "private_notes": "x",
+     "revision": 1,
+     "role": "site_contact",
+     "site": "site-3"
+    }
+   ],
+   "scopes": [
+    "customers:discover",
+    "companies:read",
+    "sites:read",
+    "contacts:read"
+   ],
+   "selection": [
+    "account-7"
+   ]
+  },
+  {
+   "approved": [],
+   "error": "invalid_request",
+   "expect": null,
+   "kind": "site",
+   "negotiated": {
+    "customer-directory": 1,
+    "msp-company": 1,
+    "msp-contact": 1,
+    "msp-site": 1
+   },
+   "rows": [
+    {
+     "address": {
+      "city": "Example City",
+      "country": "GB",
+      "lines": [
+       "1 Example Street"
+      ],
+      "postal_code": "EX1 1AA",
+      "region": null
+     },
+     "code": "HQ",
+     "customer": "account-7",
+     "id": "site-3",
+     "name": "",
+     "revision": 2,
+     "status": "active",
+     "timezone": "Europe/London"
+    }
+   ],
+   "scopes": [
+    "customers:discover",
+    "companies:read",
+    "sites:read",
+    "contacts:read"
+   ],
+   "selection": [
+    "account-7"
+   ]
+  },
+  {
+   "approved": [],
+   "error": "invalid_request",
+   "expect": null,
+   "kind": "company",
+   "negotiated": {
+    "customer-directory": 1,
+    "msp-company": 1,
+    "msp-contact": 1,
+    "msp-site": 1
+   },
+   "rows": [
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    },
+    {
+     "id": "account-7",
+     "revision": 1
+    }
+   ],
+   "scopes": [
+    "customers:discover",
+    "companies:read",
+    "sites:read",
+    "contacts:read"
+   ],
+   "selection": [
+    "account-7"
+   ]
+  },
+  {
+   "approved": [],
+   "error": "invalid_request",
+   "expect": null,
+   "kind": "invoice",
+   "negotiated": {
+    "customer-directory": 1,
+    "msp-company": 1,
+    "msp-contact": 1,
+    "msp-site": 1
+   },
+   "rows": [],
+   "scopes": [
+    "customers:discover",
+    "companies:read",
+    "sites:read",
+    "contacts:read"
+   ],
+   "selection": [
+    "account-7"
+   ]
+  }
+ ],
+ "notice": "TEST-ONLY. Synthetic records with example names and documentation values; no keys and no real data.",
+ "preview": [
+  {
+   "binding": {
+    "active": true,
+    "connection_id": "connection-9",
+    "fields": [
+     "address",
+     "code"
+    ],
+    "negotiated": {
+     "customer-directory": 1,
+     "msp-company": 1,
+     "msp-contact": 1,
+     "msp-site": 1
+    },
+    "owner_id": "operator-1",
+    "peer_installation": "peer-installation-id",
+    "scopes": [
+     "customers:discover",
+     "companies:read",
+     "sites:read",
+     "contacts:read"
+    ]
+   },
+   "error": null,
+   "expect": [
+    {
+     "action": "new",
+     "changes": [
+      {
+       "field": "address",
+       "remote": {
+        "city": "Example City",
+        "country": "GB",
+        "lines": [
+         "1 Example Street"
+        ],
+        "postal_code": "EX1 1AA",
+        "region": null
+       },
+       "state": "new"
+      },
+      {
+       "field": "code",
+       "remote": "HQ2",
+       "state": "new"
+      },
+      {
+       "field": "name",
+       "remote": "Head office",
+       "state": "new"
+      }
+     ],
+     "id": "site-3",
+     "local_id": null,
+     "parent": "account-7",
+     "parent_local_id": "company-42",
+     "review": "d8a48f8727183961172dd694bc2d99216b419370b6c4e20422b5eb14d94b8463",
+     "revision": 2
+    }
+   ],
+   "kind": "site",
+   "links": {
+    "6745fc9d3d93b7a2553b215de779b9891a87dc84e4c0822bed93c75c19ac4f0a": {
+     "last_label": "Example Company",
+     "local_id": "company-42",
+     "local_label": "Example Company"
+    }
+   },
+   "name": "new site under a linked company",
+   "response": {
+    "fields": [
+     "address",
+     "code"
+    ],
+    "schema": "msp.site/1",
+    "sites": [
+     {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ2",
+      "customer": "account-7",
+      "id": "site-3",
+      "name": "Head office",
+      "revision": 2,
+      "status": "active",
+      "timezone": "Europe/London",
+      "unknown_member": "dropped"
+     }
+    ]
+   }
+  },
+  {
+   "binding": {
+    "active": true,
+    "connection_id": "connection-9",
+    "fields": [
+     "address",
+     "code"
+    ],
+    "negotiated": {
+     "customer-directory": 1,
+     "msp-company": 1,
+     "msp-contact": 1,
+     "msp-site": 1
+    },
+    "owner_id": "operator-1",
+    "peer_installation": "peer-installation-id",
+    "scopes": [
+     "customers:discover",
+     "companies:read",
+     "sites:read",
+     "contacts:read"
+    ]
+   },
+   "error": null,
+   "expect": [
+    {
+     "action": "update",
+     "changes": [
+      {
+       "field": "address",
+       "remote": {
+        "city": "Example City",
+        "country": "GB",
+        "lines": [
+         "1 Example Street"
+        ],
+        "postal_code": "EX1 1AA",
+        "region": null
+       },
+       "state": "unchanged"
+      },
+      {
+       "field": "code",
+       "remote": "HQ2",
+       "state": "update"
+      },
+      {
+       "field": "name",
+       "remote": "Head office",
+       "state": "unchanged"
+      }
+     ],
+     "id": "site-3",
+     "local_id": "site-local-1",
+     "parent": "account-7",
+     "parent_local_id": "company-42",
+     "review": "7dad66eb281a320d638ba3a44b7b77f60d98245453749df5ec8c763476f6c230",
+     "revision": 2
+    }
+   ],
+   "kind": "site",
+   "links": {
+    "1a2a4b3e3a56bd21c502ee1a843d5e47e6d1c8501730b99e97bdad2bdf987570": {
+     "last": {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ",
+      "name": "Head office"
+     },
+     "local": {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ",
+      "name": "Head office"
+     },
+     "local_id": "site-local-1",
+     "revision": 1
+    },
+    "6745fc9d3d93b7a2553b215de779b9891a87dc84e4c0822bed93c75c19ac4f0a": {
+     "last_label": "Example Company",
+     "local_id": "company-42",
+     "local_label": "Example Company"
+    }
+   },
+   "name": "site update, no local edit",
+   "response": {
+    "fields": [
+     "address",
+     "code"
+    ],
+    "schema": "msp.site/1",
+    "sites": [
+     {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ2",
+      "customer": "account-7",
+      "id": "site-3",
+      "name": "Head office",
+      "revision": 2,
+      "status": "active",
+      "timezone": "Europe/London",
+      "unknown_member": "dropped"
+     }
+    ]
+   }
+  },
+  {
+   "binding": {
+    "active": true,
+    "connection_id": "connection-9",
+    "fields": [
+     "address",
+     "code"
+    ],
+    "negotiated": {
+     "customer-directory": 1,
+     "msp-company": 1,
+     "msp-contact": 1,
+     "msp-site": 1
+    },
+    "owner_id": "operator-1",
+    "peer_installation": "peer-installation-id",
+    "scopes": [
+     "customers:discover",
+     "companies:read",
+     "sites:read",
+     "contacts:read"
+    ]
+   },
+   "error": null,
+   "expect": [
+    {
+     "action": "conflict",
+     "changes": [
+      {
+       "field": "address",
+       "remote": {
+        "city": "Example City",
+        "country": "GB",
+        "lines": [
+         "1 Example Street"
+        ],
+        "postal_code": "EX1 1AA",
+        "region": null
+       },
+       "state": "unchanged"
+      },
+      {
+       "field": "code",
+       "remote": "HQ2",
+       "state": "conflict"
+      },
+      {
+       "field": "name",
+       "remote": "Head office",
+       "state": "unchanged"
+      }
+     ],
+     "id": "site-3",
+     "local_id": "site-local-1",
+     "parent": "account-7",
+     "parent_local_id": "company-42",
+     "review": "edfb992b0885f06815f33977189cb811d876bd4c3365e46e70f6e0d2f7b5bf4a",
+     "revision": 2
+    }
+   ],
+   "kind": "site",
+   "links": {
+    "1a2a4b3e3a56bd21c502ee1a843d5e47e6d1c8501730b99e97bdad2bdf987570": {
+     "last": {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ",
+      "name": "Head office"
+     },
+     "local": {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "LOCAL",
+      "name": "Head office"
+     },
+     "local_id": "site-local-1",
+     "revision": 1
+    },
+    "6745fc9d3d93b7a2553b215de779b9891a87dc84e4c0822bed93c75c19ac4f0a": {
+     "last_label": "Example Company",
+     "local_id": "company-42",
+     "local_label": "Example Company"
+    }
+   },
+   "name": "site conflict with a local edit",
+   "response": {
+    "fields": [
+     "address",
+     "code"
+    ],
+    "schema": "msp.site/1",
+    "sites": [
+     {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ2",
+      "customer": "account-7",
+      "id": "site-3",
+      "name": "Head office",
+      "revision": 2,
+      "status": "active",
+      "timezone": "Europe/London",
+      "unknown_member": "dropped"
+     }
+    ]
+   }
+  },
+  {
+   "binding": {
+    "active": true,
+    "connection_id": "connection-9",
+    "fields": [
+     "address",
+     "code"
+    ],
+    "negotiated": {
+     "customer-directory": 1,
+     "msp-company": 1,
+     "msp-contact": 1,
+     "msp-site": 1
+    },
+    "owner_id": "operator-1",
+    "peer_installation": "peer-installation-id",
+    "scopes": [
+     "customers:discover",
+     "companies:read",
+     "sites:read",
+     "contacts:read"
+    ]
+   },
+   "error": null,
+   "expect": [
+    {
+     "action": "stale",
+     "changes": [
+      {
+       "field": "address",
+       "remote": {
+        "city": "Example City",
+        "country": "GB",
+        "lines": [
+         "1 Example Street"
+        ],
+        "postal_code": "EX1 1AA",
+        "region": null
+       },
+       "state": "unchanged"
+      },
+      {
+       "field": "code",
+       "remote": "HQ2",
+       "state": "update"
+      },
+      {
+       "field": "name",
+       "remote": "Head office",
+       "state": "unchanged"
+      }
+     ],
+     "id": "site-3",
+     "local_id": "site-local-1",
+     "parent": "account-7",
+     "parent_local_id": "company-42",
+     "review": "39d91812724baf822e431b38a68bfcb40394de9c373de7cdc10af5afc2ed7abf",
+     "revision": 2
+    }
+   ],
+   "kind": "site",
+   "links": {
+    "1a2a4b3e3a56bd21c502ee1a843d5e47e6d1c8501730b99e97bdad2bdf987570": {
+     "last": {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ",
+      "name": "Head office"
+     },
+     "local": {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ",
+      "name": "Head office"
+     },
+     "local_id": "site-local-1",
+     "revision": 5
+    },
+    "6745fc9d3d93b7a2553b215de779b9891a87dc84e4c0822bed93c75c19ac4f0a": {
+     "last_label": "Example Company",
+     "local_id": "company-42",
+     "local_label": "Example Company"
+    }
+   },
+   "name": "stale revision",
+   "response": {
+    "fields": [
+     "address",
+     "code"
+    ],
+    "schema": "msp.site/1",
+    "sites": [
+     {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ2",
+      "customer": "account-7",
+      "id": "site-3",
+      "name": "Head office",
+      "revision": 2,
+      "status": "active",
+      "timezone": "Europe/London",
+      "unknown_member": "dropped"
+     }
+    ]
+   }
+  },
+  {
+   "binding": {
+    "active": true,
+    "connection_id": "connection-9",
+    "fields": [
+     "address",
+     "code"
+    ],
+    "negotiated": {
+     "customer-directory": 1,
+     "msp-company": 1,
+     "msp-contact": 1,
+     "msp-site": 1
+    },
+    "owner_id": "operator-1",
+    "peer_installation": "peer-installation-id",
+    "scopes": [
+     "customers:discover",
+     "companies:read",
+     "sites:read",
+     "contacts:read"
+    ]
+   },
+   "error": null,
+   "expect": [
+    {
+     "action": "conflict",
+     "changes": [
+      {
+       "field": "address",
+       "remote": {
+        "city": "Example City",
+        "country": "GB",
+        "lines": [
+         "1 Example Street"
+        ],
+        "postal_code": "EX1 1AA",
+        "region": null
+       },
+       "state": "unchanged"
+      },
+      {
+       "field": "code",
+       "remote": "HQ2",
+       "state": "update"
+      },
+      {
+       "field": "name",
+       "remote": "Head office",
+       "state": "unchanged"
+      }
+     ],
+     "id": "site-3",
+     "local_id": "site-local-1",
+     "parent": "account-7",
+     "parent_local_id": "company-42",
+     "review": "2958db48df6dc2ee1612161f23e64315f711cf37a19bc5d28486bc0ca3963d04",
+     "revision": 2
+    }
+   ],
+   "kind": "site",
+   "links": {
+    "1a2a4b3e3a56bd21c502ee1a843d5e47e6d1c8501730b99e97bdad2bdf987570": {
+     "last": {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ",
+      "name": "Head office"
+     },
+     "local": {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ",
+      "name": "Head office"
+     },
+     "local_id": "site-local-1",
+     "revision": 2
+    },
+    "6745fc9d3d93b7a2553b215de779b9891a87dc84e4c0822bed93c75c19ac4f0a": {
+     "last_label": "Example Company",
+     "local_id": "company-42",
+     "local_label": "Example Company"
+    }
+   },
+   "name": "equal revision, different data",
+   "response": {
+    "fields": [
+     "address",
+     "code"
+    ],
+    "schema": "msp.site/1",
+    "sites": [
+     {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ2",
+      "customer": "account-7",
+      "id": "site-3",
+      "name": "Head office",
+      "revision": 2,
+      "status": "active",
+      "timezone": "Europe/London",
+      "unknown_member": "dropped"
+     }
+    ]
+   }
+  },
+  {
+   "binding": {
+    "active": true,
+    "connection_id": "connection-9",
+    "fields": [
+     "address"
+    ],
+    "negotiated": {
+     "customer-directory": 1,
+     "msp-company": 1,
+     "msp-contact": 1,
+     "msp-site": 1
+    },
+    "owner_id": "operator-1",
+    "peer_installation": "peer-installation-id",
+    "scopes": [
+     "customers:discover",
+     "companies:read",
+     "sites:read",
+     "contacts:read"
+    ]
+   },
+   "error": null,
+   "expect": [
+    {
+     "action": "unchanged",
+     "changes": [
+      {
+       "field": "address",
+       "remote": {
+        "city": "Example City",
+        "country": "GB",
+        "lines": [
+         "1 Example Street"
+        ],
+        "postal_code": "EX1 1AA",
+        "region": null
+       },
+       "state": "unchanged"
+      },
+      {
+       "field": "name",
+       "remote": "Head office",
+       "state": "unchanged"
+      }
+     ],
+     "id": "site-3",
+     "local_id": "site-local-1",
+     "parent": "account-7",
+     "parent_local_id": "company-42",
+     "review": "7ee9d136ef1863b6fe3e427700615b98a915cfd36ab30fc3dbc445603b553bb8",
+     "revision": 2
+    }
+   ],
+   "kind": "site",
+   "links": {
+    "1a2a4b3e3a56bd21c502ee1a843d5e47e6d1c8501730b99e97bdad2bdf987570": {
+     "last": {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ",
+      "name": "Head office"
+     },
+     "local": {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ",
+      "name": "Head office"
+     },
+     "local_id": "site-local-1",
+     "revision": 1
+    },
+    "6745fc9d3d93b7a2553b215de779b9891a87dc84e4c0822bed93c75c19ac4f0a": {
+     "last_label": "Example Company",
+     "local_id": "company-42",
+     "local_label": "Example Company"
+    }
+   },
+   "name": "receiver did not approve code",
+   "response": {
+    "fields": [
+     "address",
+     "code"
+    ],
+    "schema": "msp.site/1",
+    "sites": [
+     {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ2",
+      "customer": "account-7",
+      "id": "site-3",
+      "name": "Head office",
+      "revision": 2,
+      "status": "active",
+      "timezone": "Europe/London",
+      "unknown_member": "dropped"
+     }
+    ]
+   }
+  },
+  {
+   "binding": {
+    "active": true,
+    "connection_id": "connection-9",
+    "fields": [
+     "code",
+     "timezone"
+    ],
+    "negotiated": {
+     "customer-directory": 1,
+     "msp-company": 1,
+     "msp-contact": 1,
+     "msp-site": 1
+    },
+    "owner_id": "operator-1",
+    "peer_installation": "peer-installation-id",
+    "scopes": [
+     "customers:discover",
+     "companies:read",
+     "sites:read",
+     "contacts:read"
+    ]
+   },
+   "error": null,
+   "expect": [
+    {
+     "action": "needs_parent",
+     "changes": [
+      {
+       "field": "code",
+       "remote": "EXAMPLE",
+       "state": "new"
+      },
+      {
+       "field": "timezone",
+       "remote": "Europe/London",
+       "state": "new"
+      }
+     ],
+     "id": "account-7",
+     "local_id": null,
+     "parent": "account-7",
+     "parent_local_id": null,
+     "review": "7b844222bcf75e66035d56895e75052a60f9d139dcd4ea4b6874e19f7ab70552",
+     "revision": 3
+    }
+   ],
+   "kind": "company",
+   "links": {},
+   "name": "company never imported through the directory",
+   "response": {
+    "companies": [
+     {
+      "business_email": "office@example.com",
+      "code": "EXAMPLE",
+      "id": "account-7",
+      "revision": 3,
+      "timezone": "Europe/London"
+     }
+    ],
+    "fields": [
+     "code",
+     "timezone"
+    ],
+    "schema": "msp.company/1"
+   }
+  },
+  {
+   "binding": {
+    "active": true,
+    "connection_id": "connection-9",
+    "fields": [
+     "code",
+     "timezone"
+    ],
+    "negotiated": {
+     "customer-directory": 1,
+     "msp-company": 1,
+     "msp-contact": 1,
+     "msp-site": 1
+    },
+    "owner_id": "operator-1",
+    "peer_installation": "peer-installation-id",
+    "scopes": [
+     "customers:discover",
+     "companies:read",
+     "sites:read",
+     "contacts:read"
+    ]
+   },
+   "error": null,
+   "expect": [
+    {
+     "action": "new",
+     "changes": [
+      {
+       "field": "code",
+       "remote": "EXAMPLE",
+       "state": "new"
+      },
+      {
+       "field": "timezone",
+       "remote": "Europe/London",
+       "state": "new"
+      }
+     ],
+     "id": "account-7",
+     "local_id": null,
+     "parent": "account-7",
+     "parent_local_id": "company-42",
+     "review": "89e23b08f5412615f1d07a9d9088e9e8a1b2ada45b628decf694f29990b94e98",
+     "revision": 3
+    }
+   ],
+   "kind": "company",
+   "links": {
+    "6745fc9d3d93b7a2553b215de779b9891a87dc84e4c0822bed93c75c19ac4f0a": {
+     "last_label": "Example Company",
+     "local_id": "company-42",
+     "local_label": "Example Company"
+    }
+   },
+   "name": "company details for a linked company",
+   "response": {
+    "companies": [
+     {
+      "business_email": "office@example.com",
+      "code": "EXAMPLE",
+      "id": "account-7",
+      "revision": 3,
+      "timezone": "Europe/London"
+     }
+    ],
+    "fields": [
+     "code",
+     "timezone"
+    ],
+    "schema": "msp.company/1"
+   }
+  },
+  {
+   "binding": {
+    "active": true,
+    "connection_id": "connection-9",
+    "fields": [
+     "role"
+    ],
+    "negotiated": {
+     "customer-directory": 1,
+     "msp-company": 1,
+     "msp-contact": 1,
+     "msp-site": 1
+    },
+    "owner_id": "operator-1",
+    "peer_installation": "peer-installation-id",
+    "scopes": [
+     "customers:discover",
+     "companies:read",
+     "sites:read",
+     "contacts:read"
+    ]
+   },
+   "error": null,
+   "expect": [
+    {
+     "action": "needs_parent",
+     "changes": [
+      {
+       "field": "display_name",
+       "remote": "Example Person",
+       "state": "new"
+      },
+      {
+       "field": "role",
+       "remote": "primary",
+       "state": "new"
+      }
+     ],
+     "id": "ct-9",
+     "local_id": null,
+     "parent": "account-9",
+     "parent_local_id": null,
+     "review": "50689327d7ab080fc8c4cbe990938495535f9df2ebbaaa8a7134464262e32d1b",
+     "revision": 1
+    }
+   ],
+   "kind": "contact",
+   "links": {
+    "6745fc9d3d93b7a2553b215de779b9891a87dc84e4c0822bed93c75c19ac4f0a": {
+     "last_label": "Example Company",
+     "local_id": "company-42",
+     "local_label": "Example Company"
+    }
+   },
+   "name": "contact under an unlinked company",
+   "response": {
+    "contacts": [
+     {
+      "customer": "account-9",
+      "display_name": "Example Person",
+      "id": "ct-9",
+      "revision": 1,
+      "role": "primary"
+     }
+    ],
+    "fields": [
+     "role"
+    ],
+    "schema": "msp.contact/1"
+   }
+  },
+  {
+   "binding": {
+    "active": true,
+    "connection_id": "connection-9",
+    "fields": [],
+    "negotiated": {
+     "customer-directory": 1,
+     "msp-company": 1,
+     "msp-contact": 1,
+     "msp-site": 1
+    },
+    "owner_id": "operator-1",
+    "peer_installation": "peer-installation-id",
+    "scopes": [
+     "customers:discover",
+     "companies:read",
+     "sites:read",
+     "contacts:read"
+    ]
+   },
+   "error": "invalid_request",
+   "expect": null,
+   "kind": "site",
+   "links": {},
+   "name": "wrong schema",
+   "response": {
+    "fields": [
+     "address",
+     "code"
+    ],
+    "schema": "msp.company/1",
+    "sites": [
+     {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ2",
+      "customer": "account-7",
+      "id": "site-3",
+      "name": "Head office",
+      "revision": 2,
+      "status": "active",
+      "timezone": "Europe/London",
+      "unknown_member": "dropped"
+     }
+    ]
+   }
+  },
+  {
+   "binding": {
+    "active": true,
+    "connection_id": "connection-9",
+    "fields": [],
+    "negotiated": {
+     "customer-directory": 1,
+     "msp-company": 1,
+     "msp-contact": 1,
+     "msp-site": 1
+    },
+    "owner_id": "operator-1",
+    "peer_installation": "peer-installation-id",
+    "scopes": [
+     "customers:discover"
+    ]
+   },
+   "error": "insufficient_scope",
+   "expect": null,
+   "kind": "site",
+   "links": {},
+   "name": "unapproved scope on the receiver",
+   "response": {
+    "fields": [
+     "address",
+     "code"
+    ],
+    "schema": "msp.site/1",
+    "sites": [
+     {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "HQ2",
+      "customer": "account-7",
+      "id": "site-3",
+      "name": "Head office",
+      "revision": 2,
+      "status": "active",
+      "timezone": "Europe/London",
+      "unknown_member": "dropped"
+     }
+    ]
+   }
+  },
+  {
+   "binding": {
+    "active": true,
+    "connection_id": "connection-9",
+    "fields": [
+     "code"
+    ],
+    "negotiated": {
+     "customer-directory": 1,
+     "msp-company": 1,
+     "msp-contact": 1,
+     "msp-site": 1
+    },
+    "owner_id": "operator-1",
+    "peer_installation": "peer-installation-id",
+    "scopes": [
+     "customers:discover",
+     "companies:read",
+     "sites:read",
+     "contacts:read"
+    ]
+   },
+   "error": "invalid_request",
+   "expect": null,
+   "kind": "site",
+   "links": {},
+   "name": "invalid member value",
+   "response": {
+    "fields": [
+     "address",
+     "code"
+    ],
+    "schema": "msp.site/1",
+    "sites": [
+     {
+      "address": {
+       "city": "Example City",
+       "country": "GB",
+       "lines": [
+        "1 Example Street"
+       ],
+       "postal_code": "EX1 1AA",
+       "region": null
+      },
+      "code": "bad code!",
+      "customer": "account-7",
+      "id": "site-3",
+      "name": "Head office",
+      "revision": 2,
+      "status": "active",
+      "timezone": "Europe/London"
+     }
+    ]
+   }
+  }
+ ],
+ "resources": {
+  "company": [
+   "msp-company",
+   "companies:read",
+   "msp.company-1",
+   "msp.company/1",
+   "companies"
+  ],
+  "contact": [
+   "msp-contact",
+   "contacts:read",
+   "msp.contact-1",
+   "msp.contact/1",
+   "contacts"
+  ],
+  "site": [
+   "msp-site",
+   "sites:read",
+   "msp.site-1",
+   "msp.site/1",
+   "sites"
+  ]
+ },
+ "select": [
+  {
+   "approved": [
+    "hostname",
+    "agent_version"
+   ],
+   "data": {
+    "agent_version": "1.0.0",
+    "device_id": "device-17",
+    "hostname": "ws-017",
+    "last_user": "EXAMPLE\\user17",
+    "network": [
+     {
+      "addresses": [
+       "192.0.2.17"
+      ],
+      "mac": "00:00:5e:00:53:17",
+      "name": "Ethernet"
+     }
+    ],
+    "observed_at": 1767225600,
+    "removed": false,
+    "revision": 7,
+    "schema": "msp.endpoint.inventory/1"
+   },
+   "error": null,
+   "expect": {
+    "agent_version": "1.0.0",
+    "device_id": "device-17",
+    "hostname": "ws-017",
+    "observed_at": 1767225600,
+    "removed": false,
+    "revision": 7,
+    "schema": "msp.endpoint.inventory/1"
+   },
+   "schema": "msp.endpoint.inventory-1"
+  },
+  {
+   "approved": [
+    "hostname",
+    "agent_version",
+    "last_user",
+    "network"
+   ],
+   "data": {
+    "agent_version": "1.0.0",
+    "device_id": "device-17",
+    "hostname": "ws-017",
+    "last_user": "EXAMPLE\\user17",
+    "network": [
+     {
+      "addresses": [
+       "192.0.2.17"
+      ],
+      "mac": "00:00:5e:00:53:17",
+      "name": "Ethernet"
+     }
+    ],
+    "observed_at": 1767225600,
+    "removed": false,
+    "revision": 7,
+    "schema": "msp.endpoint.inventory/1"
+   },
+   "error": null,
+   "expect": {
+    "agent_version": "1.0.0",
+    "device_id": "device-17",
+    "hostname": "ws-017",
+    "last_user": "EXAMPLE\\user17",
+    "network": [
+     {
+      "addresses": [
+       "192.0.2.17"
+      ],
+      "mac": "00:00:5e:00:53:17",
+      "name": "Ethernet"
+     }
+    ],
+    "observed_at": 1767225600,
+    "removed": false,
+    "revision": 7,
+    "schema": "msp.endpoint.inventory/1"
+   },
+   "schema": "msp.endpoint.inventory-1"
+  },
+  {
+   "approved": [],
+   "data": {
+    "agent_version": "1.0.0",
+    "device_id": "device-17",
+    "hostname": "ws-017",
+    "last_user": "EXAMPLE\\user17",
+    "network": [
+     {
+      "addresses": [
+       "192.0.2.17"
+      ],
+      "mac": "00:00:5e:00:53:17",
+      "name": "Ethernet"
+     }
+    ],
+    "observed_at": 1767225600,
+    "removed": false,
+    "revision": 7,
+    "schema": "msp.endpoint.inventory/1"
+   },
+   "error": null,
+   "expect": {
+    "device_id": "device-17",
+    "observed_at": 1767225600,
+    "removed": false,
+    "revision": 7,
+    "schema": "msp.endpoint.inventory/1"
+   },
+   "schema": "msp.endpoint.inventory-1"
+  },
+  {
+   "approved": [
+    "hostname"
+   ],
+   "data": {
+    "agent_version": "1.0.0",
+    "device_id": "device-17",
+    "hostname": "ws-017",
+    "last_user": "EXAMPLE\\user17",
+    "local_admin_password": "x",
+    "network": [
+     {
+      "addresses": [
+       "192.0.2.17"
+      ],
+      "mac": "00:00:5e:00:53:17",
+      "name": "Ethernet"
+     }
+    ],
+    "observed_at": 1767225600,
+    "removed": false,
+    "revision": 7,
+    "schema": "msp.endpoint.inventory/1"
+   },
+   "error": "invalid_request",
+   "expect": null,
+   "schema": "msp.endpoint.inventory-1"
+  },
+  {
+   "approved": [
+    "device_id"
+   ],
+   "data": {
+    "agent_version": "1.0.0",
+    "device_id": "device-17",
+    "hostname": "ws-017",
+    "last_user": "EXAMPLE\\user17",
+    "network": [
+     {
+      "addresses": [
+       "192.0.2.17"
+      ],
+      "mac": "00:00:5e:00:53:17",
+      "name": "Ethernet"
+     }
+    ],
+    "observed_at": 1767225600,
+    "removed": false,
+    "revision": 7,
+    "schema": "msp.endpoint.inventory/1"
+   },
+   "error": "invalid_request",
+   "expect": null,
+   "schema": "msp.endpoint.inventory-1"
+  },
+  {
+   "approved": [
+    "hostname",
+    "hostname"
+   ],
+   "data": {
+    "agent_version": "1.0.0",
+    "device_id": "device-17",
+    "hostname": "ws-017",
+    "last_user": "EXAMPLE\\user17",
+    "network": [
+     {
+      "addresses": [
+       "192.0.2.17"
+      ],
+      "mac": "00:00:5e:00:53:17",
+      "name": "Ethernet"
+     }
+    ],
+    "observed_at": 1767225600,
+    "removed": false,
+    "revision": 7,
+    "schema": "msp.endpoint.inventory/1"
+   },
+   "error": "invalid_request",
+   "expect": null,
+   "schema": "msp.endpoint.inventory-1"
+  },
+  {
+   "approved": [
+    "hostname"
+   ],
+   "data": {
+    "agent_version": "1.0.0",
+    "device_id": "device-17",
+    "hostname": "ws\u0007017",
+    "last_user": "EXAMPLE\\user17",
+    "network": [
+     {
+      "addresses": [
+       "192.0.2.17"
+      ],
+      "mac": "00:00:5e:00:53:17",
+      "name": "Ethernet"
+     }
+    ],
+    "observed_at": 1767225600,
+    "removed": false,
+    "revision": 7,
+    "schema": "msp.endpoint.inventory/1"
+   },
+   "error": "invalid_request",
+   "expect": null,
+   "schema": "msp.endpoint.inventory-1"
+  },
+  {
+   "approved": [],
+   "data": {
+    "agent_version": "1.0.0",
+    "device_id": "device-17",
+    "hostname": "ws-017",
+    "last_user": "EXAMPLE\\user17",
+    "network": [
+     {
+      "addresses": [
+       "192.0.2.17"
+      ],
+      "mac": "00:00:5e:00:53:17",
+      "name": "Ethernet"
+     }
+    ],
+    "observed_at": 1767225600,
+    "removed": "no",
+    "revision": 7,
+    "schema": "msp.endpoint.inventory/1"
+   },
+   "error": "invalid_request",
+   "expect": null,
+   "schema": "msp.endpoint.inventory-1"
+  },
+  {
+   "approved": [
+    "code",
+    "address"
+   ],
+   "data": {
+    "address": {
+     "city": "Example City",
+     "country": "GB",
+     "lines": [
+      "1 Example Street"
+     ],
+     "postal_code": "EX1 1AA",
+     "region": null
+    },
+    "business_email": "office@example.com",
+    "business_phone": "+442079460000",
+    "code": "EXAMPLE",
+    "id": "account-7",
+    "revision": 3,
+    "status": "active",
+    "timezone": "Europe/London",
+    "website": "https://www.example.com/"
+   },
+   "error": null,
+   "expect": {
+    "address": {
+     "city": "Example City",
+     "country": "GB",
+     "lines": [
+      "1 Example Street"
+     ],
+     "postal_code": "EX1 1AA",
+     "region": null
+    },
+    "code": "EXAMPLE",
+    "id": "account-7",
+    "revision": 3
+   },
+   "schema": "msp.company-1"
+  },
+  {
+   "approved": [
+    "website"
+   ],
+   "data": {
+    "address": {
+     "city": "Example City",
+     "country": "GB",
+     "lines": [
+      "1 Example Street"
+     ],
+     "postal_code": "EX1 1AA",
+     "region": null
+    },
+    "business_email": "office@example.com",
+    "business_phone": "+442079460000",
+    "code": "EXAMPLE",
+    "id": "account-7",
+    "revision": 3,
+    "status": "active",
+    "timezone": "Europe/London",
+    "website": "http://www.example.com/"
+   },
+   "error": "invalid_request",
+   "expect": null,
+   "schema": "msp.company-1"
+  },
+  {
+   "approved": [
+    "role"
+   ],
+   "data": {
+    "business_email": "person@example.com",
+    "business_phone": "+442079460001",
+    "customer": "account-7",
+    "display_name": "Example Person",
+    "id": "ct-9",
+    "job_title": "Office manager",
+    "revision": 1,
+    "role": "site_contact",
+    "site": "site-3"
+   },
+   "error": null,
+   "expect": {
+    "customer": "account-7",
+    "display_name": "Example Person",
+    "id": "ct-9",
+    "revision": 1,
+    "role": "site_contact"
+   },
+   "schema": "msp.contact-1"
+  },
+  {
+   "approved": [],
+   "data": {
+    "business_email": "person@example.com",
+    "business_phone": "+442079460001",
+    "customer": "account-7",
+    "display_name": "Example Person",
+    "id": "ct-9",
+    "job_title": "Office manager",
+    "revision": 1,
+    "role": "site_contact",
+    "site": "site-3"
+   },
+   "error": "invalid_request",
+   "expect": null,
+   "schema": "msp.unknown-1"
+  }
+ ],
+ "sensitive_fields": {
+  "msp.contact-1": [
+   "business_email",
+   "business_phone"
+  ],
+  "msp.endpoint.inventory-1": [
+   "last_user",
+   "network"
+  ]
+ }
+}

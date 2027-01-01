@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Site or location under a directory customer (msp-site/1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "customer",
+    "revision",
+    "name"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+    },
+    "customer": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-note": "A customer-directory/1 id that is in the connection's directory selection."
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991,
+      "description": "Monotonic per object and schema on the sending installation."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "code": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$"
+    },
+    "status": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "active",
+        "inactive",
+        null
+      ]
+    },
+    "timezone": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[A-Za-z][A-Za-z0-9_+/-]{0,63}$",
+      "x-note": "IANA time zone name."
+    },
+    "address": {
+      "$ref": "msp.address-1"
+    }
+  }
+}

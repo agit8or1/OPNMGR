@@ -1,0 +1,31 @@
+{
+  "description": "Refused: a MAC address is lower-case hex pairs.",
+  "envelope": {
+    "id": "7dda654e-086b-57ae-b75a-626cff124a2e",
+    "type": "msp.endpoint.inventory",
+    "version": 1,
+    "tenant": "business-3",
+    "data": {
+      "schema": "msp.endpoint.inventory/1",
+      "revision": 7,
+      "observed_at": 1767225600,
+      "device_id": "device-17",
+      "removed": false,
+      "network": [
+        {
+          "name": "Ethernet",
+          "mac": "not-a-mac",
+          "addresses": []
+        }
+      ]
+    },
+    "sender": "1c9ddf14-3531-5c5c-b2c6-9a2902ebed1f",
+    "origin": "1c9ddf14-3531-5c5c-b2c6-9a2902ebed1f",
+    "correlation_id": "example-6",
+    "causation_id": "",
+    "hops": 0,
+    "idempotency_key": "0c0ffee0-0000-0000-0000-000000002306",
+    "occurred_at": 1767225600
+  },
+  "receiver_outcome": "refused"
+}

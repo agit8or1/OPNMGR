@@ -1,0 +1,23 @@
+{
+  "description": "The endpoint left rem0te: the hub unlinks it and keeps the asset and its history",
+  "envelope": {
+    "id": "1fa3b753-1c6b-5881-89ce-967fa20194ad",
+    "type": "msp.endpoint.inventory",
+    "version": 1,
+    "tenant": "business-3",
+    "data": {
+      "schema": "msp.endpoint.inventory/1",
+      "revision": 9,
+      "observed_at": 1767225600,
+      "device_id": "device-17",
+      "removed": true
+    },
+    "sender": "1c9ddf14-3531-5c5c-b2c6-9a2902ebed1f",
+    "origin": "1c9ddf14-3531-5c5c-b2c6-9a2902ebed1f",
+    "correlation_id": "example-3",
+    "causation_id": "",
+    "hops": 0,
+    "idempotency_key": "0c0ffee0-0000-0000-0000-000000002303",
+    "occurred_at": 1767225600
+  }
+}

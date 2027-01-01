@@ -1,0 +1,32 @@
+{
+  "description": "ClientSt0r confirms the asset linked to rem0te device-17",
+  "envelope": {
+    "id": "13c5787e-9cbe-55d8-bf55-c74e3c249e13",
+    "type": "msp.asset.mapped",
+    "version": 1,
+    "tenant": "org-7",
+    "data": {
+      "schema": "msp.asset/1",
+      "revision": 1,
+      "observed_at": 1767225600,
+      "source_id": "device-17",
+      "source_type": "endpoint",
+      "asset_id": "asset-301",
+      "state": "linked",
+      "asset_path": "/assets/301/",
+      "customer_path": "/organizations/42/",
+      "asset_tag": "EX-000301",
+      "site": "site-3",
+      "owner_customer": "org-7",
+      "lifecycle": "in_service",
+      "warranty_expires_at": 1830297600
+    },
+    "sender": "45f37758-82db-550e-90ef-8c8ccea572ea",
+    "origin": "45f37758-82db-550e-90ef-8c8ccea572ea",
+    "correlation_id": "example-1",
+    "causation_id": "",
+    "hops": 0,
+    "idempotency_key": "0c0ffee0-0000-0000-0000-000000002101",
+    "occurred_at": 1767225600
+  }
+}
