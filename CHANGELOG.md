@@ -6,6 +6,17 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.152.2
+**Released**: January 1, 2027 | **Agent**: v1.9.10 | **pfSense agent**: v1.0.9
+
+### Fixed
+- The dashboard's firewall table always shows when a firewall needs a reboot, next to its version. Before, it was only in the Updates column, which the dashboard hides when the table does not fit: on most screens the mark was missing.
+- A pending reboot is a warning in Needs attention, no longer information, and says "Reboot needed to finish an update".
+
+No database migration.
+
+---
+
 ## Version 3.152.1
 **Released**: January 1, 2027 | **Agent**: v1.9.10 | **pfSense agent**: v1.0.9
 

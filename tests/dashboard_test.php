@@ -489,6 +489,15 @@ T::ok(str_contains($wjs2, "ctx.state.cols.indexOf('version') < 0") && str_contai
 T::ok(preg_match("/var INV_DROP_ORDER = \[[^\]]*'version'/", $wjs2) !== 1, 'dashboard: the OS version column is never dropped to fit');
 T::ok(preg_match("/function updateMark\(r\) \{\s*if \(!r\.updates\) \{ return null; \}/", $wjs2) === 1, 'dashboard: no mark without an update');
 
+// 3.152.2: the same for a pending reboot, which was only in the Updates column.
+T::ok(preg_match("/version: \{ label: 'OS version'[\s\S]{0,300}rebootMark\(r\)/", $wjs2) === 1, 'dashboard: the OS version cell carries the reboot mark');
+T::ok(preg_match("/indexOf\('version'\) < 0\) \{ \[updateMark\(r\), rebootMark\(r\)\]/", $wjs2) === 1, 'dashboard: without a version column the reboot mark goes by the firewall name');
+T::ok(preg_match("/function rebootMark\(r\) \{\s*if \(!r\.reboot\) \{ return null; \}/", $wjs2) === 1, 'dashboard: no reboot mark without a pending reboot');
+require_once TEST_ROOT . '/inc/dashboard/attention_conditions.php';
+$rb = dashboard_attention_conditions([['id' => 1, 'hostname' => 'rb', 'customer_name' => '', 'live' => 'online', 'seen' => null, 'gw_down' => 0, 'vpn_monitored_down' => 0,
+    'last_backup_status' => 'ok', 'drift' => false, 'reboot_required' => 1, 'updates_available' => 0]], fn($id) => "/f?id={$id}");
+T::eq([['warning', 'Reboot needed to finish an update', 'rb']], array_map(fn($r) => [$r['severity'], $r['text'], $r['firewall']], $rb), 'Needs attention: a pending reboot is a warning, not information');
+
 // 3.144.1: Last seen is never dropped to fit. (3.144.2: the "checked" line under the OS version was removed on request.)
 T::ok(!str_contains($wjs2, 'r.update_checked'), 'dashboard: no last-update-check line under the OS version');
 T::ok(preg_match("/var INV_DROP_ORDER = \[[^\]]*'seen'/", $wjs2) !== 1, 'dashboard: Last seen is never dropped to fit');
