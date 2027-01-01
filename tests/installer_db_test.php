@@ -85,7 +85,7 @@ if (is_file("{$root}/vendor/autoload.php")) {
 }
 $git = 'git -c user.name=installer-test -c user.email=installer-test@example.invalid -c commit.gpgsign=false';
 T::ok(idb_sh("git init -q && {$git} add -A && {$git} commit -q -m checkout", $srcDir)['rc'] === 0, 'the copy is a git checkout');
-file_put_contents("{$sb}/etc/os-release", "NAME=\"Ubuntu\"\nID=ubuntu\nVERSION_ID=\"22.04\"\n");
+file_put_contents("{$sb}/etc/os-release", "NAME=\"Ubuntu\"\nID=ubuntu\nVERSION_ID=\"24.04\"\n");
 
 $stubs = require __DIR__ . '/lib/installer_stubs.php';
 // mysql: record what the installer sent, refuse anything naming production, keep account statements out, and send the

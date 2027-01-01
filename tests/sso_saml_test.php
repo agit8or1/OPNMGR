@@ -292,6 +292,12 @@ T::ok(refused(flow(function () {
     sign_el(assertion_of($d), $idpKey, $idpCert, XMLSecurityKey::RSA_SHA1, XMLSecurityDSig::SHA1);
     return b64($d);
 }), 'SHA-1'), 'signed with RSA-SHA1: refused');
+T::ok(refused(flow(function () {
+    global $idpKey, $idpCert;
+    $d = build_response();
+    sign_el(assertion_of($d), $idpKey, $idpCert, XMLSecurityKey::RSA_SHA256, XMLSecurityDSig::RIPEMD160);
+    return b64($d);
+}), 'RIPEMD-160'), 'a RIPEMD-160 digest: refused');
 T::ok(refused(flow(fn() => base64_encode('<?xml version="1.0"?><!DOCTYPE r [<!ENTITY x "y">]>' . substr(signed_response()->saveXML(), 22))), 'DOCTYPE'),
     'a DOCTYPE: refused before parsing');
 T::ok(refused(flow(fn() => base64_encode(str_replace(['<saml:Assertion ', '</saml:Assertion>'], ['<saml:EncryptedAssertion ', '</saml:EncryptedAssertion>'], signed_response()->saveXML())))),
@@ -524,13 +530,13 @@ if ($restoreMfa === false) {
 }
 
 // ================================================================================================================
-T::group('Dependency exception (docs/CODE_ASSURANCE.md)');
+T::group('Dependencies: the xmlseclibs fix is installed and its exception is gone (3.152.0)');
 
 $composer = json_decode((string)file_get_contents(TEST_ROOT . '/composer.json'), true);
-$ignored = array_keys($composer['config']['audit']['ignore'] ?? []);
-T::eq(['PKSA-8t27-w1tz-x58n'], $ignored, 'composer audit ignores exactly the one reviewed xmlseclibs advisory');
-$osv = (string)file_get_contents(TEST_ROOT . '/osv-scanner.toml');
-T::ok(preg_match('/(?:ignoreUntil|effectiveUntil)\s*=\s*(\d{4}-\d{2}-\d{2})/', $osv, $m) === 1 && strtotime($m[1]) > time(),
-    'the OSV-Scanner exception has an expiry that has not passed (' . ($m[1] ?? 'none') . '); renew it only after a review');
+T::eq([], array_keys($composer['config']['audit']['ignore'] ?? []), 'composer audit ignores no advisory');
+T::ok(!str_contains((string)file_get_contents(TEST_ROOT . '/osv-scanner.toml'), '[[IgnoredVulns]]')
+    && !str_contains((string)file_get_contents(TEST_ROOT . '/.github/workflows/ci.yml'), 'allow-ghsas'), 'nor do OSV-Scanner and the dependency review');
+$xmlsec = (string)\Composer\InstalledVersions::getPrettyVersion('robrichards/xmlseclibs');
+T::ok(version_compare($xmlsec, '5.0.3', '>='), "robrichards/xmlseclibs {$xmlsec} has the fix for GHSA-c6f7-963g-57x7 (5.0.3)");
 
 exit(T::summary());

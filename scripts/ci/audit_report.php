@@ -34,7 +34,7 @@ $eslint = $lock['packages']['node_modules/eslint']['version'] ?? 'unknown';
 // Every job in ci.yml, what it covers, and its tools. A job missing from `needs` is reported as NOT RUN.
 $checks = [
     'php-lint'          => ['PHP syntax, version references, roadmap reconciliation', 'PHP ' . $v("/php-version: '([\\d.]+)'/")],
-    'php-compat'        => ['PHP compatibility (8.1, 8.2, 8.4, 8.5)', 'php -l'],
+    'php-compat'        => ['PHP compatibility (8.4, 8.5)', 'php -l'],
     'dependencies'      => ['Composer validate and audit, reproducible lockfile installs', 'Composer audit, npm ci'],
     'shellcheck'        => ['Shell scripts and the agent', 'ShellCheck ' . $v('#shellcheck/releases/download/v([\d.]+)/#')],
     'code-assurance'    => ['Static analysis, lint, workflow validation, secret scan, code quality metrics, SBOM',

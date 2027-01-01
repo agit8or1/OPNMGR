@@ -309,7 +309,7 @@ check are in [CODE_ASSURANCE.md](CODE_ASSURANCE.md); development rules are in [A
 |---|---|---|
 | 1. Secure development | Capability gates on every writing endpoint (`tests/role_gate_test.php`), CSRF on every POST, strict CSP on every page, SSRF-checked and DNS-pinned outbound requests, secrets encrypted at rest and kept off command lines, two security reviews recorded ([SECURITY_REVIEW_2026-12-15.md](SECURITY_REVIEW_2026-12-15.md)). Threat model in [SECURITY.md](../SECURITY.md). OPNManager is staff-only: customers have no logins and there is no tenant isolation (the 3.149.0 customer portal was removed in 3.150.0, [CUSTOMER_PORTAL.md](CUSTOMER_PORTAL.md)); staff customer scope is not isolation. | — |
 | 2. CVE and dependencies | `composer audit` and `npm audit` block CI; lockfiles must install cleanly; Dependabot weekly with a 14-day cooldown (security updates not delayed); CycloneDX SBOM generated and schema-validated; vendored files hash-checked; licences recorded ([SECURITY_DEPENDENCIES.md](SECURITY_DEPENDENCIES.md)); CISA KEV and FIRST EPSS marks on CVE-identified findings, and on the CVEs firewalls report (3.131.0). | npm findings carry GHSA ids without CVEs, so the KEV/EPSS marks (3.131.0) cover Composer findings only. (OSV-Scanner added in 3.128.0: both lockfiles, blocking.) |
-| 3. Code construction | PHPStan level 3 with a baseline, ESLint, ShellCheck gate, actionlint, repeated-function check, PHP 8.1–8.5 syntax. | PHPStan level 4 reports 356 findings (reviewed, not fixed); JavaScript inside PHP pages is not linted. |
+| 3. Code construction | PHPStan level 3 with a baseline, ESLint, ShellCheck gate, actionlint, repeated-function check, PHP 8.3–8.5 syntax. | PHPStan level 4 reports 356 findings (reviewed, not fixed); JavaScript inside PHP pages is not linted. |
 | 4. Performance | `tests/performance_test.php` profiles real requests; `tests/perf_fleet_test.php` benchmarks a 1,000-firewall fleet. | — |
 | 5. Automated checks | Gitleaks (tree and pull-request commits), PHPStan, ESLint, ShellCheck, actionlint, Composer and npm audit, OSV-Scanner, Semgrep (PHP), CodeQL (JavaScript, Python, workflows; 3.129.0), code quality metrics (3.129.0), SBOM; actions pinned to SHAs, read-only workflow permissions, no `pull_request_target` (`tests/code_assurance_test.php`); a scanner that cannot run fails the job. | CodeQL does not analyse PHP (PHPStan and Semgrep do). Trivy does not apply: nothing is shipped as a container. Bandit and Ruff are not run on the agent's two Python helpers and the customer probe; CodeQL covers their security queries. |
 | 6. ExploitHound | — | No ExploitHound results have been received or reviewed for this repository. |
@@ -365,7 +365,7 @@ OPNManager holds credentials for, and runs commands on, every firewall it manage
 
 | Check | Tool | When | Blocks a change |
 |---|---|---|---|
-| PHP syntax, PHP 8.1–8.5 compatibility | `php -l` | Every push and pull request, weekly | Yes |
+| PHP syntax, PHP 8.3–8.5 compatibility | `php -l` | Every push and pull request, weekly | Yes |
 | Version references, roadmap reconciliation | `scripts/check_versions.php`, `scripts/dev_status.php` | Every push and pull request | Yes |
 | Static analysis | PHPStan (level 3, empty baseline) | Every push and pull request, weekly | Yes |
 | Lint | ESLint (first-party JavaScript), ShellCheck (shell and agent, baseline) | Every push and pull request, weekly | Yes |
@@ -406,9 +406,9 @@ points, or grows the browser bundle by more than 10% fails CI. Paid-down debt is
 
 Other quality concerns and where they are checked:
 
-- Dead code, unused variables and imports, deprecated APIs and undefined functions: PHPStan, ESLint, PHP 8.1–8.5
+- Dead code, unused variables and imports, deprecated APIs and undefined functions: PHPStan, ESLint, PHP 8.3–8.5
   syntax checks, the undefined functions suite.
-- Compiler and runtime warnings: PHP lint on 8.1–8.5 and PHPStan; a change must not add warnings (section 7).
+- Compiler and runtime warnings: PHP lint on 8.3–8.5 and PHPStan; a change must not add warnings (section 7).
 - Excessive database queries and N+1 patterns: statement-count ceilings in `tests/performance_test.php` and
   `tests/perf_fleet_test.php`, at two fleet sizes.
 - Excessive polling and unbounded background work: check-in efficiency and telemetry retention suites; periodic

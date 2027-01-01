@@ -22,7 +22,7 @@
  * no free-form shell anywhere in this contract: shell text is an implementation detail of the agent path (the
  * existing platform adapters build it), never part of a request.
  *
- * PHP 8.1 is the supported floor (composer.json), so immutability uses readonly promoted properties on final classes
+ * Written when PHP 8.1 was the floor (8.3 since 3.152.0), so immutability uses readonly promoted properties on final classes
  * rather than PHP 8.2 readonly classes; the effect is the same (every property is write-once).
  *
  * @since provider-contract/1

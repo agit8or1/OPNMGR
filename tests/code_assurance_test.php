@@ -56,7 +56,7 @@ foreach (['scripts/ci/shellcheck_gate.php', 'phpstan.phar" analyse', 'npx eslint
           'php tests/code_assurance_test.php'] as $needle) {
     check("ci.yml runs {$needle}", str_contains($ci, $needle));
 }
-foreach (["'8.1'", "'8.4'", "'8.5'"] as $v) {
+foreach (["'8.4'", "'8.5'"] as $v) {
     check("PHP compatibility matrix includes {$v}", str_contains($ci, $v));
 }
 check('downloaded tools are verified by SHA-256', substr_count($ci, 'sha256sum -c') >= 2);
@@ -119,7 +119,11 @@ $pkg = json_decode($read('package.json'), true);
 check('package.json has no runtime dependencies (development tools only)', empty($pkg['dependencies']) && !empty($pkg['devDependencies']));
 check('development npm versions are exact (reproducible)', array_filter($pkg['devDependencies'] ?? [], fn($v) => !preg_match('/^\d+\.\d+\.\d+$/', $v)) === []);
 $cj = json_decode($read('composer.json'), true);
-check('composer.json declares the PHP minimum (8.1)', ($cj['require']['php'] ?? '') === '>=8.1');
+check('composer.json declares the PHP minimum (8.3)', ($cj['require']['php'] ?? '') === '>=8.3');
+check('the PHP checker, the installer, the migration runner and PHPStan use the same minimum',
+    (json_decode($read('config/php_security_baseline.json'), true)['application_minimum'] ?? '') === '8.3'
+    && str_contains($read('scripts/install.sh'), "\nPHP_MINIMUM=8.3 ") && str_contains($read('scripts/migrate.php'), 'PHP_VERSION_ID < 80300')
+    && str_contains($read('phpstan.neon.dist'), 'min: 80300'));
 $lock = json_decode($read('composer.lock'), true);
 check('composer.lock matches composer.json (content hash)', isset($lock['content-hash'])
     && trim((string)shell_exec('cd ' . escapeshellarg($R) . ' && composer validate --no-check-publish --strict >/dev/null 2>&1; echo $?')) === '0');

@@ -5,6 +5,7 @@
 ```bash
 cd /home/administrator/opnsense
 git pull
+composer install --no-dev      # PHP libraries; vendor/ is not in git
 php scripts/migrate.php
 sudo /usr/local/sbin/opnmgr-update-wrapper sync
 ```
@@ -13,8 +14,38 @@ Migrations are idempotent and record what they have applied, so re-running is a 
 `php scripts/migrate.php --status` shows what is applied and what is pending without
 changing anything.
 
-The in-app **System Update** page performs the same steps, including migrations, and takes
-a database backup first.
+The in-app **System Update** page performs the same steps except `composer install`, and takes a database backup first.
+It warns when the PHP libraries are older than `composer.lock`.
+
+---
+
+## Upgrading to 3.152.0: PHP 8.3 is the minimum
+
+PHP 8.1 and 8.2 are no longer supported, and neither is Ubuntu 22.04, which has PHP 8.1. Upstream security support for
+both PHP versions has ended, and the fixed SAML library needs PHP 8.3. Check with `php -v`.
+
+**PHP 8.3 or newer (Ubuntu 24.04):** update as usual, and install the new libraries. This matters most if you use SAML:
+
+```bash
+cd /home/administrator/opnsense
+git pull
+composer install --no-dev
+php scripts/migrate.php
+sudo /usr/local/sbin/opnmgr-update-wrapper sync
+```
+
+If you updated with the **System Update** page, run the `composer install` and `sync` lines afterwards. No database change.
+
+**PHP 8.1 or 8.2:** stay on 3.151.5 until the server is moved. The in-app update (wrapper from 3.141.0 or later),
+`scripts/deploy.sh` and `scripts/install.sh` stop before activating this release, and `scripts/migrate.php` stops before
+touching the database. Then either:
+
+- **Move to a new Ubuntu 24.04 server** with the manager backup (preferred: the old server stays as the way back); or
+- **Upgrade in place:** back up the server, run `sudo do-release-upgrade`, update the checkout, then run
+  `sudo scripts/install.sh --composer`, which installs the PHP 8.3 packages and points nginx at the new PHP-FPM socket.
+  Check any web server file you maintain yourself for `php8.1-fpm.sock`.
+
+Neither move has been tried by this project on a real Ubuntu 22.04 installation.
 
 ---
 

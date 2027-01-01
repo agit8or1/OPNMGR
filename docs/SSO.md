@@ -145,8 +145,8 @@ searches the base.
 
 Roadmap item: `security.sso_saml_ldap`. Code: `inc/sso_saml.php`, `inc/sso_accounts.php`, `saml_login.php`,
 `saml_acs.php`, `saml_metadata.php`, `assets/js/saml_relay.js`, the SAML tab of `sso_settings.php`
-(`inc/sso_settings_saml.php`). Tests: `tests/sso_saml_test.php`. Library: `onelogin/php-saml` 4.x with
-`robrichards/xmlseclibs` (Composer). OPNManager does not verify XML signatures itself.
+(`inc/sso_settings_saml.php`). Tests: `tests/sso_saml_test.php`. Library: `onelogin/php-saml` 4.7 with
+`robrichards/xmlseclibs` 5 (Composer). OPNManager does not verify XML signatures itself.
 
 ## Setting it up
 
@@ -193,15 +193,14 @@ count toward a per-address lockout, as for OpenID Connect.
 
 ## xmlseclibs advisory GHSA-c6f7-963g-57x7
 
-`robrichards/xmlseclibs` before 5.0.3 parses an `RSAKeyValue` from a signature's `KeyInfo` with no size limit
-(unauthenticated CPU exhaustion, reported 2026-12-26). The fix exists only in xmlseclibs 5.0.3, which needs PHP 8.3 and
-which php-saml 4.x does not support yet; OPNManager still supports PHP 8.1. So version 4.0.2 is installed and the
-advisory is a recorded exception (owner agit8or1, expires 2027-01-26; `composer.json` `audit.ignore`,
-`osv-scanner.toml`, the dependency review in CI, docs/CODE_ASSURANCE.md). It is not reachable: before php-saml runs,
-`sso_saml_keyinfo_error()` refuses any response whose `KeyInfo` holds anything but a `KeyName` or `X509Data` whose
-certificates are the configured ones, so the only key material xmlseclibs ever parses is the administrator's.
-`tests/sso_saml_test.php` sends a 1 Mbit `RSAKeyValue`, and fails once the exception has expired. Fix plan: move to
-xmlseclibs 5.x as soon as php-saml supports it (or PHP 8.3 becomes the minimum).
+`robrichards/xmlseclibs` before 5.0.3 parsed an `RSAKeyValue` from a signature's `KeyInfo` with no size limit
+(unauthenticated CPU exhaustion, reported 2026-12-26). OPNManager 3.152.0 installs 5.0.3 with php-saml 4.7.0, so the
+earlier exception is gone. It was not reachable before either, and that check stays: `sso_saml_keyinfo_error()` refuses
+any response whose `KeyInfo` holds anything but a `KeyName` or `X509Data` whose certificates are the configured ones,
+before php-saml runs. `tests/sso_saml_test.php` sends a 1 Mbit `RSAKeyValue`.
+
+`vendor/` is not in git: after a pull, run `composer install --no-dev`. **System Update** shows a warning while a library
+is older than `composer.lock`.
 
 ## Break-glass and local sign-in (all methods)
 

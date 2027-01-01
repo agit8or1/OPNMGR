@@ -33,6 +33,8 @@ Rules:
 - **The revision only counts from a trusted origin.** A package from a PPA or other third-party repository is not
   accepted because its version looks higher: it is gray at best, red when its upstream version is below the upstream
   minimum.
+- **OPNManager's own minimum comes first** (`application_minimum` in the baseline, 8.3 since 3.152.0): an older branch is
+  red even when its distribution still patches it, and the remedy is a newer system, not `opnmgr-php-remediate`.
 - **PHP without a package** (compiled from source) is judged by its upstream version and is gray at best.
 
 ## The baseline

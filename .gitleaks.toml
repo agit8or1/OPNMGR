@@ -30,7 +30,7 @@ regexes = ['''^\s*"(accept_jws|dpop|exchange|exchange_jws|invitation_jws|jws)": 
 # Exact PHP source only, including all code between the delimiters. Never match arbitrary payloads.
 # Gitleaks includes the previous newline when a match starts after line one.
 [[allowlists]]
-description = "Reviewed key formatting and parsing statements in phpseclib 3.0.60 and php-saml 4.6.0"
+description = "Reviewed key formatting and parsing statements in phpseclib 3.0.60 and php-saml 4.7.0"
 regexTarget = "line"
 regexes = [
   '''^\n?        return "-{5}BEGIN OPENSSH PRIVATE KEY-{5}\\n" \.\n               chunk_split\(Strings::base64_encode\(\$key\), 70, "\\n"\) \.\n               "-{5}END OPENSSH PRIVATE KEY-{5}\\n";$''',

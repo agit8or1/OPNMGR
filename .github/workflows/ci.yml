@@ -181,8 +181,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 8.1 is the declared minimum (composer.json); 8.3 is linted in "PHP syntax" and runs the suites.
-        php: ['8.1', '8.2', '8.4', '8.5']
+        # 8.3 is the declared minimum (composer.json): linted in "PHP syntax", and it runs the suites.
+        php: ['8.4', '8.5']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -197,6 +197,18 @@ jobs:
         run: |
           git ls-files -z '*.php' ':!:vendor/*' ':!:backups/*' ':!:plugin/*' ':!:agent/pfsense/*' \
             | xargs -0 -n1 -P4 php -d error_reporting=-1 -d display_errors=stderr -l > /dev/null
+
+      # 3.152.0: a server still on PHP 8.1 must be told so and keep its release, not fail half way. The update preflight
+      # and the migration runner therefore have to run on the old PHP. Once per run is enough.
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        if: matrix.php == '8.4'
+        with:
+          php-version: '8.1'
+          coverage: none
+
+      - name: PHP 8.1 is refused by the update preflight and the migration runner
+        if: matrix.php == '8.4'
+        run: php tests/php_minimum_test.php
 
   code-assurance:
     name: Code assurance
@@ -1489,10 +1501,6 @@ jobs:
         with:
           fail-on-severity: low
           fail-on-scopes: runtime, development, unknown
-          # One reviewed exception with an expiry (docs/CODE_ASSURANCE.md "Remaining exceptions", osv-scanner.toml,
-          # composer.json audit.ignore): robrichards/xmlseclibs 4.0.2 under onelogin/php-saml; unreachable because
-          # inc/sso_saml.php refuses any KeyInfo key material but the configured certificate before php-saml runs.
-          allow-ghsas: GHSA-c6f7-963g-57x7
           license-check: false
           show-openssf-scorecard: false
           comment-summary-in-pr: never

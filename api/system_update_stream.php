@@ -90,6 +90,7 @@ sysupdate_run_audited([
         $r = json_decode(implode("\n", $output), true);
         return is_array($r) && isset($r['status'], $r['checks']) ? $r : null;
     },
+    'library_drift' => fn(): array => sysupdate_library_drift($app_dir),
     'commit' => fn(): string => is_file($app_dir . '/COMMIT') ? trim((string)file_get_contents($app_dir . '/COMMIT')) : '',
     'write_commit' => fn(string $sha): bool => file_put_contents($app_dir . '/COMMIT', $sha . "\n") !== false,
     'version' => fn(): string => file_exists($app_dir . '/VERSION') ? trim(file_get_contents($app_dir . '/VERSION')) : 'Unknown',

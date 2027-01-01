@@ -48,6 +48,12 @@ if [ -f "${SRC}scripts/php_security_check.php" ]; then
     fi
 fi
 
+# 3.152.0: vendor/ is not in git. A pull that raises a library leaves the old one here until composer install runs.
+if [ -f "${SRC}scripts/check_libraries.php" ] && ! php "${SRC}scripts/check_libraries.php"; then
+    echo "deploy: vendor/ does not match composer.lock (above); run: composer install --no-dev --working-dir=$SRC" >&2
+    exit 1
+fi
+
 sudo rsync -a --delete \
     --exclude='.git' \
     --exclude='keys/' \

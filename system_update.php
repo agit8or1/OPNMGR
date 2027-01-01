@@ -181,6 +181,14 @@ include __DIR__ . '/inc/header.php';
 
     <?= phpsec_render_section($phpsec, phpsec_setting('php_security_advisory_error') ?: null) ?>
 
+    <?php if ($library_drift = sysupdate_library_drift(__DIR__)): ?>
+        <div class="alert alert-warning" role="status">
+            <strong>PHP libraries are out of date:</strong> <?= htmlspecialchars(implode(', ', $library_drift)) ?>.
+            An update can include security fixes for them. Run <code>composer install --no-dev</code> in the git checkout, then
+            <code>sudo /usr/local/sbin/opnmgr-update-wrapper sync</code>.
+        </div>
+    <?php endif; ?>
+
     <?php if ($update_available): ?>
         <div class="warning-box" id="update-prompt">
             <h2 class="h5 text-warning mb-2"><i class="fas fa-exclamation-triangle me-2"></i>Update Available</h2>
@@ -334,6 +342,10 @@ git pull origin main
 
 # If using private repo with token:
 git pull https://YOUR_TOKEN@github.com/<?php echo htmlspecialchars($github_username . '/' . $github_repo); ?>.git main
+
+# Update the PHP libraries and the database
+composer install --no-dev
+php scripts/migrate.php
                 </div>
             </div>
         </div>

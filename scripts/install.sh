@@ -1,5 +1,5 @@
 #!/bin/bash
-# OPNManager one-command installer for a fresh Ubuntu 22.04 or 24.04 host.
+# OPNManager one-command installer for a fresh Ubuntu 24.04 host.
 #
 #   sudo scripts/install.sh [options]          run from a checkout of OPNManager
 #   sudo scripts/install.sh --dry-run          show what would be done, change nothing
@@ -249,12 +249,17 @@ say "OPNManager $VERSION from $SRC"
 OS_ID="$(env_get ID "$(p /etc/os-release)")"
 OS_VER="$(env_get VERSION_ID "$(p /etc/os-release)")"
 case "$OS_ID $OS_VER" in
-    "ubuntu 22.04") : "${PHP_VERSION:=8.1}" ;;
     "ubuntu 24.04") : "${PHP_VERSION:=8.3}" ;;
-    *) [ -n "$PHP_VERSION" ] || die "unsupported OS '$OS_ID $OS_VER': Ubuntu 22.04 or 24.04 is required (or set --php-version to try anyway)"
+    "ubuntu 22.04")
+        [ -n "$PHP_VERSION" ] || die "Ubuntu 22.04 has PHP 8.1, and OPNManager needs PHP 8.3 or newer since 3.152.0: upgrade the host to Ubuntu 24.04 first (docs/UPGRADING.md)"
+        warn "Ubuntu 22.04 has no PHP $PHP_VERSION of its own; continuing as requested" ;;
+    *) [ -n "$PHP_VERSION" ] || die "unsupported OS '$OS_ID $OS_VER': Ubuntu 24.04 is required (or set --php-version to try anyway)"
        warn "untested OS '$OS_ID $OS_VER'; continuing with PHP $PHP_VERSION as requested" ;;
 esac
 [[ "$PHP_VERSION" =~ ^[0-9]+\.[0-9]+$ ]] || die "invalid PHP version '$PHP_VERSION'"
+PHP_MINIMUM=8.3   # composer.json "php"; config/php_security_baseline.json application_minimum
+[ "$(printf '%s\n' "$PHP_MINIMUM" "$PHP_VERSION" | sort -V | head -n1)" = "$PHP_MINIMUM" ] \
+    || die "PHP $PHP_VERSION is too old: OPNManager needs PHP $PHP_MINIMUM or newer"
 say "Ubuntu $OS_VER, PHP $PHP_VERSION"
 
 if ! valid_ident "$OWNER" || [ "$OWNER" = root ] || [ "$OWNER" = www-data ]; then
@@ -447,7 +452,15 @@ fi
 
 # Composer dependencies live in the checkout, so the in-app update (which syncs the
 # checkout here) carries them too.
-if [ ! -f "$SRC/vendor/autoload.php" ] && [ "$COMPOSER" = 1 ]; then
+# A checkout that was only pulled keeps its old libraries (3.152.0): compare them with composer.lock.
+LIB_DRIFT=''
+if [ -f "$SRC/vendor/autoload.php" ] && command -v "$PHP_BIN" >/dev/null 2>&1; then
+    LIB_DRIFT="$("$PHP_BIN" "$SRC/scripts/check_libraries.php" | paste -sd, - || true)"
+fi
+if [ -n "$LIB_DRIFT" ] && [ "$COMPOSER" = 0 ]; then
+    warn "vendor/ does not match composer.lock: $LIB_DRIFT. Run 'composer install --no-dev' in $SRC and re-run, or add --composer"
+fi
+if [ "$COMPOSER" = 1 ] && { [ ! -f "$SRC/vendor/autoload.php" ] || [ -n "$LIB_DRIFT" ]; }; then
     note "composer install --no-dev in $SRC (downloads from packagist.org, as requested)"
     SRC_OWNER="$(stat -c %U "$SRC")"
     if [ "$DRY_RUN" = 1 ]; then

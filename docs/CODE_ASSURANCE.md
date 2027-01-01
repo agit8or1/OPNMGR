@@ -8,7 +8,7 @@ remain. Introduced in 3.94.0 (the 2026-12-12 maintenance release); keep it curre
 | Job | Check | Blocks on |
 |---|---|---|
 | PHP syntax | `php -l` on PHP 8.3, version references, roadmap reconciliation | any error |
-| PHP compatibility (8.1, 8.2, 8.4, 8.5) | `php -l` on every first-party PHP file | any error |
+| PHP compatibility (8.4, 8.5) | `php -l` on every first-party PHP file; one job also checks that PHP 8.1 is refused cleanly (`tests/php_minimum_test.php`) | any error |
 | Composer validate and audit | `composer validate --strict`, both lockfiles install (`composer install --dry-run`, `npm ci`), Composer and npm advisories | invalid or stale lockfile, an advisory, a scanner that cannot run |
 | ShellCheck | `scripts/ci/shellcheck_gate.php`, ShellCheck 0.10.0 (pinned, SHA-256 verified) | a finding above the baseline, a parse error, ShellCheck not running |
 | Code assurance | PHPStan 2.3.7 level 3, ESLint 10, actionlint, Gitleaks (tree, and a pull request's commits), `tests/code_assurance_test.php`, CycloneDX SBOM generated and validated against the CycloneDX 1.5 schema | a new PHPStan error or a stale baseline entry, any ESLint or actionlint finding, any secret finding, an invalid SBOM, an unpinned action or a vendored file that no longer matches its recorded hash |
@@ -332,10 +332,11 @@ The scanner still checks every dependency and every commit in the PR.
 |---|---|
 | phpseclib 3.0.60, Crypt/Common/Formats/Keys/OpenSSH.php | 222–224 |
 | phpseclib 3.0.60, Crypt/Common/Formats/Keys/PKCS8.php | 662–664 |
-| onelogin/php-saml 4.6.0, src/Saml2/Utils.php | 264–266 and 267–271 |
+| onelogin/php-saml 4.7.0, src/Saml2/Utils.php | 264–266 and 267–271 |
 
 CI tests the pinned scanner with synthetic payloads inserted into these statements, then runs
-the original tree and history scans. Owner agit8or1. Review on dependency changes or by 2027-01-16.
+the original tree and history scans. Owner agit8or1. Review on dependency changes or by 2027-01-16. Rechecked 2027-01-01
+for php-saml 4.7.0: the reviewed lines are identical.
 
 ### Rules for the configuration
 
@@ -382,21 +383,12 @@ command now goes through `queue_firewall_command()` (3.110.2, `security.direct_q
 debt was fixed in agent 1.9.2 (3.110.0), which is released held and has not run on a device; `bacon/bacon-qr-code` is
 on 3.1.1 (`composer.lock`).
 
-- **Dependency advisory accepted with an expiry: GHSA-c6f7-963g-57x7 (PKSA-8t27-w1tz-x58n), high, 2026-12-27.**
-  Scope: `robrichards/xmlseclibs` 4.0.2, required by `onelogin/php-saml` 4.6.0 for SAML sign-in
-  (`security.sso_saml_ldap`). The advisory: an oversized `RSAKeyValue` in a signature's `KeyInfo` costs unbounded CPU
-  (unauthenticated). The fix, 5.0.3, needs PHP 8.3 and is outside php-saml 4.x's `^4.0` requirement, while
-  OPNManager supports PHP 8.1 (Ubuntu 22.04). Compensating controls: `sso_saml_keyinfo_error()` (inc/sso_saml.php)
-  refuses every response whose `KeyInfo` holds anything but `KeyName` and `X509Data` with a configured certificate,
-  before php-saml or xmlseclibs parse it, so no key from a message is ever parsed (`tests/sso_saml_test.php`: a 1 Mbit
-  `RSAKeyValue` is refused); responses are capped at 256 KiB; SAML is off by default; the only other xmlseclibs paths
-  (encrypted assertions, logout messages) are not used. Recorded in `composer.json` (`config.audit.ignore`),
-  `osv-scanner.toml` (`effectiveUntil` 2027-01-26) and the dependency review (`allow-ghsas`). Owner agit8or1; expires
-  2027-01-26 (the SAML suite fails after that date). Fix plan: xmlseclibs 5.x once php-saml supports it, or when PHP
-  8.3 becomes the minimum; remove all three entries then. Rechecked 2026-12-31: OSV-Scanner reports the
-  `osv-scanner.toml` entry as an unused ignore, because the advisory is published by the project and on Packagist
-  (`>=4.0.0,<5.0.3`, so 4.0.2 is affected) but not yet in the OSV or GitHub advisory databases. The entry stays: the
-  package is still affected, and the scan would fail as soon as the advisory is imported.
+- **Closed 2027-01-01 (3.152.0): the exception for GHSA-c6f7-963g-57x7 (`robrichards/xmlseclibs`).** php-saml 4.7.0
+  (2026-12-31) supports the fixed xmlseclibs 5.0.3; both need PHP 8.3, now the minimum. The three entries
+  (`composer.json` `config.audit.ignore`, `osv-scanner.toml`, the dependency review's `allow-ghsas`) are removed, and
+  `tests/sso_saml_test.php` fails if one returns or the fixed version is not installed. No advisory exception is open.
+  Both libraries' changes were read before the upgrade. It is a security update, so the 14-day cooldown does not apply.
+  `sso_saml_keyinfo_error()` stays as a second barrier.
 - **Outdated, deliberately not upgraded (2026-12-15).** Composer: all direct dependencies are current
   (`composer outdated --direct`). npm (development tools only, exact versions): `eslint` 10.16.0 -> 10.17.0 (minor,
   released 2026-12-11) and `puppeteer` 26.1.0 -> 26.2.0 (minor, released 2026-12-15). Neither fixes a known

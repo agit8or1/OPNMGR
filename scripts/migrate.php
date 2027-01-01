@@ -27,6 +27,13 @@ if (PHP_SAPI !== 'cli') {
     exit("migrate.php may only be run from the command line\n");
 }
 
+// 3.152.0: stop before touching the database. The in-app update and install.sh check this earlier; this covers a manual
+// git pull. Keep this file and inc/cli_guard.php parseable by PHP 8.1 (CI runs this check there).
+if (PHP_VERSION_ID < 80300) {
+    fwrite(STDERR, 'OPNManager needs PHP 8.3 or newer; this is PHP ' . PHP_VERSION . ". Nothing was changed. See docs/UPGRADING.md.\n");
+    exit(1);
+}
+
 require_once __DIR__ . '/../inc/bootstrap_agent.php';
 
 $migrationDir = dirname(__DIR__) . '/database/migrations';
