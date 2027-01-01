@@ -2,7 +2,7 @@
   "schema": "agit8or-connect/consumer-lock/1",
   "role": "opnmgr",
   "minimum_version": "1.3.0",
-  "installed_version": null,
-  "installed_source_commit": null,
+  "installed_version": "1.3.0",
+  "installed_source_commit": "b76e0a2c8a5b673f4f5dcbc0e8e0e1427f6d146d",
   "denied_versions": []
 }

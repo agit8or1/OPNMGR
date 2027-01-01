@@ -1,0 +1,26 @@
+{
+  "description": "Refused: state is linked, suggested or unlinked only.",
+  "envelope": {
+    "id": "88c251b1-cdfc-509f-94f9-bda1ea5eca45",
+    "type": "msp.asset.mapped",
+    "version": 1,
+    "tenant": "org-7",
+    "data": {
+      "schema": "msp.asset/1",
+      "revision": 1,
+      "observed_at": 1767225600,
+      "source_id": "device-17",
+      "source_type": "endpoint",
+      "asset_id": "asset-301",
+      "state": "merged"
+    },
+    "sender": "45f37758-82db-550e-90ef-8c8ccea572ea",
+    "origin": "45f37758-82db-550e-90ef-8c8ccea572ea",
+    "correlation_id": "example-6",
+    "causation_id": "",
+    "hops": 0,
+    "idempotency_key": "0c0ffee0-0000-0000-0000-000000002106",
+    "occurred_at": 1767225600
+  },
+  "receiver_outcome": "refused"
+}

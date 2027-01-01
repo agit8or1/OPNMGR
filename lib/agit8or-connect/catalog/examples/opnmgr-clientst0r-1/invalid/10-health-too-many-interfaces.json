@@ -1,0 +1,244 @@
+{
+  "description": "Interface inventory must be bounded.",
+  "envelope": {
+    "id": "0c0ffee0-0000-0000-0000-000000000106",
+    "type": "opnmgr.firewall.health",
+    "version": 1,
+    "tenant": "cust-5",
+    "data": {
+      "schema": "opnmgr.firewall.health/1",
+      "firewall": {
+        "id": "fw-48",
+        "name": "branch-office-fw",
+        "path": "/firewall_details.php?id=48"
+      },
+      "revision": 2201,
+      "observed_at": 1767225600,
+      "connectivity": null,
+      "stale": true,
+      "gateways": [
+        {
+          "name": "WAN_DHCP",
+          "status": null,
+          "latency_ms": null,
+          "loss_pct": null
+        }
+      ],
+      "cpu_pct": null,
+      "memory_pct": null,
+      "disk_pct": 41.5,
+      "ha": "standalone",
+      "uptime_seconds": null,
+      "interfaces": [
+        {
+          "name": "eth0",
+          "role": "lan",
+          "status": "up",
+          "errors_delta": 0
+        },
+        {
+          "name": "eth1",
+          "role": "lan",
+          "status": "up",
+          "errors_delta": 0
+        },
+        {
+          "name": "eth2",
+          "role": "lan",
+          "status": "up",
+          "errors_delta": 0
+        },
+        {
+          "name": "eth3",
+          "role": "lan",
+          "status": "up",
+          "errors_delta": 0
+        },
+        {
+          "name": "eth4",
+          "role": "lan",
+          "status": "up",
+          "errors_delta": 0
+        },
+        {
+          "name": "eth5",
+          "role": "lan",
+          "status": "up",
+          "errors_delta": 0
+        },
+        {
+          "name": "eth6",
+          "role": "lan",
+          "status": "up",
+          "errors_delta": 0
+        },
+        {
+          "name": "eth7",
+          "role": "lan",
+          "status": "up",
+          "errors_delta": 0
+        },
+        {
+          "name": "eth8",
+          "role": "lan",
+          "status": "up",
+          "errors_delta": 0
+        },
+        {
+          "name": "eth9",
+          "role": "lan",
+          "status": "up",
+          "errors_delta": 0
+        },
+        {
+          "name": "eth10",
+          "role": "lan",
+          "status": "up",
+          "errors_delta": 0
+        },
+        {
+          "name": "eth11",
+          "role": "lan",
+          "status": "up",
+          "errors_delta": 0
+        },
+        {
+          "name": "eth12",
+          "role": "lan",
+          "status": "up",
+          "errors_delta": 0
+        },
+        {
+          "name": "eth13",
+          "role": "lan",
+          "status": "up",
+          "errors_delta": 0
+        },
+        {
+          "name": "eth14",
+          "role": "lan",
+          "status": "up",
+          "errors_delta": 0
+        },
+        {
+          "name": "eth15",
+          "role": "lan",
+          "status": "up",
+          "errors_delta": 0
+        },
+        {
+          "name": "eth16",
+          "role": "lan",
+          "status": "up",
+          "errors_delta": 0
+        },
+        {
+          "name": "eth17",
+          "role": "lan",
+          "status": "up",
+          "errors_delta": 0
+        },
+        {
+          "name": "eth18",
+          "role": "lan",
+          "status": "up",
+          "errors_delta": 0
+        },
+        {
+          "name": "eth19",
+          "role": "lan",
+          "status": "up",
+          "errors_delta": 0
+        },
+        {
+          "name": "eth20",
+          "role": "lan",
+          "status": "up",
+          "errors_delta": 0
+        },
+        {
+          "name": "eth21",
+          "role": "lan",
+          "status": "up",
+          "errors_delta": 0
+        },
+        {
+          "name": "eth22",
+          "role": "lan",
+          "status": "up",
+          "errors_delta": 0
+        },
+        {
+          "name": "eth23",
+          "role": "lan",
+          "status": "up",
+          "errors_delta": 0
+        },
+        {
+          "name": "eth24",
+          "role": "lan",
+          "status": "up",
+          "errors_delta": 0
+        },
+        {
+          "name": "eth25",
+          "role": "lan",
+          "status": "up",
+          "errors_delta": 0
+        },
+        {
+          "name": "eth26",
+          "role": "lan",
+          "status": "up",
+          "errors_delta": 0
+        },
+        {
+          "name": "eth27",
+          "role": "lan",
+          "status": "up",
+          "errors_delta": 0
+        },
+        {
+          "name": "eth28",
+          "role": "lan",
+          "status": "up",
+          "errors_delta": 0
+        },
+        {
+          "name": "eth29",
+          "role": "lan",
+          "status": "up",
+          "errors_delta": 0
+        },
+        {
+          "name": "eth30",
+          "role": "lan",
+          "status": "up",
+          "errors_delta": 0
+        },
+        {
+          "name": "eth31",
+          "role": "lan",
+          "status": "up",
+          "errors_delta": 0
+        },
+        {
+          "name": "eth32",
+          "role": "lan",
+          "status": "up",
+          "errors_delta": 0
+        }
+      ],
+      "last_communication_at": 1767225540,
+      "active_incidents": null
+    },
+    "sender": "3f0c5e1a-6b7d-4c2e-9a10-0f2d1c3b4a50",
+    "origin": "3f0c5e1a-6b7d-4c2e-9a10-0f2d1c3b4a50",
+    "correlation_id": "opnmgr:fw-48",
+    "causation_id": "",
+    "hops": 0,
+    "idempotency_key": "0c0ffee0-0000-0000-0000-000000000107",
+    "occurred_at": 1767225600
+  },
+  "receiver_outcome": "refused"
+}

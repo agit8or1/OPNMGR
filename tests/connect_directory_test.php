@@ -144,11 +144,14 @@ $kit = connect_host_kit();
 T::eq(['clientst0r'], connect_allowed_peers(), 'the regenerated opnmgr kit allows only ClientSt0r');
 T::eq('spoke', $kit['role'] ?? null, 'OPNManager is a spoke');
 T::eq([1], $kit['candidate_extensions']['customer-directory'] ?? null, 'the kit offers customer-directory/1');
-T::eq(json_decode((string)file_get_contents(TEST_ROOT . '/lib/agit8or-connect/PIN.json'), true)['catalog_version'] ?? null, '0.4.0', 'catalog 0.4.0 vendored');
+T::eq(json_decode((string)file_get_contents(TEST_ROOT . '/lib/agit8or-connect/PIN.json'), true)['catalog_version'] ?? null, '0.5.0', 'catalog 0.5.0 vendored');
+T::eq([], array_filter((array)($kit['msp_resources'] ?? null), fn($r) => $r['enabled'] !== false || $r['fields'] !== [] || $r['shared_ids'] !== []),
+    'the kit shares no msp-* records');
 T::eq('access_denied', $code(fn() => connect_initiate('https://rem0te.example.test', \Agit8or\Connect\Pairing::generateCode(), [], 'tester')),
     'pairing directly with rem0te is refused (no spoke-to-spoke connections)');
 [$st, , $doc] = $req('GET', '/.well-known/agit8or-connect');
 T::eq(1, $doc['extensions']['customer-directory'] ?? null, 'discovery advertises customer-directory/1');
+T::eq([], preg_grep('/^msp-/', array_keys((array)$doc['extensions'])), 'the msp-* extensions the kit lists are not advertised: OPNManager does not implement them');
 T::ok(str_ends_with((string)($doc['endpoints']['customer_directory'] ?? ''), '/connect/v1/customer-directory'), 'and its endpoint under api_base');
 $caps = array_column((array)$doc['capabilities'], null, 'scope');
 T::eq('read', $caps['customers:discover']['risk'] ?? null, 'customers:discover is a read capability');

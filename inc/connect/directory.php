@@ -1,6 +1,6 @@
 <?php
 /**
- * Customer directory (customer-directory/1, Agit8or Connect catalog 0.4.0): import companies from ClientSt0r (the
+ * Customer directory (customer-directory/1, Agit8or Connect): import companies from ClientSt0r (the
  * hub) into OPNManager's customers table, or offer selected customers to it.
  *
  * Exporting: GET /connect/v1/customer-directory returns only the customers an administrator selected for that

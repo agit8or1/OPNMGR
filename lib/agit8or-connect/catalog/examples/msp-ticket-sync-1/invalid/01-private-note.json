@@ -1,0 +1,27 @@
+{
+  "description": "SENDER violation: ticket sync carries no technician note. A receiver drops the unknown member.",
+  "envelope": {
+    "id": "201e8568-1476-52e8-ba27-7147a57ec9e7",
+    "type": "msp.ticket.sync",
+    "version": 1,
+    "tenant": "org-7",
+    "data": {
+      "schema": "msp.ticket.sync/1",
+      "revision": 2,
+      "observed_at": 1767225600,
+      "incident_id": "inc-45",
+      "ticket_id": "T-1024",
+      "state": "acknowledged",
+      "private_note": "internal only"
+    },
+    "sender": "45f37758-82db-550e-90ef-8c8ccea572ea",
+    "origin": "45f37758-82db-550e-90ef-8c8ccea572ea",
+    "correlation_id": "example-3",
+    "causation_id": "",
+    "hops": 0,
+    "idempotency_key": "0c0ffee0-0000-0000-0000-000000002203",
+    "occurred_at": 1767225600
+  },
+  "receiver_outcome": "accepted_after_dropping_unknown_members",
+  "dropped": "private_note"
+}

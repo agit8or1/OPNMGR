@@ -87,5 +87,6 @@ Duplicate, stale and unchanged are successful no-ops. On equal revision with dif
 a conflict for review in the transaction and leave domain state unchanged. An event ID reused for
 another subject or payload raises an error. Quarantine after rollback. Audit outcomes without payloads.
 
-See [pair-specific rules](profiles/MSP_INTEROP.md) and [readiness](PRODUCTION_READINESS.md).
+See [pair-specific rules](profiles/MSP_INTEROP.md), the [shared msp-* contracts](profiles/MSP_SHARED_CONTRACTS.md)
+and [readiness](PRODUCTION_READINESS.md).
 The SDK cannot supply host database migrations, UI, background jobs or production approval automatically.

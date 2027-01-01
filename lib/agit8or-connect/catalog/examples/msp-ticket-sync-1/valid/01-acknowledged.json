@@ -1,0 +1,31 @@
+{
+  "description": "ClientSt0r acknowledges the ticket for rem0te incident inc-45",
+  "envelope": {
+    "id": "b006f900-2963-5a9b-9cf4-98fe6846825a",
+    "type": "msp.ticket.sync",
+    "version": 1,
+    "tenant": "org-7",
+    "data": {
+      "schema": "msp.ticket.sync/1",
+      "revision": 2,
+      "observed_at": 1767225600,
+      "incident_id": "inc-45",
+      "ticket_id": "T-1024",
+      "state": "acknowledged",
+      "ticket_number": "T-1024",
+      "ticket_path": "/tickets/1024/",
+      "customer_path": "/organizations/42/",
+      "asset_path": "/assets/301/",
+      "assigned": true,
+      "acknowledged": true,
+      "public_comment": "A technician is looking at this device."
+    },
+    "sender": "45f37758-82db-550e-90ef-8c8ccea572ea",
+    "origin": "45f37758-82db-550e-90ef-8c8ccea572ea",
+    "correlation_id": "example-1",
+    "causation_id": "",
+    "hops": 0,
+    "idempotency_key": "0c0ffee0-0000-0000-0000-000000002201",
+    "occurred_at": 1767225600
+  }
+}

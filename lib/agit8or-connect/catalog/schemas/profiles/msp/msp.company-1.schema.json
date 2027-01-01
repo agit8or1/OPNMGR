@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Company details for a directory customer (msp-company/1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "revision"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-note": "A customer-directory/1 id that is in the connection's directory selection."
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991,
+      "description": "Monotonic per object and schema on the sending installation."
+    },
+    "code": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$"
+    },
+    "status": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "active",
+        "inactive",
+        "prospect",
+        null
+      ],
+      "x-note": "Informational. Never grants, pauses or revokes access on the receiver."
+    },
+    "timezone": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[A-Za-z][A-Za-z0-9_+/-]{0,63}$",
+      "x-note": "IANA time zone name."
+    },
+    "address": {
+      "$ref": "msp.address-1"
+    },
+    "business_phone": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^\\+[1-9][0-9]{5,14}$",
+      "x-note": "E.164, business line only."
+    },
+    "business_email": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 254,
+      "pattern": "^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(\\.[A-Za-z0-9-]{1,63}){1,8}$",
+      "x-note": "A business address only. Never a personal address."
+    },
+    "website": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 300,
+      "pattern": "^https://[A-Za-z0-9.-]{1,253}(/[A-Za-z0-9._~/-]{0,200})?$",
+      "x-note": "Displayed as text. A receiver never fetches it."
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "description": "A proposed match: shown to a rem0te administrator for review, never applied automatically",
+  "envelope": {
+    "id": "a48fd50e-32f9-5420-a006-ee1dddb150ff",
+    "type": "msp.asset.mapped",
+    "version": 1,
+    "tenant": "org-7",
+    "data": {
+      "schema": "msp.asset/1",
+      "revision": 1,
+      "observed_at": 1767225600,
+      "source_id": "device-18",
+      "source_type": "endpoint",
+      "asset_id": "asset-302",
+      "state": "suggested",
+      "asset_path": null,
+      "customer_path": null
+    },
+    "sender": "45f37758-82db-550e-90ef-8c8ccea572ea",
+    "origin": "45f37758-82db-550e-90ef-8c8ccea572ea",
+    "correlation_id": "example-2",
+    "causation_id": "",
+    "hops": 0,
+    "idempotency_key": "0c0ffee0-0000-0000-0000-000000002102",
+    "occurred_at": 1767225600
+  }
+}

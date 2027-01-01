@@ -48,6 +48,9 @@ foreach ($pin['files'] as $rel => $sha) {
 }
 T::ok($bad === [], 'every vendored file matches PIN.json' . ($bad ? ': ' . implode(', ', array_slice($bad, 0, 3)) : ''));
 T::ok(preg_match('/^[0-9a-f]{40}$/', $pin['commit']) === 1, 'pinned to an upstream commit');
+$lock = json_decode((string)file_get_contents(TEST_ROOT . '/.github/connect-sdk-lock.json'), true);
+T::eq($pin['commit'], $lock['installed_source_commit'] ?? null, 'the update lock names the vendored source commit');
+T::eq(\Agit8or\Connect\Protocol::SDK_VERSION, $lock['installed_version'] ?? null, 'and the vendored SDK version');
 $cat = connect_catalog();
 T::ok(isset($cat->applications['clientst0r'], $cat->profiles[CONNECT_PROFILE]), 'bundled catalog verifies against the pinned digest');
 

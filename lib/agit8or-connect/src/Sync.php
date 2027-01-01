@@ -61,7 +61,7 @@ final class Sync
             (array_key_exists('version', $e) && $e['version'] !== 1)) {
             throw new ConnectError('invalid_request', 'invalid profile event');
         }
-        $obj = $data['incident_id'] ?? $data['device_id'] ?? $data['asset_id'] ?? $data['firewall']['id'] ?? null;
+        $obj = $data['source_id'] ?? $data['incident_id'] ?? $data['device_id'] ?? $data['asset_id'] ?? $data['firewall']['id'] ?? null;
         $rev = $data['revision'] ?? null;
         if (!is_string($obj) || $obj === '' || !is_int($rev) || $rev < 1 || $rev > Json::MAX_SAFE_INTEGER) {
             throw new ConnectError('invalid_request', 'invalid subject or revision');

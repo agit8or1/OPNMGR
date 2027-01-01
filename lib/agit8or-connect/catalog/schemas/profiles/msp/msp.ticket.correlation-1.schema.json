@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Existing hub ticket for an incident (msp-ticket-sync/1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "revision",
+    "observed_at",
+    "incident_id",
+    "ticket_id",
+    "origin"
+  ],
+  "properties": {
+    "schema": {
+      "const": "msp.ticket.correlation/1"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991,
+      "description": "Monotonic per object and schema on the sending installation."
+    },
+    "observed_at": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "incident_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+    },
+    "ticket_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+      "x-note": "A hub ticket id the sender already holds. The hub links only a ticket of the same mapped customer and never creates or closes one from this event."
+    },
+    "origin": {
+      "type": "string",
+      "enum": [
+        "legacy_integration",
+        "manual_link"
+      ]
+    }
+  }
+}

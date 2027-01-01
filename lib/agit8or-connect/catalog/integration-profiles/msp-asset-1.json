@@ -1,0 +1,49 @@
+{
+  "schema": "agit8or-catalog/integration-profile/1",
+  "id": "msp-asset/1",
+  "extension": {
+    "name": "msp-asset",
+    "version": 1
+  },
+  "title": "Hub asset mapping returned to the sending installation",
+  "status": "planned",
+  "applications": [
+    "clientst0r",
+    "opnmgr",
+    "rem0te",
+    "st0r"
+  ],
+  "requires_scopes": [
+    "events:publish"
+  ],
+  "documentation": "docs/profiles/MSP_SHARED_CONTRACTS.md",
+  "events": [
+    {
+      "type": "msp.asset.mapped",
+      "sender": "clientst0r",
+      "receiver": "opnmgr",
+      "data_schema": "msp.asset-1",
+      "optional": false,
+      "status": "planned",
+      "description": "Informational. A suggested match needs review; nothing is created, moved or executed."
+    },
+    {
+      "type": "msp.asset.mapped",
+      "sender": "clientst0r",
+      "receiver": "rem0te",
+      "data_schema": "msp.asset-1",
+      "optional": false,
+      "status": "planned",
+      "description": "Informational. A suggested match needs review; nothing is created, moved or executed."
+    },
+    {
+      "type": "msp.asset.mapped",
+      "sender": "clientst0r",
+      "receiver": "st0r",
+      "data_schema": "msp.asset-1",
+      "optional": false,
+      "status": "planned",
+      "description": "Informational. A suggested match needs review; nothing is created, moved or executed."
+    }
+  ]
+}

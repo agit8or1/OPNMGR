@@ -1,0 +1,76 @@
+{
+  "schema": "agit8or-catalog/integration-profile/1",
+  "id": "msp-ticket-sync/1",
+  "extension": {
+    "name": "msp-ticket-sync",
+    "version": 1
+  },
+  "title": "Ticket links, approved acknowledgement and incident correlation",
+  "status": "planned",
+  "applications": [
+    "clientst0r",
+    "opnmgr",
+    "rem0te",
+    "st0r"
+  ],
+  "requires_scopes": [
+    "events:publish"
+  ],
+  "documentation": "docs/profiles/MSP_SHARED_CONTRACTS.md",
+  "events": [
+    {
+      "type": "msp.ticket.sync",
+      "sender": "clientst0r",
+      "receiver": "opnmgr",
+      "data_schema": "msp.ticket.sync-1",
+      "optional": false,
+      "status": "planned",
+      "description": "Ticket state only. It never resolves an alert or marks a device healthy."
+    },
+    {
+      "type": "msp.ticket.sync",
+      "sender": "clientst0r",
+      "receiver": "rem0te",
+      "data_schema": "msp.ticket.sync-1",
+      "optional": false,
+      "status": "planned",
+      "description": "Ticket state only. It never resolves an alert or marks a device healthy."
+    },
+    {
+      "type": "msp.ticket.sync",
+      "sender": "clientst0r",
+      "receiver": "st0r",
+      "data_schema": "msp.ticket.sync-1",
+      "optional": false,
+      "status": "planned",
+      "description": "Ticket state only. It never resolves an alert or marks a device healthy."
+    },
+    {
+      "type": "msp.ticket.correlate",
+      "sender": "opnmgr",
+      "receiver": "clientst0r",
+      "data_schema": "msp.ticket.correlation-1",
+      "optional": true,
+      "status": "planned",
+      "description": "Names an existing hub ticket so the hub does not open a second one."
+    },
+    {
+      "type": "msp.ticket.correlate",
+      "sender": "rem0te",
+      "receiver": "clientst0r",
+      "data_schema": "msp.ticket.correlation-1",
+      "optional": true,
+      "status": "planned",
+      "description": "Names an existing hub ticket so the hub does not open a second one."
+    },
+    {
+      "type": "msp.ticket.correlate",
+      "sender": "st0r",
+      "receiver": "clientst0r",
+      "data_schema": "msp.ticket.correlation-1",
+      "optional": true,
+      "status": "planned",
+      "description": "Names an existing hub ticket so the hub does not open a second one."
+    }
+  ]
+}

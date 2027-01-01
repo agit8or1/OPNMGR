@@ -4,6 +4,9 @@ Catalog 0.4.0 uses ClientSt0r as the hub in the application kits. Three connecti
 six directions for a single installation of each product. Import companies in either direction via
 [customer-directory/1](../CUSTOMER_DIRECTORY.md). These planned profiles require host implementations.
 Health events are additive and require separate advertisement and explicit approval.
+The shared [msp-* contracts](MSP_SHARED_CONTRACTS.md) (catalog 0.5.0, planned) add company details, sites,
+contacts, hub asset mapping, ticket links and correlation, and rem0te endpoint inventory, each negotiated
+and approved separately.
 
 | Profile | First app sends | Second app sends |
 |---|---|---|

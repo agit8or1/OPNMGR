@@ -80,6 +80,24 @@
         "scope": "customers:discover",
         "risk": "read",
         "status": "planned"
+      },
+      {
+        "scope": "companies:read",
+        "risk": "read",
+        "status": "planned",
+        "description": "msp-company/1: approved details of companies already selected in customer-directory/1"
+      },
+      {
+        "scope": "sites:read",
+        "risk": "read",
+        "status": "planned",
+        "description": "msp-site/1: individually selected sites of directory companies"
+      },
+      {
+        "scope": "contacts:read",
+        "risk": "read",
+        "status": "planned",
+        "description": "msp-contact/1: individually selected business contacts; approval needs step-up"
       }
     ],
     "events": [
@@ -190,6 +208,30 @@
         "direction": "accepts",
         "status": "planned",
         "profile": "st0r-clientst0r/1"
+      },
+      {
+        "type": "msp.asset.mapped",
+        "direction": "publishes",
+        "status": "planned",
+        "profile": "msp-asset/1"
+      },
+      {
+        "type": "msp.ticket.sync",
+        "direction": "publishes",
+        "status": "planned",
+        "profile": "msp-ticket-sync/1"
+      },
+      {
+        "type": "msp.ticket.correlate",
+        "direction": "accepts",
+        "status": "planned",
+        "profile": "msp-ticket-sync/1"
+      },
+      {
+        "type": "msp.endpoint.inventory",
+        "direction": "accepts",
+        "status": "planned",
+        "profile": "msp-endpoint-inventory/1"
       }
     ],
     "profiles": [
@@ -206,6 +248,21 @@
       {
         "id": "st0r-clientst0r/1",
         "role": "Receive alerts and st0r.backup.health, return ticket status to st0r",
+        "status": "planned"
+      },
+      {
+        "id": "msp-asset/1",
+        "role": "Return hub asset ids and approved asset metadata to the sending installation",
+        "status": "planned"
+      },
+      {
+        "id": "msp-ticket-sync/1",
+        "role": "Send ticket links and state, accept correlation with existing tickets",
+        "status": "planned"
+      },
+      {
+        "id": "msp-endpoint-inventory/1",
+        "role": "Receive approved endpoint inventory from rem0te",
         "status": "planned"
       }
     ]

@@ -7,12 +7,42 @@
     "customer-directory": [
       1
     ],
+    "msp-asset": [
+      1
+    ],
+    "msp-company": [
+      1
+    ],
+    "msp-contact": [
+      1
+    ],
+    "msp-site": [
+      1
+    ],
+    "msp-ticket-sync": [
+      1
+    ],
     "opnmgr-clientst0r": [
       1
     ]
   },
   "candidate_routes": {
     "clientst0r": [
+      {
+        "direction": "in",
+        "profile": "msp-asset/1",
+        "type": "msp.asset.mapped"
+      },
+      {
+        "direction": "in",
+        "profile": "msp-ticket-sync/1",
+        "type": "msp.ticket.sync"
+      },
+      {
+        "direction": "out",
+        "profile": "msp-ticket-sync/1",
+        "type": "msp.ticket.correlate"
+      },
       {
         "direction": "in",
         "profile": "opnmgr-clientst0r/1",
@@ -85,7 +115,7 @@
       }
     ]
   },
-  "catalog_sha256": "c7f8ad36c7ebc59426510bfde6363726652437d0fd813211220a951fdbaa1332",
+  "catalog_sha256": "96b20d8855968086768561a21dd51f3b56c8198b357dec6b3c79cd2250e6800a",
   "connections": [],
   "directory": {
     "enabled": false,
@@ -95,5 +125,25 @@
   "enabled": false,
   "grants": [],
   "hub": "clientst0r",
+  "msp_resources": {
+    "company": {
+      "enabled": false,
+      "fields": [],
+      "scope": "companies:read",
+      "shared_ids": []
+    },
+    "contact": {
+      "enabled": false,
+      "fields": [],
+      "scope": "contacts:read",
+      "shared_ids": []
+    },
+    "site": {
+      "enabled": false,
+      "fields": [],
+      "scope": "sites:read",
+      "shared_ids": []
+    }
+  },
   "role": "spoke"
 }

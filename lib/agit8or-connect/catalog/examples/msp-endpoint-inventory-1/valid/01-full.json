@@ -1,0 +1,97 @@
+{
+  "description": "Every member, each one approved for this connection (last_user separately)",
+  "envelope": {
+    "id": "6958ab93-fc8f-5f66-953b-8a80a8bdd54f",
+    "type": "msp.endpoint.inventory",
+    "version": 1,
+    "tenant": "business-3",
+    "data": {
+      "schema": "msp.endpoint.inventory/1",
+      "revision": 7,
+      "observed_at": 1767225600,
+      "device_id": "device-17",
+      "removed": false,
+      "hostname": "ws-017",
+      "os": {
+        "family": "windows",
+        "name": "Windows 11 Pro",
+        "version": "24H2",
+        "build": "26100.2605"
+      },
+      "hardware": {
+        "manufacturer": "Example Systems",
+        "model": "EX-14 G3",
+        "serial_number": "EXS0000017",
+        "cpu_model": "Example CPU 8-core",
+        "cpu_cores": 8,
+        "memory_bytes": 17179869184
+      },
+      "storage": [
+        {
+          "name": "C:",
+          "capacity_bytes": 512110190592,
+          "used_bytes": 201863462912,
+          "encrypted": true
+        }
+      ],
+      "network": [
+        {
+          "name": "Ethernet",
+          "mac": "00:00:5e:00:53:17",
+          "addresses": [
+            "192.0.2.17",
+            "2001:db8::17"
+          ]
+        }
+      ],
+      "last_user": "EXAMPLE\\user17",
+      "last_seen_at": 1767225540,
+      "agent_version": "1.0.0",
+      "patches": {
+        "compliance": "non_compliant",
+        "missing_count": 2,
+        "missing_critical_count": 1,
+        "pending_reboot": true,
+        "last_scan_at": 1767222000,
+        "missing": [
+          {
+            "id": "KB0000001",
+            "title": "Example cumulative update",
+            "severity": "critical"
+          },
+          {
+            "id": "KB0000002",
+            "title": null,
+            "severity": null
+          }
+        ]
+      },
+      "security": {
+        "antivirus": "protected",
+        "antivirus_product": "Example AV",
+        "edr": null,
+        "disk_encryption": "encrypted",
+        "firewall": "on",
+        "posture_score": 82
+      },
+      "software": [
+        {
+          "name": "Example Office",
+          "version": "16.0",
+          "publisher": "Example Publisher"
+        }
+      ],
+      "warranty": {
+        "status": "active",
+        "expires_at": 1830297600
+      }
+    },
+    "sender": "1c9ddf14-3531-5c5c-b2c6-9a2902ebed1f",
+    "origin": "1c9ddf14-3531-5c5c-b2c6-9a2902ebed1f",
+    "correlation_id": "example-1",
+    "causation_id": "",
+    "hops": 0,
+    "idempotency_key": "0c0ffee0-0000-0000-0000-000000002301",
+    "occurred_at": 1767225600
+  }
+}

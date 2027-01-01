@@ -85,6 +85,13 @@
             null
           ],
           "x-note": "null means unknown, never 'fine'."
+        },
+        "manufacturer": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 60
         }
       }
     },
@@ -161,6 +168,15 @@
           ],
           "minimum": 1000000000,
           "maximum": 99999999999
+        },
+        "age_seconds": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Null means unknown, not zero."
         }
       }
     },
@@ -198,6 +214,33 @@
       "minimum": 1000000000,
       "maximum": 99999999999,
       "description": "Unix seconds"
+    },
+    "updates": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "available_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Null means unknown, not zero."
+        },
+        "checked_at": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1000000000,
+          "maximum": 99999999999,
+          "description": "Unix seconds; null means unknown."
+        }
+      }
     }
   }
 }
