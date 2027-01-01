@@ -1,5 +1,16 @@
 [
     {
+        "version": "3.152.1",
+        "date": "2027-01-01",
+        "type": "patch",
+        "title": "Reboot needed stays until the reboot",
+        "changes": [
+            "FIXED: The \"reboot needed\" mark stays until the firewall has rebooted. Before, it went out a week after an update, when the finished update command was removed from the history. Firewalls that lost it get it back at their next check-in.",
+            "FIXED: Queuing a reboot no longer clears the mark at once: it goes out when the firewall reports that it has started again.",
+            "FIXED: The dashboard's recent activity shows completed firmware updates. The time of an update was never saved, so they did not appear."
+        ]
+    },
+    {
         "version": "3.152.0",
         "date": "2027-01-01",
         "type": "minor",

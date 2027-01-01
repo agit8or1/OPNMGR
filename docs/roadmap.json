@@ -180,8 +180,8 @@
     {
       "id": "health.reboot", "category": "health", "title": "Reboot, wake and reboot-loop state",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
-      "note": "State derivation and reboot-loop guard are tested; no recorded verification run on a real firewall. Validated 2026-12-23: a reboot of fw48 queued from the manager (command 14450) completed and the firewall came back and checked in; on the pfSense lab firewall a queued reboot (command 14385) went down and came back within 3 minutes. Ready.",
-      "implementation": ["inc/reboot_state.php", "api/reboot_firewall.php", "api/wake_firewall.php"],
+      "note": "State derivation and reboot-loop guard are tested; no recorded verification run on a real firewall. Validated 2026-12-23: a reboot of fw48 queued from the manager (command 14450) completed and the firewall came back and checked in; on the pfSense lab firewall a queued reboot (command 14385) went down and came back within 3 minutes. Ready. 3.152.1, found on fw51: the flag went out 7 days after an update without a reboot, because the update time was read from the command history and the cleanup job deletes it; the time is now kept on the firewall (migration 0101 restores it), a boot within a day of the update no longer clears the flag when the uptime is only in days, and queuing a reboot does not clear it.",
+      "implementation": ["inc/reboot_state.php", "database/migrations/0101_update_completed_at.sql", "api/reboot_firewall.php", "api/wake_firewall.php"],
       "tests": ["tests/reboot_state_test.php", "tests/agent_command_retry_test.php"]
     },
     {

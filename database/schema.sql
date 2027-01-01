@@ -1,7 +1,7 @@
 -- =============================================================================
 -- OPNManager - Database Schema
 -- =============================================================================
--- Generated from the reference installation for OPNManager v3.151.4.
+-- Generated from the reference installation for OPNManager v3.152.1.
 -- Regenerate with: scripts/generate_schema.sh
 --
 -- This file creates the database, every table, and the static reference data
@@ -4697,4 +4697,5 @@ INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0097_r
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0098_circuits_lifecycle.sql', '988d2ae8b5768585c7ae4d163d7ecbdf9e254712219a42b528c42e93eeafff90');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0099_incident_timeline_change_ownership.sql', '322f8240c20dd062f56607c60778fb0eddb91484d370a4c1e7a690ddc016592f');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0100_rule_metadata_section.sql', 'eac112848859d50bc0cce0983d4eef6c78ed80fe8cf4cdc538fab6765f48ed29');
+INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('0101_update_completed_at.sql', '8be7c2e96fc7b94ea82f753a647dc4a055d33b3858a8ea87801c9f9a68836d20');
 INSERT IGNORE INTO `schema_migrations` (`migration`, `checksum`) VALUES ('migration_v3.2.2_add_user_fields.sql', '30344d11a498e64663b68759ac283eb8ba00ba19c09dee0a9fb3f42a3f4304a1');

@@ -6,6 +6,18 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.152.1
+**Released**: January 1, 2027 | **Agent**: v1.9.10 | **pfSense agent**: v1.0.9
+
+### Fixed
+- The "reboot needed" mark stays until the firewall has rebooted. Before, it went out a week after an update, when the finished update command was removed from the history. Firewalls that lost it get it back at their next check-in.
+- Queuing a reboot no longer clears the mark at once: it goes out when the firewall reports that it has started again.
+- The dashboard's recent activity shows completed firmware updates. The time of an update was never saved, so they did not appear.
+
+Database migration: `0101_update_completed_at.sql` (applied by the updater).
+
+---
+
 ## Version 3.152.0
 **Released**: January 1, 2027 | **Agent**: v1.9.10 | **pfSense agent**: v1.0.9
 

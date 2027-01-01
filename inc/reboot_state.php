@@ -24,6 +24,9 @@
  * update on record there is no evidence of a pending reboot, and we say so
  * rather than inventing one.
  *
+ * The update time is kept on the firewall (update_completed_at, 3.152.1). It used to be read only from the command
+ * history, whose completed rows are deleted after 7 days: the flag then went out although nothing had rebooted.
+ *
  * @since 3.19.2
  */
 
@@ -34,8 +37,8 @@
  * up to "up " and then everything from the first comma, which on FreeBSD yields
  * forms like "187 days", "1 day", "4:12" (h:mm), "42 mins" or "23 secs".
  * Multi-day values are truncated to whole days by uptime(1) itself, so the
- * estimate is only accurate to about a day - fine for asking whether a boot
- * preceded an update, which is the only question asked of it.
+ * boot was up to a day earlier than they say; firewall_reboot_state() allows
+ * for it.
  *
  * @param string $uptime Raw uptime string as reported by the agent
  * @return int|null Seconds, or null if unrecognised
@@ -85,14 +88,20 @@ function firewall_boot_time(array $fw): ?int {
 /**
  * Timestamp of the last update this firewall is known to have installed.
  *
- * Only counts commands whose recorded output carries the exit marker showing
- * the updater itself succeeded. The agent reports every command as "completed"
+ * firewalls.update_completed_at, written when the agent returns the result of an
+ * update that succeeded, or a newer one still in the command history. Only
+ * counts commands whose recorded output carries the exit marker showing the
+ * updater itself succeeded. The agent reports every command as "completed"
  * regardless of outcome, so command status alone proves nothing.
  *
  * @param int $firewallId
  * @return int|null Unix timestamp of completion, or null if none
  */
 function firewall_last_successful_update(int $firewallId): ?int {
+    $kept = db()->prepare('SELECT update_completed_at FROM firewalls WHERE id = ?');
+    $kept->execute([$firewallId]);
+    $recorded = strtotime((string)($kept->fetchColumn() ?: '')) ?: null;
+
     $stmt = db()->prepare(
         "SELECT completed_at, result
            FROM firewall_commands
@@ -104,10 +113,10 @@ function firewall_last_successful_update(int $firewallId): ?int {
 
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
         if (preg_match('/OPNMGR_UPDATE_EXIT=0\b/', (string)$row['result'])) {
-            return strtotime($row['completed_at']);
+            return max((int)$recorded, (int)strtotime($row['completed_at']));
         }
     }
-    return null;
+    return $recorded;
 }
 
 /**
@@ -140,6 +149,14 @@ function firewall_reboot_state(array $fw): array {
                 'booted %s, before the update installed at %s',
                 date('Y-m-d H:i', $bootedAt), date('Y-m-d H:i', $updatedAt)
             ),
+        ];
+    }
+
+    // "7 days" can be 7 days and 23 hours: the boot may have been up to a day earlier, before the update.
+    if (parse_uptime_to_seconds($fw['uptime']) >= 86400 && $bootedAt - 86400 < $updatedAt) {
+        return [
+            'state'  => 'unknown',
+            'reason' => 'booted within a day of the update; the uptime is in whole days and cannot tell which came first',
         ];
     }
 

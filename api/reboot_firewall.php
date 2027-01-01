@@ -72,9 +72,8 @@ try {
     }
     $command_id = $queued['command_id'];
 
-    // Clear reboot_required flag since we're rebooting
-    $stmt = db()->prepare("UPDATE firewalls SET reboot_required = 0 WHERE id = ?");
-    $stmt->execute([$firewall_id]);
+    // reboot_required stays until the firewall reports a boot after the update (inc/reboot_state.php): a queued reboot
+    // can still fail or be cancelled. It was cleared here before 3.152.1.
 
     log_info('firewall', "Reboot queued for {$firewall['hostname']} via web interface",
         $_SESSION['user_id'] ?? null, $firewall_id, [
