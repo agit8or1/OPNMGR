@@ -126,6 +126,11 @@ if ($command_id > 0 && !empty($command_status)) {
                 'UPDATE firewalls SET last_update_result = ?, last_update_attempt_at = NOW() WHERE id = ?'
             )->execute([$verdict, $firewall_id]);
 
+            // Kept on the firewall, because the command row is deleted after a week (inc/reboot_state.php, 3.152.1).
+            if ($verdict === 'success') {
+                db()->prepare('UPDATE firewalls SET update_completed_at = NOW() WHERE id = ?')->execute([$firewall_id]);
+            }
+
             // Reflect a genuine failure in the command row too, so the history
             // does not show a green "completed" for an upgrade that failed.
             if ($outcome['known'] && !$outcome['ok']) {

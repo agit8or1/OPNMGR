@@ -115,4 +115,42 @@ T::ok(!$r['changed'], 'unknown state leaves the stored value alone');
 T::eq(1, (int)db()->query("SELECT reboot_required FROM firewalls WHERE id = {$fwId}")->fetchColumn(),
     'a real pending reboot survives an unreadable uptime');
 
+// ---------------------------------------------------------------------------
+T::group('The flag outlives the command history (3.152.1)');
+// A firewall updated on 23 December and not rebooted lost its flag on 30 December, when the 7-day cleanup deleted the
+// update command.
+$set = fn(string $uptime, ?string $done, int $flag) => db()->prepare(
+    'UPDATE firewalls SET uptime = ?, update_completed_at = ?, reboot_required = ?, last_checkin = NOW() WHERE id = ?')->execute([$uptime, $done, $flag, $fwId]);
+$at = fn(int $hoursAgo) => date('Y-m-d H:i:s', time() - $hoursAgo * 3600);
+db()->prepare("UPDATE firewall_commands SET completed_at = NOW() - INTERVAL 8 DAY, created_at = NOW() - INTERVAL 8 DAY,
+                      result = 'OPNMGR_UPDATE_EXIT=0' WHERE firewall_id = ?")->execute([$fwId]);
+$set('21 days', $at(8 * 24), 1);
+exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(TEST_ROOT . '/cron/cleanup_stuck_commands.php') . ' 2>&1', $o, $rc);
+T::eq([0, 0], [$rc, (int)db()->query("SELECT COUNT(*) FROM firewall_commands WHERE firewall_id = {$fwId}")->fetchColumn()], 'the real cleanup job deletes the old update command');
+$r = recompute_reboot_required($fwId);
+T::ok($r['state'] === 'pending' && !$r['changed'], 'the reboot is still needed afterwards');
+$set('3 mins', $at(8 * 24), 1);
+T::eq('not_pending', recompute_reboot_required($fwId)['state'], 'and a real reboot clears it');
+
+T::group('Uptime in whole days');
+// Booted 7 days 20 hours ago, updated 7 days 10 hours ago: "7 days" alone reads as a boot after the update.
+$set('7 days', $at(7 * 24 + 10), 1);
+$r = recompute_reboot_required($fwId);
+T::ok($r['state'] === 'unknown' && !$r['changed'], 'a boot within a day of the update cannot be ordered: a set flag stays');
+$set('7 days', $at(8 * 24 + 1), 1);
+T::eq('not_pending', recompute_reboot_required($fwId)['state'], 'a boot certainly after the update clears it');
+$set('12:30', $at(13), 1);
+T::eq('not_pending', recompute_reboot_required($fwId)['state'], 'hours and minutes are exact');
+
+T::group('Migration 0101 restores the time from the last recorded result');
+$sql = (string)file_get_contents(TEST_ROOT . '/database/migrations/0101_update_completed_at.sql');
+$get = fn() => db()->query("SELECT update_completed_at FROM firewalls WHERE id = {$fwId}")->fetchColumn();
+foreach ([['success', null, $at(200), $at(200)], ['succeeded', $at(300), $at(200), $at(200)], ['failed', null, $at(200), null],
+          ['dispatched', $at(300), $at(200), $at(300)], ['success', $at(100), $at(200), $at(100)]] as [$res, $had, $attempt, $want]) {
+    db()->prepare('UPDATE firewalls SET last_update_result = ?, update_completed_at = ?, last_update_attempt_at = ? WHERE id = ?')->execute([$res, $had, $attempt, $fwId]);
+    db()->exec($sql);
+    db()->exec($sql);
+    T::eq($want, $get() ?: null, "last result {$res}" . ($had ? ', a time already recorded' : ''));
+}
+
 exit(T::summary());

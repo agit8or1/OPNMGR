@@ -173,7 +173,7 @@ $r = api_req('api/reboot_firewall.php', $admin, ['json' => ['firewall_id' => $fw
 T::ok(($r['json']['success'] ?? false) === true && (int)($r['json']['command_id'] ?? 0) > 0, 'an administrator queues a reboot');
 $row = db()->query("SELECT is_raw, action, status FROM firewall_commands WHERE id = " . (int)($r['json']['command_id'] ?? 0))->fetch(PDO::FETCH_ASSOC) ?: [];
 T::ok(($row['action'] ?? '') === 'reboot' && (int)($row['is_raw'] ?? 1) === 0 && ($row['status'] ?? '') === 'pending', 'as a pending structured (not raw) reboot command');
-T::eq(0, (int)$col($fw['id'], 'reboot_required'), 'reboot_required is cleared');
+T::eq(1, (int)$col($fw['id'], 'reboot_required'), 'reboot_required stays until the firewall reports a new boot (3.152.1)');
 $r = api_req('api/reboot_firewall.php', $admin, ['json' => ['firewall_id' => $fw['id']]]);
 T::ok(($r['json']['success'] ?? true) === false && str_contains((string)($r['json']['message'] ?? ''), 'already queued') && $cmds($fw['id'], 'reboot') === 1,
       'a second reboot while one is pending is refused');

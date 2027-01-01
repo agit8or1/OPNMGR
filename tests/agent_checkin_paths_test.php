@@ -129,6 +129,7 @@ T::eq(200, $r['status'], 'update result accepted');
 T::eq('success', $row['last_update_result'], 'exit 0 recorded as success');
 T::ok($row['last_update_check'] === null, 'a fresh update check is forced after an install');
 T::ok($row['last_update_attempt_at'] !== null, 'attempt time recorded');
+T::ok($row['update_completed_at'] !== null, 'and the time it was installed, which outlives the command (3.152.1)');
 T::eq('completed', db()->query("SELECT status FROM firewall_commands WHERE id = {$cmd}")->fetchColumn(), 'command completed');
 
 $cmd = acp_command($fw, '/usr/local/sbin/opnsense-update -bkp', ['action' => 'install_updates']);
