@@ -2,9 +2,9 @@
 
 # Outbound and inbound connections
 
-Every network connection OPNManager, its agents and its pages make or accept, found by tracing the code of release 3.151.4 (commit `f2c0ae886370e7ff46f251f0f3981e3453cb7124`). This is a source review: an entry is **partial** unless the connection was observed on a recorded run. Machine-readable: [security/trust-v1.json](../security/trust-v1.json) (`connections`). Reviewed source: [security/inputs/connections.json](../security/inputs/connections.json). Evidence dashboard: [SECURITY_EVIDENCE.md](SECURITY_EVIDENCE.md).
+Every network connection OPNManager, its agents and its pages make or accept, found by tracing the code of release 3.151.5 (commit `b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498`). This is a source review: an entry is **partial** unless the connection was observed on a recorded run. Machine-readable: [security/trust-v1.json](../security/trust-v1.json) (`connections`). Reviewed source: [security/inputs/connections.json](../security/inputs/connections.json). Evidence dashboard: [SECURITY_EVIDENCE.md](SECURITY_EVIDENCE.md).
 
-Reviewed 2026-12-31T23:42:00Z. No network observation was made. An isolated offline run (network namespace) was attempted on 2026-12-29 and was not possible on the review host (user namespaces are not permitted), so no connection is marked verified.
+Reviewed 2027-01-01T18:01:00Z. No network observation was made. An isolated offline run (network namespace) was attempted on 2026-12-29 and was not possible on the review host (user namespaces are not permitted), so no connection is marked verified.
 
 **Required** connections are needed for core fleet management; everything else is **optional** and can be turned off without affecting check-in based management. "On by default" means on in a clean install; "unknown" means it cannot be stated from the code. Direction: *outbound* from the manager, *inbound* to the manager, *firewall* from a managed firewall, *browser* from an operator's browser.
 
@@ -59,7 +59,7 @@ Not covered: destinations an administrator types in (SMTP server, webhooks, iden
 
 ### address-geocoding
 
-- **Status:** partial (reviewed 2026-12-31T23:42:00Z, version 3.151.4)
+- **Status:** partial (reviewed 2027-01-01T18:01:00Z, version 3.151.5)
 - **Required:** optional
 - **Direction:** outbound
 - **Protocol:** HTTPS (TCP 443)
@@ -73,13 +73,13 @@ Not covered: destinations an administrator types in (SMTP server, webhooks, iden
 - **Turn off:** Set address_geocoding_enabled = 0; addresses then never leave the manager.
 - **When unreachable:** Locations are not updated; failures are retried after an hour.
 - **Limitations:** Source review. address_geocoding_enabled is seeded '1' on a clean install.
-- **Evidence:** [inc/firewall_location.php#L20](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/firewall_location.php#L20), [inc/firewall_location.php#L111](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/firewall_location.php#L111)
+- **Evidence:** [inc/firewall_location.php#L20](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/inc/firewall_location.php#L20), [inc/firewall_location.php#L111](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/inc/firewall_location.php#L111)
 
 <a id="agent-checkin"></a>
 
 ### agent-checkin
 
-- **Status:** partial (reviewed 2026-12-31T23:42:00Z, version 3.151.4)
+- **Status:** partial (reviewed 2027-01-01T18:01:00Z, version 3.151.5)
 - **Required:** required
 - **Direction:** inbound
 - **Protocol:** HTTPS (TLS), firewall to manager
@@ -92,14 +92,14 @@ Not covered: destinations an administrator types in (SMTP server, webhooks, iden
 - **On by default:** yes
 - **Turn off:** Stop or uninstall the agent on the firewall (System > Firmware > Plugins, or the uninstall script); delete the firewall in OPNManager.
 - **When unreachable:** The firewall keeps filtering traffic normally. OPNManager shows it offline after the stale threshold, queued commands wait, and no telemetry, backups via the agent or updates reach it.
-- **Limitations:** Source review of the OPNsense agent 1.9.10 and pfSense agent 1.0.9 shipped with v3.151.4. Payload fields change between agent versions; not observed on the wire for this review.
-- **Evidence:** [plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/checkin.sh#L68](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/checkin.sh#L68), [agent/pfsense/opnmgr_agent.sh#L334](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/agent/pfsense/opnmgr_agent.sh#L334), [agent_checkin.php](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/agent_checkin.php)
+- **Limitations:** Source review of the OPNsense agent 1.9.10 and pfSense agent 1.0.9 shipped with v3.151.5. Payload fields change between agent versions; not observed on the wire for this review.
+- **Evidence:** [plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/checkin.sh#L68](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/checkin.sh#L68), [agent/pfsense/opnmgr_agent.sh#L334](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/agent/pfsense/opnmgr_agent.sh#L334), [agent_checkin.php](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/agent_checkin.php)
 
 <a id="agent-package-download"></a>
 
 ### agent-package-download
 
-- **Status:** partial (reviewed 2026-12-31T23:42:00Z, version 3.151.4)
+- **Status:** partial (reviewed 2027-01-01T18:01:00Z, version 3.151.5)
 - **Required:** required
 - **Direction:** inbound
 - **Protocol:** HTTPS (TLS), firewall to manager
@@ -113,13 +113,13 @@ Not covered: destinations an administrator types in (SMTP server, webhooks, iden
 - **Turn off:** Hold agent rollout (setting agent_rollout_stage = held, the clean-install value) to stop update offers; enrolment happens only when an operator runs the installer.
 - **When unreachable:** No agent updates; the installed agent keeps running.
 - **Limitations:** Source review. The OPNsense agent verifies an Ed25519-signed manifest against the key pinned at install time before installing; the pfSense agent verifies no manifest (HTTPS plus the SHA-256 given in the update command). The install script itself is fetched over TLS from the manager on enrolment and is trusted on first use.
-- **Evidence:** [plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/self_update.sh](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/self_update.sh), [plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/manifest_verify.py](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/manifest_verify.py), [downloads/plugins/install_opnmanager_agent.sh](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/downloads/plugins/install_opnmanager_agent.sh)
+- **Evidence:** [plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/self_update.sh](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/self_update.sh), [plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/manifest_verify.py](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/manifest_verify.py), [downloads/plugins/install_opnmanager_agent.sh](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/downloads/plugins/install_opnmanager_agent.sh)
 
 <a id="agit8or-connect"></a>
 
 ### agit8or-connect
 
-- **Status:** partial (reviewed 2026-12-31T23:42:00Z, version 3.151.4)
+- **Status:** partial (reviewed 2027-01-01T18:01:00Z, version 3.151.5)
 - **Required:** optional
 - **Direction:** outbound
 - **Protocol:** HTTPS
@@ -133,13 +133,13 @@ Not covered: destinations an administrator types in (SMTP server, webhooks, iden
 - **Turn off:** Leave Connect disabled (connect_enabled = 0, the default) or set connect_kill_switch = 1.
 - **When unreachable:** Paired applications see stale data; events are retried.
 - **Limitations:** Source review. connect_enabled is seeded '0'; each connection chooses which data kinds it receives.
-- **Evidence:** [inc/connect/outbound.php](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/connect/outbound.php), [inc/connect/core.php#L366](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/connect/core.php#L366), [cron/connect_sync.php](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/cron/connect_sync.php)
+- **Evidence:** [inc/connect/outbound.php](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/inc/connect/outbound.php), [inc/connect/core.php#L366](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/inc/connect/core.php#L366), [cron/connect_sync.php](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/cron/connect_sync.php)
 
 <a id="ai-providers"></a>
 
 ### ai-providers
 
-- **Status:** partial (reviewed 2026-12-31T23:42:00Z, version 3.151.4)
+- **Status:** partial (reviewed 2027-01-01T18:01:00Z, version 3.151.5)
 - **Required:** optional
 - **Direction:** outbound
 - **Protocol:** HTTPS (TCP 443)
@@ -153,13 +153,13 @@ Not covered: destinations an administrator types in (SMTP server, webhooks, iden
 - **Turn off:** Configure no AI provider (default); keep auto scans and report AI off.
 - **When unreachable:** AI scans and summaries fail; nothing else depends on them.
 - **Limitations:** Source review. Redaction removes known secret fields and addresses before sending; it is pattern based and cannot be proven complete.
-- **Evidence:** [api/ai_scan.php#L836](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/api/ai_scan.php#L836), [api/ai_models.php#L53](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/api/ai_models.php#L53), [inc/ai_redaction.php](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/ai_redaction.php)
+- **Evidence:** [api/ai_scan.php#L836](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/api/ai_scan.php#L836), [api/ai_models.php#L53](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/api/ai_models.php#L53), [inc/ai_redaction.php](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/inc/ai_redaction.php)
 
 <a id="customer-probe"></a>
 
 ### customer-probe
 
-- **Status:** partial (reviewed 2026-12-31T23:42:00Z, version 3.151.4)
+- **Status:** partial (reviewed 2027-01-01T18:01:00Z, version 3.151.5)
 - **Required:** optional
 - **Direction:** inbound
 - **Protocol:** HTTPS; DNS; TCP
@@ -173,13 +173,13 @@ Not covered: destinations an administrator types in (SMTP server, webhooks, iden
 - **Turn off:** Do not install a probe (default); revoke its token.
 - **When unreachable:** Customer checks report stale results.
 - **Limitations:** Source review. Targets are defined by administrators per customer.
-- **Evidence:** [tools/opnmgr-probe/opnmgr_probe.py](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/tools/opnmgr-probe/opnmgr_probe.py), [inc/customer_checks.php](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/customer_checks.php)
+- **Evidence:** [tools/opnmgr-probe/opnmgr_probe.py](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/tools/opnmgr-probe/opnmgr_probe.py), [inc/customer_checks.php](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/inc/customer_checks.php)
 
 <a id="dbip-geolocation-database"></a>
 
 ### dbip-geolocation-database
 
-- **Status:** partial (reviewed 2026-12-31T23:42:00Z, version 3.151.4)
+- **Status:** partial (reviewed 2027-01-01T18:01:00Z, version 3.151.5)
 - **Required:** optional
 - **Direction:** outbound
 - **Protocol:** HTTPS (TCP 443)
@@ -193,13 +193,13 @@ Not covered: destinations an administrator types in (SMTP server, webhooks, iden
 - **Turn off:** Leave the DB-IP provider disabled (default).
 - **When unreachable:** The last downloaded database stays in use; geographic rules are not rebuilt.
 - **Limitations:** Source review. Disabled until enabled on Geographic Restrictions.
-- **Evidence:** [inc/security/feeds.php#L1378](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/security/feeds.php#L1378)
+- **Evidence:** [inc/security/feeds.php#L1378](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/inc/security/feeds.php#L1378)
 
 <a id="firewall-acme"></a>
 
 ### firewall-acme
 
-- **Status:** partial (reviewed 2026-12-31T23:42:00Z, version 3.151.4)
+- **Status:** partial (reviewed 2027-01-01T18:01:00Z, version 3.151.5)
 - **Required:** optional
 - **Direction:** firewall
 - **Protocol:** HTTPS
@@ -213,13 +213,13 @@ Not covered: destinations an administrator types in (SMTP server, webhooks, iden
 - **Turn off:** Do not configure firewall ACME (default).
 - **When unreachable:** Certificates are not renewed and expire on schedule.
 - **Limitations:** Source review. Requests are made by the firewall's os-acme-client plugin.
-- **Evidence:** [inc/cert/firewall_acme.php](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/cert/firewall_acme.php)
+- **Evidence:** [inc/cert/firewall_acme.php](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/inc/cert/firewall_acme.php)
 
 <a id="firewall-dns-blocklists"></a>
 
 ### firewall-dns-blocklists
 
-- **Status:** partial (reviewed 2026-12-31T23:42:00Z, version 3.151.4)
+- **Status:** partial (reviewed 2027-01-01T18:01:00Z, version 3.151.5)
 - **Required:** optional
 - **Direction:** firewall
 - **Protocol:** HTTPS
@@ -233,13 +233,13 @@ Not covered: destinations an administrator types in (SMTP server, webhooks, iden
 - **Turn off:** Do not apply DNS filtering (off by default).
 - **When unreachable:** Unbound keeps its last lists.
 - **Limitations:** Source review. OPNManager only selects OPNsense's built-in blocklist keys; the firewall's Unbound fetches the lists.
-- **Evidence:** [inc/security/dns.php#L26](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/security/dns.php#L26)
+- **Evidence:** [inc/security/dns.php#L26](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/inc/security/dns.php#L26)
 
 <a id="firewall-firmware-mirrors"></a>
 
 ### firewall-firmware-mirrors
 
-- **Status:** partial (reviewed 2026-12-31T23:42:00Z, version 1.9.9)
+- **Status:** partial (reviewed 2027-01-01T18:01:00Z, version 1.9.9)
 - **Required:** optional
 - **Direction:** firewall
 - **Protocol:** HTTPS
@@ -253,13 +253,13 @@ Not covered: destinations an administrator types in (SMTP server, webhooks, iden
 - **Turn off:** Do not queue updates; maintenance-window updates are opt-in per site/customer.
 - **When unreachable:** No update information; updates cannot be applied.
 - **Limitations:** Source review. Mirrors and package signing are OPNsense's or pfSense's own; OPNManager only triggers the firmware tools.
-- **Evidence:** [plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh#L1169](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh#L1169), [inc/fleet_updates.php](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/fleet_updates.php)
+- **Evidence:** [plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh#L1169](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh#L1169), [inc/fleet_updates.php](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/inc/fleet_updates.php)
 
 <a id="firewall-iperf3-speedtest"></a>
 
 ### firewall-iperf3-speedtest
 
-- **Status:** partial (reviewed 2026-12-31T23:42:00Z, version 1.9.9)
+- **Status:** partial (reviewed 2027-01-01T18:01:00Z, version 1.9.9)
 - **Required:** optional
 - **Direction:** firewall
 - **Protocol:** TCP 5201 (iperf3)
@@ -273,13 +273,13 @@ Not covered: destinations an administrator types in (SMTP server, webhooks, iden
 - **Turn off:** Set the firewall's speed test interval to 0 (Edit firewall).
 - **When unreachable:** No bandwidth figures.
 - **Limitations:** Source review. The seeded server list (iperf.he.net, bouygues.iperf.fr, speedtest.wtnet.de, iperf.par2.as49434.net) is written without a URL scheme and is not found by check_destinations.php; it is listed here by hand.
-- **Evidence:** [plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh#L733](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh#L733), [api/schedule_speedtest.php](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/api/schedule_speedtest.php), [database/schema.sql](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/database/schema.sql)
+- **Evidence:** [plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh#L733](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh#L733), [api/schedule_speedtest.php](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/api/schedule_speedtest.php), [database/schema.sql](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/database/schema.sql)
 
 <a id="firewall-latency-fallback"></a>
 
 ### firewall-latency-fallback
 
-- **Status:** partial (reviewed 2026-12-31T23:42:00Z, version 1.9.9)
+- **Status:** partial (reviewed 2027-01-01T18:01:00Z, version 1.9.9)
 - **Required:** optional
 - **Direction:** firewall
 - **Protocol:** ICMP
@@ -293,13 +293,13 @@ Not covered: destinations an administrator types in (SMTP server, webhooks, iden
 - **Turn off:** Allow ICMP from firewalls to the manager (the fallback is then not used).
 - **When unreachable:** No latency figure.
 - **Limitations:** Source review.
-- **Evidence:** [plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh#L696](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh#L696)
+- **Evidence:** [plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh#L696](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh#L696)
 
 <a id="firewall-ookla-speedtest"></a>
 
 ### firewall-ookla-speedtest
 
-- **Status:** partial (reviewed 2026-12-31T23:42:00Z, version 1.9.9)
+- **Status:** partial (reviewed 2027-01-01T18:01:00Z, version 1.9.9)
 - **Required:** optional
 - **Direction:** firewall
 - **Protocol:** HTTPS and Ookla test protocol
@@ -313,13 +313,13 @@ Not covered: destinations an administrator types in (SMTP server, webhooks, iden
 - **Turn off:** Keep the engine on iperf3 (the default) or do not accept the terms.
 - **When unreachable:** No Ookla results.
 - **Limitations:** Source review. The Ookla CLI package is downloaded from install.speedtest.net over HTTPS and both agents check the package and the extracted binary against pinned SHA-256 values before use.
-- **Evidence:** [plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh#L835](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh#L835), [agent/pfsense/opnmgr_agent.sh#L177](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/agent/pfsense/opnmgr_agent.sh#L177), [inc/speedtest.php#L24](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/speedtest.php#L24)
+- **Evidence:** [plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh#L835](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/agent.sh#L835), [agent/pfsense/opnmgr_agent.sh#L177](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/agent/pfsense/opnmgr_agent.sh#L177), [inc/speedtest.php#L24](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/inc/speedtest.php#L24)
 
 <a id="firewall-package-audit"></a>
 
 ### firewall-package-audit
 
-- **Status:** partial (reviewed 2026-12-31T23:42:00Z, version 1.9.9)
+- **Status:** partial (reviewed 2027-01-01T18:01:00Z, version 1.9.9)
 - **Required:** optional
 - **Direction:** firewall
 - **Protocol:** HTTPS
@@ -333,13 +333,13 @@ Not covered: destinations an administrator types in (SMTP server, webhooks, iden
 - **Turn off:** No per-feature switch; uninstalling the agent stops it.
 - **When unreachable:** The previous result is kept; the list ages.
 - **Limitations:** Source review. The download is performed by FreeBSD's pkg tool, from the location pkg is configured with.
-- **Evidence:** [plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/health_collect.py#L928](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/health_collect.py#L928), [inc/firewall_vulns.php](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/firewall_vulns.php)
+- **Evidence:** [plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/health_collect.py#L928](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/health_collect.py#L928), [inc/firewall_vulns.php](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/inc/firewall_vulns.php)
 
 <a id="github-agent-release-staging"></a>
 
 ### github-agent-release-staging
 
-- **Status:** partial (reviewed 2026-12-31T23:42:00Z, version 3.151.4)
+- **Status:** partial (reviewed 2027-01-01T18:01:00Z, version 3.151.5)
 - **Required:** optional
 - **Direction:** outbound
 - **Protocol:** HTTPS (TCP 443)
@@ -353,13 +353,13 @@ Not covered: destinations an administrator types in (SMTP server, webhooks, iden
 - **Turn off:** Use --import <directory> or --build-local instead.
 - **When unreachable:** Agent packages must be imported from a directory or built locally.
 - **Limitations:** Source review. The downloaded package is accepted only with a release record signed by the key pinned in config/agent_release_keys.pub.
-- **Evidence:** [scripts/stage_agent_package.php#L147](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/scripts/stage_agent_package.php#L147)
+- **Evidence:** [scripts/stage_agent_package.php#L147](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/scripts/stage_agent_package.php#L147)
 
 <a id="github-manager-update-check"></a>
 
 ### github-manager-update-check
 
-- **Status:** partial (reviewed 2026-12-31T23:42:00Z, version 3.151.4)
+- **Status:** partial (reviewed 2027-01-01T18:01:00Z, version 3.151.5)
 - **Required:** optional
 - **Direction:** outbound
 - **Protocol:** HTTPS (TCP 443)
@@ -373,13 +373,13 @@ Not covered: destinations an administrator types in (SMTP server, webhooks, iden
 - **Turn off:** Do not open System Update; update by another method.
 - **When unreachable:** No update information; manual updates are unaffected.
 - **Limitations:** Source review. The update check runs on every load of the System Update page; the update itself is a git fetch of the configured origin, which does not verify signed tags.
-- **Evidence:** [system_update.php#L52](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/system_update.php#L52), [deploy/opnmgr-update-wrapper](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/deploy/opnmgr-update-wrapper)
+- **Evidence:** [system_update.php#L52](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/system_update.php#L52), [deploy/opnmgr-update-wrapper](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/deploy/opnmgr-update-wrapper)
 
 <a id="host-package-repositories"></a>
 
 ### host-package-repositories
 
-- **Status:** partial (reviewed 2026-12-31T23:42:00Z, version 3.151.4)
+- **Status:** partial (reviewed 2027-01-01T18:01:00Z, version 3.151.5)
 - **Required:** optional
 - **Direction:** outbound
 - **Protocol:** HTTP/HTTPS as configured in APT (signed repositories)
@@ -393,13 +393,13 @@ Not covered: destinations an administrator types in (SMTP server, webhooks, iden
 - **Turn off:** Keep AUTO_REMEDIATE=no (the installed default).
 - **When unreachable:** PHP security updates are not applied automatically.
 - **Limitations:** Source review. The host's APT sources are the operator's; installer runs also reach them.
-- **Evidence:** [deploy/opnmgr-php-remediate](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/deploy/opnmgr-php-remediate), [deploy/opnmanager-php-security.cron](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/deploy/opnmanager-php-security.cron)
+- **Evidence:** [deploy/opnmgr-php-remediate](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/deploy/opnmgr-php-remediate), [deploy/opnmanager-php-security.cron](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/deploy/opnmanager-php-security.cron)
 
 <a id="integration-destinations"></a>
 
 ### integration-destinations
 
-- **Status:** partial (reviewed 2026-12-31T23:42:00Z, version 3.151.4)
+- **Status:** partial (reviewed 2027-01-01T18:01:00Z, version 3.151.5)
 - **Required:** optional
 - **Direction:** outbound
 - **Protocol:** HTTPS (TCP 443), HTTP only where a destination allows it
@@ -413,13 +413,13 @@ Not covered: destinations an administrator types in (SMTP server, webhooks, iden
 - **Turn off:** Configure no destination (default), or disable the destination.
 - **When unreachable:** Events stay queued and are retried with backoff, then dead-lettered.
 - **Limitations:** Source review. Destinations are customer-controlled URLs; private addresses are refused unless a destination explicitly allows internal endpoints.
-- **Evidence:** [inc/integrations/http.php#L133](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/integrations/http.php#L133), [inc/integrations/connector_slack.php](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/integrations/connector_slack.php), [inc/integrations/connector_webhook.php](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/integrations/connector_webhook.php)
+- **Evidence:** [inc/integrations/http.php#L133](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/inc/integrations/http.php#L133), [inc/integrations/connector_slack.php](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/inc/integrations/connector_slack.php), [inc/integrations/connector_webhook.php](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/inc/integrations/connector_webhook.php)
 
 <a id="ip-geolocation-lookup"></a>
 
 ### ip-geolocation-lookup
 
-- **Status:** partial (reviewed 2026-12-31T23:42:00Z, version 3.151.4)
+- **Status:** partial (reviewed 2027-01-01T18:01:00Z, version 3.151.5)
 - **Required:** optional
 - **Direction:** outbound
 - **Protocol:** HTTPS (TCP 443) or HTTP (TCP 80)
@@ -433,13 +433,13 @@ Not covered: destinations an administrator types in (SMTP server, webhooks, iden
 - **Turn off:** Settings > IP geolocation: Off (the default: the setting is absent on a clean install).
 - **When unreachable:** Firewalls without an address are not placed on the map.
 - **Limitations:** Source review. The 'http' mode sends addresses to ip-api.com in clear text; only the 'https' mode (paid key) is encrypted.
-- **Evidence:** [inc/geoip.php#L22](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/geoip.php#L22)
+- **Evidence:** [inc/geoip.php#L22](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/inc/geoip.php#L22)
 
 <a id="kev-epss"></a>
 
 ### kev-epss
 
-- **Status:** partial (reviewed 2026-12-31T23:42:00Z, version 3.151.4)
+- **Status:** partial (reviewed 2027-01-01T18:01:00Z, version 3.151.5)
 - **Required:** optional
 - **Direction:** outbound
 - **Protocol:** HTTPS (TCP 443)
@@ -453,13 +453,13 @@ Not covered: destinations an administrator types in (SMTP server, webhooks, iden
 - **Turn off:** Set cve_intel_enabled = 0; stored data is still shown.
 - **When unreachable:** The previous data stays; KEV/EPSS columns age.
 - **Limitations:** Source review. cve_intel_enabled is seeded '1' on a clean install, so the downloads start with the feed cron.
-- **Evidence:** [inc/cve_intel.php#L24](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/cve_intel.php#L24), [database/schema.sql](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/database/schema.sql)
+- **Evidence:** [inc/cve_intel.php#L24](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/inc/cve_intel.php#L24), [database/schema.sql](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/database/schema.sql)
 
 <a id="m0nitor-connector"></a>
 
 ### m0nitor-connector
 
-- **Status:** partial (reviewed 2026-12-31T23:42:00Z, version 3.151.4)
+- **Status:** partial (reviewed 2027-01-01T18:01:00Z, version 3.151.5)
 - **Required:** optional
 - **Direction:** inbound
 - **Protocol:** HTTPS
@@ -473,13 +473,13 @@ Not covered: destinations an administrator types in (SMTP server, webhooks, iden
 - **Turn off:** Do not configure the m0nitor connector (default).
 - **When unreachable:** No m0nitor incidents; nothing else is affected.
 - **Limitations:** Source review. The roadmap item integ.m0nitor is off by default on a clean install.
-- **Evidence:** [inc/integrations/m0nitor.php#L49](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/integrations/m0nitor.php#L49), [inc/integrations/inbound.php](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/integrations/inbound.php)
+- **Evidence:** [inc/integrations/m0nitor.php#L49](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/inc/integrations/m0nitor.php#L49), [inc/integrations/inbound.php](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/inc/integrations/inbound.php)
 
 <a id="manager-acme-certbot"></a>
 
 ### manager-acme-certbot
 
-- **Status:** partial (reviewed 2026-12-31T23:42:00Z, version 3.151.4)
+- **Status:** partial (reviewed 2027-01-01T18:01:00Z, version 3.151.5)
 - **Required:** optional
 - **Direction:** outbound
 - **Protocol:** HTTPS (TCP 443); inbound HTTP (TCP 80) for validation
@@ -493,13 +493,13 @@ Not covered: destinations an administrator types in (SMTP server, webhooks, iden
 - **Turn off:** Do not use the ACME page; provide certificates another way.
 - **When unreachable:** No issuance or renewal; the existing certificate expires on schedule.
 - **Limitations:** Source review. The CA is certbot's default (Let's Encrypt) unless the host's certbot configuration says otherwise.
-- **Evidence:** [acme.php#L45](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/acme.php#L45), [deploy/opnmgr-certbot-wrapper](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/deploy/opnmgr-certbot-wrapper)
+- **Evidence:** [acme.php#L45](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/acme.php#L45), [deploy/opnmgr-certbot-wrapper](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/deploy/opnmgr-certbot-wrapper)
 
 <a id="manager-offhost-copy"></a>
 
 ### manager-offhost-copy
 
-- **Status:** partial (reviewed 2026-12-31T23:42:00Z, version 3.151.4)
+- **Status:** partial (reviewed 2027-01-01T18:01:00Z, version 3.151.5)
 - **Required:** optional
 - **Direction:** outbound
 - **Protocol:** File write; NFS, SMB or SSH as mounted by the operator
@@ -513,13 +513,13 @@ Not covered: destinations an administrator types in (SMTP server, webhooks, iden
 - **Turn off:** Leave off-host copies off (default: nothing runs without a destination and a key).
 - **When unreachable:** The copy fails and the failure is recorded; the local backups are unaffected.
 - **Limitations:** Source review. OPNManager writes to a directory and opens no connection itself; where the data goes, and whether that transport is encrypted, is decided by what the operator mounts there. A destination on the same filesystem as the application is reported as not off-host.
-- **Evidence:** [inc/manager_offhost.php](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/manager_offhost.php), [cron/manager_offhost_copy.php](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/cron/manager_offhost_copy.php), [deploy/opnmanager.cron](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/deploy/opnmanager.cron)
+- **Evidence:** [inc/manager_offhost.php](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/inc/manager_offhost.php), [cron/manager_offhost_copy.php](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/cron/manager_offhost_copy.php), [deploy/opnmanager.cron](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/deploy/opnmanager.cron)
 
 <a id="manager-public-ip-discovery"></a>
 
 ### manager-public-ip-discovery
 
-- **Status:** partial (reviewed 2026-12-31T23:42:00Z, version 3.151.4)
+- **Status:** partial (reviewed 2027-01-01T18:01:00Z, version 3.151.5)
 - **Required:** optional
 - **Direction:** outbound
 - **Protocol:** HTTPS (TCP 443)
@@ -533,13 +533,13 @@ Not covered: destinations an administrator types in (SMTP server, webhooks, iden
 - **Turn off:** SSH access sessions: none (avoid requesting them). Geolocation: leave geoip_lookup_mode off (the default).
 - **When unreachable:** An SSH access session request fails with 'Could not determine manager public IP'.
 - **Limitations:** Source review. The SSH access path asks the services in order until one answers; there is no setting to turn it off.
-- **Evidence:** [scripts/manage_ssh_access.php#L27](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/scripts/manage_ssh_access.php#L27), [inc/geoip.php#L223](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/geoip.php#L223)
+- **Evidence:** [scripts/manage_ssh_access.php#L27](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/scripts/manage_ssh_access.php#L27), [inc/geoip.php#L223](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/inc/geoip.php#L223)
 
 <a id="manager-ssh-to-firewall"></a>
 
 ### manager-ssh-to-firewall
 
-- **Status:** partial (reviewed 2026-12-31T23:42:00Z, version 3.151.4)
+- **Status:** partial (reviewed 2027-01-01T18:01:00Z, version 3.151.5)
 - **Required:** required
 - **Direction:** outbound
 - **Protocol:** SSH (TCP 22), manager to firewall; browser to manager HTTPS for the proxied UI
@@ -553,13 +553,13 @@ Not covered: destinations an administrator types in (SMTP server, webhooks, iden
 - **Turn off:** Do not open tunnels; remove the manager's key from the firewall's authorized_keys and its firewall rule allowing SSH from the manager.
 - **When unreachable:** No web UI tunnels or SSH repair; check-in based management is unaffected.
 - **Limitations:** Source review. Host keys are pinned on first use (StrictHostKeyChecking=accept-new into /etc/opnmgr/known_hosts), so the first connection is trust-on-first-use.
-- **Evidence:** [scripts/manage_ssh_tunnel.php#L159](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/scripts/manage_ssh_tunnel.php#L159), [inc/ssh_host.php](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/ssh_host.php), [cron/tunnel_health_monitor.php](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/cron/tunnel_health_monitor.php)
+- **Evidence:** [scripts/manage_ssh_tunnel.php#L159](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/scripts/manage_ssh_tunnel.php#L159), [inc/ssh_host.php](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/inc/ssh_host.php), [cron/tunnel_health_monitor.php](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/cron/tunnel_health_monitor.php)
 
 <a id="map-tiles-browser"></a>
 
 ### map-tiles-browser
 
-- **Status:** partial (reviewed 2026-12-31T23:42:00Z, version 3.151.4)
+- **Status:** partial (reviewed 2027-01-01T18:01:00Z, version 3.151.5)
 - **Required:** optional
 - **Direction:** browser
 - **Protocol:** HTTPS (TCP 443) from the browser
@@ -573,13 +573,13 @@ Not covered: destinations an administrator types in (SMTP server, webhooks, iden
 - **Turn off:** Settings > Dashboard map tiles: Disabled (a list instead of a map) or self-hosted tiles.
 - **When unreachable:** The map background is blank; locations are still listed.
 - **Limitations:** Source review. The request is made by the viewer's browser, not the server; the Content-Security-Policy allows only the configured tile origin.
-- **Evidence:** [inc/dashboard/map_tiles.php](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/dashboard/map_tiles.php), [inc/csp.php#L65](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/csp.php#L65)
+- **Evidence:** [inc/dashboard/map_tiles.php](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/inc/dashboard/map_tiles.php), [inc/csp.php#L65](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/inc/csp.php#L65)
 
 <a id="php-release-data"></a>
 
 ### php-release-data
 
-- **Status:** partial (reviewed 2026-12-31T23:42:00Z, version 3.151.4)
+- **Status:** partial (reviewed 2027-01-01T18:01:00Z, version 3.151.5)
 - **Required:** optional
 - **Direction:** outbound
 - **Protocol:** HTTPS (TCP 443)
@@ -593,13 +593,13 @@ Not covered: destinations an administrator types in (SMTP server, webhooks, iden
 - **Turn off:** Set OPNMGR_PHPSEC_OFFLINE=1 in the environment of the cron job, or remove the php_security_check line from /etc/cron.d/opnmanager.
 - **When unreachable:** The last-known-good release data is kept; the check reports the release data as unavailable.
 - **Limitations:** Source review. The only off switch is the environment variable OPNMGR_PHPSEC_OFFLINE=1 or removing the cron line; there is no setting in the UI.
-- **Evidence:** [inc/php_security/store.php#L117](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/php_security/store.php#L117), [deploy/opnmanager.cron](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/deploy/opnmanager.cron)
+- **Evidence:** [inc/php_security/store.php#L117](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/inc/php_security/store.php#L117), [deploy/opnmanager.cron](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/deploy/opnmanager.cron)
 
 <a id="public-api-and-web-ui"></a>
 
 ### public-api-and-web-ui
 
-- **Status:** partial (reviewed 2026-12-31T23:42:00Z, version 3.151.4)
+- **Status:** partial (reviewed 2027-01-01T18:01:00Z, version 3.151.5)
 - **Required:** required
 - **Direction:** inbound
 - **Protocol:** HTTPS
@@ -613,13 +613,13 @@ Not covered: destinations an administrator types in (SMTP server, webhooks, iden
 - **Turn off:** The web UI cannot be disabled; the public API stays off unless enabled.
 - **When unreachable:** Not applicable: this is the product's own interface.
 - **Limitations:** Source review. Exposure of the manager to the internet is decided by the operator's network, not by OPNManager.
-- **Evidence:** [inc/public_api.php](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/public_api.php), [inc/csp.php](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/csp.php)
+- **Evidence:** [inc/public_api.php](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/inc/public_api.php), [inc/csp.php](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/inc/csp.php)
 
 <a id="pushover"></a>
 
 ### pushover
 
-- **Status:** partial (reviewed 2026-12-31T23:42:00Z, version 3.151.4)
+- **Status:** partial (reviewed 2027-01-01T18:01:00Z, version 3.151.5)
 - **Required:** optional
 - **Direction:** outbound
 - **Protocol:** HTTPS (TCP 443)
@@ -633,13 +633,13 @@ Not covered: destinations an administrator types in (SMTP server, webhooks, iden
 - **Turn off:** Alerts > Pushover off (default).
 - **When unreachable:** Push notifications are not delivered.
 - **Limitations:** Source review.
-- **Evidence:** [inc/pushover.php#L81](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/pushover.php#L81)
+- **Evidence:** [inc/pushover.php#L81](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/inc/pushover.php#L81)
 
 <a id="smtp-email"></a>
 
 ### smtp-email
 
-- **Status:** partial (reviewed 2026-12-31T23:42:00Z, version 3.151.4)
+- **Status:** partial (reviewed 2027-01-01T18:01:00Z, version 3.151.5)
 - **Required:** optional
 - **Direction:** outbound
 - **Protocol:** SMTP (TCP 25/465/587)
@@ -653,13 +653,13 @@ Not covered: destinations an administrator types in (SMTP server, webhooks, iden
 - **Turn off:** Leave SMTP unconfigured (default) or disable e-mail notifications.
 - **When unreachable:** Messages are not delivered; failures are recorded in notification health.
 - **Limitations:** Source review. Transport security depends on the configured port and encryption setting.
-- **Evidence:** [inc/smtp_mailer.php#L165](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/smtp_mailer.php#L165)
+- **Evidence:** [inc/smtp_mailer.php#L165](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/inc/smtp_mailer.php#L165)
 
 <a id="snyk-scans"></a>
 
 ### snyk-scans
 
-- **Status:** partial (reviewed 2026-12-31T23:42:00Z, version 3.151.4)
+- **Status:** partial (reviewed 2027-01-01T18:01:00Z, version 3.151.5)
 - **Required:** optional
 - **Direction:** outbound
 - **Protocol:** HTTPS (TCP 443)
@@ -673,13 +673,13 @@ Not covered: destinations an administrator types in (SMTP server, webhooks, iden
 - **Turn off:** Leave SNYK_TOKEN unset (default) or do not run scans.
 - **When unreachable:** Scans fail; nothing else is affected.
 - **Limitations:** Source review. What the Snyk CLI uploads is decided by the CLI, not by OPNManager: 'snyk code test' uploads the scanned source, 'snyk monitor' stores a dependency snapshot in the Snyk account.
-- **Evidence:** [inc/snyk_scan.php](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/snyk_scan.php), [snyk_scan_runner.php](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/snyk_scan_runner.php), [scripts/install_snyk.sh](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/scripts/install_snyk.sh)
+- **Evidence:** [inc/snyk_scan.php](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/inc/snyk_scan.php), [snyk_scan_runner.php](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/snyk_scan_runner.php), [scripts/install_snyk.sh](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/scripts/install_snyk.sh)
 
 <a id="sso-identity-providers"></a>
 
 ### sso-identity-providers
 
-- **Status:** partial (reviewed 2026-12-31T23:42:00Z, version 3.151.4)
+- **Status:** partial (reviewed 2027-01-01T18:01:00Z, version 3.151.5)
 - **Required:** optional
 - **Direction:** outbound
 - **Protocol:** HTTPS; LDAP/LDAPS
@@ -693,13 +693,13 @@ Not covered: destinations an administrator types in (SMTP server, webhooks, iden
 - **Turn off:** Leave SSO disabled (default).
 - **When unreachable:** SSO sign-in fails; local accounts still work.
 - **Limitations:** Source review. Destinations are customer-controlled; LDAP without TLS sends bind credentials in clear text if an administrator configures ldap:// without StartTLS.
-- **Evidence:** [inc/sso_oidc.php#L423](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/sso_oidc.php#L423), [inc/sso_ldap.php#L65](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/sso_ldap.php#L65), [saml_acs.php](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/saml_acs.php)
+- **Evidence:** [inc/sso_oidc.php#L423](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/inc/sso_oidc.php#L423), [inc/sso_ldap.php#L65](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/inc/sso_ldap.php#L65), [saml_acs.php](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/saml_acs.php)
 
 <a id="threat-intel-feeds"></a>
 
 ### threat-intel-feeds
 
-- **Status:** partial (reviewed 2026-12-31T23:42:00Z, version 3.151.4)
+- **Status:** partial (reviewed 2027-01-01T18:01:00Z, version 3.151.5)
 - **Required:** optional
 - **Direction:** outbound
 - **Protocol:** HTTPS (TCP 443)
@@ -713,7 +713,7 @@ Not covered: destinations an administrator types in (SMTP server, webhooks, iden
 - **Turn off:** Leave the feeds disabled (default), disable them on Security > Feeds, or set security_feeds_enabled = 0.
 - **When unreachable:** The last-known-good list stays in use; a feed with a stale limit (NetAPI, 24 hours) is suspended rather than applied stale.
 - **Limitations:** Source review. Every built-in provider row is created disabled (security_feed_providers.enabled defaults to 0) and enabling one requires a licence acknowledgement; administrators can add custom feed URLs, which are not listed here.
-- **Evidence:** [inc/security/feeds.php#L1323](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/security/feeds.php#L1323), [inc/security/feeds.php#L338](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/inc/security/feeds.php#L338), [cron/security_feed_refresh.php](https://github.com/agit8or1/OPNMGR/blob/f2c0ae886370e7ff46f251f0f3981e3453cb7124/cron/security_feed_refresh.php)
+- **Evidence:** [inc/security/feeds.php#L1323](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/inc/security/feeds.php#L1323), [inc/security/feeds.php#L338](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/inc/security/feeds.php#L338), [cron/security_feed_refresh.php](https://github.com/agit8or1/OPNMGR/blob/b5a3a35e83c0c56fbd4fc3d238903d4ad2cf3498/cron/security_feed_refresh.php)
 
 ## Mentions that are not connections
 
