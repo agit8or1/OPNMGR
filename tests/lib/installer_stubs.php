@@ -15,19 +15,19 @@ seen=0; up=0; for a in "$@"; do if [ "$a" = install ]; then seen=1; elif [ "$a" 
     // php_rev (a patched Ubuntu revision unless a test says otherwise); held_<pkg> marks a hold.
     'dpkg-query' => 'fmt=\'${Package}\t${Version}\n\'; pats=()
 while [ $# -gt 0 ]; do case "$1" in -W) ;; -f) fmt=$2; shift ;; -f=*) fmt=${1#-f=} ;; -f*) fmt=${1#-f} ;; *) pats+=("$1") ;; esac; shift; done
-rev=$(cat "$STUB_STATE/php_rev" 2>/dev/null || echo 8.1.2-1ubuntu2.30)
+rev=$(cat "$STUB_STATE/php_rev" 2>/dev/null || echo 8.3.6-0ubuntu0.24.04.15)
 for f in "$STUB_STATE"/pkg_*; do [ -e "$f" ] || continue; n=${f##*/pkg_}
   for p in "${pats[@]}"; do case "$n" in $p)
     v=1.0; case "$n" in php*) v=$rev ;; esac; st="ii "; [ -e "$STUB_STATE/held_$n" ] && st="hi "
     o=${fmt//\$\{Package\}/$n}; o=${o//\$\{Version\}/$v}; o=${o//\$\{db:Status-Abbrev\}/$st}; o=${o//\$\{Status\}/install ok installed}
     printf "$o"; break ;; esac; done; done; exit 0',
     // apt-cache policy: every PHP package at php_rev, candidate php_candidate (or the same), both from Ubuntu security.
-    'apt-cache'  => 'shift; rev=$(cat "$STUB_STATE/php_rev" 2>/dev/null || echo 8.1.2-1ubuntu2.30); cand=$(cat "$STUB_STATE/php_candidate" 2>/dev/null || echo "$rev")
-if [ $# -eq 0 ]; then printf " 500 http://security.ubuntu.com/ubuntu jammy-security/main amd64 Packages\n     release v=22.04,o=Ubuntu,a=jammy-security,n=jammy,l=Ubuntu,c=main,b=amd64\n"; exit 0; fi
+    'apt-cache'  => 'shift; rev=$(cat "$STUB_STATE/php_rev" 2>/dev/null || echo 8.3.6-0ubuntu0.24.04.15); cand=$(cat "$STUB_STATE/php_candidate" 2>/dev/null || echo "$rev")
+if [ $# -eq 0 ]; then printf " 500 http://security.ubuntu.com/ubuntu noble-security/main amd64 Packages\n     release v=24.04,o=Ubuntu,a=noble-security,n=noble,l=Ubuntu,c=main,b=amd64\n"; exit 0; fi
 for n in "$@"; do printf "%s:\n  Installed: %s\n  Candidate: %s\n  Version table:\n" "$n" "$rev" "$cand"
-  [ "$cand" != "$rev" ] && printf "     %s 500\n        500 http://security.ubuntu.com/ubuntu jammy-security/main amd64 Packages\n" "$cand"
-  printf " *** %s 500\n        500 http://security.ubuntu.com/ubuntu jammy-security/main amd64 Packages\n        100 /var/lib/dpkg/status\n" "$rev"; done',
-    'php-fpm8.1' => '[ -e "$STUB_STATE/fpm_config_broken" ] && exit 78; exit 0',
+  [ "$cand" != "$rev" ] && printf "     %s 500\n        500 http://security.ubuntu.com/ubuntu noble-security/main amd64 Packages\n" "$cand"
+  printf " *** %s 500\n        500 http://security.ubuntu.com/ubuntu noble-security/main amd64 Packages\n        100 /var/lib/dpkg/status\n" "$rev"; done',
+    'php-fpm8.3' => '[ -e "$STUB_STATE/fpm_config_broken" ] && exit 78; exit 0',
     'systemctl'  => 'exit 0',
     'nginx'      => 'exit 0',
     'certbot'    => 'exit 0',

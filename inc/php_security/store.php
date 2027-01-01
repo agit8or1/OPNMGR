@@ -40,6 +40,9 @@ if (!function_exists('phpsec_baseline')) {
                 }
             }
         }
+        if (isset($b['application_minimum']) && !preg_match('/^\d+\.\d+$/', (string)$b['application_minimum'])) {
+            throw new RuntimeException('The PHP security baseline has an invalid application minimum');
+        }
         return $b;
     }
 

@@ -31,7 +31,7 @@ Thank you for helping. Issues and pull requests are welcome; there are
 
 ## What CI checks
 
-Every pull request runs syntax checks on PHP 8.1–8.5, PHPStan, ESLint, ShellCheck, actionlint, Semgrep, CodeQL,
+Every pull request runs syntax checks on PHP 8.3–8.5, PHPStan, ESLint, ShellCheck, actionlint, Semgrep, CodeQL,
 Composer and npm audit, OSV-Scanner, a review of dependency changes and their licences, a secret scan of the tree and
 of the pull request's commits, code quality limits, more than a hundred test suites on a throwaway database, a clean
 install, an upgrade from the previous schema, coverage and an SBOM. The run ends with an audit report. Details and the

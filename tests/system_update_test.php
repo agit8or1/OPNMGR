@@ -307,6 +307,9 @@ function run_update(array $fail = [], array $over = []): array {
         // phase => result array, or null (the check could not run)
         $ops['php_security'] = function (string $phase) use (&$calls, $over) { $calls[] = 'php:' . $phase; return $over['php'][$phase] ?? null; };
     }
+    if (isset($over['drift'])) {
+        $ops['library_drift'] = fn() => $over['drift'];
+    }
     if (!empty($over['audited'])) {
         $ops['commit'] = fn() => 'old1234';
         $ops['version'] = function () use (&$calls) { return in_array('sync', $calls, true) ? '9.9.9' : '9.9.8'; };
@@ -388,6 +391,30 @@ T::ok(!preg_grep('/^php:/', $r['calls']), 'without the operation (an older strea
 $streamSrc = (string)file_get_contents(TEST_ROOT . '/api/system_update_stream.php');
 T::ok(str_contains($streamSrc, "' php-security-preflight") && str_contains($streamSrc, "scripts/php_security_check.php') . ' --json"),
       'the stream wires both gates: the preflight through the wrapper, the verification with the deployed checker');
+
+// ===========================================================================
+T::group('Update: PHP libraries against composer.lock (3.152.0)');
+$lib = "$tmp/lib";
+mkdir("$lib/vendor/composer", 0755, true);
+T::eq([], sysupdate_library_drift($lib), 'no lock file: nothing to report');
+file_put_contents("$lib/composer.lock", json_encode(['packages' => [['name' => 'a/b', 'version' => '4.7.0'], ['name' => 'c/d', 'version' => '1.0']],
+    'packages-dev' => [['name' => 'dev/only', 'version' => '9']]]));
+T::eq(['a/b not installed (needs 4.7.0)', 'c/d not installed (needs 1.0)'], sysupdate_library_drift($lib), 'no vendor/: every library is missing');
+$inst = fn(string $v) => file_put_contents("$lib/vendor/composer/installed.json", json_encode(['packages' => [['name' => 'a/b', 'version' => $v], ['name' => 'c/d', 'version' => '1.0']]]));
+$inst('4.6.0');
+T::eq(['a/b 4.6.0 (needs 4.7.0)'], sysupdate_library_drift($lib), 'an old library is named with both versions; development packages are not');
+$inst('4.7.0');
+T::eq([], sysupdate_library_drift($lib), 'installed as locked: nothing');
+@mkdir("$lib/scripts"); @mkdir("$lib/inc");
+foreach (['scripts/check_libraries.php', 'inc/cli_guard.php', 'inc/system_update.php'] as $f) { copy(TEST_ROOT . "/$f", "$lib/$f"); }
+[$rc, $out] = su_sh(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$lib/scripts/check_libraries.php"));
+T::eq([0, ''], [$rc, trim($out)], 'scripts/check_libraries.php (deploy.sh, install.sh): exit 0 and silent when they match');
+$inst('4.6.0');
+[$rc, $out] = su_sh(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$lib/scripts/check_libraries.php"));
+T::eq([1, 'a/b 4.6.0 (needs 4.7.0)'], [$rc, trim($out)], 'exit 1 and the library when one is behind');
+$r = run_update([], ['drift' => ['a/b 4.6.0 (needs 4.7.0)']]);
+T::ok($r['ok'] && ($r['statuses']['libraries'] ?? '') === 'warn', 'the update completes and warns when a library is behind');
+T::ok(!isset(run_update([], ['drift' => []])['statuses']['libraries']), 'and says nothing when they match');
 
 // ===========================================================================
 T::group('Pages: permissions and CSRF never reach the wrapper');

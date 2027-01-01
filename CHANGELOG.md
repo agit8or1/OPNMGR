@@ -6,6 +6,23 @@ All notable changes to OPNManager are documented here.
 
 ---
 
+## Version 3.152.0
+**Released**: January 1, 2027 | **Agent**: v1.9.10 | **pfSense agent**: v1.0.9
+
+### Added
+- The System Update page, the installer and the deploy script say when PHP libraries are older than the release expects. An update does not install libraries by itself: run composer install --no-dev in the git checkout.
+
+### Changed
+- OPNManager now needs PHP 8.3 or newer, so Ubuntu 24.04 or newer. PHP 8.1 and 8.2 (Ubuntu 22.04) are no longer supported. The updater, the installer and the deploy script stop on an older PHP before they change anything, and the installed release keeps running. Steps for those servers are in docs/UPGRADING.md.
+
+### Security
+- The SAML sign-in libraries are updated (php-saml 4.7.0, xmlseclibs 5.0.3) for a published advisory. Run composer install --no-dev to install them. OPNManager already refused the affected input, and SAML is off by default.
+- SAML responses signed with a RIPEMD-160 digest are refused, like SHA-1.
+
+No database migration.
+
+---
+
 ## Version 3.151.5
 **Released**: January 1, 2027 | **Agent**: v1.9.10 | **pfSense agent**: v1.0.9
 

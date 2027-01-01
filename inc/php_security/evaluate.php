@@ -105,6 +105,7 @@ if (!function_exists('phpsec_evaluate')) {
         $branch = (string)$facts['branch'];
         $dist = phpsec_distribution($facts, $baseline);
         $checks = [];
+        $checks[] = phpsec_check_application_minimum($branch, $baseline);   // first: no PHP update fixes it, so it leads the summary
         $checks[] = phpsec_check_os($facts, $dist, $baseline, $now);
         [$pkgChecks, $examined, $restartPkgs] = phpsec_check_packages($facts, $dist, $baseline);
         $checks = array_merge($checks, $pkgChecks);
@@ -278,6 +279,18 @@ if (!function_exists('phpsec_evaluate')) {
             return phpsec_check('build', 'red', "PHP {$v} ({$facts['cli_binary']}) is vulnerable or unsupported", $min === '' ? "No upstream security support for {$b}." : "Upstream {$min} or later is required.");
         }
         return phpsec_check('build', 'gray', "PHP {$v} is not a distribution package and cannot be verified", "Its version meets upstream {$min}; install the distribution's php{$b} packages so fixes can be verified.");
+    }
+
+    /**
+     * The PHP branch this release needs (3.152.0; composer.json "php"). The in-app update, deploy.sh and install.sh run
+     * the new release's own checker before activating it, so a server with an older PHP keeps its working release.
+     */
+    function phpsec_check_application_minimum(string $branch, array $baseline): ?array
+    {
+        $min = (string)($baseline['application_minimum'] ?? '');
+        if ($min === '' || version_compare($branch, $min, '>=')) { return null; }
+        return phpsec_check('application_minimum', 'red', "This OPNManager release needs PHP {$min} or newer; this server runs PHP {$branch}",
+            'PHP security updates stay within a branch and cannot fix this. Move the server to Ubuntu 24.04 or newer first: docs/UPGRADING.md.');
     }
 
     function phpsec_check_branch_support(string $branch, array $dist, array $baseline, int $now): ?array
@@ -455,6 +468,11 @@ if (!function_exists('phpsec_evaluate')) {
     function phpsec_remediation(array $facts, array $checks, bool $wrapperInstalled): array
     {
         $branch = (string)$facts['branch'];
+        if (array_filter($checks, fn($c) => $c['id'] === 'application_minimum')) {
+            // Not a command: an in-branch update (opnmgr-php-remediate) cannot help.
+            $how = 'move this server to Ubuntu 24.04 or newer (docs/UPGRADING.md, 3.152.0)';
+            return ['needed' => true, 'upgrade' => false, 'restart' => false, 'install' => [], 'command' => $how, 'manual' => $how];
+        }
         $needUpgrade = (bool)array_filter($checks, fn($c) => str_starts_with($c['id'], 'pkg:') && in_array($c['status'], ['red', 'yellow'], true));
         $needRestart = (bool)array_filter($checks, fn($c) => $c['id'] === 'processes' && $c['status'] !== 'green');
         $install = phpsec_missing_extension_packages($facts, $checks);

@@ -3,6 +3,7 @@
     "reviewed_at": "2026-12-22",
     "review_interval_days": 45,
     "note": "Data only: versions, dates and references. Nothing here is executed, and nothing fetched at run time can add to it. Update it in a reviewed commit when PHP or a distribution publishes a security release (docs/PHP_SECURITY.md).",
+    "application_minimum": "8.3",
     "advisories": [
         {
             "id": "php-2026-12-17",

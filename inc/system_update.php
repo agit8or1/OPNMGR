@@ -79,6 +79,29 @@ if (!function_exists('sysupdate_status_message')) {
     }
 }
 
+if (!function_exists('sysupdate_library_drift')) {
+    /**
+     * PHP libraries under vendor/ that are not at the version composer.lock names (3.152.0). vendor/ is not in git, so a
+     * pull changes the lock file but not the libraries: a security fix in one is installed only by composer install.
+     *
+     * @return list<string> e.g. "onelogin/php-saml 4.6.0 (needs 4.7.0)"; empty when they match or there is no lock file
+     */
+    function sysupdate_library_drift(string $root): array {
+        $read = function (string $file): array {
+            $data = is_file($file) ? json_decode((string)file_get_contents($file), true) : null;
+            return array_column((array)($data['packages'] ?? []), 'version', 'name');
+        };
+        $have = $read($root . '/vendor/composer/installed.json');
+        $drift = [];
+        foreach ($read($root . '/composer.lock') as $name => $want) {
+            if (($have[$name] ?? null) !== $want) {
+                $drift[] = $name . ' ' . ($have[$name] ?? 'not installed') . ' (needs ' . $want . ')';
+            }
+        }
+        return $drift;
+    }
+}
+
 if (!function_exists('sysupdate_run')) {
     /**
      * The update, step by step. Every side effect is a callable in $ops, so the
@@ -90,6 +113,7 @@ if (!function_exists('sysupdate_run')) {
      *   post_update(): ?int                              null when there is no post-update script, else its exit code
      *   write_commit(string $sha): bool
      *   version(): string
+     *   library_drift(): string[]                        optional; sysupdate_library_drift() of the deployed code
      *
      * A failed stash, pull, sync or migration stops the update with an error.
      * Until this check a failed sync was only a warning: the update went on to
@@ -155,6 +179,11 @@ if (!function_exists('sysupdate_run')) {
                 'Update failed - production still runs the previous code; migrations were not applied');
         }
         $emit('sync', 'Files synced to production', 'done');
+        $drift = isset($ops['library_drift']) ? ($ops['library_drift'])() : [];
+        if ($drift) {
+            $emit('libraries', 'PHP libraries are out of date: ' . implode(', ', $drift)
+                . '. Run composer install --no-dev in the git checkout, then sync it to production', 'warn');
+        }
 
         // A pull can ship schema changes; apply them before the new code serves traffic.
         $emit('migrate', 'Applying database migrations...', 'running');

@@ -1,5 +1,17 @@
 [
     {
+        "version": "3.152.0",
+        "date": "2027-01-01",
+        "type": "minor",
+        "title": "PHP 8.3 minimum",
+        "changes": [
+            "CHANGED: OPNManager now needs PHP 8.3 or newer, so Ubuntu 24.04 or newer. PHP 8.1 and 8.2 (Ubuntu 22.04) are no longer supported. The updater, the installer and the deploy script stop on an older PHP before they change anything, and the installed release keeps running. Steps for those servers are in docs/UPGRADING.md.",
+            "ADDED: The System Update page, the installer and the deploy script say when PHP libraries are older than the release expects. An update does not install libraries by itself: run composer install --no-dev in the git checkout.",
+            "SECURITY: The SAML sign-in libraries are updated (php-saml 4.7.0, xmlseclibs 5.0.3) for a published advisory. Run composer install --no-dev to install them. OPNManager already refused the affected input, and SAML is off by default.",
+            "SECURITY: SAML responses signed with a RIPEMD-160 digest are refused, like SHA-1."
+        ]
+    },
+    {
         "version": "3.151.5",
         "date": "2027-01-01",
         "type": "patch",

@@ -45,7 +45,8 @@ const SSO_SAML_NAMEID_FORMATS = [
 ];
 /** SHA-1 signature and digest algorithms: refused. */
 const SSO_SAML_WEAK_ALGS = ['http://www.w3.org/2000/09/xmldsig#rsa-sha1', 'http://www.w3.org/2000/09/xmldsig#sha1',
-                            'http://www.w3.org/2000/09/xmldsig#dsa-sha1'];
+                            'http://www.w3.org/2000/09/xmldsig#dsa-sha1',
+                            'http://www.w3.org/2001/04/xmlenc#ripemd160'];   // php-saml 4.7 still accepts RIPEMD-160 digests
 
 if (!function_exists('sso_saml_config')) {
     /** Whether the SAML library is installed (composer install). */
@@ -305,7 +306,7 @@ if (!function_exists('sso_saml_config')) {
         }
         foreach ($xp->query('//ds:SignatureMethod/@Algorithm | //ds:DigestMethod/@Algorithm') ?: [] as $alg) {
             if (in_array(trim((string)$alg->nodeValue), SSO_SAML_WEAK_ALGS, true)) {
-                return [null, 'SHA-1 signatures are not accepted'];
+                return [null, 'SHA-1 and RIPEMD-160 signatures are not accepted'];
             }
         }
         $bad = sso_saml_keyinfo_error($xp, $certs);
@@ -313,10 +314,11 @@ if (!function_exists('sso_saml_config')) {
     }
 
     /**
-     * xmlseclibs loads whatever key a KeyInfo holds before php-saml verifies with the configured certificate; an
-     * oversized RSAKeyValue costs unbounded CPU there (GHSA-c6f7-963g-57x7, fixed only in xmlseclibs 5.0.3). So a
-     * KeyInfo may hold only KeyName and X509Data, and every X509Certificate must be one of the configured ones: the only
-     * key material ever parsed is the administrator's. Matched by local name, as xmlseclibs matches.
+     * xmlseclibs loads whatever key a KeyInfo holds before php-saml verifies with the configured certificate; before
+     * 5.0.3 an oversized RSAKeyValue cost unbounded CPU there (GHSA-c6f7-963g-57x7). 5.0.3 is installed since 3.152.0;
+     * this check stays as a second barrier. A KeyInfo may hold only KeyName and X509Data, and every X509Certificate must
+     * be one of the configured ones: the only key material ever parsed is the administrator's. Matched by local name, as
+     * xmlseclibs matches.
      *
      * @param list<string> $certs
      */

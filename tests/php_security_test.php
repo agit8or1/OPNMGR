@@ -133,12 +133,20 @@ T::group('Verdicts: other distributions and releases');
 $f = fx(['branch' => '8.1', 'rev' => '8.1.2-1ubuntu2.30', 'src' => ['http://security.ubuntu.com/ubuntu jammy-security/main']]);
 $f['os'] = ['id' => 'ubuntu', 'version_id' => '22.04', 'codename' => 'jammy'];
 $f['origins']['http://security.ubuntu.com/ubuntu jammy-security'] = ['o' => 'Ubuntu', 'a' => 'jammy-security'];
-T::eq('green', ev($f)['status'], "Ubuntu 22.04's PHP 8.1 at 8.1.2-1ubuntu2.30 is green: the distribution supports it past upstream end of life");
+$noMin = array_diff_key($B, ['application_minimum' => 1]);
+T::eq('green', ev($f, ['baseline' => $noMin])['status'], "Ubuntu 22.04's PHP 8.1 at 8.1.2-1ubuntu2.30 is patched: the distribution supports it past upstream end of life");
+$r = ev($f);
+T::ok($r['status'] === 'red' && $r['checks'][0]['id'] === 'application_minimum' && str_contains($r['summary'], 'needs PHP 8.3 or newer'),
+    'but OPNManager needs PHP 8.3 (3.152.0): red, and the summary says so first');
+T::ok($r['remediation']['needed'] && !str_contains($r['remediation']['command'], 'opnmgr-php-remediate') && str_contains($r['remediation']['command'], 'docs/UPGRADING.md'),
+    'the remedy is a newer system, not an in-branch PHP update');
+T::ok(chk(ev(fx()), 'application_minimum') === null && phpsec_check_application_minimum('8.10', $B) === null
+    && phpsec_check_application_minimum('8.2', $B)['status'] === 'red', 'PHP 8.3 and later pass; branches compare as versions, not decimals');
 $f2 = fx(['branch' => '8.1', 'rev' => '8.1.2-1ubuntu2.29', 'src' => ['http://security.ubuntu.com/ubuntu jammy-security/main']]);
 $f2['os'] = $f['os']; $f2['origins'] = $f['origins'];
 T::eq('red', ev($f2)['status'], 'and 8.1.2-1ubuntu2.29 is red');
 $f['os']['version_id'] = '22.10';
-T::eq('gray', ev($f)['status'], 'a release the baseline does not know: unable to verify');
+T::eq('gray', ev($f, ['baseline' => $noMin])['status'], 'a release the baseline does not know: unable to verify');
 $r = ev(fx(), ['now' => strtotime('2029-02-15')]);
 T::eq('yellow', chk($r, 'os')['status'], 'Ubuntu 24.04 within 90 days of its end of standard support: warned');
 $r = ev(fx(), ['now' => strtotime('2029-06-01')]);
