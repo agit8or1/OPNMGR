@@ -8,7 +8,7 @@
       "Never claim independent review, certification, binary provenance from a source scan, or tenant isolation (OPNManager is staff-only; customers have no logins since 3.150.0)."
     ],
     "preparedBy": "Prepared by an AI coding agent from the runs, release files and source diff of this release; accepted by the maintainer when merged.",
-    "reviewedAgainst": {"version": "3.152.1", "commit": "25b88a2d1e2e0f9dd534c64a993cda5f5be96fd8"}
+    "reviewedAgainst": {"version": "3.152.2", "commit": "de94417eb6618d5e0f35fb9c0bb511885e1ed300"}
   },
   "contract": {
     "repo": "agit8or1/OPNMGR",
@@ -18,14 +18,14 @@
   "items": [
     {
       "id": "agent-updates-signed",
-      "version": "3.152.1",
-      "commit": "25b88a2d1e2e0f9dd534c64a993cda5f5be96fd8",
-      "reviewedAt": "2027-01-01T21:31:00Z",
+      "version": "3.152.2",
+      "commit": "de94417eb6618d5e0f35fb9c0bb511885e1ed300",
+      "reviewedAt": "2027-01-01T23:17:00Z",
       "evidence": [
-        "https://github.com/agit8or1/OPNMGR/actions/runs/53198647731/job/164740458442",
-        "https://github.com/agit8or1/OPNMGR/blob/25b88a2d1e2e0f9dd534c64a993cda5f5be96fd8/tests/agent_manifest_verify_test.php",
-        "https://github.com/agit8or1/OPNMGR/blob/25b88a2d1e2e0f9dd534c64a993cda5f5be96fd8/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/manifest_verify.py",
-        "https://github.com/agit8or1/OPNMGR/actions/runs/53200191958/job/164745333291"
+        "https://github.com/agit8or1/OPNMGR/actions/runs/53204678315/job/164759514607",
+        "https://github.com/agit8or1/OPNMGR/blob/de94417eb6618d5e0f35fb9c0bb511885e1ed300/tests/agent_manifest_verify_test.php",
+        "https://github.com/agit8or1/OPNMGR/blob/de94417eb6618d5e0f35fb9c0bb511885e1ed300/plugin/os-opnmanager-agent/src/opnsense/scripts/OPNsense/OPNManagerAgent/manifest_verify.py",
+        "https://github.com/agit8or1/OPNMGR/actions/runs/53210649446/job/164778485423"
       ],
       "status": "verified",
       "limitations": "Verified in CI against local fixtures and in the release workflow. On pfSense the agent-side check is the SHA-256 from the manager's command over HTTPS, not a signature. This evidence does not include an update performed on a real firewall. The signing key is held by the maintainer; there is no transparency log of the signed records and no key rotation record in this evidence.",
@@ -37,13 +37,13 @@
     },
     {
       "id": "agent-checkins-signed",
-      "version": "3.152.1",
-      "commit": "25b88a2d1e2e0f9dd534c64a993cda5f5be96fd8",
-      "reviewedAt": "2027-01-01T21:31:00Z",
+      "version": "3.152.2",
+      "commit": "de94417eb6618d5e0f35fb9c0bb511885e1ed300",
+      "reviewedAt": "2027-01-01T23:17:00Z",
       "evidence": [
-        "https://github.com/agit8or1/OPNMGR/actions/runs/53198647731/job/164740458442",
-        "https://github.com/agit8or1/OPNMGR/blob/25b88a2d1e2e0f9dd534c64a993cda5f5be96fd8/tests/agent_request_signing_test.php",
-        "https://github.com/agit8or1/OPNMGR/blob/25b88a2d1e2e0f9dd534c64a993cda5f5be96fd8/tests/secure_defaults_test.php"
+        "https://github.com/agit8or1/OPNMGR/actions/runs/53204678315/job/164759514607",
+        "https://github.com/agit8or1/OPNMGR/blob/de94417eb6618d5e0f35fb9c0bb511885e1ed300/tests/agent_request_signing_test.php",
+        "https://github.com/agit8or1/OPNMGR/blob/de94417eb6618d5e0f35fb9c0bb511885e1ed300/tests/secure_defaults_test.php"
       ],
       "status": "verified",
       "limitations": "Tested with simulated agents in CI. An administrator can lower agent_auth_mode; this evidence covers the clean-install default only.",
@@ -55,12 +55,12 @@
     },
     {
       "id": "admin-mfa-required",
-      "version": "3.152.1",
-      "commit": "25b88a2d1e2e0f9dd534c64a993cda5f5be96fd8",
-      "reviewedAt": "2027-01-01T21:31:00Z",
+      "version": "3.152.2",
+      "commit": "de94417eb6618d5e0f35fb9c0bb511885e1ed300",
+      "reviewedAt": "2027-01-01T23:17:00Z",
       "evidence": [
-        "https://github.com/agit8or1/OPNMGR/actions/runs/53198647731/job/164740458442",
-        "https://github.com/agit8or1/OPNMGR/blob/25b88a2d1e2e0f9dd534c64a993cda5f5be96fd8/tests/mfa_requirement_test.php"
+        "https://github.com/agit8or1/OPNMGR/actions/runs/53204678315/job/164759514607",
+        "https://github.com/agit8or1/OPNMGR/blob/de94417eb6618d5e0f35fb9c0bb511885e1ed300/tests/mfa_requirement_test.php"
       ],
       "status": "verified",
       "limitations": "Tested in CI. Administrators can turn the requirement off.",
@@ -72,12 +72,12 @@
     },
     {
       "id": "raw-commands-off",
-      "version": "3.152.1",
-      "commit": "25b88a2d1e2e0f9dd534c64a993cda5f5be96fd8",
-      "reviewedAt": "2027-01-01T21:31:00Z",
+      "version": "3.152.2",
+      "commit": "de94417eb6618d5e0f35fb9c0bb511885e1ed300",
+      "reviewedAt": "2027-01-01T23:17:00Z",
       "evidence": [
-        "https://github.com/agit8or1/OPNMGR/actions/runs/53198647731/job/164740458442",
-        "https://github.com/agit8or1/OPNMGR/blob/25b88a2d1e2e0f9dd534c64a993cda5f5be96fd8/tests/secure_defaults_test.php"
+        "https://github.com/agit8or1/OPNMGR/actions/runs/53204678315/job/164759514607",
+        "https://github.com/agit8or1/OPNMGR/blob/de94417eb6618d5e0f35fb9c0bb511885e1ed300/tests/secure_defaults_test.php"
       ],
       "status": "verified",
       "limitations": "Covers the clean-install default; an administrator can enable raw commands (admin-only).",
@@ -89,12 +89,12 @@
     },
     {
       "id": "optional-connections-default",
-      "version": "3.152.1",
-      "commit": "25b88a2d1e2e0f9dd534c64a993cda5f5be96fd8",
-      "reviewedAt": "2027-01-01T21:31:00Z",
+      "version": "3.152.2",
+      "commit": "de94417eb6618d5e0f35fb9c0bb511885e1ed300",
+      "reviewedAt": "2027-01-01T23:17:00Z",
       "evidence": [
-        "https://github.com/agit8or1/OPNMGR/blob/25b88a2d1e2e0f9dd534c64a993cda5f5be96fd8/database/schema.sql",
-        "https://github.com/agit8or1/OPNMGR/blob/25b88a2d1e2e0f9dd534c64a993cda5f5be96fd8/deploy/opnmanager.cron"
+        "https://github.com/agit8or1/OPNMGR/blob/de94417eb6618d5e0f35fb9c0bb511885e1ed300/database/schema.sql",
+        "https://github.com/agit8or1/OPNMGR/blob/de94417eb6618d5e0f35fb9c0bb511885e1ed300/deploy/opnmanager.cron"
       ],
       "status": "partial",
       "limitations": "Source review, not observed on the network. Several optional connections are on by default (see the connection inventory): KEV/EPSS downloads, php.net release data, address geocoding, OpenStreetMap tiles in the browser, the System Update check, public-IP discovery for SSH access, and scheduled iperf3 speed tests from firewalls.",
@@ -106,11 +106,11 @@
     },
     {
       "id": "no-maintainer-telemetry",
-      "version": "3.152.1",
-      "commit": "25b88a2d1e2e0f9dd534c64a993cda5f5be96fd8",
-      "reviewedAt": "2027-01-01T21:31:00Z",
+      "version": "3.152.2",
+      "commit": "de94417eb6618d5e0f35fb9c0bb511885e1ed300",
+      "reviewedAt": "2027-01-01T23:17:00Z",
       "evidence": [
-        "https://github.com/agit8or1/OPNMGR/blob/25b88a2d1e2e0f9dd534c64a993cda5f5be96fd8/system_update.php#L52"
+        "https://github.com/agit8or1/OPNMGR/blob/de94417eb6618d5e0f35fb9c0bb511885e1ed300/system_update.php#L52"
       ],
       "status": "partial",
       "limitations": "Source review. Requests to GitHub (update check, release downloads) reach GitHub, which shows repository owners aggregate traffic statistics; no OPNManager-specific telemetry endpoint was found.",
@@ -122,11 +122,11 @@
     },
     {
       "id": "strict-csp",
-      "version": "3.152.1",
-      "commit": "25b88a2d1e2e0f9dd534c64a993cda5f5be96fd8",
-      "reviewedAt": "2027-01-01T21:31:00Z",
+      "version": "3.152.2",
+      "commit": "de94417eb6618d5e0f35fb9c0bb511885e1ed300",
+      "reviewedAt": "2027-01-01T23:17:00Z",
       "evidence": [
-        "https://github.com/agit8or1/OPNMGR/blob/25b88a2d1e2e0f9dd534c64a993cda5f5be96fd8/inc/csp.php"
+        "https://github.com/agit8or1/OPNMGR/blob/de94417eb6618d5e0f35fb9c0bb511885e1ed300/inc/csp.php"
       ],
       "status": "partial",
       "limitations": "Source review; browsers enforce the policy, not OPNManager. style-src allows 'unsafe-inline'.",
