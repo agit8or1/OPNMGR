@@ -27,7 +27,7 @@ if (!function_exists('dashboard_attention_conditions')) {
             // and can be dismissed (acknowledged) from here.
             ['drift', 'warning', 'Drift', 'firewall(s) with unacknowledged configuration drift', fn($r) => $r['drift'], fn($r) => 'Changed from its baseline', '/config_drift.php',
              fn($id) => dash_href('/config_drift.php', ['firewall' => $id]), 'drift'],
-            ['reboot', 'info', 'Maintenance', 'firewall(s) need a reboot', fn($r) => (int)$r['reboot_required'] === 1, fn($r) => 'Reboot to finish an update', '/fleet_updates.php'],
+            ['reboot', 'warning', 'Maintenance', 'firewall(s) need a reboot', fn($r) => (int)$r['reboot_required'] === 1, fn($r) => 'Reboot needed to finish an update', '/fleet_updates.php'],
             ['updates', 'info', 'Updates', 'firewall(s) with updates available', fn($r) => (int)$r['updates_available'] === 1, fn($r) => trim(($r['current_version'] ?: '') . ' → ' . ($r['available_version'] ?: 'newer')), '/fleet_updates.php'],
         ];
         foreach ($groups as $g) {

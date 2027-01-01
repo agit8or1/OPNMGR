@@ -1,5 +1,15 @@
 [
     {
+        "version": "3.152.2",
+        "date": "2027-01-01",
+        "type": "patch",
+        "title": "Reboot needed on the dashboard",
+        "changes": [
+            "FIXED: The dashboard's firewall table always shows when a firewall needs a reboot, next to its version. Before, it was only in the Updates column, which the dashboard hides when the table does not fit: on most screens the mark was missing.",
+            "FIXED: A pending reboot is a warning in Needs attention, no longer information, and says \"Reboot needed to finish an update\"."
+        ]
+    },
+    {
         "version": "3.152.1",
         "date": "2027-01-01",
         "type": "patch",

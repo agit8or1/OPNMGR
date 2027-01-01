@@ -170,8 +170,8 @@
       var name = h('span', null, link(r.firewall, '/firewall_details.php?id=' + encodeURIComponent(r.id), 'fw-name', r.firewall));
       if (r.wan && ctx.state.wide) { name.appendChild(h('span', { class: 'sub', text: r.wan })); }
       wrap.appendChild(name);
-      // 3.143.1: no OS version column (narrow set, or columns chosen without it): the update mark goes by the name.
-      if (ctx.state.cols && ctx.state.cols.indexOf('version') < 0) { var um = updateMark(r); if (um) { wrap.appendChild(um); } }
+      // 3.143.1: no OS version column (narrow set, or columns chosen without it): the update and reboot marks go by the name.
+      if (ctx.state.cols && ctx.state.cols.indexOf('version') < 0) { [updateMark(r), rebootMark(r)].forEach(function (m) { if (m) { wrap.appendChild(m); } }); }
       // 3.108.2: Details and Launch sit next to the name, so they are visible however far the table scrolls.
       if (!ctx.data.presentation) { wrap.appendChild(invButtons(r)); }
       return wrap;
@@ -196,10 +196,10 @@
     site: { label: 'Site', sort: 'site', cell: function (r) { return r.site || '—'; } },
     platform: { label: 'Platform', sort: 'platform', cell: function (r) { return r.platform || '—'; } },
     // 3.143.1: a firewall with an update waiting says so in its OS version cell, which is never dropped to fit (the
-    // Updates column often was, and the narrow set has no Updates column at all).
+    // Updates column often was, and the narrow set has no Updates column at all). 3.152.2: so does one that needs a reboot.
     version: { label: 'OS version', sort: 'version', cell: function (r) {
       var v = h('span', { class: 'd-inline-flex align-items-center flex-wrap gap-1' }, r.version || '—');
-      var m = updateMark(r); if (m) { v.appendChild(m); }
+      [updateMark(r), rebootMark(r)].forEach(function (m) { if (m) { v.appendChild(m); } });
       return v;
     } },
     wan: { label: 'WAN', cell: function (r) { return h('span', { class: 'font-monospace', text: r.wan || '—' }); } },
@@ -328,6 +328,13 @@
     var what = r.available_version ? 'Update to ' + r.available_version + ' available' : 'Update available';
     return h('a', { class: 'status-badge tone-warning text-decoration-none inv-update-mark', href: '/fleet_updates.php', title: what, 'aria-label': r.firewall + ': ' + what },
       icon('circle-arrow-up', 'me-1'), r.available_version ? r.available_version : 'Update');
+  }
+  // 3.152.2: "reboot needed" mark, in the same places; it was only in the Updates column, which is dropped to fit.
+  function rebootMark(r) {
+    if (!r.reboot) { return null; }
+    var what = 'Reboot needed to finish an update';
+    return h('a', { class: 'status-badge tone-danger text-decoration-none inv-reboot-mark', href: '/firewall_details.php?id=' + encodeURIComponent(r.id), title: what, 'aria-label': r.firewall + ': ' + what },
+      icon('power-off', 'me-1'), 'Reboot');
   }
   var COLS_NARROW = ['status', 'firewall', 'health', 'seen'];
   var COLS_DEFAULT = ['status', 'firewall', 'profile', 'customer', 'version', 'health', 'gateway', 'vpn', 'updates', 'seen'];
