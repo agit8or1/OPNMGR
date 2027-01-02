@@ -21,7 +21,7 @@
 [Security & Transparency](#security--transparency) ·
 [Security & Code Quality](#security--code-quality) ·
 [Security policy](SECURITY.md) ·
-[MSPReboot](https://mspreboot.com)
+[MSPReboot](https://mspreboot.com) ·
 [Feature highlights](#feature-highlights) · [Security standards](#security-standards-and-controls) · [Readiness](#development-status)
 
 </div>
@@ -38,7 +38,7 @@ authorized MSP staff and the system integrations you configure.
 isolated demo fixture. Addresses are reserved documentation ranges and every
 organisation and hostname is fictitious.</sub>
 
-> Check [platform support](#compatibility-and-feature-availability) before deployment. pfSense CE testing is limited to a lab VM. OPNsense restores remain unvalidated.
+> Check [platform support](#compatibility-and-feature-availability) before deployment. pfSense CE testing is limited to a lab VM. OPNsense restores remain unvalidated. VPN setup has not been validated on a real firewall, so applying it is limited to lab firewalls. Geographic and emergency blocking are validated only on the pfSense lab VM.
 
 ## What sets OPNManager apart
 
@@ -68,7 +68,7 @@ organisation and hostname is fictitious.</sub>
 ## Security standards and controls
 
 - **Agent authentication.** In the default signed mode on new installs, each firewall uses its own API key and HMAC-SHA256 signatures. The manager rejects unsigned and replayed requests.
-- **Update integrity.** The manager signs agent update manifests with Ed25519. Customer groups organize the fleet and provide no tenant isolation.
+- **Update integrity.** The project signs each agent release with Ed25519, and the manager checks that signature when it stages the release. The manager signs its own update manifest with a separate key, which each firewall pins and checks before updating. See [update trust](docs/UPDATE_TRUST.md).
 - **Development standard.** The [MSPZero Secure Development Standard v1.0](SECURITY-ASSURANCE.md) calls for review, testing and scanning, including AI-assisted changes. See [security checks](#security--code-quality) and [workflow runs](https://github.com/agit8or1/OPNMGR/actions) for evidence. Adoption alone does not establish compliance or certification.
 
 ### Security & Transparency
