@@ -41,7 +41,8 @@ function trust_render_connections(array $in): string
 {
     $items = $in['connections']['items'];
     usort($items, fn($a, $b) => strcmp((string)$a['id'], (string)$b['id']));
-    $asOf = (string)$in['checks']['asOf'];
+    // The connections' own (oldest) review date: refreshing the feed checks alone must not make them look re-reviewed.
+    $asOf = (string)min(array_column($items, 'reviewedAt') ?: [$in['checks']['asOf']]);
     $rev = $in['connections']['review']['reviewedAgainst'] ?? [];
     $L = [TRUST_GENERATED_NOTE, '', '# Outbound and inbound connections', ''];
     $L[] = 'Every network connection OPNManager, its agents and its pages make or accept, found by tracing the code of '

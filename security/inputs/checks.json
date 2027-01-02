@@ -11,7 +11,7 @@
     "preparedBy": "Prepared by an AI coding agent from the runs, release files and source diff of this release; accepted by the maintainer when merged.",
     "reviewedAgainst": {"version": "3.152.2", "commit": "de94417eb6618d5e0f35fb9c0bb511885e1ed300"}
   },
-  "asOf": "2027-01-01T23:17:00Z",
+  "asOf": "2027-01-02T14:49:00Z",
   "dashboard": {
     "release": {"version": "3.152.2", "tag": "v3.152.2", "commit": "de94417eb6618d5e0f35fb9c0bb511885e1ed300", "committedAt": "2027-01-01T21:48:10Z", "releaseUrl": "https://github.com/agit8or1/OPNMGR/releases/tag/v3.152.2"},
     "requiredChecks": {
@@ -50,17 +50,17 @@
       "id": "ci-composer-audit",
       "version": "3.152.2",
       "commit": "de94417eb6618d5e0f35fb9c0bb511885e1ed300",
-      "reviewedAt": "2027-01-01T23:17:00Z",
+      "reviewedAt": "2027-01-02T14:49:00Z",
       "evidence": [
-        "https://github.com/agit8or1/OPNMGR/actions/runs/53204678315/job/164759514273",
+        "https://github.com/agit8or1/OPNMGR/actions/runs/53204678315/job/165091724099",
         "https://github.com/agit8or1/OPNMGR/blob/de94417eb6618d5e0f35fb9c0bb511885e1ed300/scripts/ci/dependency_audit.php"
       ],
       "status": "verified",
       "limitations": "Known advisories in composer.lock and package-lock.json at the time of the run (composer audit, npm audit); no advisory is excepted (the xmlseclibs exception was closed in 3.152.0, which ships the fixed 5.0.3); new advisories published later are not covered until the next run.",
       "name": "Composer validate and audit",
-      "scope": "push to main at the release commit: composer validate --strict, reproducible lockfile installs, composer and npm advisory audit",
+      "scope": "push to main at the release commit, job re-run 2027-01-02 against the current advisory databases: composer validate --strict, reproducible lockfile installs, composer and npm advisory audit",
       "result": "pass",
-      "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/53204678315/job/164759514273",
+      "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/53204678315/job/165091724099",
       "_dashboard": {"area": "Dependency checks", "workflow": ".github/workflows/ci.yml", "ref": "refs/heads/main", "events": ["push"], "required": true, "freshness": "feed"}
     },
     {
@@ -135,34 +135,34 @@
       "id": "ci-osv-semgrep",
       "version": "3.152.2",
       "commit": "de94417eb6618d5e0f35fb9c0bb511885e1ed300",
-      "reviewedAt": "2027-01-01T23:17:00Z",
+      "reviewedAt": "2027-01-02T14:49:00Z",
       "evidence": [
-        "https://github.com/agit8or1/OPNMGR/actions/runs/53204678315/job/164759514527",
+        "https://github.com/agit8or1/OPNMGR/actions/runs/53204678315/job/165102391181",
         "https://github.com/agit8or1/OPNMGR/blob/de94417eb6618d5e0f35fb9c0bb511885e1ed300/osv-scanner.toml"
       ],
       "status": "verified",
       "limitations": "OSV-Scanner on composer.lock and package-lock.json. It reported no issue and no advisory is excepted. An advisory missing from the OSV database would not be seen here. Semgrep PHP rules against a reviewed baseline (existing findings are not failures). Not a required check.",
       "name": "OSV-Scanner and Semgrep",
-      "scope": "push to main at the release commit",
+      "scope": "push to main at the release commit, job re-run 2027-01-02 against the current OSV database",
       "result": "pass",
-      "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/53204678315/job/164759514527",
+      "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/53204678315/job/165102391181",
       "_dashboard": {"area": "Dependency checks", "workflow": ".github/workflows/ci.yml", "ref": "refs/heads/main", "events": ["push"], "required": false, "freshness": "feed"}
     },
     {
       "id": "ci-dependency-review",
       "version": "3.152.2",
-      "commit": "bea47b1ef9b5f94befd0cf9d60735d29c58f90b7",
-      "reviewedAt": "2027-01-01T23:17:00Z",
+      "commit": "99f1b8b94ccbbed3ae84990fdc2a82873fa2eaa3",
+      "reviewedAt": "2027-01-02T14:49:00Z",
       "evidence": [
-        "https://github.com/agit8or1/OPNMGR/actions/runs/53203070834/job/164754430994"
+        "https://github.com/agit8or1/OPNMGR/actions/runs/53301926216/job/165069477456"
       ],
       "status": "partial",
-      "limitations": "Runs on pull requests only (skipped on the push of the release commit). This result is for the head of the pull request merged as the release (bea47b1), not the merge commit de94417. That pull request changed no dependency; the library updates of 3.152.0 were reviewed in pull request #202 (head 157f448, passed: https://github.com/agit8or1/OPNMGR/actions/runs/53186190422/job/164700891855).",
+      "limitations": "Runs on pull requests only (skipped on the push of the release commit). This result is for the head of pull request #207 (99f1b8b), a test-only change merged after the release, not for the release commit de94417. It changed no dependency, and neither did the release's own pull request #205 (head bea47b1, passed: https://github.com/agit8or1/OPNMGR/actions/runs/53203070834/job/164754430994); the library updates of 3.152.0 were reviewed in pull request #202 (head 157f448, passed: https://github.com/agit8or1/OPNMGR/actions/runs/53186190422/job/164700891855).",
       "name": "Dependency review (GitHub)",
-      "scope": "pull request #205 head commit: dependency changes against the base branch",
+      "scope": "pull request #207 head commit, run 2027-01-02: dependency changes against the base branch",
       "result": "pass",
-      "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/53203070834/job/164754430994",
-      "_dashboard": {"area": "Dependency checks", "workflow": ".github/workflows/ci.yml", "ref": "refs/pull/205/merge", "events": ["pull_request"], "required": false, "freshness": "feed"}
+      "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/53301926216/job/165069477456",
+      "_dashboard": {"area": "Dependency checks", "workflow": ".github/workflows/ci.yml", "ref": "refs/pull/207/merge", "events": ["pull_request"], "required": false, "freshness": "feed"}
     },
     {
       "id": "ci-coverage",
@@ -233,18 +233,18 @@
     {
       "id": "openssf-scorecard",
       "version": "3.152.2",
-      "commit": "de94417eb6618d5e0f35fb9c0bb511885e1ed300",
-      "reviewedAt": "2027-01-01T23:17:00Z",
+      "commit": "741d16daf3c90e33b3b6835d9edd5b4d84ac3412",
+      "reviewedAt": "2027-01-02T14:49:00Z",
       "evidence": [
-        "https://github.com/agit8or1/OPNMGR/actions/runs/53204678355/job/164759514064",
-        "https://github.com/agit8or1/OPNMGR/blob/de94417eb6618d5e0f35fb9c0bb511885e1ed300/.github/workflows/scorecard.yml"
+        "https://github.com/agit8or1/OPNMGR/actions/runs/53308934467/job/165091470032",
+        "https://github.com/agit8or1/OPNMGR/blob/741d16daf3c90e33b3b6835d9edd5b4d84ac3412/.github/workflows/scorecard.yml"
       ],
-      "status": "verified",
-      "limitations": "The run completed and published results; the score itself is not reproduced here (it was not retrieved for this review) and is a heuristic of repository practices, not a security rating of the product.",
+      "status": "partial",
+      "limitations": "Scores the repository, not a release: this is the latest run, on main after the release (741d16d; a test and documentation changed since de94417), so it is partial for 3.152.2. The run on the release commit also passed (https://github.com/agit8or1/OPNMGR/actions/runs/53204678355/job/164759514064). The run completed and published results; the score itself is not reproduced here (it was not retrieved for this review) and is a heuristic of repository practices, not a security rating of the product.",
       "name": "OpenSSF Scorecard",
-      "scope": "push to main at the release commit, run 2027-01-01",
+      "scope": "push to main after the release, run 2027-01-02",
       "result": "pass",
-      "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/53204678355/job/164759514064",
+      "runUrl": "https://github.com/agit8or1/OPNMGR/actions/runs/53308934467/job/165091470032",
       "_dashboard": {"area": "OpenSSF Scorecard", "workflow": ".github/workflows/scorecard.yml", "ref": "refs/heads/main", "events": ["push"], "required": false, "freshness": "feed"}
     },
     {
@@ -345,12 +345,12 @@
       "id": "github-secret-scanning",
       "version": null,
       "commit": null,
-      "reviewedAt": "2027-01-01T23:17:00Z",
+      "reviewedAt": "2027-01-02T14:49:00Z",
       "evidence": [
         "https://github.com/agit8or1/OPNMGR/security"
       ],
       "status": "partial",
-      "limitations": "A repository setting, not a run: secret scanning and push protection were enabled when read through the API on 2027-01-01 (non-provider patterns and validity checks disabled). The setting and any alerts are visible to maintainers only.",
+      "limitations": "A repository setting, not a run: secret scanning and push protection were enabled when read through the API on 2027-01-02 (non-provider patterns and validity checks disabled). The setting and any alerts are visible to maintainers only.",
       "name": "GitHub secret scanning and push protection",
       "scope": "repository setting",
       "result": "unavailable",
