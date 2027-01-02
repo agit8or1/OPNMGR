@@ -12,6 +12,7 @@
  */
 
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/lib/local_server.php';
 
 $mock = sys_get_temp_dir() . '/opnmgr_openai_' . bin2hex(random_bytes(4));
 mkdir($mock, 0700, true);
@@ -44,21 +45,8 @@ if ($model === 'gpt-5-fixed-temp' && isset($req['temperature'])) {
 echo json_encode(['choices' => [['message' => ['content' => "report for {$model}"]]],
                   'usage' => ['prompt_tokens' => 11, 'completion_tokens' => 22, 'total_tokens' => 33]]);
 PHP);
-$srv = null;
-$port = 0;
-for ($try = 0; $try < 5 && $srv === null; $try++) {
-    $port = random_int(20000, 40000);
-    $p = proc_open([PHP_BINARY, '-S', "127.0.0.1:{$port}", $mock . '/router.php'],
-        [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, $mock);
-    for ($i = 0; $i < 50; $i++) {
-        $fp = @fsockopen('127.0.0.1', $port);
-        if ($fp) { fclose($fp); $srv = $p; break; }
-        usleep(100000);
-    }
-    if ($srv === null && is_resource($p)) { proc_terminate($p); }
-}
-register_shutdown_function(function () use (&$srv) { if (is_resource($srv)) { proc_terminate($srv); } });
-T::ok($srv !== null, 'the simulated OpenAI API is listening on 127.0.0.1');
+[$srv, $port] = test_local_server($mock . '/router.php');
+T::ok(is_resource($srv), 'the simulated OpenAI API is listening on 127.0.0.1');
 
 define('OPNMGR_OPENAI_API_URL', "http://127.0.0.1:{$port}/v1/chat/completions");
 require_once TEST_ROOT . '/api/ai_scan.php';

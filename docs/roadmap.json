@@ -905,7 +905,7 @@
     {
       "id": "testing.ci", "category": "testing", "title": "Every test suite runs in CI",
       "scope": "current", "development": "complete", "testLevel": "integration", "validation": "production", "readiness": "ready",
-      "note": "All suites plus the probe's unit tests run on every push and pull request against MariaDB 10.11 (34 were wired in on 2026-11-30). 3.94.0: the database password is rotated to a random per-run value through stdin and kept in a 0600 option file (it was on mysql command lines); MariaDB's io_uring and binlog-expiry warnings are documented as runner and image limits (docs/CODE_ASSURANCE.md).",
+      "note": "All suites plus the probe's unit tests run on every push and pull request against MariaDB 10.11 (34 were wired in on 2026-11-30). 3.94.0: the database password is rotated to a random per-run value through stdin and kept in a 0600 option file (it was on mysql command lines); MariaDB's io_uring and binlog-expiry warnings are documented as runner and image limits (docs/CODE_ASSURANCE.md). 2027-01-02: the php -S stand-ins of ten suites get a free port from the kernel and a retry (tests/lib/local_server.php, tests/local_server_test.php); a random port that was in use failed the job on main once.",
       "implementation": [".github/workflows/ci.yml", "tests/bootstrap.php"],
       "tests": ["tests/security_test.php", "tests/referenced_files_test.php"]
     },

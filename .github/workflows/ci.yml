@@ -1248,6 +1248,10 @@ jobs:
       # Items the 2026-12-15 reviews deferred: Ollama SSRF guard, GeoIP over HTTPS / opt-in, login timing, customer
       # creation scope, documentation HTML allowlist, nonce CSP, report_run exit code, backup health boundary, event
       # retention and check-in log sampling.
+      # The port and start of the php -S stand-ins the suites talk to (tests/lib/local_server.php).
+      - name: Local test server helper
+        run: php tests/local_server_test.php
+
       - name: Deferred security and operations items
         run: php tests/deferred_security_ops_test.php
 

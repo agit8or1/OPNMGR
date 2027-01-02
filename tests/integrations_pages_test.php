@@ -14,6 +14,7 @@
 
 putenv('OPNMGR_MASTER_KEY=' . base64_encode(random_bytes(32)));
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/lib/local_server.php';
 require_once TEST_ROOT . '/inc/bootstrap_agent.php';
 require_once TEST_ROOT . '/inc/alerting.php';
 require_once TEST_ROOT . '/inc/scope.php';
@@ -46,9 +47,7 @@ if ($uri === '/echo400') { http_response_code(400); echo 'rejected signature=' .
 if (preg_match('#^/status/(.+)$#', $uri, $m)) { $f = $dir . '/status_' . $m[1]; echo json_encode(['status' => is_file($f) ? trim(file_get_contents($f)) : 'open']); exit; }
 echo '{"ok":true}';
 PHP);
-$port = random_int(20000, 40000);
-$srv = proc_open([PHP_BINARY, '-S', "127.0.0.1:$port", $mockDir . '/router.php'], [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, $mockDir);
-for ($i = 0; $i < 50; $i++) { if (@fsockopen('127.0.0.1', $port)) { break; } usleep(100000); }
+[$srv, $port] = test_local_server($mockDir . '/router.php');
 $base = "http://127.0.0.1:$port";
 function ipg_log(string $path = ''): array {
     global $mockDir;

@@ -14,6 +14,7 @@
 
 putenv('OPNMGR_MASTER_KEY=' . base64_encode(random_bytes(32)));
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/lib/local_server.php';
 require_once TEST_ROOT . '/inc/bootstrap_agent.php';
 require_once TEST_ROOT . '/inc/alerting.php';
 require_once TEST_ROOT . '/inc/alert_policy.php';
@@ -42,20 +43,8 @@ if ($uri === '/other/netmon/healthz') { echo '{"ok":true}'; exit; }
 if ($uri === '/moved/netmon/healthz') { http_response_code(302); header('Location: http://169.254.169.254/'); exit; }
 http_response_code(404); echo '{}';
 PHP);
-$srv = null;
-$port = 0;
-for ($try = 0; $try < 5 && $srv === null; $try++) {
-    $port = random_int(20000, 40000);
-    $p = proc_open([PHP_BINARY, '-S', "127.0.0.1:{$port}", $mock . '/router.php'],
-        [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, $mock);
-    for ($i = 0; $i < 50; $i++) {
-        $fp = @fsockopen('127.0.0.1', $port);
-        if ($fp) { fclose($fp); $srv = $p; break; }
-        usleep(100000);
-    }
-    if ($srv === null && is_resource($p)) { proc_terminate($p); }
-}
-T::ok($srv !== null, 'the m0nitor stand-in is listening on 127.0.0.1');
+[$srv, $port] = test_local_server($mock . '/router.php');
+T::ok(is_resource($srv), 'the m0nitor stand-in is listening on 127.0.0.1');
 $base = "http://127.0.0.1:{$port}";
 function m0n_requests(): array {
     global $mock;
