@@ -14,6 +14,7 @@
 
 putenv('OPNMGR_MASTER_KEY=' . base64_encode(random_bytes(32)));
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/lib/local_server.php';
 require_once TEST_ROOT . '/inc/bootstrap_agent.php';
 require_once TEST_ROOT . '/inc/secrets.php';
 require_once TEST_ROOT . '/inc/scope.php';
@@ -110,11 +111,7 @@ if ($uri === '/api/tags') { echo json_encode(['models' => [['name' => 'llama3:8b
 if ($uri === '/redirect/api/generate') { http_response_code(302); header('Location: http://169.254.169.254/'); exit; }
 http_response_code(404);
 PHP);
-$port = random_int(20000, 40000);
-$srv = proc_open([PHP_BINARY, '-S', "127.0.0.1:{$port}", "{$mockDir}/router.php"],
-    [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, $mockDir);
-register_shutdown_function(function () use ($srv) { proc_terminate($srv); });
-for ($i = 0; $i < 50; $i++) { if (@fsockopen('127.0.0.1', $port)) { break; } usleep(100000); }
+[$srv, $port] = test_local_server("{$mockDir}/router.php");
 $hits = fn() => count(array_filter(explode("\n", (string)@file_get_contents("{$mockDir}/hits.log"))));
 $ollama = "http://127.0.0.1:{$port}";
 

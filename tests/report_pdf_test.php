@@ -10,6 +10,7 @@
  *   DB_NAME=opnsense_fw_test_reports php tests/report_pdf_test.php
  */
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/lib/local_server.php';
 require_once TEST_ROOT . '/inc/bootstrap_agent.php';
 require_once TEST_ROOT . '/inc/reports/jobs.php';
 
@@ -29,10 +30,8 @@ $dir = sys_get_temp_dir() . '/opnmgr_pdf_test_' . bin2hex(random_bytes(4));
 mkdir($dir, 0700, true);
 $log = $dir . '/hits.log';
 file_put_contents($dir . '/router.php', '<?php file_put_contents(' . var_export($log, true) . ', $_SERVER["REQUEST_URI"] . "\n", FILE_APPEND); header("Content-Type: image/png"); echo base64_decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");');
-$port = random_int(20000, 40000);
-$srv = proc_open([PHP_BINARY, '-S', "127.0.0.1:$port", $dir . '/router.php'], [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pp, $dir);
+[$srv, $port] = test_local_server($dir . '/router.php');
 register_shutdown_function(function () use ($srv, $dir) { proc_terminate($srv); exec('rm -rf ' . escapeshellarg($dir)); });
-for ($i = 0; $i < 50; $i++) { if (@fsockopen('127.0.0.1', $port)) { break; } usleep(100000); }
 $hits = fn() => is_file($log) ? trim((string)file_get_contents($log)) : '';
 
 $hostile = [

@@ -14,6 +14,7 @@
  */
 
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/lib/local_server.php';
 require_once TEST_ROOT . '/inc/bootstrap_agent.php';
 require_once TEST_ROOT . '/inc/secrets.php';
 
@@ -39,19 +40,7 @@ echo json_encode(['models' => [
     ['name' => 'llama3.1:8b', 'model' => 'llama3.1:8b'],
 ]]);
 PHP);
-$port = 0;
-$srv = null;
-for ($try = 0; $try < 5 && $srv === null; $try++) {
-    $port = random_int(20000, 40000);
-    $p = proc_open([PHP_BINARY, '-S', "127.0.0.1:{$port}", $mockDir . '/router.php'],
-        [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, $mockDir);
-    for ($i = 0; $i < 50; $i++) {
-        $fp = @fsockopen('127.0.0.1', $port);
-        if ($fp) { fclose($fp); $srv = $p; break; }
-        usleep(100000);
-    }
-    if ($srv === null && is_resource($p)) { proc_terminate($p); }
-}
+[$srv, $port] = test_local_server($mockDir . '/router.php');
 $endpoint = "http://127.0.0.1:{$port}";
 function aim_log(): array {
     global $mockDir;
@@ -62,7 +51,7 @@ function aim_reset(string $mode = 'ok'): void {
     @unlink($mockDir . '/log.jsonl');
     file_put_contents($mockDir . '/mode', $mode);
 }
-T::ok($srv !== null, 'the simulated Ollama server is listening on 127.0.0.1');
+T::ok(is_resource($srv), 'the simulated Ollama server is listening on 127.0.0.1');
 
 // --- fixtures -------------------------------------------------------------------------------------------------------
 $made = ['users' => []];

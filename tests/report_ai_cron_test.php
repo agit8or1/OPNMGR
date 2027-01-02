@@ -12,6 +12,7 @@
  */
 
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/lib/local_server.php';
 require_once TEST_ROOT . '/inc/bootstrap_agent.php';
 require_once TEST_ROOT . '/inc/crypto.php';
 require_once TEST_ROOT . '/tests/lib/cli_jobs.php';
@@ -54,21 +55,8 @@ header('Content-Type: application/json');
 echo json_encode(['choices' => [['message' => ['content' => 'The fleet was monitored throughout the reporting period.']]],
                   'usage' => ['prompt_tokens' => 120, 'completion_tokens' => 12, 'total_tokens' => 132]]);
 PHP);
-$srv = null;
-$port = 0;
-for ($try = 0; $try < 5 && $srv === null; $try++) {
-    $port = random_int(20000, 40000);
-    $p = proc_open([PHP_BINARY, '-S', "127.0.0.1:{$port}", $tmp . '/mock/router.php'],
-        [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, $tmp . '/mock');
-    for ($i = 0; $i < 50; $i++) {
-        $fp = @fsockopen('127.0.0.1', $port);
-        if ($fp) { fclose($fp); $srv = $p; break; }
-        usleep(100000);
-    }
-    if ($srv === null && is_resource($p)) { proc_terminate($p); }
-}
-register_shutdown_function(function () use (&$srv) { if (is_resource($srv)) { proc_terminate($srv); } });
-T::ok($srv !== null, 'the simulated OpenAI API is listening on 127.0.0.1');
+[$srv, $port] = test_local_server($tmp . '/mock/router.php');
+T::ok(is_resource($srv), 'the simulated OpenAI API is listening on 127.0.0.1');
 
 // The cron job as cron runs it, except that the OpenAI URL points at the stand-in.
 $driver = $tmp . '/report_run_driver.php';

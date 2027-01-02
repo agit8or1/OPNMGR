@@ -14,6 +14,7 @@
  */
 
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/lib/local_server.php';
 require_once __DIR__ . '/lib/api_fixtures.php';
 require_once __DIR__ . '/lib/cli_jobs.php';
 require_once TEST_ROOT . '/inc/alert_policy.php';
@@ -35,21 +36,8 @@ if (trim((string)@file_get_contents($dir . '/mode')) === 'reject') {
 }
 echo '{"status":1,"request":"00000000-0000-0000-0000-000000000000"}';
 PHP);
-$srv = null;
-$port = 0;
-for ($try = 0; $try < 5 && $srv === null; $try++) {
-    $port = random_int(20000, 40000);
-    $p = proc_open([PHP_BINARY, '-S', "127.0.0.1:{$port}", $mock . '/router.php'],
-        [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, $mock);
-    for ($i = 0; $i < 50; $i++) {
-        $fp = @fsockopen('127.0.0.1', $port);
-        if ($fp) { fclose($fp); $srv = $p; break; }
-        usleep(100000);
-    }
-    if ($srv === null && is_resource($p)) { proc_terminate($p); }
-}
-register_shutdown_function(function () use (&$srv) { if (is_resource($srv)) { proc_terminate($srv); } });
-T::ok($srv !== null, 'the simulated Pushover API is listening on 127.0.0.1');
+[$srv, $port] = test_local_server($mock . '/router.php');
+T::ok(is_resource($srv), 'the simulated Pushover API is listening on 127.0.0.1');
 function po_log(): array {
     global $mock;
     return array_map(fn($l) => json_decode($l, true), @file($mock . '/log.jsonl', FILE_IGNORE_NEW_LINES) ?: []);

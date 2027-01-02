@@ -12,6 +12,7 @@
 
 putenv('OPNMGR_MASTER_KEY=' . base64_encode(random_bytes(32)));
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/lib/local_server.php';
 require_once TEST_ROOT . '/inc/bootstrap_agent.php';
 require_once TEST_ROOT . '/inc/alerting.php';
 require_once TEST_ROOT . '/inc/integrations/events.php';
@@ -54,10 +55,8 @@ if (preg_match('#^/tickets/status/(.+)$#', $uri, $m)) {
 if (preg_match('#^/tickets/(.+)$#', $uri) && in_array($_SERVER['REQUEST_METHOD'], ['PATCH', 'PUT', 'POST'], true)) { echo '{}'; exit; }
 echo 'ok';
 PHP);
-$port = random_int(20000, 40000);
-$srv = proc_open([PHP_BINARY, '-S', "127.0.0.1:$port", $mockDir . '/router.php'], [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, $mockDir, ['PHP_CLI_SERVER_WORKERS' => '4'] + getenv());
+[$srv, $port] = test_local_server($mockDir . '/router.php', ['PHP_CLI_SERVER_WORKERS' => '4'] + getenv());
 register_shutdown_function(function () use ($srv, $mockDir) { proc_terminate($srv); array_map('unlink', glob($mockDir . '/*')); @rmdir($mockDir); });
-for ($i = 0; $i < 50; $i++) { if (@fsockopen('127.0.0.1', $port)) { break; } usleep(100000); }
 $base = "http://127.0.0.1:$port";
 
 function mock_log(): array { global $mockDir; $f = @file($mockDir . '/log.jsonl', FILE_IGNORE_NEW_LINES) ?: []; return array_map(fn($l) => json_decode($l, true), $f); }
