@@ -48,23 +48,22 @@ organisation and hostname is fictitious.</sub>
 
 ## Feature highlights
 
-<details>
-<summary><strong>Fleet monitoring</strong></summary>
+### Fleet operations and VPNs
 
-- Track gateway latency, packet loss, VPN tunnels, CARP state and certificate expiry.
-- Save dashboard layouts by role and rotate them on a NOC display.
-- Schedule configuration backups for each firewall.
+- **NOC dashboards** — Choose from 52 widgets, save layouts by role and rotate views on a wallboard.
+- **Connectivity checks** — Monitor gateway latency, packet loss, VPN tunnels, CARP state and certificate expiry.
+- **Change history** — Schedule configuration backups and compare named rules with an approved baseline.
+- **Remote access** — Configure WireGuard or OpenVPN and present client profiles once without retaining client private keys.
+- **Site connectivity** — Plan WireGuard or IPsec links between sites, including hub-and-spoke and mesh designs.
 
-</details>
+### Exposure and policy management
 
-<details>
-<summary><strong>Security policy management</strong></summary>
-
-- Assign versioned profiles by customer or firewall and review applied settings.
-- Filter DNS and use geographic and IP reputation feeds.
-- Set an emergency IP block that expires automatically.
-
-</details>
+- **Exposure scoring** — See what contributes to each firewall’s 0–100 score and what would reduce it.
+- **Patch priorities** — Review vulnerable packages alongside CISA Known Exploited Vulnerabilities flags, ransomware indicators and EPSS scores.
+- **Versioned profiles** — Publish security settings by customer or firewall and verify which protections actually applied.
+- **Policy templates** — Reuse aliases and rules with customer-specific or firewall-specific values.
+- **Traffic filtering** — Combine DNS blocklists, IP reputation and geographic restrictions.
+- **Emergency blocks** — Block an address across a customer or the fleet and let the block expire automatically.
 
 ## Security standards and controls
 
