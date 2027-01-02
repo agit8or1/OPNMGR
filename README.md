@@ -21,7 +21,8 @@
 [Security & Transparency](#security--transparency) ·
 [Security & Code Quality](#security--code-quality) ·
 [Security policy](SECURITY.md) ·
-[MSPReboot](https://mspreboot.com)
+[MSPReboot](https://mspreboot.com) ·
+[Feature highlights](#feature-highlights) · [Security standards](#security-standards-and-controls) · [Readiness](#development-status)
 
 </div>
 
@@ -30,6 +31,45 @@ and update every OPNsense firewall you look after, grouped by customer and site.
 Customers and sites are organisational groupings inside your installation — they are
 not tenant logins, and nobody outside your own team signs in. OPNManager is for
 authorized MSP staff and the system integrations you configure.
+
+[![Customizable fleet dashboard in dark theme fitting one screen: six summary cards, then Needs attention, the firewall inventory and recent activity on the left, and a dark map of locations, the security overview and fleet status on the right](docs/images/github/fleet-dashboard-dark.png)](docs/images/github/fleet-dashboard-dark.png)
+
+<sub>All screenshots show the real interface populated with simulated data from an
+isolated demo fixture. Addresses are reserved documentation ranges and every
+organisation and hostname is fictitious.</sub>
+
+> Check [platform support](#compatibility-and-feature-availability) before deployment. pfSense CE testing is limited to a lab VM. OPNsense restores remain unvalidated. VPN setup has not been validated on a real firewall, so applying it is limited to lab firewalls. Geographic and emergency blocking are validated only on the pfSense lab VM.
+
+## What sets OPNManager apart
+
+- **Triage one incident per problem.** Follow an outage from the first failed check until recovery, without a new incident on every poll.
+- **Review drift.** Compare the latest firewall backup with an approved baseline and see which rules changed.
+- **Preview a security push.** Inspect the planned edits before applying them. The firewall rolls back an unconfirmed push when its timer expires.
+
+## Feature highlights
+
+### Fleet operations and VPNs
+
+- **NOC dashboards** — Choose from 52 widgets, save layouts by role and rotate views on a wallboard.
+- **Connectivity checks** — Monitor gateway latency, packet loss, VPN tunnels, CARP state and certificate expiry.
+- **Change history** — Schedule configuration backups and compare named rules with an approved baseline.
+- **Remote access** — Configure WireGuard or OpenVPN and present client profiles once without retaining client private keys.
+- **Site connectivity** — Plan WireGuard or IPsec links between sites, including hub-and-spoke and mesh designs.
+
+### Exposure and policy management
+
+- **Exposure scoring** — See what contributes to each firewall’s 0–100 score and what would reduce it.
+- **Patch priorities** — Review vulnerable packages alongside CISA Known Exploited Vulnerabilities flags, ransomware indicators and EPSS scores.
+- **Versioned profiles** — Publish security settings by customer or firewall and verify which protections actually applied.
+- **Policy templates** — Reuse aliases and rules with customer-specific or firewall-specific values.
+- **Traffic filtering** — Combine DNS blocklists, IP reputation and geographic restrictions.
+- **Emergency blocks** — Block an address across a customer or the fleet and let the block expire automatically.
+
+## Security standards and controls
+
+- **Agent authentication.** In the default signed mode on new installs, each firewall uses its own API key and HMAC-SHA256 signatures. The manager rejects unsigned and replayed requests.
+- **Update integrity.** The project signs each agent release with Ed25519, and the manager checks that signature when it stages the release. The manager signs its own update manifest with a separate key, which each firewall pins and checks before updating. See [update trust](docs/UPDATE_TRUST.md).
+- **Development standard.** The [MSPZero Secure Development Standard v1.0](SECURITY-ASSURANCE.md) calls for review, testing and scanning, including AI-assisted changes. See [security checks](#security--code-quality) and [workflow runs](https://github.com/agit8or1/OPNMGR/actions) for evidence. Adoption alone does not establish compliance or certification.
 
 ### Security & Transparency
 
@@ -55,31 +95,6 @@ authorized MSP staff and the system integrations you configure.
 [Published advisories](https://github.com/agit8or1/OPNMGR/security/advisories) ·
 [Report a vulnerability privately](https://github.com/agit8or1/OPNMGR/security/advisories/new) ·
 [MSP Zero security overview](https://mspzero.com/security)
-
-[![Customizable fleet dashboard in dark theme fitting one screen: six summary cards, then Needs attention, the firewall inventory and recent activity on the left, and a dark map of locations, the security overview and fleet status on the right](docs/images/github/fleet-dashboard-dark.png)](docs/images/github/fleet-dashboard-dark.png)
-
-<sub>All screenshots show the real interface populated with simulated data from an
-isolated demo fixture. Addresses are reserved documentation ranges and every
-organisation and hostname is fictitious.</sub>
-
-## Development status
-
-<!-- dev-status:start (generated by scripts/dev_status.php from docs/roadmap.json; do not edit) -->
-<a href="ROADMAP.md"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg">
-  <img alt="Development status: development 99%, testing and validation 81%, production readiness 63%; the current release by verification stage and by category" src="docs/dev-status.svg" width="880">
-</picture></a>
-
-**Development 99%** · **Testing & validation 81%** · **Production readiness 63%** — current release, 185 items.
-
-Stages: Production ready **117** · Validated, no CI test **8** · Tested, not validated **57** · Implemented, untested **2** · In development **1** · Not started **0**. Not counted: 3 future items and 3 validation prerequisites.
-
-Development measures what is built, weighted by stage; untested work still counts as built. Testing & validation measures CI tests and real use separately. Validation means two OPNsense 26.7 production firewalls, plus lab runs on one pfSense CE 2.9.2 virtual machine: pfSense Plus, physical pfSense hardware, CARP pairs and OPNsense firewall restores have not been validated.
-
-[Full roadmap](ROADMAP.md) · [How the figures are calculated](docs/DEVELOPMENT_STATUS.md) · [docs/dev-status.json](docs/dev-status.json)
-<!-- dev-status:end -->
-
----
 
 ## What it helps you do
 
@@ -495,6 +510,25 @@ fetch -o - https://<your-opnmgr-server>/downloads/pfsense/install_opnmgr_agent_p
 It stops the agent and removes its files, rc.d script, configuration, identity,
 credentials, state and logs; `config.xml` is left untouched. Then delete or archive the
 firewall in OPNManager.
+
+---
+
+## Development status
+
+<!-- dev-status:start (generated by scripts/dev_status.php from docs/roadmap.json; do not edit) -->
+<a href="ROADMAP.md"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg">
+  <img alt="Development status: development 99%, testing and validation 81%, production readiness 63%; the current release by verification stage and by category" src="docs/dev-status.svg" width="880">
+</picture></a>
+
+**Development 99%** · **Testing & validation 81%** · **Production readiness 63%** — current release, 185 items.
+
+Stages: Production ready **117** · Validated, no CI test **8** · Tested, not validated **57** · Implemented, untested **2** · In development **1** · Not started **0**. Not counted: 3 future items and 3 validation prerequisites.
+
+Development measures what is built, weighted by stage; untested work still counts as built. Testing & validation measures CI tests and real use separately. Validation means two OPNsense 26.7 production firewalls, plus lab runs on one pfSense CE 2.9.2 virtual machine: pfSense Plus, physical pfSense hardware, CARP pairs and OPNsense firewall restores have not been validated.
+
+[Full roadmap](ROADMAP.md) · [How the figures are calculated](docs/DEVELOPMENT_STATUS.md) · [docs/dev-status.json](docs/dev-status.json)
+<!-- dev-status:end -->
 
 ---
 
