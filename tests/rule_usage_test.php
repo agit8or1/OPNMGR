@@ -137,7 +137,8 @@ T::ok(count(rule_usage_window($fwRev, ['tracker:9001'], $D($t0 - 10), $D($t0 + 2
 // ---------------------------------------------------------------------------------------------------------------------
 T::group('Windows: hits, observed zero, gaps, no evidence, renumbering, HA');
 $fw2 = ru_fw($PF);
-$now = strtotime(date('Y-m-d H:00:00'));
+// A noon sample lies strictly inside each calendar day, even when CI runs at midnight.
+$now = strtotime('yesterday 12:00:00');
 $series = [];
 for ($d = 32; $d >= 0; $d--) {
     $t = $now - $d * 86400;
@@ -167,7 +168,22 @@ foreach (['30', '60', '90', '180', '365'] as $p) {
     T::ok($b !== null && strtotime($b[1]) - strtotime($b[0]) === (int)$p * 86400, "window preset {$p} days");
 }
 $cw = rule_usage_window_bounds('custom', date('Y-m-d', $now - 20 * 86400), date('Y-m-d', $now - 10 * 86400), $now);
-T::ok($cw !== null && substr($cw[0], 11) === '00:00:00' && rule_usage_window($fw2, ['tracker:9001'], ...$cw)['tracker:9001']['hits_min'] === 1000, 'a custom window by dates (10 days, 1000 packets)');
+T::ok($cw !== null && substr($cw[0], 11) === '00:00:00' && substr($cw[1], 11) === '00:00:00', 'custom dates include the entire end day');
+$customUsage = rule_usage_window($fw2, ['tracker:9001'], ...$cw)['tracker:9001'];
+T::ok($customUsage['hits_min'] === 1000 && $customUsage['hits_max'] === 1200,
+      'a custom window over noon samples has 10 complete intervals and 2 partial ones');
+// The same date window with exactly aligned midnight samples includes all eleven daily intervals.
+$fwMidnight = ru_fw($PF);
+$midnightSeries = [];
+$start = strtotime($cw[0]) - 86400;
+for ($i = 0; $i <= 13; $i++) {
+    $midnightSeries[] = ['t' => $start + $i * 86400, 'boot' => 1, 'loaded' => $start - 86400,
+                         'rules' => ['tracker:9001' => $i * 100]];
+}
+rule_usage_feed($fwMidnight, $midnightSeries, $map);
+$midnightUsage = rule_usage_window($fwMidnight, ['tracker:9001'], ...$cw)['tracker:9001'];
+T::ok($midnightUsage['hits_min'] === 1100 && $midnightUsage['hits_max'] === 1100,
+      'a custom window with midnight-aligned evidence counts all eleven inclusive dates exactly');
 T::ok(rule_usage_window_bounds('custom', '2026-02-30', '2026-03-01') === null && rule_usage_window_bounds('custom', '2026-03-02', '2026-03-01') === null
       && rule_usage_window_bounds('7') === null && rule_usage_window_bounds('custom', '2020-01-01', '2026-01-01') === null, 'invalid windows are refused');
 // Renumbering: the rule moves to another position in a newer backup; its key, and so its history, stays.
